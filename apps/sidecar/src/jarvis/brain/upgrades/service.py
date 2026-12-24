@@ -1,0 +1,668 @@
+"""The owner's app-change requests: draft, start, check, apply, roll back. One runs at a time.
+
+Every step that runs a program or changes a file takes the digest of what the owner saw. The agent has no
+way to give one: its action ends at a card, and the owner's tap on that card starts exactly that plan.
+
+Lock order: `state.lock` first, then this service's own lock. The worker never holds its own lock while
+it asks the app state anything.
+"""
+
+from __future__ import annotations
+
+import atexit
+import hashlib
+import json
+import re
+import shutil
+import tempfile
+import threading
+from collections.abc import Callable
+from datetime import UTC, datetime
+from pathlib import Path
+from secrets import token_hex
+from time import monotonic
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from jarvis.brain.agent import engine
+from jarvis.brain.agent.store import EngineName
+from jarvis.brain.upgrades import opencode, source
+from jarvis.brain.upgrades.opencode import Progress, RunError, Stopped
+from jarvis.brain.upgrades.source import SourceError
+from jarvis.llm.policy import REASONS
+from jarvis.mods.packages import EXAMPLES, MANIFEST_NAME, ModError, ModId, ModStore, load_package
+from jarvis.state import AppState
+
+PLAN_VERSION = 1
+MAX_JOBS = 20
+MOD_SECONDS = 15 * 60
+SOURCE_SECONDS = 45 * 60
+PREFIX = "jarvis-upgrade-"
+GUIDE = Path(__file__).resolve().parents[2] / "mods" / "GUIDE.md"
+EXAMPLE = EXAMPLES / "study-pulse"
+INSTALL_HINT = (
+    "OpenCode is not on this PC. Install it from opencode.ai (for example: npm install -g opencode-ai), "
+    "then check again. Nothing was downloaded."
+)
+
+Kind = Literal["mod", "source"]
+JobState = Literal[
+    "draft",
+    "running",
+    "ready",
+    "review",
+    "checking",
+    "checked",
+    "checks_failed",
+    "applied",
+    "rolled_back",
+    "failed",
+    "cancelled",
+]
+STARTABLE = ("draft", "failed", "cancelled", "ready", "review", "checked", "checks_failed", "rolled_back")
+BUSY = ("running", "checking")
+
+
+class UpgradeError(ValueError):
+    """The text is safe to show."""
+
+    def __init__(self, message: str, status: int = 409) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+class Config(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    engine: EngineName = "off"
+    developer_mode: bool = False
+
+
+class CheckResult(BaseModel):
+    name: str
+    passed: bool
+    output: str = ""
+
+
+class Job(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    kind: Kind
+    requirement: str
+    mod_id: ModId | None = None
+    state: JobState = "draft"
+    message: str = ""
+    created_at: str
+    destination: str | None = None
+    steps: int = 0
+    refused: int = 0
+    result_mod: str | None = None
+    files: list[str] = Field(default_factory=list)
+    diff_digest: str | None = None
+    checks: list[CheckResult] = Field(default_factory=list)
+    workspace: str | None = None
+
+
+class Saved(BaseModel):
+    format: Literal[1] = 1
+    config: Config = Field(default_factory=Config)
+    jobs: list[Job] = Field(default_factory=list)
+
+
+class Plan(BaseModel):
+    text: str
+    digest: str
+    problem: str | None
+
+
+class JobView(BaseModel):
+    id: str
+    kind: Kind
+    requirement: str
+    mod_id: str | None
+    state: JobState
+    message: str
+    created_at: str
+    destination: str | None
+    steps: int
+    refused: int
+    result_mod: str | None
+    files: list[str]
+    diff_digest: str | None
+    checks: list[CheckResult]
+    startable: bool
+    plan: Plan
+
+
+class UpgradesView(BaseModel):
+    available: bool
+    installed: bool
+    program: str | None
+    install_hint: str
+    config: Config
+    engine_problem: str | None
+    destination: str | None
+    source_problem: str | None = Field(description="Why source changes are not possible here, if so")
+    busy: bool
+    jobs: list[JobView]
+
+
+def _clip(text: str, limit: int) -> str:
+    return text if len(text) <= limit else "…" + text[-limit:]
+
+
+class UpgradeService:
+    def __init__(self, state: AppState) -> None:
+        self.state = state
+        self.live_root = source.LIVE_ROOT
+        self._folder = state.data_dir / "upgrades" if state.data_dir else None
+        self._lock = threading.RLock()
+        self._cancel: str | None = None
+        self._process = None
+        self._worker: threading.Thread | None = None
+        self._saved = self._load()
+        atexit.register(self.close)
+
+    # --- storage --------------------------------------------------------------------------------
+
+    def _load(self) -> Saved:
+        if self._folder is None:
+            return Saved()
+        try:
+            saved = Saved.model_validate_json((self._folder / "state.json").read_bytes())
+        except (OSError, ValueError):
+            return Saved()  # nothing chosen, nothing allowed
+        for job in saved.jobs:
+            if job.state in BUSY:
+                interrupted = job.state
+                job.state = "failed" if interrupted == "running" else "review"
+                job.message = "The app closed while this was running. Start it again."
+                if interrupted == "running":
+                    self._drop_workspace(job)
+        return saved
+
+    def _save(self) -> None:
+        if self._folder is None:
+            raise UpgradeError("App upgrades need an app data folder.", 503)
+        try:
+            self._folder.mkdir(parents=True, exist_ok=True)
+            temp = self._folder / "state.json.tmp"
+            temp.write_text(self._saved.model_dump_json(indent=1), encoding="utf-8")
+            temp.replace(self._folder / "state.json")
+        except OSError:
+            raise UpgradeError("The upgrades folder could not be written.", 503) from None
+
+    def _patch_file(self, job: Job) -> Path:
+        assert self._folder is not None
+        return self._folder / f"{job.id}.patch"
+
+    def _patch(self, job: Job, digest: str) -> bytes:
+        try:
+            patch = self._patch_file(job).read_bytes()
+        except OSError:
+            raise UpgradeError("The saved diff is missing. Build the change again.") from None
+        if hashlib.sha256(patch).hexdigest() != digest or job.diff_digest != digest:
+            raise UpgradeError("The diff changed since you saw it. Open it again.")
+        return patch
+
+    def _job(self, job_id: str) -> Job:
+        job = next((j for j in self._saved.jobs if j.id == job_id), None)
+        if job is None:
+            raise UpgradeError("That request does not exist.", 404)
+        return job
+
+    def _drop_workspace(self, job: Job) -> None:
+        folder = Path(job.workspace) if job.workspace else None
+        job.workspace = None
+        # The path comes from a file, so only a folder this service could have made is deleted.
+        if (
+            folder
+            and folder.name.startswith(PREFIX)
+            and folder.parent == Path(tempfile.gettempdir()).resolve()
+        ):
+            shutil.rmtree(folder, ignore_errors=True)
+
+    # --- what the owner sees --------------------------------------------------------------------
+
+    def _route(self) -> engine.Route | str:
+        chosen = self._saved.config.engine
+        if chosen == "off":
+            return "Choose which AI OpenCode may use, under App upgrades on the Agent screen."
+        if reason := self.state.ai_policy.blocked():
+            return REASONS[reason]
+        return engine.find_route(self.state, chosen)
+
+    def _source_problem(self) -> str | None:
+        return source.why_not(self.live_root)
+
+    def plan(self, kind: Kind, requirement: str, mod_id: str | None) -> Plan:
+        """The exact effect of a start. `digest` changes when anything in it does."""
+        with self.state.lock, self._lock:
+            route, exe = self._route(), opencode.find()
+            problem = None
+            if self._folder is None:
+                problem = "App upgrades need an app data folder."
+            elif kind == "source" and (why := self._source_problem()):
+                problem = why
+            elif kind == "source" and not self._saved.config.developer_mode:
+                problem = "Turn on developer mode under App upgrades to change the app's source."
+            elif exe is None:
+                problem = INSTALL_HINT
+            elif isinstance(route, str):
+                problem = route
+            where = "the AI you choose" if isinstance(route, str) else route.destination
+            if kind == "source":
+                does = "change a copy of the app's committed source code"
+                sent = "this request and the parts of the app's source code it reads"
+                then = "You then see the exact diff. The running app changes only if you apply it."
+            else:
+                does = f"change your mod “{mod_id}”" if mod_id else "write a mod"
+                sent = (
+                    "this request, the mod guide and that mod's files"
+                    if mod_id
+                    else "this request and the mod guide"
+                )
+                then = "The mod then waits in Mods. It runs only after you install and allow it."
+            text = (
+                f"Start OpenCode on this PC to {does}: “{requirement}”. It sends {sent} to {where}, in many "
+                f"requests that this app's daily limits do not count. No study data is sent. {then}"
+            )
+            spec = "" if isinstance(route, str) else route.spec.model_dump_json() + route.model
+            fields = [PLAN_VERSION, kind, requirement, mod_id, text, spec, str(exe), problem]
+            digest = hashlib.sha256(json.dumps(fields).encode()).hexdigest()
+            return Plan(text=text, digest=digest, problem=problem)
+
+    def _view(self, job: Job) -> JobView:
+        return JobView(
+            **job.model_dump(exclude={"workspace"}),
+            startable=job.state in STARTABLE,
+            plan=self.plan(job.kind, job.requirement, job.mod_id),
+        )
+
+    def view(self) -> UpgradesView:
+        with self.state.lock, self._lock:
+            route, exe = self._route(), opencode.find()
+            ready = not isinstance(route, str)
+            return UpgradesView(
+                available=self._folder is not None,
+                installed=exe is not None,
+                program=str(exe) if exe else None,
+                install_hint=INSTALL_HINT,
+                config=self._saved.config,
+                engine_problem=None if ready else route,
+                destination=route.destination if ready else None,
+                source_problem=self._source_problem(),
+                busy=self._busy(),
+                jobs=[self._view(j) for j in reversed(self._saved.jobs)],
+            )
+
+    def diff(self, job_id: str) -> str:
+        with self._lock:
+            job = self._job(job_id)
+            if job.diff_digest is None:
+                raise UpgradeError("There is no diff for this request.", 404)
+            return self._patch(job, job.diff_digest).decode("utf-8", "replace")
+
+    # --- owner's steps --------------------------------------------------------------------------
+
+    def configure(self, config: Config) -> None:
+        with self.state.lock, self._lock:
+            if self._busy():
+                raise UpgradeError("Cancel the running request first.")
+            if config.developer_mode and (why := self._source_problem()):
+                raise UpgradeError(why)
+            self._saved.config = config
+            self._save()
+
+    def draft(self, kind: Kind, requirement: str, mod_id: str | None = None) -> JobView:
+        requirement = requirement.strip()
+        with self.state.lock, self._lock:
+            if any(secret in requirement for secret in self.state.secrets.values()):
+                raise UpgradeError("The request contains one of your saved keys. Take it out first.", 422)
+            if kind == "source" and mod_id:
+                raise UpgradeError("Choose either a mod or the app's source.", 422)
+            if mod_id:
+                try:
+                    self._mods().files_of(mod_id)
+                except ModError as error:
+                    raise UpgradeError(f"That mod cannot be changed: {error}", 404) from None
+            if len(self._saved.jobs) >= MAX_JOBS:
+                old = next((j for j in self._saved.jobs if j.state not in (*BUSY, "applied")), None)
+                if old is None:
+                    raise UpgradeError("There are too many requests. Remove one first.")
+                self._forget(old)
+            job = Job(
+                id=token_hex(16),
+                kind=kind,
+                requirement=requirement,
+                mod_id=mod_id,
+                created_at=datetime.now(UTC).isoformat(timespec="seconds"),
+            )
+            self._saved.jobs.append(job)
+            self._save()
+            return self._view(job)
+
+    def _mods(self) -> ModStore:
+        return ModStore(self.state.data_dir)
+
+    def _busy(self) -> bool:
+        return any(j.state in BUSY for j in self._saved.jobs)
+
+    def start(self, job_id: str, digest: str) -> None:
+        with self.state.lock, self._lock:
+            job = self._job(job_id)
+            plan = self.plan(job.kind, job.requirement, job.mod_id)
+            if self._busy():
+                raise UpgradeError("OpenCode is already working on a request.")
+            if job.state not in STARTABLE:
+                raise UpgradeError("This request cannot be started now.")
+            if plan.problem:
+                raise UpgradeError(plan.problem)
+            if plan.digest != digest:
+                raise UpgradeError("The plan changed since you saw it. Read it again.")
+            route, exe = self._route(), opencode.find()
+            assert isinstance(route, engine.Route) and exe is not None
+            key = self.state.secrets.get(route.spec.api_key_secret) if route.spec.api_key_secret else None
+            self._drop_workspace(job)
+            self._patch_file(job).unlink(missing_ok=True)
+            workspace = Path(tempfile.mkdtemp(prefix=PREFIX, dir=Path(tempfile.gettempdir()).resolve()))
+            job.workspace = str(workspace)
+            job.state, job.message = "running", "OpenCode is working."
+            job.destination, job.steps, job.refused = route.destination, 0, 0
+            job.result_mod, job.files, job.diff_digest, job.checks = None, [], None, []
+            self._begin(job, lambda: self._build(job, workspace, exe, route, key))
+
+    def _begin(self, job: Job, work: Callable[[], None]) -> None:
+        self._cancel = None
+        self._save()
+        self._worker = threading.Thread(target=self._guard, args=(job, work), name="app-upgrade", daemon=True)
+        self._worker.start()
+
+    def cancel(self, job_id: str) -> None:
+        with self._lock:
+            if self._job(job_id).state not in BUSY:
+                raise UpgradeError("This request is not running.")
+        self.cancel_running("You cancelled it.")
+
+    def cancel_running(self, reason: str) -> None:
+        with self._lock:
+            if self._busy() and self._cancel is None:
+                self._cancel = reason
+
+    def wait(self, seconds: float = 30) -> None:
+        worker = self._worker
+        if worker is not None:
+            worker.join(seconds)
+
+    def close(self) -> None:
+        """When the app ends, nothing it started keeps running."""
+        self.cancel_running("The app closed.")
+        process = self._process
+        if process is not None:
+            opencode.end_tree(process)
+
+    def run_checks(self, job_id: str, digest: str) -> None:
+        with self._lock:
+            job = self._job(job_id)
+            if self._busy():
+                raise UpgradeError("Another request is still running.")
+            if job.state not in ("review", "checked", "checks_failed"):
+                raise UpgradeError("There is nothing to check for this request.")
+            self._patch(job, digest)
+            workspace = Path(job.workspace) if job.workspace else None
+            if workspace is None or not (workspace / "source").is_dir():
+                raise UpgradeError("The copy is gone. Build the change again.")
+            try:
+                plan = source.checks(job.files)
+            except SourceError as error:
+                raise UpgradeError(str(error)) from None
+            job.state, job.message, job.checks = "checking", "Running the checks.", []
+            self._begin(job, lambda: self._check(job, workspace, plan))
+
+    def apply(self, job_id: str, digest: str) -> None:
+        self._change_live(job_id, digest, undo=False)
+
+    def roll_back(self, job_id: str, digest: str) -> None:
+        self._change_live(job_id, digest, undo=True)
+
+    def _change_live(self, job_id: str, digest: str, *, undo: bool) -> None:
+        with self._lock:
+            job = self._job(job_id)
+            if undo and job.state != "applied":
+                raise UpgradeError("This change is not applied.")
+            if not undo and job.state != "checked":
+                raise UpgradeError("Run the checks first. A change is applied only after they all pass.")
+            if not undo and not self._saved.config.developer_mode:
+                raise UpgradeError("Turn on developer mode first.")
+            if why := self._source_problem():
+                raise UpgradeError(why)
+            patch = self._patch(job, digest)
+            try:
+                source.change_live(self.live_root, patch, undo=undo)
+            except SourceError as error:
+                raise UpgradeError(str(error)) from None
+            restart = "Restart the app to use it." if not undo else "Restart the app to finish."
+            job.state = "rolled_back" if undo else "applied"
+            job.message = f"{'Rolled back' if undo else 'Applied to the app source'}. {restart}"
+            self._drop_workspace(job)
+            self._save()
+
+    def forget(self, job_id: str, *, keep_applied: bool = False) -> None:
+        with self._lock:
+            job = self._job(job_id)
+            if job.state in BUSY:
+                raise UpgradeError("Cancel it first.")
+            if job.state == "applied" and not keep_applied:
+                raise UpgradeError("Roll it back first, or choose to keep the change.")
+            self._forget(job)
+            self._save()
+
+    def _forget(self, job: Job) -> None:
+        self._drop_workspace(job)
+        self._patch_file(job).unlink(missing_ok=True)
+        self._saved.jobs.remove(job)
+
+    # --- the worker -----------------------------------------------------------------------------
+
+    def _stopper(self, *, uses_ai: bool) -> Callable[[], str | None]:
+        checked = [0.0]
+
+        def stop() -> str | None:
+            if self._cancel:
+                return self._cancel
+            if uses_ai and monotonic() - checked[0] > 1:
+                checked[0] = monotonic()
+                if reason := self.state.ai_policy.blocked():
+                    return REASONS[reason]
+            return None
+
+        return stop
+
+    def _started(self, process) -> None:
+        self._process = process
+
+    def _clean(self, text: str) -> str:
+        for secret in self.state.secrets.values():
+            text = text.replace(secret, "[key]")
+        return re.sub(r"[^\S\n]+", " ", re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", text)).strip()
+
+    def _guard(self, job: Job, work: Callable[[], None]) -> None:
+        checking = job.state == "checking"
+        try:
+            work()
+            return
+        except Stopped as error:
+            end, text = "cancelled", str(error)
+        except (RunError, SourceError, ModError) as error:
+            end, text = "failed", str(error)
+        except Exception as error:  # a worker must never leave the request "running"
+            end, text = "failed", f"Something went wrong ({type(error).__name__}). Nothing was changed."
+        finally:
+            self._process = None
+        text = self._clean(text)
+        with self._lock:
+            if self._cancel:  # ending the program can look like its own failure first
+                end, text = "cancelled", self._cancel
+            # A stopped check leaves a diff the owner can still check again.
+            job.state = "review" if checking else end
+            job.message = text
+            if not checking:
+                self._drop_workspace(job)
+            self._save()
+
+    def _settle(self, job: Job, state: JobState, message: str) -> None:
+        with self._lock:
+            if self._cancel:
+                raise Stopped(self._cancel)
+            job.state, job.message = state, message
+            if job.kind == "mod":
+                self._drop_workspace(job)
+            self._save()
+
+    def _run(self, job: Job, exe: Path, prompt: str, cwd: Path, env: dict, limit: float) -> None:
+        before = job.steps, job.refused
+
+        def note(progress: Progress) -> None:
+            with self._lock:
+                job.steps, job.refused = before[0] + progress.steps, before[1] + progress.refused
+
+        opencode.run(
+            exe,
+            prompt,
+            cwd,
+            env,
+            stop=self._stopper(uses_ai=True),
+            timeout=limit,
+            on_progress=note,
+            started=self._started,
+        )
+
+    def _build(self, job: Job, workspace: Path, exe: Path, route: engine.Route, key: str | None) -> None:
+        env = opencode.child_env(workspace / "home", route.spec, route.model, key)
+        if job.kind == "source":
+            tree = source.copy(self.live_root, workspace)
+            opencode.self_check(exe, tree, env)
+            self._run(job, exe, _source_prompt(job.requirement), tree, env, SOURCE_SECONDS)
+            found = source.diff(workspace)
+            self._refuse_keys(found.patch.decode("utf-8", "replace"))
+            with self._lock:
+                self._patch_file(job).write_bytes(found.patch)
+                job.files, job.diff_digest = found.files, found.digest
+            self._settle(job, "review", "Read the diff. Nothing in the app has changed.")
+            return
+
+        room = workspace / "room"
+        self._furnish(job, room)
+        opencode.self_check(exe, room, env)
+        self._run(job, exe, _mod_prompt(job.requirement, job.mod_id), room, env, MOD_SECONDS)
+        try:
+            self._check_mod(job, room / "mod")
+        except ModError as error:
+            fix = (
+                f"The app refused the files in mod/: {error}\nCorrect them and follow GUIDE.md. "
+                f"The request was:\n{job.requirement}"
+            )
+            self._run(job, exe, fix, room, env, MOD_SECONDS)
+            self._check_mod(job, room / "mod")
+        if self._cancel:
+            raise Stopped(self._cancel)
+        package = self._mods().propose(room / "mod", job.mod_id)
+        manifest = package.manifest
+        with self._lock:
+            job.result_mod = manifest.id
+        self._settle(
+            job,
+            "ready",
+            f"{manifest.name} {manifest.version} is waiting in Mods. Install it there to use it.",
+        )
+
+    def _furnish(self, job: Job, room: Path) -> None:
+        room.mkdir()
+        shutil.copyfile(GUIDE, room / "GUIDE.md")
+        shutil.copytree(EXAMPLE, room / "example", ignore=shutil.ignore_patterns("__pycache__"))
+        (room / "mod").mkdir()
+        if job.mod_id is None:
+            return
+        old = self._mods().files_of(job.mod_id)
+        manifest = old.manifest
+        (room / "mod" / MANIFEST_NAME).write_text(
+            manifest.model_dump_json(indent=1, exclude_none=True), encoding="utf-8"
+        )
+        for name, text in ((manifest.entry, old.script), (manifest.style, old.style)):
+            if name:
+                (room / "mod" / name).write_text(text, encoding="utf-8", newline="")
+
+    def _check_mod(self, job: Job, folder: Path) -> None:
+        package = load_package(folder)
+        if job.mod_id and package.manifest.id != job.mod_id:
+            raise ModError(f'mod.json: id must stay "{job.mod_id}"', 422)
+        self._refuse_keys(package.manifest.model_dump_json() + package.script + package.style)
+
+    def _refuse_keys(self, text: str) -> None:
+        if any(secret in text for secret in self.state.secrets.values()):
+            raise RunError("The result contained one of your saved keys, so it was thrown away.")
+
+    def _check(self, job: Job, workspace: Path, plan: list[source.Check]) -> None:
+        env = source.check_env(workspace)
+        for check in plan:
+            lines: list[bytes] = []
+
+            def keep(line: bytes, lines=lines) -> None:
+                lines.append(line[:2000])
+                del lines[:-60]
+
+            code = opencode.supervise(
+                check.argv,
+                workspace / "source" / check.folder,
+                env,
+                on_line=keep,
+                stop=self._stopper(uses_ai=False),
+                timeout=check.minutes * 60,
+                started=self._started,
+            )
+            text = self._clean(b"".join(lines).decode("utf-8", "replace"))
+            result = CheckResult(
+                name=check.name, passed=code == 0, output="" if code == 0 else _clip(text, 3000)
+            )
+            with self._lock:
+                job.checks = [*job.checks, result]
+            if code != 0:
+                self._settle(job, "checks_failed", f"{check.name} failed, so this cannot be applied.")
+                return
+        done = "All checks passed." if plan else "These files have no automatic checks."
+        self._settle(job, "checked", f"{done} The app is still unchanged.")
+
+
+def _mod_prompt(requirement: str, mod_id: str | None) -> str:
+    task = (
+        f'Change the existing mod in mod/. Keep its id "{mod_id}" and raise its version.'
+        if mod_id
+        else "Write one new mod in the folder mod/."
+    )
+    return (
+        f"{task} It adds a feature to a desktop study app for its one user.\n"
+        "Read GUIDE.md first: it is the complete contract. example/ is a working mod.\n"
+        "Write only mod/mod.json, mod/mod.js and, if needed, mod/style.css. You have file tools only: no "
+        "shell and no internet, and you cannot run or test anything.\n"
+        "Ask for the fewest capabilities. If the feature needs something a mod cannot do, build the closest "
+        "useful part and say in the description what is missing. Never fake study data.\n\n"
+        f"The user's request:\n{requirement}\n"
+    )
+
+
+def _source_prompt(requirement: str) -> str:
+    return (
+        "This folder is a copy of the source of a desktop study app. Read CLAUDE.md, then make the smallest "
+        "complete change for the request below, with tests.\n"
+        f"Change only: {source.SCOPE}. No new packages, no database migrations, no changes to scripts, "
+        "workflows or settings files. You have file tools only: no shell and no internet. The user reads "
+        "your diff and runs the checks.\n\n"
+        f"The user's request:\n{requirement}\n"
+    )
+
+
+def of(state: AppState) -> UpgradeService:
+    with state.lock:
+        if state.upgrades is None:
+            state.upgrades = UpgradeService(state)
+        return state.upgrades
