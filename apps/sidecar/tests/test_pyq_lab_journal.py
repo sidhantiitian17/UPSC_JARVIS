@@ -130,3 +130,27 @@ def test_exact_v26_backup_upgrades_with_an_empty_lab(tmp_path):
                 new.execute(f"select * from {table}").fetchall()
                 == old.execute(f"select * from {table}").fetchall()
             )
+
+
+def test_full_mock_result_is_stored_and_old_attempts_stay_unchanged(client):
+    mock = {"paper": "gs", "penalty": 1 / 3, "seconds": 5400}
+    state = filled(client) | {"history": [{**ATTEMPT, "mock": mock}, {**ATTEMPT, "at": 2}]}
+    assert client.put(PATH, json=state).status_code == 200
+    history = client.get(PATH).json()["history"]
+    assert history[0]["mock"] == mock
+    assert "mock" not in history[1]
+
+
+@pytest.mark.parametrize(
+    "mock",
+    [
+        {"paper": "essay", "penalty": 0, "seconds": 1},
+        {"paper": "gs", "penalty": 1.5, "seconds": 1},
+        {"paper": "gs", "penalty": -0.1, "seconds": 1},
+        {"paper": "gs", "penalty": 0, "seconds": -1},
+        {"paper": "gs", "penalty": 0, "seconds": 1, "score": 200},
+    ],
+)
+def test_malformed_mock_result_is_refused(client, mock):
+    state = filled(client) | {"history": [{**ATTEMPT, "mock": mock}]}
+    assert client.put(PATH, json=state).status_code == 422

@@ -32,7 +32,7 @@ def build_router(state: AppState) -> APIRouter:
         if paper not in booklets.PAPERS:
             raise HTTPException(404, "Unknown booklet.")
 
-    @router.get("/journal", response_model=lab_journal.LabJournal)
+    @router.get("/journal", response_model=lab_journal.LabJournal, response_model_exclude_none=True)
     def read_journal() -> lab_journal.LabJournal:
         try:
             with state.lock:

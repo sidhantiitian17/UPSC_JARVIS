@@ -7165,6 +7165,7 @@ export interface components {
             keys: {
                 [key: string]: "a" | "b" | "c" | "d";
             };
+            mock?: components["schemas"]["MockInfo"] | null;
             /** Picks */
             picks: {
                 [key: string]: "a" | "b" | "c" | "d";
@@ -7914,6 +7915,21 @@ export interface components {
             items: components["schemas"]["MockCalendarEvent"][];
             /** Revision */
             revision: string;
+        };
+        /**
+         * MockInfo
+         * @description How a full paper was sat. Marks are derived from the keys, never stored.
+         */
+        MockInfo: {
+            /**
+             * Paper
+             * @enum {string}
+             */
+            paper: "gs" | "csat" | "other";
+            /** Penalty */
+            penalty: number;
+            /** Seconds */
+            seconds: number;
         };
         /** MockPreview */
         MockPreview: {

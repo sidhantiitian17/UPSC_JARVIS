@@ -2,7 +2,7 @@ import { lazy, Suspense, useState } from 'react'
 import { Button } from '../../components/ui/button'
 import { bookletKeys, officialPicks } from './booklet-keys'
 import { Clock } from './clock'
-import { CHOICES, nowMs, type Attempt, type Choice, type Picks } from './lab-model'
+import { CHOICES, nowMs, type Attempt, type Choice, type MockPaper, type Picks } from './lab-model'
 import { SheetReview } from './sheet-review'
 
 const BookletViewer = lazy(() => import('../booklet-viewer'))
@@ -15,6 +15,13 @@ export type Sheet = {
   count: number
   minutes: number
 }
+
+const PENALTIES = [
+  ['1/3', '⅓ (UPSC)', 1 / 3],
+  ['1/4', '¼', 1 / 4],
+  ['1/2', '½', 1 / 2],
+  ['0', '0', 0]
+] as const
 
 /** A PDF beside an answer sheet. Nothing is recorded until the owner starts and submits. */
 export function SheetMock({
@@ -30,12 +37,28 @@ export function SheetMock({
   const [picks, setPicks] = useState<Picks>({})
   const [end, setEnd] = useState<number | null>(null)
   const [study, setStudy] = useState(false)
+  const [penalty, setPenalty] = useState<string>(PENALTIES[0][0])
   const tr = (en: string, hi: string): string => (hindi ? hi : en)
   const ids = Array.from({ length: count }, (_, i) => `${book ?? 'PDF'}-${i + 1}`)
   const scored = Boolean(book && bookletKeys[book])
 
   function submit(): void {
-    onDone({ title, at: nowMs(), ids, picks, keys: book ? officialPicks(book) : {} })
+    const at = nowMs()
+    const limit = minutes * 60
+    const paper: MockPaper = book ? (book.startsWith('gs') ? 'gs' : 'csat') : 'other'
+    const seconds = end === null ? 0 : Math.round((at - end) / 1000) + limit
+    onDone({
+      title,
+      at,
+      ids,
+      picks,
+      keys: book ? officialPicks(book) : {},
+      mock: {
+        paper,
+        penalty: PENALTIES.find(([value]) => value === penalty)?.[2] ?? 1 / 3,
+        seconds: Math.max(0, Math.min(limit, seconds))
+      }
+    })
   }
 
   function choose(id: string, choice: Choice): void {
@@ -60,6 +83,22 @@ export function SheetMock({
                   ? tr('Close solutions', 'हल बंद करें')
                   : tr('Study & review', 'अध्ययन और हल')}
               </Button>
+            )}
+            {scored && (
+              <label className="flex items-center gap-2 text-sm">
+                {tr('Negative marking', 'ऋणात्मक अंकन')}
+                <select
+                  className="min-h-10 rounded-lg border border-line bg-app-bg px-2"
+                  value={penalty}
+                  onChange={(e) => setPenalty(e.target.value)}
+                >
+                  {PENALTIES.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
             )}
             <Button
               variant="primary"
