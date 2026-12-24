@@ -72,3 +72,10 @@ Feature: Scanned books
   Scenario: Clearing library data removes OCR text
     When the owner clears Library data
     Then OCR text, progress and paragraphs are removed and the PDF files stay
+
+  Scenario: The reader and search show what is OCR text
+    Given a scanned book with OCR text
+    When its paragraphs show in search or beside the page
+    Then each one is marked as OCR text with its confidence, or as the owner's corrected text
+    And bookmarks and study sessions can start from it
+    But highlights, exact quotations and practice cards are not offered on it

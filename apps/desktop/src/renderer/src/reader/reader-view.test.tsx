@@ -114,6 +114,38 @@ describe('ReaderView', () => {
     )
   })
 
+  it('offers bookmarks, but no exact-quotation tools, on marked OCR text', async () => {
+    const { api } = setup({ ...DOC, scanned: true, chunks: 12 })
+    const answer = api.getMockImplementation()!
+    api.mockImplementation(async (req) =>
+      req.path.endsWith('/pages/4/chunks')
+        ? {
+            status: 200,
+            body: [
+              {
+                id: 9,
+                page: 4,
+                ordinal: 0,
+                text: 'Machine words',
+                char_start: 0,
+                char_end: 13,
+                text_source: 'ocr',
+                confidence: 83.6
+              }
+            ]
+          }
+        : answer(req)
+    )
+    const { engine } = fakeEngine()
+    render(<ReaderView documentId={7} engine={engine} onBack={() => {}} />)
+    expect(await screen.findByText('OCR text · confidence 84%')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /set start bookmark/i })).toBeEnabled()
+    expect(
+      screen.queryByRole('button', { name: /annotate|practice recall|ask from|related/i })
+    ).toBeNull()
+    expect(screen.queryByText(/^Reading only\./)).toBeNull()
+  })
+
   it('goes to next and previous pages and stops at the ends', async () => {
     setup({ ...DOC, last_page: 10 })
     const { engine, renders } = fakeEngine()
