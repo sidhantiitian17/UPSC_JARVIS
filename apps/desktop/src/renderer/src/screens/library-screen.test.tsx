@@ -15,11 +15,19 @@ const DOC = {
 
 type Res = { status: number; body: unknown }
 
-function setup(opts: { docs?: unknown[]; picked?: string | null; add?: Res; hits?: unknown[] }): {
+function setup(opts: {
+  docs?: unknown[]
+  picked?: string | null
+  add?: Res
+  hits?: unknown[]
+  annotations?: unknown[]
+  annotationDelete?: Res
+}): {
   api: ReturnType<typeof vi.fn>
   pickPdf: ReturnType<typeof vi.fn>
 } {
   let docs = opts.docs ?? []
+  let annotations = opts.annotations ?? []
   const api = vi.fn(async (req: { method: string; path: string; body?: unknown }): Promise<Res> => {
     if (req.method === 'GET' && req.path === '/library/documents')
       return { status: 200, body: docs }
@@ -27,6 +35,13 @@ function setup(opts: { docs?: unknown[]; picked?: string | null; add?: Res; hits
       const res = opts.add ?? { status: 200, body: { ...DOC, duplicate: false, warning: null } }
       if (res.status === 200) docs = [...docs, res.body]
       return res
+    }
+    if (req.method === 'GET' && req.path.startsWith('/library/documents/1/annotations'))
+      return { status: 200, body: annotations }
+    if (req.method === 'DELETE' && req.path === '/library/documents/1/chunks/11/annotation') {
+      const result = opts.annotationDelete ?? { status: 200, body: { deleted: true } }
+      if (result.status === 200) annotations = []
+      return result
     }
     if (req.method === 'GET' && req.path.startsWith('/library/search'))
       return { status: 200, body: opts.hits ?? [] }
@@ -152,5 +167,76 @@ describe('Library screen', () => {
     await userEvent.click(await screen.findByRole('button', { name: /open laxmikanth polity/i }))
     await userEvent.click(await screen.findByRole('button', { name: /back to library/i }))
     expect(await screen.findByRole('list', { name: /documents/i })).toBeInTheDocument()
+  })
+  it('deletes a private annotation without opening absent PDF or showing any note', async () => {
+    const id = 'a'.repeat(32)
+    const { api } = setup({
+      docs: [DOC],
+      annotations: [{ id, version: 2, document_id: 1, chunk_id: 11, page: 42, ordinal: 0 }]
+    })
+    render(<LibraryScreen />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Manage highlights for Laxmikanth Polity' })
+    )
+    await screen.findByText('Page 42 · paragraph 1')
+    expect(api.mock.calls.some(([r]) => r.path.endsWith('/file'))).toBe(false)
+    expect(screen.queryByLabelText('Private margin note')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Delete selected annotation' })).toBeDisabled()
+    await userEvent.click(screen.getByLabelText('Confirm deletion of this annotation.'))
+    await userEvent.click(screen.getByRole('button', { name: 'Delete selected annotation' }))
+    await screen.findByText('No saved highlights in this list.')
+    expect(api).toHaveBeenCalledWith({
+      method: 'DELETE',
+      path: '/library/documents/1/chunks/11/annotation',
+      body: { id, version: 2, confirmed: true }
+    })
+  })
+  it('refuses mismatched inventory and does not reveal notes', async () => {
+    const { api } = setup({
+      docs: [DOC],
+      annotations: [
+        {
+          id: 'a'.repeat(32),
+          version: 2,
+          document_id: 99,
+          chunk_id: 11,
+          page: 42,
+          ordinal: 0,
+          note: 'SECRET'
+        }
+      ]
+    })
+    render(<LibraryScreen />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Manage highlights for Laxmikanth Polity' })
+    )
+    await screen.findByRole('alert')
+    expect(screen.queryByText('SECRET')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Delete selected annotation' })
+    ).not.toBeInTheDocument()
+    expect(api.mock.calls.filter(([r]) => r.method === 'DELETE')).toHaveLength(0)
+  })
+  it('hides refused deletion and requires fresh selection after refresh', async () => {
+    const { api } = setup({
+      docs: [DOC],
+      annotations: [
+        { id: 'a'.repeat(32), version: 2, document_id: 1, chunk_id: 11, page: 42, ordinal: 0 }
+      ],
+      annotationDelete: { status: 409, body: { detail: 'Changed' } }
+    })
+    render(<LibraryScreen />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Manage highlights for Laxmikanth Polity' })
+    )
+    await userEvent.click(await screen.findByLabelText('Confirm deletion of this annotation.'))
+    await userEvent.click(screen.getByRole('button', { name: 'Delete selected annotation' }))
+    await screen.findByRole('alert')
+    expect(
+      screen.queryByRole('button', { name: 'Delete selected annotation' })
+    ).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh highlights' }))
+    expect(await screen.findByRole('button', { name: 'Delete selected annotation' })).toBeDisabled()
+    expect(api.mock.calls.filter(([r]) => r.method === 'DELETE')).toHaveLength(1)
   })
 })

@@ -1,6 +1,8 @@
 import type {
   ApiRequest,
   ApiResponse,
+  BackupExportResult,
+  BackupRestoreResult,
   FocusApi,
   PetApi,
   SecretsApi,
@@ -16,6 +18,8 @@ declare global {
       secrets: SecretsApi
       pet: PetApi
       focus: FocusApi
+      exportStudyBackup: () => Promise<BackupExportResult>
+      restoreStudyBackup: () => Promise<BackupRestoreResult>
       pickFolder: () => Promise<string | null>
       pickPdf: () => Promise<string | null>
       idleSeconds: () => Promise<number>

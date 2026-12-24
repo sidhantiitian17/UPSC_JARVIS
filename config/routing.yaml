@@ -3,10 +3,13 @@
 # IMPORTANT: model names below are PLACEHOLDERS. Check what your accounts/installs actually offer
 # (OmniRoute dashboard, Google AI Studio, `ollama list`) and edit them here.
 # Providers of kind `one_time_credit` are disabled unless you set `enabled: true` (no silent paid tiers).
+# Verified recall is deterministic. Study/PYQ tagging selects only explicitly enabled local providers.
+# Setting an online API key does not send your study material to that provider.
 providers:
   ollama:
     type: openai_compat
     kind: local
+    enabled: false   # use Settings > Local model to explicitly opt into study tagging
     base_url: http://127.0.0.1:11434/v1
   omniroute:
     type: openai_compat

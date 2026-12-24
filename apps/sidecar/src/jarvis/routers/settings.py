@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, field_validator
 from jarvis.db.migrate import current_version
 from jarvis.guards.service import sleep_config
 from jarvis.llm.client import AllProvidersFailed
+from jarvis.llm.local_setup import LocalSetupIn, LocalSetupOut, SetupConflict, SetupRevision
 from jarvis.llm.types import Message
 from jarvis.state import AppState
 
@@ -195,6 +196,46 @@ def build_router(state: AppState) -> APIRouter:
             state.secrets.set(name, "")
             state.rebuild_llm()
         return SecretOut(name=name, set=False)
+
+    @router.get("/settings/local-model", response_model=LocalSetupOut)
+    def get_local_model() -> LocalSetupOut:
+        with state.lock:
+            return state.local_model
+
+    @router.put("/settings/local-model", response_model=LocalSetupOut)
+    def put_local_model(body: LocalSetupIn) -> LocalSetupOut:
+        with state.lock:
+            try:
+                return state.save_local_model(body)
+            except SetupConflict as e:
+                raise HTTPException(status_code=409, detail=str(e)) from e
+
+    @router.post("/llm/test-local", response_model=AiTestOut)
+    def test_local_model(body: SetupRevision) -> AiTestOut:
+        with state.lock:
+            try:
+                client = state.local_ping_client(body.revision)
+            except SetupConflict as e:
+                raise HTTPException(status_code=409, detail=str(e)) from e
+            try:
+                result = client.complete(
+                    "ping",
+                    [
+                        Message("system", "Connectivity test only. Reply: pong."),
+                        Message("user", f"ping {uuid.uuid4().hex}"),
+                    ],
+                    local_only=True,
+                    queue_on_failure=False,
+                    timeout=10,
+                )
+            except AllProvidersFailed:
+                return AiTestOut(
+                    ok=False,
+                    error="Local model unavailable; check the saved service and installed tag.",
+                )
+            return AiTestOut(
+                ok=True, provider=result.provider, model=result.model, text=result.text.strip()[:200]
+            )
 
     @router.post("/llm/test", response_model=AiTestOut)
     def llm_test() -> AiTestOut:

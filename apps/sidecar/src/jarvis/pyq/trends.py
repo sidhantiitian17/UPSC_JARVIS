@@ -1,10 +1,12 @@
-"""PYQ weightage per subject and the Direction Drift Alert (specs/pyq-trends.feature)."""
+"""Local Prelims GS-I tag trends and Direction Drift Alert (specs/pyq-trends.feature)."""
 
 from __future__ import annotations
 
 import sqlite3
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
+
+from jarvis.gate.evidence import checked_pass
 
 MIN_TAGGED = 30
 MIN_VERIFIED_MINUTES = 120
@@ -14,8 +16,8 @@ HEAVY_MIN_TIME = 40
 HEAVY_MAX_WEIGHT = 10
 
 NOT_ENOUGH = (
-    "Not enough data yet. Tag at least 30 PYQs and verify about 2 hours of study to see where your time "
-    "and the exam's weightage differ."
+    "Not enough data yet. Tag at least 30 readable Prelims GS-I questions and verify about 2 hours "
+    "of study to compare your time with your tagged sample."
 )
 
 
@@ -39,12 +41,19 @@ def subject_of_node(conn: sqlite3.Connection, node_id: str) -> tuple[str, str] |
 
 
 def trends(conn: sqlite3.Connection) -> dict:
+    eligible: set[str] = set()
     per_q: dict[str, tuple[int, list[str]]] = {}
     for r in conn.execute(
-        "select p.id, p.year, t.node_id from pyq_tag t join pyq p on p.id = t.pyq_id "
-        "where t.status = 'accepted' order by p.id, t.rowid"
+        "select p.id, p.year, p.stem, t.node_id from pyq p "
+        "left join pyq_tag t on t.pyq_id = p.id and t.status = 'accepted' "
+        "where p.phase = 'prelims' and p.paper = 'gs-paper-1' and p.status != 'failed' "
+        "order by p.id, t.rowid"
     ):
-        per_q.setdefault(r["id"], (r["year"], []))[1].append(r["node_id"])
+        if not r["stem"].strip():
+            continue
+        eligible.add(r["id"])
+        if r["node_id"] is not None:
+            per_q.setdefault(r["id"], (r["year"], []))[1].append(r["node_id"])
 
     subjects: dict[str, dict] = {}
     years: set[int] = set()
@@ -72,7 +81,7 @@ def trends(conn: sqlite3.Connection) -> dict:
                 "share_pct": round(100 * s["total"] / grand) if grand else 0,
             }
         )
-    with_text = conn.execute("select count(*) from pyq where trim(stem) != ''").fetchone()[0]
+    with_text = len(eligible)
     return {
         "years": sorted(years),
         "subjects": out,
@@ -92,7 +101,7 @@ def _time_by_subject(conn: sqlite3.Connection, now: datetime) -> dict[str, float
     minutes: dict[str, float] = defaultdict(float)
     for r in conn.execute(
         "select s.id, s.focused_seconds from gate_result g join study_session s on s.id = g.session_id "
-        "where g.passed = 1 and g.skipped = 0 and g.finished_at >= ?",
+        f"where {checked_pass('g')} and g.finished_at >= ?",
         (since,),
     ):
         subs = {sub[0] for n in tags.get(r["id"], []) if (sub := subject_of_node(conn, n))}
@@ -137,8 +146,8 @@ def drift(conn: sqlite3.Connection, now: datetime | None = None) -> dict:
                         "weight_share_pct": w,
                         "time_share_pct": ts,
                         "text": (
-                            f"{r['title']} makes up {w}% of tagged PYQs but only {ts}% of your verified time "
-                            "in the last 4 weeks. Try giving one of your next focus blocks to it."
+                            f"{r['title']} makes up {w}% of your tagged Prelims GS-I sample but only {ts}% "
+                            "of your verified time in the last 4 weeks. Try a focus block for it next."
                         ),
                     }
                 )
@@ -150,15 +159,16 @@ def drift(conn: sqlite3.Connection, now: datetime | None = None) -> dict:
                         "weight_share_pct": w,
                         "time_share_pct": ts,
                         "text": (
-                            f"{r['title']} took {ts}% of your verified time but is {w}% of tagged PYQs. "
-                            "Keep going if you enjoy it; the next block could go to a higher-weight subject."
+                            f"{r['title']} took {ts}% of your verified time but is {w}% of your tagged "
+                            "Prelims GS-I sample. If you're focusing on GS-I, consider a subject "
+                            "with a larger share."
                         ),
                     }
                 )
     return {
         "enough_data": enough,
         "message": (
-            ("Your verified time and the exam's weightage are compared over the last 4 weeks.")
+            "Your tagged Prelims GS-I sample is compared with verified time over the last 4 weeks."
             if enough
             else NOT_ENOUGH
         ),

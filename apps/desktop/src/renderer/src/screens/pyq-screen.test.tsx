@@ -1,6 +1,8 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { GateProvider, useGate } from '../gate/gate-host'
 import { PyqScreen } from './pyq-screen'
 
 const paper = (over: object = {}): object => ({
@@ -36,13 +38,100 @@ const q = (over: object = {}): object => ({
   ...over
 })
 
+const source = {
+  chunk_id: 48,
+  document_id: 7,
+  title: 'Coast field notes',
+  page: 2,
+  char_start: 100,
+  char_end: 163,
+  text: 'Mangrove forests prevent coastal erosion by reducing wave energy.',
+  matched_terms: ['mangrove', 'forests', 'erosion'],
+  coverage: 0.6
+}
+
+function ReaderTarget(): React.JSX.Element {
+  const { readerRequest } = useGate()
+  return (
+    <p>
+      Opened document {readerRequest?.documentId}, page {readerRequest?.page}
+    </p>
+  )
+}
+
 type Res = { status: number; body: unknown }
 function setup(
-  opts: { papers?: object[]; questions?: object[]; verify?: Res; imported?: object } = {}
+  opts: {
+    papers?: object[]
+    questions?: object[]
+    verify?: Res
+    imported?: object
+    resumed?: boolean
+    csatExpired?: boolean
+    orderingReceipt?: boolean
+    readingReceipt?: boolean
+    handoffChanged?: boolean
+    practiceUnscored?: boolean
+  } = {}
 ): ReturnType<typeof vi.fn> {
   let papers = opts.papers ?? []
+  let sourceSaved = false
+  let bouncerSaved = false
+  let handoffReads = 0
   const api = vi.fn(async (req: { method: string; path: string; body?: unknown }): Promise<Res> => {
+    if (req.path.endsWith('/three-pass') && req.method === 'GET') return { status: 200, body: null }
+    if (req.path === '/csat/sessions/current') return { status: 200, body: null }
+    if (req.path === '/csat/sessions') {
+      const ordering = (req.body as { topic: string }).topic === 'ordering'
+      const reading = (req.body as { topic: string }).topic === 'reading'
+      return {
+        status: 200,
+        body: {
+          session_id: 'synthetic-csat',
+          topic: reading ? 'reading' : ordering ? 'ordering' : 'percentages',
+          size: 5,
+          seconds_until_expiry: 2700,
+          items: [
+            {
+              position: 1,
+              topic: reading ? 'reading' : ordering ? 'ordering' : 'percentages',
+              prompt: reading
+                ? 'Only the repaired book may return to the shelf.'
+                : ordering
+                  ? 'What is Arun’s position?'
+                  : 'Synthetic price exercise.',
+              options: reading
+                ? ['Unrepaired book', 'Repaired book', 'Any book', 'No book']
+                : ordering
+                  ? ['Position 1', 'Position 2', 'Position 3', 'Position 4']
+                  : ['20 INR', '30 INR', '40 INR', '50 INR'],
+              answered: false
+            }
+          ]
+        }
+      }
+    }
+    if (req.path === '/csat/sessions/synthetic-csat/answers/1') {
+      if (opts.csatExpired) return { status: 404, body: { detail: 'Session expired.' } }
+      return {
+        status: 200,
+        body: {
+          session_id: 'synthetic-csat',
+          position: 1,
+          choice: 'b',
+          correct_choice: 'b',
+          outcome: 'correct',
+          worked_steps: opts.readingReceipt
+            ? ['Passage evidence: Only the repaired book may return to the shelf.']
+            : opts.orderingReceipt
+              ? ['The only order from left to right is Bela → Arun → Chitra → Dev → Farah.']
+              : ['Thirty is three tenths of a hundred.', 'Answer: 30 INR.']
+        }
+      }
+    }
     if (req.path === '/pyq/papers') return { status: 200, body: papers }
+    if (req.path.includes('review_revision='))
+      return { status: 409, body: { detail: 'The original PYQ edition has changed.' } }
     if (req.path === '/pyq/import') {
       papers = [paper()]
       return {
@@ -98,6 +187,235 @@ function setup(
           }
         ]
       }
+    if (req.path.endsWith('/drill') || req.path.endsWith('/drill-id/note'))
+      return {
+        status: 200,
+        body: {
+          drill_id: 'drill-id',
+          stage: req.method === 'PUT' ? 'done' : 'notes',
+          stage_until: new Date(Date.now() + 120_000).toISOString(),
+          note: req.method === 'PUT' ? (req.body as { note: string }).note : null,
+          verdict: { outcome: 'expired', correct_choice: null },
+          attempt: { attempt_id: 'fixture-attempt', year: 2023, paper: 'gs-paper-1', number: 1 }
+        }
+      }
+    if (req.path === '/pyq/bouncers')
+      return {
+        status: 200,
+        body: bouncerSaved
+          ? [
+              {
+                question_id: 'PRE-2023-GS1-001',
+                stem: 'Synthetic Bouncer prompt',
+                year: 2023,
+                paper: 'gs-paper-1',
+                number: 1,
+                page: 3,
+                current: true
+              }
+            ]
+          : []
+      }
+    if (req.path.endsWith('/bouncer')) {
+      if (req.method === 'PUT') bouncerSaved = true
+      if (req.method === 'DELETE') bouncerSaved = false
+      return { status: 200, body: { saved: bouncerSaved, current: bouncerSaved } }
+    }
+    if (req.path.endsWith('/practice'))
+      return {
+        status: 200,
+        body: {
+          attempt_id: 'fixture-attempt',
+          resumed: opts.resumed ?? false,
+          question_id: 'PRE-2023-GS1-001',
+          year: 2023,
+          paper: 'gs-paper-1',
+          number: 1,
+          page: 3,
+          stem: 'Select one of these synthetic options.',
+          options: ['First choice', 'Second choice', 'Third choice', 'Fourth choice'],
+          source_url: 'https://www.upsc.gov.in/example.pdf',
+          started_at: new Date().toISOString(),
+          expires_at: new Date(Date.now() + 120_000).toISOString()
+        }
+      }
+    if (req.path === '/pyq/practice/fixture-attempt/sources') {
+      handoffReads += 1
+      if (opts.handoffChanged && handoffReads > 1)
+        return { status: 409, body: { detail: 'This PDF changed since it was added.' } }
+      return {
+        status: 200,
+        body: {
+          attempt_id: 'fixture-attempt',
+          question_id: 'PRE-2023-GS1-001',
+          saved: [],
+          suggestions: [
+            {
+              chunk_id: 123,
+              document_id: 456,
+              title: 'Synthetic reader',
+              page: 2,
+              text: 'Synthetic source candidate.',
+              char_start: 0,
+              char_end: 27,
+              matched_terms: ['synthetic'],
+              coverage: 1,
+              book_sha256: 'f'.repeat(64)
+            }
+          ]
+        }
+      }
+    }
+    if (req.path.startsWith('/pyq/practice/') && req.path.endsWith('/finish'))
+      return {
+        status: 200,
+        body: {
+          attempt_id: 'fixture-attempt',
+          choice: 'a',
+          correct_choice: opts.practiceUnscored ? null : 'b',
+          outcome: opts.practiceUnscored ? 'unscored' : 'incorrect',
+          elapsed_seconds: 12,
+          confidence_pct: (req.body as { confidence_pct?: number }).confidence_pct ?? null
+        }
+      }
+    if (req.path === '/pyq/sectional/topics')
+      return {
+        status: 200,
+        body: [{ topic_id: 'gs2.polity', title: 'Constitution and Polity', eligible: 5 }]
+      }
+    if (req.path === '/pyq/sectional/active' || req.path === '/pyq/sectional/latest')
+      return { status: 200, body: null }
+    if (req.path === '/pyq/sectional' || req.path === '/pyq/sectional/run-1/finish') {
+      const done = req.path.endsWith('/finish')
+      return {
+        status: 200,
+        body: {
+          run_id: 'run-1',
+          topic_id: 'gs2.polity',
+          topic_title: 'Constitution and Polity',
+          size: 5,
+          rubric: 'no_penalty',
+          started_at: new Date().toISOString(),
+          expires_at: new Date(Date.now() + 360_000).toISOString(),
+          status: done ? 'finished' : 'active',
+          invalidated_items: [],
+          items: [
+            {
+              position: 1,
+              question_id: 'fixture-1',
+              year: 2024,
+              number: 5,
+              page: 3,
+              stem: 'Synthetic sectional prompt.',
+              options: ['One', 'Two', 'Three', 'Four'],
+              source_url: 'https://www.upsc.gov.in/example.pdf',
+              choice: done ? 'b' : null
+            }
+          ],
+          result: done
+            ? {
+                points_thirds: 6,
+                max_points_thirds: 30,
+                correct: 1,
+                incorrect: 0,
+                skipped: 4,
+                answers: [{ position: 1, choice: 'b', correct_choice: 'b', outcome: 'correct' }]
+              }
+            : null
+        }
+      }
+    }
+    if (req.path === '/pyq/sectional/run-1/items/1')
+      return {
+        status: 200,
+        body: { run_id: 'run-1', position: 1, choice: (req.body as { choice: string }).choice }
+      }
+    if (req.path === '/pyq/practice/insights') {
+      const one = {
+        completed: 1,
+        eligible: 0,
+        correct: 0,
+        incorrect: 0,
+        old_revision: 1,
+        unscored: 0,
+        expired: 0,
+        skipped: 0,
+        stale: 0,
+        invalid: 0,
+        unclassified_incorrect: 0,
+        mistakes: { conceptual: 0, revision: 0, silly: 0, over_elimination: 0 },
+        accuracy_pct: null,
+        median_elapsed_seconds: null
+      }
+      return {
+        status: 200,
+        body: {
+          overall: {
+            ...one,
+            completed: 4,
+            eligible: 3,
+            correct: 1,
+            incorrect: 2,
+            accuracy_pct: 33,
+            median_elapsed_seconds: 40,
+            unclassified_incorrect: 1,
+            mistakes: { ...one.mistakes, silly: 1 }
+          },
+          topics: [{ node_id: 'gs3.environment', title: 'Environment', counts: one }],
+          calibration: {
+            first: {
+              eligible: 4,
+              with_confidence: 3,
+              missing: 1,
+              brier: 0.125,
+              bins: [{ confidence_pct: 75, attempts: 1, correct: 1, observed_accuracy_pct: 100 }]
+            },
+            repeats: {
+              eligible: 0,
+              with_confidence: 0,
+              missing: 0,
+              brier: null,
+              bins: [{ confidence_pct: 75, attempts: 0, correct: 0, observed_accuracy_pct: null }]
+            }
+          }
+        }
+      }
+    }
+    if (req.path === '/pyq/traps/stats')
+      return {
+        status: 200,
+        body: {
+          eligible_attempts: 2,
+          rows: [
+            {
+              kind: 'extreme_modifier',
+              eligible_attempts: 2,
+              correct_attempts: 1,
+              distinct_questions: 1,
+              accuracy_pct: 50
+            },
+            {
+              kind: 'word_substitution',
+              eligible_attempts: 0,
+              correct_attempts: 0,
+              distinct_questions: 0,
+              accuracy_pct: null
+            }
+          ]
+        }
+      }
+    if (req.path === '/pyq/practice/fixture-attempt/traps')
+      return {
+        status: 200,
+        body: {
+          cues: [{ kind: 'extreme_modifier', evidence: [{ location: 'stem', text: 'always' }] }]
+        }
+      }
+    if (req.path.endsWith('/autopsy'))
+      return {
+        status: 200,
+        body: { card_id: 42, mistake_type: 'silly', due: new Date().toISOString() }
+      }
     if (req.path.endsWith('/suggest-tags'))
       return {
         status: 200,
@@ -135,6 +453,14 @@ function setup(
           }
         ]
       }
+    if (/\/sources(?:\/48)?(?:\?.*)?$/.test(req.path)) {
+      if (req.method === 'PUT') sourceSaved = true
+      if (req.method === 'DELETE') sourceSaved = false
+      return {
+        status: 200,
+        body: { saved: sourceSaved ? [source] : [], suggestions: sourceSaved ? [] : [source] }
+      }
+    }
     if (req.method === 'PUT')
       return {
         status: 200,
@@ -170,6 +496,425 @@ describe('PYQ screen', () => {
     )
     expect(await screen.findByText(/imported 1587 questions/i)).toBeInTheDocument()
     expect(await screen.findByText(/prelims 2023/i)).toBeInTheDocument()
+  })
+
+  it('answers a timed PYQ without revealing the key first, then explicitly saves a mistake', async () => {
+    const api = setup({
+      papers: [paper()],
+      questions: [q({ status: 'verified', answer: 'b', answer_source: 'owner-verified' })]
+    })
+    render(<PyqScreen />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: /review prelims 2023 gs-paper-1/i })
+    )
+    await userEvent.click(await screen.findByRole('button', { name: /practise question 1/i }))
+    expect(await screen.findByText('Select one of these synthetic options.')).toBeInTheDocument()
+    expect(screen.getByText(/not an official score/i)).toBeInTheDocument()
+    expect(screen.queryByText(/owner-confirmed answer:/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: /^answer$/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /show wording cues/i })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: /first choice/i }))
+    await userEvent.click(screen.getByRole('button', { name: /submit practice answer/i }))
+    expect(await screen.findByText(/owner-confirmed answer: b/i)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /show wording cues/i }))
+    expect(await screen.findByText(/question wording: always/i)).toBeInTheDocument()
+    expect(api).not.toHaveBeenCalledWith(
+      expect.objectContaining({ path: expect.stringContaining('/autopsy') })
+    )
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /mistake type/i }), 'silly')
+    await userEvent.click(screen.getByRole('button', { name: /add mistake to review/i }))
+    expect(await screen.findByText(/added to your review queue/i)).toBeInTheDocument()
+    expect(api).toHaveBeenCalledWith({
+      method: 'POST',
+      path: '/pyq/practice/fixture-attempt/autopsy',
+      body: { mistake_type: 'silly' }
+    })
+  })
+
+  it('looks up receipt-bound source candidates only on request and refuses changed edition on opening', async () => {
+    const api = setup({ papers: [paper()], questions: [q()], handoffChanged: true })
+    render(<PyqScreen />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: /review prelims 2023 gs-paper-1/i })
+    )
+    await userEvent.click(await screen.findByRole('button', { name: /practise question 1/i }))
+    expect(
+      screen.queryByRole('button', { name: /find local reading candidates/i })
+    ).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: /first choice/i }))
+    await userEvent.click(screen.getByRole('button', { name: /submit practice answer/i }))
+    const lookup = await screen.findByRole('button', { name: /find local reading candidates/i })
+    expect(
+      api.mock.calls.some(([req]) => req.path === '/pyq/practice/fixture-attempt/sources')
+    ).toBe(false)
+    await userEvent.click(lookup)
+    expect(await screen.findByText('Synthetic source candidate.')).toBeInTheDocument()
+    expect(screen.getByText(/not proof of relevance/i)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /recheck and open page 2/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/PDF changed/i)
+    expect(screen.queryByText('Synthetic source candidate.')).not.toBeInTheDocument()
+    expect(
+      api.mock.calls
+        .filter(([req]) => req.path === '/pyq/practice/fixture-attempt/sources')
+        .map(([req]) => req.method)
+    ).toEqual(['GET', 'GET'])
+    expect(
+      api.mock.calls.some(([req]) => req.method === 'PUT' && req.path.includes('/sources'))
+    ).toBe(false)
+  })
+
+  it('does not offer a receipt-bound source handoff on an unscored practice', async () => {
+    const api = setup({ papers: [paper()], questions: [q()], practiceUnscored: true })
+    render(<PyqScreen />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: /review prelims 2023 gs-paper-1/i })
+    )
+    await userEvent.click(await screen.findByRole('button', { name: /practise question 1/i }))
+    await userEvent.click(screen.getByRole('radio', { name: /first choice/i }))
+    await userEvent.click(screen.getByRole('button', { name: /submit practice answer/i }))
+    expect(await screen.findByText(/saved as unscored/i)).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /find local reading candidates/i })
+    ).not.toBeInTheDocument()
+    expect(
+      api.mock.calls.some(([req]) => req.path === '/pyq/practice/fixture-attempt/sources')
+    ).toBe(false)
+  })
+
+  it('opens the three-pass plan after a scored result without enrolling automatically', async () => {
+    const api = setup({ papers: [paper()], questions: [q()] })
+    render(<PyqScreen />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: /review prelims 2023 gs-paper-1/i })
+    )
+    await userEvent.click(await screen.findByRole('button', { name: /practise question 1/i }))
+    expect(screen.queryByRole('button', { name: /open three-pass plan/i })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: /first choice/i }))
+    await userEvent.click(screen.getByRole('button', { name: /submit practice answer/i }))
+    await userEvent.click(await screen.findByRole('button', { name: /open three-pass plan/i }))
+    expect(await screen.findByRole('button', { name: /enroll this receipt/i })).toBeInTheDocument()
+    expect(
+      api.mock.calls.filter(([req]) => req.path.includes('three-pass')).map(([req]) => req.method)
+    ).toEqual(['GET'])
+  })
+
+  it('records an optional explicit probability before revealing the practice answer', async () => {
+    const api = setup({ papers: [paper()], questions: [q()] })
+    render(<PyqScreen />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: /review prelims 2023 gs-paper-1/i })
+    )
+    await userEvent.click(await screen.findByRole('button', { name: /practise question 1/i }))
+    const confidence = await screen.findByRole('combobox', { name: /confidence before reveal/i })
+    expect(confidence).toHaveValue('')
+    await userEvent.click(screen.getByRole('radio', { name: /first choice/i }))
+    await userEvent.selectOptions(confidence, '75')
+    await userEvent.click(screen.getByRole('button', { name: /submit practice answer/i }))
+    expect(await screen.findByText(/recorded confidence: 75%/i)).toBeInTheDocument()
+    expect(api).toHaveBeenCalledWith({
+      method: 'POST',
+      path: '/pyq/practice/fixture-attempt/finish',
+      body: { choice: 'a', confidence_pct: 75 }
+    })
+  })
+
+  it('labels an unfinished attempt as resumed without revealing the key', async () => {
+    setup({ papers: [paper()], questions: [q()], resumed: true })
+    render(<PyqScreen />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: /review prelims 2023 gs-paper-1/i })
+    )
+    await userEvent.click(await screen.findByRole('button', { name: /practise question 1/i }))
+    expect(await screen.findByText(/resumed your unfinished attempt/i)).toBeInTheDocument()
+    expect(screen.queryByText(/owner-confirmed answer:/i)).not.toBeInTheDocument()
+  })
+
+  it('shows local Trap Lab accuracy with visible sample sizes and unavailable rates', async () => {
+    setup({ papers: [paper()] })
+    render(<PyqScreen />)
+    await userEvent.click(await screen.findByRole('button', { name: /^trap lab$/i }))
+    expect(await screen.findByText(/not an exam prediction/i)).toBeInTheDocument()
+    expect(screen.getByText(/1 of 2 correct/i)).toBeInTheDocument()
+    expect(screen.getByText(/1 distinct question/i)).toBeInTheDocument()
+    expect(screen.getByText(/no eligible attempts/i)).toBeInTheDocument()
+  })
+
+  it('resumes a 9-minute drill in its private notes stage and saves a note', async () => {
+    const api = setup({ papers: [paper()], questions: [q()] })
+    render(<PyqScreen />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: /review prelims 2023 gs-paper-1/i })
+    )
+    await userEvent.click(await screen.findByRole('button', { name: /9-minute drill question 1/i }))
+    expect(await screen.findByText(/notes · up to 2 minutes/i)).toBeInTheDocument()
+    await userEvent.type(
+      screen.getByRole('textbox', { name: /private drill note/i }),
+      'Review evaporation'
+    )
+    await userEvent.click(screen.getByRole('button', { name: /save note and finish drill/i }))
+    expect(await screen.findByText(/saved on this device/i)).toBeInTheDocument()
+    expect(api).toHaveBeenCalledWith({
+      method: 'PUT',
+      path: '/pyq/drill/drill-id/note',
+      body: { note: 'Review evaporation' }
+    })
+  })
+
+  it('shows distinct practice denominators and filters to a topic with no current score', async () => {
+    setup({ papers: [paper()] })
+    render(<PyqScreen />)
+    await userEvent.click(await screen.findByRole('button', { name: /^practice insights$/i }))
+    expect(await screen.findByText(/1 of 3 eligible attempts correct/i)).toBeInTheDocument()
+    expect(screen.getByText(/today’s accepted syllabus tags/i)).toBeInTheDocument()
+    expect(screen.getByText(/earlier revisions/i)).toBeInTheDocument()
+    expect(screen.getByText(/median time/i)).toHaveTextContent('40')
+    expect(screen.getByText(/brier score: 0.125/i)).toBeInTheDocument()
+    expect(screen.getByText(/3 of 4 with confidence/i)).toBeInTheDocument()
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: /filter by topic/i }),
+      'gs3.environment'
+    )
+    expect(screen.getByText(/no eligible score/i)).toBeInTheDocument()
+    expect(screen.queryByText(/1 of 3 eligible attempts correct/i)).not.toBeInTheDocument()
+  })
+
+  it('refuses a stale original PYQ link instead of opening a replacement silently', async () => {
+    const api = setup({ papers: [paper()] })
+    render(<PyqScreen originalQuestionId="PRE-2024-GS1-700" originalRevision={'a'.repeat(64)} />)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/original PYQ edition has changed/i)
+    expect(screen.queryByRole('textbox', { name: /question text/i })).not.toBeInTheDocument()
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: `/pyq/questions/PRE-2024-GS1-700?review_revision=${'a'.repeat(64)}`
+      })
+    )
+  })
+
+  it('starts a local sectional mini-mock, saves one choice without revealing the key and finishes', async () => {
+    const api = setup({ papers: [paper()] })
+    render(<PyqScreen />)
+    await userEvent.click(await screen.findByRole('button', { name: /sectional mini-mock/i }))
+    await userEvent.selectOptions(
+      await screen.findByRole('combobox', { name: /syllabus topic/i }),
+      'gs2.polity'
+    )
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: /practice marking/i }),
+      'no_penalty'
+    )
+    await userEvent.click(screen.getByRole('button', { name: /start mini-mock/i }))
+    expect(await screen.findByText('Synthetic sectional prompt.')).toBeInTheDocument()
+    const second = screen.getByRole('radio', { name: /two/i })
+    expect(second).not.toBeChecked()
+    expect(screen.queryByText(/local practice score:/i)).not.toBeInTheDocument()
+    await userEvent.click(second)
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith({
+        method: 'PUT',
+        path: '/pyq/sectional/run-1/items/1',
+        body: { choice: 'b' }
+      })
+    )
+    expect(screen.queryByText(/local practice score:/i)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /finish mini-mock/i }))
+    expect(await screen.findByText(/local practice score: 2 of 10/i)).toBeInTheDocument()
+    expect(screen.getByText(/owner-confirmed choice b: two/i)).toBeInTheDocument()
+  })
+
+  it('uses the owner-selected Bouncer list without assigning difficulty or exposing a key', async () => {
+    const api = setup({ papers: [paper()], questions: [q({ status: 'verified' })] })
+    render(<PyqScreen />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: /review prelims 2023 gs-paper-1/i })
+    )
+    await userEvent.click(await screen.findByRole('button', { name: /open question 1/i }))
+    await userEvent.click(await screen.findByRole('button', { name: /save as bouncer/i }))
+    expect(await screen.findByText(/saved to your Bouncer set/i)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /back to questions/i }))
+    await userEvent.click(await screen.findByRole('button', { name: /bouncer set/i }))
+    expect(await screen.findByText('Synthetic Bouncer prompt')).toBeInTheDocument()
+    expect(screen.getByText(/manually selected/i)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /practise saved bouncer/i }))
+    expect(await screen.findByText('Select one of these synthetic options.')).toBeInTheDocument()
+    expect(screen.queryByText(/owner-confirmed answer:/i)).not.toBeInTheDocument()
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'POST',
+        path: '/pyq/questions/PRE-2023-GS1-001/bouncer/practice'
+      })
+    )
+  })
+
+  it('opens synthetic CSAT without answers and reveals worked steps only after a choice', async () => {
+    const api = setup({ papers: [paper()] })
+    render(<PyqScreen />)
+    await userEvent.click(await screen.findByRole('button', { name: /CSAT numeracy/i }))
+    await userEvent.selectOptions(
+      await screen.findByRole('combobox', { name: /practice topic/i }),
+      'percentages'
+    )
+    await userEvent.click(screen.getByRole('button', { name: /start CSAT practice/i }))
+    expect(await screen.findByText('Synthetic price exercise.')).toBeInTheDocument()
+    expect(screen.queryByText(/answer: 30 INR/i)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: /30 INR/i }))
+    expect(screen.queryByText(/answer: 30 INR/i)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /check my answer/i }))
+    expect(await screen.findByText(/answer: 30 INR/i)).toBeInTheDocument()
+    expect(api).toHaveBeenCalledWith({
+      method: 'POST',
+      path: '/csat/sessions/synthetic-csat/answers/1',
+      body: { choice: 'b' }
+    })
+  })
+
+  it('clears an expired CSAT prompt and returns to setup without revealing its answer', async () => {
+    setup({ papers: [paper()], csatExpired: true })
+    render(<PyqScreen />)
+    await userEvent.click(await screen.findByRole('button', { name: /CSAT numeracy/i }))
+    const topic = await screen.findByRole('combobox', { name: /practice topic/i })
+    await userEvent.selectOptions(topic, 'percentages')
+    await userEvent.click(screen.getByRole('button', { name: /start CSAT practice/i }))
+    await userEvent.click(await screen.findByRole('radio', { name: /30 INR/i }))
+    await userEvent.click(screen.getByRole('button', { name: /check my answer/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/no longer available/i)
+    expect(screen.getByRole('combobox', { name: /practice topic/i })).toHaveValue('percentages')
+    expect(screen.queryByText('Synthetic price exercise.')).not.toBeInTheDocument()
+    expect(screen.queryByText(/answer: 30 INR/i)).not.toBeInTheDocument()
+  })
+
+  it('offers logical ordering as a separate original CSAT topic and does not show the arrangement before answering', async () => {
+    const api = setup({ papers: [paper()], orderingReceipt: true })
+    render(<PyqScreen />)
+    await userEvent.click(await screen.findByRole('button', { name: /CSAT numeracy/i }))
+    await userEvent.selectOptions(
+      await screen.findByRole('combobox', { name: /practice topic/i }),
+      'ordering'
+    )
+    await userEvent.click(screen.getByRole('button', { name: /start CSAT practice/i }))
+    expect(await screen.findByText('What is Arun’s position?')).toBeInTheDocument()
+    expect(screen.queryByText(/the only order/i)).not.toBeInTheDocument()
+    expect(api).toHaveBeenCalledWith({
+      method: 'POST',
+      path: '/csat/sessions',
+      body: { topic: 'ordering', size: 5 }
+    })
+    await userEvent.click(screen.getByRole('radio', { name: /position 2/i }))
+    await userEvent.click(screen.getByRole('button', { name: /check my answer/i }))
+    expect(await screen.findByText(/the only order from left to right/i)).toBeInTheDocument()
+  })
+
+  it('offers separate original reading practice with evidence only after submission', async () => {
+    const api = setup({ papers: [paper()], readingReceipt: true })
+    render(<PyqScreen />)
+    await userEvent.click(await screen.findByRole('button', { name: /CSAT numeracy/i }))
+    await userEvent.selectOptions(
+      await screen.findByRole('combobox', { name: /practice topic/i }),
+      'reading'
+    )
+    await userEvent.click(screen.getByRole('button', { name: /start CSAT practice/i }))
+    expect(
+      await screen.findByText('Only the repaired book may return to the shelf.')
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Passage evidence:/)).not.toBeInTheDocument()
+    expect(api).toHaveBeenCalledWith({
+      method: 'POST',
+      path: '/csat/sessions',
+      body: { topic: 'reading', size: 5 }
+    })
+    await userEvent.click(screen.getByRole('radio', { name: /^Repaired book$/i }))
+    await userEvent.click(screen.getByRole('button', { name: /check my answer/i }))
+    expect(await screen.findByText(/Passage evidence:/)).toBeInTheDocument()
+  })
+
+  it('compares hypothetical strategies without API writes or stale results', async () => {
+    const api = setup({ papers: [paper()] })
+    render(<PyqScreen />)
+    await userEvent.click(await screen.findByRole('button', { name: /attempt strategy/i }))
+    expect(screen.getByText(/not a prediction/i)).toBeInTheDocument()
+    expect(screen.queryByText(/B minus A:/i)).not.toBeInTheDocument()
+    const entries = [
+      ['Correct points', '2'],
+      ['Wrong deduction', '2/3'],
+      ['Scenario A correct', '60'],
+      ['Scenario A wrong', '20'],
+      ['Scenario A skipped', '20'],
+      ['Scenario B correct', '63'],
+      ['Scenario B wrong', '27'],
+      ['Scenario B skipped', '10']
+    ]
+    for (const [label, value] of entries) {
+      expect(screen.getByLabelText(label)).toHaveValue('')
+      await userEvent.type(screen.getByLabelText(label), value)
+    }
+    await userEvent.click(screen.getByRole('button', { name: /compare scenarios/i }))
+    expect(screen.getByText(/B minus A: 4\/3 points/i)).toBeInTheDocument()
+    await userEvent.clear(screen.getByLabelText('Scenario B skipped'))
+    expect(screen.queryByText(/B minus A:/i)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /compare scenarios/i }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/whole number/i)
+    await userEvent.type(screen.getByLabelText('Scenario B skipped'), '10000')
+    expect(screen.getByLabelText('Scenario B skipped')).toHaveValue('10000')
+    await userEvent.click(screen.getByRole('button', { name: /compare scenarios/i }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/whole number/i)
+    expect(api.mock.calls.every(([req]) => req.method === 'GET')).toBe(true)
+    await userEvent.click(screen.getByRole('button', { name: /back to PYQ lab/i }))
+    await userEvent.click(await screen.findByRole('button', { name: /attempt strategy/i }))
+    expect(screen.getByLabelText('Correct points')).toHaveValue('')
+    expect(screen.queryByText(/B minus A:/i)).not.toBeInTheDocument()
+  })
+
+  it('computes expected value only from explicit owner accuracy assumptions and clears across modes', async () => {
+    const api = setup({ papers: [paper()] })
+    render(<PyqScreen />)
+    await userEvent.click(await screen.findByRole('button', { name: /attempt strategy/i }))
+    await userEvent.click(screen.getByRole('radio', { name: /expected value/i }))
+    expect(screen.getByText(/not inferred from your history/i)).toBeInTheDocument()
+    const entries = [
+      ['Correct points', '2'],
+      ['Wrong deduction', '2/3'],
+      ['Paper total', '100'],
+      ['Scenario A attempted', '80'],
+      ['Scenario A accuracy assumption (%)', '75'],
+      ['Scenario B attempted', '90'],
+      ['Scenario B accuracy assumption (%)', '73.333']
+    ]
+    for (const [label, value] of entries) {
+      expect(screen.getByLabelText(label)).toHaveValue('')
+      await userEvent.type(screen.getByLabelText(label), value)
+    }
+    await userEvent.click(screen.getByRole('button', { name: /compare scenarios/i }))
+    expect(screen.getByText(/Expected points under your assumptions/i)).toBeInTheDocument()
+    expect(screen.getByText(/B minus A: 34997\/3750 points/i)).toBeInTheDocument()
+    await userEvent.clear(screen.getByLabelText('Scenario B accuracy assumption (%)'))
+    expect(screen.queryByText(/B minus A:/i)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /compare scenarios/i }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/accuracy assumption/i)
+    await userEvent.click(screen.getByRole('radio', { name: /explicit counts/i }))
+    expect(screen.queryByText(/B minus A:/i)).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Scenario A correct')).toHaveValue('')
+    expect(api.mock.calls.every(([req]) => req.method === 'GET')).toBe(true)
+  })
+
+  it('shows original statement count premises and reveals each verdict only on first submit without writes', async () => {
+    const api = setup({ papers: [paper()] })
+    render(<PyqScreen />)
+    await userEvent.click(await screen.findByRole('button', { name: /statement count trainer/i }))
+    expect(screen.getByText(/fictional premises/i)).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: /premises/i }).children).toHaveLength(3)
+    expect(screen.getByRole('list', { name: /statements/i }).children).toHaveLength(3)
+    expect(screen.queryByText(/correct count:/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: /statement verdicts/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /check count/i })).toBeDisabled()
+    await userEvent.click(screen.getByRole('radio', { name: '2' }))
+    await userEvent.click(screen.getByRole('button', { name: /check count/i }))
+    expect(screen.getByText(/correct count:/i)).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: /statement verdicts/i }).children).toHaveLength(3)
+    expect(screen.getByRole('radio', { name: '1' })).toBeDisabled()
+    expect(screen.getByRole('radio', { name: '2' })).toBeChecked()
+    await userEvent.click(screen.getByRole('button', { name: /new fictional round/i }))
+    expect(screen.queryByText(/correct count:/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /check count/i })).toBeDisabled()
+    expect(api.mock.calls.every(([req]) => req.method === 'GET')).toBe(true)
   })
 
   it('lists papers with honest counts', async () => {
@@ -355,5 +1100,64 @@ describe('PYQ screen', () => {
     )
     await userEvent.click(await screen.findByRole('button', { name: /open question 2/i }))
     expect(await screen.findByRole('button', { name: /suggest tags/i })).toBeDisabled()
+  })
+
+  it('finds a source for a verified PYQ, saves it separately and opens its PDF page', async () => {
+    const api = setup({ papers: [paper()], questions: [q({ status: 'verified' })] })
+    render(
+      <MemoryRouter initialEntries={['/pyq']}>
+        <GateProvider>
+          <Routes>
+            <Route path="/pyq" element={<PyqScreen />} />
+            <Route path="/study" element={<ReaderTarget />} />
+          </Routes>
+        </GateProvider>
+      </MemoryRouter>
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: /review prelims 2023 gs-paper-1/i })
+    )
+    await userEvent.click(await screen.findByRole('button', { name: /open question 1/i }))
+    await userEvent.click(screen.getByRole('button', { name: /find local passages/i }))
+    expect(await screen.findByText(source.text)).toBeInTheDocument()
+    expect(screen.getByText(/lexical match, not an answer/i)).toBeInTheDocument()
+    expect(api).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'PUT' }))
+    await userEvent.click(screen.getByRole('button', { name: /save passage/i }))
+    expect(await screen.findByText(/you saved this passage/i)).toBeInTheDocument()
+    expect(api).toHaveBeenCalledWith({
+      method: 'PUT',
+      path: '/pyq/questions/PRE-2023-GS1-001/sources/48',
+      body: undefined
+    })
+    await userEvent.click(screen.getByRole('button', { name: /open page 2/i }))
+    expect(await screen.findByText('Opened document 7, page 2')).toBeInTheDocument()
+  })
+
+  it('does not carry an old letter into a content edit or a no-op save', async () => {
+    const api = setup({
+      papers: [paper()],
+      questions: [q({ status: 'verified', answer: 'a', answer_source: 'owner-verified' })]
+    })
+    render(<PyqScreen />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: /review prelims 2023 gs-paper-1/i })
+    )
+    await userEvent.click(await screen.findByRole('button', { name: /open question 1/i }))
+    await userEvent.click(screen.getByRole('button', { name: /^save$/i }))
+    const questionUrl = '/pyq/questions/PRE-2023-GS1-001'
+    let saveRequest = api.mock.calls.find(
+      ([req]) => req.method === 'PUT' && req.path === questionUrl
+    )?.[0]
+    expect(saveRequest?.body).not.toHaveProperty('answer')
+
+    const optionA = screen.getByRole('textbox', { name: /option a/i })
+    await userEvent.clear(optionA)
+    await userEvent.type(optionA, 'Reordered choice')
+    expect(screen.getByRole('combobox', { name: /answer/i })).toHaveValue('')
+    await userEvent.click(screen.getByRole('button', { name: /^save$/i }))
+    saveRequest = api.mock.calls
+      .filter(([req]) => req.method === 'PUT' && req.path === questionUrl)
+      .at(-1)?.[0]
+    expect(saveRequest?.body).not.toHaveProperty('answer')
   })
 })

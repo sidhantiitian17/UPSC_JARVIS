@@ -1,6 +1,6 @@
 Feature: PYQ weightage trends and Direction Drift Alert
-  The owner sees where the exam's questions actually come from, and whether study time follows it.
-  Only questions the owner accepted tags for are counted, so the numbers are never guesses.
+  The owner compares study time with the topics in the local Prelims GS-I sample.
+  Subject shares include only questions with owner-accepted tags, not a claim about official weightage.
 
   Scenario: Weightage per subject and year
     Given accepted PYQ tags
@@ -22,3 +22,9 @@ Feature: PYQ weightage trends and Direction Drift Alert
 
   Scenario: Alerts are supportive
     Then the alert text suggests a next step and never uses shaming words
+
+  Scenario: Tagged coverage uses the same eligible corpus for both counts
+    Given readable and untagged Prelims GS-I questions
+    And accepted tags for missing text, failed parses, CSAT, Mains and Optional questions
+    Then only readable non-failed Prelims GS-I rows contribute to either count
+    And the chart is labelled as a local sample, not official weightage

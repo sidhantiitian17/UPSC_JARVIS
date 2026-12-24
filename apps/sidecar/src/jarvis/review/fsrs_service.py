@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 from collections import defaultdict
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time
 
 from fsrs import Card, Rating, Scheduler
 
+from jarvis.gate.evidence import SOURCE_CHECKED
+from jarvis.pyq.review_binding import bound_source, require_bound_source
+
 DEFAULT_DAILY_LIMIT = 40
 _scheduler = Scheduler()
+REVIEW_EVIDENCE = f"q.source='pyq' or ({SOURCE_CHECKED})"
 
 
 def _utc(now: datetime | None) -> datetime:
@@ -52,6 +57,15 @@ def create_or_lapse_card(
     conn: sqlite3.Connection, question_id: int, subject_id: str | None, now: datetime | None = None
 ) -> int:
     """A wrong answer: create the card (first FSRS review = Again) or lapse the existing one."""
+    evidence = conn.execute(
+        "select q.source from question q left join chunk c on c.id=q.source_chunk_id "
+        f"where q.id=? and q.status='active' and ({REVIEW_EVIDENCE})",
+        (question_id,),
+    ).fetchone()
+    if evidence is None:
+        raise KeyError(question_id)
+    if evidence["source"] == "pyq":
+        require_bound_source(conn, question_id)
     at = _utc(now)
     row = conn.execute("select * from card where question_id = ?", (question_id,)).fetchone()
     if row is None:
@@ -75,12 +89,44 @@ def create_or_lapse_card(
     return row["id"]
 
 
-def rate_card(conn: sqlite3.Connection, card_id: int, rating: int, now: datetime | None = None) -> dict:
+class StaleReview(ValueError):
+    """A queue receipt no longer denotes the current card generation."""
+
+
+def _revision(conn: sqlite3.Connection, row: sqlite3.Row | dict) -> str:
+    card_id = row["card_id"]
+    latest = conn.execute("select max(id) from review_log where card_id=?", (card_id,)).fetchone()[0]
+    generation = [card_id, row["question_id"], row["due"], row["created_at"], row["state_json"], latest]
+    return hashlib.sha256(json.dumps(generation, ensure_ascii=False).encode()).hexdigest()
+
+
+def rate_card(
+    conn: sqlite3.Connection,
+    card_id: int,
+    rating: int,
+    now: datetime | None = None,
+    *,
+    expected_revision: str | None = None,
+) -> dict:
     if rating not in (1, 2, 3, 4):
         raise ValueError("rating must be 1 (Again), 2 (Hard), 3 (Good) or 4 (Easy)")
-    row = conn.execute("select * from card where id = ?", (card_id,)).fetchone()
+    row = conn.execute(
+        "select k.*, k.id as card_id, q.source, q.status as question_status, "
+        f"({REVIEW_EVIDENCE}) as evidence_ok "
+        "from card k "
+        "join question q on q.id=k.question_id left join chunk c on c.id=q.source_chunk_id where k.id=?",
+        (card_id,),
+    ).fetchone()
     if row is None:
         raise KeyError(card_id)
+    if row["suspended"] or row["question_status"] != "active":
+        raise ValueError("This review card is no longer active.")
+    if not row["evidence_ok"]:
+        raise KeyError(card_id)
+    if row["source"] == "pyq":
+        require_bound_source(conn, row["question_id"])
+    if expected_revision is not None and expected_revision != _revision(conn, row):
+        raise StaleReview("This card has changed or already been rated. Reload the review queue.")
     at = _utc(now)
     card, _ = _scheduler.review_card(Card.from_dict(json.loads(row["state_json"])), Rating(rating), at)
     days = (card.due - at).total_seconds() / 86400
@@ -97,30 +143,50 @@ def rate_card(conn: sqlite3.Connection, card_id: int, rating: int, now: datetime
 
 
 def _day_start(at: datetime) -> datetime:
-    return at.astimezone().replace(hour=0, minute=0, second=0, microsecond=0).astimezone(UTC)
+    # Resolve midnight with the device timezone's rules for that wall time,
+    # rather than carrying the current instant's (possibly different) fixed offset.
+    today = at.astimezone().date()
+    return datetime.combine(today, time.min).astimezone(UTC)
 
 
 def reviewed_today(conn: sqlite3.Connection, at: datetime) -> int:
+    at = _utc(at)
     return conn.execute(
-        "select count(distinct card_id) from review_log where reviewed_at >= ?", (_day_start(at).isoformat(),)
+        "select count(distinct card_id) from review_log where reviewed_at between ? and ?",
+        (_day_start(at).isoformat(), at.isoformat()),
     ).fetchone()[0]
 
 
-def _due_rows(conn: sqlite3.Connection, at: datetime) -> list[sqlite3.Row]:
-    return conn.execute(
-        "select c.id as card_id, c.question_id, c.due, c.subject_id, q.stem, q.options_json, q.answer_index, "
-        "q.explanation, q.source_quote from card c join question q on q.id = c.question_id "
-        "where c.suspended = 0 and q.status = 'active' and c.due <= ? order by c.due, c.id",
+def _due_rows(conn: sqlite3.Connection, at: datetime) -> list[dict]:
+    due = conn.execute(
+        "select k.id as card_id, k.question_id, k.due, k.created_at, k.state_json, k.subject_id, "
+        "q.stem, q.options_json, q.answer_index, "
+        "q.explanation, q.source_quote, q.source from card k join question q on q.id=k.question_id "
+        "left join chunk c on c.id=q.source_chunk_id "
+        f"where k.suspended=0 and q.status='active' and ({REVIEW_EVIDENCE}) and k.due<=? order by k.due,k.id",
         (at.isoformat(),),
-    ).fetchall()
+    )
+    rows = []
+    for row in due:
+        item = dict(row)
+        item["pyq_source"] = None
+        if item["source"] == "pyq":
+            bound = bound_source(conn, item["question_id"])
+            if bound is None:
+                continue
+            item["explanation"] = bound.pop("review_note")
+            item["source_quote"] = ""
+            item["pyq_source"] = bound
+        rows.append(item)
+    return rows
 
 
-def _interleave(rows: list[sqlite3.Row]) -> list[sqlite3.Row]:
+def _interleave(rows: list[dict]) -> list[dict]:
     """Oldest-due first, but never the same subject more than twice in a row while others remain."""
-    buckets: dict[str, list[sqlite3.Row]] = defaultdict(list)
+    buckets: dict[str, list[dict]] = defaultdict(list)
     for r in rows:
         buckets[r["subject_id"] or "unknown"].append(r)
-    out: list[sqlite3.Row] = []
+    out: list[dict] = []
     while any(buckets.values()):
         banned = None
         if len(out) >= 2 and (out[-1]["subject_id"] or "unknown") == (out[-2]["subject_id"] or "unknown"):
@@ -143,11 +209,13 @@ def queue(conn: sqlite3.Connection, now: datetime | None = None) -> list[dict]:
             "question_id": r["question_id"],
             "subject": r["subject_id"] or "unknown",
             "due": r["due"],
+            "revision": _revision(conn, r),
             "stem": r["stem"],
             "options": json.loads(r["options_json"]),
             "answer_index": r["answer_index"],
             "explanation": r["explanation"] or "",
             "source_quote": r["source_quote"] or "",
+            "pyq_source": r["pyq_source"],
         }
         for r in rows
     ]

@@ -18,7 +18,8 @@ COMEBACK_DAYS = 3
 @dataclass(frozen=True)
 class DayStats:
     minutes: float  # verified retained minutes that day (passed gates only)
-    xp: int  # XP awarded by passed gates that day
+    xp: int  # Preserved recorded XP that day, including earlier history
+    legacy_xp: int = 0
 
 
 def xp_for_level(n: int) -> int:
@@ -42,7 +43,7 @@ def compute_progress(
     def log(d: date, kind: str, text: str) -> None:
         events.append({"date": d.isoformat(), "kind": kind, "text": text})
 
-    xp_total = 0
+    xp_total = legacy_xp_total = 0
     level = 1
     streak = best = freezes = lost = since_break = 0
     at_risk = False
@@ -54,7 +55,12 @@ def compute_progress(
             threshold = bad_goal if d in bad_days else goal
             if s.xp > 0:
                 xp_total += s.xp
-                log(d, "gate_passed", f"Passed a recall gate: +{s.xp} XP")
+                legacy_xp_total += s.legacy_xp
+                checked_xp = s.xp - s.legacy_xp
+                if checked_xp:
+                    log(d, "gate_passed", f"Passed a source-text recall gate: +{checked_xp} XP")
+                if s.legacy_xp:
+                    log(d, "legacy_xp", f"Previously recorded legacy XP: +{s.legacy_xp}")
                 while level_for(xp_total) > level:
                     level += 1
                     log(d, "level_up", f"Level {level} reached")
@@ -97,6 +103,8 @@ def compute_progress(
     today_stats = days.get(today, DayStats(0, 0))
     return {
         "xp_total": xp_total,
+        "legacy_xp_total": legacy_xp_total,
+        "source_checked_xp_total": xp_total - legacy_xp_total,
         "level": level,
         "xp_into_level": xp_total - xp_for_level(level),
         "xp_to_next_level": xp_for_level(level + 1) - xp_total,

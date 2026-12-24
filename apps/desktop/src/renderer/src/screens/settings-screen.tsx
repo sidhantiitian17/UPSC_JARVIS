@@ -3,7 +3,9 @@ import type { components } from '@jarvis/shared'
 import { ApiError, getSettings, putSettings, testAi } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import { LocalModelCard } from './local-model-card'
 import { PrivacyPanel } from '../privacy/privacy-panel'
+import { VaultDashboardCard } from '../vault/vault-dashboard-card'
 
 type SettingsOut = components['schemas']['SettingsOut']
 type ProviderInfo = components['schemas']['ProviderInfo']
@@ -17,7 +19,10 @@ function describeError(e: unknown): string {
 }
 
 function providerStatus(p: ProviderInfo): string {
-  if (!p.enabled) return 'Disabled (one-time credit providers are off by default)'
+  if (!p.enabled)
+    return p.kind === 'local'
+      ? 'Disabled (local setup managed separately)'
+      : 'Disabled (one-time credit providers are off by default)'
   if (p.needs_key) return p.key_set ? 'Key saved' : 'Needs API key'
   return 'Ready (no key needed)'
 }
@@ -174,7 +179,7 @@ function ExamCard({
     <Card className="flex flex-col gap-3">
       <h2 className="text-xl font-semibold">Exam target</h2>
       <p className="text-sm text-muted">
-        Shown to the AI as part of your profile so feedback fits your timeline.
+        Used to show your study timeline. It is not needed to build source-text recall checks.
       </p>
       <div className="flex items-end gap-4">
         <input
@@ -541,6 +546,10 @@ export function SettingsScreen(): React.JSX.Element {
             </Button>
           </div>
         ))}
+        <VaultDashboardCard
+          key={settings?.vault_path ?? 'unconfigured'}
+          configured={Boolean(settings?.vault_path)}
+        />
       </Card>
 
       {settings && (
@@ -597,15 +606,29 @@ export function SettingsScreen(): React.JSX.Element {
         />
       )}
 
+      <LocalModelCard onSaved={load} />
       <Card>
         <h2 className="mb-2 text-xl font-semibold">AI providers</h2>
+        <p className="mb-3 text-sm text-muted">
+          Recall and tagging stay on this computer. Recall uses source-text blanks; tagging uses a
+          local model or keyword suggestions.
+        </p>
         <ul aria-label="AI providers">
           {settings?.providers.map((p) => (
             <ProviderRow key={p.name} p={p} onChanged={load} onError={setError} />
           ))}
         </ul>
-        <div className="mt-4 flex items-center gap-4">
-          <Button variant="primary" onClick={runTest} disabled={testing}>
+        <p id="test-ai-description" className="mt-4 text-sm text-muted">
+          Test AI sends a test ping to configured providers, which may be online. It sends no study
+          text or profile.
+        </p>
+        <div className="mt-2 flex items-center gap-4">
+          <Button
+            variant="primary"
+            onClick={runTest}
+            disabled={testing}
+            aria-describedby="test-ai-description"
+          >
             Test AI
           </Button>
           {ai && (

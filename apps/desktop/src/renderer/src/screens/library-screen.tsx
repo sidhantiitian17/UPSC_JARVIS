@@ -13,6 +13,8 @@ import { Card } from '../components/ui/card'
 import { SCREEN_META } from '../screens'
 import { useGate } from '../gate/gate-host'
 import { ReaderView } from '../reader/reader-view'
+import { AnnotationManager } from '../reader/annotation-manager'
+import { useTimer } from '../timer/timer-context'
 
 function addError(e: unknown): string {
   if (e instanceof ApiError && e.status === 422) {
@@ -30,9 +32,28 @@ export function LibraryScreen(): React.JSX.Element {
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<SearchHit[] | null>(null)
   const [reloads, setReloads] = useState(0)
-  const [openId, setOpenId] = useState<number | null>(null)
-  const [openPage, setOpenPage] = useState<number | undefined>(undefined)
-  const { readerRequest, clearReaderRequest } = useGate()
+  const { readerRequest, clearReaderRequest, annotationsLocked } = useGate()
+  const { state: timer } = useTimer()
+  const annotationLock = annotationsLocked || (timer.status === 'expired' && timer.kind === 'focus')
+  const [manage, setManage] = useState<LibraryDocument | null>(null)
+  if (annotationLock && manage) setManage(null)
+  const [reader, setReader] = useState<{
+    documentId: number
+    page?: number
+    revision: number
+  } | null>(null)
+  const [handledRequest, setHandledRequest] = useState<typeof readerRequest>(null)
+
+  // Treat each navigation request separately, even if this book is already open.
+  if (readerRequest && readerRequest !== handledRequest) {
+    setHandledRequest(readerRequest)
+    setManage(null)
+    setReader({ ...readerRequest, revision: (reader?.revision ?? 0) + 1 })
+  }
+
+  useEffect(() => {
+    if (readerRequest && readerRequest === handledRequest) clearReaderRequest(readerRequest)
+  }, [readerRequest, handledRequest, clearReaderRequest])
 
   useEffect(() => {
     let alive = true
@@ -86,23 +107,23 @@ export function LibraryScreen(): React.JSX.Element {
 
   const titleOf = (id: number): string => docs?.find((d) => d.id === id)?.title ?? `Document ${id}`
 
-  // "Review page N" after a failed gate opens the book straight on that page.
-  const requested = readerRequest
-  if (requested && openId !== requested.documentId) {
-    setOpenId(requested.documentId)
-    setOpenPage(requested.page)
-    clearReaderRequest()
-  }
-
-  if (openId !== null)
+  if (reader)
     return (
       <ReaderView
-        documentId={openId}
-        initialPage={openPage}
-        onBack={() => {
-          setOpenId(null)
-          setOpenPage(undefined)
-        }}
+        key={reader.revision}
+        documentId={reader.documentId}
+        initialPage={reader.page}
+        onBack={() => setReader(null)}
+      />
+    )
+
+  if (manage && !annotationLock)
+    return (
+      <AnnotationManager
+        key={manage.id}
+        documentId={manage.id}
+        title={manage.title}
+        onBack={() => setManage(null)}
       />
     )
 
@@ -183,17 +204,26 @@ export function LibraryScreen(): React.JSX.Element {
               {docs.map((d) => (
                 <li
                   key={d.id}
-                  className="flex items-baseline justify-between gap-4 border-b border-line py-3 last:border-0"
+                  className="flex flex-wrap items-baseline justify-between gap-4 border-b border-line py-3 last:border-0"
                 >
                   <button
                     type="button"
                     aria-label={`Open ${d.title}`}
                     disabled={d.scanned}
-                    onClick={() => setOpenId(d.id)}
+                    onClick={() => setReader({ documentId: d.id, revision: 0 })}
                     className="text-left font-semibold underline-offset-4 hover:underline disabled:no-underline"
                   >
                     {d.title}
                   </button>
+                  {!annotationLock && (
+                    <Button
+                      variant="ghost"
+                      aria-label={`Manage highlights for ${d.title}`}
+                      onClick={() => setManage(d)}
+                    >
+                      Manage highlights
+                    </Button>
+                  )}
                   <span className="text-sm text-muted">
                     {d.page_count} pages · {d.chunks} chunks
                     {d.scanned && (

@@ -30,3 +30,19 @@ Feature: LLM golden evaluation harness
   Scenario: Eval runs never touch the real ledger or cache
     Given the harness uses an in-memory database
     Then the owner's data directory is untouched
+
+  Scenario: Frozen source question-answer evaluation is separate from MCQ generation
+    Given 30 answerable and 10 unanswerable synthetic source questions and separately stored labels
+    When one model receives only each question and passage via LLMClient in an isolated trial
+    Then a correct citation with a wrong answer still fails
+    And an answer unsupported by its designated source span fails even when its text is correct
+    And answerable recall, exact evidence, abstention, validity and operational metrics are reported separately
+    And scripted replay results do not count as inference quality or the 50-question human MCQ gate
+
+  Scenario: A frozen harder source-QA diagnostic measures evidence and abstention independently
+    Given separate inputs and keyed labels for 64 invented questions, including 24 without sufficient evidence
+    When a single explicitly selected local model or an offline scripted control runs the fixed set
+    Then exact answers, preregistered normalized variants, exact citations and unsupported answers are counted separately
+    And conflicting scopes, copied instructions and missing arithmetic operands cannot be treated as support
+    And the passage and question are the only case data sent to the model, without IDs or oracle labels
+    And no benchmark is presented as external or UPSC accuracy

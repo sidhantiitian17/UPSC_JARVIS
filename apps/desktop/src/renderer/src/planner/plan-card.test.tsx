@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PlanCard } from './plan-card'
 
 const PLAN = {
+  preview_date: '2026-11-05',
+  preview_digest: 'a'.repeat(64),
   free_minutes: 240,
   planned_minutes: 230,
   catch_up: false,
@@ -73,7 +75,11 @@ describe('PlanCard', () => {
       expect(api).toHaveBeenCalledWith({
         method: 'POST',
         path: '/planner/commit',
-        body: { free_hours: 4 }
+        body: {
+          free_hours: 4,
+          preview_date: PLAN.preview_date,
+          preview_digest: PLAN.preview_digest
+        }
       })
     )
     expect(await screen.findByText(/plan committed/i)).toBeInTheDocument()
@@ -125,4 +131,32 @@ describe('PlanCard', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/between 1 and 16/i)
     expect(api).not.toHaveBeenCalledWith(expect.objectContaining({ path: '/planner/plan' }))
   })
+})
+
+it('requires a new visible preview after changing the available hours', async () => {
+  const api = setup()
+  render(<PlanCard />)
+  await userEvent.click(screen.getByRole('button', { name: /make plan/i }))
+  await screen.findByRole('button', { name: /commit to this plan/i })
+  const hours = screen.getByRole('spinbutton', { name: /free hours/i })
+  await userEvent.clear(hours)
+  await userEvent.type(hours, '5')
+  expect(screen.queryByRole('button', { name: /commit to this plan/i })).not.toBeInTheDocument()
+  expect(api.mock.calls.some(([req]) => req.path === '/planner/commit')).toBe(false)
+})
+
+it('clears stale preview on conflict and requires another explicit preview', async () => {
+  const api = setup()
+  api.mockImplementation(async (req: { path: string }) => {
+    if (req.path === '/planner/status') return { status: 200, body: STATUS }
+    if (req.path === '/planner/plan') return { status: 200, body: PLAN }
+    if (req.path === '/planner/commit') return { status: 409, body: { detail: 'changed' } }
+    return { status: 404, body: null }
+  })
+  render(<PlanCard />)
+  await userEvent.click(screen.getByRole('button', { name: /make plan/i }))
+  await userEvent.click(await screen.findByRole('button', { name: /commit to this plan/i }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(/make a new plan/i)
+  expect(screen.queryByRole('button', { name: /commit to this plan/i })).not.toBeInTheDocument()
+  expect(api.mock.calls.filter(([req]) => req.path === '/planner/plan')).toHaveLength(1)
 })

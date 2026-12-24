@@ -76,8 +76,9 @@ def session(
     )
     if retention is not None:
         conn.execute(
-            "insert into gate_result(session_id,total,correct,retention_pct,passed,skipped,xp,finished_at) "
-            "values (?,10,?,?,?,?,0,?)",
+            "insert into gate_result(session_id,total,correct,retention_pct,passed,skipped,xp,finished_at,"
+            "evidence_status) "
+            "values (?,10,?,?,?,?,0,?,'source_text_checked')",
             (sid, retention // 10, retention, int(passed), int(skipped), (finished or NOW).isoformat()),
         )
     return sid

@@ -97,3 +97,89 @@ body {
 .textLayer ::selection {
   background: rgb(108 124 255 / 0.35);
 }
+
+/* Minimum desktop window: keep the 18px icons and a 44px+ target instead
+   of shrinking a padded wide navigation item into the 64px rail. */
+@media (width < 1200px) {
+  .shell-nav-rail {
+    width: 4rem;
+    padding: 0.5rem;
+  }
+
+  .shell-nav-link {
+    position: relative;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0;
+    gap: 0;
+  }
+
+  .shell-nav-label {
+    display: none;
+    position: absolute;
+    z-index: 30;
+    left: 100%;
+    top: 50%;
+    transform: translateY(-50%);
+    white-space: nowrap;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--app-line);
+    border-radius: 0.5rem;
+    color: var(--app-fg);
+    background: var(--app-surface-2);
+  }
+
+  /* The label touches its trigger, so it remains readable on hover.
+     Escape can dismiss it without moving either the pointer or focus. */
+  .shell-nav-link:not([data-label-dismissed='true']):is(:hover, :focus-visible) .shell-nav-label {
+    display: block;
+  }
+}
+
+/* One live timer stays visible in the compact rail, rather than vanishing
+   below 1200px. Keep the exact remaining clock and the existing action. */
+.timer-away-compact,
+.timer-study-link {
+  display: none;
+}
+
+@media (width < 1200px) {
+  .timer-chip {
+    padding: 0;
+    text-align: center;
+  }
+
+  .timer-kind,
+  .timer-pause,
+  .timer-expired {
+    padding: 0.15rem 0;
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  .timer-clock {
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+
+  .timer-chip .timer-control,
+  .timer-study-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    padding: 0;
+    margin-top: 0.25rem;
+    font-size: 11px;
+  }
+
+  .timer-away-wide {
+    display: none;
+  }
+
+  .timer-away-compact {
+    display: block;
+  }
+}

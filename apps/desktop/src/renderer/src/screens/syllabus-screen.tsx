@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   ApiError,
   getCoverage,
@@ -11,6 +12,17 @@ import { EmptyState } from '../components/empty-state'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { SCREEN_META } from '../screens'
+import { SyllabusMindMap } from '../syllabus/syllabus-mind-map'
+
+/** Paths come from the displayed ontology edges, not a prefix convention on node IDs. */
+function findSyllabusBranch(tree: SyllabusNode[], id: string): SyllabusNode[] | null {
+  for (const node of tree) {
+    if (node.id === id) return [node]
+    const found = findSyllabusBranch(node.children, id)
+    if (found) return [node, ...found]
+  }
+  return null
+}
 
 const KIND_LABEL: Record<string, string> = {
   paper: 'Paper',
@@ -64,17 +76,19 @@ function Verified({
 function TreeNode({
   node,
   depth,
-  coverage
+  coverage,
+  onMap
 }: {
   node: SyllabusNode
   depth: number
   coverage: CoverageMap
+  onMap: (id: string, trigger: HTMLButtonElement) => void
 }): React.JSX.Element {
   const [open, setOpen] = useState(depth === 0)
   const hasChildren = node.children.length > 0
   return (
     <li role="treeitem" aria-expanded={hasChildren ? open : undefined} aria-selected={false}>
-      <div className="flex items-center gap-2 py-1" style={{ paddingLeft: depth * 20 }}>
+      <div className="flex flex-wrap items-center gap-2 py-1" style={{ paddingLeft: depth * 20 }}>
         {hasChildren ? (
           <button
             type="button"
@@ -100,12 +114,27 @@ function TreeNode({
         >
           {node.reviewed ? 'Reviewed' : 'Draft'}
         </span>
+        <Link
+          to={`/ca/topic/${encodeURIComponent(node.id)}`}
+          className="text-xs text-accent underline underline-offset-4"
+          aria-label={`Linked headlines for ${node.title}`}
+        >
+          Linked headlines
+        </Link>
+        <button
+          type="button"
+          className="min-h-8 text-xs text-accent underline underline-offset-4"
+          aria-label={`Mind map for ${node.title}`}
+          onClick={(event) => onMap(node.id, event.currentTarget)}
+        >
+          Mind map
+        </button>
         <Verified c={coverage.get(node.id)} title={node.title} />
       </div>
       {hasChildren && open && (
         <ul role="group">
           {node.children.map((c) => (
-            <TreeNode key={c.id} node={c} depth={depth + 1} coverage={coverage} />
+            <TreeNode key={c.id} node={c} depth={depth + 1} coverage={coverage} onMap={onMap} />
           ))}
         </ul>
       )}
@@ -119,6 +148,24 @@ export function SyllabusScreen(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null)
   const [reloading, setReloading] = useState(false)
   const [coverage, setCoverage] = useState<CoverageMap>(new Map())
+  const [mappedId, setMappedId] = useState<string | null>(null)
+  const mapTrigger = useRef<HTMLButtonElement | null>(null)
+  const screenHeading = useRef<HTMLHeadingElement>(null)
+  const mappedBranch = tree && mappedId ? findSyllabusBranch(tree, mappedId) : null
+  const mappedNode = mappedBranch?.at(-1)
+
+  useEffect(() => {
+    if (!mappedId && mapTrigger.current) {
+      const nextFocus = mapTrigger.current.isConnected ? mapTrigger.current : screenHeading.current
+      nextFocus?.focus()
+      mapTrigger.current = null
+    }
+  }, [mappedId])
+
+  const openMindMap = (id: string, trigger: HTMLButtonElement): void => {
+    mapTrigger.current = trigger
+    setMappedId(id)
+  }
 
   useEffect(() => {
     let alive = true
@@ -138,7 +185,9 @@ export function SyllabusScreen(): React.JSX.Element {
     setError(null)
     try {
       await reloadSyllabus()
-      setTree(await getSyllabusTree())
+      const nextTree = await getSyllabusTree()
+      setTree(nextTree)
+      setMappedId((id) => (id && findSyllabusBranch(nextTree, id) ? id : null))
       setCoverage(new Map((await getCoverage()).map((x) => [x.id, x])))
     } catch (e) {
       setError(reloadError(e))
@@ -151,7 +200,9 @@ export function SyllabusScreen(): React.JSX.Element {
     <section className="flex max-w-3xl flex-col gap-6">
       <header className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight">{m.label}</h1>
+          <h1 ref={screenHeading} tabIndex={-1} className="text-3xl font-semibold tracking-tight">
+            {m.label}
+          </h1>
           <p className="mt-1 text-muted">{m.description}</p>
         </div>
         {tree && tree.length > 0 && (
@@ -185,10 +236,10 @@ export function SyllabusScreen(): React.JSX.Element {
       )}
 
       {tree && tree.length > 0 && (
-        <Card>
+        <Card hidden={Boolean(mappedNode)}>
           <ul role="tree" aria-label="Syllabus">
             {tree.map((n) => (
-              <TreeNode key={n.id} node={n} depth={0} coverage={coverage} />
+              <TreeNode key={n.id} node={n} depth={0} coverage={coverage} onMap={openMindMap} />
             ))}
           </ul>
           <p className="mt-3 text-xs text-muted">
@@ -196,6 +247,14 @@ export function SyllabusScreen(): React.JSX.Element {
             never counted on unreviewed structure alone.
           </p>
         </Card>
+      )}
+      {mappedNode && mappedBranch && (
+        <SyllabusMindMap
+          node={mappedNode}
+          ancestors={mappedBranch.slice(0, -1)}
+          onNavigate={setMappedId}
+          onClose={() => setMappedId(null)}
+        />
       )}
     </section>
   )

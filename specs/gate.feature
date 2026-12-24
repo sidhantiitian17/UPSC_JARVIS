@@ -19,11 +19,11 @@ Feature: Recall gate question generation
       the wrong number of options, an answer index outside the options, or a repeated stem
     Then it is discarded with the reason recorded in the response
 
-  Scenario: The gate mixes new material, interleaved review and application
-    Given earlier validated questions exist for the same syllabus nodes
-    Then about 70 percent come from the range just read, 20 percent from the question bank
-      and 10 percent are application style
+  Scenario: The gate mixes new source-text blanks and checked earlier review
+    Given earlier source-checked questions exist for the same syllabus nodes
+    Then up to approximately 20 percent may come from checked earlier material
     And interleaved bank questions are marked as such and keep their own source
+    And application-style items are not scored without separate review
 
   Scenario: The quiz is never blocked by the cloud
     Given every LLM provider fails
@@ -41,6 +41,27 @@ Feature: Recall gate question generation
     When it is requested again
     Then the same questions are returned and the model is not called
 
-  Scenario: The Brain Context Pack personalises generation
+  Scenario: Scored questions do not use the student's private context pack
     Given the owner has weak nodes and recent mistakes
-    Then a compact profile block (at most about 6000 characters) is added to the generation prompt
+    Then the deterministic recall builder does not send those details to a model
+
+  Scenario: Configured online providers cannot receive a reading range or profile
+    Given an online provider has a key and a local model is unavailable
+    When the owner ends a reading session and opens its recall gate
+    Then no online provider receives the passage or personal study profile
+    And locally sourced offline questions remain available
+    And the application neither caches nor queues private AI prompts
+
+  Scenario: Offline cloze preserves its exact answer span and source identity
+    Given a source sentence contains the same term more than once or spans a line break
+    And candidate distractors can vary only in case
+    When the offline gate blanks the selected occurrence
+    Then only that occurrence is removed and the quote comes verbatim from the actual source chunk
+    And four options are distinct without relying on case
+
+  Scenario: Scored recall is deterministic and independent of a model answer key
+    Given a local model is configured, even if its proposed key contradicts its own real citation
+    When a fresh scored recall check is built
+    Then it uses exact source-span blanks and computes answer keys locally
+    And the model is not called for scored recall
+    And model-written free-form or application questions require a separate reviewed practice mode

@@ -12,12 +12,16 @@ from pydantic import BaseModel
 from jarvis import __version__
 from jarvis.llm.providers import build_providers
 from jarvis.routers import coverage as coverage_router
+from jarvis.routers import csat as csat_router
+from jarvis.routers import current_affairs as current_affairs_router
+from jarvis.routers import external_mocks as external_mocks_router
 from jarvis.routers import focus as focus_router
 from jarvis.routers import gamification as gamification_router
 from jarvis.routers import gate as gate_router
 from jarvis.routers import guards as guards_router
 from jarvis.routers import insights as insights_router
 from jarvis.routers import library as library_router
+from jarvis.routers import mains as mains_router
 from jarvis.routers import planner as planner_router
 from jarvis.routers import privacy as privacy_router
 from jarvis.routers import pyq as pyq_router
@@ -25,9 +29,10 @@ from jarvis.routers import review as review_router
 from jarvis.routers import sessions as sessions_router
 from jarvis.routers import settings as settings_router
 from jarvis.routers import syllabus as syllabus_router
+from jarvis.routers import vault_dashboard as vault_dashboard_router
 from jarvis.security import MIN_TOKEN_LENGTH, make_token_dependency
 from jarvis.state import DEFAULT_SYLLABUS, AppState, ProviderBuilder
-from jarvis.syllabus.ontology import OntologyError, load_ontology, sync_ontology
+from jarvis.syllabus.ontology import PACKAGED_SYLLABUS_FILES, OntologyError, load_ontology, sync_ontology
 
 __all__ = ["MIN_TOKEN_LENGTH", "Health", "create_app"]
 
@@ -44,8 +49,16 @@ def create_app(
     routing_path: Path | None = None,
     provider_builder: ProviderBuilder = build_providers,
     syllabus_dir: Path | None = None,
+    backup_token: str | None = None,
+    current_affairs_sources: Path | None = None,
+    strict_config: bool = False,
 ) -> FastAPI:
     require_token = make_token_dependency(token)
+    if strict_config:
+        assert syllabus_dir is not None
+        packaged_nodes = load_ontology(syllabus_dir, required_files=PACKAGED_SYLLABUS_FILES)
+        if not packaged_nodes:
+            raise ValueError("Packaged syllabus contains no nodes")
     state = AppState.create(data_dir, routing_path, provider_builder)
 
     # No /docs, /redoc or /openapi.json: nothing is reachable without the token.
@@ -64,18 +77,32 @@ def create_app(
     app.include_router(gate_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(review_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(coverage_router.build_router(state), dependencies=[Depends(require_token)])
+    app.include_router(vault_dashboard_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(gamification_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(guards_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(planner_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(insights_router.build_router(state), dependencies=[Depends(require_token)])
-    app.include_router(privacy_router.build_router(state), dependencies=[Depends(require_token)])
+    app.include_router(external_mocks_router.build_router(state), dependencies=[Depends(require_token)])
+    app.include_router(
+        privacy_router.build_router(state, backup_token=backup_token), dependencies=[Depends(require_token)]
+    )
     app.include_router(focus_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(pyq_router.build_router(state), dependencies=[Depends(require_token)])
+    app.include_router(csat_router.build_router(), dependencies=[Depends(require_token)])
+    app.include_router(mains_router.build_router(state), dependencies=[Depends(require_token)])
+    app.include_router(
+        current_affairs_router.build_router(state, current_affairs_sources),
+        dependencies=[Depends(require_token)],
+    )
     env_dir = os.environ.get("JARVIS_SYLLABUS_DIR")
     syl_dir = syllabus_dir or (Path(env_dir) if env_dir else DEFAULT_SYLLABUS)
     try:  # a broken ontology must not stop the app; POST /syllabus/reload reports the error
-        sync_ontology(state.conn, load_ontology(syl_dir))
+        sync_ontology(state.conn, packaged_nodes if strict_config else load_ontology(syl_dir))
     except OntologyError:
-        pass
-    app.include_router(syllabus_router.build_router(state, syl_dir), dependencies=[Depends(require_token)])
+        if strict_config:
+            raise
+    app.include_router(
+        syllabus_router.build_router(state, syl_dir, strict_config=strict_config),
+        dependencies=[Depends(require_token)],
+    )
     return app

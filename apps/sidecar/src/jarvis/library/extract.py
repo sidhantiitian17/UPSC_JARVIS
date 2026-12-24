@@ -16,24 +16,41 @@ class ExtractError(Exception):
     pass
 
 
-def extract_pages(path: Path) -> list[str]:
-    """Text of each page with line endings normalised to '\\n' (offsets refer to this exact text)."""
+def _page_text(page: pdfium.PdfPage) -> str:
     try:
-        pdf = pdfium.PdfDocument(str(path))
+        textpage = page.get_textpage()
+        try:
+            return textpage.get_text_range().replace("\r\n", "\n").replace("\r", "\n")
+        finally:
+            textpage.close()
+    finally:
+        page.close()
+
+
+def extract_pages(source: Path | bytes) -> list[str]:
+    """Text of each page with line endings normalised to '\n' (offsets refer to this exact text)."""
+    try:
+        pdf = pdfium.PdfDocument(str(source) if isinstance(source, Path) else source)
     except pdfium.PdfiumError as e:
         raise ExtractError(f"could not read this PDF ({e})") from e
     try:
-        pages: list[str] = []
-        for page in pdf:
-            textpage = page.get_textpage()
-            try:
-                pages.append(textpage.get_text_range().replace("\r\n", "\n").replace("\r", "\n"))
-            finally:
-                textpage.close()
-                page.close()
-        return pages
+        return [_page_text(page) for page in pdf]
     finally:
         pdf.close()
+
+
+def extract_selected_pages(source: bytes, selected: set[int]) -> dict[int, str]:
+    """Extract only selected one-based pages, keeping the same offsets as the Library index."""
+    try:
+        pdf = pdfium.PdfDocument(source)
+        try:
+            if not all(1 <= page <= len(pdf) for page in selected):
+                raise ExtractError("the indexed source page is not present")
+            return {number: _page_text(pdf[number - 1]) for number in sorted(selected)}
+        finally:
+            pdf.close()
+    except pdfium.PdfiumError as exc:
+        raise ExtractError("could not verify the exact source page") from exc
 
 
 def _hard_split(start: int, end: int, text: str, max_chars: int) -> list[tuple[int, int, str]]:

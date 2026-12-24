@@ -51,8 +51,9 @@ def add_verified_minutes(conn, node, minutes, days_ago=1):
         (did, when.isoformat(), when.isoformat(), minutes * 60),
     ).lastrowid
     conn.execute(
-        "insert into gate_result(session_id,total,correct,retention_pct,passed,skipped,xp,finished_at) "
-        "values (?,10,9,90,1,0,5,?)",
+        "insert into gate_result(session_id,total,correct,retention_pct,passed,skipped,xp,finished_at,"
+        "evidence_status) "
+        "values (?,10,9,90,1,0,5,?,'source_text_checked')",
         (sid, when.astimezone(UTC).isoformat()),
     )
     conn.execute(
@@ -176,3 +177,23 @@ def test_api(client):
     assert body["subjects"][0]["id"] == "gs2.polity"
     d = client.get("/pyq/drift", headers=H).json()
     assert d["enough_data"] is False and set(d) >= {"enough_data", "message", "alerts", "rows"}
+
+
+def test_scope_excludes_tagged_blank_failed_and_other_papers_from_both_counts(client):
+    conn = conn_of(client)
+    add_q(conn, 2023, ["gs2.polity"])
+    add_q(conn, 2023, [])  # eligible but untagged
+    add_q(conn, 2023, ["gs3.economy"], stem=" \n\t ")
+    for changes in (
+        {"status": "failed"},
+        {"paper": "gs-paper-2"},
+        {"phase": "mains"},
+        {"phase": "optional"},
+    ):
+        qid = add_q(conn, 2022, ["gs3.economy"])
+        for field, value in changes.items():
+            conn.execute(f"update pyq set {field}=? where id=?", (value, qid))
+    out = client.get("/pyq/trends", headers=H).json()
+    assert (out["tagged_questions"], out["questions_with_text"], out["tagged_pct"]) == (1, 2, 50)
+    assert out["years"] == [2023]
+    assert [s["id"] for s in out["subjects"]] == ["gs2.polity"]

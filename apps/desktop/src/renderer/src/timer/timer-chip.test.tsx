@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { TimerContext, type TimerApi } from './timer-context'
 import { TimerChip } from './timer-chip'
@@ -47,8 +48,10 @@ describe('TimerChip', () => {
       </TimerContext.Provider>
     )
     expect(screen.getByRole('timer', { name: /focus timer/i })).toHaveTextContent('31:05')
-    await userEvent.click(screen.getByRole('button', { name: /pause timer/i }))
-    expect(pause).toHaveBeenCalled()
+    const button = screen.getByRole('button', { name: /pause timer/i })
+    button.focus()
+    await userEvent.keyboard(' ')
+    expect(pause).toHaveBeenCalledTimes(1)
   })
 
   it('explains an idle pause and offers to resume', async () => {
@@ -69,21 +72,25 @@ describe('TimerChip', () => {
         <TimerChip />
       </TimerContext.Provider>
     )
-    expect(screen.getByText(/paused: you were away/i)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: /resume timer/i }))
-    expect(resume).toHaveBeenCalled()
+    expect(screen.getByRole('timer')).toHaveTextContent(/paused: you were away/i)
+    const button = screen.getByRole('button', { name: /resume timer/i })
+    button.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(resume).toHaveBeenCalledTimes(1)
   })
 
   it('announces that time is up', () => {
     render(
-      <TimerContext.Provider
-        value={running({
-          state: { status: 'expired', kind: 'focus', totalMs: 1, focusedMs: 1 },
-          clock: '00:00'
-        })}
-      >
-        <TimerChip />
-      </TimerContext.Provider>
+      <MemoryRouter>
+        <TimerContext.Provider
+          value={running({
+            state: { status: 'expired', kind: 'focus', totalMs: 1, focusedMs: 1 },
+            clock: '00:00'
+          })}
+        >
+          <TimerChip />
+        </TimerContext.Provider>
+      </MemoryRouter>
     )
     expect(screen.getByRole('timer')).toHaveTextContent(/time is up/i)
   })

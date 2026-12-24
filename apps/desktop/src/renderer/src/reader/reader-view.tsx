@@ -114,15 +114,51 @@ export function ReaderView({
   )
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if ((e.target as HTMLElement | null)?.tagName === 'INPUT') return
-      if (locked) return
-      if (e.key === 'ArrowRight' || e.key === 'PageDown') goTo(page + 1)
-      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') goTo(page - 1)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [goTo, page, locked])
+    const scope = scrollRef.current
+    if (pdf && document.activeElement === document.body && scope && !scope.closest('[inert]'))
+      scope.focus()
+  }, [pdf])
+
+  const onPageKey = (e: React.KeyboardEvent<HTMLDivElement>): void => {
+    const scope = scrollRef.current
+    const target = e.target instanceof Element ? e.target : null
+    if (
+      !scope ||
+      !target ||
+      !scope.contains(target) ||
+      !scope.contains(document.activeElement) ||
+      scope.closest('[inert]') ||
+      locked ||
+      e.defaultPrevented ||
+      e.repeat ||
+      e.nativeEvent.isComposing ||
+      e.ctrlKey ||
+      e.altKey ||
+      e.metaKey ||
+      e.shiftKey ||
+      target.closest(
+        'input,textarea,select,button,a[href],[contenteditable]:not([contenteditable="false"])'
+      )
+    )
+      return
+
+    const next = e.key === 'ArrowRight' || e.key === 'PageDown'
+    const previous = e.key === 'ArrowLeft' || e.key === 'PageUp'
+    if (!next && !previous) return
+    // At zoomed/scrollable positions preserve browser-native scrolling before
+    // treating the edge as an intentional page turn.
+    const vertical = e.key === 'PageDown' || e.key === 'PageUp'
+    const canScroll = vertical
+      ? next
+        ? scope.scrollTop + scope.clientHeight < scope.scrollHeight - 1
+        : scope.scrollTop > 0
+      : next
+        ? scope.scrollLeft + scope.clientWidth < scope.scrollWidth - 1
+        : scope.scrollLeft > 0
+    if (canScroll) return
+    e.preventDefault()
+    goTo(page + (next ? 1 : -1))
+  }
 
   const stepZoom = (dir: 1 | -1): void => {
     if (locked) return
@@ -193,6 +229,10 @@ export function ReaderView({
       <div className="flex min-h-0 flex-1 gap-3">
         <div
           ref={scrollRef}
+          role="region"
+          aria-label="PDF page viewer"
+          tabIndex={0}
+          onKeyDown={onPageKey}
           className="relative min-h-0 flex-1 overflow-auto rounded-card border border-line bg-surface-2 p-4"
         >
           {locked && (
@@ -221,25 +261,28 @@ export function ReaderView({
             <div ref={textRef} className="textLayer absolute left-0 top-0" />
           </div>
         </div>
-        <BookmarkPanel
-          documentId={documentId}
-          page={page}
-          focusedSeconds={timer.focusedSeconds}
-          onActive={setSessionRunning}
-          onStarted={() => {
-            setSessionRunning(true)
-            timer.startFocus()
-          }}
-          onEnded={(s) => {
-            setSessionRunning(false)
-            timer.stop()
-            gate.openGate({ sessionId: s.id, documentId })
-          }}
-          onCancelled={() => {
-            setSessionRunning(false)
-            timer.stop()
-          }}
-        />
+        {pdf && (
+          <BookmarkPanel
+            documentId={documentId}
+            page={page}
+            focusedSeconds={timer.focusedSeconds}
+            annotationsLocked={locked || gate.annotationsLocked}
+            onActive={setSessionRunning}
+            onStarted={() => {
+              setSessionRunning(true)
+              timer.startFocus()
+            }}
+            onEnded={(s) => {
+              setSessionRunning(false)
+              timer.stop()
+              gate.openGate({ sessionId: s.id, documentId })
+            }}
+            onCancelled={() => {
+              setSessionRunning(false)
+              timer.stop()
+            }}
+          />
+        )}
       </div>
     </section>
   )

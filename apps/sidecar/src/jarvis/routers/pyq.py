@@ -1,11 +1,17 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Annotated, Literal
+from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
+from jarvis.library.service import IndexedPdfChanged, IndexedPdfMissing
+from jarvis.pyq import bouncers, drill, practice, sectional, sources, three_pass
 from jarvis.pyq.importer import import_dataset
+from jarvis.pyq.insights import practice_insights
+from jarvis.pyq.provenance import owner_answer, question_revision
 from jarvis.pyq.service import (
     PyqError,
     get_question,
@@ -68,6 +74,7 @@ class ImportOut(BaseModel):
     inserted: int
     updated: int
     kept_owner_edits: int
+    edition_conflicts: int
 
 
 class DecisionIn(BaseModel):
@@ -128,10 +135,359 @@ class DriftOut(BaseModel):
     rows: list[DriftRow]
 
 
+class PyqSourceOut(BaseModel):
+    chunk_id: int
+    document_id: int
+    page: int
+    char_start: int
+    char_end: int
+    text: str
+    title: str
+    matched_terms: list[str]
+    coverage: float
+
+
+class PyqSourcesOut(BaseModel):
+    saved: list[PyqSourceOut]
+    suggestions: list[PyqSourceOut]
+
+
+class PyqComparedPassage(PyqSourceOut):
+    book_sha256: str
+
+
+class PracticeSourcesOut(BaseModel):
+    attempt_id: str
+    question_id: str
+    saved: list[PyqComparedPassage]
+    suggestions: list[PyqComparedPassage]
+
+
+class PyqCompareOut(BaseModel):
+    year: int
+    tags: list[PyqTagOut]
+    passages: list[PyqComparedPassage]
+
+
 class EditIn(BaseModel):
     stem: str | None = None
     options: list[str] | None = None
     answer: str | None = None
+
+
+Choice = Literal["a", "b", "c", "d"]
+ConfidencePct = Literal[25, 50, 75, 90, 100]
+MistakeType = Literal["conceptual", "revision", "silly", "over_elimination"]
+
+
+class PracticeSource(BaseModel):
+    page: int | None
+    source_url: str | None
+    source_sha256: str | None
+
+
+class PracticeStartOut(PracticeSource):
+    attempt_id: str
+    resumed: bool
+    question_id: str
+    year: int
+    paper: str
+    number: int
+    stem: str
+    options: list[str]
+    started_at: str
+    expires_at: str
+
+
+class ThreePassPlanOut(BaseModel):
+    plan_id: str
+    question_id: str
+    version: int
+    stage: Literal[
+        "baseline",
+        "source_confirmed",
+        "second_open",
+        "second_failed",
+        "second_complete",
+        "trap_confirmed",
+        "third_open",
+        "third_failed",
+        "complete",
+        "invalidated",
+        "clock_blocked",
+        "source_unavailable",
+        "analysis_unavailable",
+    ]
+    baseline_attempt_id: str
+    second_attempt_id: str | None
+    third_attempt_id: str | None
+    source_chunk_id: int | None
+    second_not_before: str | None
+    third_not_before: str | None
+    analysis_note: str | None
+
+
+class ThreePassEnrollmentIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    confirmed: StrictBool
+
+
+class ThreePassVersionIn(ThreePassEnrollmentIn):
+    version: StrictInt = Field(ge=1)
+
+
+class ThreePassSourceIn(ThreePassVersionIn):
+    chunk_id: StrictInt = Field(ge=1)
+    book_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    quote: str = Field(min_length=1, max_length=1000)
+    page: StrictInt = Field(ge=1)
+    char_start: StrictInt = Field(ge=0)
+    char_end: StrictInt = Field(ge=1)
+    delay_hours: StrictInt
+
+
+class ThreePassAnalysisIn(ThreePassVersionIn):
+    second_attempt_id: str = Field(min_length=36, max_length=36)
+    note: str = Field(min_length=1, max_length=1000)
+    delay_hours: StrictInt
+
+
+class ThreePassOpenIn(ThreePassVersionIn):
+    pass_number: StrictInt
+    retry_failed: StrictBool = False
+
+
+class ThreePassOpenOut(BaseModel):
+    plan: ThreePassPlanOut
+    attempt: PracticeStartOut
+
+
+class ThreePassResetOut(BaseModel):
+    reset: bool
+
+
+def _confirmed(body: ThreePassEnrollmentIn) -> None:
+    if not body.confirmed:
+        raise PyqError("Explicit owner confirmation is required.")
+
+
+class PracticeFinishIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    choice: Choice | None
+    confidence_pct: ConfidencePct | None = None
+
+
+class PracticeFinishOut(PracticeSource):
+    attempt_id: str
+    outcome: Literal["correct", "incorrect", "unscored", "skipped", "expired", "stale"]
+    choice: Choice | None
+    confidence_pct: ConfidencePct | None
+    correct_choice: Choice | None
+    elapsed_seconds: int
+
+
+class PracticeAutopsyIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    mistake_type: MistakeType
+
+
+class PracticeAutopsyOut(BaseModel):
+    mistake_type: MistakeType
+    card_id: int | None
+    due: str | None
+
+
+TrapKind = Literal["extreme_modifier", "word_substitution", "negation_pair"]
+
+
+class TrapEvidence(BaseModel):
+    location: Literal["stem", "a", "b", "c", "d"]
+    text: str
+
+
+class TrapCue(BaseModel):
+    kind: TrapKind
+    evidence: list[TrapEvidence]
+
+
+class PracticeTrapsOut(BaseModel):
+    rule_version: str
+    cues: list[TrapCue]
+
+
+class TrapStat(BaseModel):
+    kind: TrapKind
+    eligible_attempts: int
+    correct_attempts: int
+    distinct_questions: int
+    accuracy_pct: int | None
+
+
+class TrapStatsOut(BaseModel):
+    rule_version: str
+    eligible_attempts: int
+    rows: list[TrapStat]
+
+
+class PracticeDrillOut(BaseModel):
+    drill_id: str
+    stage: Literal["solve", "analysis", "notes", "done"]
+    stage_until: str | None
+    attempt: PracticeStartOut
+    verdict: PracticeFinishOut | None
+    note: str | None
+
+
+class DrillSyncIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    continue_to_notes: bool = False
+
+
+class DrillNoteIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    note: str = Field(max_length=2000)
+
+
+class PracticeMistakes(BaseModel):
+    conceptual: int
+    revision: int
+    silly: int
+    over_elimination: int
+
+
+class PracticeCountsOut(BaseModel):
+    completed: int
+    eligible: int
+    correct: int
+    incorrect: int
+    old_revision: int
+    unscored: int
+    expired: int
+    skipped: int
+    stale: int
+    invalid: int
+    unclassified_incorrect: int
+    mistakes: PracticeMistakes
+    accuracy_pct: int | None
+    median_elapsed_seconds: float | None
+
+
+class PracticeTopicOut(BaseModel):
+    node_id: str | None
+    title: str
+    counts: PracticeCountsOut
+
+
+class CalibrationBin(BaseModel):
+    confidence_pct: ConfidencePct
+    attempts: int
+    correct: int
+    observed_accuracy_pct: int | None
+
+
+class CalibrationCohort(BaseModel):
+    eligible: int
+    with_confidence: int
+    missing: int
+    brier: float | None
+    bins: list[CalibrationBin]
+
+
+class CalibrationOut(BaseModel):
+    first: CalibrationCohort
+    repeats: CalibrationCohort
+
+
+class PracticeInsightsOut(BaseModel):
+    overall: PracticeCountsOut
+    topics: list[PracticeTopicOut]
+    calibration: CalibrationOut
+
+
+SectionalRubric = Literal["negative_third", "no_penalty"]
+
+
+class SectionalTopicOut(BaseModel):
+    topic_id: str
+    title: str
+    eligible: int
+
+
+class SectionalStartIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    topic_id: str = Field(min_length=1, max_length=150)
+    size: Literal[5, 10, 20]
+    rubric: SectionalRubric
+
+
+class SectionalChoiceIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    choice: Choice | None
+
+
+class SectionalChoiceOut(BaseModel):
+    run_id: str
+    position: int
+    choice: Choice | None
+
+
+class SectionalItemOut(BaseModel):
+    position: int
+    question_id: str
+    year: int
+    number: int
+    page: int
+    stem: str
+    options: list[str]
+    source_url: str
+    choice: Choice | None
+
+
+class SectionalGradedItem(BaseModel):
+    position: int
+    choice: Choice | None
+    correct_choice: Choice
+    outcome: Literal["correct", "incorrect", "skipped"]
+
+
+class SectionalGrade(BaseModel):
+    points_thirds: int
+    max_points_thirds: int
+    correct: int
+    incorrect: int
+    skipped: int
+    answers: list[SectionalGradedItem]
+
+
+class SectionalRunOut(BaseModel):
+    run_id: str
+    topic_id: str
+    topic_title: str
+    size: int
+    rubric: SectionalRubric
+    started_at: str
+    expires_at: str
+    finished_at: str | None
+    status: Literal["active", "timed_out", "finished", "invalidated"]
+    invalidated_items: list[int]
+    invalidated_reason: Literal["changed_revision", "missing_timing"] | None
+    result: SectionalGrade | None
+    items: list[SectionalItemOut]
+
+
+class BouncerMarkOut(BaseModel):
+    saved: bool
+    current: bool
+
+
+class BouncerOut(BaseModel):
+    question_id: str
+    stem: str
+    year: int
+    paper: str
+    number: int
+    page: int | None
+    current: bool
 
 
 def build_router(state: AppState) -> APIRouter:
@@ -143,6 +499,8 @@ def build_router(state: AppState) -> APIRouter:
                 return fn()
         except KeyError as e:
             raise HTTPException(status_code=404, detail="question not found") from e
+        except sectional.SectionalConflict as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
         except PyqError as e:
             raise HTTPException(status_code=422, detail=str(e)) from e
 
@@ -159,9 +517,45 @@ def build_router(state: AppState) -> APIRouter:
     def get_drift() -> dict:
         return guarded(lambda: drift(state.conn))
 
+    @router.get("/traps/stats", response_model=TrapStatsOut)
+    def get_trap_stats() -> dict:
+        return guarded(lambda: practice.trap_stats(state.conn))
+
+    @router.get("/practice/insights", response_model=PracticeInsightsOut)
+    def get_practice_insights() -> dict:
+        return guarded(lambda: practice_insights(state.conn))
+
+    @router.get("/sectional/topics", response_model=list[SectionalTopicOut])
+    def sectional_topics() -> list[dict]:
+        return guarded(lambda: sectional.available_topics(state.conn))
+
+    @router.get("/sectional/active", response_model=SectionalRunOut | None)
+    def active_sectional() -> dict | None:
+        return guarded(lambda: sectional.active(state.conn))
+
+    @router.get("/sectional/latest", response_model=SectionalRunOut | None)
+    def latest_sectional() -> dict | None:
+        return guarded(lambda: sectional.latest(state.conn))
+
+    @router.post("/sectional", response_model=SectionalRunOut)
+    def start_sectional(body: SectionalStartIn) -> dict:
+        return guarded(lambda: sectional.start(state.conn, body.topic_id, body.size, body.rubric))
+
+    @router.put("/sectional/{run_id}/items/{position}", response_model=SectionalChoiceOut)
+    def choose_sectional(run_id: UUID, position: int, body: SectionalChoiceIn) -> dict:
+        return guarded(lambda: sectional.choose(state.conn, str(run_id), position, body.choice))
+
+    @router.post("/sectional/{run_id}/finish", response_model=SectionalRunOut)
+    def finish_sectional(run_id: UUID) -> dict:
+        return guarded(lambda: sectional.finish(state.conn, str(run_id)))
+
     @router.get("/papers", response_model=list[PaperOut])
     def papers() -> list[dict]:
         return guarded(lambda: list_papers(state.conn))
+
+    @router.get("/bouncers", response_model=list[BouncerOut])
+    def list_bouncers() -> list[dict]:
+        return guarded(lambda: bouncers.listing(state.conn))
 
     @router.get("/questions", response_model=list[PyqOut])
     def questions(
@@ -175,8 +569,14 @@ def build_router(state: AppState) -> APIRouter:
         return guarded(lambda: list_questions(state.conn, phase, year, paper, status, limit, offset))
 
     @router.get("/questions/{qid}", response_model=PyqOut)
-    def one(qid: str) -> dict:
-        return guarded(lambda: get_question(state.conn, qid))
+    def one(qid: str, review_revision: Annotated[str | None, Query(pattern="^[0-9a-f]{64}$")] = None) -> dict:
+        def read() -> dict:
+            q = get_question(state.conn, qid)
+            if review_revision and (review_revision != question_revision(q) or owner_answer(q) is None):
+                raise HTTPException(status_code=409, detail="The original PYQ edition has changed.")
+            return q
+
+        return guarded(read)
 
     @router.put("/questions/{qid}", response_model=PyqOut)
     def edit(qid: str, body: EditIn) -> dict:
@@ -185,6 +585,136 @@ def build_router(state: AppState) -> APIRouter:
     @router.post("/questions/{qid}/verify", response_model=PyqOut)
     def verify(qid: str) -> dict:
         return guarded(lambda: mark_verified(state.conn, qid))
+
+    @router.get("/questions/{qid}/bouncer", response_model=BouncerMarkOut)
+    def bouncer_status(qid: str) -> dict:
+        return guarded(lambda: bouncers.status(state.conn, qid))
+
+    @router.put("/questions/{qid}/bouncer", response_model=BouncerMarkOut)
+    def save_bouncer(qid: str) -> dict:
+        return guarded(lambda: bouncers.mark(state.conn, qid))
+
+    @router.delete("/questions/{qid}/bouncer", response_model=BouncerMarkOut)
+    def remove_bouncer(qid: str) -> dict:
+        return guarded(lambda: bouncers.remove(state.conn, qid))
+
+    @router.post("/questions/{qid}/bouncer/practice", response_model=PracticeStartOut)
+    def practise_bouncer(qid: str) -> dict:
+        return guarded(lambda: bouncers.start(state.conn, qid))
+
+    @router.post("/questions/{qid}/practice", response_model=PracticeStartOut)
+    def begin_practice(qid: str) -> dict:
+        return guarded(lambda: practice.start(state.conn, qid))
+
+    @router.post("/questions/{qid}/drill", response_model=PracticeDrillOut)
+    def begin_drill(qid: str) -> dict:
+        return guarded(lambda: drill.start(state.conn, qid))
+
+    @router.post("/drill/{drill_id}/sync", response_model=PracticeDrillOut)
+    def sync_drill(drill_id: UUID, body: DrillSyncIn) -> dict:
+        return guarded(lambda: drill.sync(state.conn, str(drill_id), body.continue_to_notes))
+
+    @router.put("/drill/{drill_id}/note", response_model=PracticeDrillOut)
+    def save_drill_note(drill_id: UUID, body: DrillNoteIn) -> dict:
+        return guarded(lambda: drill.save_note(state.conn, str(drill_id), body.note))
+
+    @router.post("/practice/{attempt_id}/finish", response_model=PracticeFinishOut)
+    def finish_practice(attempt_id: UUID, body: PracticeFinishIn) -> dict:
+        return guarded(lambda: practice.finish(state.conn, str(attempt_id), body.choice, body.confidence_pct))
+
+    @router.post("/practice/{attempt_id}/autopsy", response_model=PracticeAutopsyOut)
+    def autopsy_practice(attempt_id: UUID, body: PracticeAutopsyIn) -> dict:
+        return guarded(lambda: practice.autopsy(state.conn, str(attempt_id), body.mistake_type))
+
+    @router.get("/practice/{attempt_id}/traps", response_model=PracticeTrapsOut)
+    def practice_traps(attempt_id: UUID) -> dict:
+        return guarded(lambda: practice.wording_cues(state.conn, str(attempt_id)))
+
+    @router.get("/questions/{qid}/three-pass", response_model=ThreePassPlanOut | None)
+    def three_pass_plan(qid: str) -> dict | None:
+        return guarded(lambda: three_pass.get(state.conn, qid))
+
+    @router.post("/practice/{attempt_id}/three-pass", response_model=ThreePassPlanOut)
+    def enroll_three_pass(attempt_id: UUID, body: ThreePassEnrollmentIn) -> dict:
+        def run():
+            _confirmed(body)
+            return three_pass.enroll(state.conn, str(attempt_id))
+
+        return guarded(run)
+
+    @router.post("/three-pass/{plan_id}/source", response_model=ThreePassPlanOut)
+    def confirm_three_pass_source(plan_id: UUID, body: ThreePassSourceIn) -> dict:
+        def run():
+            _confirmed(body)
+            selected = body.model_dump(exclude={"confirmed", "version", "delay_hours"})
+            return three_pass.confirm_source(
+                state.conn, str(plan_id), body.version, selected, body.delay_hours
+            )
+
+        return guarded(run)
+
+    @router.post("/three-pass/{plan_id}/analysis", response_model=ThreePassPlanOut)
+    def confirm_three_pass_analysis(plan_id: UUID, body: ThreePassAnalysisIn) -> dict:
+        def run():
+            _confirmed(body)
+            return three_pass.confirm_analysis(
+                state.conn, str(plan_id), body.version, body.second_attempt_id, body.note, body.delay_hours
+            )
+
+        return guarded(run)
+
+    @router.post("/three-pass/{plan_id}/open", response_model=ThreePassOpenOut)
+    def open_three_pass(plan_id: UUID, body: ThreePassOpenIn) -> dict:
+        def run():
+            _confirmed(body)
+            return three_pass.open_pass(
+                state.conn, str(plan_id), body.version, body.pass_number, retry_failed=body.retry_failed
+            )
+
+        return guarded(run)
+
+    @router.delete("/three-pass/{plan_id}", response_model=ThreePassResetOut)
+    def reset_three_pass(plan_id: UUID, body: ThreePassVersionIn) -> dict:
+        def run():
+            _confirmed(body)
+            three_pass.reset(state.conn, str(plan_id), body.version)
+            return {"reset": True}
+
+        return guarded(run)
+
+    @router.get("/practice/{attempt_id}/sources", response_model=PracticeSourcesOut)
+    def practice_sources(attempt_id: UUID) -> dict:
+        try:
+            return guarded(lambda: sources.receipt_matches(state.conn, str(attempt_id)))
+        except IndexedPdfMissing as e:
+            raise HTTPException(status_code=410, detail=str(e)) from e
+        except IndexedPdfChanged as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
+
+    @router.get("/questions/{qid}/sources", response_model=PyqSourcesOut)
+    def search_sources(
+        qid: str,
+        limit: int = Query(5, ge=1, le=sources.MAX_RESULTS),
+        min_coverage: float = Query(sources.DEFAULT_COVERAGE, ge=sources.MIN_COVERAGE, le=1.0),
+    ) -> dict:
+        return guarded(lambda: sources.matches(state.conn, qid, limit, min_coverage))
+
+    @router.get("/questions/{qid}/sources/compare", response_model=PyqCompareOut)
+    def compare_sources(qid: str, chunk_id: Annotated[list[int], Query(min_length=2, max_length=3)]) -> dict:
+        try:
+            return guarded(lambda: sources.compare(state.conn, qid, chunk_id))
+        except IndexedPdfMissing as e:
+            raise HTTPException(status_code=410, detail=str(e)) from e
+        except IndexedPdfChanged as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
+
+    @router.put("/questions/{qid}/sources/{chunk_id}", response_model=PyqSourcesOut)
+    def save_source(qid: str, chunk_id: int) -> dict:
+        return guarded(lambda: sources.save(state.conn, qid, chunk_id))
+
+    @router.delete("/questions/{qid}/sources/{chunk_id}", response_model=PyqSourcesOut)
+    def remove_source(qid: str, chunk_id: int) -> dict:
+        return guarded(lambda: sources.remove(state.conn, qid, chunk_id))
 
     @router.post("/questions/{qid}/suggest-tags", response_model=list[PyqTagOut])
     def suggest(qid: str) -> list[dict]:

@@ -19,6 +19,8 @@ export type {
   ApiMethod,
   ApiRequest,
   ApiResponse,
+  BackupExportResult,
+  BackupRestoreResult,
   FocusApi,
   PetApi,
   SecretsApi,

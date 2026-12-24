@@ -1,4 +1,5 @@
-import { join } from 'path'
+import { isAbsolute, join } from 'path'
+import { accessSync, constants, existsSync, statSync } from 'fs'
 
 export type ChildLike = {
   kill: () => void
@@ -58,11 +59,60 @@ export async function startSidecar(cfg: SidecarConfig, deps: SidecarDeps): Promi
   return { baseUrl, token, stop: () => child.kill() }
 }
 
-/** Dev default: `uv run --project apps/sidecar python -m jarvis`. Packaged builds set JARVIS_SIDECAR_BIN. */
+type SidecarResources = { isPackaged: boolean; resourcesPath: string; platform: NodeJS.Platform }
+
+function requirePackagedFile(path: string): void {
+  if (!existsSync(path) || !statSync(path).isFile()) {
+    throw new Error(
+      `Missing packaged sidecar resource: ${path}. Reinstall a complete JARVIS package.`
+    )
+  }
+}
+
+/** Packaged launch cannot depend on a source checkout or uv on PATH. */
 export function resolveSidecarCommand(
   appDir: string,
-  env: Record<string, string | undefined>
-): Pick<SidecarConfig, 'command' | 'args'> {
+  env: Record<string, string | undefined>,
+  resources?: SidecarResources
+): Pick<SidecarConfig, 'command' | 'args' | 'baseEnv'> {
+  if (resources?.isPackaged) {
+    const root = resources.resourcesPath
+    if (!isAbsolute(root)) throw new Error('Packaged sidecar resources path must be absolute')
+    const command =
+      env.JARVIS_SIDECAR_BIN ||
+      join(root, 'jarvis-sidecar', resources.platform === 'win32' ? 'jarvis.exe' : 'jarvis')
+    if (!isAbsolute(command))
+      throw new Error('Packaged JARVIS_SIDECAR_BIN must be an absolute path')
+    requirePackagedFile(command)
+    if (resources.platform !== 'win32') {
+      try {
+        accessSync(command, constants.X_OK)
+      } catch {
+        throw new Error(
+          `Missing executable permission for packaged sidecar: ${command}. Reinstall a complete JARVIS package.`
+        )
+      }
+    }
+    const config = join(root, 'config')
+    const routing = join(config, 'routing.yaml')
+    const syllabus = join(config, 'syllabus')
+    const sources = join(config, 'current-affairs', 'sources.yaml')
+    requirePackagedFile(routing)
+    for (const name of ['essay', 'gs1', 'gs2', 'gs3', 'gs4', 'prelims', 'sociology']) {
+      requirePackagedFile(join(syllabus, name + '.yaml'))
+    }
+    requirePackagedFile(sources)
+    return {
+      command,
+      args: (p) => ['--port', String(p)],
+      baseEnv: {
+        JARVIS_PACKAGED_CONFIG: '1',
+        JARVIS_ROUTING: routing,
+        JARVIS_SYLLABUS_DIR: syllabus,
+        JARVIS_CA_SOURCES: sources
+      }
+    }
+  }
   if (env.JARVIS_SIDECAR_BIN) {
     return { command: env.JARVIS_SIDECAR_BIN, args: (p) => ['--port', String(p)] }
   }

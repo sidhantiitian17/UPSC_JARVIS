@@ -6,7 +6,13 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from jarvis.state import AppState
-from jarvis.syllabus.ontology import OntologyError, build_tree, load_ontology, sync_ontology
+from jarvis.syllabus.ontology import (
+    PACKAGED_SYLLABUS_FILES,
+    OntologyError,
+    build_tree,
+    load_ontology,
+    sync_ontology,
+)
 
 
 class SyllabusNodeOut(BaseModel):
@@ -26,7 +32,7 @@ class ReloadOut(BaseModel):
     kept_linked: int
 
 
-def build_router(state: AppState, syllabus_dir: Path) -> APIRouter:
+def build_router(state: AppState, syllabus_dir: Path, *, strict_config: bool = False) -> APIRouter:
     router = APIRouter(prefix="/syllabus", tags=["syllabus"])
 
     @router.get("/tree", response_model=list[SyllabusNodeOut])
@@ -37,7 +43,9 @@ def build_router(state: AppState, syllabus_dir: Path) -> APIRouter:
     @router.post("/reload", response_model=ReloadOut)
     def reload() -> dict[str, int]:
         try:
-            nodes = load_ontology(syllabus_dir)
+            nodes = load_ontology(
+                syllabus_dir, required_files=PACKAGED_SYLLABUS_FILES if strict_config else ()
+            )
         except OntologyError as e:
             raise HTTPException(status_code=422, detail=str(e)) from e
         with state.lock:

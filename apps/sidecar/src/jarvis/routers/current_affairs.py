@@ -1,0 +1,340 @@
+"""Authenticated local import of owner-supplied current-affairs feed snapshots."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from datetime import date
+from pathlib import Path
+from typing import Literal, TypeVar
+
+from fastapi import APIRouter, HTTPException, Query, Request, Response
+from pydantic import BaseModel, HttpUrl
+
+from jarvis.current_affairs import monthly, passage, reading, revision, tracker
+from jarvis.current_affairs import related as study_links
+from jarvis.current_affairs.feeds import MAX_FEED_BYTES, FeedError, load_sources, parse_snapshot
+from jarvis.current_affairs.service import list_entries, practice_queue, save_entries, syllabus_headlines
+from jarvis.state import AppState
+
+T = TypeVar("T")
+
+_XML_TYPES = frozenset({"application/xml", "application/rss+xml", "application/atom+xml", "text/xml"})
+_JSON_TYPE = "application/json"
+# A \\uXXXX escape can use six bytes per decoded character; validate actual feed bytes as well.
+_MAX_JSON_BODY_BYTES = 6 * MAX_FEED_BYTES + 32
+
+
+class CurrentAffairsSourceOut(BaseModel):
+    id: str
+    name: str
+    feed_url: HttpUrl
+    catalogue_url: HttpUrl
+    copyright_url: HttpUrl
+
+
+class CurrentAffairsSourcesOut(BaseModel):
+    live_fetch_enabled: Literal[False] = False
+    sources: list[CurrentAffairsSourceOut]
+
+
+class CurrentAffairsImportOut(BaseModel):
+    inserted: int
+    duplicates: int
+    skipped: int
+
+
+class CurrentAffairsEntryOut(BaseModel):
+    source_id: str
+    source_name: str
+    title: str
+    url: str
+    published_at: str
+    provenance: Literal["owner_supplied_snapshot"]
+
+
+class CurrentAffairsDigestOut(BaseModel):
+    day: date | None
+    timezone: Literal["Asia/Kolkata"] = "Asia/Kolkata"
+    items: list[CurrentAffairsEntryOut]
+
+
+class PracticeQueueEntry(CurrentAffairsEntryOut):
+    indexed_links: int
+    unresolved_links: int
+
+
+class PracticeQueueOut(BaseModel):
+    day: date
+    timezone: Literal["Asia/Kolkata"] = "Asia/Kolkata"
+    page: int
+    limit: int
+    total: int
+    has_more: bool
+    items: list[PracticeQueueEntry]
+
+
+class SyllabusHeadlinesOut(BaseModel):
+    node_id: str
+    node_title: str
+    page: int
+    limit: int
+    total: int
+    has_more: bool
+    items: list[CurrentAffairsEntryOut]
+
+
+async def _snapshot(request: Request) -> bytes:
+    if request.headers.get("content-encoding", "identity").lower() != "identity":
+        raise HTTPException(415, "compressed snapshots are not supported")
+    content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    if content_type not in _XML_TYPES and content_type != _JSON_TYPE:
+        raise HTTPException(415, "submit UTF-8 XML or JSON with an xml string")
+    limit = _MAX_JSON_BODY_BYTES if content_type == _JSON_TYPE else MAX_FEED_BYTES
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > limit:
+            raise HTTPException(413, "snapshot exceeds 512 KiB")
+        body.extend(chunk)
+    if content_type != _JSON_TYPE:
+        return bytes(body)
+    try:
+        wrapper = json.loads(body.decode("utf-8"))
+        if not isinstance(wrapper, dict) or set(wrapper) != {"xml"} or not isinstance(wrapper["xml"], str):
+            raise ValueError("invalid snapshot wrapper")
+        payload = wrapper["xml"].encode("utf-8")
+    except (ValueError, RecursionError) as ex:
+        raise HTTPException(422, "submit JSON with only a UTF-8 xml string") from ex
+    if len(payload) > MAX_FEED_BYTES:
+        raise HTTPException(413, "snapshot exceeds 512 KiB")
+    return payload
+
+
+def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter:
+    router = APIRouter(prefix="/current-affairs", tags=["current-affairs"])
+    sources = load_sources(sources_path) if sources_path is not None else load_sources()
+
+    @router.get("/sources", response_model=CurrentAffairsSourcesOut)
+    def registry() -> dict:
+        return {"sources": [source.model_dump() for source in sources.values()]}
+
+    @router.post(
+        "/import/{source_id}",
+        response_model=CurrentAffairsImportOut,
+        openapi_extra={
+            "requestBody": {
+                "required": True,
+                "content": {
+                    "application/xml": {"schema": {"type": "string"}},
+                    "application/json": {
+                        "schema": {
+                            "type": "object",
+                            "properties": {"xml": {"type": "string"}},
+                            "required": ["xml"],
+                            "additionalProperties": False,
+                        }
+                    },
+                },
+            }
+        },
+    )
+    async def import_snapshot(source_id: str, request: Request) -> dict:
+        source = sources.get(source_id)
+        if source is None:
+            raise HTTPException(404, "unknown current-affairs source")
+        payload = await _snapshot(request)
+        try:
+            entries, skipped = parse_snapshot(payload, source)
+        except FeedError as ex:
+            raise HTTPException(422, str(ex)) from ex
+        with state.lock:
+            inserted = save_entries(state.conn, source_id, entries)
+        return {"inserted": inserted, "duplicates": len(entries) - inserted, "skipped": skipped}
+
+    @router.get("/digest", response_model=CurrentAffairsDigestOut)
+    def digest(day: date | None = None, limit: int = Query(50, ge=1, le=100)) -> dict:
+        if day is not None and not 2 <= day.year <= 9998:
+            raise HTTPException(422, "digest date is outside the supported range")
+        with state.lock:
+            return {"day": day, "items": list_entries(state.conn, sources, day, limit)}
+
+    @router.get("/practice-queue", response_model=PracticeQueueOut)
+    def daily_practice_queue(
+        day: date,
+        page: int = Query(1, ge=1, le=2**31 - 1),
+        limit: int = Query(50, ge=1, le=100),
+    ) -> dict:
+        if not 2 <= day.year <= 9998:
+            raise HTTPException(422, "date is outside the supported range")
+        with state.lock:
+            return practice_queue(state.conn, sources, day, page, limit)
+
+    @router.get("/syllabus-headlines", response_model=SyllabusHeadlinesOut)
+    def linked_headlines(
+        node_id: str = Query(min_length=1, max_length=160),
+        page: int = Query(1, ge=1, le=2**31 - 1),
+        limit: int = Query(50, ge=1, le=100),
+    ) -> dict:
+        try:
+            with state.lock:
+                return syllabus_headlines(state.conn, sources, node_id, page, limit)
+        except KeyError as exc:
+            raise HTTPException(404, "This syllabus node no longer exists.") from exc
+
+    @router.get("/monthly", response_model=monthly.MonthlyOut)
+    def monthly_review(
+        month: str = Query(min_length=7, max_length=7),
+        page: int = Query(1, ge=1, le=2**31 - 1),
+        limit: int = Query(50, ge=1, le=100),
+    ) -> monthly.MonthlyOut:
+        try:
+            with state.lock:
+                return monthly.review(state.conn, sources, month, page, limit)
+        except monthly.MonthError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @router.post("/related", response_model=study_links.RelatedOut)
+    def find_related(body: study_links.RelatedQuery) -> study_links.RelatedOut:
+        try:
+            with state.lock:
+                return study_links.related(state.conn, sources, body)
+        except KeyError as exc:
+            raise HTTPException(404, "This headline is not in your saved digest.") from exc
+
+    @router.post("/related/verify-passage", response_model=passage.PassageOut)
+    def verify_passage(body: passage.PassageRequest) -> passage.PassageOut:
+        with state.lock:
+            before = passage.snapshot(state.conn, sources, body)
+        if before is None:
+            return passage.PassageOut(status="pending")
+        signature = passage.fingerprint(before)
+        if signature is None:
+            return passage.PassageOut(status="pending")
+        checked = passage.prove(before)
+        with state.lock:
+            unchanged = before == passage.snapshot(
+                state.conn, sources, body
+            ) and signature == passage.fingerprint(before)
+        if checked is None or not unchanged:
+            return passage.PassageOut(status="pending")
+        return passage.PassageOut(status="verified", passage=checked)
+
+    def edit_link(body: study_links.LinkEdit, *, remove: bool) -> study_links.RelatedOut:
+        if not body.confirm:
+            raise HTTPException(400, "Confirm the change to your local study links.")
+        try:
+            with state.lock:
+                return study_links.update(state.conn, sources, body, remove=remove)
+        except KeyError as exc:
+            raise HTTPException(404, "This saved headline or local study target no longer exists.") from exc
+        except study_links.RelatedError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @router.put("/related/link", response_model=study_links.RelatedOut)
+    def save_link(body: study_links.LinkEdit) -> study_links.RelatedOut:
+        return edit_link(body, remove=False)
+
+    @router.delete("/related/link", response_model=study_links.RelatedOut)
+    def remove_link(body: study_links.LinkEdit) -> study_links.RelatedOut:
+        return edit_link(body, remove=True)
+
+    def perform_reading(action: Callable[[], T]) -> T:
+        try:
+            with state.lock:
+                return action()
+        except reading.ReadingConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except reading.ReadingInputError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except KeyError as exc:
+            raise HTTPException(404, "This headline is not in your current reading window.") from exc
+
+    @router.get("/reading", response_model=reading.ReadingOut | None)
+    def reading_window() -> reading.ReadingOut | None:
+        return perform_reading(lambda: reading.current(state.conn, sources))
+
+    @router.post("/reading", response_model=reading.ReadingOut, status_code=201)
+    def start_reading(body: reading.ReadingStart) -> reading.ReadingOut:
+        return perform_reading(lambda: reading.begin(state.conn, sources, body))
+
+    @router.post("/reading/finish", response_model=reading.ReadingOut)
+    def finish_reading(body: reading.ReadingExpected) -> reading.ReadingOut:
+        return perform_reading(lambda: reading.finish(state.conn, sources, body))
+
+    @router.put("/reading/review", response_model=reading.ReadingOut)
+    def mark_reading(body: reading.ReadingReview) -> reading.ReadingOut:
+        return perform_reading(lambda: reading.mark(state.conn, sources, body))
+
+    @router.delete("/reading", status_code=204)
+    def discard_reading(body: reading.ReadingDelete) -> Response:
+        perform_reading(lambda: reading.discard(state.conn, body))
+        return Response(status_code=204)
+
+    def perform_tracker(action: Callable[[], T]) -> T:
+        try:
+            with state.lock:
+                return action()
+        except tracker.TrackerConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except tracker.TrackerError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        except KeyError as exc:
+            raise HTTPException(404, "This headline is not in your saved digest.") from exc
+
+    @router.get("/tracker", response_model=tracker.TrackerOut)
+    def current_tracker(category: tracker.Category | None = None) -> tracker.TrackerOut:
+        return perform_tracker(lambda: tracker.list_tracker(state.conn, sources, category))
+
+    @router.put("/tracker", response_model=tracker.TrackedHeadline)
+    def save_tracker(body: tracker.TrackerEdit) -> tracker.TrackedHeadline:
+        return perform_tracker(lambda: tracker.save(state.conn, sources, body))
+
+    @router.delete("/tracker", status_code=204)
+    def remove_tracker(body: tracker.TrackerDelete) -> Response:
+        perform_tracker(lambda: tracker.remove(state.conn, sources, body))
+        return Response(status_code=204)
+
+    def prepare_revision(
+        ref: study_links.HeadlineRef,
+        *,
+        expected_receipt: str | None = None,
+    ) -> tuple[revision.RevisionPromptOut, list[dict]]:
+        with state.lock:
+            before = revision.snapshot(state.conn, sources, ref)
+        prompt, proof = revision.prepare(before, expected_receipt=expected_receipt)
+        with state.lock:
+            try:
+                unchanged = before == revision.snapshot(state.conn, sources, ref)
+            except KeyError:
+                unchanged = False
+        if not unchanged:
+            return revision.RevisionPromptOut(
+                status="pending", pending_reason="source_changed_or_missing"
+            ), []
+        return prompt, proof
+
+    @router.post("/revision", response_model=revision.RevisionPromptOut)
+    def start_revision(body: study_links.HeadlineRef) -> revision.RevisionPromptOut:
+        try:
+            return prepare_revision(body)[0]
+        except KeyError as exc:
+            raise HTTPException(404, "This headline is not in your saved digest.") from exc
+
+    @router.post("/revision/repeat", response_model=revision.RevisionPromptOut)
+    def repeat_revision(body: revision.RevisionRepeat) -> revision.RevisionPromptOut:
+        try:
+            return prepare_revision(body, expected_receipt=body.receipt)[0]
+        except KeyError:
+            return revision.RevisionPromptOut(status="pending", pending_reason="source_changed_or_missing")
+
+    @router.post("/revision/check", response_model=revision.RevisionCheckOut)
+    def check_revision(body: revision.RevisionCheck) -> revision.RevisionCheckOut:
+        try:
+            prompt, proof = prepare_revision(body, expected_receipt=body.receipt)
+            return revision.check(prompt, proof, body)
+        except KeyError:
+            return revision.RevisionCheckOut(status="pending", pending_reason="source_changed_or_missing")
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    return router

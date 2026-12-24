@@ -65,6 +65,9 @@ def test_cli_reports_network_and_structure_errors_cleanly(tmp_path, monkeypatch,
     from pyq import cli
     from pyq.fetch import StructureChangedError
 
+    # No real transport is needed when the fetcher's run method is replaced.
+    monkeypatch.setattr(cli, "HttpxClient", lambda: object())
+
     class Boom:
         def __init__(self, exc):
             self.exc = exc
@@ -77,3 +80,18 @@ def test_cli_reports_network_and_structure_errors_cleanly(tmp_path, monkeypatch,
         monkeypatch.setattr(cli, "Fetcher", lambda *a, _e=exc, **k: Boom(_e))
         assert cli.main(["--out", str(tmp_path), "fetch"]) == 2
         assert needle in capsys.readouterr().err.lower()
+
+
+def test_cli_missing_optional_socks_transport_reports_failure_without_retry(tmp_path, monkeypatch, capsys):
+    import httpx
+    from pyq import cli
+
+    calls = []
+    def fail(**kwargs):
+        calls.append(kwargs)
+        raise ImportError("Using SOCKS proxy, but the 'socksio' package is not installed.")
+    monkeypatch.setattr(httpx, "Client", fail)
+    assert cli.main(["--out", str(tmp_path), "fetch"]) == 2
+    assert len(calls) == 1
+    assert calls[0].get("trust_env", True) is True
+    assert "socks" in capsys.readouterr().err.lower()

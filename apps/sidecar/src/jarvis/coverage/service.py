@@ -6,6 +6,7 @@ import sqlite3
 from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
 
+from jarvis.gate.evidence import checked_pass
 from jarvis.review.fsrs_service import stats as review_stats
 
 HEATMAP_DAYS = 84
@@ -18,7 +19,7 @@ def _verified_by_node(conn: sqlite3.Connection) -> tuple[dict[str, float], dict[
         "select s.id, s.document_id, cs.page as first_page, ce.page as last_page, r.retention_pct "
         "from study_session s join gate_result r on r.session_id = s.id "
         "join chunk cs on cs.id = s.start_chunk_id join chunk ce on ce.id = s.end_chunk_id "
-        "where r.passed = 1 and r.skipped = 0 and s.status = 'done'"
+        f"where {checked_pass('r')} and s.status = 'done'"
     ).fetchall()
     tags: dict[int, list[str]] = defaultdict(list)
     for r in conn.execute(
@@ -76,6 +77,50 @@ def coverage_nodes(conn: sqlite3.Connection) -> list[dict]:
     return [out[r["id"]] for r in rows if r["id"] in out]
 
 
+def distinct_scope_coverage(conn: sqlite3.Connection, node_id: str) -> dict | None:
+    """Deduplicate evidence across one node and its descendants for a linked headline.
+
+    The general coverage tree allocates pages separately per tagged node. This
+    projection intentionally does not use that allocation for a scope percentage.
+    """
+    scope = """WITH RECURSIVE scope(id) AS (
+        SELECT id FROM syllabus_node WHERE id=?
+        UNION SELECT n.id FROM syllabus_node n JOIN scope p ON n.parent_id=p.id
+    )"""
+    target = conn.execute(
+        scope + " SELECT count(*) AS nodes,sum(n.target_pages) AS pages "
+        "FROM syllabus_node n JOIN scope ON n.id=scope.id",
+        (node_id,),
+    ).fetchone()
+    if not target["nodes"]:
+        return None
+    sessions = conn.execute(
+        scope + " SELECT s.id,s.document_id,cs.page AS first_page,ce.page AS last_page,r.retention_pct "
+        "FROM study_session s JOIN gate_result r ON r.session_id=s.id "
+        "JOIN chunk cs ON cs.id=s.start_chunk_id JOIN chunk ce ON ce.id=s.end_chunk_id "
+        f"WHERE {checked_pass('r')} AND s.status='done' AND EXISTS ("
+        "SELECT 1 FROM link l JOIN scope ON scope.id=l.dst_id WHERE l.src_type='session' "
+        "AND l.dst_type='node' AND l.kind='tag' AND l.src_id=cast(s.id AS text))",
+        (node_id,),
+    ).fetchall()
+    pages: dict[tuple[int, int], int] = {}
+    for session in sessions:
+        for page in range(session["first_page"], session["last_page"] + 1):
+            key = (session["document_id"], page)
+            pages[key] = max(pages.get(key, 0), session["retention_pct"])
+    verified = sum(pages.values()) / 100
+    target_pages = target["pages"] or None
+    percent = (
+        min(100, round(100 * verified / target_pages)) if target_pages and target["nodes"] == 1 else None
+    )
+    return {
+        "verified_pages": round(verified, 2),
+        "target_pages": target_pages,
+        "percent": percent,
+        "sessions": len(sessions),
+    }
+
+
 def _local_date(iso: str) -> date:
     return datetime.fromisoformat(iso).astimezone().date()
 
@@ -87,7 +132,7 @@ def dashboard_today(conn: sqlite3.Connection, now: datetime | None = None) -> di
     for r in conn.execute(
         "select r.finished_at, s.focused_seconds from gate_result r "
         "join study_session s on s.id = r.session_id "
-        "where r.passed = 1 and r.skipped = 0"
+        f"where {checked_pass('r')}"
     ):
         minutes_by_day[_local_date(r["finished_at"])] += r["focused_seconds"] / 60
 

@@ -1,9 +1,14 @@
 from __future__ import annotations
 
-from fastapi import APIRouter
-from pydantic import BaseModel, Field
+from datetime import UTC, date, datetime
+from typing import Annotated
 
-from jarvis.planner.service import build_plan, commit_plan, planner_status
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+
+from jarvis.db.migrate import transaction
+from jarvis.planner import intention
+from jarvis.planner.service import build_horizon, commit_plan, planner_status, preview_plan, recovery_preview
 from jarvis.state import AppState
 
 
@@ -27,6 +32,17 @@ class PlanOut(BaseModel):
     notes: list[str]
 
 
+class DailyPreview(PlanOut):
+    preview_date: date
+    preview_digest: str
+
+
+class CommitIn(PlanIn):
+    model_config = ConfigDict(extra="forbid")
+    preview_date: date
+    preview_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
 class Committed(BaseModel):
     free_minutes: int
     study_minutes: int
@@ -45,18 +61,116 @@ class StatusOut(BaseModel):
     catch_up_due: bool
 
 
+class RecoveryIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    remaining_minutes: int = Field(strict=True, ge=0, le=960)
+
+
+class RecoveryOut(BaseModel):
+    yesterday_date: date
+    committed_minutes: int | None
+    verified_minutes: int
+    deficit_minutes: int | None
+    allocated_recovery_minutes: int
+    unallocated_deficit_minutes: int | None
+    ordinary: PlanOut
+    recovery: PlanOut | None
+
+
+class HorizonIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    exam_date: date
+    weekdays: list[Annotated[int, Field(strict=True, ge=1, le=7)]] = Field(min_length=1, max_length=7)
+    free_hours: float = Field(ge=1, le=16)
+
+
+class HorizonCoverage(BaseModel):
+    id: str
+    title: str
+    target_pages: int | None
+    percent: int | None
+    verified_pages: float
+
+
+class HorizonOut(BaseModel):
+    as_of: date
+    exam_date: date
+    calendar_days: int
+    last_60_starts: date
+    in_last_60: bool
+    earlier_available_days: int
+    final_60_available_days: int
+    capacity_minutes: int
+    due_cards: int
+    review_remaining_today: int
+    coverage: list[HorizonCoverage]
+    today_preview: PlanOut | None
+
+
+def current_time() -> datetime:
+    return datetime.now(UTC)
+
+
 def build_router(state: AppState) -> APIRouter:
     router = APIRouter(prefix="/planner", tags=["planner"])
 
-    @router.post("/plan", response_model=PlanOut)
+    @router.get("/intention", response_model=intention.IntentionSnapshot)
+    def get_intention() -> intention.IntentionSnapshot:
+        try:
+            with state.lock:
+                return intention.snapshot(state.conn, current_time())
+        except intention.IntentionConflict as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @router.put("/intention", response_model=intention.IntentionSnapshot)
+    def put_intention(body: intention.SaveIntention) -> intention.IntentionSnapshot:
+        try:
+            with state.lock, transaction(state.conn):
+                return intention.save(state.conn, body, current_time())
+        except intention.IntentionConflict as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @router.post("/intention/clear", response_model=intention.IntentionSnapshot)
+    def clear_intention(body: intention.ClearIntention) -> intention.IntentionSnapshot:
+        try:
+            with state.lock, transaction(state.conn):
+                return intention.clear(state.conn, body, current_time())
+        except intention.IntentionConflict as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @router.post("/recovery", response_model=RecoveryOut)
+    def recovery(body: RecoveryIn) -> dict:
+        with state.lock:
+            return recovery_preview(state.conn, body.remaining_minutes, current_time())
+
+    @router.post("/horizon", response_model=HorizonOut)
+    def horizon(body: HorizonIn) -> dict:
+        try:
+            with state.lock:
+                return build_horizon(state.conn, body.exam_date, body.weekdays, body.free_hours)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @router.post("/plan", response_model=DailyPreview)
     def plan(body: PlanIn) -> dict:
         with state.lock:
-            return build_plan(state.conn, body.free_hours)
+            return preview_plan(state.conn, body.free_hours, current_time())
 
     @router.post("/commit", response_model=Committed)
-    def commit(body: PlanIn) -> dict:
-        with state.lock:
-            return commit_plan(state.conn, build_plan(state.conn, body.free_hours))
+    def commit(body: CommitIn) -> dict:
+        with state.lock, transaction(state.conn):
+            now = current_time()
+            preview = preview_plan(state.conn, body.free_hours, now)
+            if (preview["preview_date"], preview["preview_digest"]) != (
+                body.preview_date.isoformat(),
+                body.preview_digest,
+            ):
+                raise HTTPException(
+                    status_code=409, detail="The plan changed. Preview it again before committing."
+                )
+            return commit_plan(state.conn, preview, now)
 
     @router.get("/status", response_model=StatusOut)
     def status() -> dict:

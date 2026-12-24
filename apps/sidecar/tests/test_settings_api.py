@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from jarvis.app import create_app
 from jarvis.llm.types import ProviderResult
+from tests.local_routing import explicit_local_routing
 
 TOKEN = "t" * 32
 H = {"Authorization": f"Bearer {TOKEN}"}
@@ -25,7 +26,12 @@ def make_client(tmp_path, providers=None):
     def builder(routing, secrets):
         return dict(holder)
 
-    app = create_app(TOKEN, data_dir=tmp_path, provider_builder=builder)
+    app = create_app(
+        TOKEN,
+        data_dir=tmp_path,
+        provider_builder=builder,
+        routing_path=explicit_local_routing(tmp_path) if "ollama" in holder else None,
+    )
     return TestClient(app), holder
 
 
@@ -37,6 +43,7 @@ def test_defaults_list_providers_without_keys(tmp_path):
     assert {"ollama", "omniroute", "gemini"} <= set(names)
     assert names["gemini"]["needs_key"] is True and names["gemini"]["key_set"] is False
     assert names["ollama"]["needs_key"] is False and names["ollama"]["kind"] == "local"
+    assert names["ollama"]["enabled"] is False
     assert body["db_version"] >= 2
 
 

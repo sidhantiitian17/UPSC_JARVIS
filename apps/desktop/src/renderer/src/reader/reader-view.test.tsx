@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ReaderView } from './reader-view'
@@ -175,6 +175,15 @@ describe('ReaderView', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/moved or deleted/i)
   })
 
+  it('does not offer bookmarks when the local PDF changed since import', async () => {
+    setup(DOC, { status: 409, body: { detail: 'Add the new version to the library.' } })
+    const { engine } = fakeEngine()
+    render(<ReaderView documentId={7} engine={engine} onBack={() => {}} />)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/add the new version/i)
+    expect(screen.queryByRole('complementary', { name: /bookmarks/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /back to library/i })).toBeEnabled()
+  })
+
   it('locks the page area when the focus timer expired during a session, keeping bookmarks usable', async () => {
     setup()
     const { engine } = fakeEngine()
@@ -222,4 +231,78 @@ describe('ReaderView', () => {
     await waitFor(() => expect(renders.length).toBeGreaterThan(0))
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
+})
+
+it('does not persist PDF position changes from outside, modified, editable or inert keyboard events', async () => {
+  const { api } = setup()
+  const { engine, renders } = fakeEngine()
+  const layout = (inert = false): React.JSX.Element => (
+    <>
+      <button>Other navigation</button>
+      <div inert={inert}>
+        <ReaderView documentId={7} engine={engine} onBack={() => {}} />
+      </div>
+    </>
+  )
+  const { rerender } = render(layout())
+  await waitFor(() => expect(lastPage(renders)).toBe(4))
+  screen.getByRole('button', { name: 'Other navigation' }).focus()
+  await userEvent.keyboard('{ArrowRight}')
+  await new Promise((resolve) => setTimeout(resolve, 350))
+  expect(api.mock.calls.filter(([req]) => req.path.endsWith('/position'))).toHaveLength(0)
+  expect(lastPage(renders)).toBe(4)
+  const viewer = screen.getByRole('region', { name: 'PDF page viewer' })
+  viewer.focus()
+  for (const flags of [
+    { ctrlKey: true },
+    { altKey: true },
+    { metaKey: true },
+    { shiftKey: true },
+    { repeat: true },
+    { isComposing: true }
+  ]) {
+    fireEvent.keyDown(viewer, { key: 'ArrowRight', ...flags })
+  }
+  for (const tag of ['textarea', 'select', 'div']) {
+    const editable = document.createElement(tag)
+    if (tag === 'div') editable.setAttribute('contenteditable', 'true')
+    viewer.appendChild(editable)
+    editable.focus()
+    fireEvent.keyDown(editable, { key: 'PageDown' })
+    editable.remove()
+  }
+  rerender(layout(true))
+  fireEvent.keyDown(viewer, { key: 'ArrowRight' })
+  await new Promise((resolve) => setTimeout(resolve, 350))
+  expect(lastPage(renders)).toBe(4)
+  expect(api.mock.calls.filter(([req]) => req.path.endsWith('/position'))).toHaveLength(0)
+  rerender(layout())
+  viewer.focus()
+  await userEvent.keyboard('{ArrowRight}')
+  await waitFor(() => expect(lastPage(renders)).toBe(5))
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith({
+      method: 'PUT',
+      path: '/library/documents/7/position',
+      body: { page: 5 }
+    })
+  )
+})
+
+it('keeps native page scrolling until the PDF viewport reaches its edge', async () => {
+  setup()
+  const { engine, renders } = fakeEngine()
+  render(<ReaderView documentId={7} engine={engine} onBack={() => {}} />)
+  await waitFor(() => expect(lastPage(renders)).toBe(4))
+  const viewer = screen.getByRole('region', { name: 'PDF page viewer' })
+  viewer.focus()
+  Object.defineProperties(viewer, {
+    scrollHeight: { value: 800, configurable: true },
+    clientHeight: { value: 300, configurable: true }
+  })
+  expect(fireEvent.keyDown(viewer, { key: 'PageDown' })).toBe(true)
+  expect(lastPage(renders)).toBe(4)
+  viewer.scrollTop = 500
+  expect(fireEvent.keyDown(viewer, { key: 'PageDown' })).toBe(false)
+  await waitFor(() => expect(lastPage(renders)).toBe(5))
 })

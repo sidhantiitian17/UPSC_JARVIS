@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
+  ApiError,
   commitPlan,
   getPlannerStatus,
   makePlan,
@@ -8,6 +9,7 @@ import {
 } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import { TodayIntention } from '../today/intention-handoff'
 
 const LABEL: Record<string, string> = {
   review: 'Review',
@@ -22,6 +24,9 @@ export function PlanCard(): React.JSX.Element {
   const [status, setStatus] = useState<PlannerStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [committed, setCommitted] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const lock = useRef(false)
+  const edit = useRef(0)
 
   useEffect(() => {
     let alive = true
@@ -45,23 +50,64 @@ export function PlanCard(): React.JSX.Element {
 
   const make = async (): Promise<void> => {
     const n = valid()
-    if (n === null) return
+    if (n === null || lock.current) return
+    edit.current++
+    lock.current = true
+    setBusy(true)
+    setPlan(null)
     try {
       setPlan(await makePlan(n))
       setCommitted(false)
     } catch {
       setError('Could not build a plan. Is the local service running?')
+    } finally {
+      lock.current = false
+      setBusy(false)
     }
   }
 
   const commit = async (): Promise<void> => {
     const n = valid()
-    if (n === null) return
+    if (n === null || !plan || lock.current) return
+    edit.current++
+    lock.current = true
+    setBusy(true)
     try {
-      await commitPlan(n)
+      const saved = await commitPlan({
+        free_hours: n,
+        preview_date: plan.preview_date,
+        preview_digest: plan.preview_digest
+      })
       setCommitted(true)
-    } catch {
-      setError('Could not save the plan.')
+      setStatus((previous) => ({
+        committed_today: saved,
+        yesterday: previous?.yesterday ?? null,
+        catch_up_due: previous?.catch_up_due ?? false
+      }))
+    } catch (err) {
+      setPlan(null)
+      setCommitted(false)
+      setError(
+        err instanceof ApiError && err.status === 409
+          ? 'The preview changed. Make a new plan before committing.'
+          : 'Could not save the plan. Make a new preview and review before retrying.'
+      )
+    } finally {
+      lock.current = false
+      setBusy(false)
+    }
+  }
+
+  const prepareIntention = (): ((minutes: number) => boolean) => {
+    const before = edit.current
+    return (minutes) => {
+      if (before !== edit.current || lock.current) return false
+      edit.current++
+      setHours(String(minutes / 60))
+      setPlan(null)
+      setCommitted(false)
+      setError(null)
+      return true
     }
   }
 
@@ -81,6 +127,8 @@ export function PlanCard(): React.JSX.Element {
         </p>
       )}
 
+      <TodayIntention disabled={busy} prepareApply={prepareIntention} />
+
       <div className="flex items-end gap-3">
         <label className="flex flex-col gap-1 text-sm">
           Free hours today
@@ -91,11 +139,20 @@ export function PlanCard(): React.JSX.Element {
             step={0.5}
             aria-label="Free hours"
             value={hours}
-            onChange={(e) => setHours(e.target.value)}
+            disabled={busy}
+            onChange={(e) => {
+              edit.current++
+              setHours(e.target.value)
+              setPlan(null)
+              setCommitted(false)
+              setError(null)
+            }}
             className="min-h-10 w-24 rounded-lg border border-line bg-app-bg px-3"
           />
         </label>
-        <Button onClick={make}>Make plan</Button>
+        <Button disabled={busy} onClick={make}>
+          Make plan
+        </Button>
       </div>
 
       {error && (
@@ -134,7 +191,9 @@ export function PlanCard(): React.JSX.Element {
               Plan committed. Tomorrow you will see how it went, with no pressure.
             </p>
           ) : (
-            <Button onClick={commit}>Commit to this plan</Button>
+            <Button disabled={busy} onClick={commit}>
+              Commit to this plan
+            </Button>
           )}
         </>
       )}

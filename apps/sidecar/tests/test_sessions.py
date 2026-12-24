@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from jarvis.app import create_app
 from jarvis.llm.types import ProviderError, ProviderResult
+from tests.local_routing import explicit_local_routing
 from tests.pdfgen import make_pdf
 
 TOKEN = "t" * 32
@@ -46,7 +47,12 @@ class FakeLLM:
 
 
 def make(tmp_path, llm):
-    app = create_app(TOKEN, data_dir=tmp_path / "d", provider_builder=lambda r, s: {"ollama": llm})
+    app = create_app(
+        TOKEN,
+        data_dir=tmp_path / "d",
+        routing_path=explicit_local_routing(tmp_path),
+        provider_builder=lambda r, s: {"ollama": llm},
+    )
     return TestClient(app)
 
 

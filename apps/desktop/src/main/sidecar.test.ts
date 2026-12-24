@@ -1,4 +1,7 @@
 // @vitest-environment node
+import { chmodSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { resolveSidecarCommand, startSidecar, type ChildLike, type SidecarDeps } from './sidecar'
 
@@ -108,5 +111,58 @@ describe('resolveSidecarCommand', () => {
     const c = resolveSidecarCommand('/x', { JARVIS_SIDECAR_BIN: '/opt/jarvis-sidecar' })
     expect(c.command).toBe('/opt/jarvis-sidecar')
     expect(c.args(7)).toEqual(['--port', '7'])
+  })
+})
+
+describe('packaged sidecar resource contract', () => {
+  it('uses packaged Windows resources, never checkout, and rejects missing files and relative overrides', () => {
+    const root = mkdtempSync(join(tmpdir(), 'jarvis-package-'))
+    const config = join(root, 'config')
+    const expected = join(root, 'jarvis-sidecar', 'jarvis.exe')
+    const inputs = { isPackaged: true, resourcesPath: root, platform: 'win32' as const }
+    const resolve = (
+      env: Record<string, string | undefined> = {}
+    ): ReturnType<typeof resolveSidecarCommand> =>
+      resolveSidecarCommand('/unrelated/checkout', env, inputs)
+    try {
+      expect(() => resolve()).toThrow(/packaged sidecar.*jarvis.exe/i)
+      mkdirSync(join(root, 'jarvis-sidecar'))
+      writeFileSync(expected, 'synthetic fixture')
+      expect(() => resolve()).toThrow(/routing.yaml/)
+      mkdirSync(join(config, 'syllabus'), { recursive: true })
+      mkdirSync(join(config, 'current-affairs'))
+      writeFileSync(join(config, 'routing.yaml'), '')
+      writeFileSync(join(config, 'current-affairs', 'sources.yaml'), '')
+      for (const name of ['essay', 'gs1', 'gs2', 'gs3', 'gs4', 'prelims', 'sociology']) {
+        writeFileSync(join(config, 'syllabus', name + '.yaml'), '')
+      }
+      const resolved = resolve()
+      expect(resolved.command).toBe(expected)
+      expect(resolved.args(5555)).toEqual(['--port', '5555'])
+      expect(resolved.baseEnv).toEqual({
+        JARVIS_PACKAGED_CONFIG: '1',
+        JARVIS_ROUTING: join(config, 'routing.yaml'),
+        JARVIS_SYLLABUS_DIR: join(config, 'syllabus'),
+        JARVIS_CA_SOURCES: join(config, 'current-affairs', 'sources.yaml')
+      })
+      expect(() => resolve({ JARVIS_SIDECAR_BIN: 'jarvis.exe' })).toThrow(/absolute/i)
+      expect(resolve({ JARVIS_SIDECAR_BIN: expected }).command).toBe(expected)
+      expect(() => resolve({ JARVIS_SIDECAR_BIN: config })).toThrow(
+        /Missing packaged sidecar resource/
+      )
+      const posixCommand = join(root, 'jarvis-sidecar', 'jarvis')
+      writeFileSync(posixCommand, 'synthetic fixture', { mode: 0o600 })
+      const posixResolve = (): ReturnType<typeof resolveSidecarCommand> =>
+        resolveSidecarCommand('/x', {}, { ...inputs, platform: 'linux' })
+      if (process.platform !== 'win32') {
+        expect(posixResolve).toThrow(/executable permission/)
+      }
+      chmodSync(posixCommand, 0o700)
+      expect(posixResolve().command).toBe(posixCommand)
+      rmSync(join(config, 'syllabus', 'gs3.yaml'))
+      expect(() => resolve()).toThrow(/gs3.yaml/)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })

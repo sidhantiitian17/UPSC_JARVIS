@@ -12,6 +12,9 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 Kind = Literal["paper", "subject", "topic", "microtheme", "thinker", "concept"]
+PACKAGED_SYLLABUS_FILES = tuple(
+    f"{name}.yaml" for name in ("essay", "gs1", "gs2", "gs3", "gs4", "prelims", "sociology")
+)
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,79}$")
 
 
@@ -98,17 +101,25 @@ def _describe(e: ValidationError, file: str) -> str:
     return f"{file}: invalid ontology ({'; '.join(parts)})"
 
 
-def load_ontology(directory: Path) -> list[FlatNode]:
+def load_ontology(directory: Path, *, required_files: tuple[str, ...] = ()) -> list[FlatNode]:
     out: list[FlatNode] = []
     seen: dict[str, str] = {}
-    for path in sorted(Path(directory).glob("*.yaml")):
+    paths = sorted(Path(directory).glob("*.yaml"))
+    missing = set(required_files) - {path.name for path in paths if path.is_file()}
+    if missing:
+        raise OntologyError(f"Missing packaged syllabus file: {sorted(missing)[0]}")
+    for path in paths:
         try:
             raw = yaml.safe_load(path.read_text(encoding="utf-8"))
             parsed = OntologyFile.model_validate(raw)
+        except (OSError, UnicodeError) as e:
+            raise OntologyError(f"{path.name}: cannot read ontology ({e})") from e
         except yaml.YAMLError as e:
             raise OntologyError(f"{path.name}: not valid YAML ({e})") from e
         except ValidationError as e:
             raise OntologyError(_describe(e, path.name)) from e
+        if path.name in required_files and not parsed.nodes:
+            raise OntologyError(f"{path.name}: packaged syllabus must contain nodes")
         _flatten(parsed.nodes, None, None, out, seen, path.name)
     return out
 

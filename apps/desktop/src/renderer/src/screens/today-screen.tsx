@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
+  getAwaitingGate,
   getGuard,
   getProgress,
   getToday,
@@ -14,8 +15,13 @@ import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { useGate } from '../gate/gate-host'
 import { PlanCard } from '../planner/plan-card'
+import { RecoveryCard } from '../planner/recovery-card'
+import { HorizonCard } from '../planner/horizon-card'
 import { ReviewSession } from '../review/review-session'
 import { SCREEN_META } from '../screens'
+import { EveningPreview } from '../today/evening-preview'
+import { StartRitual } from '../today/start-ritual'
+import { StudyDesk } from '../today/study-desk'
 
 function cellShade(minutes: number): string {
   if (minutes <= 0) return 'bg-surface-2'
@@ -51,6 +57,12 @@ function ProgressCard({ g }: { g: GameProgress }): React.JSX.Element {
     <Card className="flex flex-col gap-2">
       <h2 className="text-xl font-semibold">Level {g.level}</h2>
       <p>{g.xp_total} XP</p>
+      {(g.legacy_xp_total ?? 0) > 0 && (
+        <p className="text-xs text-muted">
+          Includes {g.legacy_xp_total} recorded historical XP. Only source-checked passes count
+          toward verified minutes and the current streak.
+        </p>
+      )}
       <div
         role="progressbar"
         aria-label={`XP to level ${g.level + 1}`}
@@ -84,7 +96,7 @@ function ProgressCard({ g }: { g: GameProgress }): React.JSX.Element {
           your streak back.
         </p>
       )}
-      <p className="text-xs text-muted">XP comes only from minutes that passed the recall gate.</p>
+      <p className="text-xs text-muted">New XP comes from scored source-text recall.</p>
     </Card>
   )
 }
@@ -121,17 +133,24 @@ export function TodayScreen(): React.JSX.Element {
   const m = SCREEN_META.today
   const navigate = useNavigate()
   const gate = useGate()
-  const [data, setData] = useState<TodayDashboard | null>(null)
+  const [dashboard, setDashboard] = useState<{ key: string; data: TodayDashboard | null } | null>(
+    null
+  )
   const [game, setGame] = useState<GameProgress | null>(null)
   const [guard, setGuard] = useState<GuardStatus | null>(null)
   const [reviewing, setReviewing] = useState(false)
   const [reloads, setReloads] = useState(0)
+  const [resumingGate, setResumingGate] = useState(false)
+  const [resumeError, setResumeError] = useState<string | null>(null)
 
+  const dashboardKey = `${reloads}:${gate.gateRevision}`
+  // undefined means the current request is in flight, not an empty schedule.
+  const data = dashboard?.key === dashboardKey ? dashboard.data : undefined
   useEffect(() => {
     let alive = true
     getToday()
-      .then((d) => alive && setData(d))
-      .catch(() => undefined) // the dashboard still renders its empty state without data
+      .then((d) => alive && setDashboard({ key: dashboardKey, data: d }))
+      .catch(() => alive && setDashboard({ key: dashboardKey, data: null }))
     getProgress()
       .then((g) => alive && setGame(g))
       .catch(() => undefined)
@@ -141,7 +160,7 @@ export function TodayScreen(): React.JSX.Element {
     return () => {
       alive = false
     }
-  }, [reloads])
+  }, [dashboardKey])
 
   if (reviewing)
     return (
@@ -156,12 +175,27 @@ export function TodayScreen(): React.JSX.Element {
   const dueToday = data ? Math.min(data.due_cards, data.review_remaining_today) : 0
   const waiting = data?.awaiting_gate_session_id ?? null
   const next = data?.next_block ?? null
+  const resumeGate = async (): Promise<void> => {
+    setResumingGate(true)
+    setResumeError(null)
+    try {
+      const session = await getAwaitingGate()
+      if (!session || session.id !== waiting) {
+        setReloads((n) => n + 1)
+        return
+      }
+      gate.openGate({ sessionId: session.id, documentId: session.document_id })
+    } catch {
+      setResumeError('Could not load the pending gate. Check the local engine and try again.')
+    } finally {
+      setResumingGate(false)
+    }
+  }
   // Exactly one primary action: finish the gate, else review, else read, else start.
   const primary = waiting ? 'gate' : dueToday > 0 ? 'review' : next ? 'read' : 'start'
 
   const variant = (id: string): 'primary' | undefined => (primary === id ? 'primary' : undefined)
-  const hasAnything =
-    !!data && (waiting !== null || dueToday > 0 || next !== null || data.verified_minutes_week > 0)
+  const hasReadingWork = waiting !== null || dueToday > 0 || next !== null
 
   return (
     <section className="flex max-w-3xl flex-col gap-6">
@@ -173,12 +207,17 @@ export function TodayScreen(): React.JSX.Element {
       {waiting !== null && (
         <Card className="flex flex-col items-start gap-3">
           <p>Your recall gate is waiting. Progress only counts once you pass it.</p>
-          <Button
-            variant={variant('gate')}
-            onClick={() =>
-              gate.openGate({ sessionId: waiting, documentId: next?.document_id ?? 0 })
-            }
-          >
+          {resumeError && (
+            <p role="alert" className="text-sm text-danger">
+              {resumeError}
+            </p>
+          )}
+          {resumingGate && (
+            <p role="status" className="text-sm text-muted">
+              Loading your gate…
+            </p>
+          )}
+          <Button variant={variant('gate')} onClick={resumeGate} disabled={resumingGate}>
             Finish recall gate
           </Button>
         </Card>
@@ -201,6 +240,26 @@ export function TodayScreen(): React.JSX.Element {
       {game && <ProgressCard g={game} />}
 
       <PlanCard />
+      <HorizonCard />
+      <RecoveryCard />
+      {data && waiting === null && <StartRitual />}
+      {data && waiting === null && <EveningPreview onReview={() => setReviewing(true)} />}
+
+      {data === undefined && (
+        <p role="status" className="text-sm text-muted">
+          Loading study dashboard…
+        </p>
+      )}
+      {data === null && (
+        <Card className="flex flex-col items-start gap-3">
+          <p role="alert">
+            Could not load the study dashboard. Check the local engine and try again.
+          </p>
+          <Button variant="primary" onClick={() => setReloads((n) => n + 1)}>
+            Retry dashboard
+          </Button>
+        </Card>
+      )}
 
       {data && (
         <Card className="flex flex-col gap-2">
@@ -241,7 +300,7 @@ export function TodayScreen(): React.JSX.Element {
         </Card>
       )}
 
-      {!hasAnything && (
+      {data && !hasReadingWork && (
         <EmptyState
           title={m.emptyTitle}
           body={m.emptyBody}
@@ -252,6 +311,8 @@ export function TodayScreen(): React.JSX.Element {
           }
         />
       )}
+
+      <StudyDesk />
     </section>
   )
 }

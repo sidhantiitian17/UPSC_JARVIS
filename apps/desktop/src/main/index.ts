@@ -1,10 +1,20 @@
 import { app, shell, BrowserWindow, ipcMain, safeStorage, dialog, powerMonitor } from 'electron'
 import { existsSync } from 'fs'
+import { randomBytes } from 'crypto'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import type { ApiRequest, SidecarState } from '@jarvis/shared'
 import { createApiProxy } from './api-proxy'
+import { BACKUP_CONFIRM, BACKUP_SAVE, createBackupFlow, createBackupWriter } from './study-backup'
+import {
+  createBackupDialogLock,
+  createRestoreClient,
+  createRestoreFlow,
+  restoreConfirmation,
+  RESTORE_OPEN,
+  RESTORE_SAVE
+} from './study-restore'
 import { createSecretStore } from './secret-store'
 import { createFocusGuard } from './focus/focus-guard'
 import { readActiveWindow } from './focus/active-window'
@@ -17,6 +27,8 @@ import { isAllowedExternalUrl, secureWebPreferences } from './window-options'
 
 let sidecar: RunningSidecar | null = null
 let proxy: ReturnType<typeof createApiProxy> | null = null
+let restoreClient: ReturnType<typeof createRestoreClient> | null = null
+let backupWriter: ReturnType<typeof createBackupWriter> | null = null
 let sidecarState: SidecarState = { ready: false }
 let secretStore: ReturnType<typeof createSecretStore> | null = null
 let focusGuardRef: ReturnType<typeof createFocusGuard> | null = null
@@ -46,14 +58,33 @@ async function syncFocusGuardSetting(): Promise<void> {
 
 async function bootSidecar(): Promise<void> {
   try {
-    const baseEnv: Record<string, string> = { JARVIS_DATA_DIR: app.getPath('userData') }
-    const routing = join(app.getAppPath(), '..', '..', 'config', 'routing.yaml')
-    if (existsSync(routing)) baseEnv.JARVIS_ROUTING = routing
+    const backupToken = randomBytes(32).toString('hex')
+    const baseEnv: Record<string, string> = {
+      JARVIS_DATA_DIR: app.getPath('userData'),
+      JARVIS_BACKUP_TOKEN: backupToken
+    }
+    const launch = resolveSidecarCommand(app.getAppPath(), process.env, {
+      isPackaged: app.isPackaged,
+      resourcesPath: process.resourcesPath,
+      platform: process.platform
+    })
+    if (!app.isPackaged) {
+      const routing = join(app.getAppPath(), '..', '..', 'config', 'routing.yaml')
+      if (existsSync(routing)) baseEnv.JARVIS_ROUTING = routing
+    }
     sidecar = await startSidecar(
-      { ...resolveSidecarCommand(app.getAppPath(), process.env), baseEnv },
+      { ...launch, baseEnv: { ...baseEnv, ...launch.baseEnv } },
       realSidecarDeps()
     )
     proxy = createApiProxy({ baseUrl: sidecar.baseUrl, token: sidecar.token, fetchImpl: fetch })
+    const backupOptions = {
+      baseUrl: sidecar.baseUrl,
+      token: sidecar.token,
+      backupToken,
+      fetchImpl: fetch
+    }
+    backupWriter = createBackupWriter(backupOptions)
+    restoreClient = createRestoreClient(backupOptions)
     await pushSecretsToSidecar()
     await syncFocusGuardSetting()
     sidecarState = { ready: true }
@@ -115,6 +146,63 @@ app.whenReady().then(() => {
   ipcMain.handle('api:status', (event) => {
     assertTrusted(event.senderFrame?.url)
     return sidecarState
+  })
+
+  const backupDialog = createBackupDialogLock()
+  const exportBackup = createBackupFlow<BrowserWindow | null>({
+    confirm: async (win) => {
+      const res = win
+        ? await dialog.showMessageBox(win, BACKUP_CONFIRM)
+        : await dialog.showMessageBox(BACKUP_CONFIRM)
+      return res.response === 1
+    },
+    choose: async (win) => {
+      const res = win
+        ? await dialog.showSaveDialog(win, BACKUP_SAVE)
+        : await dialog.showSaveDialog(BACKUP_SAVE)
+      return res.canceled ? null : (res.filePath ?? null)
+    },
+    write: (path) => (backupWriter ? backupWriter(path) : Promise.resolve('unavailable'))
+  })
+  ipcMain.handle('backup:export', (event) => {
+    assertTrusted(event.senderFrame?.url)
+    if (!backupWriter || !sidecarState.ready) return { kind: 'unavailable' }
+    // No argument from the renderer is used to select source or destination.
+    return backupDialog(() => exportBackup(BrowserWindow.fromWebContents(event.sender)))
+  })
+
+  const restoreBackup = createRestoreFlow<BrowserWindow | null>({
+    chooseArchive: async (win) => {
+      const res = win
+        ? await dialog.showOpenDialog(win, RESTORE_OPEN)
+        : await dialog.showOpenDialog(RESTORE_OPEN)
+      return res.canceled ? null : (res.filePaths[0] ?? null)
+    },
+    inspect: (archive) =>
+      restoreClient ? restoreClient.inspect(archive) : Promise.resolve({ kind: 'unavailable' }),
+    chooseOutput: async (win) => {
+      const res = win
+        ? await dialog.showSaveDialog(win, RESTORE_SAVE)
+        : await dialog.showSaveDialog(RESTORE_SAVE)
+      return res.canceled ? null : (res.filePath ?? null)
+    },
+    confirm: async (win, archive, output, preview) => {
+      const options = restoreConfirmation(archive, output, preview)
+      const res = win
+        ? await dialog.showMessageBox(win, options)
+        : await dialog.showMessageBox(options)
+      return res.response === 1
+    },
+    restore: (archive, output, preview) =>
+      restoreClient
+        ? restoreClient.restore(archive, output, preview)
+        : Promise.resolve('unavailable')
+  })
+  ipcMain.handle('backup:restore', (event) => {
+    assertTrusted(event.senderFrame?.url)
+    if (!restoreClient || !sidecarState.ready) return { kind: 'unavailable' }
+    // Only native dialogs select paths; arguments from the renderer are ignored.
+    return backupDialog(() => restoreBackup(BrowserWindow.fromWebContents(event.sender)))
   })
 
   secretStore = createSecretStore({ dir: app.getPath('userData'), safeStorage })

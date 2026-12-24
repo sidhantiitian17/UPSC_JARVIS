@@ -113,18 +113,44 @@ describe('TimerProvider', () => {
     expect(out('status')).toBe('running')
   })
 
-  it('Space toggles pause and resume outside form fields', async () => {
+  it('unrelated Space keys never pause or resume the recorded focus counter', async () => {
     bridge(0, 25)
     await mount()
     await act(async () => screen.getByText('start').click())
-    await act(async () => {
-      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
-    })
-    expect(out('status')).toBe('paused')
-    await act(async () => {
-      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
-    })
-    expect(out('status')).toBe('running')
+    await advance(10_000)
+    const unrelated = document.createElement('div')
+    unrelated.setAttribute('contenteditable', 'true')
+    document.body.append(unrelated)
+    const key = (target: HTMLElement, init: KeyboardEventInit = {}): Promise<void> =>
+      act(async () => {
+        target.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, ...init }))
+      })
+    try {
+      for (const flags of [
+        {},
+        { ctrlKey: true },
+        { altKey: true },
+        { metaKey: true },
+        { isComposing: true },
+        { repeat: true }
+      ]) {
+        await key(document.body, flags)
+        expect(out('status')).toBe('running')
+      }
+      await key(unrelated)
+      expect(out('status')).toBe('running')
+      await advance(20_000)
+      expect(out('focused')).toBe('30')
+      await act(async () => screen.getByText('pause').click())
+      await key(document.body)
+      expect(out('status')).toBe('paused')
+      await advance(20_000)
+      expect(out('focused')).toBe('30')
+      await act(async () => screen.getByText('resume').click())
+      expect(out('status')).toBe('running')
+    } finally {
+      unrelated.remove()
+    }
   })
 
   it('stop returns to idle', async () => {

@@ -5,7 +5,7 @@ Feature: Tagging PYQs to syllabus nodes
   Scenario: Suggestions come from the LLM, with a keyword fallback
     Given a PYQ with a stem
     When the owner asks for tag suggestions
-    Then the question and its options go through LLMClient task "tag_chunk" with the leaf syllabus nodes as candidates
+    Then the question and its options go through local-only LLMClient task "tag_chunk" with the leaf syllabus nodes as candidates
     And if the model is unavailable a keyword match against node titles is used and labelled as such
     And a question without text cannot be tagged
 
@@ -24,3 +24,9 @@ Feature: Tagging PYQs to syllabus nodes
 
   Scenario: Untagged questions can be suggested in a batch
     Then a batch with a limit suggests tags only for questions that have text and no tag yet
+
+  Scenario: PYQ tag suggestions do not transmit the question to an online service
+    Given a cloud provider is configured but the local model is unavailable
+    When the owner requests tag suggestions
+    Then the keyword fallback may suggest local tags
+    And no online model receives the question or its options

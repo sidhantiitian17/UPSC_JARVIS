@@ -20,7 +20,7 @@ Feature: Start/end bookmarks and study sessions
 
   Scenario: The range is tagged with syllabus nodes through the LLM
     Given the end bookmark is set
-    Then the passage and candidate syllabus nodes go through LLMClient task "tag_chunk"
+    Then the passage and candidate syllabus nodes go through local-only LLMClient task "tag_chunk"
     And only candidate ids returned by the model are kept, at most three
     And each kept tag is stored as a link from the session to the node
 
@@ -39,3 +39,26 @@ Feature: Start/end bookmarks and study sessions
     Given a running session
     When the owner cancels it
     Then it is marked skipped and no tags are stored
+
+  Scenario: Bookmark targets follow the visible PDF page
+    Given paragraphs for page 5 are shown
+    When I turn to page 6 but its paragraphs are still loading
+    Then I cannot select a paragraph from page 5 under the page 6 heading
+    And after loading I can save the exact paragraph from page 6
+
+  Scenario: Unavailable paragraphs can be retried without using previous targets
+    Given I have an active reading session
+    When loading the current page's paragraphs fails
+    Then I can retry the current page without seeing stale end bookmarks
+    And a response from a different page is not a valid bookmark source
+
+  Scenario: Rapid bookmark clicks submit only one mutation
+    Given a bookmark write is pending
+    When I click another bookmark in the same panel
+    Then only the first write is sent
+    And another write is possible after the pending write settles
+  Scenario: Automatic tagging keeps the session on the computer
+    Given a cloud provider was configured but no local model is available
+    When the owner finishes a book range
+    Then tag suggestions use keyword fallback or are left for manual review
+    And no online model receives the range

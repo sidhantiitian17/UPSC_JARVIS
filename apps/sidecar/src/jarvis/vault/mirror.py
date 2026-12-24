@@ -7,6 +7,8 @@ import re
 import sqlite3
 from datetime import UTC, date, datetime
 
+from jarvis.gate.evidence import SOURCE_CHECKED, SOURCE_TEXT_RESULT
+from jarvis.gate.scoring import restudy_items
 from jarvis.vault.writer import VaultError, VaultWriter, safe_filename
 
 ROOT = "JARVIS"
@@ -63,7 +65,7 @@ def session_stem(conn: sqlite3.Connection, session_id: int) -> str | None:
 def mirror_session(conn: sqlite3.Connection, w: VaultWriter, session_id: int) -> None:
     r = conn.execute(
         "select s.*, d.title as book, g.total, g.correct, g.retention_pct, g.passed, g.skipped, g.xp, "
-        "g.finished_at, cs.page as p1, ce.page as p2 from study_session s "
+        "g.finished_at, g.evidence_status, cs.page as p1, ce.page as p2 from study_session s "
         "join document d on d.id = s.document_id join gate_result g on g.session_id = s.id "
         "join chunk cs on cs.id = s.start_chunk_id join chunk ce on ce.id = s.end_chunk_id where s.id = ?",
         (session_id,),
@@ -82,33 +84,36 @@ def mirror_session(conn: sqlite3.Connection, w: VaultWriter, session_id: int) ->
         "passed": bool(r["passed"]),
         "skipped": bool(r["skipped"]),
         "xp": r["xp"],
+        "evidence_status": r["evidence_status"],
     }
     body = [f"# Study session: {r['book']}, pages {r['p1']}-{r['p2']}", ""]
     if nodes:
         body += ["## Syllabus", *[f"- [[{n}]]" for n in nodes], ""]
     if r["skipped"]:
         body += ["## Result", "Gate skipped. No coverage was awarded.", ""]
-    else:
+    elif r["evidence_status"] == SOURCE_TEXT_RESULT:
         verdict = "Passed" if r["passed"] else "Not passed"
         body += [
             "## Result",
             f"{verdict}: {r['correct']} of {r['total']} correct, retention {r['retention_pct']}%.",
             "",
         ]
-    if not r["passed"] and not r["skipped"]:
-        wrong = conn.execute(
-            "select q.source_quote, c.page, c.ordinal from attempt a join question q on q.id = a.question_id "
-            "join chunk c on c.id = q.source_chunk_id where a.session_id = ? and a.correct = 0 "
-            "order by c.page, c.ordinal",
-            (session_id,),
-        ).fetchall()
+    elif r["evidence_status"] == "legacy_unchecked":
+        body += [
+            "## Result",
+            f"Historical unchecked result: {r['correct']} of {r['total']} recorded correct, "
+            f"retention {r['retention_pct']}%, previously recorded XP {r['xp']}. No new verified credit.",
+            "",
+        ]
+    else:
+        body += ["## Result", "Practice only. No verified minutes, XP or review cards.", ""]
+    if not r["passed"] and not r["skipped"] and r["evidence_status"] == SOURCE_TEXT_RESULT:
         body += ["## Restudy"]
-        seen: set[tuple[int, int]] = set()
-        for q in wrong:
-            if (q["page"], q["ordinal"]) in seen:
-                continue
-            seen.add((q["page"], q["ordinal"]))
-            body.append(f"- page {q['page']}, paragraph {q['ordinal'] + 1}: “{q['source_quote']}”")
+        sources = restudy_items(conn, session_id)
+        for q in sources:
+            body.append(f"- {q['book']} · page {q['page']}, paragraph {q['ordinal'] + 1}: “{q['quote']}”")
+        if not sources:
+            body.append("No source pages are available for restudy.")
         body.append("")
     stem = session_stem(conn, session_id)
     w.write(f"{ROOT}/Sessions/{stem}.md", _frontmatter(fm) + "\n".join(body))
@@ -116,11 +121,13 @@ def mirror_session(conn: sqlite3.Connection, w: VaultWriter, session_id: int) ->
 
 def mirror_cards(conn: sqlite3.Connection, w: VaultWriter, session_id: int) -> None:
     rows = conn.execute(
-        "select c.id as card_id, c.due, c.subject_id, q.*, ch.page, ch.ordinal, d.title as book "
-        "from attempt a join question q on q.id = a.question_id join card c on c.question_id = q.id "
-        "left join chunk ch on ch.id = q.source_chunk_id left join document d on d.id = ch.document_id "
-        "where a.session_id = ? and a.correct = 0 group by q.id",
-        (session_id,),
+        "select k.id as card_id, k.due, k.subject_id, q.*, c.page, c.ordinal, d.title as book "
+        "from attempt a join question q on q.id=a.question_id join card k on k.question_id=q.id "
+        "join gate_result r on r.session_id=a.session_id "
+        "left join chunk c on c.id=q.source_chunk_id left join document d on d.id=c.document_id "
+        "where a.session_id=? and a.correct=0 and r.evidence_status=? "
+        f"and q.status='active' and ({SOURCE_CHECKED}) group by q.id",
+        (session_id, SOURCE_TEXT_RESULT),
     ).fetchall()
     nodes = _session_nodes(conn, session_id)
     for q in rows:
@@ -163,17 +170,33 @@ def mirror_daily(conn: sqlite3.Connection, w: VaultWriter, at: datetime | None =
     rows = [
         r
         for r in conn.execute(
-            "select s.id, s.focused_seconds, d.title, g.finished_at, g.retention_pct, g.passed, g.skipped "
+            "select s.id, s.focused_seconds, d.title, g.finished_at, g.retention_pct, "
+            "g.passed, g.skipped, g.evidence_status "
             "from gate_result g join study_session s on s.id = g.session_id "
             "join document d on d.id = s.document_id order by g.finished_at"
         )
         if _local_date(r["finished_at"]) == day
     ]
-    verified = round(sum(r["focused_seconds"] for r in rows if r["passed"] and not r["skipped"]) / 60)
+    verified = round(
+        sum(
+            r["focused_seconds"]
+            for r in rows
+            if r["passed"] and not r["skipped"] and r["evidence_status"] == SOURCE_TEXT_RESULT
+        )
+        / 60
+    )
     body = [f"# {day.isoformat()}", "", f"Verified retained minutes: {verified}", "", "## Sessions"]
     for r in rows:
         stem = session_stem(conn, r["id"])
-        result = "skipped" if r["skipped"] else ("passed" if r["passed"] else "not passed")
+        if r["skipped"]:
+            result = "skipped"
+        elif r["evidence_status"] == SOURCE_TEXT_RESULT:
+            result = "source-text check passed" if r["passed"] else "source-text check not passed"
+        elif r["evidence_status"] == "legacy_unchecked":
+            result = "historical unchecked"
+        else:
+            body.append(f"- {r['title']}, practice only (no verified credit)")
+            continue
         body.append(f"- [[Sessions/{stem}]] {r['title']}, retention {r['retention_pct']}%, {result}")
     if not rows:
         body.append("- none yet")

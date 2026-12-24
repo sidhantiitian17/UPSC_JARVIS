@@ -16,6 +16,8 @@ _Q_SPLIT = re.compile(r"^## Q\d+\s*$", re.MULTILINE)
 _YAML_BLOCK = re.compile(r"```yaml\n(.*?)\n```", re.DOTALL)
 _RAW_BLOCK = re.compile(r"\*\*Raw text \(unparsed\):\*\*\s*```text\n(.*?)\n```", re.DOTALL)
 _OPTION = re.compile(r"^- \(([a-d])\)\s?(.*)$")
+_EDITION_FIELDS = ("phase", "year", "paper", "number", "page", "source_url", "source_sha256")
+_LETTERS = ("a", "b", "c", "d")
 
 
 def parse_paper(text: str) -> tuple[dict, list[dict]]:
@@ -61,6 +63,10 @@ def _owner_touched(row: sqlite3.Row) -> bool:
 
 
 def _values(q: dict, meta: dict, now: str) -> dict:
+    # Markdown metadata alone cannot bind an official key to a reviewed paper and its option order.
+    suggestion = q.get("suggested_answer")
+    if suggestion not in _LETTERS:
+        suggestion = q.get("answer")
     return {
         "id": q["id"],
         "phase": q["phase"],
@@ -76,10 +82,10 @@ def _values(q: dict, meta: dict, now: str) -> dict:
         "stem": q["stem"],
         "options_json": json.dumps(q["options"]),
         "raw_text": q["raw_text"],
-        "answer": q.get("answer"),
-        "answer_source": q.get("answer_source", "none"),
-        "suggested_answer": q.get("suggested_answer"),
-        "status": q.get("status", "parsed"),
+        "answer": None,
+        "answer_source": "none",
+        "suggested_answer": suggestion if suggestion in _LETTERS else None,
+        "status": "failed" if q.get("status") == "failed" or not q["stem"].strip() else "parsed",
     }
 
 
@@ -87,7 +93,10 @@ def import_dataset(conn: sqlite3.Connection, root: Path) -> dict[str, int]:
     root = Path(root)
     if not root.is_dir():
         raise PyqError("The dataset folder does not exist.")
-    stats = {"files": 0, "questions": 0, "inserted": 0, "updated": 0, "kept_owner_edits": 0}
+    stats = {
+        "files": 0, "questions": 0, "inserted": 0, "updated": 0, "kept_owner_edits": 0,
+        "edition_conflicts": 0,
+    }
     now = datetime.now(UTC).isoformat()
     conn.execute("begin")
     try:
@@ -109,12 +118,9 @@ def import_dataset(conn: sqlite3.Connection, root: Path) -> dict[str, int]:
                     )
                     stats["inserted"] += 1
                 elif _owner_touched(row):
-                    # Keep the owner's text, answer, answer source and status: refresh provenance only.
-                    conn.execute(
-                        "update pyq set page=:page, source_url=:source_url, source_sha256=:source_sha256, "
-                        "suggested_answer=:suggested_answer, updated_at=:updated_at where id=:id",
-                        v,
-                    )
+                    # Never attach new source identity to text or an answer reviewed from old bytes.
+                    if any(row[field] != v[field] for field in _EDITION_FIELDS):
+                        stats["edition_conflicts"] += 1
                     stats["kept_owner_edits"] += 1
                 else:
                     conn.execute(

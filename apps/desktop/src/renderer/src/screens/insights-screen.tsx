@@ -9,6 +9,9 @@ import {
   type PyqTrends,
   type Truth
 } from '../api/client'
+import { ExternalMockImport } from '../insights/external-mock-import'
+import { ForgettingRisk } from '../insights/forgetting-risk'
+import { WeeklyRevision } from '../insights/weekly-revision'
 import { Card } from '../components/ui/card'
 import { SCREEN_META } from '../screens'
 
@@ -74,6 +77,10 @@ export function InsightsScreen(): React.JSX.Element {
         </div>
       )}
 
+      <WeeklyRevision />
+      <ForgettingRisk />
+      <ExternalMockImport />
+
       {data && (
         <>
           <Card>
@@ -91,13 +98,18 @@ export function InsightsScreen(): React.JSX.Element {
                 ))}
               </ul>
               <p className="text-xs text-muted">
-                Claimed is all focused time. Verified is only time whose recall gate passed.
+                Claimed is all focused time. Verified counts only passed source-text checks. Earlier
+                results and XP stay in your history, outside verified time.
               </p>
             </section>
           </Card>
 
           <Card className="flex flex-col gap-3">
             <h2 className="text-xl font-semibold">Calibration</h2>
+            <p className="text-xs text-muted">
+              Accuracy covers completed source-text checks only. Older unchecked answers, practice
+              and unfinished quizzes stay in your history but are not part of this sample.
+            </p>
             <table aria-label="Calibration" className="w-full text-sm">
               <thead>
                 <tr className="text-left text-muted">
@@ -121,8 +133,8 @@ export function InsightsScreen(): React.JSX.Element {
               </tbody>
             </table>
             <p className="text-xs text-muted">
-              G = sure, A = 50-50, R = guess. Accuracy close to the expected band means your
-              confidence is trustworthy.
+              G = sure, A = 50-50, R = guess. The expected bands help you compare how your
+              confidence matched this sample.
             </p>
           </Card>
 
@@ -175,8 +187,12 @@ export function InsightsScreen(): React.JSX.Element {
                 <h2 className="text-xl font-semibold">PYQ weightage versus your time</h2>
                 <p className="text-sm text-muted">
                   {pyq.trends.tagged_pct === null
-                    ? 'No PYQ text is imported yet. Import and tag PYQs in the PYQ Lab.'
+                    ? 'No readable Prelims GS-I questions are imported yet. Import and tag them in the PYQ Lab.'
                     : `${pyq.trends.tagged_pct}% of questions with text are tagged (${pyq.trends.tagged_questions} of ${pyq.trends.questions_with_text}). Only tags you accepted are counted.`}
+                </p>
+                <p className="text-sm text-muted">
+                  Local Prelims GS-I sample, not official weightage. Blank and failed parses are
+                  excluded.
                 </p>
                 {!pyq.drift.enough_data && <p className="text-sm">{pyq.drift.message}</p>}
                 {pyq.drift.alerts.map((a) => (
@@ -193,7 +209,7 @@ export function InsightsScreen(): React.JSX.Element {
                     <thead>
                       <tr className="text-left text-muted">
                         <th>Subject</th>
-                        <th>PYQ weightage</th>
+                        <th>Share of tagged sample</th>
                         <th>Your verified time (4 weeks)</th>
                       </tr>
                     </thead>

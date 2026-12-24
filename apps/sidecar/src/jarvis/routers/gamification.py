@@ -22,6 +22,8 @@ class Comeback(BaseModel):
 
 class ProgressOut(BaseModel):
     xp_total: int
+    legacy_xp_total: int = 0
+    source_checked_xp_total: int = 0
     level: int
     xp_into_level: int
     xp_to_next_level: int

@@ -25,3 +25,13 @@ export type FocusApi = {
   setEnabled: (on: boolean) => Promise<void>
   setSession: (on: boolean) => Promise<void>
 }
+
+/** Native-dialog-only private ZIP export. No destination or backup capability is accepted from the renderer. */
+export type BackupExportResult =
+  | { kind: 'saved'; path: string }
+  | { kind: 'cancelled' | 'busy' | 'exists' | 'invalid' | 'unavailable' | 'error' }
+
+/** Native-dialog-only restore to a new DB. No profile switch, archive or capability is exposed. */
+export type BackupRestoreResult =
+  | { kind: 'restored'; path: string }
+  | { kind: 'cancelled' | 'busy' | 'exists' | 'invalid' | 'unavailable' | 'error' }

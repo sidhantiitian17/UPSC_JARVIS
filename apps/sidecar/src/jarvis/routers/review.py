@@ -1,10 +1,27 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from typing import Literal
 
-from jarvis.review.fsrs_service import queue, rate_card, stats
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+
+from jarvis.db.migrate import transaction
+from jarvis.pyq.review_binding import ReviewBindingError
+from jarvis.review.fsrs_service import StaleReview, queue, rate_card, stats
+from jarvis.review.risk import risk_snapshot
+from jarvis.review.weekly import weekly_summary
 from jarvis.state import AppState
+
+
+class ReviewPyqSource(BaseModel):
+    question_id: str
+    revision: str
+    year: int
+    paper: str
+    number: int
+    page: int
+    source_url: str
+    source_sha256: str
 
 
 class ReviewCard(BaseModel):
@@ -12,11 +29,13 @@ class ReviewCard(BaseModel):
     question_id: int
     subject: str
     due: str
+    revision: str
     stem: str
     options: list[str]
     answer_index: int
     explanation: str
     source_quote: str
+    pyq_source: ReviewPyqSource | None = None
 
 
 class ReviewStats(BaseModel):
@@ -27,8 +46,59 @@ class ReviewStats(BaseModel):
     total_cards: int
 
 
+class WeeklyReviewDay(BaseModel):
+    date: str
+    logged_updates: int
+    non_again_ratings: int
+    again_or_lapse: int
+
+
+class DueSource(BaseModel):
+    source: Literal["generated", "fallback", "pyq"]
+    due: int
+
+
+class WeeklyReviewQueue(BaseModel):
+    due_now: int
+    overdue: int
+    remaining_today: int
+    by_source: list[DueSource]
+
+
+class WeeklyReviewOut(BaseModel):
+    as_of: str
+    days: list[WeeklyReviewDay]
+    logged_updates: int
+    distinct_cards: int
+    non_again_ratings: int
+    again_or_lapse: int
+    queue: WeeklyReviewQueue
+
+
+class RiskGroup(BaseModel):
+    node_id: str | None
+    title: str
+    node_reviewed: bool | None
+    cards: int
+    modeled: int
+    unknown: int
+    due_now: int
+    below_target: int
+    mean_retrievability: float | None
+
+
+class RiskOut(BaseModel):
+    as_of: str
+    target_retention: float
+    total_cards: int
+    nodes_without_cards: int
+    groups: list[RiskGroup]
+
+
 class RateIn(BaseModel):
-    rating: int
+    model_config = ConfigDict(extra="forbid", strict=True)
+    rating: int = Field(ge=1, le=4)
+    revision: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
 class RateOut(BaseModel):
@@ -50,13 +120,25 @@ def build_router(state: AppState) -> APIRouter:
         with state.lock:
             return stats(state.conn)
 
+    @router.get("/risk", response_model=RiskOut)
+    def get_risk() -> dict:
+        with state.lock:
+            return risk_snapshot(state.conn)
+
+    @router.get("/weekly", response_model=WeeklyReviewOut)
+    def get_weekly_review() -> dict:
+        with state.lock:
+            return weekly_summary(state.conn)
+
     @router.post("/cards/{card_id}/rate", response_model=RateOut)
     def rate(card_id: int, body: RateIn) -> dict:
         try:
-            with state.lock:
-                return rate_card(state.conn, card_id, body.rating)
+            with state.lock, transaction(state.conn):
+                return rate_card(state.conn, card_id, body.rating, expected_revision=body.revision)
         except KeyError as e:
             raise HTTPException(status_code=404, detail="card not found") from e
+        except (ReviewBindingError, StaleReview) as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
         except ValueError as e:
             raise HTTPException(status_code=422, detail=str(e)) from e
 

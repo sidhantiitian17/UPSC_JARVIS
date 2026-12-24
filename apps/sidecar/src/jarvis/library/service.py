@@ -17,6 +17,34 @@ class LibraryError(ValueError):
     """The file cannot be added; the message is safe to show to the owner."""
 
 
+class IndexedPdfMissing(LibraryError):
+    """The indexed file is no longer readable."""
+
+
+class IndexedPdfChanged(LibraryError):
+    """The current file differs from the edition indexed by the library."""
+
+
+def indexed_pdf(doc: dict, *, include_bytes: bool = False) -> bytes | None:
+    """Verify the imported edition; if serving a PDF, hash the same buffer we serve."""
+    path = Path(doc["path"])
+    try:
+        if not path.is_file():
+            raise FileNotFoundError(path)
+        with path.open("rb") as file:
+            content = file.read() if include_bytes else None
+            digest = hashlib.sha256(content) if content is not None else hashlib.file_digest(file, "sha256")
+    except FileNotFoundError as e:
+        raise IndexedPdfMissing(
+            "The PDF file has been moved or deleted. Restore it to its original location."
+        ) from e
+    except OSError as e:
+        raise IndexedPdfMissing("The PDF cannot be read. Check the file permissions.") from e
+    if digest.hexdigest() != doc["sha256"]:
+        raise IndexedPdfChanged("This PDF changed since it was added. Add the new version to the library.")
+    return content
+
+
 def _doc_row(conn: sqlite3.Connection, doc_id: int) -> dict:
     r = conn.execute(
         "select d.*, (select count(*) from chunk c where c.document_id = d.id) as chunks "
@@ -46,14 +74,18 @@ def add_pdf(conn: sqlite3.Connection, path: Path) -> dict:
     if path.suffix.lower() != ".pdf":
         raise LibraryError("Only PDF files can be added.")
 
-    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    try:
+        content = path.read_bytes()
+    except OSError as e:
+        raise LibraryError("That PDF could not be read. Check that the file is still accessible.") from e
+    digest = hashlib.sha256(content).hexdigest()
     existing = conn.execute("select id from document where sha256 = ?", (digest,)).fetchone()
     if existing:
         doc = _doc_row(conn, existing["id"])
         return {**doc, "duplicate": True, "warning": None}
 
     try:
-        pages = extract_pages(path)
+        pages = extract_pages(content)
     except ExtractError as e:
         raise LibraryError(f"This PDF could not be read: {e}") from e
 

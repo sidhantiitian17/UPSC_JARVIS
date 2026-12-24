@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from jarvis.app import create_app
 from jarvis.planner.service import build_plan, commit_plan, planner_status
+from tests.test_review import question as source_review_question
 
 H = {"Authorization": "Bearer " + "t" * 32}
 NOW = datetime(2026, 11, 5, 9, 0).astimezone()
@@ -30,11 +31,7 @@ def conn_of(client):
 
 def seed_card(conn, n):
     for i in range(n):
-        q = conn.execute(
-            "insert into question(kind,source,stem,options_json,answer_index,status,created_at) "
-            "values ('mcq','generated',?,'[\"a\",\"b\",\"c\",\"d\"]',0,'active','x')",
-            (f"Q{i}",),
-        ).lastrowid
+        q = source_review_question(conn, f"Q{i}")
         conn.execute(
             "insert into card(question_id,due,state_json,created_at,subject_id) "
             "values (?,?,'{}','x','gs2.polity')",
@@ -141,7 +138,16 @@ def test_commit_is_remembered_for_today(client):
     assert st["committed_today"]["study_minutes"] == sum(
         b["minutes"] for b in plan["blocks"] if b["kind"] == "study"
     )
-    out = client.post("/planner/commit", headers=H, json={"free_hours": 3})
+    preview = client.post("/planner/plan", headers=H, json={"free_hours": 3}).json()
+    out = client.post(
+        "/planner/commit",
+        headers=H,
+        json={
+            "free_hours": 3,
+            "preview_date": preview["preview_date"],
+            "preview_digest": preview["preview_digest"],
+        },
+    )
     assert (
         out.status_code == 200
         and client.get("/planner/status", headers=H).json()["committed_today"] is not None
@@ -160,8 +166,9 @@ def seed_verified(conn, day_dt, minutes):
         (did, day_dt.isoformat(), day_dt.isoformat(), minutes * 60),
     ).lastrowid
     conn.execute(
-        "insert into gate_result(session_id,total,correct,retention_pct,passed,skipped,xp,finished_at) "
-        "values (?,10,9,90,1,0,10,?)",
+        "insert into gate_result(session_id,total,correct,retention_pct,passed,skipped,xp,finished_at,"
+        "evidence_status) "
+        "values (?,10,9,90,1,0,10,?,'source_text_checked')",
         (sid, day_dt.astimezone(UTC).isoformat()),
     )
 
@@ -196,3 +203,184 @@ def test_meeting_the_commitment_gives_no_catch_up(client):
 
 def test_no_commitment_yesterday_means_no_catch_up(client):
     assert planner_status(conn_of(client), NOW)["catch_up_due"] is False
+
+
+def test_horizon_boundaries_and_rolling_capacity(client):
+    from jarvis.planner.service import build_horizon
+
+    conn = conn_of(client)
+    today = NOW.date()
+    exam = today + timedelta(days=61)
+    before = list(conn.iterdump())
+    a = build_horizon(conn, exam, [today.isoweekday()], 2, NOW)
+    assert a["calendar_days"] == 61 and not a["in_last_60"]
+    assert a["earlier_available_days"] == 1
+    assert a["final_60_available_days"] == 8
+    assert a["capacity_minutes"] == 1080
+    assert a["today_preview"]["free_minutes"] == 120
+    assert a["last_60_starts"] == (today + timedelta(days=1)).isoformat()
+    b = build_horizon(conn, exam, [today.isoweekday()], 2, NOW + timedelta(days=1))
+    assert b["calendar_days"] == 60 and b["in_last_60"]
+    assert b["capacity_minutes"] == 960 and b["today_preview"] is None
+    assert list(conn.iterdump()) == before
+    assert any(x["percent"] is None for x in a["coverage"])
+
+
+def test_horizon_queue_and_yesterday_are_actual(client):
+    from jarvis.planner.service import build_horizon
+
+    conn = conn_of(client)
+    seed_card(conn, 3)
+    commit_plan(conn, build_plan(conn, 4, NOW - timedelta(days=1)), NOW - timedelta(days=1))
+    before = list(conn.iterdump())
+    got = build_horizon(conn, NOW.date() + timedelta(days=1), list(range(1, 8)), 2, NOW)
+    assert got["due_cards"] == 3
+    assert got["today_preview"]["catch_up"]
+    assert got["capacity_minutes"] == 120
+    assert list(conn.iterdump()) == before
+    assert "score" not in got and "predicted_completion" not in got
+
+
+def test_horizon_refuses_invalid_inputs(client):
+    today = datetime.now().astimezone().date()
+    body = {"exam_date": (today + timedelta(days=7)).isoformat(), "weekdays": [1, 7], "free_hours": 2}
+    assert client.post("/planner/horizon", headers=H, json=body).status_code == 200
+    for change in (
+        {"exam_date": today.isoformat()},
+        {"exam_date": (today + timedelta(days=731)).isoformat()},
+        {"weekdays": []},
+        {"weekdays": [1, 1]},
+        {"weekdays": [0]},
+        {"weekdays": [True]},
+        {"free_hours": 0},
+        {"free_hours": 17},
+    ):
+        assert client.post("/planner/horizon", headers=H, json={**body, **change}).status_code == 422
+
+
+def test_commit_rejects_stale_preview_and_preserves_existing_commitment(client, monkeypatch):
+    from jarvis.routers import planner
+
+    # Freeze the router clock; date rollover must not silently commit yesterday's preview.
+    clock = [NOW]
+    monkeypatch.setattr(planner, "current_time", lambda: clock[0], raising=False)
+    endpoint = "/planner/commit"
+    conn = conn_of(client)
+
+    def preview():
+        return client.post("/planner/plan", headers=H, json={"free_hours": 3}).json()
+
+    def selected(p):
+        return {"free_hours": 3, "preview_date": p["preview_date"], "preview_digest": p["preview_digest"]}
+
+    original = preview()
+    # Assert old route allows unintended writes (RED will fail here absent the receipt).
+    assert client.post(endpoint, headers=H, json={"free_hours": 3}).status_code == 422
+    stale = selected(original)
+    before = list(conn.iterdump())
+    assert client.post(endpoint, headers=H, json={**stale, "free_hours": 4}).status_code == 409
+    assert list(conn.iterdump()) == before
+    assert client.post(endpoint, headers=H, json=stale).status_code == 200
+    existing = planner_status(conn, NOW)["committed_today"]
+    stale = selected(preview())
+    seed_card(conn, 3)
+    assert client.post(endpoint, headers=H, json=stale).status_code == 409
+    assert planner_status(conn, NOW)["committed_today"] == existing
+    fresh = selected(preview())
+    clock[0] += timedelta(days=1)
+    assert client.post(endpoint, headers=H, json=fresh).status_code == 409
+    assert planner_status(conn, clock[0])["committed_today"] is None
+
+
+def test_two_competing_previews_allow_only_one_commit(client):
+    from concurrent.futures import ThreadPoolExecutor
+
+    def selected(hours):
+        p = client.post("/planner/plan", headers=H, json={"free_hours": hours}).json()
+        return {"free_hours": hours, "preview_date": p["preview_date"], "preview_digest": p["preview_digest"]}
+
+    previews = [selected(2), selected(3)]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        result = list(pool.map(lambda p: client.post("/planner/commit", headers=H, json=p), previews))
+    assert sorted(r.status_code for r in result) == [200, 409]
+    saved = next(r.json() for r in result if r.status_code == 200)
+    assert client.get("/planner/status", headers=H).json()["committed_today"] == saved
+
+
+def test_identical_fresh_recommit_does_not_write(client):
+    from concurrent.futures import ThreadPoolExecutor
+
+    conn = conn_of(client)
+
+    def selected():
+        p = client.post("/planner/plan", headers=H, json={"free_hours": 3}).json()
+        return {"free_hours": 3, "preview_date": p["preview_date"], "preview_digest": p["preview_digest"]}
+
+    original = client.post("/planner/commit", headers=H, json=selected())
+    assert original.status_code == 200
+    repeat = selected()
+    before = conn.total_changes
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: client.post("/planner/commit", headers=H, json=repeat), range(2)))
+    assert all(r.status_code == 200 and r.json() == original.json() for r in results)
+    assert conn.total_changes == before
+    assert client.get("/planner/status", headers=H).json()["committed_today"] == original.json()
+
+
+def test_recovery_preview_compares_same_snapshot_and_bounds_deficit(client):
+    from jarvis.planner.service import recovery_preview
+
+    conn = conn_of(client)
+    missing = recovery_preview(conn, 60, NOW)
+    assert missing["committed_minutes"] is None and missing["deficit_minutes"] is None
+    assert missing["recovery"] is None
+    commit_yesterday(conn, 200)
+    seed_verified(conn, NOW - timedelta(days=1), 60)
+    seed_card(conn, 10)
+    before = conn.total_changes
+    preview = recovery_preview(conn, 180, NOW)
+    assert conn.total_changes == before
+    assert preview["deficit_minutes"] == 140 and preview["verified_minutes"] == 60
+    assert preview["ordinary"] == build_plan(conn, 3, NOW)
+    recovery = preview["recovery"]
+    assert recovery and recovery["planned_minutes"] <= 180
+    ordinary_nonstudy = [b for b in preview["ordinary"]["blocks"] if b["kind"] != "study"]
+    assert [b for b in recovery["blocks"] if b["kind"] not in ("study", "recovery")] == ordinary_nonstudy
+    block = next(b for b in recovery["blocks"] if b["kind"] == "recovery")
+    assert block["subject_id"] is None and 25 <= block["minutes"] <= 140
+    assert preview["unallocated_deficit_minutes"] == 140 - block["minutes"]
+    assert recovery_preview(conn, 24, NOW)["recovery"] is None
+    assert recovery_preview(conn, 0, NOW)["ordinary"]["planned_minutes"] == 0
+
+
+@pytest.mark.parametrize("committed,verified,expected", [(0, 0, 0), (30, 30, 0), (30, 40, 0), (40, 30, 10)])
+def test_recovery_no_forced_block_when_met_or_less_than_minimum(client, committed, verified, expected):
+    from jarvis.planner.service import recovery_preview
+
+    conn = conn_of(client)
+    commit_yesterday(conn, committed)
+    seed_verified(conn, NOW - timedelta(days=1), verified)
+    result = recovery_preview(conn, 60, NOW)
+    assert result["committed_minutes"] == committed
+    assert result["deficit_minutes"] == expected
+    assert result["recovery"] is None and result["unallocated_deficit_minutes"] == expected
+
+
+def test_recovery_route_strict_auth_and_exact_minute_budget(client, monkeypatch):
+    monkeypatch.setattr("jarvis.routers.planner.current_time", lambda: NOW)
+    conn = conn_of(client)
+    commit_yesterday(conn, 70)
+    assert client.post("/planner/recovery", json={"remaining_minutes": 31}).status_code == 401
+    for invalid in (-1, 961, 1.5, True, "31"):
+        assert (
+            client.post("/planner/recovery", headers=H, json={"remaining_minutes": invalid}).status_code
+            == 422
+        )
+    before = conn.total_changes
+    response = client.post("/planner/recovery", headers=H, json={"remaining_minutes": 31})
+    assert response.status_code == 200
+    result = response.json()
+    assert result["ordinary"]["free_minutes"] == 31
+    assert result["recovery"]["planned_minutes"] == 31
+    assert result["unallocated_deficit_minutes"] == 39
+    assert conn.total_changes == before

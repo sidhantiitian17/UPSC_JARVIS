@@ -6,7 +6,7 @@ import { TodayScreen } from './today-screen'
 
 const heat = (last = 0): object[] =>
   Array.from({ length: 84 }, (_, i) => ({
-    date: `2026-08-${String((i % 28) + 1).padStart(2, '0')}`,
+    date: new Date(Date.UTC(2026, 7, i + 1)).toISOString().slice(0, 10),
     minutes: i === 83 ? last : 0
   }))
 const dash = (over: object = {}): object => ({
@@ -31,6 +31,9 @@ function setup(
   progress = prog
   guard = g
   const api = vi.fn(async (req: { path: string }) => {
+    if (req.path === '/mains/attempts/active') return { status: 200, body: null }
+    if (req.path === '/current-affairs/digest')
+      return { status: 200, body: { day: null, timezone: 'Asia/Kolkata', items: [] } }
     if (req.path === '/dashboard/today') return { status: 200, body: d }
     if (req.path === '/review/queue') return { status: 200, body: queue }
     if (req.path === '/gamification/progress')
@@ -150,6 +153,7 @@ describe('Today screen', () => {
     setup(dash({ due_cards: 1 }), [
       {
         card_id: 1,
+        revision: '1'.repeat(64),
         question_id: 1,
         subject: 's',
         due: 'x',
@@ -172,6 +176,13 @@ describe('Today screen', () => {
     )
   })
 
+  it('identifies retained historical XP without calling the old minutes verified', async () => {
+    setup(dash({ verified_minutes_today: 40 }), [], prog({ legacy_xp_total: 39 }))
+    renderToday()
+    expect(await screen.findByText(/includes 39 recorded historical xp/i)).toBeInTheDocument()
+    expect(screen.getByText('250 XP')).toBeInTheDocument()
+  })
+
   it('shows level, XP towards the next level, streak and freezes, with honest wording', async () => {
     setup(dash({ verified_minutes_today: 40 }), [], prog())
     renderToday()
@@ -182,9 +193,7 @@ describe('Today screen', () => {
     expect(screen.getByText(/5-day streak/i)).toBeInTheDocument()
     expect(screen.getByText(/1 streak freeze/i)).toBeInTheDocument()
     expect(screen.getByText(/40 of 60 min today/i)).toBeInTheDocument()
-    expect(
-      screen.getByText(/xp comes only from minutes that passed the recall gate/i)
-    ).toBeInTheDocument()
+    expect(screen.getByText(/new xp comes from scored source-text recall/i)).toBeInTheDocument()
   })
 
   it('is supportive, never shaming, when the streak is at risk or paused', async () => {

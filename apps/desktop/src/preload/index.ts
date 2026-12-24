@@ -2,6 +2,8 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type {
   ApiRequest,
   ApiResponse,
+  BackupExportResult,
+  BackupRestoreResult,
   FocusApi,
   PetApi,
   SecretsApi,
@@ -35,6 +37,8 @@ contextBridge.exposeInMainWorld('jarvis', {
   api: (req: ApiRequest): Promise<ApiResponse> => ipcRenderer.invoke('api:request', req),
   status: (): Promise<SidecarState> => ipcRenderer.invoke('api:status'),
   secrets,
+  exportStudyBackup: (): Promise<BackupExportResult> => ipcRenderer.invoke('backup:export'),
+  restoreStudyBackup: (): Promise<BackupRestoreResult> => ipcRenderer.invoke('backup:restore'),
   pickFolder: (): Promise<string | null> => ipcRenderer.invoke('dialog:pickFolder'),
   idleSeconds: (): Promise<number> => ipcRenderer.invoke('system:idleSeconds'),
   pickPdf: (): Promise<string | null> => ipcRenderer.invoke('dialog:pickPdf'),

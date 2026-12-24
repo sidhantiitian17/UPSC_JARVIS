@@ -70,7 +70,21 @@ def test_summary_lists_categories_with_counts_and_locations(client):
     seed_everything(conn_of(client))
     s = summary(conn_of(client), data_dir="/data", vault_path="/vault", library_path="/lib")
     cats = {c["id"]: c for c in s["categories"]}
-    assert set(cats) == set(CATEGORY_IDS) == {"library", "study_history", "review", "ai_cache", "focus"}
+    assert (
+        set(cats)
+        == set(CATEGORY_IDS)
+        == {
+            "library",
+            "study_history",
+            "mains_practice",
+            "mains_questions",
+            "review",
+            "ai_cache",
+            "focus",
+            "current_affairs",
+            "external_mocks",
+        }
+    )
     assert cats["library"]["count"] == 1 and cats["study_history"]["count"] == 1
     assert cats["review"]["count"] == 1 and cats["ai_cache"]["count"] == 2
     assert all(c["where"] and c["retention"] for c in s["categories"])
@@ -159,3 +173,49 @@ def test_api_summary_reports_configured_folders(client, tmp_path):
     s = client.get("/privacy/summary", headers=H).json()
     assert s["locations"]["vault_path"] == str(vault.resolve()) and s["locations"]["data_dir"]
     assert json.dumps(s)  # serialisable
+
+
+def test_ai_privacy_summary_counts_queued_requests_and_can_wipe_them(client):
+    conn = conn_of(client)
+    seed_everything(conn)
+    conn.execute("insert into llm_queue(task,request_json,created_at) values ('t','{}','x')")
+    cats = {cat["id"]: cat for cat in summary(conn, "/d", None, None)["categories"]}
+    assert cats["ai_cache"]["count"] == 3
+    delete_category(conn, "ai_cache")
+    cats = {cat["id"]: cat for cat in summary(conn, "/d", None, None)["categories"]}
+    assert cats["ai_cache"]["count"] == 0
+
+
+def test_library_wipe_removes_generated_source_copies_but_keeps_independent_pyq(client):
+    conn = conn_of(client)
+    seed_everything(conn)
+    sentinel = "private copied library passage"
+    conn.execute(
+        "update question set stem=?, source_quote=?, explanation=?, source_chunk_id=1 where source='generated'",
+        (sentinel, sentinel, sentinel),
+    )
+    extra = conn.execute(
+        "insert into question(kind,source,stem,source_quote,explanation,created_at) "
+        "values ('mcq','fallback',?,?,?,'x')",
+        (sentinel, sentinel, sentinel),
+    ).lastrowid
+    conn.execute("insert into card(question_id,due,state_json,created_at) values (?,'x','{}','x')", (extra,))
+    pyq = conn.execute(
+        "insert into question(kind,source,stem,created_at) values ('mcq','pyq','Owner question','x')"
+    ).lastrowid
+    conn.execute("insert into card(question_id,due,state_json,created_at) values (?,'x','{}','x')", (pyq,))
+    cats = {c["id"]: c for c in summary(conn, "/d", None, None)["categories"]}
+    refused = client.delete("/privacy/library", headers=H)
+    assert refused.status_code == 422 and counts(conn, "question")["question"] == 3
+    wiped = client.delete("/privacy/library?confirm=yes", headers=H)
+    assert wiped.status_code == 200
+    assert (
+        conn.execute("select count(*) from question where source in ('generated','fallback')").fetchone()[0]
+        == 0
+    )
+    assert [
+        tuple(r) for r in conn.execute("select q.id,q.stem from question q join card k on k.question_id=q.id")
+    ] == [(pyq, "Owner question")]
+    assert conn.execute("select count(*) from llm_cache").fetchone()[0] == 1
+    assert conn.execute("pragma foreign_key_check").fetchall() == []
+    assert "recall questions" in cats["library"]["warning"]

@@ -4,19 +4,54 @@ from __future__ import annotations
 
 import sqlite3
 
-CATEGORY_IDS = ("library", "study_history", "review", "ai_cache", "focus")
+from jarvis.current_affairs.reading import clear as clear_reading_window
+from jarvis.current_affairs.reading import count_window_and_reviews
+from jarvis.current_affairs.tracker import clear as clear_headline_tracker
+from jarvis.current_affairs.tracker import count as count_headline_tracker
+from jarvis.external_mocks.service import clear as clear_external_mocks
+from jarvis.mains.evidence import clear_all as clear_mains_citations
+from jarvis.mains.evidence import count_citations as count_mains_citations
+from jarvis.mains.outline import clear as clear_mains_outlines
+from jarvis.mains.outline import count as count_mains_outlines
+from jarvis.mains.practice import clear_outline_origins
+from jarvis.mains.timed_sets import clear as clear_mains_timed_set
+from jarvis.mains.timed_sets import count as count_mains_timed_sets
+from jarvis.planner import intention
+from jarvis.pyq.bouncers import clear_marks, count_saved
+
+CATEGORY_IDS = (
+    "library",
+    "study_history",
+    "mains_practice",
+    "mains_questions",
+    "review",
+    "ai_cache",
+    "focus",
+    "current_affairs",
+    "external_mocks",
+)
 RETENTION = "Kept until you delete it."
 
 _CATEGORIES = {
     "library": {
         "title": "Library text",
-        "description": "Titles and the text extracted from your PDFs, split into searchable chunks. The PDF files stay where you keep them.",
-        "warning": "Deleting this also removes the sessions tied to those books (their gate results and answers too).",
+        "description": "PDF titles and searchable text, plus paragraph annotations with optional private notes. The count includes documents and annotations. The PDF files stay where you keep them.",
+        "warning": "This also removes sessions tied to those books, gate results, generated recall questions and their review cards/logs, Mains citation copies and owner assessments, paragraph annotations and their private notes, and source-linked PYQ three-pass plans with private analysis. Independent PYQ cards and practice receipts remain. AI cache, vault notes and existing backups may retain copies.",
     },
     "study_history": {
         "title": "Study history",
-        "description": "Reading sessions, recall gate questions, your answers and confidence tags, results and syllabus tags.",
-        "warning": "Your coverage and streak are rebuilt from this, so they reset.",
+        "description": "Reading sessions, recall answers and confidence, results, syllabus tags, PYQ practice, private drill notes, sectional mini-mocks, Bouncer labels, three-pass plans with private owner analysis, and the saved study-intention record (including expired intentions).",
+        "warning": "Your coverage and streak are rebuilt from this, so they reset. Three-pass plans, private analysis and saved study intentions are removed. Existing backups may retain copies. Review cards stay until separately deleted.",
+    },
+    "mains_practice": {
+        "title": "Mains practice",
+        "description": "Your timed set, practice prompts, drafts, answers, self-reviews, local PDF citations with private owner assessments, and private specialty outlines.",
+        "warning": "This removes the timed set, all Mains attempts and drafts, citations and their private assessments, and specialty outlines. Existing backups may retain copies. Your rubric and private bank stay.",
+    },
+    "mains_questions": {
+        "title": "Mains question bank",
+        "description": "Your private question prompts, topics, provenance and optional attribution.",
+        "warning": "This empties the bank. Frozen future set items will be unavailable. Saved attempts can retain prompt copies.",
     },
     "review": {
         "title": "Review cards",
@@ -28,6 +63,16 @@ _CATEGORIES = {
         "description": "Only the category (study, neutral, distraction) and the app name, sampled every 5 seconds during focus blocks while Focus Guard is on. Window titles and web addresses are never stored.",
         "warning": "Your focus summary on Insights will start again from zero.",
     },
+    "current_affairs": {
+        "title": "Current affairs headlines",
+        "description": "Saved headlines, study links, manual tracker entries and your most recent reading window with private reviews.",
+        "warning": "This removes headlines, their links, the reading window, tracker and private notes. Local files stay.",
+    },
+    "external_mocks": {
+        "title": "External mock results",
+        "description": "Dates, titles and scores you chose to import. Raw CSV files and filenames are not copied.",
+        "warning": "This empties the imported practice results only. Original files and existing backups stay.",
+    },
     "ai_cache": {
         "title": "AI cache and usage log",
         "description": "Saved AI answers (these can contain passages from your books), a metadata-only usage log and queued AI work.",
@@ -36,8 +81,9 @@ _CATEGORIES = {
 }
 NOTES = [
     "API keys are stored encrypted by your operating system on this PC only, never in the database or the vault.",
-    "Nothing leaves this PC except the AI requests you trigger, sent to the providers you configured.",
-    "These deletes never touch your syllabus, your settings or the files in your Obsidian vault.",
+    "Saved app data stays on this PC except for AI requests you choose to send to configured providers.",
+    "Opening a publisher link uses your browser. Current affairs snapshots are imported offline.",
+    "These deletes preserve your syllabus and unrelated preferences. Separate AI cache, Obsidian vault files and existing backups may retain private text; logical deletion is not secure erasure.",
 ]
 
 
@@ -47,12 +93,28 @@ def _count(conn: sqlite3.Connection, sql: str) -> int:
 
 def _counts(conn: sqlite3.Connection) -> dict[str, int]:
     return {
-        "library": _count(conn, "select count(*) from document"),
-        "study_history": _count(conn, "select count(*) from study_session"),
+        "library": _count(conn, "select count(*) from document")
+        + _count(conn, "select count(*) from paragraph_annotation"),
+        "study_history": _count(conn, "select count(*) from study_session")
+        + _count(conn, "select count(*) from pyq_practice_attempt")
+        + _count(conn, "select count(*) from pyq_sectional")
+        + _count(conn, "select count(*) from pyq_three_pass")
+        + count_saved(conn)
+        + intention.privacy_count(conn),
+        "mains_practice": _count(conn, "select count(*) from mains_attempt")
+        + count_mains_outlines(conn)
+        + count_mains_citations(conn)
+        + count_mains_timed_sets(conn),
+        "mains_questions": _count(conn, "select count(*) from mains_question"),
         "review": _count(conn, "select count(*) from card"),
         "ai_cache": _count(conn, "select count(*) from llm_cache")
-        + _count(conn, "select count(*) from llm_usage"),
+        + _count(conn, "select count(*) from llm_usage")
+        + _count(conn, "select count(*) from llm_queue"),
         "focus": _count(conn, "select count(*) from focus_sample"),
+        "current_affairs": _count(conn, "select count(*) from current_affairs_entry")
+        + count_window_and_reviews(conn)
+        + count_headline_tracker(conn),
+        "external_mocks": _count(conn, "select count(*) from external_mock_result"),
     }
 
 
@@ -78,6 +140,14 @@ def summary(
     }
 
 
+def _delete_unused_recall_proofs(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        "delete from setting where key glob 'recall_proof:*' "
+        "and not exists (select 1 from gate_question g where setting.key='recall_proof:'||g.question_id) "
+        "and not exists (select 1 from card k where setting.key='recall_proof:'||k.question_id)"
+    )
+
+
 def _delete_study_history(conn: sqlite3.Connection) -> None:
     conn.execute("delete from link where src_type = 'session'")
     conn.execute("delete from attempt where session_id is not null")
@@ -85,6 +155,7 @@ def _delete_study_history(conn: sqlite3.Connection) -> None:
     conn.execute("delete from gate_result")
     conn.execute("delete from study_session")
     conn.execute("delete from setting where key like 'gate_meta:%' or key = 'gate_penalty'")
+    _delete_unused_recall_proofs(conn)
 
 
 def delete_category(conn: sqlite3.Connection, category: str) -> None:
@@ -94,14 +165,41 @@ def delete_category(conn: sqlite3.Connection, category: str) -> None:
     try:
         if category == "study_history":
             _delete_study_history(conn)
+            conn.execute("delete from pyq_practice_attempt")
+            conn.execute("delete from pyq_sectional")
+            clear_marks(conn)
+            intention.privacy_clear(conn)
         elif category == "library":
             _delete_study_history(conn)
+            conn.execute("delete from link where src_type='pyq' and dst_type='chunk' and kind='source'")
+            conn.execute(
+                "delete from link where src_type='current_affairs' and dst_type='chunk' and kind='owner-related'"
+            )
+            clear_mains_citations(conn)
+            conn.execute("delete from question where source in ('generated','fallback')")
             conn.execute("delete from document")
+            conn.execute("delete from setting where key glob 'recall_proof:*'")
+        elif category == "mains_practice":
+            clear_mains_citations(conn)
+            conn.execute("delete from mains_attempt")
+            clear_mains_outlines(conn)
+            clear_outline_origins(conn)
+            clear_mains_timed_set(conn)
+        elif category == "mains_questions":
+            conn.execute("delete from mains_question")
         elif category == "review":
             conn.execute("delete from review_log")
             conn.execute("delete from card")
+            _delete_unused_recall_proofs(conn)
         elif category == "focus":
             conn.execute("delete from focus_sample")
+        elif category == "current_affairs":
+            conn.execute("delete from link where src_type='current_affairs' and kind='owner-related'")
+            conn.execute("delete from current_affairs_entry")
+            clear_reading_window(conn)
+            clear_headline_tracker(conn)
+        elif category == "external_mocks":
+            clear_external_mocks(conn)
         else:
             conn.execute("delete from llm_cache")
             conn.execute("delete from llm_usage")

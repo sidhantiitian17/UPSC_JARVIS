@@ -29,3 +29,16 @@ Feature: Library
     Given a path that does not exist, is a folder, or is not a PDF
     When the owner adds it
     Then it is refused with a clear message and nothing is stored
+
+  Scenario: PDF content and indexed source stay bound to the same bytes
+    Given a library import reads a PDF
+    When the app extracts and indexes the PDF
+    Then the content digest and page text come from the same bytes
+
+  Scenario: A replaced PDF is not shown against the original notes
+    Given a PDF was added to the library
+    When that file is edited or replaced at the same path
+    Then opening the original record refuses the changed file and explains how to add the new version
+    And the reader does not offer bookmarks for the refused file
+    And the original indexed source remains unchanged
+    And adding the replacement creates its own document and source identity

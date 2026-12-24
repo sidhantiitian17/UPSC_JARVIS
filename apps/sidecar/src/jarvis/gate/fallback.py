@@ -1,57 +1,77 @@
-"""Offline fill-in-the-blank quiz built from the range itself (used when no LLM provider answers)."""
+"""Offline fill-in-the-blank questions constructed from exact source spans."""
 
 from __future__ import annotations
 
 import random
 import re
+from decimal import Decimal
 
 _SENT = re.compile(r"(?<=[.!?])\s+")
-_CAP = re.compile(r"\b[A-Z][a-z]{3,}\b")
-_NUM = re.compile(r"\b\d[\d,.]*\b")
+_CAP = re.compile(r"(?<!\w)[A-Z][A-Za-z]{3,}(?!\w)")
+_NUM = re.compile(
+    r"(?<![\w.,])[-+]?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)"
+    r"(?:\.[0-9]+)?(?:[eE][+-]?[0-9]{1,4})?(?!\w|[.,][0-9])"
+)
 
 
 def _sentences(chunks: list[dict]) -> list[tuple[int, str]]:
-    out = []
-    for c in chunks:
-        flat = " ".join(c["text"].split())
-        for s in _SENT.split(flat):
-            words = s.split()
-            if 7 <= len(words) <= 40:
-                out.append((c["id"], s.strip()))
-    return out
+    return [
+        (chunk["id"], sentence.strip())
+        for chunk in chunks
+        for sentence in _SENT.split(chunk["text"])
+        if 7 <= len(sentence.split()) <= 40 and "_____" not in sentence
+    ]
 
 
-def _answer_term(sentence: str) -> tuple[str, str] | None:
-    """(term, kind) to blank out: a number, else a capitalised word that is not the first word."""
-    m = _NUM.search(sentence)
-    if m:
-        return m.group(0).rstrip(".,"), "num"
-    for m in _CAP.finditer(sentence):
-        if m.start() > 0:
-            return m.group(0), "cap"
+def _answer_span(sentence: str) -> tuple[re.Match, str] | None:
+    number = _NUM.search(sentence)
+    if number and len(number.group()) <= 32:
+        return number, "num"
+    for name in _CAP.finditer(sentence):
+        if name.start() > 0:
+            return name, "cap"
     return None
+
+
+def _key(term: str, kind: str) -> Decimal | str:
+    return Decimal(term.replace(",", "")) if kind == "num" else term.casefold()
+
+
+def _cue_in_remaining_text(sentence: str, match: re.Match, kind: str) -> bool:
+    before, after = sentence[: match.start()], sentence[match.end() :]
+    answer = _key(match.group(), kind)
+    if kind == "num":
+        return any(_key(m.group(), kind) == answer for m in _NUM.finditer(f"{before} {after}"))
+    return bool(re.search(rf"(?<!\w){re.escape(match.group())}(?!\w)", f"{before} {after}", re.I))
 
 
 def cloze_questions(chunks: list[dict], n: int, seen_stems: set[str], seed: int) -> list[dict]:
     rng = random.Random(seed)
     candidates = []
     for chunk_id, sentence in _sentences(chunks):
-        term = _answer_term(sentence)
-        if term:
-            candidates.append((chunk_id, sentence, term[0], term[1]))
-    pools: dict[str, list[str]] = {"num": [], "cap": []}
-    for _, _, term, kind in candidates:
-        if term not in pools[kind]:
-            pools[kind].append(term)
+        span = _answer_span(sentence)
+        if span is None:
+            continue
+        match, kind = span
+        if not _cue_in_remaining_text(sentence, match, kind):
+            candidates.append((chunk_id, sentence, match, kind))
+
+    pools: dict[str, dict[Decimal | str, str]] = {"num": {}, "cap": {}}
+    for _, _, match, kind in candidates:
+        term = match.group()
+        pools[kind].setdefault(_key(term, kind), term)
 
     out: list[dict] = []
-    for _chunk_id, sentence, term, kind in candidates:
+    for chunk_id, sentence, match, kind in candidates:
         if len(out) >= n:
             break
-        distractors = [t for t in pools[kind] if t.casefold() != term.casefold()]
+        term = match.group()
+        term_key = _key(term, kind)
+        distractors = [value for key, value in pools[kind].items() if key != term_key]
         if len(distractors) < 3:
             continue
-        stem = "Fill in the blank: " + sentence.replace(term, "_____", 1)
+        blanked = sentence[: match.start()] + "_____" + sentence[match.end() :]
+        stem = "Fill in the blank: " + " ".join(blanked.split())
         if stem.casefold() in seen_stems:
             continue
         options = [term, *rng.sample(distractors, 3)]
@@ -63,6 +83,7 @@ def cloze_questions(chunks: list[dict], n: int, seen_stems: set[str], seed: int)
                 "answer_index": options.index(term),
                 "explanation": f"From the text: {sentence}",
                 "source_quote": sentence,
+                "source_chunk_id": chunk_id,
                 "style": "recall",
             }
         )
