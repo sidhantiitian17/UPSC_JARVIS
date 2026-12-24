@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
 import type { Attempt } from './attempt-forms'
+import { EssayStudio } from './essay-studio'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 
@@ -248,6 +249,14 @@ export function OutlinePanel({
                   </label>
                 ))}
               </div>
+              {mode === 'essay' && (
+                <EssayStudio
+                  key={JSON.stringify([prompt, notes])}
+                  prompt={prompt}
+                  notes={notes}
+                  disabled={busy}
+                />
+              )}
               <label className="flex items-start gap-2 text-sm">
                 <input
                   type="checkbox"
@@ -303,6 +312,8 @@ export function OutlinePanel({
               <p className="text-sm text-muted">
                 The saved question starts a separate, blank answer. Your outline and notes stay
                 here.
+                {mode === 'essay' &&
+                  ' This is a short writing drill, not the UPSC Essay examination format or full paper.'}
               </p>
               <label className="block text-sm font-medium">
                 Timed practice format

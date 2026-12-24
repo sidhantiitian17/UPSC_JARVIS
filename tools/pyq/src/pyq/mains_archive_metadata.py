@@ -133,17 +133,30 @@ def build_catalogue(records: list[dict]) -> list[dict]:
     return sorted(rows, key=lambda row: (row["year"], row["slot"], row["choice"], row["url"]))
 
 
+def build_association_catalogue(rows: list[dict]) -> list[list]:
+    """Only exact paper keys and historical digests, no paths, URLs or content."""
+    return [[row["year"], row["slot"], row["choice"], row["digest"]] for row in rows]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument(
+        "--association-output", type=Path, help="Optional compact sidecar paper keys and pins"
+    )
     args = parser.parse_args()
     records = [
         json.loads(line) for line in args.manifest.read_text(encoding="utf-8").splitlines() if line.strip()
     ]
-    args.output.write_text(
-        json.dumps(build_catalogue(records), ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
+    catalogue = build_catalogue(records)
+    args.output.write_text(json.dumps(catalogue, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if args.association_output:
+        args.association_output.write_text(
+            json.dumps(build_association_catalogue(catalogue), ensure_ascii=False, separators=(",", ":"))
+            + "\n",
+            encoding="utf-8",
+        )
 
 
 if __name__ == "__main__":

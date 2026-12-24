@@ -1818,6 +1818,60 @@
         "title": "Capacity",
         "type": "object"
       },
+      "Case": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "maxLength": 1200,
+            "title": "Decision",
+            "type": "string"
+          },
+          "dilemma": {
+            "maxLength": 1200,
+            "title": "Dilemma",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            },
+            "maxItems": 6,
+            "minItems": 2,
+            "title": "Options",
+            "type": "array"
+          },
+          "prompt": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          },
+          "stakeholders": {
+            "items": {
+              "$ref": "#/components/schemas/Stakeholder"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Stakeholders",
+            "type": "array"
+          },
+          "tradeoffs": {
+            "maxLength": 1200,
+            "title": "Tradeoffs",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt",
+          "stakeholders",
+          "dilemma",
+          "options",
+          "decision",
+          "tradeoffs"
+        ],
+        "title": "Case",
+        "type": "object"
+      },
       "CategoryOut": {
         "properties": {
           "count": {
@@ -3652,100 +3706,6 @@
         "title": "DocumentOut",
         "type": "object"
       },
-      "Draft": {
-        "properties": {
-          "days": {
-            "items": {
-              "$ref": "#/components/schemas/jarvis__planner__long_range__Day"
-            },
-            "title": "Days",
-            "type": "array"
-          },
-          "deadline_day": {
-            "format": "date",
-            "title": "Deadline Day",
-            "type": "string"
-          },
-          "notes": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Notes",
-            "type": "array"
-          },
-          "ontology_generation": {
-            "pattern": "^[0-9a-f]{64}$",
-            "title": "Ontology Generation",
-            "type": "string"
-          },
-          "preview_digest": {
-            "pattern": "^[0-9a-f]{64}$",
-            "title": "Preview Digest",
-            "type": "string"
-          },
-          "preview_only": {
-            "const": true,
-            "default": true,
-            "title": "Preview Only",
-            "type": "boolean"
-          },
-          "roster_sha256": {
-            "pattern": "^[0-9a-f]{64}$",
-            "title": "Roster Sha256",
-            "type": "string"
-          },
-          "start_day": {
-            "format": "date",
-            "title": "Start Day",
-            "type": "string"
-          },
-          "targets": {
-            "items": {
-              "$ref": "#/components/schemas/TargetResult"
-            },
-            "title": "Targets",
-            "type": "array"
-          },
-          "today": {
-            "format": "date",
-            "title": "Today",
-            "type": "string"
-          },
-          "total_allocated_minutes": {
-            "title": "Total Allocated Minutes",
-            "type": "integer"
-          },
-          "total_requested_minutes": {
-            "title": "Total Requested Minutes",
-            "type": "integer"
-          },
-          "total_shortfall_minutes": {
-            "title": "Total Shortfall Minutes",
-            "type": "integer"
-          },
-          "unknown_days": {
-            "title": "Unknown Days",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "today",
-          "ontology_generation",
-          "roster_sha256",
-          "start_day",
-          "deadline_day",
-          "days",
-          "targets",
-          "total_requested_minutes",
-          "total_allocated_minutes",
-          "total_shortfall_minutes",
-          "unknown_days",
-          "preview_digest",
-          "notes"
-        ],
-        "title": "Draft",
-        "type": "object"
-      },
       "DraftDay": {
         "properties": {
           "capacity_minutes": {
@@ -4433,6 +4393,96 @@
           "end_chunk_id"
         ],
         "title": "EndIn",
+        "type": "object"
+      },
+      "EssayPreviewOut": {
+        "properties": {
+          "distinct_outline_lines": {
+            "title": "Distinct Outline Lines",
+            "type": "integer"
+          },
+          "distinct_perspective_lines": {
+            "title": "Distinct Perspective Lines",
+            "type": "integer"
+          },
+          "missing_fields": {
+            "items": {
+              "enum": [
+                "thesis",
+                "perspectives",
+                "counterargument",
+                "outline",
+                "conclusion"
+              ],
+              "type": "string"
+            },
+            "title": "Missing Fields",
+            "type": "array"
+          },
+          "present_fields": {
+            "items": {
+              "enum": [
+                "thesis",
+                "perspectives",
+                "counterargument",
+                "outline",
+                "conclusion"
+              ],
+              "type": "string"
+            },
+            "title": "Present Fields",
+            "type": "array"
+          },
+          "preview_only": {
+            "const": true,
+            "default": true,
+            "title": "Preview Only",
+            "type": "boolean"
+          },
+          "repeated_pairs": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "enum": [
+                    "thesis",
+                    "perspectives",
+                    "counterargument",
+                    "outline",
+                    "conclusion"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "thesis",
+                    "perspectives",
+                    "counterargument",
+                    "outline",
+                    "conclusion"
+                  ],
+                  "type": "string"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Repeated Pairs",
+            "type": "array"
+          },
+          "source": {
+            "$ref": "#/components/schemas/jarvis__mains__opinion_bank__Review"
+          }
+        },
+        "required": [
+          "present_fields",
+          "missing_fields",
+          "distinct_perspective_lines",
+          "distinct_outline_lines",
+          "repeated_pairs",
+          "source"
+        ],
+        "title": "EssayPreviewOut",
         "type": "object"
       },
       "Event": {
@@ -5188,6 +5238,50 @@
           "ordinal"
         ],
         "title": "GateQuestion",
+        "type": "object"
+      },
+      "Group": {
+        "additionalProperties": false,
+        "properties": {
+          "group_id": {
+            "pattern": "^Q[1-9][0-9]?$",
+            "title": "Group Id",
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/Part"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Parts",
+            "type": "array"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section"
+          },
+          "selected": {
+            "title": "Selected",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "group_id",
+          "section",
+          "selected",
+          "parts"
+        ],
+        "title": "Group",
         "type": "object"
       },
       "GuardOut": {
@@ -8315,6 +8409,34 @@
         "title": "OntologyStamp",
         "type": "object"
       },
+      "Option": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Action",
+            "type": "string"
+          },
+          "benefits": {
+            "maxLength": 600,
+            "title": "Benefits",
+            "type": "string"
+          },
+          "harms": {
+            "maxLength": 600,
+            "title": "Harms",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "benefits",
+          "harms"
+        ],
+        "title": "Option",
+        "type": "object"
+      },
       "OutlineDelete": {
         "additionalProperties": false,
         "properties": {
@@ -8585,6 +8707,109 @@
         "title": "PaperConfirm",
         "type": "object"
       },
+      "PaperFormatOut": {
+        "additionalProperties": false,
+        "properties": {
+          "available_marks": {
+            "title": "Available Marks",
+            "type": "integer"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/Group"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "nominal_duration_minutes": {
+            "const": 180,
+            "default": 180,
+            "title": "Nominal Duration Minutes",
+            "type": "integer"
+          },
+          "paper": {
+            "enum": [
+              "qualifying-hindi",
+              "qualifying-english",
+              "sociology-i",
+              "sociology-ii"
+            ],
+            "title": "Paper",
+            "type": "string"
+          },
+          "preview_only": {
+            "const": true,
+            "default": true,
+            "title": "Preview Only",
+            "type": "boolean"
+          },
+          "selected_groups": {
+            "title": "Selected Groups",
+            "type": "integer"
+          },
+          "selected_marks": {
+            "title": "Selected Marks",
+            "type": "integer"
+          },
+          "source_locator": {
+            "title": "Source Locator",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "paper",
+          "year",
+          "source_locator",
+          "groups",
+          "available_marks",
+          "selected_marks",
+          "selected_groups"
+        ],
+        "title": "PaperFormatOut",
+        "type": "object"
+      },
+      "PaperKey": {
+        "additionalProperties": false,
+        "properties": {
+          "choice": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Choice",
+            "type": "string"
+          },
+          "slot": {
+            "enum": [
+              "language-a",
+              "english-b",
+              "essay",
+              "gs-1",
+              "gs-2",
+              "gs-3",
+              "gs-4",
+              "optional-1",
+              "optional-2"
+            ],
+            "title": "Slot",
+            "type": "string"
+          },
+          "year": {
+            "maximum": 2026.0,
+            "minimum": 2016.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "slot"
+        ],
+        "title": "PaperKey",
+        "type": "object"
+      },
       "PaperOut": {
         "properties": {
           "failed": {
@@ -8729,6 +8954,29 @@
           "finish_kind"
         ],
         "title": "PaperSummary",
+        "type": "object"
+      },
+      "Part": {
+        "additionalProperties": false,
+        "properties": {
+          "marks": {
+            "maximum": 300.0,
+            "minimum": 1.0,
+            "title": "Marks",
+            "type": "integer"
+          },
+          "part_id": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Part Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "part_id",
+          "marks"
+        ],
+        "title": "Part",
         "type": "object"
       },
       "PassageOut": {
@@ -11880,35 +12128,6 @@
         "title": "Results",
         "type": "object"
       },
-      "Review": {
-        "additionalProperties": false,
-        "properties": {
-          "passage": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ComparedPassage"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "status": {
-            "enum": [
-              "none",
-              "pending-check",
-              "verified-local-edition"
-            ],
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "status"
-        ],
-        "title": "Review",
-        "type": "object"
-      },
       "ReviewAnswerIn": {
         "additionalProperties": false,
         "properties": {
@@ -12668,6 +12887,75 @@
           "samples"
         ],
         "title": "SamplesIn",
+        "type": "object"
+      },
+      "Save": {
+        "additionalProperties": false,
+        "properties": {
+          "choice": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Choice",
+            "type": "string"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "document_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "document_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Document Sha256",
+            "type": "string"
+          },
+          "expected_revision": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Revision"
+          },
+          "slot": {
+            "enum": [
+              "language-a",
+              "english-b",
+              "essay",
+              "gs-1",
+              "gs-2",
+              "gs-3",
+              "gs-4",
+              "optional-1",
+              "optional-2"
+            ],
+            "title": "Slot",
+            "type": "string"
+          },
+          "year": {
+            "maximum": 2026.0,
+            "minimum": 2016.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "slot",
+          "document_id",
+          "document_sha256",
+          "expected_revision",
+          "confirmed"
+        ],
+        "title": "Save",
         "type": "object"
       },
       "SaveCompilation": {
@@ -13562,29 +13850,6 @@
           "eligible"
         ],
         "title": "SectionalTopicOut",
-        "type": "object"
-      },
-      "Select": {
-        "additionalProperties": false,
-        "properties": {
-          "chunk_id": {
-            "maximum": 9.223372036854776e+18,
-            "minimum": 1.0,
-            "title": "Chunk Id",
-            "type": "integer"
-          },
-          "document_id": {
-            "maximum": 9.223372036854776e+18,
-            "minimum": 1.0,
-            "title": "Document Id",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "document_id",
-          "chunk_id"
-        ],
-        "title": "Select",
         "type": "object"
       },
       "SessionCandidate": {
@@ -14602,6 +14867,28 @@
           "key_set"
         ],
         "title": "SpeechSetupOut",
+        "type": "object"
+      },
+      "Stakeholder": {
+        "additionalProperties": false,
+        "properties": {
+          "interest": {
+            "maxLength": 600,
+            "title": "Interest",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "interest"
+        ],
+        "title": "Stakeholder",
         "type": "object"
       },
       "StartDelayOut": {
@@ -17113,48 +17400,6 @@
         "title": "VerifiedLocalPassage",
         "type": "object"
       },
-      "View": {
-        "additionalProperties": false,
-        "properties": {
-          "can_undo": {
-            "title": "Can Undo",
-            "type": "boolean"
-          },
-          "pending": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Proposal"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "profile": {
-            "$ref": "#/components/schemas/Profile"
-          },
-          "revision": {
-            "anyOf": [
-              {
-                "pattern": "^[a-f0-9]{32}$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Revision"
-          }
-        },
-        "required": [
-          "profile",
-          "revision",
-          "can_undo",
-          "pending"
-        ],
-        "title": "View",
-        "type": "object"
-      },
       "Weekly": {
         "properties": {
           "claimed_hours": {
@@ -17347,6 +17592,48 @@
         "title": "Confirm",
         "type": "object"
       },
+      "jarvis__brain__ui_mods__View": {
+        "additionalProperties": false,
+        "properties": {
+          "can_undo": {
+            "title": "Can Undo",
+            "type": "boolean"
+          },
+          "pending": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Proposal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profile": {
+            "$ref": "#/components/schemas/Profile"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          }
+        },
+        "required": [
+          "profile",
+          "revision",
+          "can_undo",
+          "pending"
+        ],
+        "title": "View",
+        "type": "object"
+      },
       "jarvis__current_affairs__tracker__PassageRef": {
         "additionalProperties": false,
         "properties": {
@@ -17395,6 +17682,300 @@
           "source_digest"
         ],
         "title": "PassageRef",
+        "type": "object"
+      },
+      "jarvis__mains__archive_association__Confirm": {
+        "additionalProperties": false,
+        "properties": {
+          "choice": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Choice",
+            "type": "string"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "expected_revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Expected Revision",
+            "type": "string"
+          },
+          "slot": {
+            "enum": [
+              "language-a",
+              "english-b",
+              "essay",
+              "gs-1",
+              "gs-2",
+              "gs-3",
+              "gs-4",
+              "optional-1",
+              "optional-2"
+            ],
+            "title": "Slot",
+            "type": "string"
+          },
+          "year": {
+            "maximum": 2026.0,
+            "minimum": 2016.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "slot",
+          "expected_revision",
+          "confirmed"
+        ],
+        "title": "Confirm",
+        "type": "object"
+      },
+      "jarvis__mains__archive_association__Select": {
+        "additionalProperties": false,
+        "properties": {
+          "choice": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Choice",
+            "type": "string"
+          },
+          "document_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "slot": {
+            "enum": [
+              "language-a",
+              "english-b",
+              "essay",
+              "gs-1",
+              "gs-2",
+              "gs-3",
+              "gs-4",
+              "optional-1",
+              "optional-2"
+            ],
+            "title": "Slot",
+            "type": "string"
+          },
+          "year": {
+            "maximum": 2026.0,
+            "minimum": 2016.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "slot",
+          "document_id"
+        ],
+        "title": "Select",
+        "type": "object"
+      },
+      "jarvis__mains__archive_association__Status": {
+        "additionalProperties": false,
+        "properties": {
+          "choice": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Choice",
+            "type": "string"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "maximum": 9.223372036854776e+18,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "document_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Sha256"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Revision",
+            "type": "string"
+          },
+          "slot": {
+            "enum": [
+              "language-a",
+              "english-b",
+              "essay",
+              "gs-1",
+              "gs-2",
+              "gs-3",
+              "gs-4",
+              "optional-1",
+              "optional-2"
+            ],
+            "title": "Slot",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "unbound",
+              "pending-check",
+              "historical-match",
+              "owner-unverified"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "year": {
+            "maximum": 2026.0,
+            "minimum": 2016.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "slot",
+          "status",
+          "revision"
+        ],
+        "title": "Status",
+        "type": "object"
+      },
+      "jarvis__mains__ethics_case__Draft": {
+        "additionalProperties": false,
+        "properties": {
+          "case": {
+            "$ref": "#/components/schemas/Case"
+          },
+          "record_id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Record Id",
+            "type": "string"
+          },
+          "review": {
+            "$ref": "#/components/schemas/jarvis__mains__ethics_case__Review"
+          },
+          "revision": {
+            "exclusiveMaximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "record_id",
+          "revision",
+          "case",
+          "review"
+        ],
+        "title": "Draft",
+        "type": "object"
+      },
+      "jarvis__mains__ethics_case__Review": {
+        "additionalProperties": false,
+        "description": "Explicit owner self-checks. Unknown is null; no numeric score or inference.",
+        "properties": {
+          "alternatives": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alternatives"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "dilemma": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dilemma"
+          },
+          "stakeholders": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stakeholders"
+          },
+          "tradeoffs": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tradeoffs"
+          }
+        },
+        "required": [
+          "stakeholders",
+          "dilemma",
+          "alternatives",
+          "tradeoffs",
+          "decision"
+        ],
+        "title": "Review",
+        "type": "object"
+      },
+      "jarvis__mains__ethics_case__View": {
+        "additionalProperties": false,
+        "properties": {
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/jarvis__mains__ethics_case__Draft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "draft"
+        ],
+        "title": "View",
         "type": "object"
       },
       "jarvis__mains__opinion_bank__Confirm": {
@@ -17588,6 +18169,58 @@
         "title": "Inventory",
         "type": "object"
       },
+      "jarvis__mains__opinion_bank__Review": {
+        "additionalProperties": false,
+        "properties": {
+          "passage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparedPassage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "none",
+              "pending-check",
+              "verified-local-edition"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Review",
+        "type": "object"
+      },
+      "jarvis__mains__opinion_bank__Select": {
+        "additionalProperties": false,
+        "properties": {
+          "chunk_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Chunk Id",
+            "type": "integer"
+          },
+          "document_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Document Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "document_id",
+          "chunk_id"
+        ],
+        "title": "Select",
+        "type": "object"
+      },
       "jarvis__mains__value_bank__Create": {
         "additionalProperties": false,
         "properties": {
@@ -17741,6 +18374,29 @@
           "version"
         ],
         "title": "Inventory",
+        "type": "object"
+      },
+      "jarvis__mains__value_bank__Select": {
+        "additionalProperties": false,
+        "properties": {
+          "chunk_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Chunk Id",
+            "type": "integer"
+          },
+          "document_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Document Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "document_id",
+          "chunk_id"
+        ],
+        "title": "Select",
         "type": "object"
       },
       "jarvis__planner__long_range__Day": {
@@ -17912,6 +18568,100 @@
           "review_reserve_minutes"
         ],
         "title": "Day",
+        "type": "object"
+      },
+      "jarvis__planner__long_range__Draft": {
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/jarvis__planner__long_range__Day"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "deadline_day": {
+            "format": "date",
+            "title": "Deadline Day",
+            "type": "string"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "ontology_generation": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Ontology Generation",
+            "type": "string"
+          },
+          "preview_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Preview Digest",
+            "type": "string"
+          },
+          "preview_only": {
+            "const": true,
+            "default": true,
+            "title": "Preview Only",
+            "type": "boolean"
+          },
+          "roster_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Roster Sha256",
+            "type": "string"
+          },
+          "start_day": {
+            "format": "date",
+            "title": "Start Day",
+            "type": "string"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/TargetResult"
+            },
+            "title": "Targets",
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "total_allocated_minutes": {
+            "title": "Total Allocated Minutes",
+            "type": "integer"
+          },
+          "total_requested_minutes": {
+            "title": "Total Requested Minutes",
+            "type": "integer"
+          },
+          "total_shortfall_minutes": {
+            "title": "Total Shortfall Minutes",
+            "type": "integer"
+          },
+          "unknown_days": {
+            "title": "Unknown Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "today",
+          "ontology_generation",
+          "roster_sha256",
+          "start_day",
+          "deadline_day",
+          "days",
+          "targets",
+          "total_requested_minutes",
+          "total_allocated_minutes",
+          "total_shortfall_minutes",
+          "unknown_days",
+          "preview_digest",
+          "notes"
+        ],
+        "title": "Draft",
         "type": "object"
       },
       "jarvis__routers__antigravity_pair__Status": {
@@ -21532,6 +22282,202 @@
         "summary": "Test Local Model"
       }
     },
+    "/mains/archive/association": {
+      "delete": {
+        "operationId": "remove_mains_archive_association_delete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/jarvis__mains__archive_association__Confirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove",
+        "tags": [
+          "mains"
+        ]
+      },
+      "put": {
+        "operationId": "save_mains_archive_association_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Save"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/jarvis__mains__archive_association__Status"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/archive/association/preview": {
+      "post": {
+        "operationId": "preview_mains_archive_association_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/jarvis__mains__archive_association__Select"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/jarvis__mains__archive_association__Status"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/archive/association/recheck": {
+      "post": {
+        "operationId": "recheck_mains_archive_association_recheck_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/jarvis__mains__archive_association__Confirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/jarvis__mains__archive_association__Status"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Recheck",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/archive/association/status": {
+      "post": {
+        "operationId": "status_mains_archive_association_status_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaperKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/jarvis__mains__archive_association__Status"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Status",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
     "/mains/attempts": {
       "get": {
         "operationId": "get_mains_attempts_mains_attempts_get",
@@ -22263,6 +23209,411 @@
         ]
       }
     },
+    "/mains/essay/preview": {
+      "post": {
+        "operationId": "essay_preview_mains_essay_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirmed": {
+                    "title": "Confirmed",
+                    "type": "boolean"
+                  },
+                  "notes": {
+                    "additionalProperties": {
+                      "maxLength": 1200,
+                      "type": "string"
+                    },
+                    "maxProperties": 5,
+                    "propertyNames": {
+                      "enum": [
+                        "thesis",
+                        "perspectives",
+                        "counterargument",
+                        "outline",
+                        "conclusion"
+                      ]
+                    },
+                    "title": "Notes",
+                    "type": "object"
+                  },
+                  "prompt": {
+                    "maxLength": 2000,
+                    "minLength": 1,
+                    "title": "Prompt",
+                    "type": "string"
+                  },
+                  "source": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "opinion_id": {
+                            "pattern": "^[a-f0-9]{32}$",
+                            "title": "Opinion Id",
+                            "type": "string"
+                          },
+                          "revision": {
+                            "pattern": "^[a-f0-9]{64}$",
+                            "title": "Revision",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "opinion_id",
+                          "revision"
+                        ],
+                        "title": "EssaySource",
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "prompt",
+                  "notes",
+                  "confirmed"
+                ],
+                "title": "EssayPreviewIn",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EssayPreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Essay Preview",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/ethics-case": {
+      "delete": {
+        "operationId": "delete_ethics_case_mains_ethics_case_delete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirm": {
+                    "title": "Confirm",
+                    "type": "boolean"
+                  },
+                  "record_id": {
+                    "pattern": "^[0-9a-f]{32}$",
+                    "title": "Record Id",
+                    "type": "string"
+                  },
+                  "revision": {
+                    "exclusiveMaximum": 9.223372036854776e+18,
+                    "minimum": 0.0,
+                    "title": "Revision",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "record_id",
+                  "revision",
+                  "confirm"
+                ],
+                "title": "Delete",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Delete Ethics Case",
+        "tags": [
+          "mains"
+        ]
+      },
+      "get": {
+        "operationId": "get_ethics_case_mains_ethics_case_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/jarvis__mains__ethics_case__View"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Ethics Case",
+        "tags": [
+          "mains"
+        ]
+      },
+      "put": {
+        "operationId": "save_ethics_case_mains_ethics_case_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "case": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "decision": {
+                        "maxLength": 1200,
+                        "title": "Decision",
+                        "type": "string"
+                      },
+                      "dilemma": {
+                        "maxLength": 1200,
+                        "title": "Dilemma",
+                        "type": "string"
+                      },
+                      "options": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "action": {
+                              "maxLength": 600,
+                              "minLength": 1,
+                              "title": "Action",
+                              "type": "string"
+                            },
+                            "benefits": {
+                              "maxLength": 600,
+                              "title": "Benefits",
+                              "type": "string"
+                            },
+                            "harms": {
+                              "maxLength": 600,
+                              "title": "Harms",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "action",
+                            "benefits",
+                            "harms"
+                          ],
+                          "title": "Option",
+                          "type": "object"
+                        },
+                        "maxItems": 6,
+                        "minItems": 2,
+                        "title": "Options",
+                        "type": "array"
+                      },
+                      "prompt": {
+                        "maxLength": 2000,
+                        "minLength": 1,
+                        "title": "Prompt",
+                        "type": "string"
+                      },
+                      "stakeholders": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "interest": {
+                              "maxLength": 600,
+                              "title": "Interest",
+                              "type": "string"
+                            },
+                            "name": {
+                              "maxLength": 120,
+                              "minLength": 1,
+                              "title": "Name",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "interest"
+                          ],
+                          "title": "Stakeholder",
+                          "type": "object"
+                        },
+                        "maxItems": 8,
+                        "minItems": 1,
+                        "title": "Stakeholders",
+                        "type": "array"
+                      },
+                      "tradeoffs": {
+                        "maxLength": 1200,
+                        "title": "Tradeoffs",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "prompt",
+                      "stakeholders",
+                      "dilemma",
+                      "options",
+                      "decision",
+                      "tradeoffs"
+                    ],
+                    "title": "Case",
+                    "type": "object"
+                  },
+                  "confirm": {
+                    "title": "Confirm",
+                    "type": "boolean"
+                  },
+                  "private_use": {
+                    "title": "Private Use",
+                    "type": "boolean"
+                  },
+                  "record_id": {
+                    "anyOf": [
+                      {
+                        "pattern": "^[0-9a-f]{32}$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Record Id"
+                  },
+                  "review": {
+                    "additionalProperties": false,
+                    "description": "Explicit owner self-checks. Unknown is null; no numeric score or inference.",
+                    "properties": {
+                      "alternatives": {
+                        "anyOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Alternatives"
+                      },
+                      "decision": {
+                        "anyOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Decision"
+                      },
+                      "dilemma": {
+                        "anyOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Dilemma"
+                      },
+                      "stakeholders": {
+                        "anyOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Stakeholders"
+                      },
+                      "tradeoffs": {
+                        "anyOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Tradeoffs"
+                      }
+                    },
+                    "required": [
+                      "stakeholders",
+                      "dilemma",
+                      "alternatives",
+                      "tradeoffs",
+                      "decision"
+                    ],
+                    "title": "Review",
+                    "type": "object"
+                  },
+                  "revision": {
+                    "anyOf": [
+                      {
+                        "exclusiveMaximum": 9.223372036854776e+18,
+                        "minimum": 0.0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Revision"
+                  }
+                },
+                "required": [
+                  "record_id",
+                  "revision",
+                  "case",
+                  "review",
+                  "confirm",
+                  "private_use"
+                ],
+                "title": "Edit",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/jarvis__mains__ethics_case__Draft"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Save Ethics Case",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
     "/mains/feedback/status": {
       "get": {
         "operationId": "get_mains_feedback_status_mains_feedback_status_get",
@@ -22551,6 +23902,149 @@
           }
         },
         "summary": "Start Outline Practice",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/paper-format/preview": {
+      "post": {
+        "operationId": "paper_format_preview_mains_paper_format_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "groups": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "group_id": {
+                          "pattern": "^Q[1-9][0-9]?$",
+                          "title": "Group Id",
+                          "type": "string"
+                        },
+                        "parts": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "marks": {
+                                "maximum": 300.0,
+                                "minimum": 1.0,
+                                "title": "Marks",
+                                "type": "integer"
+                              },
+                              "part_id": {
+                                "maxLength": 32,
+                                "minLength": 1,
+                                "title": "Part Id",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "part_id",
+                              "marks"
+                            ],
+                            "title": "Part",
+                            "type": "object"
+                          },
+                          "maxItems": 30,
+                          "minItems": 1,
+                          "title": "Parts",
+                          "type": "array"
+                        },
+                        "section": {
+                          "anyOf": [
+                            {
+                              "maxLength": 40,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "title": "Section"
+                        },
+                        "selected": {
+                          "title": "Selected",
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "group_id",
+                        "section",
+                        "selected",
+                        "parts"
+                      ],
+                      "title": "Group",
+                      "type": "object"
+                    },
+                    "maxItems": 30,
+                    "minItems": 1,
+                    "title": "Groups",
+                    "type": "array"
+                  },
+                  "has_within_group_alternatives": {
+                    "title": "Has Within Group Alternatives",
+                    "type": "boolean"
+                  },
+                  "owner_reviewed": {
+                    "title": "Owner Reviewed",
+                    "type": "boolean"
+                  },
+                  "paper": {
+                    "enum": [
+                      "qualifying-hindi",
+                      "qualifying-english",
+                      "sociology-i",
+                      "sociology-ii"
+                    ],
+                    "title": "Paper",
+                    "type": "string"
+                  },
+                  "source_locator": {
+                    "maxLength": 300,
+                    "minLength": 1,
+                    "title": "Source Locator",
+                    "type": "string"
+                  },
+                  "year": {
+                    "maximum": 2026.0,
+                    "minimum": 2016.0,
+                    "title": "Year",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "paper",
+                  "year",
+                  "source_locator",
+                  "owner_reviewed",
+                  "has_within_group_alternatives",
+                  "groups"
+                ],
+                "title": "PaperFormatIn",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperFormatOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Paper Format Preview",
         "tags": [
           "mains"
         ]
@@ -23569,7 +25063,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Select"
+                "$ref": "#/components/schemas/jarvis__mains__value_bank__Select"
               }
             }
           },
@@ -23968,7 +25462,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/View"
+                  "$ref": "#/components/schemas/jarvis__brain__ui_mods__View"
                 }
               }
             },
@@ -23999,7 +25493,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/View"
+                  "$ref": "#/components/schemas/jarvis__brain__ui_mods__View"
                 }
               }
             },
@@ -24141,7 +25635,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/View"
+                  "$ref": "#/components/schemas/jarvis__brain__ui_mods__View"
                 }
               }
             },
@@ -24182,7 +25676,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/View"
+                  "$ref": "#/components/schemas/jarvis__brain__ui_mods__View"
                 }
               }
             },
@@ -24276,7 +25770,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Select"
+                "$ref": "#/components/schemas/jarvis__mains__opinion_bank__Select"
               }
             }
           },
@@ -24478,7 +25972,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Review"
+                  "$ref": "#/components/schemas/jarvis__mains__opinion_bank__Review"
                 }
               }
             },
@@ -24743,7 +26237,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Draft"
+                  "$ref": "#/components/schemas/jarvis__planner__long_range__Draft"
                 }
               }
             },

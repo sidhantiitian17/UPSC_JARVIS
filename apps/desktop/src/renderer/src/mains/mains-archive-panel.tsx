@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { readLocalPdfFile } from '../pyq/local-pdf-read'
+import { PaperAssociation } from './paper-association'
 import {
   choices,
   DEFAULT_CATALOGUE,
@@ -358,19 +359,24 @@ export function MainsArchivePanel({
                   ))}
               </>
             )}
+            <PaperAssociation
+              key={`${selected.year}:${selected.slot}:${selected.choice}`}
+              slot={selected}
+            />
             <Button onClick={clearSelection}>Close paper selection</Button>
           </section>
         )}
         <p className="text-xs text-muted">
           Exact historical locators and digest records come from the prior repository manifest;
           individual PDF URLs have not been live rechecked after the official site redesign. No
-          automatic fetch, question extraction, scoring or persistent archive import occurs here. A
+          automatic fetch, question extraction, scoring or persistent PDF copy occurs here. A
           selected local file remains only in this session; it is cleared when switching papers or
           leaving this screen. For a separate permanent study import, use the existing{' '}
           <Link to="/library" className="underline">
             Library
           </Link>{' '}
           workflow with your authorized file. Library import does not verify this archive slot.
+          Explicit saved local associations remain pending until checked.
         </p>
       </section>
     </Card>

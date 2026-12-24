@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import sqlite3
+import stat
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -25,22 +27,66 @@ class IndexedPdfChanged(LibraryError):
     """The current file differs from the edition indexed by the library."""
 
 
-def indexed_pdf(doc: dict, *, include_bytes: bool = False) -> bytes | None:
+def _bounded_pdf(path: Path, max_bytes: int, include_bytes: bool) -> tuple[str, bytes | None]:
+    """One bounded regular-file descriptor; do not follow a replaced FIFO."""
+    before = path.lstat()
+    if not stat.S_ISREG(before.st_mode) or not 5 <= before.st_size <= max_bytes:
+        raise IndexedPdfChanged("Local PDF exceeds the bounded edition check or is not a regular file.")
+    flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    flags |= getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(path, flags)
+    with os.fdopen(fd, "rb") as file:
+        info = os.fstat(file.fileno())
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or not 5 <= info.st_size <= max_bytes
+            or (info.st_dev, info.st_ino) != (before.st_dev, before.st_ino)
+        ):
+            raise IndexedPdfChanged("Local PDF exceeds the bounded edition check or is not a regular file.")
+        sha = hashlib.sha256()
+        content = bytearray() if include_bytes else None
+        total = 0
+        while block := file.read(min(1 << 20, max_bytes - total + 1)):
+            if total == 0 and not block.startswith(b"%PDF-"):
+                raise IndexedPdfChanged("Selected local file is not a PDF edition.")
+            total += len(block)
+            if total > max_bytes:
+                raise IndexedPdfChanged("Local PDF exceeds the bounded edition check.")
+            sha.update(block)
+            if content is not None:
+                content.extend(block)
+        final = os.fstat(file.fileno())
+        if (total, final.st_size, final.st_mtime_ns, final.st_ctime_ns) != (
+            info.st_size,
+            info.st_size,
+            info.st_mtime_ns,
+            info.st_ctime_ns,
+        ):
+            raise IndexedPdfChanged("Selected local PDF changed during edition verification.")
+        return sha.hexdigest(), bytes(content) if content is not None else None
+
+
+def indexed_pdf(doc: dict, *, include_bytes: bool = False, max_bytes: int | None = None) -> bytes | None:
     """Verify the imported edition; if serving a PDF, hash the same buffer we serve."""
     path = Path(doc["path"])
     try:
         if not path.is_file():
             raise FileNotFoundError(path)
-        with path.open("rb") as file:
-            content = file.read() if include_bytes else None
-            digest = hashlib.sha256(content) if content is not None else hashlib.file_digest(file, "sha256")
+        if max_bytes is not None:
+            digest, content = _bounded_pdf(path, max_bytes, include_bytes)
+        else:
+            with path.open("rb") as file:
+                content = file.read() if include_bytes else None
+                digest = (
+                    hashlib.sha256(content) if content is not None else hashlib.file_digest(file, "sha256")
+                ).hexdigest()
     except FileNotFoundError as e:
         raise IndexedPdfMissing(
             "The PDF file has been moved or deleted. Restore it to its original location."
         ) from e
     except OSError as e:
         raise IndexedPdfMissing("The PDF cannot be read. Check the file permissions.") from e
-    if digest.hexdigest() != doc["sha256"]:
+    if digest != doc["sha256"]:
         raise IndexedPdfChanged("This PDF changed since it was added. Add the new version to the library.")
     return content
 

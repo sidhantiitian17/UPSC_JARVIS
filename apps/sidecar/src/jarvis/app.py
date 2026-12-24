@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from jarvis import __version__
 from jarvis.llm.providers import build_providers
 from jarvis.routers import antigravity_pair
+from jarvis.routers import archive_association as archive_association_router
 from jarvis.routers import coach as coach_router
 from jarvis.routers import coverage as coverage_router
 from jarvis.routers import csat as csat_router
@@ -115,6 +116,7 @@ def create_app(
     app.include_router(pyq_explore_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(csat_router.build_router(), dependencies=[Depends(require_token)])
     app.include_router(mains_router.build_router(state), dependencies=[Depends(require_token)])
+    app.include_router(archive_association_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(opinions_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(value_bank_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(

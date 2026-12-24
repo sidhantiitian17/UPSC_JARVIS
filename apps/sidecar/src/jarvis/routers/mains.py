@@ -6,17 +6,23 @@ from threading import Lock
 from typing import Annotated, TypeVar
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
+from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
+from starlette.requests import ClientDisconnect
 
 from jarvis.db.migrate import transaction
 from jarvis.llm.client import LLMClient
 from jarvis.mains import (
+    essay,
+    ethics_case,
     evidence,
     feedback,
     full_paper,
     local_feedback,
     ocr,
+    opinion_bank,
     outline,
+    paper_format,
     practice,
     question_bank,
     source_builder,
@@ -53,6 +59,56 @@ async def reject_duplicate_rubric_fields(request: Request) -> None:
         json.loads(await request.body(), object_pairs_hook=_unique_pairs)
     except (ValueError, UnicodeError) as exc:
         raise HTTPException(422, "Malformed or duplicate rubric fields.") from exc
+
+
+ClosedBody = TypeVar("ClosedBody", bound=BaseModel)
+# Both preview schemas fit below this cap even with maximum-length supplementary
+# Unicode strings serialized as paired JSON escapes (12 bytes per code point).
+PREVIEW_REQUEST_BYTES = 128 * 1024
+
+
+def _closed_request_schema(model: type[BaseModel]) -> dict:
+    """Inline this closed, acyclic request schema for manually streamed routes."""
+    schema = model.model_json_schema()
+    definitions = schema.pop("$defs", {})
+
+    def expand(value):
+        if isinstance(value, list):
+            return [expand(item) for item in value]
+        if isinstance(value, dict):
+            if "$ref" in value:
+                return expand(definitions[value["$ref"].removeprefix("#/$defs/")])
+            return {key: expand(item) for key, item in value.items()}
+        return value
+
+    return {"requestBody": {"required": True, "content": {"application/json": {"schema": expand(schema)}}}}
+
+
+def _reject_nonfinite(value: str) -> None:
+    raise ValueError("Non-finite JSON number.")
+
+
+async def _streamed_body(
+    request: Request, model: type[ClosedBody], *, max_bytes: int, error: str
+) -> ClosedBody:
+    # Stream before FastAPI's automatic JSON parsing; bound whitespace and escaped text too.
+    body = bytearray()
+    try:
+        if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
+            raise ValueError
+        async with asyncio.timeout(5):
+            async for chunk in request.stream():
+                if len(body) + len(chunk) > max_bytes:
+                    raise ValueError
+                body.extend(chunk)
+        raw = json.loads(
+            body.decode("utf-8", errors="strict"),
+            object_pairs_hook=_unique_pairs,
+            parse_constant=_reject_nonfinite,
+        )
+        return model.model_validate(raw)
+    except (ValueError, TypeError, RecursionError, TimeoutError, ClientDisconnect):
+        raise HTTPException(422, error, headers={"Cache-Control": "no-store"}) from None
 
 
 def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None = None) -> APIRouter:
@@ -99,6 +155,97 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
                 raise HTTPException(422, str(exc)) from None
         finally:
             ocr_in_flight.release()
+
+    def run_essay(body: essay.EssayPreviewIn) -> essay.EssayPreviewOut:
+        with state.lock:
+            try:
+                # The optional opinion locator is rechecked under the same local authority.
+                # No persistent outline, score, review event or model call is made.
+                with authority_write(state.conn):
+                    return essay.preview(state.conn, body)
+            except opinion_bank.Conflict as exc:
+                raise HTTPException(409, str(exc)) from None
+            except KeyError:
+                raise HTTPException(409, "Selected private opinion is no longer available.") from None
+            except (sqlite3.Error, RuntimeError):
+                raise HTTPException(503, "Local essay preview is unavailable.") from None
+
+    @router.post(
+        "/essay/preview",
+        response_model=essay.EssayPreviewOut,
+        openapi_extra=_closed_request_schema(essay.EssayPreviewIn),
+    )
+    async def essay_preview(request: Request, response: Response) -> essay.EssayPreviewOut:
+        response.headers["Cache-Control"] = "no-store"
+        body = await _streamed_body(
+            request,
+            essay.EssayPreviewIn,
+            max_bytes=PREVIEW_REQUEST_BYTES,
+            error="Malformed or oversized private essay preview.",
+        )
+        return await run_in_threadpool(run_essay, body)
+
+    def run_ethics(fn: Callable[[], T]) -> T:
+        try:
+            with state.lock:
+                if state.conn.in_transaction:
+                    raise HTTPException(503, "Local ethics case unavailable; reopen the database.")
+                return fn()
+        except PermissionError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        except ethics_case.Conflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except sqlite3.Error:
+            raise HTTPException(503, "Local ethics case unavailable.") from None
+        except ValueError:
+            raise HTTPException(422, "Invalid or oversized private ethics case.") from None
+
+    @router.get("/ethics-case", response_model=ethics_case.View)
+    def get_ethics_case() -> ethics_case.View:
+        return run_ethics(lambda: ethics_case.View(draft=ethics_case.read(state.conn)))
+
+    @router.put(
+        "/ethics-case",
+        response_model=ethics_case.Draft,
+        openapi_extra=_closed_request_schema(ethics_case.Edit),
+    )
+    async def save_ethics_case(request: Request) -> ethics_case.Draft:
+        body = await _streamed_body(
+            request,
+            ethics_case.Edit,
+            max_bytes=ethics_case.MAX_REQUEST_BYTES,
+            error="Malformed or oversized private ethics case request.",
+        )
+        return await run_in_threadpool(run_ethics, lambda: ethics_case.save(state.conn, body))
+
+    @router.delete("/ethics-case", status_code=204, openapi_extra=_closed_request_schema(ethics_case.Delete))
+    async def delete_ethics_case(request: Request) -> Response:
+        body = await _streamed_body(
+            request,
+            ethics_case.Delete,
+            max_bytes=ethics_case.MAX_REQUEST_BYTES,
+            error="Malformed or oversized private ethics case request.",
+        )
+        await run_in_threadpool(run_ethics, lambda: ethics_case.remove(state.conn, body))
+        return Response(status_code=204)
+
+    @router.post(
+        "/paper-format/preview",
+        response_model=paper_format.PaperFormatOut,
+        openapi_extra=_closed_request_schema(paper_format.PaperFormatIn),
+    )
+    async def paper_format_preview(request: Request, response: Response) -> paper_format.PaperFormatOut:
+        response.headers["Cache-Control"] = "no-store"
+        body = await _streamed_body(
+            request,
+            paper_format.PaperFormatIn,
+            max_bytes=PREVIEW_REQUEST_BYTES,
+            error="Malformed or oversized paper manifest.",
+        )
+        try:
+            return paper_format.preview(body)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
 
     @router.get("/outlines/{mode}", response_model=outline.OutlineView)
     def get_outline(mode: outline.Mode) -> outline.OutlineView:

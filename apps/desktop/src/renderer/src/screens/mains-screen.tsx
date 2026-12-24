@@ -1,7 +1,9 @@
+import { EthicsCasePanel } from '../mains/ethics-case-panel'
 import { DiagramTrainer } from '../mains/diagram-trainer'
 import { MainsArchivePanel } from '../mains/mains-archive-panel'
 import { PracticePanel } from '../mains/practice-panel'
 import { FullPaperPanel } from '../mains/full-paper-panel'
+import { PaperFormatPanel } from '../mains/paper-format-panel'
 import { RubricEditor } from '../mains/rubric-editor'
 import { OpinionBank } from '../opinions/opinion-bank'
 
@@ -17,7 +19,9 @@ export function MainsScreen(): React.JSX.Element {
       <MainsArchivePanel />
       <PracticePanel />
       <FullPaperPanel />
+      <PaperFormatPanel />
       <DiagramTrainer />
+      <EthicsCasePanel />
       <RubricEditor />
       <OpinionBank />
     </section>

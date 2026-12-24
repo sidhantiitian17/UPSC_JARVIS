@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from pyq.mains_archive_metadata import build_catalogue
+from pyq.mains_archive_metadata import build_association_catalogue, build_catalogue
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -33,6 +33,9 @@ def test_default_roster_exact_99_historical_locators_and_77_hashes():
     assert all("local_path" not in row for row in data)
     output = ROOT / "apps/desktop/src/renderer/src/mains/mains-archive-catalogue.json"
     assert json.loads(output.read_text()) == data
+    compact = ROOT / "apps/sidecar/src/jarvis/mains/archive_association_catalogue.json"
+    assert json.loads(compact.read_text(encoding="utf-8")) == build_association_catalogue(data)
+    assert len(data) == 1178
 
 
 def test_classification_never_confuses_compulsory_with_literature_or_untrusted_url():

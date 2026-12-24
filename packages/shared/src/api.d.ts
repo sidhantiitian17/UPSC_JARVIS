@@ -1211,6 +1211,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mains/archive/association": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save */
+        put: operations["save_mains_archive_association_put"];
+        post?: never;
+        /** Remove */
+        delete: operations["remove_mains_archive_association_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/archive/association/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["preview_mains_archive_association_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/archive/association/recheck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recheck */
+        post: operations["recheck_mains_archive_association_recheck_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/archive/association/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Status */
+        post: operations["status_mains_archive_association_status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mains/attempts": {
         parameters: {
             query?: never;
@@ -1418,6 +1487,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mains/essay/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Essay Preview */
+        post: operations["essay_preview_mains_essay_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/ethics-case": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Ethics Case */
+        get: operations["get_ethics_case_mains_ethics_case_get"];
+        /** Save Ethics Case */
+        put: operations["save_ethics_case_mains_ethics_case_put"];
+        post?: never;
+        /** Delete Ethics Case */
+        delete: operations["delete_ethics_case_mains_ethics_case_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mains/feedback/status": {
         parameters: {
             query?: never;
@@ -1499,6 +1604,23 @@ export interface paths {
         put?: never;
         /** Start Outline Practice */
         post: operations["start_outline_practice_mains_outlines__mode__practice_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/paper-format/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Paper Format Preview */
+        post: operations["paper_format_preview_mains_paper_format_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4559,6 +4681,21 @@ export interface components {
              */
             day: string;
         };
+        /** Case */
+        Case: {
+            /** Decision */
+            decision: string;
+            /** Dilemma */
+            dilemma: string;
+            /** Options */
+            options: components["schemas"]["Option"][];
+            /** Prompt */
+            prompt: string;
+            /** Stakeholders */
+            stakeholders: components["schemas"]["Stakeholder"][];
+            /** Tradeoffs */
+            tradeoffs: string;
+        };
         /** CategoryOut */
         CategoryOut: {
             /** Count */
@@ -5264,50 +5401,6 @@ export interface components {
             /** Title */
             title: string;
         };
-        /** Draft */
-        Draft: {
-            /** Days */
-            days: components["schemas"]["jarvis__planner__long_range__Day"][];
-            /**
-             * Deadline Day
-             * Format: date
-             */
-            deadline_day: string;
-            /** Notes */
-            notes: string[];
-            /** Ontology Generation */
-            ontology_generation: string;
-            /** Preview Digest */
-            preview_digest: string;
-            /**
-             * Preview Only
-             * @default true
-             * @constant
-             */
-            preview_only: true;
-            /** Roster Sha256 */
-            roster_sha256: string;
-            /**
-             * Start Day
-             * Format: date
-             */
-            start_day: string;
-            /** Targets */
-            targets: components["schemas"]["TargetResult"][];
-            /**
-             * Today
-             * Format: date
-             */
-            today: string;
-            /** Total Allocated Minutes */
-            total_allocated_minutes: number;
-            /** Total Requested Minutes */
-            total_requested_minutes: number;
-            /** Total Shortfall Minutes */
-            total_shortfall_minutes: number;
-            /** Unknown Days */
-            unknown_days: number;
-        };
         /** DraftDay */
         DraftDay: {
             /** Capacity Minutes */
@@ -5538,6 +5631,29 @@ export interface components {
             end_chunk_id: number;
             /** Focused Seconds */
             focused_seconds?: number | null;
+        };
+        /** EssayPreviewOut */
+        EssayPreviewOut: {
+            /** Distinct Outline Lines */
+            distinct_outline_lines: number;
+            /** Distinct Perspective Lines */
+            distinct_perspective_lines: number;
+            /** Missing Fields */
+            missing_fields: ("thesis" | "perspectives" | "counterargument" | "outline" | "conclusion")[];
+            /** Present Fields */
+            present_fields: ("thesis" | "perspectives" | "counterargument" | "outline" | "conclusion")[];
+            /**
+             * Preview Only
+             * @default true
+             * @constant
+             */
+            preview_only: true;
+            /** Repeated Pairs */
+            repeated_pairs: [
+                "thesis" | "perspectives" | "counterargument" | "outline" | "conclusion",
+                "thesis" | "perspectives" | "counterargument" | "outline" | "conclusion"
+            ][];
+            source: components["schemas"]["jarvis__mains__opinion_bank__Review"];
         };
         /** Event */
         Event: {
@@ -5800,6 +5916,17 @@ export interface components {
             stem: string;
             /** Style */
             style: string;
+        };
+        /** Group */
+        Group: {
+            /** Group Id */
+            group_id: string;
+            /** Parts */
+            parts: components["schemas"]["Part"][];
+            /** Section */
+            section: string | null;
+            /** Selected */
+            selected: boolean;
         };
         /** GuardOut */
         GuardOut: {
@@ -6933,6 +7060,15 @@ export interface components {
              */
             version: 1;
         };
+        /** Option */
+        Option: {
+            /** Action */
+            action: string;
+            /** Benefits */
+            benefits: string;
+            /** Harms */
+            harms: string;
+        };
         /** OutlineDelete */
         OutlineDelete: {
             /** Confirm */
@@ -7028,6 +7164,53 @@ export interface components {
             /** Revision */
             revision: number;
         };
+        /** PaperFormatOut */
+        PaperFormatOut: {
+            /** Available Marks */
+            available_marks: number;
+            /** Groups */
+            groups: components["schemas"]["Group"][];
+            /**
+             * Nominal Duration Minutes
+             * @default 180
+             * @constant
+             */
+            nominal_duration_minutes: 180;
+            /**
+             * Paper
+             * @enum {string}
+             */
+            paper: "qualifying-hindi" | "qualifying-english" | "sociology-i" | "sociology-ii";
+            /**
+             * Preview Only
+             * @default true
+             * @constant
+             */
+            preview_only: true;
+            /** Selected Groups */
+            selected_groups: number;
+            /** Selected Marks */
+            selected_marks: number;
+            /** Source Locator */
+            source_locator: string;
+            /** Year */
+            year: number;
+        };
+        /** PaperKey */
+        PaperKey: {
+            /**
+             * Choice
+             * @default
+             */
+            choice: string;
+            /**
+             * Slot
+             * @enum {string}
+             */
+            slot: "language-a" | "english-b" | "essay" | "gs-1" | "gs-2" | "gs-3" | "gs-4" | "optional-1" | "optional-2";
+            /** Year */
+            year: number;
+        };
         /** PaperOut */
         PaperOut: {
             /** Failed */
@@ -7073,6 +7256,13 @@ export interface components {
              * @enum {string}
              */
             status: "timed" | "expired" | "recovered" | "finished";
+        };
+        /** Part */
+        Part: {
+            /** Marks */
+            marks: number;
+            /** Part Id */
+            part_id: string;
         };
         /** PassageOut */
         PassageOut: {
@@ -8128,15 +8318,6 @@ export interface components {
              */
             source: "YouTube";
         };
-        /** Review */
-        Review: {
-            passage?: components["schemas"]["ComparedPassage"] | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "none" | "pending-check" | "verified-local-edition";
-        };
         /** ReviewAnswerIn */
         ReviewAnswerIn: {
             /** Chosen Index */
@@ -8401,6 +8582,29 @@ export interface components {
         SamplesIn: {
             /** Samples */
             samples: components["schemas"]["Sample"][];
+        };
+        /** Save */
+        Save: {
+            /**
+             * Choice
+             * @default
+             */
+            choice: string;
+            /** Confirmed */
+            confirmed: boolean;
+            /** Document Id */
+            document_id: number;
+            /** Document Sha256 */
+            document_sha256: string;
+            /** Expected Revision */
+            expected_revision: string | null;
+            /**
+             * Slot
+             * @enum {string}
+             */
+            slot: "language-a" | "english-b" | "essay" | "gs-1" | "gs-2" | "gs-3" | "gs-4" | "optional-1" | "optional-2";
+            /** Year */
+            year: number;
         };
         /** SaveCompilation */
         SaveCompilation: {
@@ -8700,13 +8904,6 @@ export interface components {
             title: string;
             /** Topic Id */
             topic_id: string;
-        };
-        /** Select */
-        Select: {
-            /** Chunk Id */
-            chunk_id: number;
-            /** Document Id */
-            document_id: number;
         };
         /** SessionCandidate */
         SessionCandidate: {
@@ -9017,6 +9214,13 @@ export interface components {
             secret_name: string;
             /** Voice */
             voice: string;
+        };
+        /** Stakeholder */
+        Stakeholder: {
+            /** Interest */
+            interest: string;
+            /** Name */
+            name: string;
         };
         /** StartDelayOut */
         StartDelayOut: {
@@ -9847,15 +10051,6 @@ export interface components {
             /** Truncated */
             truncated: boolean;
         };
-        /** View */
-        View: {
-            /** Can Undo */
-            can_undo: boolean;
-            pending: components["schemas"]["Proposal"] | null;
-            profile: components["schemas"]["Profile"];
-            /** Revision */
-            revision: string | null;
-        };
         /** Weekly */
         Weekly: {
             /** Claimed Hours */
@@ -9926,6 +10121,15 @@ export interface components {
             /** Nonce */
             nonce: string;
         };
+        /** View */
+        jarvis__brain__ui_mods__View: {
+            /** Can Undo */
+            can_undo: boolean;
+            pending: components["schemas"]["Proposal"] | null;
+            profile: components["schemas"]["Profile"];
+            /** Revision */
+            revision: string | null;
+        };
         /** PassageRef */
         jarvis__current_affairs__tracker__PassageRef: {
             /** Receipt */
@@ -9941,6 +10145,97 @@ export interface components {
             document_id: number;
             /** Source Digest */
             source_digest: string;
+        };
+        /** Confirm */
+        jarvis__mains__archive_association__Confirm: {
+            /**
+             * Choice
+             * @default
+             */
+            choice: string;
+            /** Confirmed */
+            confirmed: boolean;
+            /** Expected Revision */
+            expected_revision: string;
+            /**
+             * Slot
+             * @enum {string}
+             */
+            slot: "language-a" | "english-b" | "essay" | "gs-1" | "gs-2" | "gs-3" | "gs-4" | "optional-1" | "optional-2";
+            /** Year */
+            year: number;
+        };
+        /** Select */
+        jarvis__mains__archive_association__Select: {
+            /**
+             * Choice
+             * @default
+             */
+            choice: string;
+            /** Document Id */
+            document_id: number;
+            /**
+             * Slot
+             * @enum {string}
+             */
+            slot: "language-a" | "english-b" | "essay" | "gs-1" | "gs-2" | "gs-3" | "gs-4" | "optional-1" | "optional-2";
+            /** Year */
+            year: number;
+        };
+        /** Status */
+        jarvis__mains__archive_association__Status: {
+            /**
+             * Choice
+             * @default
+             */
+            choice: string;
+            /** Document Id */
+            document_id?: number | null;
+            /** Document Sha256 */
+            document_sha256?: string | null;
+            /** Revision */
+            revision: string;
+            /**
+             * Slot
+             * @enum {string}
+             */
+            slot: "language-a" | "english-b" | "essay" | "gs-1" | "gs-2" | "gs-3" | "gs-4" | "optional-1" | "optional-2";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "unbound" | "pending-check" | "historical-match" | "owner-unverified";
+            /** Year */
+            year: number;
+        };
+        /** Draft */
+        jarvis__mains__ethics_case__Draft: {
+            case: components["schemas"]["Case"];
+            /** Record Id */
+            record_id: string;
+            review: components["schemas"]["jarvis__mains__ethics_case__Review"];
+            /** Revision */
+            revision: number;
+        };
+        /**
+         * Review
+         * @description Explicit owner self-checks. Unknown is null; no numeric score or inference.
+         */
+        jarvis__mains__ethics_case__Review: {
+            /** Alternatives */
+            alternatives: boolean | null;
+            /** Decision */
+            decision: boolean | null;
+            /** Dilemma */
+            dilemma: boolean | null;
+            /** Stakeholders */
+            stakeholders: boolean | null;
+            /** Tradeoffs */
+            tradeoffs: boolean | null;
+        };
+        /** View */
+        jarvis__mains__ethics_case__View: {
+            draft: components["schemas"]["jarvis__mains__ethics_case__Draft"] | null;
         };
         /** Confirm */
         jarvis__mains__opinion_bank__Confirm: {
@@ -10002,6 +10297,22 @@ export interface components {
              */
             source_status: "none" | "pending-check";
         };
+        /** Review */
+        jarvis__mains__opinion_bank__Review: {
+            passage?: components["schemas"]["ComparedPassage"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "none" | "pending-check" | "verified-local-edition";
+        };
+        /** Select */
+        jarvis__mains__opinion_bank__Select: {
+            /** Chunk Id */
+            chunk_id: number;
+            /** Document Id */
+            document_id: number;
+        };
         /** Create */
         jarvis__mains__value_bank__Create: {
             /**
@@ -10060,6 +10371,13 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** Select */
+        jarvis__mains__value_bank__Select: {
+            /** Chunk Id */
+            chunk_id: number;
+            /** Document Id */
+            document_id: number;
+        };
         /** Day */
         jarvis__planner__long_range__Day: {
             /**
@@ -10106,6 +10424,50 @@ export interface components {
             study_available_minutes?: number | null;
             /** Unallocated Minutes */
             unallocated_minutes?: number | null;
+        };
+        /** Draft */
+        jarvis__planner__long_range__Draft: {
+            /** Days */
+            days: components["schemas"]["jarvis__planner__long_range__Day"][];
+            /**
+             * Deadline Day
+             * Format: date
+             */
+            deadline_day: string;
+            /** Notes */
+            notes: string[];
+            /** Ontology Generation */
+            ontology_generation: string;
+            /** Preview Digest */
+            preview_digest: string;
+            /**
+             * Preview Only
+             * @default true
+             * @constant
+             */
+            preview_only: true;
+            /** Roster Sha256 */
+            roster_sha256: string;
+            /**
+             * Start Day
+             * Format: date
+             */
+            start_day: string;
+            /** Targets */
+            targets: components["schemas"]["TargetResult"][];
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /** Total Allocated Minutes */
+            total_allocated_minutes: number;
+            /** Total Requested Minutes */
+            total_requested_minutes: number;
+            /** Total Shortfall Minutes */
+            total_shortfall_minutes: number;
+            /** Unknown Days */
+            unknown_days: number;
         };
         /** Status */
         jarvis__routers__antigravity_pair__Status: {
@@ -12699,6 +13061,169 @@ export interface operations {
             };
         };
     };
+    save_mains_archive_association_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Save"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["jarvis__mains__archive_association__Status"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_mains_archive_association_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["jarvis__mains__archive_association__Confirm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_mains_archive_association_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["jarvis__mains__archive_association__Select"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["jarvis__mains__archive_association__Status"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recheck_mains_archive_association_recheck_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["jarvis__mains__archive_association__Confirm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["jarvis__mains__archive_association__Status"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    status_mains_archive_association_status_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaperKey"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["jarvis__mains__archive_association__Status"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_mains_attempts_mains_attempts_get: {
         parameters: {
             query?: never;
@@ -13175,6 +13700,170 @@ export interface operations {
             };
         };
     };
+    essay_preview_mains_essay_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Confirmed */
+                    confirmed: boolean;
+                    /** Notes */
+                    notes: {
+                        [key: string]: string;
+                    };
+                    /** Prompt */
+                    prompt: string;
+                    source?: {
+                        /** Opinion Id */
+                        opinion_id: string;
+                        /** Revision */
+                        revision: string;
+                    } | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EssayPreviewOut"];
+                };
+            };
+        };
+    };
+    get_ethics_case_mains_ethics_case_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["jarvis__mains__ethics_case__View"];
+                };
+            };
+        };
+    };
+    save_ethics_case_mains_ethics_case_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Case */
+                    case: {
+                        /** Decision */
+                        decision: string;
+                        /** Dilemma */
+                        dilemma: string;
+                        /** Options */
+                        options: {
+                            /** Action */
+                            action: string;
+                            /** Benefits */
+                            benefits: string;
+                            /** Harms */
+                            harms: string;
+                        }[];
+                        /** Prompt */
+                        prompt: string;
+                        /** Stakeholders */
+                        stakeholders: {
+                            /** Interest */
+                            interest: string;
+                            /** Name */
+                            name: string;
+                        }[];
+                        /** Tradeoffs */
+                        tradeoffs: string;
+                    };
+                    /** Confirm */
+                    confirm: boolean;
+                    /** Private Use */
+                    private_use: boolean;
+                    /** Record Id */
+                    record_id: string | null;
+                    /**
+                     * Review
+                     * @description Explicit owner self-checks. Unknown is null; no numeric score or inference.
+                     */
+                    review: {
+                        /** Alternatives */
+                        alternatives: boolean | null;
+                        /** Decision */
+                        decision: boolean | null;
+                        /** Dilemma */
+                        dilemma: boolean | null;
+                        /** Stakeholders */
+                        stakeholders: boolean | null;
+                        /** Tradeoffs */
+                        tradeoffs: boolean | null;
+                    };
+                    /** Revision */
+                    revision: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["jarvis__mains__ethics_case__Draft"];
+                };
+            };
+        };
+    };
+    delete_ethics_case_mains_ethics_case_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Confirm */
+                    confirm: boolean;
+                    /** Record Id */
+                    record_id: string;
+                    /** Revision */
+                    revision: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_mains_feedback_status_mains_feedback_status_get: {
         parameters: {
             query?: never;
@@ -13372,6 +14061,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    paper_format_preview_mains_paper_format_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Groups */
+                    groups: {
+                        /** Group Id */
+                        group_id: string;
+                        /** Parts */
+                        parts: {
+                            /** Marks */
+                            marks: number;
+                            /** Part Id */
+                            part_id: string;
+                        }[];
+                        /** Section */
+                        section: string | null;
+                        /** Selected */
+                        selected: boolean;
+                    }[];
+                    /** Has Within Group Alternatives */
+                    has_within_group_alternatives: boolean;
+                    /** Owner Reviewed */
+                    owner_reviewed: boolean;
+                    /**
+                     * Paper
+                     * @enum {string}
+                     */
+                    paper: "qualifying-hindi" | "qualifying-english" | "sociology-i" | "sociology-ii";
+                    /** Source Locator */
+                    source_locator: string;
+                    /** Year */
+                    year: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperFormatOut"];
                 };
             };
         };
@@ -14114,7 +14857,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Select"];
+                "application/json": components["schemas"]["jarvis__mains__value_bank__Select"];
             };
         };
         responses: {
@@ -14410,7 +15153,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["View"];
+                    "application/json": components["schemas"]["jarvis__brain__ui_mods__View"];
                 };
             };
         };
@@ -14434,7 +15177,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["View"];
+                    "application/json": components["schemas"]["jarvis__brain__ui_mods__View"];
                 };
             };
             /** @description Validation Error */
@@ -14553,7 +15296,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["View"];
+                    "application/json": components["schemas"]["jarvis__brain__ui_mods__View"];
                 };
             };
             /** @description Validation Error */
@@ -14586,7 +15329,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["View"];
+                    "application/json": components["schemas"]["jarvis__brain__ui_mods__View"];
                 };
             };
             /** @description Validation Error */
@@ -14662,7 +15405,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Select"];
+                "application/json": components["schemas"]["jarvis__mains__opinion_bank__Select"];
             };
         };
         responses: {
@@ -14806,7 +15549,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Review"];
+                    "application/json": components["schemas"]["jarvis__mains__opinion_bank__Review"];
                 };
             };
             /** @description Validation Error */
@@ -15024,7 +15767,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Draft"];
+                    "application/json": components["schemas"]["jarvis__planner__long_range__Draft"];
                 };
             };
             /** @description Validation Error */
