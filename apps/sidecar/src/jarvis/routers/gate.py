@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
@@ -11,7 +12,9 @@ from jarvis.gate.scoring import answer_question, finish_gate, skip_gate
 from jarvis.state import AppState
 from jarvis.study.sessions import SessionConflict
 from jarvis.vault.mirror import mirror_after_gate
-from jarvis.vault.writer import VaultWriter
+from jarvis.vault.writer import VaultError, VaultWriter
+
+log = logging.getLogger(__name__)
 
 
 class GateQuestion(BaseModel):
@@ -92,6 +95,7 @@ class ResultOut(BaseModel):
     source_proof_status: Literal["content_bound", "prior_source_check"] | None = None
     restudy: list[RestudyItem]
     nodes: list[NodeRef]
+    vault_warning: str | None = None
 
 
 class SkipIn(BaseModel):
@@ -149,31 +153,37 @@ def build_router(state: AppState) -> APIRouter:
             )
         )
 
-    def mirror(session_id: int) -> None:
-        """Best-effort Obsidian mirror: a missing or broken vault must never break studying."""
+    def mirror(session_id: int) -> str | None:
+        """Best-effort Obsidian mirror: a missing or broken vault must never break studying.
+
+        Returns what to tell the owner when something was not saved.
+        """
         try:
             with state.lock:
                 row = state.conn.execute("select value_json from setting where key='vault_path'").fetchone()
-                if row is None:
-                    return
+                if row is None or not json.loads(row["value_json"]):
+                    return None
                 writer = VaultWriter(json.loads(row["value_json"]), secrets=state.secrets.values)
-                mirror_after_gate(state.conn, writer, session_id)
+                return mirror_after_gate(state.conn, writer, session_id)
+        except VaultError as error:
+            log.warning("Vault mirror failed: %s", error)
+            return f"Your Obsidian vault note was not saved. {error}"
         except Exception:  # noqa: BLE001 - deliberately swallow every mirror failure
-            return
+            log.warning("Vault mirror failed", exc_info=True)
+            return "Your Obsidian vault note was not saved."
 
     @router.post("/sessions/{session_id}/gate/finish", response_model=ResultOut)
     def finish(session_id: int) -> dict:
         result = run(lambda: finish_gate(state.conn, session_id))
         if result["evidence_status"] == "source_text_checked":
-            mirror(session_id)
+            result = {**result, "vault_warning": mirror(session_id)}
         return result
 
     @router.post("/sessions/{session_id}/gate/skip", response_model=ResultOut)
     def skip(session_id: int, body: SkipIn | None = None) -> dict:
         penalty = body.penalty if body else True
         result = run(lambda: skip_gate(state.conn, session_id, penalty=penalty))
-        mirror(session_id)
-        return result
+        return {**result, "vault_warning": mirror(session_id)}
 
     @router.post("/questions/{question_id}/report", response_model=ReportOut)
     def report(question_id: int, body: ReportIn) -> dict:

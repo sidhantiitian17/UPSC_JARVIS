@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from jarvis.vault.mirror import mirror_after_gate
 from jarvis.vault.writer import VaultError, VaultWriter, safe_filename, write_atomic
 from tests.test_gate import FakeLLM, H, finished_session, make
 from tests.test_gate_scoring import answer
@@ -158,3 +159,40 @@ def test_a_deleted_vault_never_breaks_the_gate(tmp_path):
 
 def test_json_helpers_exist():
     assert json and safe_filename
+
+
+def test_a_failed_vault_write_is_reported_without_breaking_the_session(tmp_path):
+    client, vault = vault_setup(tmp_path)
+    shutil.rmtree(vault)
+    sid, _, result = play(client, tmp_path, 10)
+    assert result["passed"] is True
+    assert "vault" in result["vault_warning"].lower()
+
+
+def test_a_working_vault_reports_no_warning(tmp_path):
+    client, _ = vault_setup(tmp_path)
+    _, _, result = play(client, tmp_path, 10)
+    assert result["vault_warning"] is None
+
+
+def test_a_skipped_gate_also_reports_a_broken_vault(tmp_path):
+    client, vault = vault_setup(tmp_path)
+    sid, _ = finished_session(client, tmp_path)
+    client.post(f"/sessions/{sid}/gate", headers=H)
+    shutil.rmtree(vault)
+    r = client.post(f"/sessions/{sid}/gate/skip", headers=H, json={"penalty": False})
+    assert r.status_code == 200 and "vault" in r.json()["vault_warning"].lower()
+
+
+def test_a_card_that_cannot_be_written_is_reported(tmp_path):
+    client, vault = vault_setup(tmp_path)
+    sid, _, _ = play(client, tmp_path, 3)
+
+    class NoCards(VaultWriter):
+        def write(self, rel, text):
+            if "/Cards/" in rel:
+                raise VaultError("refused")
+            return super().write(rel, text)
+
+    warning = mirror_after_gate(client.app.state.jarvis.conn, NoCards(vault, secrets=lambda: []), sid)
+    assert warning is not None and "card" in warning.lower()

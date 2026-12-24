@@ -59,3 +59,15 @@ Feature: Daily planner and commitment contract
     Then both return the same commitment
     And no duplicate database write occurs
     And stale or competing different previews still require a new preview
+
+  Scenario: Untagged sessions never become a subject
+    Given answered recall sessions that have no syllabus tag
+    When a plan is built
+    Then no study block names an "unknown" subject
+
+  Scenario: Untouched subjects still get a turn
+    Given three or more subjects already have recall history
+    And another subject has none
+    When a plan with room for two study blocks is built
+    Then the first block is still the weakest area
+    And one block goes to a subject not studied yet
