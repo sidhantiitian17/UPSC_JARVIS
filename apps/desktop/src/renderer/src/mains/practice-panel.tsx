@@ -26,7 +26,11 @@ export function PracticePanel(): React.JSX.Element {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [autosaveFailed, setAutosaveFailed] = useState(false)
   const lock = useRef(false)
+  // The newest server copy of each attempt, and one queue so writes never race on its revision.
+  const known = useRef(new Map<number, Attempt>())
+  const writes = useRef<Promise<unknown>>(Promise.resolve())
   const practiceHeading = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
@@ -38,6 +42,7 @@ export function PracticePanel(): React.JSX.Element {
       .then(([active, recent]) => {
         if (!mounted) return
         setHistory(recent)
+        if (active) known.current.set(active.id, active)
         setCurrent(active)
         setReady(true)
       })
@@ -69,7 +74,29 @@ export function PracticePanel(): React.JSX.Element {
     }
   }
 
+  const queue = <T,>(write: () => Promise<T>): Promise<T> => {
+    const next = writes.current.then(write)
+    writes.current = next.catch(() => undefined)
+    return next
+  }
+
+  const autosave = (id: number, answer: string): void => {
+    void queue(async () => {
+      const latest = known.current.get(id)
+      if (!latest || latest.status !== 'draft' || latest.answer === answer) return
+      const saved = await api<Attempt>('PUT', `${ATTEMPTS}/${id}/draft`, {
+        answer,
+        revision: latest.revision
+      })
+      known.current.set(id, saved)
+      setCurrent((open) => (open?.id === id ? saved : open))
+      setAutosaveFailed(false)
+    }).catch(() => setAutosaveFailed(true))
+  }
+
   const show = (attempt: Attempt): void => {
+    known.current.set(attempt.id, attempt)
+    setAutosaveFailed(false)
     setCurrent(attempt)
     setConfirmDelete(false)
     const { id, source, prompt, marks, status, started_ms, finished_ms, score_pct } = attempt
@@ -114,9 +141,10 @@ export function PracticePanel(): React.JSX.Element {
     if (!current) return
     const path = `${ATTEMPTS}/${current.id}/${submit ? 'submit' : 'draft'}`
     void action(async () => {
-      show(
-        await api<Attempt>(submit ? 'POST' : 'PUT', path, { answer, revision: current.revision })
-      )
+      await queue(async () => {
+        const revision = known.current.get(current.id)?.revision ?? current.revision
+        show(await api<Attempt>(submit ? 'POST' : 'PUT', path, { answer, revision }))
+      })
       if (!submit) setNotice('Draft saved on this PC.')
     }, 'The answer could not be saved. Your text is still here.')
   }
@@ -137,7 +165,10 @@ export function PracticePanel(): React.JSX.Element {
   const remove = (): void => {
     if (!current || !confirmDelete) return
     void action(async () => {
-      await api<null>('DELETE', `${ATTEMPTS}/${current.id}?confirm=yes`)
+      await queue(async () => {
+        await api<null>('DELETE', `${ATTEMPTS}/${current.id}?confirm=yes`)
+        known.current.delete(current.id)
+      })
       setHistory((previous) => previous.filter(({ id }) => id !== current.id))
       setCurrent(null)
       setConfirmDelete(false)
@@ -200,7 +231,20 @@ export function PracticePanel(): React.JSX.Element {
               </p>
             )}
             {current.status === 'draft' ? (
-              <DraftAnswer key={current.id} attempt={current} busy={busy} onSave={save} />
+              <>
+                <DraftAnswer
+                  key={current.id}
+                  attempt={current}
+                  busy={busy}
+                  onSave={save}
+                  onAutosave={autosave}
+                />
+                {autosaveFailed && (
+                  <p role="alert" className="mt-2 text-sm">
+                    Automatic save failed. Your text is still here; use Save draft to try again.
+                  </p>
+                )}
+              </>
             ) : (
               <>
                 <SelfReview key={current.id} attempt={current} busy={busy} onReview={review} />

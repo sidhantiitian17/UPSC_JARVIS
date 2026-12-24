@@ -523,6 +523,7 @@ export function ReaderView({
             }
             focusedSeconds={timer.focusedSeconds}
             annotationsLocked={locked || gate.annotationsLocked}
+            timeUp={locked}
             onActive={setSessionRunning}
             onStarted={() => {
               setSessionRunning(true)

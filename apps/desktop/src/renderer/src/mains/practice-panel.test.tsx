@@ -1,4 +1,12 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
@@ -581,5 +589,38 @@ describe('private Mains reference comparison', () => {
     await user.click(screen.getByRole('button', { name: 'New practice' }))
     expect(screen.queryByRole('region', { name: 'Reference comparison' })).not.toBeInTheDocument()
     expect(screen.queryByText('Private temporary reference.')).not.toBeInTheDocument()
+  })
+})
+
+describe('timed answer autosave', () => {
+  afterEach(() => vi.useRealTimers())
+
+  const draftPuts = (api: ReturnType<typeof vi.fn>): unknown[] =>
+    api.mock.calls
+      .map(([req]) => req as { method: string; path: string; body?: unknown })
+      .filter((req) => req.method === 'PUT' && req.path.endsWith('/draft'))
+      .map((req) => req.body)
+
+  it('saves typed text after a few seconds without a button press', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const api = setup(makeAttempt())
+    const field = await screen.findByLabelText('Your answer')
+    fireEvent.change(field, { target: { value: answer } })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6000)
+    })
+    expect(draftPuts(api)).toEqual([{ answer, revision: 0 }])
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6000)
+    })
+    expect(draftPuts(api)).toHaveLength(1)
+  })
+
+  it('saves the latest text when the screen is left before the next autosave', async () => {
+    const api = setup(makeAttempt())
+    const field = await screen.findByLabelText('Your answer')
+    fireEvent.change(field, { target: { value: answer } })
+    cleanup()
+    await waitFor(() => expect(draftPuts(api)).toEqual([{ answer, revision: 0 }]))
   })
 })
