@@ -112,3 +112,4 @@ Append-only. One line per event. Never edit past entries.
 | 2026-12-25 | WU-P09-212 ready-for-review | Joined batch 1 (seams, AI gateway, timer guards, UI mods, control agent). The control agent now obeys the gateway off and offline switches and daily limits, knows the Mods screen, and smoke link counts are twelve. |
 | 2026-12-25 | WU-P09-213 ready-for-review | Real-window check of batch 1: tightened the compact sidebar so the timer fits with twelve links, and the launch smoke skips the new after-gate break. |
 | 2026-12-25 | WU-P09-214 ready-for-review | Shared screen-count test now expects twelve (Mods and Agent screens). |
+| 2026-12-25 | WU-P02-330 ready-for-review | Draft breakdown: micro-themes for GS I to IV, Prelims subjects, CSAT and Essay; concepts and thinkers for Sociology. All `source: draft`, unreviewed, no targets; every earlier id and title is unchanged. Assistant-written, not UPSC wording: the owner still has to check it. |

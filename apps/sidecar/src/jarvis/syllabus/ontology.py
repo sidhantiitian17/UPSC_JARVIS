@@ -14,6 +14,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from jarvis.syllabus import optional_store, owner_review
 from jarvis.syllabus.active_ontology import authority_write, loaded_intact, replace_loaded
 
+# The same safe loader, in C where PyYAML has it: every start and reload reads some 700 nodes.
+_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
 Kind = Literal["paper", "subject", "topic", "microtheme", "thinker", "concept"]
 PACKAGED_SYLLABUS_FILES = tuple(
     f"{name}.yaml" for name in ("essay", "gs1", "gs2", "gs3", "gs4", "prelims", "sociology")
@@ -113,7 +116,7 @@ def load_ontology(directory: Path, *, required_files: tuple[str, ...] = ()) -> l
         raise OntologyError(f"Missing packaged syllabus file: {sorted(missing)[0]}")
     for path in paths:
         try:
-            raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+            raw = yaml.load(path.read_text(encoding="utf-8"), Loader=_LOADER)
             parsed = OntologyFile.model_validate(raw)
         except (OSError, UnicodeError) as e:
             raise OntologyError(f"{path.name}: cannot read ontology ({e})") from e
