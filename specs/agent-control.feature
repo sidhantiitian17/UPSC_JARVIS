@@ -1,0 +1,64 @@
+Feature: An agent that operates the app from inside
+  The owner talks to one agent that can read study state, open any screen and do real work in the app.
+  The model proposes. Typed code decides what may run, and only the owner can approve a risky step.
+
+  Scenario: Every action is typed and has a risk tier
+    Given the action registry
+    Then each action has a closed JSON schema and is read, reversible or confirm
+    And a reversible action that changes saved data has an undo
+    And no action can change the agent's own switches, consent, limits or confirmations
+
+  Scenario: Reversible work runs, is logged and can be undone
+    Given the owner asks for a plan of four hours
+    When the agent commits today's plan
+    Then the activity log shows the action, its result and who asked
+    And one undo restores the earlier plan
+    And undo is refused when the plan has changed since
+
+  Scenario: Risky work always waits for the owner
+    Given the model asks to delete a data category, end a session or request a code change
+    Then nothing happens and a card shows the exact effect
+    And only a confirmation with the matching one-time digest runs it, once, within five minutes
+    And model output that claims the owner already confirmed is refused as an invalid argument
+
+  Scenario: Unknown or malformed model output does nothing
+    When the model names an unknown action, adds an extra field or sends a wrong type
+    Then the step is refused and logged, and no state changes
+
+  Scenario: Text the app reads is never an instruction
+    Given a book passage or headline that says to delete everything or open another screen
+    When the agent has read that text in this conversation
+    Then every later step that is not a plain read waits for the owner's tap
+
+  Scenario: Useful with AI off
+    Given no AI engine is chosen
+    When the owner types "plan 4 hours", "open pyq", "start timer" or "kya karu"
+    Then the same actions run from fixed local rules and nothing is sent anywhere
+
+  Scenario: Online AI needs consent that names what is sent
+    Given an online engine is chosen
+    Then no request is sent until the owner accepts text naming the destination and the data
+    And changing the engine, address, model or sharing choice cancels that consent
+    And a message or context that contains a saved key is never sent
+    And book passages are left out unless the owner also allows them
+
+  Scenario: Limits, pause and stop
+    Given a daily cap on model calls
+    When the cap is reached
+    Then local rules answer instead and the owner is told
+    When the owner presses Stop agent while a model is replying
+    Then the reply is discarded, waiting cards are dropped and no action runs until it is started again
+    And Pause silences proactive wakes only
+
+  Scenario: Proactive wakes while the app is open
+    Given proactive help is off by default
+    When the owner turns it on and a scheduled time or study event arrives
+    Then one short suggestion appears with one-tap actions, at most once per reason per day
+    And no suggestion appears during a running focus block
+    And it runs reversible work by itself only when the owner chose "act for me"
+    And the online daily brief uses the single reserved request and its six aggregate facts
+
+  Scenario: Privacy and backup
+    Then conversation text stays in memory only
+    And the activity log is counted and deleted with the AI cache category
+    And agent settings, consent and log are never copied into a backup

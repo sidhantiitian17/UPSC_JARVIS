@@ -98,6 +98,10 @@ class AppState:
         # Callers may run a model without holding the app lock; ledger writes still take it.
         return LLMClient(self.conn, routing, dict(self._builder(routing, secrets)), record_lock=self.lock)
 
+    def providers_for(self, routing: RoutingConfig, secrets: SecretStore) -> dict[str, Provider]:
+        """Providers for one narrow, owner-approved route (the injected builder keeps tests offline)."""
+        return dict(self._builder(routing, secrets))
+
     def _refresh_local_model(self) -> None:
         # Another process on this profile may revoke consent. Refresh before a new request;
         # requests already sent cannot be retracted.
