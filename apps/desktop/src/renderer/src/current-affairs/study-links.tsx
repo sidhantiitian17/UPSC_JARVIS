@@ -13,10 +13,12 @@ const PATH = '/current-affairs/related'
 
 export function StudyLinks({
   sourceId,
-  url
+  url,
+  onLinksChanged
 }: {
   sourceId: string
   url: string
+  onLinksChanged?: () => void
 }): React.JSX.Element {
   const { requestReader } = useGate()
   const [query, setQuery] = useState('')
@@ -26,13 +28,14 @@ export function StudyLinks({
   const [linksRevision, setLinksRevision] = useState(0)
   const ref = { source_id: sourceId, url }
 
-  async function run(request: () => Promise<Related>): Promise<void> {
+  async function run(request: () => Promise<Related>, changed = false): Promise<void> {
     if (busy) return
     setBusy(true)
     setLinksRevision((value) => value + 1)
     setError('')
     try {
       setResult(await request())
+      if (changed) onLinksChanged?.()
     } catch (failure) {
       const detail =
         failure instanceof ApiError ? (failure.body as { detail?: unknown } | null)?.detail : null
@@ -126,13 +129,15 @@ export function StudyLinks({
             variant="secondary"
             disabled={busy}
             onClick={() =>
-              void run(() =>
-                api<Related>(saved ? 'DELETE' : 'PUT', `${PATH}/link`, {
-                  ...ref,
-                  kind: target.kind,
-                  target_id: target.target_id,
-                  confirm: true
-                })
+              void run(
+                () =>
+                  api<Related>(saved ? 'DELETE' : 'PUT', `${PATH}/link`, {
+                    ...ref,
+                    kind: target.kind,
+                    target_id: target.target_id,
+                    confirm: true
+                  }),
+                true
               )
             }
           >

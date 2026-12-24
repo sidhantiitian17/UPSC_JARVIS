@@ -1061,6 +1061,243 @@
         "title": "BouncerOut",
         "type": "object"
       },
+      "BriefCounts": {
+        "properties": {
+          "blocked": {
+            "title": "Blocked",
+            "type": "integer"
+          },
+          "multiple": {
+            "title": "Multiple",
+            "type": "integer"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "single": {
+            "title": "Single",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "single",
+          "multiple",
+          "pending",
+          "blocked"
+        ],
+        "title": "BriefCounts",
+        "type": "object"
+      },
+      "BriefEntry": {
+        "properties": {
+          "classification": {
+            "enum": [
+              "single",
+              "multiple",
+              "pending",
+              "blocked"
+            ],
+            "title": "Classification",
+            "type": "string"
+          },
+          "edition_status": {
+            "enum": [
+              "pending_reconfirmation",
+              "no_stored_microtheme",
+              "blocked_source"
+            ],
+            "title": "Edition Status",
+            "type": "string"
+          },
+          "edition_verified": {
+            "const": false,
+            "default": false,
+            "title": "Edition Verified",
+            "type": "boolean"
+          },
+          "entry_id": {
+            "title": "Entry Id",
+            "type": "string"
+          },
+          "indexed_links": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Indexed Links"
+          },
+          "microthemes": {
+            "items": {
+              "$ref": "#/components/schemas/BriefMicrotheme"
+            },
+            "title": "Microthemes",
+            "type": "array"
+          },
+          "other_node_links": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Node Links"
+          },
+          "provenance": {
+            "const": "owner_supplied_snapshot",
+            "default": "owner_supplied_snapshot",
+            "title": "Provenance",
+            "type": "string"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "reviewed_microtheme_links": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed Microtheme Links"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unresolved_links": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unresolved Links"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "entry_id",
+          "source_id",
+          "source_name",
+          "title",
+          "url",
+          "published_at",
+          "classification",
+          "edition_status",
+          "microthemes",
+          "reviewed_microtheme_links",
+          "other_node_links",
+          "indexed_links",
+          "unresolved_links"
+        ],
+        "title": "BriefEntry",
+        "type": "object"
+      },
+      "BriefGroup": {
+        "properties": {
+          "classification": {
+            "enum": [
+              "single",
+              "multiple",
+              "pending",
+              "blocked"
+            ],
+            "title": "Classification",
+            "type": "string"
+          },
+          "edition_verified": {
+            "const": false,
+            "default": false,
+            "title": "Edition Verified",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BriefEntry"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "classification",
+          "node_id",
+          "title",
+          "items"
+        ],
+        "title": "BriefGroup",
+        "type": "object"
+      },
+      "BriefMicrotheme": {
+        "properties": {
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "title"
+        ],
+        "title": "BriefMicrotheme",
+        "type": "object"
+      },
       "BudgetAlert": {
         "properties": {
           "node_id": {
@@ -6732,6 +6969,11 @@
             "title": "Allow Intention",
             "type": "boolean"
           },
+          "allow_mods_proposals": {
+            "default": false,
+            "title": "Allow Mods Proposals",
+            "type": "boolean"
+          },
           "approved": {
             "title": "Approved",
             "type": "boolean"
@@ -8333,12 +8575,21 @@
             "pattern": "^[a-f0-9]{32}$",
             "title": "Nonce",
             "type": "string"
+          },
+          "origin": {
+            "enum": [
+              "owner-local",
+              "paired-agent"
+            ],
+            "title": "Origin",
+            "type": "string"
           }
         },
         "required": [
           "nonce",
           "digest",
           "kind",
+          "origin",
           "before",
           "after",
           "expected_revision",
@@ -12556,6 +12807,64 @@
         "title": "StoredOut",
         "type": "object"
       },
+      "StudyBriefOut": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "edition_verified_count": {
+            "const": 0,
+            "default": 0,
+            "title": "Edition Verified Count",
+            "type": "integer"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/BriefGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_counts": {
+            "$ref": "#/components/schemas/BriefCounts"
+          },
+          "timezone": {
+            "const": "Asia/Kolkata",
+            "default": "Asia/Kolkata",
+            "title": "Timezone",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "page",
+          "limit",
+          "total",
+          "has_more",
+          "page_counts",
+          "groups"
+        ],
+        "title": "StudyBriefOut",
+        "type": "object"
+      },
       "StudyCard": {
         "properties": {
           "after": {
@@ -15884,6 +16193,73 @@
           }
         },
         "summary": "Registry",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
+    "/current-affairs/study-brief": {
+      "get": {
+        "operationId": "daily_study_brief_current_affairs_study_brief_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "day",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Day",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudyBriefOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Daily Study Brief",
         "tags": [
           "current-affairs"
         ]

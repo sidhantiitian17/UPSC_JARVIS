@@ -9,6 +9,7 @@ type Status = { active: boolean; proposal: string | null }
 export function AntigravityPairCard(): React.JSX.Element {
   const [allowed, setAllowed] = useState(false)
   const [allowIntention, setAllowIntention] = useState(false)
+  const [allowMods, setAllowMods] = useState(false)
   const [pair, setPair] = useState<Pair | null>(null)
   const [status, setStatus] = useState<Status | null>(null)
   const [busy, setBusy] = useState(false)
@@ -52,6 +53,16 @@ export function AntigravityPairCard(): React.JSX.Element {
         />
         Also allow tomorrow-intention proposals, which must be confirmed locally in JARVIS
       </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={allowMods}
+          disabled={busy || !allowed}
+          onChange={(event) => setAllowMods(event.target.checked)}
+        />
+        Also allow experience mod proposals, never applied without local owner review. Pairing
+        expiry, revocation, replacement or use of all 30 calls invalidates pending agent mods.
+      </label>
       <div className="flex flex-wrap gap-2">
         <Button
           disabled={!allowed || busy}
@@ -59,10 +70,12 @@ export function AntigravityPairCard(): React.JSX.Element {
             void run(async () => {
               setAllowed(false)
               setAllowIntention(false)
+              setAllowMods(false)
               setPair(
                 await api<Pair>('POST', '/antigravity/pair', {
                   approved: true,
-                  allow_intention: allowIntention
+                  allow_intention: allowIntention,
+                  allow_mods_proposals: allowMods
                 })
               )
               setStatus({ active: true, proposal: null })

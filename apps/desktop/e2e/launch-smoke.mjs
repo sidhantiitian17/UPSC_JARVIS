@@ -17,6 +17,7 @@ import {
 import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
 import { createHash } from 'node:crypto'
+import { citationHighlightSmoke } from './citation-highlight-smoke.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const electronPath = createRequire(import.meta.url)('electron')
@@ -2144,6 +2145,7 @@ try {
       JSON.stringify(await rootTheme()) === JSON.stringify(legacy)
   )
 
+  await citationHighlightSmoke(win, userData, tinyPdf, check)
   await win.click('text=Syllabus')
   const banner = await win.locator('[role=alert]').count()
   check('no error banner', banner === 0)

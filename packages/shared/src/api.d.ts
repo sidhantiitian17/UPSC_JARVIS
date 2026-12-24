@@ -452,6 +452,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/current-affairs/study-brief": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daily Study Brief */
+        get: operations["daily_study_brief_current_affairs_study_brief_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/current-affairs/syllabus-headlines": {
         parameters: {
             query?: never;
@@ -3751,6 +3768,91 @@ export interface components {
             /** Year */
             year: number;
         };
+        /** BriefCounts */
+        BriefCounts: {
+            /** Blocked */
+            blocked: number;
+            /** Multiple */
+            multiple: number;
+            /** Pending */
+            pending: number;
+            /** Single */
+            single: number;
+        };
+        /** BriefEntry */
+        BriefEntry: {
+            /**
+             * Classification
+             * @enum {string}
+             */
+            classification: "single" | "multiple" | "pending" | "blocked";
+            /**
+             * Edition Status
+             * @enum {string}
+             */
+            edition_status: "pending_reconfirmation" | "no_stored_microtheme" | "blocked_source";
+            /**
+             * Edition Verified
+             * @default false
+             * @constant
+             */
+            edition_verified: false;
+            /** Entry Id */
+            entry_id: string;
+            /** Indexed Links */
+            indexed_links: number | null;
+            /** Microthemes */
+            microthemes: components["schemas"]["BriefMicrotheme"][];
+            /** Other Node Links */
+            other_node_links: number | null;
+            /**
+             * Provenance
+             * @default owner_supplied_snapshot
+             * @constant
+             */
+            provenance: "owner_supplied_snapshot";
+            /** Published At */
+            published_at: string | null;
+            /** Reviewed Microtheme Links */
+            reviewed_microtheme_links: number | null;
+            /** Source Id */
+            source_id: string;
+            /** Source Name */
+            source_name: string;
+            /** Title */
+            title: string;
+            /** Unresolved Links */
+            unresolved_links: number | null;
+            /** Url */
+            url: string | null;
+        };
+        /** BriefGroup */
+        BriefGroup: {
+            /**
+             * Classification
+             * @enum {string}
+             */
+            classification: "single" | "multiple" | "pending" | "blocked";
+            /**
+             * Edition Verified
+             * @default false
+             * @constant
+             */
+            edition_verified: false;
+            /** Items */
+            items: components["schemas"]["BriefEntry"][];
+            /** Node Id */
+            node_id: string | null;
+            /** Title */
+            title: string;
+        };
+        /** BriefMicrotheme */
+        BriefMicrotheme: {
+            /** Node Id */
+            node_id: string;
+            /** Title */
+            title: string;
+        };
         /** BudgetAlert */
         BudgetAlert: {
             /** Node Id */
@@ -5791,6 +5893,11 @@ export interface components {
              * @default false
              */
             allow_intention: boolean;
+            /**
+             * Allow Mods Proposals
+             * @default false
+             */
+            allow_mods_proposals: boolean;
             /** Approved */
             approved: boolean;
         };
@@ -6325,6 +6432,11 @@ export interface components {
             kind: "patch" | "reset" | "undo";
             /** Nonce */
             nonce: string;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "owner-local" | "paired-agent";
         };
         /** ProposeIntention */
         ProposeIntention: {
@@ -7693,6 +7805,37 @@ export interface components {
         StoredOut: {
             /** Stored */
             stored: number;
+        };
+        /** StudyBriefOut */
+        StudyBriefOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Edition Verified Count
+             * @default 0
+             * @constant
+             */
+            edition_verified_count: 0;
+            /** Groups */
+            groups: components["schemas"]["BriefGroup"][];
+            /** Has More */
+            has_more: boolean;
+            /** Limit */
+            limit: number;
+            /** Page */
+            page: number;
+            page_counts: components["schemas"]["BriefCounts"];
+            /**
+             * Timezone
+             * @default Asia/Kolkata
+             * @constant
+             */
+            timezone: "Asia/Kolkata";
+            /** Total */
+            total: number;
         };
         /** StudyCard */
         StudyCard: {
@@ -9348,6 +9491,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CurrentAffairsSourcesOut"];
+                };
+            };
+        };
+    };
+    daily_study_brief_current_affairs_study_brief_get: {
+        parameters: {
+            query: {
+                day: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyBriefOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

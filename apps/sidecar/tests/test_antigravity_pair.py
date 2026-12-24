@@ -372,3 +372,236 @@ def test_pair_liveness_required_by_owner_confirmation(tmp_path, monkeypatch):
         == 200
     )
     assert conn.total_changes == before + 1
+
+
+def test_agent_mod_proposal_is_typed_and_owner_only(tmp_path):
+    c = client(tmp_path)
+    conn = c.app.state.jarvis.conn
+    name = "propose_experience_mod"
+    args = {"today_priority": "review-first"}
+    call = {"name": name, "arguments": args}
+    before = conn.total_changes
+    default = c.post("/antigravity/pair", headers=OWNER, json={"approved": True}).json()["capability"]
+    assert name not in {t["name"] for t in rpc(c, default, "tools/list").json()["result"]["tools"]}
+    assert rpc(c, default, "tools/call", call).json()["error"]["code"] == -32602
+    paired = c.post("/antigravity/pair", headers=OWNER, json={"approved": True, "allow_mods_proposals": True})
+    assert paired.status_code == 200, paired.text
+    scoped = paired.json()["capability"]
+    assert name in {t["name"] for t in rpc(c, scoped, "tools/list").json()["result"]["tools"]}
+    for invalid in (
+        {},
+        {"theme": None},
+        {"command": "/mods undo"},
+        {"today_priority": "bad"},
+        {**args, "reader_density": "compact"},
+        {**args, "confirmed": True},
+    ):
+        assert rpc(c, scoped, "tools/call", {**call, "arguments": invalid}).json()["error"]["code"] == -32602
+    for forbidden in (
+        "confirm_experience_mod",
+        "reset_experience_mod",
+        "undo_experience_mod",
+        "recover_experience_mod",
+    ):
+        assert (
+            rpc(c, scoped, "tools/call", {"name": forbidden, "arguments": {}}).json()["error"]["code"]
+            == -32602
+        )
+    # A local pending owner proposal cannot be overwritten by the agent.
+    owner = c.post(
+        "/mods/propose", headers=OWNER, json={"command": "/mods density compact", "expected_revision": None}
+    ).json()
+    assert rpc(c, scoped, "tools/call", call).json()["error"]["code"] == -32602
+    assert c.get("/mods", headers=OWNER).json()["pending"] == owner
+    assert (
+        c.post(
+            "/mods/reject", headers=OWNER, json={"nonce": owner["nonce"], "digest": owner["digest"]}
+        ).status_code
+        == 200
+    )
+    result = rpc(c, scoped, "tools/call", call).json()["result"]
+    assert result["structuredContent"] == {"kind": "pending-owner-review"}
+    assert "nonce" not in str(result) and "digest" not in str(result)
+    assert conn.total_changes == before
+    view = c.get("/mods", headers=OWNER).json()
+    p = view["pending"]
+    assert p["origin"] == "paired-agent" and p["after"]["today_priority"] == "review-first"
+    request = {"nonce": p["nonce"], "digest": p["digest"], "confirmed": True}
+    external = {"Authorization": f"Bearer {scoped}"}
+    for route in ("/mods/confirm", "/mods/reject", "/mods/recovery", "/mods/propose", "/mods/propose/patch"):
+        assert c.post(route, headers=external, json=request).status_code == 401
+    assert c.get("/mods", headers=external).status_code == 401
+    assert c.post("/mods/confirm", headers=OWNER, json={**request, "digest": "0" * 64}).status_code == 409
+    assert conn.total_changes == before
+    assert c.post("/mods/confirm", headers=OWNER, json=request).status_code == 200
+    assert c.post("/mods/confirm", headers=OWNER, json=request).status_code == 409
+    assert conn.total_changes == before + 1
+    # Theme input is validated business data, not arbitrary CSS or paths.
+    theme = {"mode": "light", "font": "system", "text_scale": 125}
+    assert (
+        rpc(
+            c, scoped, "tools/call", {**call, "arguments": {"theme": {**theme, "css": "url(secret)"}}}
+        ).json()["error"]["code"]
+        == -32602
+    )
+    assert rpc(c, scoped, "tools/call", {**call, "arguments": {"theme": theme}}).json()["result"][
+        "structuredContent"
+    ] == {"kind": "pending-owner-review"}
+    p = c.get("/mods", headers=OWNER).json()["pending"]
+    assert p["after"]["theme"]["mode"] == "light"
+    assert conn.total_changes == before + 1
+
+
+def test_agent_mod_proposal_revoked_rotated_expired_or_exhausted(tmp_path, monkeypatch):
+    c = client(tmp_path)
+    conn = c.app.state.jarvis.conn
+    tick = [100.0]
+    monkeypatch.setattr("jarvis.routers.antigravity_pair.monotonic", lambda: tick[0])
+    pair = {"approved": True, "allow_mods_proposals": True}
+    call = {"name": "propose_experience_mod", "arguments": {"reader_density": "compact"}}
+    before = conn.total_changes
+    for violation in ("revoke", "rotate", "expire", "exhaust"):
+        scoped = c.post("/antigravity/pair", headers=OWNER, json=pair).json()["capability"]
+        tick[0] += 599
+        assert rpc(c, scoped, "tools/call", call).json()["result"]["structuredContent"] == {
+            "kind": "pending-owner-review"
+        }
+        p = c.get("/mods", headers=OWNER).json()["pending"]
+        if violation == "revoke":
+            assert c.post("/antigravity/revoke", headers=OWNER).status_code == 204
+        elif violation == "rotate":
+            assert c.post("/antigravity/pair", headers=OWNER, json=pair).status_code == 200
+        elif violation == "expire":
+            tick[0] += 1
+        else:
+            for _ in range(29):
+                assert rpc(c, scoped, "tools/list").status_code == 200
+            assert c.get("/antigravity/status", headers=OWNER).json()["active"] is False
+        assert (
+            c.post(
+                "/mods/confirm",
+                headers=OWNER,
+                json={"nonce": p["nonce"], "digest": p["digest"], "confirmed": True},
+            ).status_code
+            == 409
+        )
+        assert c.get("/mods", headers=OWNER).json()["pending"] is None
+        assert conn.total_changes == before
+
+
+def test_mod_confirmation_rechecks_authority_after_consuming_preview(tmp_path):
+    from dataclasses import replace
+
+    c = client(tmp_path)
+    state = c.app.state.jarvis
+    before = state.conn.total_changes
+    grant = c.post("/antigravity/pair", headers=OWNER, json={"approved": True, "allow_mods_proposals": True})
+    token = grant.json()["capability"]
+    call = {"name": "propose_experience_mod", "arguments": {"reader_density": "compact"}}
+    assert rpc(c, token, "tools/call", call).json()["result"]["structuredContent"] == {
+        "kind": "pending-owner-review"
+    }
+    p = c.get("/mods", headers=OWNER).json()["pending"]
+    # Deterministically model expiration after preview validation but before the transaction write.
+    # Pair rotation/revocation itself is serialized with confirmation by AppState.lock.
+    authority = state.mods._authority
+    assert authority is not None
+    checks = iter((True, False))
+    state.mods._authority = replace(authority, is_current=lambda: next(checks))
+    assert (
+        c.post(
+            "/mods/confirm",
+            headers=OWNER,
+            json={"nonce": p["nonce"], "digest": p["digest"], "confirmed": True},
+        ).status_code
+        == 409
+    )
+    assert state.conn.total_changes == before
+    assert c.get("/mods", headers=OWNER).json()["pending"] is None
+
+    # The owner's separately created proposal is not linked to external grant liveness.
+    p = c.post(
+        "/mods/propose", headers=OWNER, json={"command": "/mods density compact", "expected_revision": None}
+    ).json()
+    assert c.post("/antigravity/revoke", headers=OWNER).status_code == 204
+    assert p["origin"] == "owner-local"
+    assert c.get("/mods", headers=OWNER).json()["pending"] == p
+    assert (
+        c.post(
+            "/mods/confirm",
+            headers=OWNER,
+            json={"nonce": p["nonce"], "digest": p["digest"], "confirmed": True},
+        ).status_code
+        == 200
+    )
+    assert state.conn.total_changes == before + 1
+
+
+def test_last_pair_call_cannot_create_confirmable_mod(tmp_path):
+    c = client(tmp_path)
+    grant = c.post("/antigravity/pair", headers=OWNER, json={"approved": True, "allow_mods_proposals": True})
+    token = grant.json()["capability"]
+    for _ in range(29):
+        assert rpc(c, token, "tools/list").status_code == 200
+    before = c.app.state.jarvis.conn.total_changes
+    call = {"name": "propose_experience_mod", "arguments": {"reader_density": "compact"}}
+    assert rpc(c, token, "tools/call", call).json()["error"]["code"] == -32602
+    assert c.get("/antigravity/status", headers=OWNER).json()["active"] is False
+    assert c.get("/mods", headers=OWNER).json()["pending"] is None
+    assert c.app.state.jarvis.conn.total_changes == before
+
+
+def test_agent_theme_rejects_semantically_unreadable_palette_without_write(tmp_path):
+    c = client(tmp_path)
+    conn = c.app.state.jarvis.conn
+    pair = c.post("/antigravity/pair", headers=OWNER, json={"approved": True, "allow_mods_proposals": True})
+    token = pair.json()["capability"]
+    before = conn.total_changes
+    view = c.get("/mods", headers=OWNER).json()
+    assert view["pending"] is None
+    custom = {
+        "mode": "custom",
+        "font": "system",
+        "text_scale": 125,
+        "bg": "#10151D",
+        "surface": "#18212D",
+        "surface2": "#202B3A",
+        "fg": "#F0F4FA",
+        "accent": "#A6D2FF",
+    }
+    for low_contrast in ({**custom, "fg": "#202B3A"}, {**custom, "accent": "#18212D"}):
+        # Fully typed hex palette, rejected on readability, not malformed shape.
+        result = rpc(
+            c, token, "tools/call", {"name": "propose_experience_mod", "arguments": {"theme": low_contrast}}
+        ).json()
+        assert result["error"]["code"] == -32602
+        assert c.get("/mods", headers=OWNER).json() == view
+        assert conn.total_changes == before
+        assert (
+            c.post(
+                "/mods/propose/patch",
+                headers=OWNER,
+                json={"patch": {"theme": low_contrast}, "expected_revision": None},
+            ).status_code
+            == 422
+        )
+        assert c.get("/mods", headers=OWNER).json() == view
+        assert conn.total_changes == before
+    # Same typed palette with sufficient contrast remains available to the owner.
+    owner = c.post(
+        "/mods/propose/patch", headers=OWNER, json={"patch": {"theme": custom}, "expected_revision": None}
+    )
+    assert owner.status_code == 200, owner.text
+    proposal = owner.json()
+    assert proposal["origin"] == "owner-local"
+    assert proposal["after"]["theme"]["mode"] == "custom"
+    assert conn.total_changes == before
+    assert (
+        c.post(
+            "/mods/confirm",
+            headers=OWNER,
+            json={"nonce": proposal["nonce"], "digest": proposal["digest"], "confirmed": True},
+        ).status_code
+        == 200
+    )
+    assert conn.total_changes == before + 1

@@ -15,6 +15,7 @@ import { ReadingPanel } from '../current-affairs/reading-panel'
 import { StudyLinks } from '../current-affairs/study-links'
 import { PlacesPanel } from '../current-affairs/places-panel'
 import { TrackerPanel } from '../current-affairs/tracker-panel'
+import { StudyBrief } from '../current-affairs/study-brief'
 
 const MAX_FEED_BYTES = 512 * 1024
 const indiaDate = new Intl.DateTimeFormat('en-IN', {
@@ -39,6 +40,8 @@ export function CurrentAffairsScreen(): React.JSX.Element {
   const [importError, setImportError] = useState('')
   const [day, setDay] = useState('')
   const [revision, setRevision] = useState(0)
+  const [briefRevision, setBriefRevision] = useState(0)
+  const linksChanged = (): void => setBriefRevision((old) => old + 1)
   const [digest, setDigest] = useState<CurrentAffairsDigest | null>(null)
   const [digestError, setDigestError] = useState('')
   const source = sources.find((item) => item.id === sourceId)
@@ -77,6 +80,7 @@ export function CurrentAffairsScreen(): React.JSX.Element {
     setDigest(null)
     setDigestError('')
     setRevision((old) => old + 1)
+    linksChanged()
   }
 
   async function importSnapshot(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -128,6 +132,7 @@ export function CurrentAffairsScreen(): React.JSX.Element {
         </p>
       </header>
       <ReadingPanel day={day} hasItems={!!digest?.items.length} />
+      <StudyBrief revision={briefRevision} onLinksChanged={linksChanged} />
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,23rem)]">
         <Card role="region" aria-label="Headline digest" className="min-w-0">
           <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
@@ -184,7 +189,11 @@ export function CurrentAffairsScreen(): React.JSX.Element {
                       {indiaDate.format(new Date(entry.published_at))}
                     </time>
                   </p>
-                  <StudyLinks sourceId={entry.source_id} url={entry.url} />
+                  <StudyLinks
+                    sourceId={entry.source_id}
+                    url={entry.url}
+                    onLinksChanged={linksChanged}
+                  />
                 </li>
               ))}
             </ol>

@@ -454,3 +454,160 @@ it('keeps ordinary bookmark controls available when WebCrypto refuses hashing', 
     vi.unstubAllGlobals()
   }
 })
+
+it('opens a verified cited page, highlights only measured text, and clears on navigation', async () => {
+  const { api } = setup()
+  const original = api.getMockImplementation()!
+  const quote = 'target passage'
+  const citation = {
+    document_id: 7,
+    chunk_id: 3,
+    source_digest: 'a'.repeat(64),
+    book_sha256: '0'.repeat(64),
+    page: 2,
+    ordinal: 0,
+    char_start: 10,
+    char_end: 24,
+    quote
+  }
+  api.mockImplementation((req) =>
+    req.path === '/library/compare/recheck'
+      ? Promise.resolve({ status: 200, body: citation })
+      : original(req)
+  )
+  vi.stubGlobal('crypto', { subtle: { digest: vi.fn(async () => new Uint8Array(32).buffer) } })
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(10, 20, 300, 400)
+  )
+  const previous = Object.getOwnPropertyDescriptor(Range.prototype, 'getClientRects')
+  Object.defineProperty(Range.prototype, 'getClientRects', {
+    configurable: true,
+    writable: true,
+    value: vi.fn(() => [new DOMRect(20, 40, 80, 10)])
+  })
+  const { engine } = fakeEngine({
+    open: async () => ({
+      numPages: 10,
+      destroy: vi.fn(),
+      getPage: async (n) => ({
+        baseWidth: 600,
+        render: async (_canvas, text) => {
+          text.textContent = n === 2 ? 'Before target passage after' : 'Other page text'
+        }
+      })
+    })
+  })
+  try {
+    const timer: TimerApi = {
+      state: IDLE,
+      clock: '50:00',
+      focusedSeconds: 0,
+      minutes: { focus: 50, break: 10 },
+      startFocus: () => {},
+      startBreak: () => {},
+      pause: () => {},
+      resume: () => {},
+      stop: () => {}
+    }
+    const layout = (state: TimerApi['state']): React.JSX.Element => (
+      <TimerContext.Provider value={{ ...timer, state }}>
+        <ReaderView
+          documentId={7}
+          engine={engine}
+          onBack={() => {}}
+          initialPage={2}
+          initialCitation={citation}
+        />
+      </TimerContext.Provider>
+    )
+    const view = render(layout(IDLE))
+    expect(
+      await screen.findByRole('region', { name: 'Verified selected source' })
+    ).toBeInTheDocument()
+    expect(await screen.findByText(/unique on-page text-layer match/i)).toBeInTheDocument()
+    expect(screen.getByTestId('citation-highlight-rect')).toHaveStyle({
+      left: '10px',
+      top: '20px',
+      width: '80px',
+      height: '10px'
+    })
+    view.rerender(
+      layout({ status: 'expired', kind: 'focus', totalMs: 3_000_000, focusedMs: 3_000_000 })
+    )
+    expect(screen.queryByTestId('citation-highlight-rect')).not.toBeInTheDocument()
+    expect(screen.getByRole('alertdialog', { name: /time is up/i })).toBeInTheDocument()
+    view.rerender(layout(IDLE))
+    expect(await screen.findByTestId('citation-highlight-rect')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+    expect(screen.queryByTestId('citation-highlight-rect')).not.toBeInTheDocument()
+  } finally {
+    if (previous) Object.defineProperty(Range.prototype, 'getClientRects', previous)
+    else delete (Range.prototype as unknown as { getClientRects?: unknown }).getClientRects
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('ignores a stale cited-page render after navigation and abstains when its text repeats', async () => {
+  const { api } = setup()
+  const original = api.getMockImplementation()!
+  const citation = {
+    document_id: 7,
+    chunk_id: 3,
+    source_digest: 'a'.repeat(64),
+    book_sha256: '0'.repeat(64),
+    page: 2,
+    ordinal: 0,
+    char_start: 0,
+    char_end: 14,
+    quote: 'target passage'
+  }
+  api.mockImplementation((req) =>
+    req.path === '/library/compare/recheck'
+      ? Promise.resolve({ status: 200, body: citation })
+      : original(req)
+  )
+  vi.stubGlobal('crypto', { subtle: { digest: vi.fn(async () => new Uint8Array(32).buffer) } })
+  let release: (() => void) | undefined
+  let first = true
+  const { engine } = fakeEngine({
+    open: async () => ({
+      numPages: 10,
+      destroy: vi.fn(),
+      getPage: async (n) => ({
+        baseWidth: 600,
+        render: async (_canvas, text) => {
+          if (n === 2 && first) {
+            first = false
+            await new Promise<void>((resolve) => {
+              release = resolve
+            })
+          }
+          text.textContent = n === 2 ? 'target passage and target passage' : 'other page'
+        }
+      })
+    })
+  })
+  try {
+    render(
+      <ReaderView
+        documentId={7}
+        engine={engine}
+        onBack={() => {}}
+        initialPage={2}
+        initialCitation={citation}
+      />
+    )
+    await waitFor(() => expect(release).toBeDefined())
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+    await waitFor(() => expect(screen.getByText('other page')).toBeInTheDocument())
+    await act(async () => release!())
+    expect(screen.queryByText('target passage and target passage')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('citation-highlight-rect')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Previous page' }))
+    expect(await screen.findByText(/on-page text match unavailable/i)).toBeInTheDocument()
+    expect(screen.queryByTestId('citation-highlight-rect')).not.toBeInTheDocument()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})

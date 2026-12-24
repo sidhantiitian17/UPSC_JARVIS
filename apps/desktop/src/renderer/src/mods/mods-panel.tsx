@@ -15,6 +15,7 @@ type Proposal = {
   nonce: string
   digest: string
   kind: 'patch' | 'reset' | 'undo'
+  origin: 'owner-local' | 'paired-agent'
   before: Profile
   after: Profile
   expected_revision: string | null
@@ -63,6 +64,8 @@ function validProposal(proposal: Proposal, state: State): boolean {
     /^[a-f0-9]{32}$/.test(proposal.nonce) &&
     /^[a-f0-9]{64}$/.test(proposal.digest) &&
     ['patch', 'reset', 'undo'].includes(proposal.kind) &&
+    (proposal.origin === 'owner-local' ||
+      (proposal.origin === 'paired-agent' && proposal.kind === 'patch')) &&
     Number.isFinite(Date.parse(proposal.expires_at))
   )
 }
@@ -339,6 +342,11 @@ export function ModsPanel({
               className="space-y-3 rounded border border-line p-3"
             >
               <h4 className="font-semibold">Review proposed change</h4>
+              <p className="text-sm">
+                {state.pending.origin === 'paired-agent'
+                  ? 'Suggested by your explicitly paired Antigravity agent. Approval requires a still-active pairing.'
+                  : 'Requested locally by the owner.'}
+              </p>
               <p className="text-sm">Expires: {state.pending.expires_at}</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>

@@ -19,6 +19,7 @@ const proposal = {
   nonce: 'a'.repeat(32),
   digest: 'b'.repeat(64),
   kind: 'patch',
+  origin: 'owner-local',
   before: profile,
   after: { ...profile, today_priority: 'plan-first' },
   expected_revision: null,
@@ -270,4 +271,18 @@ it('renders 150% to 100% preview with independent absolute text sizes', () => {
   } finally {
     root.style.fontSize = previous
   }
+})
+
+it('shows paired-agent origin with exact owner review disabled until approval', async () => {
+  vi.mocked(api).mockResolvedValueOnce({
+    ...initial,
+    pending: { ...proposal, origin: 'paired-agent' }
+  })
+  render(<ModsPanel />)
+  fireEvent.click(screen.getByRole('button', { name: 'Open experience mods' }))
+  expect(
+    await screen.findByText(/suggested by your explicitly paired Antigravity agent/i)
+  ).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Apply exact change' })).toBeDisabled()
+  expect(api).toHaveBeenCalledExactlyOnceWith('GET', '/mods')
 })

@@ -13,6 +13,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from jarvis.brain.action_broker import PairingAuthority
 from jarvis.brain.ui_theme import PresetTheme, Theme, ThemeInput, resolve_theme
 from jarvis.db.migrate import transaction
 
@@ -64,6 +65,20 @@ class Patch(Closed):
         return self
 
 
+class AgentPatch(Patch):
+    """One typed non-null preference; no agent reset, undo or textual command."""
+
+    model_config = ConfigDict(json_schema_extra={"minProperties": 1, "maxProperties": 1})
+
+    @model_validator(mode="after")
+    def single_preference(self):
+        if len(self.model_fields_set) != 1 or any(
+            getattr(self, key) is None for key in self.model_fields_set
+        ):
+            raise ValueError("Choose exactly one non-null preference.")
+        return self
+
+
 class CommandIn(Closed):
     command: str = Field(min_length=1, max_length=80)
     expected_revision: Revision | None
@@ -92,6 +107,7 @@ class Confirm(Ref):
 
 class Proposal(Ref):
     kind: Literal["patch", "reset", "undo"]
+    origin: Literal["owner-local", "paired-agent"]
     before: Profile
     after: Profile
     expected_revision: Revision | None
@@ -190,15 +206,18 @@ class ModBroker:
     def __init__(self):
         self._pending: Proposal | None = None
         self._expires_tick = 0.0
+        self._authority: PairingAuthority | None = None
 
     def _valid_pending(self, stored: Stored | None) -> Proposal | None:
         if self._pending and (
             monotonic() >= self._expires_tick
             or _now() >= self._pending.expires_at
+            or (self._authority is not None and not self._authority.is_current())
             or _revision(stored) != self._pending.expected_revision
             or (stored.profile if stored else Profile()) != self._pending.before
         ):
             self._pending = None
+            self._authority = None
         return self._pending
 
     def view(self, conn: sqlite3.Connection) -> View:
@@ -260,7 +279,16 @@ class ModBroker:
         *,
         kind: Literal["patch", "reset", "undo"] = "patch",
         patch: Patch | None = None,
+        authority: PairingAuthority | None = None,
     ) -> Proposal:
+        if authority is not None and (
+            kind != "patch"
+            or not isinstance(patch, AgentPatch)
+            or authority.remaining_seconds <= 0
+            or not authority.is_current()
+        ):
+            raise ModConflict("Pairing unavailable or proposal invalid.")
+        ttl = min(TTL, authority.remaining_seconds) if authority else TTL
         stored = _load(conn)
         if _revision(stored) != expected_revision or self._valid_pending(stored):
             raise ModConflict("Refresh the current profile or review the pending proposal.")
@@ -284,26 +312,42 @@ class ModBroker:
             nonce=token_hex(16),
             digest="0" * 64,
             kind=kind,
+            origin="paired-agent" if authority else "owner-local",
             before=before,
             after=after,
             expected_revision=expected_revision,
-            expires_at=_now() + timedelta(seconds=TTL),
+            expires_at=_now() + timedelta(seconds=ttl),
         )
         digest = hashlib.sha256(
             json.dumps(
-                proposal.model_dump(mode="json", exclude={"digest"}), sort_keys=True, separators=(",", ":")
+                {
+                    "proposal": proposal.model_dump(mode="json", exclude={"digest"}),
+                    "authority": {
+                        "grant": authority.grant_identity.hex(),
+                        "expires_tick": authority.expires_tick,
+                    }
+                    if authority
+                    else None,
+                },
+                sort_keys=True,
+                separators=(",", ":"),
             ).encode()
         ).hexdigest()
+        if authority is not None and not authority.is_current():
+            raise ModConflict("Originating pairing is no longer active.")
         self._pending = proposal.model_copy(update={"digest": digest})
-        self._expires_tick = monotonic() + TTL
+        self._expires_tick = monotonic() + ttl
+        self._authority = authority
         return self._pending
 
-    def _consume(self, stored: Stored | None, ref: Ref) -> Proposal:
+    def _consume(self, stored: Stored | None, ref: Ref) -> tuple[Proposal, PairingAuthority | None]:
         pending = self._valid_pending(stored)
         if not pending or (pending.nonce, pending.digest) != (ref.nonce, ref.digest):
             raise ModConflict("Proposal missing, changed or expired.")
+        authority = self._authority
         self._pending = None
-        return pending
+        self._authority = None
+        return pending, authority
 
     def recovery_preview(self, conn: sqlite3.Connection) -> RecoveryPreview:
         with transaction(conn):
@@ -325,6 +369,7 @@ class ModBroker:
             row = Stored(profile=Profile(), revision=uuid4().hex, previous=None)
             conn.execute("update setting set value_json=? where key=?", (row.model_dump_json(), KEY))
             self._pending = None
+            self._authority = None
         return self.view(conn)
 
     def reject(self, conn: sqlite3.Connection, ref: Ref) -> View:
@@ -333,7 +378,7 @@ class ModBroker:
 
     def confirm(self, conn: sqlite3.Connection, ref: Confirm) -> View:
         with transaction(conn):
-            pending = self._consume(_load(conn), ref)
+            pending, authority = self._consume(_load(conn), ref)
             if monotonic() >= self._expires_tick or _now() >= pending.expires_at:
                 raise ModConflict("Proposal expired.")
             stored = Stored(
@@ -341,6 +386,8 @@ class ModBroker:
                 revision=uuid4().hex,
                 previous=None if pending.kind == "undo" else pending.before,
             )
+            if authority is not None and not authority.is_current():
+                raise ModConflict("Originating pairing is no longer active.")
             conn.execute(
                 "insert into setting values (?,?) on conflict(key) "
                 "do update set value_json=excluded.value_json",

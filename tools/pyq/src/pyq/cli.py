@@ -9,8 +9,8 @@ from pathlib import Path
 from pyq import pipeline
 from pyq.extract import extract_pdf
 from pyq.fetch import DEFAULT_UA, Fetcher, HttpxClient, Throttle
-from pyq.keys import apply_key, parse_answer_key
-from pyq.render import load_md, render_md
+from pyq.keys import KeyError_, review_key_binding
+from pyq.render import load_md
 from pyq.review import verify_questions
 from pyq.syllabus import syllabus_to_md
 
@@ -71,10 +71,18 @@ def cmd_verify(a) -> int:
 
 
 def cmd_ingest_keys(a) -> int:
+    if not a.booklet or not a.binding:
+        raise KeyError_("Physical booklet and owner-reviewed binding required; no answers modified.")
     doc = load_md(a.md.read_text(encoding="utf-8"))
-    key = parse_answer_key(extract_pdf(a.pdf))
-    print(f"applied {apply_key(doc, key, a.url)} answers from {a.url}")
-    a.md.write_text(render_md(doc), encoding="utf-8", newline="\n")
+    try:
+        with a.binding.open("r", encoding="utf-8") as file:
+            binding = file.read(8193)
+    except (OSError, UnicodeError):
+        raise KeyError_("Owner-reviewed binding unavailable.") from None
+    review = review_key_binding(doc, a.booklet, a.pdf, binding)
+    if a.url and a.url != review["key_url"]:
+        raise KeyError_("Legacy URL differs from reviewed key URL.")
+    print(f"metadata-only review: {review['answer_rows']} candidate rows for series {review['series']}; no answers modified")
     return 0
 
 
@@ -111,6 +119,8 @@ def _guarded(fn, a) -> int:
         print(f"page structure changed: {e}. A snapshot was saved under snapshots/; fix parse_listing.", file=sys.stderr)
     except PermissionError as e:
         print(f"blocked by robots.txt: {e}", file=sys.stderr)
+    except KeyError_ as e:
+        print(f"key review refused: {e}", file=sys.stderr)
     except FetchError as e:
         print(f"fetch failed: {e}", file=sys.stderr)
     return 2
@@ -135,7 +145,9 @@ def main(argv: list[str] | None = None) -> int:
     sp = sub.add_parser("ingest-keys")
     sp.add_argument("md", type=Path)
     sp.add_argument("pdf", type=Path)
-    sp.add_argument("--url", required=True, help="official URL the key PDF came from")
+    sp.add_argument("--url", help="Legacy argument; does not authorize answer application")
+    sp.add_argument("--booklet", type=Path, help="Exact local physical booklet PDF")
+    sp.add_argument("--binding", type=Path, help="Owner-reviewed final-key source binding JSON")
     sp.set_defaults(fn=cmd_ingest_keys)
     sp = sub.add_parser("ingest-syllabus")
     sp.add_argument("pdf", type=Path)

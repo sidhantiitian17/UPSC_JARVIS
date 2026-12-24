@@ -6,6 +6,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from jarvis.brain.action_broker import IntentionActionBroker
+from jarvis.brain.ui_mods import ModBroker
 from jarvis.db.migrate import connect, migrate, transaction
 from jarvis.llm.client import LLMClient
 from jarvis.llm.config import RoutingConfig, load_routing
@@ -39,6 +40,7 @@ class AppState:
         self.data_dir: Path | None = None  # set by create(); None for in-memory databases
         self.lock = threading.RLock()
         self.intention_actions = IntentionActionBroker()
+        self.mods = ModBroker()
         self.base_routing = routing
         self._local_model = load_setup(conn, routing)
         self._routing = effective_routing(routing, self._local_model)

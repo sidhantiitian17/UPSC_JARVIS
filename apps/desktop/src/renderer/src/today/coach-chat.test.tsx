@@ -132,6 +132,7 @@ it('slash input stays local even with a configured router and requires an explic
     nonce: 'a'.repeat(32),
     digest: 'b'.repeat(64),
     kind: 'patch',
+    origin: 'owner-local',
     before: profile,
     after: { ...profile, today_priority: 'plan-first' },
     expected_revision: null,

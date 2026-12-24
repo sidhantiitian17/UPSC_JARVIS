@@ -8,7 +8,7 @@ from jarvis.state import AppState
 
 def build_router(state: AppState) -> APIRouter:
     router = APIRouter(prefix="/mods", tags=["mods"])
-    broker = ui_mods.ModBroker()
+    broker = state.mods
 
     def perform(action, *args, **kwargs):
         try:

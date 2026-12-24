@@ -7,6 +7,7 @@ import { useTimer } from '../timer/timer-context'
 import { BookmarkPanel } from './bookmark-panel'
 import { digestLoadedEdition, recheckPassage, type CheckedPassage } from './checked-source'
 import { pdfjsEngine } from './pdfjs-engine'
+import { measuredCitationRects, type CitationRect } from './citation-highlight'
 import { ZOOM_STEPS, clampPage, nextZoom } from './reader-state'
 import { useModsProfile } from '../mods/use-mods-profile'
 
@@ -40,6 +41,7 @@ export function ReaderView({
 }: Props): React.JSX.Element {
   const [doc, setDoc] = useState<LibraryDocument | null>(null)
   const [pdf, setPdf] = useState<PdfDocHandle | null>(null)
+  const [documentGeneration, setDocumentGeneration] = useState(0)
   const [loadedEdition, setLoadedEdition] = useState<{ documentId: number; digest: string } | null>(
     null
   )
@@ -61,6 +63,33 @@ export function ReaderView({
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const textRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const pageKey = `${documentId}:${documentGeneration}:${page}:${zoom}`
+  const [renderIdentity, setRenderIdentity] = useState({ pageKey, generation: 0 })
+  if (renderIdentity.pageKey !== pageKey) {
+    setRenderIdentity({ pageKey, generation: renderIdentity.generation + 1 })
+  }
+  const renderKey = `${renderIdentity.pageKey}:${renderIdentity.generation}`
+  const [renderedKey, setRenderedKey] = useState<string | null>(null)
+  const [citationHighlight, setCitationHighlight] = useState<{
+    key: string
+    rectangles: CitationRect[] | null
+  } | null>(null)
+  const scrolledCitation = useRef<string | null>(null)
+  const canHighlight = !!(
+    pdf &&
+    initialCitation &&
+    page === initialCitation.page &&
+    loadedEdition?.documentId === documentId &&
+    loadedEdition.digest === initialCitation.book_sha256 &&
+    !locked &&
+    !gate.annotationsLocked
+  )
+  const highlightKey = `${renderKey}:${initialCitation?.source_digest ?? ''}`
+  const visibleHighlight =
+    canHighlight && renderedKey === renderKey && citationHighlight?.key === highlightKey
+      ? citationHighlight
+      : null
   const [scale, setScale] = useState(1)
   const savedPage = useRef(1)
   const total = pdf?.numPages ?? doc?.page_count ?? 1
@@ -102,6 +131,7 @@ export function ReaderView({
         // Ordinary reading must not wait for a digest, even if WebCrypto hangs or
         // fails. A cited opening already checked the digest above.
         setLoadedEdition(null)
+        setDocumentGeneration((generation) => generation + 1)
         setPdf(opened)
         void digestPromise.then((loadedDigest) => {
           if (alive && handle === opened && loadedDigest !== null) {
@@ -123,7 +153,10 @@ export function ReaderView({
   }, [documentId, engine])
 
   useEffect(() => {
-    if (!pdf || !canvasRef.current || !textRef.current) return
+    const canvas = canvasRef.current
+    const text = textRef.current
+    const stage = stageRef.current
+    if (!pdf || !canvas || !text || !stage) return
     let alive = true
     pdf
       .getPage(page)
@@ -132,14 +165,56 @@ export function ReaderView({
         const next = zoom === 'fit' ? (width > 48 ? (width - 32) / p.baseWidth : 1) : zoom
         if (!alive) return
         setScale(next)
-        if (canvasRef.current && textRef.current)
-          await p.render(canvasRef.current, textRef.current, next)
+        await p.render(canvas, text, next)
+        if (alive && stageRef.current === stage && textRef.current === text && stage.isConnected)
+          setRenderedKey(renderKey)
       })
       .catch((e) => alive && setError(describe(e)))
     return () => {
       alive = false
     }
-  }, [pdf, page, zoom])
+  }, [pdf, page, zoom, renderKey])
+
+  useEffect(() => {
+    const stage = stageRef.current
+    const text = textRef.current
+    const viewport = scrollRef.current
+    if (
+      !canHighlight ||
+      renderedKey !== renderKey ||
+      !stage ||
+      !text ||
+      !viewport ||
+      !initialCitation
+    )
+      return
+    const rectangles = measuredCitationRects(text, stage, initialCitation.quote)
+    setCitationHighlight({ key: highlightKey, rectangles })
+    if (rectangles?.length && !viewport.closest('[inert]')) {
+      const openedCitation = `${documentId}:${documentGeneration}:${initialCitation.source_digest}`
+      if (scrolledCitation.current !== openedCitation) {
+        scrolledCitation.current = openedCitation
+        const pageBounds = stage.getBoundingClientRect()
+        const viewportBounds = viewport.getBoundingClientRect()
+        const first = rectangles[0]
+        viewport.scrollTop = Math.max(
+          0,
+          Math.min(
+            Math.max(0, viewport.scrollHeight - viewport.clientHeight),
+            viewport.scrollTop + pageBounds.top - viewportBounds.top + first.top - 16
+          )
+        )
+      }
+    }
+  }, [
+    canHighlight,
+    renderedKey,
+    renderKey,
+    highlightKey,
+    initialCitation,
+    documentId,
+    documentGeneration
+  ])
 
   useEffect(() => {
     if (!pdf || page === savedPage.current) return
@@ -307,6 +382,13 @@ export function ReaderView({
             <p className="mt-2 text-xs text-muted">
               Exact indexed text and verified PDF edition, not a visual line number.
             </p>
+            <p role="status" className="mt-1 text-xs text-muted">
+              {visibleHighlight?.rectangles
+                ? 'Unique on-page text-layer match.'
+                : visibleHighlight
+                  ? 'Verified quote; on-page text match unavailable.'
+                  : 'Checking the exact text layer…'}
+            </p>
           </section>
         )}
       <div className={compact ? 'flex min-h-0 flex-1 gap-2' : 'flex min-h-0 flex-1 gap-3'}>
@@ -340,6 +422,8 @@ export function ReaderView({
             </div>
           )}
           <div
+            key={initialCitation ? renderKey : 'ordinary-reader-stage'}
+            ref={stageRef}
             data-testid="page-stage"
             data-invert={String(invert)}
             className="relative mx-auto w-fit"
@@ -350,6 +434,18 @@ export function ReaderView({
               aria-label={`Page ${page}`}
             />
             <div ref={textRef} className="textLayer absolute left-0 top-0" />
+            {visibleHighlight?.rectangles && (
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+                {visibleHighlight.rectangles.map((rect, index) => (
+                  <div
+                    key={index}
+                    data-testid="citation-highlight-rect"
+                    className="absolute rounded-sm border border-amber-600/80 bg-amber-400/35"
+                    style={rect}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         </div>
         {pdf && (

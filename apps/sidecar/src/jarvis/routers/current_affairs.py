@@ -12,7 +12,7 @@ from typing import Literal, TypeVar
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, HttpUrl
 
-from jarvis.current_affairs import monthly, passage, places, reading, revision, tracker
+from jarvis.current_affairs import brief, monthly, passage, places, reading, revision, tracker
 from jarvis.current_affairs import related as study_links
 from jarvis.current_affairs.feeds import MAX_FEED_BYTES, FeedError, load_sources, parse_snapshot
 from jarvis.current_affairs.service import list_entries, practice_queue, save_entries, syllabus_headlines
@@ -174,6 +174,17 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
             raise HTTPException(422, "digest date is outside the supported range")
         with state.lock:
             return {"day": day, "items": list_entries(state.conn, sources, day, limit)}
+
+    @router.get("/study-brief", response_model=brief.StudyBriefOut)
+    def daily_study_brief(
+        day: date,
+        page: int = Query(1, ge=1, le=2**31 - 1),
+        limit: int = Query(30, ge=1, le=50),
+    ) -> brief.StudyBriefOut:
+        if not 2 <= day.year <= 9998:
+            raise HTTPException(422, "date is outside the supported range")
+        with state.lock:
+            return brief.study_brief(state.conn, sources, day, page, limit)
 
     @router.get("/practice-queue", response_model=PracticeQueueOut)
     def daily_practice_queue(

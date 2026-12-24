@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from jarvis.brain.action_broker import PairingAuthority, ProposeIntention
 from jarvis.brain.study_context import daily_context
+from jarvis.brain.ui_mods import AgentPatch
 from jarvis.state import AppState
 
 TTL = 600
@@ -57,6 +58,7 @@ class PairIn(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     approved: bool
     allow_intention: bool = False
+    allow_mods_proposals: bool = False
 
 
 class PairOut(BaseModel):
@@ -75,6 +77,7 @@ class Grant:
     digest: bytes
     expires_at: float
     allow_intention: bool = False
+    allow_mods_proposals: bool = False
     calls: int = 0
     proposal: Screen | None = None
     legacy: str | None = None
@@ -167,7 +170,12 @@ def build_router(state: AppState, require_owner) -> APIRouter:
             raise HTTPException(422, "Explicit approval is required")
         token = token_urlsafe(32)
         with state.lock:
-            active = Grant(_digest(token), monotonic() + TTL, allow_intention=body.allow_intention)
+            active = Grant(
+                _digest(token),
+                monotonic() + TTL,
+                allow_intention=body.allow_intention,
+                allow_mods_proposals=body.allow_mods_proposals,
+            )
         response.headers["Cache-Control"] = "no-store"
         return PairOut(
             capability=token,
@@ -293,6 +301,18 @@ def build_router(state: AppState, require_owner) -> APIRouter:
                             "inputSchema": ProposeIntention.model_json_schema(),
                         },
                     ]
+                if grant.allow_mods_proposals:
+                    tools = [
+                        *tools,
+                        {
+                            "name": "propose_experience_mod",
+                            "description": (
+                                "Suggest one typed presentation preference for explicit local owner review. "
+                                "Never apply or execute code."
+                            ),
+                            "inputSchema": AgentPatch.model_json_schema(),
+                        },
+                    ]
                 result = {"tools": tools}
                 if modern:
                     result.update(ttlMs=0, cacheScope="private")
@@ -327,6 +347,28 @@ def build_router(state: AppState, require_owner) -> APIRouter:
                         )
                     except (ValueError, ValidationError):
                         return _error(rid, -32602, "Intention proposal unavailable or invalid")
+                    data = {"kind": "pending-owner-review"}
+                elif name == "propose_experience_mod" and grant.allow_mods_proposals:
+                    try:
+                        patch = AgentPatch.model_validate(args)
+                        state.mods.propose(
+                            state.conn,
+                            state.mods.view(state.conn).revision,
+                            patch=patch,
+                            authority=PairingAuthority(
+                                grant_identity=grant.digest,
+                                expires_tick=grant.expires_at,
+                                remaining_seconds=grant.expires_at - monotonic(),
+                                is_current=lambda: (
+                                    active is grant
+                                    and grant.allow_mods_proposals
+                                    and monotonic() < grant.expires_at
+                                    and grant.calls < MAX_CALLS
+                                ),
+                            ),
+                        )
+                    except (ValueError, ValidationError):
+                        return _error(rid, -32602, "Experience proposal unavailable or invalid")
                     data = {"kind": "pending-owner-review"}
                 else:
                     return _error(rid, -32602, "Tool or arguments not allowed")

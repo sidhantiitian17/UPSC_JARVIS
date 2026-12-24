@@ -88,6 +88,12 @@ body {
   font-family: 'Inter Variable', 'Noto Sans Devanagari', system-ui, sans-serif;
   font-size: 16px;
   line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
   overflow: clip;
   text-size-adjust: none;
   forced-color-adjust: none;
@@ -98,6 +104,19 @@ body {
   white-space: pre;
   cursor: text;
   transform-origin: 0 0;
+}
+/* Required layout properties from pdfjs-dist 6.5.438 web/pdf_viewer.css,
+   Copyright Mozilla Foundation (Apache-2.0), adapted to this local reader. */
+.textLayer > :not(.markedContent),
+.textLayer .markedContent span:not(.markedContent) {
+  --font-height: 0;
+  --scale-x: 1;
+  --rotate: 0deg;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(calc(1 / var(--min-font-size)));
+}
+.textLayer .markedContent {
+  display: contents;
 }
 .textLayer ::selection {
   background: rgb(108 124 255 / 0.35);

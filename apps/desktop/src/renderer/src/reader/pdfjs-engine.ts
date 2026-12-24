@@ -27,7 +27,10 @@ export const pdfjsEngine: PdfEngine = {
             textLayer.replaceChildren()
             textLayer.style.width = canvas.style.width
             textLayer.style.height = canvas.style.height
-            textLayer.style.setProperty('--total-scale-factor', String(scale))
+            textLayer.style.setProperty(
+              '--total-scale-factor',
+              String(viewport.scale * viewport.userUnit)
+            )
             const task = page.render({
               canvas,
               viewport,
