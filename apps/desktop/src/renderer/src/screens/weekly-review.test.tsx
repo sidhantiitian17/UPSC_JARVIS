@@ -164,7 +164,7 @@ const practiceCard = (n: number): object => ({
 })
 
 describe('Weekly consolidation in Insights', () => {
-  it('checks a short practice set with exact fresh evidence and no writes', async () => {
+  it('checks a short practice set with exact evidence and no scheduling or credit writes', async () => {
     const cards = [practiceCard(1), practiceCard(2)]
     const api = setup(
       () => ({ status: 200, body: WEEK }),

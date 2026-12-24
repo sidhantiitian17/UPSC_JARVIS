@@ -94,3 +94,49 @@ def test_attempts_count_once_by_outcome_not_questions_or_joins(tmp_path):
     facts = c.get(PATH, headers=AUTH).json()["facts"]
     assert facts["scored_pyq_attempts"] == 2
     assert facts["review_ratings"] == 1
+
+
+def test_confirmed_topical_plan_counts_only_on_exact_day(tmp_path, monkeypatch):
+    import json
+
+    from jarvis.brain.study_context import daily_context
+    from jarvis.planner.topic_day import KEY
+    from tests.test_topic_day import setup
+
+    c, db, day = setup(tmp_path, monkeypatch)
+    before = daily_context(db, day)
+    body = {"day": str(day), "available_minutes": 120, "node_ids": ["day.m1", "day.m2"]}
+    draft = c.post("/planner/topic-day", json=body).json()
+    assert daily_context(db, day) == before
+    saved = c.post(
+        "/planner/topic-schedule/confirm",
+        json={
+            **body,
+            "preview_digest": draft["preview_digest"],
+            "expected_revision": draft["schedule_revision"],
+            "confirmed": True,
+            "replace_existing": False,
+        },
+    )
+    assert saved.status_code == 200
+    after = daily_context(db, day)
+    assert after.facts.plan_committed is True
+    assert after.revision != before.revision
+    assert after.facts.model_dump(exclude={"plan_committed"}) == before.facts.model_dump(
+        exclude={"plan_committed"}
+    )
+    assert daily_context(db, day + timedelta(days=1)).facts.plan_committed is False
+    raw = db.execute("select value_json from setting where key=?", (KEY,)).fetchone()[0]
+    invalid = json.loads(raw)
+    invalid["plans"][str(day)]["draft"]["status"] = "needs_adjustment"
+    for bad in ("not JSON", "{}", json.dumps(invalid)):
+        db.execute("update setting set value_json=? where key=?", (bad, KEY))
+        assert daily_context(db, day).facts.plan_committed is False
+    db.execute("update setting set value_json=? where key=?", (raw, KEY))
+    c.post(
+        "/planner/topic-schedule/clear",
+        json={"day": str(day), "expected_revision": saved.json()["revision"], "confirmed": True},
+    )
+    assert daily_context(db, day) == before
+    db.execute("insert into setting values (?,?)", (f"plan:{day}", '{"legacy":true}'))
+    assert daily_context(db, day).facts.plan_committed is True

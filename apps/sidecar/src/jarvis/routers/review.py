@@ -15,6 +15,7 @@ from jarvis.review.fsrs_service import (
     stats,
     submit_review_answer,
 )
+from jarvis.review.objective import summary as objective_summary
 from jarvis.review.risk import risk_snapshot
 from jarvis.review.weekly import weekly_summary
 from jarvis.state import AppState
@@ -100,6 +101,19 @@ class RiskOut(BaseModel):
     groups: list[RiskGroup]
 
 
+class DelayedRetrievalCohort(BaseModel):
+    min_delay_days: int
+    total: int
+    correct: int
+
+
+class DelayedRetrievalOut(BaseModel):
+    observed_first_responses: int
+    unmeasured_interval: int
+    cohorts: list[DelayedRetrievalCohort]
+    interpretation: str
+
+
 class ReviewAnswerIn(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     chosen_index: int = Field(ge=0, le=3)
@@ -155,6 +169,11 @@ def build_router(state: AppState) -> APIRouter:
         with state.lock:
             return weekly_summary(state.conn)
 
+    @router.get("/delayed-retrieval", response_model=DelayedRetrievalOut)
+    def delayed_retrieval() -> dict:
+        with state.lock:
+            return objective_summary(state.conn)
+
     @router.post("/cards/{card_id}/answer", response_model=ReviewAnswerOut)
     def answer(card_id: int, body: ReviewAnswerIn) -> dict:
         try:
@@ -172,12 +191,14 @@ def build_router(state: AppState) -> APIRouter:
     @router.get("/cards/{card_id}/preview", response_model=ReviewPreviewOut)
     def preview(card_id: int, revision: str) -> dict:
         try:
-            with state.lock:
+            with state.lock, transaction(state.conn):
                 return reveal_preview(state.conn, card_id, revision)
         except KeyError as e:
             raise HTTPException(404, "Card not found.") from e
         except (ReviewBindingError, StaleReview) as e:
             raise HTTPException(409, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
 
     @router.post("/cards/{card_id}/rate", response_model=RateOut)
     def rate(card_id: int, body: RateIn) -> dict:

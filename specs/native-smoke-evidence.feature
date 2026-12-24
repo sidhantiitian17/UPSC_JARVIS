@@ -63,6 +63,7 @@ Feature: native desktop functional smoke follows current study evidence rules
     Given the existing checked gate has produced a naturally due card
     When the owner opens the preview and reveals its recorded answer
     Then the exact current eligible card is visible and its receipt and history are unchanged
+    And a locally served preview records only its non-authorizing exposure marker
     When the existing CAS test rates that card while an old preview remains open
     Then that old preview refuses to reveal the changed card without additional rating effects
   Scenario: a linked passage is shown only after explicit local verification

@@ -8,13 +8,14 @@ import re
 import secrets
 import sqlite3
 from collections import defaultdict
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 from fsrs import Card, Rating, Scheduler
 
 from jarvis.gate.evidence import SOURCE_CHECKED
 from jarvis.library.annotations import AnnotationConflict, preview
 from jarvis.pyq.review_binding import bound_source, require_bound_source
+from jarvis.review.objective import previous_delay
 
 DEFAULT_DAILY_LIMIT = 40
 ANSWER_WINDOW = timedelta(minutes=10)
@@ -170,7 +171,10 @@ def rate_card(
     now: datetime | None = None,
     *,
     expected_revision: str | None = None,
+    objective: tuple[str, bool, int | None] | None = None,
 ) -> dict:
+    if objective is not None and not conn.in_transaction:
+        raise RuntimeError("Objective evidence requires a scheduling transaction.")
     if rating not in (1, 2, 3, 4):
         raise ValueError("rating must be 1 (Again), 2 (Hard), 3 (Good) or 4 (Easy)")
     row = conn.execute(
@@ -197,11 +201,18 @@ def rate_card(
         "update card set due = ?, state_json = ? where id = ?",
         (card.due.isoformat(), json.dumps(card.to_dict()), card_id),
     )
-    conn.execute(
+    receipt = conn.execute(
         "insert into review_log(card_id,rating,reviewed_at,scheduled_days,state_before_json) "
         "values (?,?,?,?,?)",
         (card_id, rating, at.isoformat(), days, row["state_json"]),
     )
+    if objective is not None:
+        answered_at, correct, elapsed = objective
+        conn.execute(
+            "insert into review_objective_evidence(review_log_id,answered_at,correct,elapsed_seconds) "
+            "values (?,?,?,?)",
+            (receipt.lastrowid, answered_at, int(correct), elapsed),
+        )
     return {"card_id": card_id, "due": card.due.isoformat(), "interval_days": round(days, 3)}
 
 
@@ -330,6 +341,81 @@ def _answer_key(card_id: int) -> str:
     return f"review_pending_answer:{card_id}"
 
 
+def _has_exposure(conn: sqlite3.Connection, card_id: int, revision: str) -> bool:
+    return (
+        conn.execute(
+            "select 1 from review_generation_exposure where card_id=? and revision=?",
+            (card_id, revision),
+        ).fetchone()
+        is not None
+    )
+
+
+def _mark_exposure(conn: sqlite3.Connection, card_id: int, revision: str) -> None:
+    """Non-authorizing tombstone: no answer text, choice, token, score or scheduling state."""
+    conn.execute(
+        "insert into review_generation_exposure(card_id,revision) values(?,?) "
+        "on conflict(card_id,revision) do nothing",
+        (card_id, revision),
+    )
+
+
+def preserve_pending_exposures(conn: sqlite3.Connection) -> None:
+    """In a backup copy, retain actual current-generation pending exposure before tokens are stripped."""
+    candidates = conn.execute(
+        "select key,value_json from setting where key glob 'review_pending_answer:*'"
+    ).fetchall()
+    for key, value in candidates:
+        try:
+            card_id = int(key.removeprefix("review_pending_answer:"))
+            if card_id <= 0 or key != _answer_key(card_id):
+                continue
+            pending = json.loads(value)
+            revision = pending["revision"]
+            token = pending["answer_receipt"]
+            answered = datetime.fromisoformat(pending["answered_at"])
+            date.fromisoformat(pending["local_day"])
+            if (
+                not isinstance(revision, str)
+                or not re.fullmatch(r"[0-9a-f]{64}", revision)
+                or not isinstance(token, str)
+                or not re.fullmatch(r"[0-9a-f]{64}", token)
+                or type(pending["chosen_index"]) is not int
+                or not 0 <= pending["chosen_index"] < 4
+                or answered.utcoffset() is None
+            ):
+                continue
+            card = conn.execute(
+                "select id,question_id,due,created_at,state_json from card where id=?", (card_id,)
+            ).fetchone()
+            if card is None:
+                continue
+            fields = dict(
+                zip(("card_id", "question_id", "due", "created_at", "state_json"), card, strict=True)
+            )
+            if _revision(conn, fields) == revision:
+                _mark_exposure(conn, card_id, revision)
+        except (KeyError, ValueError, TypeError, OverflowError):
+            continue
+
+
+def _first_response(conn: sqlite3.Connection, card_id: int, revision: str) -> bool:
+    """An answer after an observed same-generation reveal is not an app-tracked first answer."""
+    if _has_exposure(conn, card_id, revision):
+        return False
+    prior = conn.execute("select value_json from setting where key=?", (_answer_key(card_id),)).fetchone()
+    if prior is None:
+        return True
+    try:
+        data = json.loads(prior[0])
+        older = data["revision"]
+        return (
+            isinstance(older, str) and re.fullmatch(r"[0-9a-f]{64}", older) is not None and older != revision
+        )
+    except (ValueError, TypeError, KeyError):
+        return False
+
+
 def _answer_record(conn: sqlite3.Connection, card_id: int, revision: str, at: datetime) -> dict | None:
     row = conn.execute("select value_json from setting where key=?", (_answer_key(card_id),)).fetchone()
     if row is None:
@@ -405,10 +491,26 @@ def _reveal_fields(row: dict) -> dict:
     }
 
 
+def _validated_reveal_fields(row: dict) -> dict:
+    fields = _reveal_fields(row)
+    options = json.loads(row["options_json"])
+    if (
+        type(fields["answer_index"]) is not int
+        or not isinstance(options, list)
+        or not 0 <= fields["answer_index"] < len(options)
+        or not isinstance(fields["explanation"], str)
+        or not isinstance(fields["source_quote"], str)
+    ):
+        raise ValueError("Recorded answer is unavailable.")
+    return fields
+
+
 def reveal_preview(conn: sqlite3.Connection, card_id: int, revision: str) -> dict:
-    """No-credit preview; does not establish an answer or permit rating."""
+    """No-credit preview; only a served valid reveal leaves a non-authorizing exposure marker."""
     row = _eligible_row(conn, card_id, revision, _utc(None))
-    return _reveal_fields(row)
+    fields = _validated_reveal_fields(row)
+    _mark_exposure(conn, card_id, revision)
+    return fields
 
 
 def submit_review_answer(
@@ -419,6 +521,7 @@ def submit_review_answer(
     options = json.loads(row["options_json"])
     if type(chosen) is not int or not 0 <= chosen < len(options):
         raise ValueError("Choose a valid option.")
+    fields = _validated_reveal_fields(row)
     existing = _answer_record(conn, card_id, revision, at)
     if existing is None and resume:
         raise StaleReview("Your answer expired. Reload the queue and answer again.")
@@ -431,17 +534,25 @@ def submit_review_answer(
             "answered_at": at.isoformat(),
             "local_day": at.astimezone().date().isoformat(),
             "answer_receipt": secrets.token_hex(32),
+            "first_response": _first_response(conn, card_id, revision),
         }
         conn.execute(
             "insert into setting(key,value_json) values (?,?) "
             "on conflict(key) do update set value_json=excluded.value_json",
             (_answer_key(card_id), json.dumps(existing)),
         )
+    elif not _has_exposure(conn, card_id, revision):
+        # A pre-tombstone pending response is known exposure, not a new objective first response.
+        existing["first_response"] = False
+        conn.execute(
+            "update setting set value_json=? where key=?", (json.dumps(existing), _answer_key(card_id))
+        )
+    _mark_exposure(conn, card_id, revision)
     return {
         "chosen_index": chosen,
         "answer_receipt": existing["answer_receipt"],
         "correct": chosen == row["answer_index"],
-        **_reveal_fields(row),
+        **fields,
     }
 
 
@@ -453,8 +564,15 @@ def rate_answered_card(
     record = _answer_record(conn, card_id, revision, at)
     if record is None or record["answer_receipt"] != answer_receipt:
         raise StaleReview("Your answer expired or changed. Reload the queue and answer again.")
-    if record["chosen_index"] != row["answer_index"] and rating != 1:
+    correct = record["chosen_index"] == row["answer_index"]
+    if not correct and rating != 1:
         raise StaleReview("An incorrect objective answer must be rated Again.")
-    result = rate_card(conn, card_id, rating, at, expected_revision=revision)
+    objective = None
+    # The authoritative answer time was pinned at first response, not at rating.
+    # Legacy and expired replacement answers remain unlabelled.
+    if record.get("first_response") is True and _has_exposure(conn, card_id, revision):
+        answered = datetime.fromisoformat(record["answered_at"])
+        objective = (answered.isoformat(), correct, previous_delay(conn, card_id, answered))
+    result = rate_card(conn, card_id, rating, at, expected_revision=revision, objective=objective)
     conn.execute("delete from setting where key=?", (_answer_key(card_id),))
     return result

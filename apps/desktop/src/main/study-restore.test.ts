@@ -228,3 +228,24 @@ describe('restore service capability', () => {
     expect(await client.restore(ARCHIVE, OUTPUT, preview)).toBe('invalid')
   })
 })
+
+it('explicitly names the v21 to v22 upgrade and binds authorization to only that preview', async () => {
+  const previous = { ...preview, schema_version: 21 }
+  const confirm = restoreConfirmation(ARCHIVE, OUTPUT, previous)
+  expect(confirm.message).toContain('schema 21')
+  expect(confirm.message).toContain('schema 22')
+  expect(confirm.detail).toContain('objective answer evidence and generation exposure start empty')
+  expect(confirm.defaultId).toBe(0)
+  expect(confirm.buttons).toEqual(['Cancel', 'Restore and upgrade new database'])
+  const fetchImpl = vi
+    .fn<typeof fetch>()
+    .mockResolvedValue(new Response(JSON.stringify({ restored: true })))
+  const client = createRestoreClient({ ...options, fetchImpl })
+  expect(await client.restore(ARCHIVE, OUTPUT, previous)).toBe('restored')
+  expect(JSON.parse(String(fetchImpl.mock.calls[0][1]?.body))).toEqual({
+    archive: ARCHIVE,
+    output: OUTPUT,
+    preview: previous,
+    upgrade_schema_21_to_22: true
+  })
+})

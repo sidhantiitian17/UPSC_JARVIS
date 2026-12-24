@@ -6,7 +6,7 @@ from threading import Lock
 from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from jarvis.library import annotations, source_answers, study_cards
+from jarvis.library import annotations, compare, evidence_answer, source_answers, study_cards
 from jarvis.library.service import (
     IndexedPdfChanged,
     IndexedPdfMissing,
@@ -313,6 +313,47 @@ def build_router(state: AppState) -> APIRouter:
             raise HTTPException(409, str(exc)) from exc
         finally:
             qa_in_flight.release()
+
+    @router.post("/compare", response_model=compare.ComparisonOut)
+    def compare_books(body: compare.CompareBooks, response: Response) -> compare.ComparisonOut:
+        response.headers["Cache-Control"] = "no-store"
+        with state.lock:
+            return compare.compare(state.conn, body)
+
+    @router.post("/compare/recheck", response_model=compare.ComparedPassage)
+    def recheck_comparison(body: compare.PassageRef, response: Response) -> compare.ComparedPassage:
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            with state.lock:
+                return compare.recheck(state.conn, body)
+        except (KeyError, annotations.AnnotationConflict) as exc:
+            raise HTTPException(409, "The selected passage is unavailable or changed.") from exc
+
+    @router.post("/compare/evidence/preview", response_model=evidence_answer.EvidencePacket)
+    def evidence_preview(
+        body: evidence_answer.EvidencePreviewRequest, response: Response
+    ) -> evidence_answer.EvidencePacket:
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            with state.lock:
+                return evidence_answer.preview(state.conn, body)
+        except (KeyError, annotations.AnnotationConflict) as exc:
+            raise HTTPException(409, "A selected source is unavailable or changed.") from exc
+        except ValueError as exc:
+            raise HTTPException(422, "Selected evidence exceeds the local packet bounds.") from exc
+
+    @router.post("/compare/evidence/authorize", response_model=evidence_answer.AuthorizationPreview)
+    def review_evidence(
+        body: evidence_answer.AuthorizeEvidence, response: Response
+    ) -> evidence_answer.AuthorizationPreview:
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            with state.lock:
+                return evidence_answer.authorize(state.conn, body)
+        except (KeyError, annotations.AnnotationConflict) as exc:
+            raise HTTPException(409, "The selected source or packet is unavailable or changed.") from exc
+        except ValueError as exc:
+            raise HTTPException(422, "Confirm the exact bounded evidence packet.") from exc
 
     @router.get("/search", response_model=list[SearchHit])
     def search_chunks(q: str = Query(max_length=300), limit: int = Query(20, ge=1, le=100)) -> list[dict]:

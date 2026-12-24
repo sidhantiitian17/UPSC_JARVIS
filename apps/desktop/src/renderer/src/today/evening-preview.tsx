@@ -107,8 +107,8 @@ function PreviewBody({ onReview }: { onReview: () => void }): React.JSX.Element 
     <div className="mt-3 space-y-4 border-t border-line pt-4">
       <p className="text-sm text-muted">
         End the day with up to five cards from the eligible review queue at opening. Recall
-        mentally, then reveal what was recorded after checking the current queue. This read-only
-        snapshot earns no learning credit, rating, study session or XP.
+        mentally, then reveal what was recorded after checking the current queue. Served reveals mark
+        exposure only; this earns no learning credit, rating, study session or XP.
       </p>
       {snapshot.kind === 'loading' && <p role="status">Loading eligible cards…</p>}
       {snapshot.kind === 'error' && (
@@ -197,7 +197,7 @@ function PreviewBody({ onReview }: { onReview: () => void }): React.JSX.Element 
       )}
       {snapshot.kind === 'ready' && snapshot.cards.length > 0 && !card && (
         <p role="status">
-          Preview ended. Nothing recorded; the normal review queue is unchanged by this preview.
+          Preview ended. No review rating recorded; the normal review queue is unchanged by this preview.
         </p>
       )}
       <Button onClick={onReview}>Open normal Review</Button>

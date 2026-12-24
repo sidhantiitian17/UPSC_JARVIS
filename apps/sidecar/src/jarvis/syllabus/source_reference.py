@@ -1,0 +1,163 @@
+"""Owner-attested syllabus reference, pinned to exact local edition and ontology node."""
+
+import hashlib
+import json
+import re
+import sqlite3
+from secrets import token_hex
+from typing import Literal
+
+from fastapi import HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+
+from jarvis.library import annotations
+from jarvis.library.compare import ComparedPassage, Digest, Identity
+
+PREFIX = "syllabus_source_ref:"
+NOTICE = "https://upsc.gov.in/uploads/2026/05/Civil-Services-Preliminary-Examination-2026-Notice-E.pdf"
+
+
+class SourceRef(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    document_id: int = Field(gt=0)
+    chunk_id: int = Field(gt=0)
+
+
+class SaveRef(SourceRef):
+    source_digest: str = Field(pattern=r"^[a-f0-9]{64}$")
+    node_revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+    confirmed: bool
+    expected_mapping_revision: Digest | None
+
+
+class RemoveRef(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    expected_mapping_revision: Digest | None
+
+
+class SourceEvidence(ComparedPassage):
+    node_revision: Digest
+    mapping_revision: Digest | None
+
+
+class _StoredMapping(SourceRef):
+    document_id: Identity
+    chunk_id: Identity
+    node_revision: Digest
+    source_digest: Digest
+    generation: Digest | None = None
+
+
+class Status(BaseModel):
+    status: Literal["page-not-verified", "owner-mapped"]
+    official_notice: str = NOTICE
+    source: SourceEvidence | None = None
+    mapping_revision: Digest | None = None
+    invalid_mapping: bool = False
+
+
+def node_revision(conn: sqlite3.Connection, node_id: str) -> str:
+    row = conn.execute(
+        "select id,title,parent_id,kind,paper,source from syllabus_node where id=?", (node_id,)
+    ).fetchone()
+    if row is None:
+        raise HTTPException(404, "Syllabus node not found")
+    return hashlib.sha256(json.dumps(dict(row), sort_keys=True).encode()).hexdigest()
+
+
+def _record(conn: sqlite3.Connection, node_id: str) -> tuple[dict, str | None, bool]:
+    # Ask SQLite for raw bytes even if a corrupt TEXT value cannot be decoded.
+    # A BLOB containing valid-looking JSON is still not an owner mapping.
+    row = conn.execute(
+        "select typeof(value_json), cast(value_json as blob) from setting where key=?",
+        (PREFIX + node_id,),
+    ).fetchone()
+    if row is None:
+        return {}, None, False
+    storage_type, raw = row
+    revision = hashlib.sha256(storage_type.encode("ascii") + b"\0" + (raw or b"")).hexdigest()
+    if storage_type != "text":
+        return {}, revision, True
+    try:
+        value = json.loads(raw.decode("utf-8", errors="strict"))
+        if (
+            isinstance(value, dict)
+            and set(value) == {"generation"}
+            and isinstance(value["generation"], str)
+            and re.fullmatch(r"[a-f0-9]{64}", value["generation"])
+        ):
+            return {}, revision, False
+        return _StoredMapping.model_validate(value).model_dump(), revision, False
+    except (ValueError, TypeError, RecursionError):
+        return {}, revision, True
+
+
+def source_preview(conn: sqlite3.Connection, node_id: str, body: SourceRef) -> dict:
+    revision = node_revision(conn, node_id)
+    try:
+        return {
+            **annotations.preview(conn, body.document_id, body.chunk_id),
+            "node_revision": revision,
+            "mapping_revision": _record(conn, node_id)[1],
+        }
+    except KeyError:
+        raise HTTPException(404, "Local PDF paragraph not found") from None
+    except annotations.AnnotationConflict:
+        raise HTTPException(409, "Local PDF paragraph is no longer source-verified") from None
+
+
+def save(conn: sqlite3.Connection, node_id: str, body: SaveRef) -> Status:
+    if not body.confirmed:
+        raise HTTPException(422, "Owner confirmation required")
+    revision = node_revision(conn, node_id)
+    source = source_preview(conn, node_id, body)
+    if (
+        source["source_digest"] != body.source_digest
+        or revision != body.node_revision
+        or source["mapping_revision"] != body.expected_mapping_revision
+    ):
+        raise HTTPException(409, "Review the current PDF paragraph first")
+    record = {
+        "node_revision": revision,
+        "document_id": body.document_id,
+        "chunk_id": body.chunk_id,
+        "source_digest": body.source_digest,
+        "generation": token_hex(32),
+    }
+    conn.execute(
+        "insert into setting values (?,?) on conflict(key) do update set value_json=excluded.value_json",
+        (PREFIX + node_id, json.dumps(record)),
+    )
+    conn.commit()
+    return read(conn, node_id)
+
+
+def read(conn: sqlite3.Connection, node_id: str) -> Status:
+    revision = node_revision(conn, node_id)
+    record, mapping_revision, invalid_mapping = _record(conn, node_id)
+    try:
+        if record["node_revision"] == revision:
+            source = source_preview(
+                conn, node_id, SourceRef(document_id=record["document_id"], chunk_id=record["chunk_id"])
+            )
+            if source["source_digest"] == record["source_digest"]:
+                return Status(status="owner-mapped", source=source, mapping_revision=mapping_revision)
+    except (ValueError, TypeError, KeyError, HTTPException):
+        pass
+    return Status(
+        status="page-not-verified", mapping_revision=mapping_revision, invalid_mapping=invalid_mapping
+    )
+
+
+def clear(conn: sqlite3.Connection, node_id: str, body: RemoveRef) -> None:
+    node_revision(conn, node_id)
+    if _record(conn, node_id)[1] != body.expected_mapping_revision:
+        raise HTTPException(409, "Mapping changed; refresh before removing")
+    # Tombstone generation prevents an old empty-mapping preview from being
+    # replayed after an add/remove cycle. It retains no document or passage.
+    conn.execute(
+        "insert into setting values (?,?) on conflict(key) do update set value_json=excluded.value_json",
+        (PREFIX + node_id, json.dumps({"generation": token_hex(32)})),
+    )
+    conn.commit()

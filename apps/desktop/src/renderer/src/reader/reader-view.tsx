@@ -5,6 +5,7 @@ import type { PdfDocHandle, PdfEngine } from './pdf-engine'
 import { useGate } from '../gate/gate-host'
 import { useTimer } from '../timer/timer-context'
 import { BookmarkPanel } from './bookmark-panel'
+import { recheckPassage, verifyLoadedEdition, type CheckedPassage } from './checked-source'
 import { pdfjsEngine } from './pdfjs-engine'
 import { ZOOM_STEPS, clampPage, nextZoom } from './reader-state'
 
@@ -21,13 +22,20 @@ function describe(e: unknown): string {
   return `Could not open this PDF${e instanceof Error && e.message ? ` (${e.message})` : ''}.`
 }
 
-type Props = { documentId: number; onBack: () => void; engine?: PdfEngine; initialPage?: number }
+type Props = {
+  documentId: number
+  onBack: () => void
+  engine?: PdfEngine
+  initialPage?: number
+  initialCitation?: CheckedPassage
+}
 
 export function ReaderView({
   documentId,
   onBack,
   engine = pdfjsEngine,
-  initialPage
+  initialPage,
+  initialCitation
 }: Props): React.JSX.Element {
   const [doc, setDoc] = useState<LibraryDocument | null>(null)
   const [pdf, setPdf] = useState<PdfDocHandle | null>(null)
@@ -54,9 +62,24 @@ export function ReaderView({
       try {
         const info = await getDocumentInfo(documentId)
         const file = await getDocumentFile(documentId)
-        const opened = await engine.open(decodeBase64(file.base64))
+        const bytes = decodeBase64(file.base64)
+        if (initialCitation) {
+          if (initialCitation.document_id !== documentId || initialCitation.page !== initialPage)
+            throw new Error('The source locator does not match this document and page.')
+          await recheckPassage(initialCitation)
+          await verifyLoadedEdition(bytes, initialCitation)
+        }
+        const opened = await engine.open(bytes)
         if (!alive) return opened.destroy()
         handle = opened
+        if (
+          initialCitation &&
+          (initialCitation.page < 1 || initialCitation.page > opened.numPages)
+        ) {
+          throw new Error('The selected passage page is absent in the loaded edition.')
+        }
+        if (initialCitation?.syllabus_reference) await recheckPassage(initialCitation)
+        if (!alive) return
         const start = clampPage(initialPage ?? info.last_page, opened.numPages)
         savedPage.current = start
         setDoc(info)
@@ -64,12 +87,15 @@ export function ReaderView({
         setPageText(String(start))
         setPdf(opened)
       } catch (e) {
+        handle?.destroy()
+        handle = null
         if (alive) setError(describe(e))
       }
     })()
     return () => {
       alive = false
       handle?.destroy()
+      handle = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- initialPage is only used when opening
   }, [documentId, engine])
@@ -226,6 +252,34 @@ export function ReaderView({
         </div>
       )}
 
+      {pdf &&
+        initialCitation &&
+        page === initialCitation.page &&
+        !locked &&
+        !gate.annotationsLocked && (
+          <section
+            aria-label="Verified selected source"
+            className="max-h-48 shrink-0 overflow-auto rounded-lg border border-line bg-surface p-3 text-sm"
+          >
+            <h2 className="font-semibold">Verified passage</h2>
+            {initialCitation.syllabus_reference && (
+              <p className="text-xs text-muted">
+                Owner mapping checked at opening; exact local source, not proof of official origin
+                or coverage.
+              </p>
+            )}
+            <p className="text-xs text-muted">
+              Page {initialCitation.page} · paragraph {initialCitation.ordinal + 1} · extracted
+              character range {initialCitation.char_start}–{initialCitation.char_end}
+            </p>
+            <blockquote className="mt-2 whitespace-pre-wrap break-words">
+              {initialCitation.quote}
+            </blockquote>
+            <p className="mt-2 text-xs text-muted">
+              Exact indexed text and verified PDF edition, not a visual line number.
+            </p>
+          </section>
+        )}
       <div className="flex min-h-0 flex-1 gap-3">
         <div
           ref={scrollRef}

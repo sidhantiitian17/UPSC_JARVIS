@@ -12,6 +12,7 @@ import { EmptyState } from '../components/empty-state'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { SCREEN_META } from '../screens'
+import { SyllabusSourcePanel } from '../syllabus/syllabus-source-panel'
 import { SyllabusMindMap } from '../syllabus/syllabus-mind-map'
 
 /** Paths come from the displayed ontology edges, not a prefix convention on node IDs. */
@@ -248,6 +249,7 @@ export function SyllabusScreen(): React.JSX.Element {
           </p>
         </Card>
       )}
+      {tree && tree.length > 0 && <SyllabusSourcePanel tree={tree} />}
       {mappedNode && mappedBranch && (
         <SyllabusMindMap
           node={mappedNode}

@@ -10,3 +10,9 @@ Feature: Read-only locally synchronized study coach
     When reading the activity snapshot
     Then none are counted as a checked gate pass, scored PYQ or submitted Mains answer
     And the route requires the session bearer and offers no write method
+
+  Scenario: Generic or exact topical commitment
+    Given an owner-confirmed local topical schedule for one date
+    Then daily context marks plan committed only for that exact date
+    And a preview alone, expired date, corrupt record or removed plan does not count
+    And no time, mastery, study counts or source content is inferred from the plan

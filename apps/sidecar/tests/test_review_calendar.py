@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from jarvis.db.migrate import connect, migrate
+from jarvis.db.migrate import connect, migrate, transaction
 from jarvis.review.fsrs_service import (
     StaleReview,
     _day_start,
@@ -173,8 +173,10 @@ def test_fall_back_early_morning_receipts_are_not_forgotten(conn, in_timezone, m
         revision = service._revision(conn, due_rows[denied])
         with pytest.raises(StaleReview, match="distinct-card review limit"):
             submit_review_answer(conn, denied, revision, 0)
-    answered = submit_review_answer(conn, early, item["revision"], item["answer_index"])
-    rate_answered_card(conn, early, item["revision"], 3, answered["answer_receipt"])
+    with transaction(conn):
+        answered = submit_review_answer(conn, early, item["revision"], item["answer_index"])
+    with transaction(conn):
+        rate_answered_card(conn, early, item["revision"], 3, answered["answer_receipt"])
     assert reviewed_today(conn, now) == 2
     assert stats(conn, now)["remaining_today"] == 0
     assert conn.execute("select count(*) from review_log").fetchone()[0] == 5

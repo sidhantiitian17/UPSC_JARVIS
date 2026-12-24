@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from jarvis.db.migrate import transaction
-from jarvis.planner import intention, start_delay
+from jarvis.planner import intention, mock_calendar, start_delay, topic_day
 from jarvis.planner.service import build_horizon, commit_plan, planner_status, preview_plan, recovery_preview
 from jarvis.state import AppState
 
@@ -153,6 +153,44 @@ def build_router(state: AppState) -> APIRouter:
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+    @router.post("/topic-day", response_model=topic_day.TopicDayOut)
+    def topic_preview(body: topic_day.TopicDayIn) -> dict:
+        try:
+            with state.lock:
+                return topic_day.preview(state.conn, body, current_time())
+        except (mock_calendar.Conflict, topic_day.Conflict) as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @router.get("/topic-schedule", response_model=topic_day.TopicScheduleView)
+    def topic_schedule(day: date) -> topic_day.TopicScheduleView:
+        try:
+            with state.lock:
+                return topic_day.schedule_view(state.conn, day)
+        except topic_day.Conflict as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @router.post("/topic-schedule/confirm", response_model=topic_day.TopicScheduleView)
+    def confirm_topic_day(body: topic_day.ConfirmTopicDay) -> topic_day.TopicScheduleView:
+        try:
+            with state.lock, transaction(state.conn):
+                return topic_day.confirm(state.conn, body, current_time())
+        except (mock_calendar.Conflict, topic_day.Conflict) as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @router.post("/topic-schedule/clear", response_model=topic_day.TopicScheduleView)
+    def clear_topic_day(body: topic_day.ClearTopicDay) -> topic_day.TopicScheduleView:
+        try:
+            with state.lock, transaction(state.conn):
+                return topic_day.clear(state.conn, body)
+        except topic_day.Conflict as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
     @router.post("/plan", response_model=DailyPreview)
     def plan(body: PlanIn) -> dict:
         with state.lock:
@@ -162,6 +200,13 @@ def build_router(state: AppState) -> APIRouter:
     def commit(body: CommitIn) -> dict:
         with state.lock, transaction(state.conn):
             now = current_time()
+            try:
+                if topic_day.has_schedule(state.conn, now.astimezone().date()):
+                    raise topic_day.Conflict(
+                        "A confirmed topic schedule exists today; remove it explicitly first."
+                    )
+            except topic_day.Conflict as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
             preview = preview_plan(state.conn, body.free_hours, now)
             if (preview["preview_date"], preview["preview_digest"]) != (
                 body.preview_date.isoformat(),

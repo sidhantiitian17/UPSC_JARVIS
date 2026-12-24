@@ -32,3 +32,12 @@ Feature: Review queue (FSRS)
     Given the distinct-card allowance is exhausted and an already-rated card is due again
     Then the dashboard exposes the authoritative eligible queue count independently of remaining slots
     And the Today action still opens Review, without crediting another distinct card
+
+  Scenario: Delayed retrieval uses observed first responses, not self-rated history
+    Given a current answer-first receipt and a preceding logged practice
+    When the owner consumes that exact receipt in the scheduling transaction
+    Then objective correctness and the actual answer timestamp are recorded atomically
+    And the elapsed interval is measured at answer time, not rating time
+    And legacy, preview-only, expired replacement, stale and duplicate responses never create objective evidence
+    And served previews retain only non-authorizing per-generation exposure markers
+    And overlapping 1-day and 7-day cohorts report correct and total observations, not exam accuracy

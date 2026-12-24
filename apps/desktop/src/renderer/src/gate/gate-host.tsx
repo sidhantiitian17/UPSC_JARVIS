@@ -11,11 +11,12 @@ import {
 } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { getAwaitingGate } from '../api/client'
+import type { CheckedPassage } from '../reader/checked-source'
 import { GateView, type GateClose } from './gate-view'
 import { PrivacyDeleteDialog, type PrivacyDeleteRequest } from '../privacy/privacy-delete-dialog'
 
 type OpenArgs = { sessionId: number; documentId: number }
-type ReaderRequest = { documentId: number; page: number }
+type ReaderRequest = { documentId: number; page: number; citation?: CheckedPassage }
 
 type GateApi = {
   openGate: (a: OpenArgs) => void

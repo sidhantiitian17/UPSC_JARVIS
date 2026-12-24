@@ -15,6 +15,7 @@ import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { useGate } from '../gate/gate-host'
 import { PlanCard } from '../planner/plan-card'
+import { TopicCalendar } from '../planner/topic-calendar'
 import { StartDelayCard } from '../planner/start-delay-card'
 import { RecoveryCard } from '../planner/recovery-card'
 import { HorizonCard } from '../planner/horizon-card'
@@ -267,6 +268,7 @@ export function TodayScreen(): React.JSX.Element {
         }
       />
       <PlanCard />
+      <TopicCalendar />
       <StartDelayCard />
       <HorizonCard />
       <RecoveryCard />

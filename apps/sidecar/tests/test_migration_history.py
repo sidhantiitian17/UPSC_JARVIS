@@ -1,4 +1,5 @@
 """Migration-history safeguards for owner databases, including branch divergence."""
+import sqlite3
 from pathlib import Path
 
 import pytest
@@ -44,6 +45,48 @@ def test_version_eight_owner_data_can_upgrade_and_reopen(tmp_path):
     conn = connect(path)
     assert migrate(conn) == latest_version()
     assert snapshot(conn) == after
+    conn.close()
+
+
+def test_version_21_review_history_upgrades_without_invented_objective_evidence(tmp_path):
+    path = tmp_path / "study.db"
+    conn = connect(path)
+    migrate(conn, target=21)
+    conn.execute("insert into question(kind,source,stem,created_at) values ('mcq','generated','q','t')")
+    conn.execute("insert into card(question_id,due,state_json,created_at) values (1,'t','{}','t')")
+    conn.execute("insert into review_log(card_id,rating,reviewed_at) values (1,4,'t')")
+    before = [tuple(row) for row in conn.execute("select * from review_log")]
+    conn.close()
+
+    conn = connect(path)
+    assert migrate(conn, target=22) == 22
+    assert [tuple(row) for row in conn.execute("select * from review_log")] == before
+    assert conn.execute("select count(*) from review_objective_evidence").fetchone()[0] == 0
+    assert conn.execute("select count(*) from review_generation_exposure").fetchone()[0] == 0
+    insert = "insert into review_objective_evidence values (?, 't', ?, ?)"
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(insert, (999, 1, 5))
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(insert, (1, 2, 5))
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(insert, (1, 1, -1))
+    conn.execute(insert, (1, 1, 5))
+    conn.execute("delete from review_log where id=1")
+    assert conn.execute("select count(*) from review_objective_evidence").fetchone()[0] == 0
+
+    expose = "insert into review_generation_exposure(card_id,revision) values (?,?)"
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(expose, (999, "a" * 64))
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(expose, (1, "G" * 64))
+    conn.execute(expose, (1, "a" * 64))
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(expose, (1, "a" * 64))
+    conn.execute(expose, (1, "b" * 64))
+    assert conn.execute("select count(*) from review_generation_exposure").fetchone()[0] == 2
+    conn.execute("delete from card where id=1")
+    assert conn.execute("select count(*) from review_generation_exposure").fetchone()[0] == 0
+    assert conn.execute("pragma foreign_key_check").fetchall() == []
     conn.close()
 
 

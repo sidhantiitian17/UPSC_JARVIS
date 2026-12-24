@@ -9,6 +9,7 @@ from datetime import date, datetime, time, timedelta
 from pydantic import BaseModel, ConfigDict
 
 from jarvis.gate.evidence import checked_pass
+from jarvis.planner import topic_day
 
 
 class DailyStudyFacts(BaseModel):
@@ -47,7 +48,9 @@ def daily_context(conn: sqlite3.Connection, local_day: date) -> DailyStudyContex
             and {within("finished_at")}) as scored_pyq_attempts,
           (select count(*) from mains_attempt where status='submitted'
             and finished_ms>=:start_ms and finished_ms<:end_ms) as mains_submissions,
-          exists(select 1 from setting where key=:plan) as plan_committed
+          exists(select 1 from setting where key=:plan) as plan_committed,
+          (select value_json from setting where key=:topic_key
+            and typeof(value_json)='text' and length(value_json)<=:topic_limit) as topic_schedule
         """,
         {
             "start": start.isoformat(),
@@ -55,8 +58,18 @@ def daily_context(conn: sqlite3.Connection, local_day: date) -> DailyStudyContex
             "start_ms": int(start.timestamp() * 1000),
             "end_ms": int(end.timestamp() * 1000),
             "plan": f"plan:{local_day.isoformat()}",
+            "topic_key": topic_day.KEY,
+            "topic_limit": topic_day.MAX_SCHEDULE_CHARS,
         },
     ).fetchone()
-    facts = DailyStudyFacts(**dict(row))
+    fields = dict(row)
+    raw_schedule = fields.pop("topic_schedule")
+    if not fields["plan_committed"] and raw_schedule is not None:
+        try:
+            fields["plan_committed"] = local_day.isoformat() in topic_day.parse_schedule(raw_schedule).plans
+        except topic_day.Conflict:
+            # Corrupt settings never prove an owner commitment. Do not leak contents.
+            pass
+    facts = DailyStudyFacts(**fields)
     payload = f"daily-v1:{local_day}:{facts.model_dump_json()}".encode()
     return DailyStudyContext(local_date=local_day, revision=hashlib.sha256(payload).hexdigest(), facts=facts)

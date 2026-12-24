@@ -1,0 +1,60 @@
+// @vitest-environment node
+import { createHash } from 'node:crypto'
+import { expect, it, vi } from 'vitest'
+import { recheckPassage, verifyLoadedEdition, type CheckedPassage } from './checked-source'
+
+vi.mock('../api/client', () => ({ api: vi.fn() }))
+import { api } from '../api/client'
+
+it('checks the actual loaded byte buffer before a citation can accompany a PDF', async () => {
+  const bytes = new Uint8Array([1, 2, 3])
+  const citation: CheckedPassage = {
+    document_id: 1,
+    chunk_id: 2,
+    source_digest: 'a'.repeat(64),
+    book_sha256: createHash('sha256').update(bytes).digest('hex'),
+    page: 1,
+    ordinal: 0,
+    char_start: 0,
+    char_end: 3,
+    quote: 'abc'
+  }
+  await expect(verifyLoadedEdition(bytes, citation)).resolves.toBeUndefined()
+  await expect(verifyLoadedEdition(new Uint8Array([1, 2, 4]), citation)).rejects.toThrow(
+    /edition differs/
+  )
+})
+
+it('refuses a changed syllabus mapping or edition after the opening request was captured', async () => {
+  const expected: CheckedPassage = {
+    document_id: 3,
+    chunk_id: 4,
+    page: 12,
+    ordinal: 1,
+    char_start: 5,
+    char_end: 8,
+    quote: 'abc',
+    source_digest: 'a'.repeat(64),
+    book_sha256: 'b'.repeat(64),
+    syllabus_reference: {
+      node_id: 'fixture',
+      node_revision: 'c'.repeat(64),
+      mapping_revision: 'f'.repeat(64)
+    }
+  }
+  const source = { ...expected, node_revision: expected.syllabus_reference!.node_revision }
+  vi.mocked(api).mockResolvedValueOnce({
+    status: 'owner-mapped',
+    mapping_revision: 'e'.repeat(64),
+    source
+  })
+  await expect(recheckPassage(expected)).rejects.toThrow(/mapping changed/)
+  vi.mocked(api)
+    .mockResolvedValueOnce({
+      status: 'owner-mapped',
+      mapping_revision: expected.syllabus_reference!.mapping_revision,
+      source
+    })
+    .mockResolvedValueOnce({ ...expected, book_sha256: 'd'.repeat(64) })
+  await expect(recheckPassage(expected)).rejects.toThrow(/passage changed/)
+})

@@ -18,7 +18,7 @@ from jarvis.mains.outline import count as count_mains_outlines
 from jarvis.mains.practice import clear_outline_origins
 from jarvis.mains.timed_sets import clear as clear_mains_timed_set
 from jarvis.mains.timed_sets import count as count_mains_timed_sets
-from jarvis.planner import intention, mock_calendar, start_delay
+from jarvis.planner import intention, mock_calendar, start_delay, topic_day
 from jarvis.pyq.bouncers import clear_marks, count_saved
 
 CATEGORY_IDS = (
@@ -37,12 +37,12 @@ RETENTION = "Kept until you delete it."
 _CATEGORIES = {
     "library": {
         "title": "Library text",
-        "description": "PDF titles and searchable text, plus paragraph annotations with optional private notes. The count includes documents and annotations. The PDF files stay where you keep them.",
-        "warning": "This also removes sessions tied to those books, gate results, generated recall questions and their review cards/logs, Mains citation copies and owner assessments, paragraph annotations and their private notes, and source-linked PYQ three-pass plans with private analysis. Independent PYQ cards and practice receipts remain. AI cache, vault notes and existing backups may retain copies.",
+        "description": "PDF titles and searchable text, plus paragraph annotations with optional private notes. The count includes documents, annotations and owner-mapped syllabus references. The PDF files stay where you keep them.",
+        "warning": "This also removes sessions tied to those books, gate results, generated recall questions and their review cards/logs, Mains citation copies and owner assessments, paragraph annotations, their private notes, owner-mapped syllabus references, and source-linked PYQ three-pass plans with private analysis. Independent PYQ cards and practice receipts remain. AI cache, vault notes and existing backups may retain copies.",
     },
     "study_history": {
         "title": "Study history",
-        "description": "Reading sessions, recall answers and confidence, results, syllabus tags, PYQ practice, private drill notes, sectional mini-mocks, Bouncer labels, three-pass plans with private owner analysis, saved study intentions, source-bound planned starts and owner-entered mock calendar events.",
+        "description": "Reading sessions, recall answers and confidence, results, syllabus tags, PYQ practice, private drill notes, sectional mini-mocks, Bouncer labels, three-pass plans with private owner analysis, saved study intentions, source-bound planned starts and owner-entered mock calendar events and confirmed topic schedules.",
         "warning": "Your coverage and streak are rebuilt from this, so they reset. Three-pass plans, private analysis, saved study intentions, planned starts and mock calendar events are removed. Existing backups may retain copies. Private distractor reasons and PYQ notebook bookmarks and notes are also removed. Review cards stay until separately deleted.",
     },
     "mains_practice": {
@@ -57,8 +57,8 @@ _CATEGORIES = {
     },
     "review": {
         "title": "Review cards",
-        "description": "Spaced-repetition cards and the log of every review.",
-        "warning": "Cards for questions you got wrong will no longer come back.",
+        "description": "Spaced-repetition cards, review history, observed objective first-response evidence and card-generation exposure markers.",
+        "warning": "Cards for questions you got wrong will no longer come back. This also deletes their recorded delayed-retrieval evidence.",
     },
     "focus": {
         "title": "Focus Guard samples",
@@ -96,7 +96,8 @@ def _count(conn: sqlite3.Connection, sql: str) -> int:
 def _counts(conn: sqlite3.Connection) -> dict[str, int]:
     return {
         "library": _count(conn, "select count(*) from document")
-        + _count(conn, "select count(*) from paragraph_annotation"),
+        + _count(conn, "select count(*) from paragraph_annotation")
+        + _count(conn, "select count(*) from setting where key glob 'syllabus_source_ref:*'"),
         "study_history": _count(conn, "select count(*) from study_session")
         + _count(conn, "select count(*) from pyq_practice_attempt")
         + _count(conn, "select count(*) from pyq_sectional")
@@ -106,7 +107,8 @@ def _counts(conn: sqlite3.Connection) -> dict[str, int]:
         + count_saved(conn)
         + intention.privacy_count(conn)
         + start_delay.privacy_count(conn)
-        + mock_calendar.privacy_count(conn),
+        + mock_calendar.privacy_count(conn)
+        + topic_day.privacy_count(conn),
         "mains_practice": _count(conn, "select count(*) from mains_attempt")
         + count_mains_outlines(conn)
         + count_mains_citations(conn)
@@ -179,6 +181,7 @@ def delete_category(conn: sqlite3.Connection, category: str) -> None:
             clear_marks(conn)
             intention.privacy_clear(conn)
             mock_calendar.privacy_clear(conn)
+            topic_day.privacy_clear(conn)
         elif category == "library":
             _delete_study_history(conn)
             conn.execute("delete from link where src_type='pyq' and dst_type='chunk' and kind='source'")
@@ -188,6 +191,7 @@ def delete_category(conn: sqlite3.Connection, category: str) -> None:
             clear_mains_citations(conn)
             conn.execute("delete from question where source in ('generated','fallback')")
             conn.execute("delete from document")
+            conn.execute("delete from setting where key glob 'syllabus_source_ref:*'")
             conn.execute(
                 "delete from setting where key glob 'recall_proof:*' or key glob 'manual_recall_source:*'"
             )

@@ -70,7 +70,7 @@ function ConsolidationPanel(): React.JSX.Element {
           <h3 className="font-semibold">Weekly consolidation</h3>
           <p className="mt-1 text-sm text-muted">
             Practise up to 30 recorded questions from today’s eligible review queue. No scheduling
-            ratings, study credit or XP.
+            ratings, study credit or XP. Served reveals only mark exposure.
           </p>
         </div>
         <Button aria-expanded={open} onClick={() => setOpen(!open)}>

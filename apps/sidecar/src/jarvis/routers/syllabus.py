@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel
 
 from jarvis.state import AppState
+from jarvis.syllabus import source_reference
 from jarvis.syllabus.ontology import (
     PACKAGED_SYLLABUS_FILES,
     OntologyError,
@@ -39,6 +40,27 @@ def build_router(state: AppState, syllabus_dir: Path, *, strict_config: bool = F
     def tree() -> list[dict]:
         with state.lock:
             return build_tree(state.conn)
+
+    @router.get("/source-reference/{node_id}", response_model=source_reference.Status)
+    def source_status(node_id: str):
+        with state.lock:
+            return source_reference.read(state.conn, node_id)
+
+    @router.post("/source-reference/{node_id}/preview")
+    def source_preview(node_id: str, body: source_reference.SourceRef):
+        with state.lock:
+            return source_reference.source_preview(state.conn, node_id, body)
+
+    @router.put("/source-reference/{node_id}", response_model=source_reference.Status)
+    def source_save(node_id: str, body: source_reference.SaveRef):
+        with state.lock:
+            return source_reference.save(state.conn, node_id, body)
+
+    @router.delete("/source-reference/{node_id}", status_code=204)
+    def source_delete(node_id: str, body: source_reference.RemoveRef):
+        with state.lock:
+            source_reference.clear(state.conn, node_id, body)
+        return Response(status_code=204)
 
     @router.post("/reload", response_model=ReloadOut)
     def reload() -> dict[str, int]:

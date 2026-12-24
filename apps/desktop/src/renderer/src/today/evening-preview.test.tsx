@@ -62,7 +62,7 @@ vi.mocked(revealReviewPreview).mockImplementation(async (i) => ({
   source_quote: `Source passage ${i}`
 }))
 
-it('opens explicitly, caps the read-only snapshot at five in existing order, and reveals exact evidence', async () => {
+it('opens explicitly, caps the no-credit snapshot at five in existing order, and reveals exact evidence', async () => {
   vi.mocked(getReviewQueue).mockResolvedValue(Array.from({ length: 7 }, (_, i) => card(i + 1)))
   render(view())
   expect(getReviewQueue).not.toHaveBeenCalled()
@@ -78,7 +78,7 @@ it('opens explicitly, caps the read-only snapshot at five in existing order, and
     expect(screen.getByText(`Source passage ${i}`)).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: i < 5 ? 'Next card' : 'Finish preview' }))
   }
-  expect(screen.getByRole('status')).toHaveTextContent(/preview ended.*nothing recorded/i)
+  expect(screen.getByRole('status')).toHaveTextContent(/preview ended.*no review rating recorded/i)
   expect(screen.queryByText('Question 6')).not.toBeInTheDocument()
   expect(getReviewQueue).toHaveBeenCalledTimes(6)
   expect(revealReviewPreview).toHaveBeenCalledTimes(5)

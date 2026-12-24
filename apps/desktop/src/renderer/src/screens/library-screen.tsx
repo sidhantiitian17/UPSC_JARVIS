@@ -14,6 +14,8 @@ import { SCREEN_META } from '../screens'
 import { useGate } from '../gate/gate-host'
 import { ReaderView } from '../reader/reader-view'
 import { AnnotationManager } from '../reader/annotation-manager'
+import { BookComparison } from '../reader/book-comparison'
+import type { CheckedPassage } from '../reader/checked-source'
 import { useTimer } from '../timer/timer-context'
 
 function addError(e: unknown): string {
@@ -40,6 +42,7 @@ export function LibraryScreen(): React.JSX.Element {
   const [reader, setReader] = useState<{
     documentId: number
     page?: number
+    citation?: CheckedPassage
     revision: number
   } | null>(null)
   const [handledRequest, setHandledRequest] = useState<typeof readerRequest>(null)
@@ -113,6 +116,7 @@ export function LibraryScreen(): React.JSX.Element {
         key={reader.revision}
         documentId={reader.documentId}
         initialPage={reader.page}
+        initialCitation={reader.citation}
         onBack={() => setReader(null)}
       />
     )
@@ -180,6 +184,20 @@ export function LibraryScreen(): React.JSX.Element {
               className="min-h-10 w-full rounded-lg border border-line bg-app-bg px-3 text-sm"
             />
           </form>
+
+          {docs.length >= 2 && !annotationLock && (
+            <BookComparison
+              docs={docs}
+              onOpen={(citation) =>
+                setReader({
+                  documentId: citation.document_id,
+                  page: citation.page,
+                  citation,
+                  revision: 0
+                })
+              }
+            />
+          )}
 
           {hits && (
             <Card>

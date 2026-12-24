@@ -24,6 +24,12 @@ from jarvis.db.migrate import load_migrations, migrate
 DATABASE = "jarvis.db"
 MANIFEST = "manifest.json"
 FORMAT_VERSION = 1
+LEGACY_SCHEMA = 21
+UPGRADE_SCHEMA = 22
+# Independently pinned from the last v21 release migration prefix, with parsed
+# SQL statements (not platform-dependent CRLF bytes).
+LEGACY_ROSTER_SHA = "efe1c826b6114a3daa2ba7a9637624b9e9e9c1854828a0ad97afbdd601ddc12d"
+
 MAX_DATABASE = 512 << 20
 MAX_ARCHIVE = 513 << 20
 MAX_MANIFEST = 4 << 10
@@ -82,18 +88,31 @@ def _schema(conn: sqlite3.Connection) -> list[tuple]:
     ).fetchall()
 
 
-def _validate_snapshot(path: Path, *, scrubbed: bool) -> None:
+def _legacy_upgrade_available() -> bool:
+    migrations = load_migrations()
+    if len(migrations) != UPGRADE_SCHEMA or migrations[-1].name != "review_objective_evidence":
+        return False
+    prefix = [(m.version, m.name, m.up, m.down) for m in migrations[:LEGACY_SCHEMA]]
+    roster = hashlib.sha256(json.dumps(prefix, ensure_ascii=True, separators=(",", ":")).encode()).hexdigest()
+    return roster == LEGACY_ROSTER_SHA
+
+
+def _validate_snapshot(path: Path, *, scrubbed: bool, schema_version: int | None = None) -> None:
     with path.open("rb") as file:
         header = file.read(20)
     if not header.startswith(b"SQLite format 3\x00") or header[18:20] != b"\x01\x01":
         raise BackupError("The backup is not a standalone SQLite snapshot.")
 
-    migrations = [(m.version, m.name) for m in load_migrations()]
+    known_migrations = load_migrations()
+    version = len(known_migrations) if schema_version is None else schema_version
+    if version != len(known_migrations) and not (version == LEGACY_SCHEMA and _legacy_upgrade_available()):
+        raise BackupError("Unsupported study schema version.")
+    migrations = [(m.version, m.name) for m in known_migrations[:version]]
     with (
         closing(sqlite3.connect(":memory:", isolation_level=None)) as reference,
         closing(_read_only(path, snapshot=True)) as db,
     ):
-        migrate(reference)
+        migrate(reference, target=version)
         db.execute("pragma trusted_schema=off")
         if _schema(db) != _schema(reference):
             raise BackupError("The backup uses an unsupported study database schema.")
@@ -135,6 +154,11 @@ def _snapshot(source: Path, destination: Path) -> None:
 
     with closing(sqlite3.connect(destination, isolation_level=None)) as copy:
         copy.execute("pragma secure_delete=on")
+        # Pending tokens are not backup authority; preserve only a current-generation
+        # non-authorizing exposure tombstone before secure deletion.
+        from jarvis.review.fsrs_service import preserve_pending_exposures
+
+        preserve_pending_exposures(copy)
         for table in TRANSIENT_TABLES:
             copy.execute(f"delete from {table}")
         copy.execute(
@@ -223,7 +247,10 @@ def _manifest(z: ZipFile) -> dict:
         type(manifest["format_version"]) is not int
         or manifest["format_version"] != FORMAT_VERSION
         or type(manifest["schema_version"]) is not int
-        or manifest["schema_version"] != len(load_migrations())
+        or (
+            manifest["schema_version"] != len(load_migrations())
+            and not (manifest["schema_version"] == LEGACY_SCHEMA and _legacy_upgrade_available())
+        )
     ):
         raise BackupError("This backup format or study schema version is not supported.")
     if (
@@ -267,7 +294,9 @@ def inspect_backup(archive: Path) -> dict:
         return {**manifest, "archive_sha256": _archive_fingerprint(file)}
 
 
-def restore_backup(archive: Path, output: Path, *, preview: dict | None = None) -> None:
+def restore_backup(
+    archive: Path, output: Path, *, preview: dict | None = None, upgrade_v21: bool = False
+) -> None:
     _absent(output, database=True)
     if not archive.is_file():
         raise BackupError("The backup ZIP does not exist.")
@@ -279,6 +308,14 @@ def restore_backup(archive: Path, output: Path, *, preview: dict | None = None) 
             _check_archive_envelope(file)
             with ZipFile(file) as z:
                 manifest = _manifest(z)
+                if (
+                    manifest["schema_version"] == LEGACY_SCHEMA
+                    and len(load_migrations()) == UPGRADE_SCHEMA
+                    and upgrade_v21 is not True
+                ):
+                    raise BackupError(
+                        "Schema 21 needs explicit permission to upgrade the isolated restore to 22."
+                    )
                 if preview is not None:
                     fingerprint = _archive_fingerprint(file)
                     if preview != {**manifest, "archive_sha256": fingerprint}:
@@ -296,8 +333,39 @@ def restore_backup(archive: Path, output: Path, *, preview: dict | None = None) 
                     raise BackupError("The backup changed during restore.")
         if size != manifest["bytes"] or digest.hexdigest() != manifest["sha256"]:
             raise BackupError("The study database does not match the backup manifest.")
-        _validate_snapshot(snapshot, scrubbed=True)
+        version = manifest["schema_version"]
+        _validate_snapshot(snapshot, scrubbed=True, schema_version=version)
+        if version == LEGACY_SCHEMA and len(load_migrations()) == UPGRADE_SCHEMA:
+            _upgrade_previous_snapshot(snapshot)
         _publish(snapshot, output, database=True)
+
+
+def _upgrade_previous_snapshot(snapshot: Path) -> None:
+    """Migrate only the already digest-checked, exact v21 staging copy."""
+    if not _legacy_upgrade_available():
+        raise BackupError("The known schema 21 upgrade is unavailable.")
+    try:
+        with closing(sqlite3.connect(snapshot, isolation_level=None)) as copy:
+            copy.execute("pragma foreign_keys=on")
+            copy.execute("pragma trusted_schema=off")
+            before_tables = {row[1] for row in _schema(copy) if row[0] == "table"}
+            migrate(copy, target=UPGRADE_SCHEMA)
+            after_tables = {row[1] for row in _schema(copy) if row[0] == "table"}
+            # Migration 22 must never infer correctness/exposure from older ratings.
+            # Check all newly created tables, not only one known evidence table.
+            gained = after_tables - before_tables
+            if not {"review_objective_evidence", "review_generation_exposure"} <= gained:
+                raise BackupError("Expected schema 22 evidence tables were not created.")
+            for name in gained:
+                quoted = '"' + name.replace('"', '""') + '"'
+                if copy.execute(f"select 1 from {quoted} limit 1").fetchone() is not None:
+                    raise BackupError("The upgrade unexpectedly generated new study evidence.")
+            copy.execute("pragma journal_mode=delete")
+        if snapshot.stat().st_size > MAX_DATABASE:
+            raise BackupError("Upgraded database is larger than this backup format permits.")
+        _validate_snapshot(snapshot, scrubbed=True)
+    except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
+        raise BackupError("The isolated schema 21 to 22 upgrade failed.") from exc
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -312,6 +380,11 @@ def main(argv: list[str] | None = None) -> int:
     restore = commands.add_parser("restore", help="Restore your own backup to a new, unused database path.")
     restore.add_argument("--archive", type=Path, required=True)
     restore.add_argument("--output", type=Path, required=True)
+    restore.add_argument(
+        "--upgrade-v21",
+        action="store_true",
+        help="Explicitly authorize upgrading a verified schema 21 archive to schema 22 in the new copy.",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -319,7 +392,7 @@ def main(argv: list[str] | None = None) -> int:
             create_backup(args.database, args.output)
             print("Private study backup written to the requested path. Keep it local.")
         else:
-            restore_backup(args.archive, args.output)
+            restore_backup(args.archive, args.output, upgrade_v21=args.upgrade_v21)
             print("Study database restored to a new path. Your live profile was not changed.")
     except BackupError as error:
         print(f"Backup refused: {error}", file=sys.stderr)

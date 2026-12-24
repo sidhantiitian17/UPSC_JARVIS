@@ -5,6 +5,7 @@ Feature: Optional evening review and planning preview
     Then it reads the actual current eligible review queue and shows at most five cards in that order
     And fewer cards, zero cards or an error are reported honestly
     And revealing a question shows only its recorded answer and source evidence
+    And a served valid reveal retains only its non-authorizing generation exposure marker
     And no rating, grade, XP, completion, verified minutes or study session is recorded
     And opening normal Review requires a separate explicit action
   Scenario: Draft tomorrow's intention without saving
@@ -16,7 +17,7 @@ Feature: Optional evening review and planning preview
   Scenario: Revalidate a recorded answer before revealing
     Given a card from the opening queue snapshot
     When the owner explicitly requests its recorded answer
-    Then the current eligible queue must contain the same unique card ID, revision, prompt, options, answer and source identity
+    Then the current eligible queue must contain the same unique card ID, revision, prompt, options and source identity
     And missing, changed or unavailable evidence hides the answer and requires a new queue preview
     And concurrent reveal clicks or late replies after closing cannot reveal stale content
 

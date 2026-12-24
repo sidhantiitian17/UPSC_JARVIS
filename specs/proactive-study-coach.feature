@@ -48,10 +48,11 @@ Feature: Local daily study coach
     And the distinct-card daily cap is checked in the write transaction
     And due relearning of an already-counted card does not consume another distinct slot
 
-  Scenario: Read-only consolidation and evening previews
+  Scenario: No-credit consolidation and evening previews with tracked exposure
     Given an eligible review card
     When the owner explicitly reveals it in a no-credit preview
-    Then the current revision is checked without recording an answer or scheduling rating
+    Then the current revision is checked and only its non-authorizing exposure marker is retained
+    And no answer or scheduling rating is recorded
 
   Scenario: A stale answer cannot authorize a delayed review rating
     Given an objective answer recorded for the current card
