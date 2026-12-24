@@ -34,6 +34,44 @@ export async function adaptiveInterviewSmoke(win, check) {
       .click()
     const panel = win.getByRole('region', { name: 'Adaptive interview panel', exact: true })
     const start = panel.getByRole('button', { name: 'Start adaptive panel', exact: true })
+    // The adaptive panel is deliberately opt-in beside the classic Interview Room.
+    // Navigate to the real screen, then explicitly choose the adaptive mode.
+    try {
+      await win.getByRole('heading', { name: 'Interview Room', exact: true }).waitFor()
+      const openAdaptive = win.getByRole('button', {
+        name: 'Open adaptive two-way panel',
+        exact: true
+      })
+      await openAdaptive.click()
+      await panel.waitFor()
+      await start.waitFor()
+    } catch (failure) {
+      const state = await win.evaluate(() => ({
+        route: location.hash,
+        interviewHeading: Array.from(document.querySelectorAll('h1')).some(
+          (h) => h.textContent === 'Interview Room'
+        ),
+        region: !!document.querySelector('[aria-label="Adaptive interview panel"]'),
+        controls: Array.from(document.querySelectorAll('button'))
+          .filter((b) =>
+            [
+              'Open adaptive two-way panel',
+              'Leave adaptive panel (clears transcript)',
+              'Start adaptive panel'
+            ].includes(b.textContent.trim())
+          )
+          .map((b) => ({
+            label: b.textContent.trim(),
+            expanded: b.getAttribute('aria-expanded'),
+            disabled: b.disabled
+          })),
+        privacyBlocked: document.body.textContent.includes(
+          'Private interview panel cleared pending privacy verification.'
+        )
+      }))
+      check('native Interview Room explicitly mounts adaptive mode', false, JSON.stringify(state))
+      throw failure
+    }
     check(
       'native interview requires explicit source or general-practice selection',
       !(await start.isEnabled())
