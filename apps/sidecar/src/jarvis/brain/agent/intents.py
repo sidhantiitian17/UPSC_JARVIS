@@ -16,6 +16,7 @@ SCREENS = {
     "interview": r"interview",
     "browser": r"browser|focus browser|lectures?",
     "insights": r"insights|progress",
+    "agent": r"agent",
     "settings": r"settings?",
 }
 _OPEN = r"(?:open|go to|show|kholo|dikhao|le chalo)"
@@ -28,7 +29,7 @@ HELP = (
 )
 
 
-_POLITE = r"(?:please |jarvis |mera |meri |my )*"
+_POLITE = r"(?:please |jarvis |aaj |mera |meri |my )*"
 
 
 def _strip(words: str) -> str:

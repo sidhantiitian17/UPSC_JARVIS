@@ -19,7 +19,17 @@ from jarvis.state import AppState
 NAME = re.compile(r"[a-z][a-z0-9]*(?:[._][a-z0-9]+)+")
 
 Screen = Literal[
-    "today", "study", "syllabus", "pyq", "mains", "ca", "interview", "browser", "insights", "settings"
+    "today",
+    "study",
+    "syllabus",
+    "pyq",
+    "mains",
+    "ca",
+    "interview",
+    "browser",
+    "insights",
+    "agent",
+    "settings",
 ]
 TimerStatus = Literal["idle", "running", "paused", "expired"]
 
