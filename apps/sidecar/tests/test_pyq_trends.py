@@ -222,3 +222,30 @@ def test_scope_excludes_tagged_blank_failed_and_other_papers_from_both_counts(cl
     assert (out["tagged_questions"], out["questions_with_text"], out["tagged_pct"]) == (1, 2, 50)
     assert out["years"] == [2023]
     assert [s["id"] for s in out["subjects"]] == ["gs2.polity"]
+
+
+def test_topic_trends_roll_tags_up_to_topic_and_keep_subject_tags(client):
+    assert client.get("/pyq/topic-trends").status_code == 401
+    conn = conn_of(client)
+    add_q(conn, 2023, ["gs2.polity.p1"])
+    add_q(conn, 2022, ["gs2.polity.p1", "gs2.polity.p2"])
+    add_q(conn, 2023, ["gs3.economy"])
+    add_q(conn, 2023, ["gs2.polity.p3"], status="suggested")
+    out = client.get("/pyq/topic-trends", headers=H).json()
+    assert out["level"] == "topic" and out["years"] == [2022, 2023]
+    rows = {r["id"]: r for r in out["rows"]}
+    assert set(rows) == {"gs2.polity.p1", "gs2.polity.p2", "gs3.economy"}
+    assert rows["gs2.polity.p1"]["counts_by_year"] == {"2022": 0.5, "2023": 1.0}
+    assert rows["gs2.polity.p1"]["level"] == "topic"
+    assert rows["gs2.polity.p1"]["subject_title"] == "Polity & Constitution"
+    assert rows["gs3.economy"]["level"] == "subject"
+    assert out["rows"][0]["id"] == "gs2.polity.p1"
+    assert (out["tagged_questions"], out["questions_with_text"]) == (3, 4)
+
+
+def test_topic_trends_fall_back_to_subject_level(client):
+    conn = conn_of(client)
+    add_q(conn, 2023, ["gs2.polity"])
+    out = client.get("/pyq/topic-trends", headers=H).json()
+    assert out["level"] == "subject"
+    assert [r["id"] for r in out["rows"]] == ["gs2.polity"]

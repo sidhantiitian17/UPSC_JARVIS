@@ -7,12 +7,21 @@ import { SourcePanel } from './source-panel'
 const mock = vi.hoisted(() => ({
   find: vi.fn(),
   compare: vi.fn(),
-  openPage: vi.fn()
+  openPage: vi.fn(),
+  question: vi.fn(),
+  split: vi.fn()
 }))
 vi.mock('../api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/client')>()),
   findPyqSources: mock.find,
-  comparePyqSources: mock.compare
+  comparePyqSources: mock.compare,
+  getPyqQuestion: mock.question
+}))
+vi.mock('../reader/split-view/split-view', () => ({
+  SplitView: (props: unknown) => {
+    mock.split(props)
+    return <div>side-by-side stub</div>
+  }
 }))
 vi.mock('../gate/gate-host', () => ({ useGate: () => ({ requestReader: mock.openPage }) }))
 
@@ -78,5 +87,23 @@ describe('saved local source comparison', () => {
     expect(
       screen.queryByRole('region', { name: /saved source comparison/i })
     ).not.toBeInTheDocument()
+  })
+
+  it('opens the saved pages side by side with the linked question', async () => {
+    mock.compare.mockResolvedValue(record)
+    mock.question.mockResolvedValue({ year: 2025, stem: 'Which wetland protects?' })
+    await loadSaved()
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'View pages side by side' })
+    )
+    expect(await screen.findByText('side-by-side stub')).toBeInTheDocument()
+    expect(mock.question).toHaveBeenCalledWith('sample-id')
+    expect(mock.split.mock.lastCall?.[0]).toMatchObject({
+      question: { year: 2025, stem: 'Which wetland protects?', tags: ['Environment'] },
+      panes: [
+        { document_id: 21, page: 2, quote: coast.text, book_sha256: 'a'.repeat(64) },
+        { document_id: 22, page: 3, quote: water.text, book_sha256: 'b'.repeat(64) }
+      ]
+    })
   })
 })

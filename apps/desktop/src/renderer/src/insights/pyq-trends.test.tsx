@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { PyqTrendsCard } from './pyq-trends'
 
@@ -15,51 +16,71 @@ function mockApi(status: number, body: unknown): ReturnType<typeof vi.fn> {
 const region = (): Promise<HTMLElement> =>
   screen.findByRole('region', { name: 'PYQ tags by year' })
 
-it('shows accepted-tag counts per subject and year with the tagged coverage', async () => {
-  const api = mockApi(200, {
-    years: [2022, 2023],
-    subjects: [
-      {
-        id: 'gs2.polity',
-        title: 'Constitution and Polity',
-        counts_by_year: { '2022': 3, '2023': 0.5 },
-        total: 3.5,
-        share_pct: 78
-      },
-      {
-        id: 'gs3.economy',
-        title: 'Indian Economy',
-        counts_by_year: { '2023': 1 },
-        total: 1,
-        share_pct: 22
-      }
-    ],
-    tagged_questions: 5,
-    questions_with_text: 10,
-    tagged_pct: 50
-  })
+const row = (
+  id: string,
+  title: string,
+  counts: Record<string, number>,
+  total: number,
+  share: number,
+  level: 'topic' | 'subject' = 'topic'
+): object => ({
+  id,
+  title,
+  level,
+  subject_title: level === 'topic' ? 'Polity & Constitution' : null,
+  counts_by_year: counts,
+  total,
+  share_pct: share
+})
+
+const report = {
+  level: 'topic',
+  years: [2022, 2023],
+  rows: [
+    row('t1', 'Federalism', { '2022': 3, '2023': 0.5 }, 3.5, 78),
+    row('s1', 'Indian Economy', { '2023': 1 }, 1, 22, 'subject')
+  ],
+  tagged_questions: 5,
+  questions_with_text: 10,
+  tagged_pct: 50
+}
+
+it('charts accepted-tag counts per topic and year with the sample size and a table view', async () => {
+  const api = mockApi(200, report)
   render(<PyqTrendsCard />)
   const card = await region()
   expect(
     await within(card).findByText(/5 of 10 readable questions have accepted tags \(50%\)/i)
   ).toBeInTheDocument()
   expect(within(card).getByText(/not official weightage/i)).toBeInTheDocument()
+  const chart = within(card).getByRole('figure', { name: 'Topic by year chart' })
+  expect(within(chart).getByLabelText('Federalism, 2022: 3')).toBeInTheDocument()
+  expect(within(chart).getByLabelText('Indian Economy, 2022: 0')).toBeInTheDocument()
+  expect(within(card).queryByRole('table')).not.toBeInTheDocument()
+  await userEvent.click(within(card).getByRole('button', { name: 'Show table' }))
   const rows = within(
-    within(card).getByRole('table', { name: 'Questions per subject and year' })
+    within(card).getByRole('table', { name: 'Questions per topic and year' })
   ).getAllByRole('row')
   expect(rows).toHaveLength(3)
-  expect(within(rows[0]).getByText('2022')).toBeInTheDocument()
-  const cells = within(rows[2])
-    .getAllByRole('cell')
-    .map((c) => c.textContent)
-  expect(cells).toEqual(['Indian Economy', '0', '1', '1', '22%'])
-  expect(api).toHaveBeenCalledWith({ method: 'GET', path: '/pyq/trends', body: undefined })
+  expect(
+    within(rows[2])
+      .getAllByRole('cell')
+      .map((c) => c.textContent)
+  ).toEqual(['Indian Economy', '0', '1', '1', '22%'])
+  expect(api).toHaveBeenCalledWith({ method: 'GET', path: '/pyq/topic-trends', body: undefined })
 })
 
-it('says there are no accepted tags yet instead of showing an empty table', async () => {
+it('says when only subject-level tags exist', async () => {
+  mockApi(200, { ...report, level: 'subject', rows: [report.rows[1]] })
+  render(<PyqTrendsCard />)
+  expect(await screen.findByText(/no topic-level tags yet/i)).toBeInTheDocument()
+})
+
+it('says there are no accepted tags yet instead of showing an empty chart', async () => {
   mockApi(200, {
+    level: 'subject',
     years: [],
-    subjects: [],
+    rows: [],
     tagged_questions: 0,
     questions_with_text: 0,
     tagged_pct: null
@@ -67,6 +88,7 @@ it('says there are no accepted tags yet instead of showing an empty table', asyn
   render(<PyqTrendsCard />)
   expect(await screen.findByText(/no accepted tags yet/i)).toBeInTheDocument()
   expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  expect(screen.queryByRole('figure')).not.toBeInTheDocument()
 })
 
 it.each([
