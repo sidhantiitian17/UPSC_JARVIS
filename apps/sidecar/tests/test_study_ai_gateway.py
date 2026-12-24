@@ -294,7 +294,7 @@ class _Router(BaseHTTPRequestHandler):
     def do_POST(self):  # noqa: N802
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         self.server.seen.append((self.path, body))
-        ok = self.headers.get("Authorization") == "Bearer freellmapi-test-key"
+        ok = self.server.accept_any or self.headers.get("Authorization") == "Bearer freellmapi-test-key"
         reply = {
             "model": "some-free-model",
             "choices": [{"message": {"role": "assistant", "content": "routed answer"}}],
@@ -314,7 +314,7 @@ class _Router(BaseHTTPRequestHandler):
 @pytest.fixture
 def free_router():
     server = ThreadingHTTPServer(("127.0.0.1", 0), _Router)
-    server.seen = []
+    server.seen, server.accept_any = [], False
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield server
     server.shutdown()
@@ -381,3 +381,34 @@ def test_api_validation_queue_and_telegram_names(tmp_path):
     for name, value in ok.items():
         assert client.put(f"/secrets/{name}", headers=H, json={"value": "no way"}).status_code == 422
         assert client.put(f"/secrets/{name}", headers=H, json={"value": value}).status_code == 200
+
+
+def test_local_ollama_answers_study_tasks_without_going_online(tmp_path, free_router):
+    app = create_app(TOKEN, data_dir=tmp_path)
+    client, state = TestClient(app), app.state.jarvis
+    free_router.accept_any = True
+    endpoint = f"http://127.0.0.1:{free_router.server_port}/v1"
+    body = {"endpoint": endpoint, "model": "llama3.2:3b", "study_enabled": False}
+    for enabled in (False, True):
+        body |= {
+            "revision": client.get("/settings/local-model", headers=H).json()["revision"],
+            "study_enabled": enabled,
+        }
+        assert client.put("/settings/local-model", headers=H, json=body).status_code == 200
+        if not enabled:
+            assert refused(state).reason in {"no_provider", "local_only"} and free_router.seen == []
+    assert state.study_llm("ask", ASK).provider == "owner-local"
+    client.put("/study-ai", headers=H, json={"offline": True})
+    assert refused(state).reason == "offline" and len(free_router.seen) == 1
+
+
+def test_offline_stops_the_coach_and_speech_routes(tmp_path):
+    client = TestClient(create_app(TOKEN, data_dir=tmp_path))
+    client.put("/study-ai", headers=H, json={"offline": True})
+    calls = {
+        "/coach/ask": {"revision": "r", "question": "Next?", "approved": True},
+        "/speech/synthesize": {"revision": "r", "text": "Hello", "approved": True},
+    }
+    for path, body in calls.items():
+        reply = client.post(path, headers=H, json=body)
+        assert (reply.status_code, reply.json()["detail"]) == (503, policy.REASONS["offline"]), path
