@@ -92,7 +92,11 @@ class AppState:
             return stats
 
     def _make_llm(self) -> LLMClient:
-        return LLMClient(self.conn, self._routing, dict(self._builder(self._routing, self.secrets)))
+        return self._client(self._routing, self.secrets)
+
+    def _client(self, routing: RoutingConfig, secrets: SecretStore) -> LLMClient:
+        # Callers may run a model without holding the app lock; ledger writes still take it.
+        return LLMClient(self.conn, routing, dict(self._builder(routing, secrets)), record_lock=self.lock)
 
     def _refresh_local_model(self) -> None:
         # Another process on this profile may revoke consent. Refresh before a new request;
@@ -101,7 +105,7 @@ class AppState:
             current = load_setup(self.conn, self.base_routing)
             if current != self._local_model:
                 routing = effective_routing(self.base_routing, current)
-                gateway = LLMClient(self.conn, routing, dict(self._builder(routing, self.secrets)))
+                gateway = self._client(routing, self.secrets)
                 self._local_model, self._routing, self._llm = current, routing, gateway
 
     @property
@@ -130,7 +134,7 @@ class AppState:
         with transaction(self.conn):
             setup = next_setup(load_setup(self.conn, self.base_routing), update)
             routing = effective_routing(self.base_routing, setup)
-            gateway = LLMClient(self.conn, routing, dict(self._builder(routing, self.secrets)))
+            gateway = self._client(routing, self.secrets)
             persist(self.conn, setup)
         self._local_model, self._routing, self._llm = setup, routing, gateway
         return setup
@@ -140,7 +144,7 @@ class AppState:
         if current.revision != revision:
             raise SetupConflict("Settings changed; reload before testing.")
         routing = ping_routing(current)
-        return LLMClient(self.conn, routing, dict(self._builder(routing, SecretStore())))
+        return self._client(routing, SecretStore())
 
     @classmethod
     def create(

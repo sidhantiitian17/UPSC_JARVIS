@@ -9,6 +9,7 @@ from typing import Annotated, TypeVar
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 
 from jarvis.db.migrate import transaction
@@ -452,6 +453,11 @@ def build_router(state: AppState) -> APIRouter:
     )
     async def topic_recovery_preview(request: Request, response: Response) -> topic_recovery.RecoveryPreview:
         body = await _recovery_body(request, topic_recovery.RecoveryIn)
+        return await run_in_threadpool(run_recovery_preview, body, response)
+
+    def run_recovery_preview(
+        body: topic_recovery.RecoveryIn, response: Response
+    ) -> topic_recovery.RecoveryPreview:
         with _recovery_access(state, response):
             try:
                 state.conn.execute("begin")
@@ -479,6 +485,11 @@ def build_router(state: AppState) -> APIRouter:
         request: Request, response: Response
     ) -> topic_recovery.TopicRecoveryCommitted:
         body = await _recovery_body(request, topic_recovery.ConfirmRecovery)
+        return await run_in_threadpool(run_recovery_confirm, body, response)
+
+    def run_recovery_confirm(
+        body: topic_recovery.ConfirmRecovery, response: Response
+    ) -> topic_recovery.TopicRecoveryCommitted:
         with _recovery_access(state, response):
             try:
                 with authority_write(state.conn):
@@ -501,6 +512,11 @@ def build_router(state: AppState) -> APIRouter:
     )
     async def withdraw_topic_recovery(request: Request, response: Response) -> topic_recovery.Withdrawn:
         body = await _recovery_body(request, topic_recovery.WithdrawRecovery)
+        return await run_in_threadpool(run_recovery_withdraw, body, response)
+
+    def run_recovery_withdraw(
+        body: topic_recovery.WithdrawRecovery, response: Response
+    ) -> topic_recovery.Withdrawn:
         with _recovery_access(state, response):
             try:
                 with authority_write(state.conn):
