@@ -20,6 +20,9 @@ export const IDLE_LIMIT_SECONDS = 120
 const IDLE_POLL_MS = 5000
 const SAVE_MS = 5000
 
+/** Sent after something other than the Settings screen changed saved settings. */
+export const SETTINGS_CHANGED = 'jarvis-settings-changed'
+
 export type TimerApi = {
   state: TimerState
   /** mm:ss of the time left (or the configured block length while idle) */
@@ -56,11 +59,16 @@ export function TimerProvider({ children }: { children: React.ReactNode }): Reac
 
   useEffect(() => {
     let alive = true
-    getSettings()
-      .then((s) => alive && setMinutes({ focus: s.focus_minutes, break: s.break_minutes }))
-      .catch(() => undefined) // keep the 50/10 defaults if the service is not reachable
+    const load = (): void => {
+      getSettings()
+        .then((s) => alive && setMinutes({ focus: s.focus_minutes, break: s.break_minutes }))
+        .catch(() => undefined) // keep the 50/10 defaults if the service is not reachable
+    }
+    load()
+    window.addEventListener(SETTINGS_CHANGED, load)
     return () => {
       alive = false
+      window.removeEventListener(SETTINGS_CHANGED, load)
     }
   }, [])
 

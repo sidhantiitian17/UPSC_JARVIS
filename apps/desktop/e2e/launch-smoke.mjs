@@ -47,6 +47,7 @@ const SCREENS = [
   'browser',
   'insights',
   'mods',
+  'agent',
   'settings'
 ]
 
@@ -107,7 +108,7 @@ try {
   const hrefs = await win.$$eval('nav[aria-label="Main"] a', (as) =>
     as.map((a) => a.getAttribute('href'))
   )
-  check('eleven sidebar links', JSON.stringify(hrefs) === JSON.stringify(SCREENS.map((s) => `#/${s}`)))
+  check('twelve sidebar links', JSON.stringify(hrefs) === JSON.stringify(SCREENS.map((s) => `#/${s}`)))
   // Compact navigation controls use the real native window; keep this
   // in the full owned-app smoke to exercise its proven shutdown path.
   const nativeNav = win.getByRole('navigation', { name: 'Main' })
@@ -123,8 +124,8 @@ try {
     })
   )
   check(
-    'compact rail retains eleven >=44px hit areas and 18px icons',
-    bounds.length === 11 &&
+    'compact rail retains twelve >=44px hit areas and 18px icons',
+    bounds.length === 12 &&
       bounds.every(({ w, h, iw, ih }) => w >= 44 && h >= 44 && iw === 18 && ih === 18)
   )
   const compactLabel = caLink.locator('.shell-nav-label')

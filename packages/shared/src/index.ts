@@ -12,6 +12,7 @@ export const SCREENS = [
   'browser',
   'insights',
   'mods',
+  'agent',
   'settings'
 ] as const
 export type ScreenId = (typeof SCREENS)[number]

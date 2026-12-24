@@ -23,9 +23,9 @@ CONSENT_VERSION = 1
 MAX_DAILY_LIMIT = 100_000
 Mode = Literal["off", "local", "online"]
 
-# These ask the owner every time (or send only a synthetic ping), so the study mode's
-# local/online choice does not apply. Off and offline still stop them.
-PER_CALL_APPROVAL = frozenset({"ping", "study_coach_reply"})
+# These carry their own approval (per call, or the agent's own consent) or send only a synthetic ping,
+# so the study mode's local/online choice does not apply. Off, offline and daily limits still stop them.
+PER_CALL_APPROVAL = frozenset({"ping", "study_coach_reply", "agent_control"})
 
 LEAVES_THIS_PC = (
     "The question or instruction for the AI feature you used.",

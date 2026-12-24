@@ -121,6 +121,10 @@ class AppState:
             policy=self.ai_policy,
         )
 
+    def providers_for(self, routing: RoutingConfig, secrets: SecretStore) -> dict[str, Provider]:
+        """Providers for one narrow, owner-approved route (the injected builder keeps tests offline)."""
+        return dict(self._builder(routing, secrets))
+
     def _profile(self) -> str:
         """Ties an online consent to this data folder, so a restored backup cannot bring one along."""
         where = str(self.data_dir.resolve()) if self.data_dir else "memory"

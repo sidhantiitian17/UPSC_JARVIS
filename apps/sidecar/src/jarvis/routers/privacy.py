@@ -101,6 +101,19 @@ def _destination(value: str, suffix: str = ".zip") -> Path:
     return destination
 
 
+def delete_private_category(state: AppState, category: str) -> None:
+    """Caller holds the lock and has the owner's explicit confirmation."""
+    # Retire any in-flight interview reply on explicit privacy deletion.
+    state.interview_privacy_revision += 1
+    if category in {"mains_questions", "mains_practice", "library", "current_affairs"}:
+        # Confirmed privacy deletion retires in-memory pending CA prompt authority,
+        # including on an uncertain failed DB deletion. No old save can repopulate it.
+        state.ca_prompt_broker.clear()
+    delete_category(state.conn, category)
+    if category == "mains_practice" and state.paper_clock is not None:
+        state.paper_clock.invalidate()
+
+
 def build_router(state: AppState, *, backup_token: str | None = None) -> APIRouter:
     router = APIRouter(prefix="/privacy", tags=["privacy"])
 
@@ -220,15 +233,7 @@ def build_router(state: AppState, *, backup_token: str | None = None) -> APIRout
         if confirm != "yes":
             raise HTTPException(status_code=422, detail="Deleting needs explicit confirmation (confirm=yes).")
         with state.lock:
-            # Retire any in-flight interview reply on explicit privacy deletion.
-            state.interview_privacy_revision += 1
-            if category in {"mains_questions", "mains_practice", "library", "current_affairs"}:
-                # Confirmed privacy deletion retires in-memory pending CA prompt authority,
-                # including on an uncertain failed DB deletion. No old save can repopulate it.
-                state.ca_prompt_broker.clear()
-            delete_category(state.conn, category)
-            if category == "mains_practice" and state.paper_clock is not None:
-                state.paper_clock.invalidate()
+            delete_private_category(state, category)
             return current()
 
     return router

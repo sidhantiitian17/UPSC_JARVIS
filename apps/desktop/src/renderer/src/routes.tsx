@@ -14,6 +14,7 @@ import { MainsScreen } from './screens/mains-screen'
 import { InsightsScreen } from './screens/insights-screen'
 import { PyqScreen } from './screens/pyq-screen'
 import { SettingsScreen } from './screens/settings-screen'
+import { AgentScreen } from './agent/agent-screen'
 import { TodayScreen } from './screens/today-screen'
 import { SyllabusHeadlinesScreen } from './screens/syllabus-headlines-screen'
 import { SyllabusScreen } from './screens/syllabus-screen'
@@ -32,6 +33,7 @@ const SCREEN_ELEMENT: Partial<Record<(typeof SCREENS)[number], React.JSX.Element
   mains: <MainsScreen />,
   interview: <InterviewScreen />,
   study: <LibraryScreen />,
+  agent: <AgentScreen />,
   settings: <SettingsScreen />,
   syllabus: <SyllabusScreen />
 }

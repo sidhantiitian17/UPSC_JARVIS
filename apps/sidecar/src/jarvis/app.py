@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from jarvis import __version__
 from jarvis.llm.providers import build_providers
+from jarvis.routers import agent_control as agent_control_router
 from jarvis.routers import antigravity_pair
 from jarvis.routers import archive_association as archive_association_router
 from jarvis.routers import coach as coach_router
@@ -108,6 +109,7 @@ def create_app(
     app.include_router(transcript_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(sessions_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(study_agent_router.build_router(state), dependencies=[Depends(require_token)])
+    app.include_router(agent_control_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(ui_mods_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(mod_packages_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(gate_router.build_router(state), dependencies=[Depends(require_token)])

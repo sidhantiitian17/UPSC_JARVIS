@@ -1,6 +1,40 @@
 {
   "components": {
     "schemas": {
+      "ActionInfo": {
+        "properties": {
+          "args_schema": {
+            "additionalProperties": true,
+            "description": "Closed JSON Schema for the arguments",
+            "title": "Args Schema",
+            "type": "object"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "risk": {
+            "$ref": "#/components/schemas/Risk"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "description",
+          "risk",
+          "args_schema"
+        ],
+        "title": "ActionInfo",
+        "type": "object"
+      },
       "ActionRef": {
         "additionalProperties": false,
         "properties": {
@@ -163,6 +197,243 @@
           "paper"
         ],
         "title": "AddedNode",
+        "type": "object"
+      },
+      "AgentLogOut": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "args": {
+            "additionalProperties": true,
+            "title": "Args",
+            "type": "object"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "origin": {
+            "enum": [
+              "owner",
+              "agent",
+              "proactive"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "done",
+              "waiting",
+              "refused",
+              "failed",
+              "rejected",
+              "undone"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "undoable": {
+            "title": "Undoable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "origin",
+          "action",
+          "title",
+          "status",
+          "summary",
+          "args",
+          "undoable"
+        ],
+        "title": "AgentLogOut",
+        "type": "object"
+      },
+      "AgentPreferencesIn": {
+        "additionalProperties": false,
+        "properties": {
+          "autonomy": {
+            "default": "suggest",
+            "enum": [
+              "suggest",
+              "act"
+            ],
+            "title": "Autonomy",
+            "type": "string"
+          },
+          "daily_cap": {
+            "default": 30,
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Daily Cap",
+            "type": "integer"
+          },
+          "daily_hours": {
+            "default": 4,
+            "maximum": 16.0,
+            "minimum": 1.0,
+            "title": "Daily Hours",
+            "type": "integer"
+          },
+          "engine": {
+            "default": "off",
+            "enum": [
+              "off",
+              "local",
+              "router",
+              "omniroute",
+              "gemini"
+            ],
+            "title": "Engine",
+            "type": "string"
+          },
+          "evening_time": {
+            "default": "20:30",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Evening Time",
+            "type": "string"
+          },
+          "expected_revision": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Expected Revision",
+            "type": "string"
+          },
+          "plan_time": {
+            "default": "07:00",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Plan Time",
+            "type": "string"
+          },
+          "proactive": {
+            "default": false,
+            "title": "Proactive",
+            "type": "boolean"
+          },
+          "share_text": {
+            "default": false,
+            "title": "Share Text",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "expected_revision"
+        ],
+        "title": "AgentPreferencesIn",
+        "type": "object"
+      },
+      "AgentStateOut": {
+        "properties": {
+          "ai_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Problem"
+          },
+          "ai_ready": {
+            "title": "Ai Ready",
+            "type": "boolean"
+          },
+          "calls_today": {
+            "title": "Calls Today",
+            "type": "integer"
+          },
+          "consent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConsentOffer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination"
+          },
+          "log": {
+            "description": "Newest first",
+            "items": {
+              "$ref": "#/components/schemas/AgentLogOut"
+            },
+            "title": "Log",
+            "type": "array"
+          },
+          "paused_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Until"
+          },
+          "pending": {
+            "items": {
+              "$ref": "#/components/schemas/PendingOut"
+            },
+            "title": "Pending",
+            "type": "array"
+          },
+          "preferences": {
+            "$ref": "#/components/schemas/Preferences"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "preferences",
+          "revision",
+          "running",
+          "paused_until",
+          "ai_ready",
+          "ai_problem",
+          "destination",
+          "consent",
+          "calls_today",
+          "pending",
+          "log"
+        ],
+        "title": "AgentStateOut",
         "type": "object"
       },
       "AiTestOut": {
@@ -2310,6 +2581,25 @@
         "title": "CategoryOut",
         "type": "object"
       },
+      "ChatIn": {
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "ui": {
+            "$ref": "#/components/schemas/UiState"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "ChatIn",
+        "type": "object"
+      },
       "ChunkOut": {
         "properties": {
           "char_end": {
@@ -2984,6 +3274,30 @@
         "title": "ConfirmAction",
         "type": "object"
       },
+      "ConfirmIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "const": true,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "ui": {
+            "$ref": "#/components/schemas/UiState"
+          }
+        },
+        "required": [
+          "digest",
+          "confirmed"
+        ],
+        "title": "ConfirmIn",
+        "type": "object"
+      },
       "ConfirmTopicDay": {
         "additionalProperties": false,
         "properties": {
@@ -3097,6 +3411,27 @@
         "title": "Consent",
         "type": "object"
       },
+      "ConsentGrantIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "const": true,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "digest",
+          "confirmed"
+        ],
+        "title": "ConsentGrantIn",
+        "type": "object"
+      },
       "ConsentNotice": {
         "properties": {
           "destinations": {
@@ -3137,6 +3472,29 @@
           "provider_notice"
         ],
         "title": "ConsentNotice",
+        "type": "object"
+      },
+      "ConsentOffer": {
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "digest",
+          "accepted"
+        ],
+        "title": "ConsentOffer",
         "type": "object"
       },
       "ConsentView": {
@@ -3207,7 +3565,6 @@
             "title": "Revision"
           },
           "worker_connected": {
-            "const": false,
             "default": false,
             "title": "Worker Connected",
             "type": "boolean"
@@ -4908,6 +5265,103 @@
           "reason"
         ],
         "title": "EditionStatus",
+        "type": "object"
+      },
+      "Effect": {
+        "additionalProperties": false,
+        "description": "Something the desktop window does after the engine accepted the action.",
+        "properties": {
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "op": {
+            "anyOf": [
+              {
+                "enum": [
+                  "start_focus",
+                  "start_break",
+                  "pause",
+                  "resume",
+                  "stop"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Op"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "question_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question Id"
+          },
+          "screen": {
+            "anyOf": [
+              {
+                "enum": [
+                  "today",
+                  "study",
+                  "syllabus",
+                  "pyq",
+                  "mains",
+                  "ca",
+                  "interview",
+                  "browser",
+                  "insights",
+                  "mods",
+                  "agent",
+                  "settings"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Screen"
+          },
+          "type": {
+            "enum": [
+              "navigate",
+              "open_book",
+              "timer",
+              "open_question"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "Effect",
         "type": "object"
       },
       "EligibleNode": {
@@ -11497,6 +11951,30 @@
         "title": "PathNode",
         "type": "object"
       },
+      "PauseIn": {
+        "additionalProperties": false,
+        "properties": {
+          "minutes": {
+            "anyOf": [
+              {
+                "maximum": 10080.0,
+                "minimum": 5.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null resumes",
+            "title": "Minutes"
+          }
+        },
+        "required": [
+          "minutes"
+        ],
+        "title": "PauseIn",
+        "type": "object"
+      },
       "PendingIntention": {
         "additionalProperties": false,
         "properties": {
@@ -11548,6 +12026,54 @@
           "expires_at"
         ],
         "title": "PendingIntention",
+        "type": "object"
+      },
+      "PendingOut": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "effect": {
+            "title": "Effect",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "always",
+              "outside-text"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "digest",
+          "action",
+          "title",
+          "effect",
+          "reason",
+          "expires_at"
+        ],
+        "title": "PendingOut",
         "type": "object"
       },
       "PlaceAdd": {
@@ -12524,6 +13050,70 @@
           "cues"
         ],
         "title": "PracticeTrapsOut",
+        "type": "object"
+      },
+      "Preferences": {
+        "additionalProperties": false,
+        "properties": {
+          "autonomy": {
+            "default": "suggest",
+            "enum": [
+              "suggest",
+              "act"
+            ],
+            "title": "Autonomy",
+            "type": "string"
+          },
+          "daily_cap": {
+            "default": 30,
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Daily Cap",
+            "type": "integer"
+          },
+          "daily_hours": {
+            "default": 4,
+            "maximum": 16.0,
+            "minimum": 1.0,
+            "title": "Daily Hours",
+            "type": "integer"
+          },
+          "engine": {
+            "default": "off",
+            "enum": [
+              "off",
+              "local",
+              "router",
+              "omniroute",
+              "gemini"
+            ],
+            "title": "Engine",
+            "type": "string"
+          },
+          "evening_time": {
+            "default": "20:30",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Evening Time",
+            "type": "string"
+          },
+          "plan_time": {
+            "default": "07:00",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Plan Time",
+            "type": "string"
+          },
+          "proactive": {
+            "default": false,
+            "title": "Proactive",
+            "type": "boolean"
+          },
+          "share_text": {
+            "default": false,
+            "title": "Share Text",
+            "type": "boolean"
+          }
+        },
+        "title": "Preferences",
         "type": "object"
       },
       "PresetTheme": {
@@ -14208,6 +14798,21 @@
         "title": "Ref",
         "type": "object"
       },
+      "RejectIn": {
+        "additionalProperties": false,
+        "properties": {
+          "digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "digest"
+        ],
+        "title": "RejectIn",
+        "type": "object"
+      },
       "RelatedOut": {
         "properties": {
           "match_basis": {
@@ -15400,6 +16005,15 @@
         "title": "RevisionRepeat",
         "type": "object"
       },
+      "Risk": {
+        "enum": [
+          "read",
+          "reversible",
+          "confirm"
+        ],
+        "title": "Risk",
+        "type": "string"
+      },
       "RiskGroup": {
         "properties": {
           "below_target": {
@@ -15689,6 +16303,29 @@
           "weight"
         ],
         "title": "RubricCriterion",
+        "type": "object"
+      },
+      "RunIn": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "maxLength": 64,
+            "title": "Action",
+            "type": "string"
+          },
+          "args": {
+            "additionalProperties": true,
+            "title": "Args",
+            "type": "object"
+          },
+          "ui": {
+            "$ref": "#/components/schemas/UiState"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "RunIn",
         "type": "object"
       },
       "SafeModeIn": {
@@ -18208,6 +18845,65 @@
         "title": "StatusOut",
         "type": "object"
       },
+      "StepOut": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "log_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Log Id"
+          },
+          "status": {
+            "enum": [
+              "done",
+              "waiting",
+              "refused",
+              "failed",
+              "rejected",
+              "undone"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "undoable": {
+            "default": false,
+            "title": "Undoable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "action",
+          "title",
+          "status",
+          "summary"
+        ],
+        "title": "StepOut",
+        "type": "object"
+      },
       "StorageOut": {
         "properties": {
           "values": {
@@ -18817,6 +19513,44 @@
           "share_pct"
         ],
         "title": "SubjectTrend",
+        "type": "object"
+      },
+      "Suggestion": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "args": {
+            "additionalProperties": true,
+            "title": "Args",
+            "type": "object"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "args",
+          "label"
+        ],
+        "title": "Suggestion",
+        "type": "object"
+      },
+      "SwitchIn": {
+        "additionalProperties": false,
+        "properties": {
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "running"
+        ],
+        "title": "SwitchIn",
         "type": "object"
       },
       "SyllabusHeadlinesOut": {
@@ -19597,6 +20331,27 @@
           "version"
         ],
         "title": "ThreePassVersionIn",
+        "type": "object"
+      },
+      "TickIn": {
+        "additionalProperties": false,
+        "properties": {
+          "event": {
+            "default": "schedule",
+            "enum": [
+              "schedule",
+              "app_opened",
+              "focus_finished",
+              "gate_finished"
+            ],
+            "title": "Event",
+            "type": "string"
+          },
+          "ui": {
+            "$ref": "#/components/schemas/UiState"
+          }
+        },
+        "title": "TickIn",
         "type": "object"
       },
       "TimedSetOut": {
@@ -20637,6 +21392,122 @@
         "title": "TruthOut",
         "type": "object"
       },
+      "Turn": {
+        "properties": {
+          "effects": {
+            "items": {
+              "$ref": "#/components/schemas/Effect"
+            },
+            "title": "Effects",
+            "type": "array"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice"
+          },
+          "reply": {
+            "title": "Reply",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "ai",
+              "local"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "reply",
+          "source"
+        ],
+        "title": "Turn",
+        "type": "object"
+      },
+      "UiState": {
+        "additionalProperties": false,
+        "description": "What the desktop reports about itself. Never trusted as permission.",
+        "properties": {
+          "screen": {
+            "anyOf": [
+              {
+                "enum": [
+                  "today",
+                  "study",
+                  "syllabus",
+                  "pyq",
+                  "mains",
+                  "ca",
+                  "interview",
+                  "browser",
+                  "insights",
+                  "mods",
+                  "agent",
+                  "settings"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Screen"
+          },
+          "timer": {
+            "default": "idle",
+            "enum": [
+              "idle",
+              "running",
+              "paused",
+              "expired"
+            ],
+            "title": "Timer",
+            "type": "string"
+          },
+          "timer_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "focus",
+                  "break"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timer Kind"
+          }
+        },
+        "title": "UiState",
+        "type": "object"
+      },
+      "UndoIn": {
+        "additionalProperties": false,
+        "properties": {
+          "ui": {
+            "$ref": "#/components/schemas/UiState"
+          }
+        },
+        "title": "UndoIn",
+        "type": "object"
+      },
       "UpscNoticeImportOut": {
         "additionalProperties": false,
         "properties": {
@@ -20783,6 +21654,49 @@
           "truncated"
         ],
         "title": "VerifiedLocalPassage",
+        "type": "object"
+      },
+      "Wake": {
+        "properties": {
+          "ai_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Text"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/Suggestion"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "text"
+        ],
+        "title": "Wake",
         "type": "object"
       },
       "Weekly": {
@@ -23051,6 +23965,543 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/agent/actions": {
+      "get": {
+        "operationId": "actions_agent_actions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ActionInfo"
+                  },
+                  "title": "Response Actions Agent Actions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Actions",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/chat": {
+      "post": {
+        "operationId": "chat_agent_chat_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Turn"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Chat",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/chat/reset": {
+      "post": {
+        "operationId": "reset_agent_chat_reset_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentStateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Reset",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/consent": {
+      "delete": {
+        "operationId": "withdraw_agent_consent_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentStateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Withdraw",
+        "tags": [
+          "agent"
+        ]
+      },
+      "post": {
+        "operationId": "consent_agent_consent_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentGrantIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentStateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Consent",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/log/{log_id}/undo": {
+      "post": {
+        "operationId": "undo_agent_log__log_id__undo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "log_id",
+            "required": true,
+            "schema": {
+              "title": "Log Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Turn"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/pause": {
+      "post": {
+        "operationId": "pause_agent_pause_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentStateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pause",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/pending/{pending_id}/confirm": {
+      "post": {
+        "operationId": "confirm_agent_pending__pending_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pending_id",
+            "required": true,
+            "schema": {
+              "title": "Pending Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Turn"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/pending/{pending_id}/reject": {
+      "post": {
+        "operationId": "reject_agent_pending__pending_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pending_id",
+            "required": true,
+            "schema": {
+              "title": "Pending Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentStateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reject",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/preferences": {
+      "put": {
+        "operationId": "preferences_agent_preferences_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentPreferencesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentStateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preferences",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/run": {
+      "post": {
+        "operationId": "run_agent_run_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Turn"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/running": {
+      "put": {
+        "operationId": "running_agent_running_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwitchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentStateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Running",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/state": {
+      "get": {
+        "operationId": "get_state_agent_state_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentStateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get State",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/tick": {
+      "post": {
+        "operationId": "tick_agent_tick_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TickIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Wake"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Tick Agent Tick Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tick",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
     "/antigravity/pair": {
       "post": {
         "operationId": "pair_antigravity_pair_post",

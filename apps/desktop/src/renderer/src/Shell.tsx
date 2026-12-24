@@ -15,6 +15,8 @@ import { SCREEN_META } from './screens'
 import { cn } from './lib/utils'
 import { ProactiveBriefBanner } from './today/proactive-brief-banner'
 import { ModSlot } from './mods/mod-frame'
+import { AgentProvider } from './agent/agent-context'
+import { AgentWakeCard } from './agent/agent-wake-card'
 import { useLocale } from './i18n/locale-context'
 import { NAV_MESSAGES } from './i18n/catalogue'
 
@@ -76,6 +78,7 @@ export function Shell(): React.JSX.Element {
   const { state: timer } = useTimer()
   const focusing = timer.status === 'running' && timer.kind === 'focus'
   return (
+    <AgentProvider>
     <div className="flex h-full">
       <a
         href="#main-content"
@@ -121,6 +124,7 @@ export function Shell(): React.JSX.Element {
       >
         <SidecarStatus />
         <ProactiveBriefBanner />
+        <AgentWakeCard />
         <BreakAfterGate gateRevision={gate.gateRevision} restudy={gate.readerRequest !== null} />
         <BreakReminders gateOpen={gate.annotationsLocked} />
         {focusing && <LateNightNotice />}
@@ -129,5 +133,6 @@ export function Shell(): React.JSX.Element {
       </main>
       <ModSlot slot="side" />
     </div>
+    </AgentProvider>
   )
 }
