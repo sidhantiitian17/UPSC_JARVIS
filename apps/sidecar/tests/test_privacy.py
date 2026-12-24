@@ -241,20 +241,3 @@ def test_review_authority_settings_follow_deletion(client, category):
         ).fetchone()[0]
         == 0
     )
-
-
-def test_deleting_study_history_removes_committed_daily_plans(client):
-    conn = conn_of(client)
-    for key in ("plan:2026-11-04", "plan:2026-11-05", "focus_minutes"):
-        conn.execute("insert into setting(key,value_json) values (?,'50')", (key,))
-
-    def plans():
-        return conn.execute("select count(*) from setting where key glob 'plan:*'").fetchone()[0]
-
-    delete_category(conn, "library")
-    assert plans() == 2  # plans are study history, not library text
-    cats = {c["id"]: c for c in summary(conn, "/d", None, None)["categories"]}
-    assert cats["study_history"]["count"] == 2
-    delete_category(conn, "study_history")
-    assert plans() == 0
-    assert conn.execute("select 1 from setting where key='focus_minutes'").fetchone() is not None

@@ -52,8 +52,8 @@ _CATEGORIES = {
     },
     "study_history": {
         "title": "Study history",
-        "description": "Reading sessions, recall answers and confidence, results, syllabus tags, PYQ practice, practice lab answers, notes and attempts, private drill notes, sectional mini-mocks, Bouncer labels, three-pass plans with private owner analysis, committed daily plans, saved study intentions, source-bound planned starts and owner-entered mock calendar events, confirmed topic schedules and explicit whole-allocation recovery records.",
-        "warning": "Your coverage and streak are rebuilt from this, so they reset. Three-pass plans, private analysis, committed daily plans, saved study intentions, planned starts, mock calendar events, topic schedules and their recovery records are removed. Existing backups may retain copies. Private distractor reasons, PYQ notebook bookmarks and notes, and practice lab answers, notes, bookmarks and attempts are also removed. Review cards stay until separately deleted.",
+        "description": "Reading sessions, recall answers and confidence, results, syllabus tags, PYQ practice, practice lab answers, notes and attempts, private drill notes, sectional mini-mocks, Bouncer labels, three-pass plans with private owner analysis, saved study intentions, source-bound planned starts and owner-entered mock calendar events, confirmed topic schedules and explicit whole-allocation recovery records.",
+        "warning": "Your coverage and streak are rebuilt from this, so they reset. Three-pass plans, private analysis, saved study intentions, planned starts, mock calendar events, topic schedules and their recovery records are removed. Existing backups may retain copies. Private distractor reasons, PYQ notebook bookmarks and notes, and practice lab answers, notes, bookmarks and attempts are also removed. Review cards stay until separately deleted.",
     },
     "mains_practice": {
         "title": "Mains practice",
@@ -129,8 +129,7 @@ def _counts(conn: sqlite3.Connection) -> dict[str, int]:
         + intention.privacy_count(conn)
         + start_delay.privacy_count(conn)
         + mock_calendar.privacy_count(conn)
-        + topic_day.privacy_count(conn)
-        + _count(conn, "select count(*) from setting where key glob 'plan:*'"),
+        + topic_day.privacy_count(conn),
         "mains_practice": _count(conn, "select count(*) from mains_attempt")
         + count_mains_outlines(conn)
         + count_mains_citations(conn)
@@ -209,7 +208,6 @@ def delete_category(conn: sqlite3.Connection, category: str) -> None:
             lab_journal.clear(conn)
             conn.execute("delete from pyq_sectional")
             clear_marks(conn)
-            conn.execute("delete from setting where key glob 'plan:*'")
             intention.privacy_clear(conn)
             mock_calendar.privacy_clear(conn)
             topic_day.privacy_clear(conn)
