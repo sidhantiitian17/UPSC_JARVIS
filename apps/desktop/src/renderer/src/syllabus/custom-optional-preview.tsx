@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../api/client'
+import { ownerError, saveOptionalVersion, type OptionalStatus } from '../api/syllabus-owner'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 
@@ -27,7 +28,7 @@ type Preview = {
   overlay_digest: string
   added: Node[]
   added_count: number
-  removed_count: 0
+  removed_count: number
   unchanged_count: number
   impact: Impact
   canonical_artifact: string
@@ -54,14 +55,14 @@ function valid(p: Preview): boolean {
     !hex(p.current_roster_digest) ||
     !hex(p.overlay_digest) ||
     !count(p.unchanged_count) ||
-    p.removed_count !== 0 ||
+    !count(p.removed_count) ||
     !Array.isArray(p.added) ||
     p.added.length < 2 ||
     p.added.length > 128 ||
     p.added_count !== p.added.length ||
     !p.impact ||
     !fields.every((key) => count(p.impact[key])) ||
-    p.impact.active_nodes !== p.unchanged_count ||
+    p.unchanged_count + p.removed_count > p.impact.active_nodes ||
     typeof p.canonical_artifact !== 'string' ||
     encoder.encode(p.canonical_artifact).length > MAX
   )
@@ -153,9 +154,11 @@ function valid(p: Preview): boolean {
   }
 }
 export function CustomOptionalPreview({
-  disabled = false
+  disabled = false,
+  onSaved
 }: {
   disabled?: boolean
+  onSaved?: (status: OptionalStatus) => void
 }): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const [format, setFormat] = useState<'yaml' | 'json'>('yaml')
@@ -163,6 +166,7 @@ export function CustomOptionalPreview({
   const [result, setResult] = useState<Preview | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [saved, setSaved] = useState(false)
   const seq = useRef(0)
   const active = useRef(false)
   useEffect(
@@ -174,6 +178,7 @@ export function CustomOptionalPreview({
   function clear(): void {
     seq.current += 1
     setResult(null)
+    setSaved(false)
     setError('')
     setBusy(false)
   }
@@ -224,23 +229,42 @@ export function CustomOptionalPreview({
       if (id === seq.current) setBusy(false)
     }
   }
+  async function save(): Promise<void> {
+    if (active.current || busy || disabled || !result) return
+    active.current = true
+    const id = ++seq.current
+    setBusy(true)
+    setError('')
+    try {
+      const status = await saveOptionalVersion(format, input, result.overlay_digest)
+      if (id !== seq.current) return
+      setSaved(true)
+      onSaved?.(status)
+    } catch (e) {
+      if (id === seq.current) setError(ownerError(e))
+    } finally {
+      active.current = false
+      if (id === seq.current) setBusy(false)
+    }
+  }
   if (!open)
     return (
       <Card>
         <Button variant="secondary" disabled={disabled} onClick={() => setOpen(true)}>
           Validate custom optional syllabus
         </Button>
-        <p className="text-xs text-muted mt-2">Preview only · no active syllabus change</p>
+        <p className="text-xs text-muted mt-2">Check it, save it, then choose when to use it</p>
       </Card>
     )
   return (
     <Card>
       <h2 className="text-lg font-semibold">Custom optional syllabus preview</h2>
       <p className="text-sm text-muted my-2">
-        Review a private owner-authored two-paper JSON or YAML tree. Nothing is applied, written, or
-        independently verified. All proposed nodes remain unreviewed. Use reserved custom-opt.paper1
-        / custom-opt.paper2 IDs and paper codes CUSTOM-OPT1 / CUSTOM-OPT2. Add subjects, topics and
-        optional microthemes; existing syllabus identities cannot be reused.
+        Review a private owner-authored two-paper JSON or YAML tree. A preview writes nothing, and
+        saving a version does not use it yet. Nothing here is independently verified. All proposed
+        nodes remain unreviewed. Use reserved custom-opt.paper1 / custom-opt.paper2 IDs and paper
+        codes CUSTOM-OPT1 / CUSTOM-OPT2. Add subjects, topics and optional microthemes; existing
+        syllabus identities cannot be reused.
       </p>
       <div className="space-y-3">
         <label className="block text-sm">
@@ -303,16 +327,16 @@ export function CustomOptionalPreview({
         {result && (
           <div className="space-y-2 border border-line rounded p-3">
             <p role="status" className="font-medium">
-              Preview only: {result.added_count} proposed additions · 0 removals ·{' '}
-              {result.unchanged_count} active nodes unchanged
+              Preview only: {result.added_count} proposed items · {result.removed_count} current
+              optional items dropped · {result.unchanged_count} active nodes unchanged
             </p>
             <p className="text-xs break-all text-muted">
               Current roster SHA-256: {result.current_roster_digest}
             </p>
             <p className="text-xs break-all text-muted">Overlay SHA-256: {result.overlay_digest}</p>
             <p className="text-sm text-muted">
-              A future applied overlay would rotate the active roster. The following existing
-              records may require review or reconfirmation; none were modified:
+              Using this version later changes the active syllabus. The following existing records
+              may require review or reconfirmation; none were modified:
             </p>
             <ul className="text-sm">
               <li>{result.impact.active_node_links} active node links</li>
@@ -345,9 +369,13 @@ export function CustomOptionalPreview({
                 value={result.canonical_artifact}
               />
             </label>
-            <p className="text-xs text-muted">
-              Save or use the reviewed artifact externally only if authorized. In-app apply,
-              rollback and optional overlay persistence are not implemented.
+            <Button disabled={busy || disabled || saved} onClick={() => void save()}>
+              Save this version
+            </Button>
+            <p role="status" className="text-xs text-muted">
+              {saved
+                ? 'Saved, not in use yet. Choose it under “Saved optional subjects”.'
+                : 'Saving keeps this version on this computer. It does not change the syllabus.'}
             </p>
           </div>
         )}
