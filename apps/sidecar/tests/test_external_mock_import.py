@@ -175,7 +175,10 @@ def test_idempotent_retry_does_not_write_and_limit_is_atomic(client, monkeypatch
 
 
 def test_version18_migrates_but_old_archive_is_not_silently_imported(tmp_path):
+    import hashlib
+    import json
     from contextlib import closing
+    from zipfile import ZIP_DEFLATED, ZipFile
 
     from jarvis.db.migrate import connect, latest_version, migrate
     from jarvis.study_backup import BackupError, inspect_backup
@@ -185,21 +188,35 @@ def test_version18_migrates_but_old_archive_is_not_silently_imported(tmp_path):
         migrate(legacy, target=18)
         legacy.execute("insert into setting(key,value_json) values('legacy_owner_choice','true')")
 
-    # Build the prior archive through the production backup writer under its prior known migration set.
+    # Independent historical fixture: exact v18 schema, standalone SQLite bytes and
+    # format-1 manifest. The modern writer must scrub live v24 authority and cannot
+    # legitimately write a v18 database. Do not bypass its scrubber in this test.
     import jarvis.study_backup as backup_module
 
+    snapshot = tmp_path / "legacy-snapshot.db"
+    with closing(connect(database)) as source, closing(sqlite3.connect(snapshot)) as copy:
+        source.backup(copy)
+        assert copy.execute("pragma journal_mode=delete").fetchone()[0] == "delete"
+        assert copy.execute("pragma quick_check").fetchall() == [("ok",)]
+        assert copy.execute("pragma foreign_key_check").fetchall() == []
+        roster = copy.execute("select version,name from schema_migrations order by version").fetchall()
+        assert roster == [(m.version, m.name) for m in backup_module.load_migrations()[:18]]
+        assert len(roster) == 18
+    content = snapshot.read_bytes()
+    assert content.startswith(b"SQLite format 3\x00") and content[18:20] == b"\x01\x01"
+    archive = tmp_path / "legacy.zip"
+    with ZipFile(archive, "w", compression=ZIP_DEFLATED, allowZip64=False) as z:
+        z.writestr("manifest.json", json.dumps({
+            "format_version": 1, "schema_version": 18,
+            "bytes": len(content), "sha256": hashlib.sha256(content).hexdigest(),
+        }, sort_keys=True))
+        z.writestr("jarvis.db", content)
     migrations = backup_module.load_migrations
-
-    def migrate_v18(conn, *, target):
-        assert target == 18
-        return migrate(conn, target=target)
-
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(backup_module, "load_migrations", lambda: migrations()[:18])
-        patch.setattr(backup_module, "migrate", migrate_v18)
-        archive = tmp_path / "legacy.zip"
-        create_backup(database, archive)
         assert inspect_backup(archive)["schema_version"] == 18
+        # Validate the archived physical schema against its exact historical roster.
+        backup_module._validate_snapshot(snapshot, scrubbed=True, schema_version=18)
     with pytest.raises(BackupError, match="schema"):
         inspect_backup(archive)
     destination = tmp_path / "not-restored.db"
