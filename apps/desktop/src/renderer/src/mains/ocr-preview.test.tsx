@@ -46,7 +46,7 @@ function setup(
     target_words: 150,
     deadline_ms: now + 420000
   } as Attempt
-  render(<DraftAnswer attempt={attempt} busy={false} onSave={onSave} />)
+  render(<DraftAnswer attempt={attempt} busy={false} onSave={onSave} onAutosave={vi.fn()} />)
   return { api, pickMainsOcrPdf, onSave }
 }
 afterEach(() => vi.unstubAllGlobals())

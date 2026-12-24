@@ -611,28 +611,28 @@ it('optional due review controls do not trigger scored-gate keyboard shortcuts',
   expect(
     api.mock.calls.filter(([request]) => request.path === '/sessions/3/gate/answer')
   ).toHaveLength(1)
+})
 
-  it('says so when the vault note could not be saved after an emergency skip', async () => {
-    setup({
-      skipResult: {
-        session_id: 3,
-        total: 2,
-        correct: 0,
-        retention_pct: 0,
-        passed: false,
-        skipped: true,
-        xp: 0,
-        pass_mark: 70,
-        restudy: [],
-        nodes: [],
-        vault_warning: 'Your Obsidian vault note was not saved.'
-      }
-    })
-    open()
-    await screen.findByText('First question?')
-    await userEvent.click(screen.getByRole('button', { name: /emergency skip/i }))
-    const confirm = await screen.findByRole('alertdialog')
-    await userEvent.click(within(confirm).getByRole('button', { name: /skip anyway/i }))
-    expect(await screen.findByText(/vault note was not saved/i)).toBeInTheDocument()
+it('says so when the vault note could not be saved after an emergency skip', async () => {
+  setup({
+    skipResult: {
+      session_id: 3,
+      total: 2,
+      correct: 0,
+      retention_pct: 0,
+      passed: false,
+      skipped: true,
+      xp: 0,
+      pass_mark: 70,
+      restudy: [],
+      nodes: [],
+      vault_warning: 'Your Obsidian vault note was not saved.'
+    }
   })
+  open()
+  await screen.findByText('First question?')
+  await userEvent.click(screen.getByRole('button', { name: /emergency skip/i }))
+  const confirm = await screen.findByRole('alertdialog')
+  await userEvent.click(within(confirm).getByRole('button', { name: /skip anyway/i }))
+  expect(await screen.findByText(/vault note was not saved/i)).toBeInTheDocument()
 })
