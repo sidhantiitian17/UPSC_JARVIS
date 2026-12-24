@@ -2,16 +2,22 @@ import type { ApiRequest, ApiResponse } from '@jarvis/shared'
 
 const METHODS = new Set(['GET', 'POST', 'PUT', 'DELETE'])
 // Absolute path only: no scheme/host, no '//', no '#', no spaces or backslashes.
-const SAFE_PATH = /^\/(?!\/)[A-Za-z0-9\-._~/%?=&:,+]*$/
+const SAFE_PATH = /^\/(?!\/)[A-Za-z0-9\-._~/%=&:,+]*$/
+// encodeURIComponent and URLSearchParams leave some of !'()* and '.' unencoded in search words.
+// They are harmless after the '?', where the URL parser never resolves dot segments.
+const SAFE_QUERY = /^[A-Za-z0-9\-._~/%?=&:,+!'()*]*$/
 
 type Options = { baseUrl: string; token: string; fetchImpl: typeof fetch }
 
+function safeTarget(target: string): boolean {
+  const mark = target.indexOf('?')
+  const path = mark === -1 ? target : target.slice(0, mark)
+  const query = mark === -1 ? '' : target.slice(mark + 1)
+  return SAFE_PATH.test(path) && !path.includes('..') && SAFE_QUERY.test(query)
+}
+
 function validate(req: ApiRequest): void {
-  const ok =
-    METHODS.has(req.method) &&
-    req.path.length <= 2048 &&
-    SAFE_PATH.test(req.path) &&
-    !req.path.includes('..')
+  const ok = METHODS.has(req.method) && req.path.length <= 2048 && safeTarget(req.path)
   if (!ok) throw new Error('invalid api request')
 }
 

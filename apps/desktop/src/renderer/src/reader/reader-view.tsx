@@ -381,6 +381,13 @@ export function ReaderView({
         </div>
       )}
 
+      {doc?.id === documentId && doc.scanned && (
+        <p className="rounded-lg border border-line p-3 text-sm text-muted">
+          This scanned book has no text layer, so study sessions and the recall gate are not
+          available for it. You can read it here and try the OCR preview for one page at a time.
+        </p>
+      )}
+
       {sessionRunning && timer.state.status === 'idle' && (
         <div className="flex items-center gap-3 rounded-lg border border-line p-3 text-sm">
           <span>A study session is running but its timer is not.</span>
