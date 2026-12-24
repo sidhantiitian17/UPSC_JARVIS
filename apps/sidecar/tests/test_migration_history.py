@@ -353,7 +353,8 @@ def test_version_25_gs_rows_survive_non_gs_upgrade_without_synthesized_artifacts
     )
     conn.execute(
         "insert into mains_full_paper_slot(paper_id,slot_index,question_id,question_revision,topic,prompt,"
-        "provenance,marks,snapshot_hash) values (?,0,1,0,'Fixture','Private practice','manual-authored',10,?)",
+        "provenance,marks,snapshot_hash) "
+        "values (?,0,1,0,'Fixture','Private practice','manual-authored',10,?)",
         ('a' * 32, 'b' * 64),
     )
     before = {
@@ -378,7 +379,8 @@ def test_version_25_gs_rows_survive_non_gs_upgrade_without_synthesized_artifacts
         with pytest.raises(sqlite3.IntegrityError):
             conn.execute(insert, ('e' * 32, state, 'd' * 64))
     conn.execute(
-        'insert into mains_non_gs_paper_slot(paper_id,slot_index,group_id,part_id,marks,prompt,snapshot_hash) '
+        'insert into mains_non_gs_paper_slot(paper_id,slot_index,group_id,part_id,marks,'
+        'prompt,snapshot_hash) '
         "values (?,0,'Q1','a',100,'Owner-authored synthetic prompt',?)",
         ('c' * 32, 'f' * 64),
     )
