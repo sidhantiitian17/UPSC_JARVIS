@@ -9,16 +9,22 @@ export const pdfjsEngine: PdfEngine = {
     pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
     const task = pdfjs.getDocument({ data, ...scanDecoders() })
     const doc = await task.promise
+    // The reader draws every page on one canvas, and PDF.js refuses a second render there until
+    // the previous one has settled. Large scans are slow enough to be overtaken by a page turn.
+    let running: { cancel: () => void; settled: Promise<unknown> } | null = null
+    let latest = 0
     return {
       numPages: doc.numPages,
       destroy: () => void task.destroy(),
       getPage: async (n) => {
         const page = await doc.getPage(n)
-        let current: { cancel: () => void } | null = null
         return {
           baseWidth: page.getViewport({ scale: 1 }).width,
           render: async (canvas, textLayer, scale) => {
-            current?.cancel()
+            const request = ++latest
+            running?.cancel()
+            await running?.settled
+            if (request !== latest) throw new Error('A newer page replaced this one.')
             const viewport = page.getViewport({ scale })
             const ratio = window.devicePixelRatio || 1
             canvas.width = Math.floor(viewport.width * ratio)
@@ -37,14 +43,31 @@ export const pdfjsEngine: PdfEngine = {
               viewport,
               transform: ratio === 1 ? undefined : [ratio, 0, 0, ratio, 0, 0]
             })
-            current = task
-            await task.promise
-            const layer = new pdfjs.TextLayer({
-              textContentSource: page.streamTextContent(),
-              container: textLayer,
-              viewport
-            })
-            await layer.render()
+            // The text layer is shared too, so a page counts as settled only after both parts.
+            let layer: { cancel: () => void; render: () => Promise<unknown> } | null = null
+            const drawing = (async () => {
+              await task.promise
+              if (request !== latest) return
+              layer = new pdfjs.TextLayer({
+                textContentSource: page.streamTextContent(),
+                container: textLayer,
+                viewport
+              })
+              await layer.render()
+            })()
+            const mine = {
+              cancel: () => {
+                task.cancel()
+                layer?.cancel()
+              },
+              settled: drawing.catch(() => undefined)
+            }
+            running = mine
+            try {
+              await drawing
+            } finally {
+              if (running === mine) running = null
+            }
           }
         }
       }
