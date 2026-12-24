@@ -14,7 +14,10 @@ HEATMAP_DAYS = 84
 WEEK_DAYS = 7
 
 
-def _verified_by_node(conn: sqlite3.Connection) -> tuple[dict[str, float], dict[str, int]]:
+Pages = dict[tuple[int, int], int]  # (document, page) -> best retention percent
+
+
+def _pages_by_node(conn: sqlite3.Connection) -> tuple[dict[str, Pages], dict[str, int]]:
     """Per node: verified pages (each (document, page) once, at its best retention) and session count."""
     sessions = conn.execute(
         "select s.id, s.document_id, cs.page as first_page, ce.page as last_page, r.retention_pct "
@@ -28,7 +31,7 @@ def _verified_by_node(conn: sqlite3.Connection) -> tuple[dict[str, float], dict[
     ):
         tags[int(r["src_id"])].append(r["dst_id"])
 
-    pages: dict[str, dict[tuple[int, int], int]] = defaultdict(dict)
+    pages: dict[str, Pages] = defaultdict(dict)
     counts: dict[str, int] = defaultdict(int)
     for s in sessions:
         for node_id in tags.get(s["id"], []):
@@ -37,8 +40,7 @@ def _verified_by_node(conn: sqlite3.Connection) -> tuple[dict[str, float], dict[
             for page in range(s["first_page"], s["last_page"] + 1):
                 key = (s["document_id"], page)
                 best[key] = max(best.get(key, 0), s["retention_pct"])
-    verified = {n: sum(w) / 100 for n, w in ((n, pg.values()) for n, pg in pages.items())}
-    return verified, dict(counts)
+    return dict(pages), dict(counts)
 
 
 def coverage_nodes(conn: sqlite3.Connection, *, active_generation: str | None = None) -> list[dict]:
@@ -53,21 +55,31 @@ def coverage_nodes(conn: sqlite3.Connection, *, active_generation: str | None = 
         )
         args = (active_generation,)
     rows = [dict(r) for r in conn.execute(query, args)]
-    verified, counts = _verified_by_node(conn)
+    pages, counts = _pages_by_node(conn)
     children: dict[str | None, list[dict]] = defaultdict(list)
     for r in rows:
         children[r["parent_id"]].append(r)
 
     out: dict[str, dict] = {}
 
-    def roll(node: dict) -> tuple[float, float, float, int]:
-        """(verified pages, capped numerator, denominator, sessions) for the node and its descendants."""
-        own_v = verified.get(node["id"], 0.0)
-        own_t = node["target_pages"] or 0
-        v, num, den, n = own_v, (min(own_v, own_t) if own_t else 0.0), float(own_t), counts.get(node["id"], 0)
+    def roll(node: dict) -> tuple[float, float, float, int, Pages]:
+        """(verified pages, capped numerator, denominator, sessions, pages no target below has claimed).
+
+        A target covers its node's whole scope: pages verified in descendants without a target of their
+        own count towards the nearest target above them, each page once.
+        """
+        own = pages.get(node["id"], {})
+        v, num, den, n = sum(own.values()) / 100, 0.0, 0.0, counts.get(node["id"], 0)
+        unclaimed: Pages = dict(own)
         for child in children.get(node["id"], []):
-            cv, cnum, cden, cn = roll(child)
+            cv, cnum, cden, cn, left = roll(child)
             v, num, den, n = v + cv, num + cnum, den + cden, n + cn
+            for page, retention in left.items():
+                unclaimed[page] = max(unclaimed.get(page, 0), retention)
+        target = node["target_pages"] or 0
+        if target:
+            num, den = num + min(sum(unclaimed.values()) / 100, target), den + target
+            unclaimed = {}
         out[node["id"]] = {
             "id": node["id"],
             "parent_id": node["parent_id"],
@@ -78,7 +90,7 @@ def coverage_nodes(conn: sqlite3.Connection, *, active_generation: str | None = 
             "percent": min(100, round(100 * num / den)) if den else None,
             "sessions": n,
         }
-        return v, num, den, n
+        return v, num, den, n, unclaimed
 
     for root in children.get(None, []):
         roll(root)

@@ -11,6 +11,7 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
+from jarvis.syllabus import optional_store, owner_review
 from jarvis.syllabus.active_ontology import authority_write, loaded_intact, replace_loaded
 
 Kind = Literal["paper", "subject", "topic", "microtheme", "thinker", "concept"]
@@ -126,15 +127,35 @@ def load_ontology(directory: Path, *, required_files: tuple[str, ...] = ()) -> l
     return out
 
 
+def effective_nodes(conn: sqlite3.Connection, nodes: list[FlatNode]) -> list[FlatNode]:
+    """File nodes, plus the owner's optional subject in use, with the owner's own choices on top."""
+    optional = optional_store.active_nodes(conn)
+    if optional and not {n.id for n in nodes} & {n.id for n in optional}:
+        order: dict[str | None, int] = {None: len(nodes)}  # own papers go after the shipped ones
+        merged = list(nodes)
+        for n in optional:
+            position = order.get(n.parent_id, 0)
+            order[n.parent_id] = position + 1
+            merged.append(
+                FlatNode(n.id, n.parent_id, n.title, n.kind, n.paper, position, None, n.reviewed, n.source)
+            )
+        nodes = merged
+    return owner_review.apply_choices(conn, nodes)
+
+
 def sync_ontology(
     conn: sqlite3.Connection, nodes: list[FlatNode], *, force_generation: bool = False
 ) -> dict[str, int]:
-    """Atomically update stored rows and the authoritative active local roster."""
+    """Atomically update stored rows and the authoritative active local roster.
+
+    `nodes` are the file nodes. The owner's saved choices are applied here, so every reload keeps them.
+    """
 
     def apply() -> dict[str, int]:
         rotate = force_generation or not loaded_intact(conn)
-        stats = _sync_rows(conn, nodes)
-        replace_loaded(conn, nodes, force_generation=rotate)
+        effective = effective_nodes(conn, nodes)
+        stats = _sync_rows(conn, effective)
+        replace_loaded(conn, effective, force_generation=rotate)
         return stats
 
     if conn.in_transaction:
