@@ -1,0 +1,59 @@
+.pyq-practice {
+  --base: #0f131c;
+  --panel: #1b1f28;
+  --line: #303641;
+  --ink: #e1e7ee;
+  --sub: #b0bac8;
+  --gold: #edb462;
+  --fill: #262a32;
+  background: radial-gradient(var(--panel) 1.3px, transparent 1.5px) 0 0/18px 18px var(--base);
+  color: var(--ink);
+  min-height: 85vh;
+  font: 14px/1.55 'Segoe UI', sans-serif;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+.pyq-practice[data-light=true] {
+  --base: #f3f5f9;
+  --panel: white;
+  --line: #d7dce5;
+  --ink: #172136;
+  --sub: #536074;
+  --gold: #91520b;
+  --fill: #eef1f5;
+}
+.pyq-practice {
+  header, nav { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+  header { background: var(--panel); padding: 12px 5%; border-bottom: 1px solid var(--line); }
+  strong { margin-right: auto; font-size: 24px; color: var(--gold); font-weight: 900; }
+  strong span { font-size: 15px; color: var(--ink); }
+  button, select, input {
+    color: inherit;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 8px 14px;
+    cursor: pointer;
+    text-align: left;
+  }
+  button:enabled:hover, button[aria-pressed=true] { color: var(--gold); background: var(--panel); border-color: var(--gold); }
+  .practice-body { max-width: 948px; padding: 24px; margin: auto; }
+  nav span { margin: 0 auto 0 8px; color: var(--gold); font-size: 12px; }
+  nav button { border-radius: 6px 6px 0 0; }
+  .practice-panel, article { background: var(--panel); padding: 20px; border: 1px solid var(--line); border-radius: 6px; }
+  input { width: 100%; cursor: text; }
+  .facets { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(155px,100%),1fr)); gap: 10px; margin: 10px 0 16px; }
+  select { background: var(--fill); min-width: 0; }
+  .action { color: var(--gold); font-weight: 700; text-decoration: underline; border: none; }
+  .prompt, footer { text-align: center; color: var(--sub); margin: 24px 0; }
+  .prompt button { padding: 0; }
+  footer { font-size: 12px; }
+  article { margin: 24px 6px; padding: 24px; }
+  small { color: var(--sub); }
+  h3 { white-space: pre-line; margin: 16px 0; font-size: 16px; font-weight: 600; }
+  .choice { display: flex; width: 100%; align-items: center; padding: 12px 14px; gap: 12px; margin-top: 9px; }
+  .choice b { background: var(--fill); padding: 5px 10px; border-radius: 5px; }
+  .choice[data-correct=true] { border-color: #39b887; background: #39b88722; color: var(--ink); }
+  .mark { float: right; border: none; font-size: 21px; padding: 0 6px; }
+  p { margin-top: 14px; }
+  button:disabled { cursor: default; }
+}

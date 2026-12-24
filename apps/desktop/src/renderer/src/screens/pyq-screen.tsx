@@ -1,3 +1,4 @@
+import { Practice } from '../pyq/practice'
 import { useCallback, useEffect, useState } from 'react'
 import {
   ApiError,
@@ -152,6 +153,7 @@ function Editor({
 }
 
 export function PyqScreen(): React.JSX.Element {
+  const [practice, setPractice] = useState(false)
   const m = SCREEN_META.pyq
   const [papers, setPapers] = useState<PyqPaper[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -202,6 +204,8 @@ export function PyqScreen(): React.JSX.Element {
     }
   }, [])
 
+  if (practice && papers) return <Practice papers={papers} close={() => setPractice(false)} />
+
   if (editing)
     return (
       <Editor
@@ -222,6 +226,9 @@ export function PyqScreen(): React.JSX.Element {
           <h1 className="text-3xl font-semibold tracking-tight">{m.label}</h1>
           <p className="mt-1 text-muted">{m.description}</p>
         </div>
+        {papers && papers.length > 0 && !open && (
+          <Button disabled={busy} onClick={() => setPractice(true)}>Practice</Button>
+        )}
         {papers && papers.length > 0 && !open && (
           <Button onClick={() => void runImport()} disabled={busy}>
             Import dataset

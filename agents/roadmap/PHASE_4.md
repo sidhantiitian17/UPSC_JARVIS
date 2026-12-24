@@ -38,6 +38,7 @@ Mains PYQ, CA, LightRAG (trigger check hi hoga, build nahi).
 | WU-P04-005 | Split-view compare + highlight | 2-3 pdf.js panes; open mapped page; highlight paragraph; PYQ tag + year | `apps/desktop` Compare | prev WU | scoped tests + manual check | planned | — |
 | WU-P04-006 | Trap Lab + hit-rate stats | Regex/word-substitution/contradiction flags; per-flag accuracy from owner attempts | sidecar traps | prev WU | scoped tests + manual check | planned | — |
 | WU-P04-007 | 9-min drill + Mistake Autopsy + Bouncers + calibration | Timer phases 2/5/2; 4-type autopsy form; bouncer tag; chart | desktop PYQ Lab | prev WU | scoped tests + manual check | planned | — |
+| WU-P04-008 | Local Prelims practice | Filter, sample, bookmark and test with verified scoring | desktop PYQ Lab | 001, 002 | practice-model tests, renderer smoke pending | ready-for-review | — |
 
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.
