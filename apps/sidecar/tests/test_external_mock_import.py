@@ -189,11 +189,17 @@ def test_version18_migrates_but_old_archive_is_not_silently_imported(tmp_path):
     import jarvis.study_backup as backup_module
 
     migrations = backup_module.load_migrations
+
+    def migrate_v18(conn, *, target):
+        assert target == 18
+        return migrate(conn, target=target)
+
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(backup_module, "load_migrations", lambda: migrations()[:18])
-        patch.setattr(backup_module, "migrate", lambda conn: migrate(conn, target=18))
+        patch.setattr(backup_module, "migrate", migrate_v18)
         archive = tmp_path / "legacy.zip"
         create_backup(database, archive)
+        assert inspect_backup(archive)["schema_version"] == 18
     with pytest.raises(BackupError, match="schema"):
         inspect_backup(archive)
     destination = tmp_path / "not-restored.db"
