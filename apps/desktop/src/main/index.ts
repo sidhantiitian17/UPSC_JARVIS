@@ -9,11 +9,14 @@ import {
   Tray,
   Menu,
   Notification,
+  session,
+  type WebContents,
   type IpcMainInvokeEvent
 } from 'electron'
 import { existsSync, lstatSync, readFileSync, writeFileSync, renameSync, unlinkSync } from 'fs'
 import { randomBytes } from 'crypto'
 import { join } from 'path'
+import { pathToFileURL } from 'node:url'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import type {
@@ -62,6 +65,7 @@ import { createOpenPetsTransport } from './pet/openpets-transport'
 import { resolveSidecarCommand, startSidecar, type RunningSidecar } from './sidecar'
 import { realSidecarDeps } from './sidecar-runtime'
 import { isTrustedSender } from './trusted-sender'
+import { existingPermissionAllowed, sameAppDocument } from './microphone-permission'
 import { isAllowedExternalUrl, secureWebPreferences } from './window-options'
 
 const ownsInstance = app.requestSingleInstanceLock()
@@ -76,6 +80,42 @@ let backupWriter: ReturnType<typeof createBackupWriter> | null = null
 let sidecarState: SidecarState = { ready: false }
 let secretStore: ReturnType<typeof createSecretStore> | null = null
 let focusGuardRef: ReturnType<typeof createFocusGuard> | null = null
+// Track only BrowserWindows created here; permission callbacks never trust an arbitrary file:// URL.
+const permissionOwners = new WeakMap<WebContents, { window: BrowserWindow; documentUrl: string }>()
+function permissionAllowed(
+  contents: WebContents | null,
+  permission: string,
+  details: { isMainFrame: boolean; requestingUrl?: string }
+): boolean {
+  try {
+    if (permission !== 'clipboard-sanitized-write' || !contents || contents.isDestroyed())
+      return false
+    const owned = permissionOwners.get(contents)
+    if (
+      !owned ||
+      owned.window.isDestroyed() ||
+      !details.requestingUrl ||
+      !sameAppDocument(contents.getURL(), owned.documentUrl)
+    )
+      return false
+    const frame = contents.mainFrame
+    if (!sameAppDocument(frame.url, owned.documentUrl)) return false
+    return existingPermissionAllowed(
+      permission,
+      {
+        webContents: contents,
+        frame,
+        url: details.requestingUrl,
+        mainFrame: details.isMainFrame,
+        foreground: owned.window.isVisible() && owned.window.isFocused()
+      },
+      { webContents: contents, frame, documentUrl: owned.documentUrl }
+    )
+  } catch {
+    // Navigation/teardown may invalidate a WebFrameMain while inspecting it.
+    return false
+  }
+}
 
 // Deliberately no worker until an isolated Windows launcher passes its own native proof.
 const agyBrain = createAgyBrain({
@@ -170,6 +210,12 @@ function createWindow(): void {
     webPreferences: secureWebPreferences(join(__dirname, '../preload/index.js'))
   })
 
+  const rendererPath = join(__dirname, '../renderer/index.html')
+  const devUrl = is.dev ? process.env['ELECTRON_RENDERER_URL'] : undefined
+  permissionOwners.set(mainWindow.webContents, {
+    window: mainWindow,
+    documentUrl: devUrl ?? pathToFileURL(rendererPath).href
+  })
   mainWindow.on('ready-to-show', () => mainWindow.show())
   const ownerId = mainWindow.webContents.id
   mainWindow.webContents.on('destroyed', () => agyBrain.cancelOwner(ownerId))
@@ -185,10 +231,10 @@ function createWindow(): void {
     if (url !== current && !url.startsWith(current.split('#')[0])) event.preventDefault()
   })
 
-  if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-    mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
+  if (devUrl) {
+    mainWindow.loadURL(devUrl)
   } else {
-    mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+    mainWindow.loadFile(rendererPath)
   }
 }
 
@@ -203,6 +249,17 @@ app.on('second-instance', (_event, argv) => {
 app.whenReady().then(() => {
   if (!ownsInstance || quitting) return
   electronApp.setAppUserModelId('com.upscjarvis.app')
+  // No configured/verified microphone runtime exists. Deny media/screen capture, background and
+  // foreign permissions. Preserve the existing local clipboard-write action only.
+  session.defaultSession.setPermissionCheckHandler((contents, permission, _origin, details) =>
+    permissionAllowed(contents, permission, details)
+  )
+  session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) =>
+    callback(permissionAllowed(contents, permission, details))
+  )
+  session.defaultSession.setDisplayMediaRequestHandler((_request, callback) => callback(null), {
+    useSystemPicker: false
+  })
 
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)

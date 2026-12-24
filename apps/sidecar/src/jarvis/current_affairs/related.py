@@ -263,6 +263,15 @@ def update(
                 "on conflict do nothing",
                 values,
             )
+        if body.kind == "node" and changed.rowcount == 1:
+            # Whole-link roster changes retire the reading mark even when a
+            # later inverse operation would restore the same membership list.
+            from jarvis.current_affairs import reading
+
+            try:
+                reading.invalidate_headline_review(conn, headline.key)
+            except reading.ReadingInputError as exc:
+                raise RelatedError("Local reading window metadata is unreadable.") from exc
         if body.kind == "chunk" and changed.rowcount == 1:
             rotate_mixed_epoch(conn)
             # Rotate the revision on an actual related-passage mutation, not an

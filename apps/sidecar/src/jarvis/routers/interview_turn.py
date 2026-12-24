@@ -85,7 +85,7 @@ class Result(Reply):
 
 class Signal(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    kind: Literal["checked_study", "pyq_mistakes", "due_reviews", "mains_submissions"]
+    kind: Literal["checked_study", "pyq_mistakes", "due_reviews", "mains_submissions", "reviewed_ca"]
     count: int = Field(ge=1, le=2**31 - 1)
 
 
@@ -93,7 +93,7 @@ class Topic(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     id: Node
     title: str = Field(min_length=1, max_length=300)
-    signals: list[Signal] = Field(min_length=1, max_length=4)
+    signals: list[Signal] = Field(min_length=1, max_length=5)
 
     @field_validator("signals")
     @classmethod

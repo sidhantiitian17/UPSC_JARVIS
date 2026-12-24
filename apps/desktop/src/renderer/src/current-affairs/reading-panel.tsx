@@ -7,7 +7,7 @@ import { formatClock } from '../timer/timer-machine'
 
 type ReadingWindow = components['schemas']['ReadingOut']
 type Item = components['schemas']['ReadingItem']
-type Review = Pick<Item, 'reviewed' | 'note'>
+type Review = Pick<Item, 'reviewed' | 'note'> & { reconfirm_edition?: boolean }
 const READING = '/current-affairs/reading'
 const indiaDate = new Intl.DateTimeFormat('en-IN', {
   dateStyle: 'medium',
@@ -68,13 +68,32 @@ function ReviewEntry({
               onChange={(event) => setNote(event.currentTarget.value)}
             />
           </label>
-          <Button
-            type="submit"
-            variant="secondary"
-            disabled={busy || (reviewed === item.reviewed && note.trim() === item.note)}
-          >
-            Save private review
-          </Button>
+          <p className="text-xs text-muted">
+            Marking a headline reviewed records its currently reconfirmed syllabus topic links for
+            private interview preparation, when all are eligible. It does not verify article
+            accuracy, reading duration or quiz performance.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="submit"
+              variant="secondary"
+              disabled={busy || (reviewed === item.reviewed && note.trim() === item.note)}
+            >
+              Save private review
+            </Button>
+            {item.reviewed && (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={busy || !reviewed || note.trim() !== item.note}
+                onClick={() =>
+                  onSave(item, { reviewed: true, note: item.note, reconfirm_edition: true })
+                }
+              >
+                Reconfirm reviewed topic links
+              </Button>
+            )}
+          </div>
         </form>
       </details>
     </li>
@@ -207,7 +226,8 @@ export function ReadingPanel({
             {snapshot.reviewed_count} of {snapshot.item_count} explicitly reviewed
           </p>
           <p className="mt-1 text-xs text-muted">
-            Only your review checkmarks and notes are saved. The timer earns no credit.
+            Your private review checkmarks, notes and eligible current topic receipts are saved. The
+            timer earns no credit.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {running ? (

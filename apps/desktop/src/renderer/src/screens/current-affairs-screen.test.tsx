@@ -329,6 +329,22 @@ describe('Current Affairs desktop route', () => {
         note: 'Compare with my governance notes.'
       }
     })
+    const reconfirm = screen.getByRole('button', { name: 'Reconfirm reviewed topic links' })
+    await waitFor(() => expect(reconfirm).toBeEnabled())
+    await owner.click(reconfirm)
+    expect(api).toHaveBeenCalledWith({
+      method: 'PUT',
+      path: '/current-affairs/reading/review',
+      body: {
+        session_id: 'a'.repeat(32),
+        revision: 1,
+        source_id: ENTRY.source_id,
+        url: ENTRY.url,
+        reviewed: true,
+        note: 'Compare with my governance notes.',
+        reconfirm_edition: true
+      }
+    })
   })
 
   it('saves an owner-chosen tracker category with an optional private note only on click', async () => {

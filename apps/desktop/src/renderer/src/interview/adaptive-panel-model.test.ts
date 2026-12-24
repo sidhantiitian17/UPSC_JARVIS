@@ -20,7 +20,8 @@ const context: Context = {
     { kind: 'checked_study', observed: 0, mapped: 0, unmapped: 0 },
     { kind: 'pyq_mistakes', observed: 2, mapped: 2, unmapped: 0 },
     { kind: 'due_reviews', observed: 3, mapped: 3, unmapped: 0 },
-    { kind: 'mains_submissions', observed: 0, mapped: 0, unmapped: 0 }
+    { kind: 'mains_submissions', observed: 0, mapped: 0, unmapped: 0 },
+    { kind: 'reviewed_ca', observed: 0, mapped: 0, unmapped: 0 }
   ],
   omitted_topics: 0
 }
@@ -56,4 +57,30 @@ it('general mode is explicit and rejects unknown topic/context and private answe
   expect(session.contextRevision).toBeNull()
   expect(localQuestion(session, 'person@example.invalid')).toBeNull()
   expect(localQuestion(session, 'x'.repeat(1201))).toBeNull()
+})
+
+it('accepts only the exact five-kind evidence roster and treats reviewed CA as owner review, not fact or quiz correctness', () => {
+  const ca: Context = {
+    ...context,
+    topics: [
+      { id: 'gs.ca', title: 'Current policy', signals: [{ kind: 'reviewed_ca', count: 1 }] }
+    ],
+    evidence: context.evidence.map((e) =>
+      e.kind === 'reviewed_ca' ? { ...e, observed: 3, mapped: 1, unmapped: 2 } : e
+    )
+  }
+  expect(validContext(ca)).toBe(true)
+  expect(
+    validContext({ ...ca, evidence: ca.evidence.filter((e) => e.kind !== 'reviewed_ca') })
+  ).toBe(false)
+  expect(
+    validContext({
+      ...ca,
+      topics: [{ ...ca.topics[0], signals: [{ kind: 'reviewed_ca', count: 0 }] }]
+    })
+  ).toBe(false)
+  const session = startSession(id, ca, ['gs.ca'])!
+  expect(session.current?.text).toContain('headline you marked reviewed')
+  expect(session.current?.text).toContain('what you would still check')
+  expect(session.current?.origin).toBe('scripted')
 })

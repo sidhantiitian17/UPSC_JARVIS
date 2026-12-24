@@ -7,6 +7,8 @@ import sqlite3
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 
+from jarvis.current_affairs.feeds import Source
+from jarvis.current_affairs.reading import reviewed_topic_candidates
 from jarvis.gate.evidence import checked_pass
 from jarvis.llm.json_wire import load_wire_json
 from jarvis.mains.practice import MainsBankSource
@@ -17,7 +19,7 @@ from jarvis.review.fsrs_service import _eligible_due_rows, _utc
 from jarvis.state import AppState
 from jarvis.syllabus.active_ontology import CheckedRoster, active_microtheme, checked_roster, digest
 
-KINDS = ("checked_study", "pyq_mistakes", "due_reviews", "mains_submissions")
+KINDS = ("checked_study", "pyq_mistakes", "due_reviews", "mains_submissions", "reviewed_ca")
 WINDOW_DAYS = 28
 MAX_ROWS = 10000
 MAX_TOPICS = 12
@@ -92,6 +94,7 @@ class _Evidence:
                 -counts.get("due_reviews", 0),
                 -counts.get("checked_study", 0),
                 -counts.get("mains_submissions", 0),
+                -counts.get("reviewed_ca", 0),
                 item["id"],
             )
 
@@ -247,7 +250,13 @@ def _mains(e: _Evidence, since: datetime, at: datetime) -> None:
         e.add("mains_submissions", row["id"], [node] if node else [])
 
 
-def context_snapshot(conn: sqlite3.Connection, at: datetime, *, roster: CheckedRoster | None) -> dict:
+def context_snapshot(
+    conn: sqlite3.Connection,
+    at: datetime,
+    *,
+    roster: CheckedRoster | None,
+    sources: dict[str, Source] | None = None,
+) -> dict:
     at = at.astimezone(UTC)
     since = at - timedelta(days=WINDOW_DAYS)
     evidence = _Evidence(conn, roster)
@@ -255,6 +264,8 @@ def context_snapshot(conn: sqlite3.Connection, at: datetime, *, roster: CheckedR
     _mistakes(evidence, since, at)
     _due(evidence, at)
     _mains(evidence, since, at)
+    for identity, nodes in reviewed_topic_candidates(conn, sources or {}, roster=roster, since=since, at=at):
+        evidence.add("reviewed_ca", identity, nodes)
     topics, summary, omitted = evidence.summary()
     view = {
         "roster_available": roster is not None,
@@ -285,7 +296,9 @@ def read_context(state: AppState, now: datetime | None = None) -> dict:
             state.conn.execute("begin")
             try:
                 roster = checked_roster(state.conn, available=state.ontology_available)
-                return context_snapshot(state.conn, _utc(now), roster=roster)
+                return context_snapshot(
+                    state.conn, _utc(now), roster=roster, sources=state.current_affairs_sources
+                )
             finally:
                 state.conn.execute("rollback")
         except (sqlite3.Error, RuntimeError, ValueError, TypeError, KeyError):

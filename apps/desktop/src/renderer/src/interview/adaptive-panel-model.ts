@@ -4,7 +4,8 @@ export const SIGNALS = [
   'checked_study',
   'pyq_mistakes',
   'due_reviews',
-  'mains_submissions'
+  'mains_submissions',
+  'reviewed_ca'
 ] as const
 export type SignalKind = (typeof SIGNALS)[number]
 export type Signal = { kind: SignalKind; count: number }
@@ -40,13 +41,13 @@ export function validContext(x: Context): boolean {
         visible(t.title, 200) &&
         Array.isArray(t.signals) &&
         t.signals.length > 0 &&
-        t.signals.length <= 4 &&
+        t.signals.length <= SIGNALS.length &&
         new Set(t.signals.map((s) => s.kind)).size === t.signals.length &&
         t.signals.every((s) => known(s.kind) && integer(s.count, 1))
     ) &&
     Array.isArray(x.evidence) &&
-    x.evidence.length === 4 &&
-    new Set(x.evidence.map((e) => e.kind)).size === 4 &&
+    x.evidence.length === SIGNALS.length &&
+    new Set(x.evidence.map((e) => e.kind)).size === SIGNALS.length &&
     x.evidence.every(
       (e) =>
         known(e.kind) &&
@@ -104,7 +105,8 @@ const opening = (topic: Topic | null): Question => {
   const signal =
     topic?.signals.find((s) => s.kind === 'pyq_mistakes')?.kind ??
     topic?.signals.find((s) => s.kind === 'due_reviews')?.kind ??
-    topic?.signals.find((s) => s.kind === 'mains_submissions')?.kind
+    topic?.signals.find((s) => s.kind === 'mains_submissions')?.kind ??
+    topic?.signals.find((s) => s.kind === 'reviewed_ca')?.kind
   const prompt =
     signal === 'pyq_mistakes'
       ? 'Explain a concept you previously found difficult. Which distinction matters most?'
@@ -112,7 +114,9 @@ const opening = (topic: Topic | null): Question => {
         ? 'Recall one central idea from this topic. Explain it in your own words.'
         : signal === 'mains_submissions'
           ? 'Explain one public-policy question from this topic and its practical importance.'
-          : 'Explain one important idea or public-service concern, and why it matters.'
+          : signal === 'reviewed_ca'
+            ? 'Discuss an issue from a headline you marked reviewed. Distinguish the reported claim from your own interpretation and what you would still check.'
+            : 'Explain one important idea or public-service concern, and why it matters.'
   return { topic, angle, text: `${title(topic)}: ${prompt}`, origin: 'scripted' }
 }
 const templates: Record<Exclude<Angle, 'opening' | 'provider'>, string> = {

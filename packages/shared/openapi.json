@@ -6551,7 +6551,8 @@
               "checked_study",
               "pyq_mistakes",
               "due_reviews",
-              "mains_submissions"
+              "mains_submissions",
+              "reviewed_ca"
             ],
             "title": "Kind",
             "type": "string"
@@ -6589,7 +6590,8 @@
               "checked_study",
               "pyq_mistakes",
               "due_reviews",
-              "mains_submissions"
+              "mains_submissions",
+              "reviewed_ca"
             ],
             "title": "Kind",
             "type": "string"
@@ -12952,52 +12954,6 @@
           "items"
         ],
         "title": "ReadingOut",
-        "type": "object"
-      },
-      "ReadingReview": {
-        "additionalProperties": false,
-        "properties": {
-          "note": {
-            "default": "",
-            "maxLength": 1000,
-            "title": "Note",
-            "type": "string"
-          },
-          "reviewed": {
-            "title": "Reviewed",
-            "type": "boolean"
-          },
-          "revision": {
-            "exclusiveMaximum": 9.223372036854776e+18,
-            "minimum": 0.0,
-            "title": "Revision",
-            "type": "integer"
-          },
-          "session_id": {
-            "pattern": "^[0-9a-f]{32}$",
-            "title": "Session Id",
-            "type": "string"
-          },
-          "source_id": {
-            "pattern": "^[a-z][a-z0-9-]{0,63}$",
-            "title": "Source Id",
-            "type": "string"
-          },
-          "url": {
-            "maxLength": 2048,
-            "minLength": 1,
-            "title": "Url",
-            "type": "string"
-          }
-        },
-        "required": [
-          "session_id",
-          "revision",
-          "source_id",
-          "url",
-          "reviewed"
-        ],
-        "title": "ReadingReview",
         "type": "object"
       },
       "ReadingStart": {
@@ -23361,7 +23317,55 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReadingReview"
+                "additionalProperties": false,
+                "properties": {
+                  "note": {
+                    "default": "",
+                    "maxLength": 1000,
+                    "title": "Note",
+                    "type": "string"
+                  },
+                  "reconfirm_edition": {
+                    "default": false,
+                    "title": "Reconfirm Edition",
+                    "type": "boolean"
+                  },
+                  "reviewed": {
+                    "title": "Reviewed",
+                    "type": "boolean"
+                  },
+                  "revision": {
+                    "exclusiveMaximum": 9.223372036854776e+18,
+                    "minimum": 0.0,
+                    "title": "Revision",
+                    "type": "integer"
+                  },
+                  "session_id": {
+                    "pattern": "^[0-9a-f]{32}$",
+                    "title": "Session Id",
+                    "type": "string"
+                  },
+                  "source_id": {
+                    "pattern": "^[a-z][a-z0-9-]{0,63}$",
+                    "title": "Source Id",
+                    "type": "string"
+                  },
+                  "url": {
+                    "maxLength": 2048,
+                    "minLength": 1,
+                    "title": "Url",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "session_id",
+                  "revision",
+                  "source_id",
+                  "url",
+                  "reviewed"
+                ],
+                "title": "ReadingReview",
+                "type": "object"
               }
             }
           },
@@ -23377,16 +23381,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
           }
         },
         "summary": "Mark Reading",

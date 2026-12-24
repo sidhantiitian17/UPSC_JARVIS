@@ -24,7 +24,9 @@ const labels: Record<SignalKind, string> = {
   checked_study: 'Checked study',
   pyq_mistakes: 'PYQ mistakes',
   due_reviews: 'Due review cards (current queue)',
-  mains_submissions: 'Mains submissions'
+  mains_submissions: 'Mains submissions',
+  reviewed_ca:
+    'Owner-marked reviewed CA headlines (retained reading window; not quiz/article accuracy)'
 }
 const roles = ['chair', 'policy', 'ethics', 'subject', 'experience'] as const
 type Role = (typeof roles)[number]
@@ -324,8 +326,11 @@ function AdaptiveCurrent(): React.JSX.Element {
             <div className="space-y-2 border border-line rounded p-3">
               <p className="text-xs text-muted">
                 Local candidate records: recent 28-day study, mistakes and submissions; due reviews
-                use the current queue. Signals count distinct recorded source identities, can
-                overlap across topics, and are not proof of mastery or correctness.
+                use the current queue. CA candidates are owner-marked reviews from the retained
+                reading window; only exact current-edition link/receipt matches within 28 days map
+                to topics. They are not article truth or quiz accuracy. Signals count distinct
+                source identities, can overlap across topics, and are not proof of mastery or
+                correctness.
               </p>
               {!context.roster_available && (
                 <p>Current reviewed roster is unavailable. Use general practice only.</p>

@@ -21,12 +21,22 @@ const context: Context = {
   context_revision: 'a'.repeat(64),
   roster_available: true,
   window_days: 28,
-  topics: [{ id: 'gs.a', title: 'Polity', signals: [{ kind: 'checked_study', count: 1 }] }],
+  topics: [
+    {
+      id: 'gs.a',
+      title: 'Polity',
+      signals: [
+        { kind: 'checked_study', count: 1 },
+        { kind: 'reviewed_ca', count: 1 }
+      ]
+    }
+  ],
   evidence: [
     { kind: 'checked_study', observed: 1, mapped: 1, unmapped: 0 },
     { kind: 'pyq_mistakes', observed: 0, mapped: 0, unmapped: 0 },
     { kind: 'due_reviews', observed: 0, mapped: 0, unmapped: 0 },
-    { kind: 'mains_submissions', observed: 0, mapped: 0, unmapped: 0 }
+    { kind: 'mains_submissions', observed: 0, mapped: 0, unmapped: 0 },
+    { kind: 'reviewed_ca', observed: 2, mapped: 1, unmapped: 1 }
   ],
   omitted_topics: 0
 }
@@ -43,6 +53,12 @@ function answer(value: string): void {
 async function selectTopic(): Promise<void> {
   fireEvent.click(screen.getByRole('button', { name: 'Load recent study signals' }))
   const topic = await screen.findByRole('checkbox', { name: /Polity/ })
+  expect(topic).toHaveAccessibleName(
+    /Owner-marked reviewed CA headlines.*not quiz\/article accuracy/
+  )
+  expect(
+    screen.getByText(/only exact current-edition link\/receipt matches within 28 days/)
+  ).toBeVisible()
   await waitFor(() => expect(topic).toBeEnabled())
   fireEvent.click(topic)
   fireEvent.click(screen.getByRole('button', { name: 'Start adaptive panel' }))
@@ -103,7 +119,9 @@ it('selected topic and current answer/history reach configured model only on exa
   })
   render(<AdaptiveInterviewPanel />)
   await selectTopic()
-  expect(screen.getByText(/Polity: Explain/)).toBeVisible()
+  expect(
+    screen.getByText(/Polity: Discuss an issue from a headline you marked reviewed/)
+  ).toBeVisible()
   answer('First local answer.')
   fireEvent.click(screen.getByRole('button', { name: 'Submit & continue scripted panel' }))
   await prepareModel()
@@ -114,6 +132,7 @@ it('selected topic and current answer/history reach configured model only on exa
   expect(metadata).toHaveTextContent('Topic ID: gs.a')
   expect(metadata).toHaveTextContent('Topic label: Polity')
   expect(within(metadata).getByText('checked_study: 1')).toBeVisible()
+  expect(within(metadata).getByText('reviewed_ca: 1')).toBeVisible()
   expect(metadata).toHaveTextContent('Follow-up angle: judgment')
   const approval = screen.getByRole('checkbox', { name: /I approve sending exactly/ })
   fireEvent.click(approval)

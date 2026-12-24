@@ -7070,7 +7070,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "checked_study" | "pyq_mistakes" | "due_reviews" | "mains_submissions";
+            kind: "checked_study" | "pyq_mistakes" | "due_reviews" | "mains_submissions" | "reviewed_ca";
             /** Mapped */
             mapped: number;
             /** Observed */
@@ -7086,7 +7086,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "checked_study" | "pyq_mistakes" | "due_reviews" | "mains_submissions";
+            kind: "checked_study" | "pyq_mistakes" | "due_reviews" | "mains_submissions" | "reviewed_ca";
         };
         /** InterviewTopic */
         InterviewTopic: {
@@ -9300,24 +9300,6 @@ export interface components {
              * @enum {string}
              */
             status: "active" | "elapsed" | "ended";
-        };
-        /** ReadingReview */
-        ReadingReview: {
-            /**
-             * Note
-             * @default
-             */
-            note: string;
-            /** Reviewed */
-            reviewed: boolean;
-            /** Revision */
-            revision: number;
-            /** Session Id */
-            session_id: string;
-            /** Source Id */
-            source_id: string;
-            /** Url */
-            url: string;
         };
         /** ReadingStart */
         ReadingStart: {
@@ -13318,7 +13300,28 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReadingReview"];
+                "application/json": {
+                    /**
+                     * Note
+                     * @default
+                     */
+                    note?: string;
+                    /**
+                     * Reconfirm Edition
+                     * @default false
+                     */
+                    reconfirm_edition?: boolean;
+                    /** Reviewed */
+                    reviewed: boolean;
+                    /** Revision */
+                    revision: number;
+                    /** Session Id */
+                    session_id: string;
+                    /** Source Id */
+                    source_id: string;
+                    /** Url */
+                    url: string;
+                };
             };
         };
         responses: {
@@ -13329,15 +13332,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadingOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

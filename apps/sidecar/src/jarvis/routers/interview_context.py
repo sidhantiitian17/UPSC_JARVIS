@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from jarvis.interview.context import ContextUnavailable, read_context
 from jarvis.state import AppState
 
-SignalKind = Literal["checked_study", "pyq_mistakes", "due_reviews", "mains_submissions"]
+SignalKind = Literal["checked_study", "pyq_mistakes", "due_reviews", "mains_submissions", "reviewed_ca"]
 
 
 class InterviewSignal(BaseModel):

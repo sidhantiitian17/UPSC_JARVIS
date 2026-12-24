@@ -164,7 +164,7 @@ def _validate_snapshot(path: Path, *, scrubbed: bool, schema_version: int | None
             )
         ):
             raise BackupError("The backup contains excluded live ontology or review authority.")
-        from jarvis.current_affairs import notices, tracker
+        from jarvis.current_affairs import notices, reading, tracker
         from jarvis.library import transcripts
         from jarvis.mains import archive_association, ethics_case, opinion_bank
         from jarvis.planner import topic_day
@@ -193,6 +193,10 @@ def _validate_snapshot(path: Path, *, scrubbed: bool, schema_version: int | None
             tracker.validate_snapshot(db)
         except tracker.TrackerConflict as exc:
             raise BackupError("The backup contains invalid owner headline or Bill observations.") from exc
+        try:
+            reading.validate_snapshot(db)
+        except reading.ReadingInputError as exc:
+            raise BackupError("The backup contains an invalid private reading window.") from exc
         try:
             topic_day._schedule(db)
         except topic_day.Conflict as exc:

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from jarvis.brain.action_broker import IntentionActionBroker
 from jarvis.brain.ui_mods import ModBroker
+from jarvis.current_affairs.feeds import Source
 from jarvis.current_affairs.mains_prompt import PromptBroker
 from jarvis.db.migrate import connect, migrate, transaction
 from jarvis.llm.client import LLMClient
@@ -51,6 +52,7 @@ class AppState:
         self.intention_actions = IntentionActionBroker()
         self.mods = ModBroker()
         self.ca_prompt_broker = PromptBroker()
+        self.current_affairs_sources: dict[str, Source] = {}
         self.interview_privacy_revision = 0
         self.base_routing = routing
         self._local_model = load_setup(conn, routing)

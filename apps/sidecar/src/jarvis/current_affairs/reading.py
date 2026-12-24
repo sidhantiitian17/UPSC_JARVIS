@@ -4,20 +4,25 @@ from __future__ import annotations
 
 import sqlite3
 import time
-from datetime import date, datetime
-from typing import Literal, Self
+from datetime import UTC, date, datetime
+from typing import Annotated, Literal, Self
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from jarvis.current_affairs import edition
 from jarvis.current_affairs.feeds import Source, canonical_article_url
-from jarvis.current_affairs.related import HeadlineRef
+from jarvis.current_affairs.related import LINK_KIND, SOURCE_TYPE, HeadlineRef
 from jarvis.current_affairs.service import IST, list_entries
-from jarvis.db.migrate import transaction
+from jarvis.llm.json_wire import load_wire_json
+from jarvis.syllabus.active_ontology import CheckedRoster, authority_write, checked_roster, digest
 
 SETTING_KEY = "current_affairs_reading_v1"
 _WINDOW_MS = 35 * 60 * 1000
 _MAX_ENTRIES = 50
+_MAX_EDITION_LINKS = 10
+_MAX_READING_STORAGE = 2 * 1024 * 1024
+Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 
 
 class ReadingConflict(ValueError):
@@ -57,15 +62,45 @@ class ReadingExpected(BaseModel):
 class ReadingReview(HeadlineRef, ReadingExpected):
     reviewed: bool = Field(strict=True)
     note: str = Field(default="", max_length=1000)
+    reconfirm_edition: bool = Field(default=False, strict=True)
+
+    @model_validator(mode="after")
+    def explicit_reconfirmation(self) -> Self:
+        if self.reconfirm_edition and not self.reviewed:
+            raise ValueError("Reconfirm only an explicitly reviewed headline.")
+        return self
 
 
 class ReadingDelete(ReadingExpected):
     confirm: bool = Field(strict=True)
 
 
+class _Binding(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    node_id: str = Field(pattern=r"^[a-z0-9][a-z0-9._-]{0,79}$")
+    approval_revision: Digest
+    link_generation: Digest
+    headline_sha256: Digest
+    ontology_generation: Digest
+    roster_sha256: Digest
+    lineage_sha256: Digest
+
+
+class _EditionReview(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    version: Literal[1] = 1
+    window_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    headline_identity: Digest
+    reviewed_at: str = Field(min_length=1, max_length=64)
+    bindings: list[_Binding] = Field(max_length=_MAX_EDITION_LINKS)
+
+
 class _Review(BaseModel):
-    reviewed: bool = False
-    note: str = ""
+    reviewed: bool = Field(default=False, strict=True)
+    note: str = Field(default="", max_length=1000)
+    # Legacy and malformed optional receipts must not prevent reading notes.
+    # A separate strict validation is mandatory before any context authority.
+    edition_review: object | None = None
 
 
 class _Window(BaseModel):
@@ -108,8 +143,32 @@ def now_ms() -> int:
 
 
 def _load(conn: sqlite3.Connection) -> _Window | None:
-    row = conn.execute("select value_json from setting where key=?", (SETTING_KEY,)).fetchone()
-    return _Window.model_validate_json(row[0]) if row is not None else None
+    metadata = conn.execute(
+        "select typeof(key),typeof(value_json),length(cast(value_json as blob)) "
+        "from setting where cast(key as text)=? limit 2",
+        (SETTING_KEY,),
+    ).fetchall()
+    if not metadata:
+        return None
+    try:
+        if (
+            len(metadata) != 1
+            or metadata[0][0] != "text"
+            or metadata[0][1] != "text"
+            or not 0 <= metadata[0][2] <= _MAX_READING_STORAGE
+        ):
+            raise ValueError
+        rows = conn.execute(
+            "select typeof(key),typeof(value_json),length(cast(value_json as blob)),"
+            "substr(cast(value_json as blob),1,?) from setting where cast(key as text)=? limit 2",
+            (_MAX_READING_STORAGE + 1, SETTING_KEY),
+        ).fetchall()
+        if len(rows) != 1 or tuple(rows[0])[:3] != tuple(metadata[0]):
+            raise ValueError
+        return _Window.model_validate(load_wire_json(rows[0][3].decode("utf-8", errors="strict")))
+    except (ValueError, TypeError, RecursionError):
+        # Validation errors may contain an owner note; never return them.
+        raise ReadingInputError("Local reading window metadata is unreadable.") from None
 
 
 def _persist(conn: sqlite3.Connection, window: _Window) -> None:
@@ -121,12 +180,52 @@ def _persist(conn: sqlite3.Connection, window: _Window) -> None:
 
 
 def count_window_and_reviews(conn: sqlite3.Connection) -> int:
-    stored = _load(conn)
-    return 0 if stored is None else 1 + len(stored.reviews)
+    try:
+        stored = _load(conn)
+        return 0 if stored is None else 1 + len(stored.reviews)
+    except ReadingInputError:
+        # A damaged private record must not disable privacy summary/deletion.
+        # Count the physical records conservatively, without decoding notes.
+        return conn.execute(
+            "select count(*) from setting where cast(key as text)=?", (SETTING_KEY,)
+        ).fetchone()[0]
 
 
 def clear(conn: sqlite3.Connection) -> None:
-    conn.execute("delete from setting where key=?", (SETTING_KEY,))
+    conn.execute("delete from setting where cast(key as text)=?", (SETTING_KEY,))
+
+
+def validate_snapshot(conn: sqlite3.Connection) -> None:
+    window = _load(conn)
+    if window is None:
+        return
+    try:
+        for review in window.reviews.values():
+            if review.edition_review is not None:
+                receipt = _EditionReview.model_validate(review.edition_review)
+                if (
+                    not review.reviewed
+                    or receipt.window_id != window.id
+                    or edition._date(receipt.reviewed_at) is None
+                ):
+                    raise ValueError
+    except (ValueError, TypeError, RecursionError):
+        raise ReadingInputError("Local reading window metadata is unreadable.") from None
+
+
+def invalidate_headline_review(conn: sqlite3.Connection, canonical_key: str) -> None:
+    """Retire only this reading mark's edition authority on a real node roster change."""
+    if not conn.in_transaction:
+        raise RuntimeError("Review invalidation requires the link transaction.")
+    window = _load(conn)
+    if window is None:
+        return
+    item = window.reviews.get(canonical_key)
+    if item is None or item.edition_review is None:
+        return
+    item.edition_review = None
+    window.revision += 1
+    _persist(conn, window)
 
 
 def _status(window: _Window, instant: int) -> Literal["active", "elapsed", "ended"]:
@@ -181,7 +280,7 @@ def current(conn: sqlite3.Connection, sources: dict[str, Source]) -> ReadingOut 
 
 def begin(conn: sqlite3.Connection, sources: dict[str, Source], body: ReadingStart) -> ReadingOut:
     instant = now_ms()
-    with transaction(conn):
+    with authority_write(conn):
         previous = _load(conn)
         if previous is not None:
             if _status(previous, instant) == "active":
@@ -214,7 +313,7 @@ def _expected(conn: sqlite3.Connection, body: ReadingExpected) -> _Window:
 
 def finish(conn: sqlite3.Connection, sources: dict[str, Source], body: ReadingExpected) -> ReadingOut:
     instant = now_ms()
-    with transaction(conn):
+    with authority_write(conn):
         window = _expected(conn, body)
         if _status(window, instant) != "active":
             raise ReadingConflict("This reading window has already ended.")
@@ -224,8 +323,82 @@ def finish(conn: sqlite3.Connection, sources: dict[str, Source], body: ReadingEx
     return _display(conn, sources, window, instant)
 
 
-def mark(conn: sqlite3.Connection, sources: dict[str, Source], body: ReadingReview) -> ReadingOut:
-    with transaction(conn):
+def _approved_links(
+    conn: sqlite3.Connection,
+    sources: dict[str, Source],
+    ref: HeadlineRef,
+    canonical: str,
+    *,
+    roster: CheckedRoster | None,
+    reviewed_at: datetime,
+) -> list[_Binding]:
+    if roster is None:
+        return []
+    nodes = conn.execute(
+        "select dst_id from link where src_type=? and src_id=? and dst_type='node' and kind=? "
+        "order by dst_id limit ?",
+        (SOURCE_TYPE, f"{ref.source_id}:{canonical}", LINK_KIND, _MAX_EDITION_LINKS + 1),
+    ).fetchall()
+    if not 1 <= len(nodes) <= _MAX_EDITION_LINKS:
+        return []
+    out = []
+    for node in nodes:
+        try:
+            bound = edition.EditionRef(source_id=ref.source_id, url=ref.url, node_id=node["dst_id"])
+            status = edition.status(conn, sources, bound, roster=roster, read_snapshot=True)
+            link = edition._link(conn, sources, bound)
+            row = edition._binding(conn, link.key)
+            approved = edition._date(status.confirmed_at)
+            if (
+                not status.edition_verified
+                or status.approval_revision is None
+                or row is None
+                or approved is None
+                or approved > reviewed_at
+            ):
+                return []
+            out.append(
+                _Binding(
+                    node_id=node["dst_id"],
+                    approval_revision=status.approval_revision,
+                    link_generation=row["link_generation"],
+                    headline_sha256=link.headline_sha256,
+                    ontology_generation=roster.generation,
+                    roster_sha256=roster.roster_sha256,
+                    lineage_sha256=row["approved_lineage_sha256"],
+                )
+            )
+        except (ValueError, TypeError, KeyError):
+            return []
+    return out
+
+
+def _capture_edition(
+    conn: sqlite3.Connection,
+    sources: dict[str, Source],
+    body: ReadingReview,
+    window: _Window,
+    canonical: str,
+    *,
+    roster: CheckedRoster | None,
+) -> dict:
+    reviewed_at = datetime.fromtimestamp(now_ms() / 1000, UTC)
+    return _EditionReview(
+        window_id=window.id,
+        headline_identity=digest([body.source_id, canonical]),
+        reviewed_at=reviewed_at.isoformat(),
+        bindings=_approved_links(conn, sources, body, canonical, roster=roster, reviewed_at=reviewed_at),
+    ).model_dump(mode="json")
+
+
+def mark(
+    conn: sqlite3.Connection,
+    sources: dict[str, Source],
+    body: ReadingReview,
+    *,
+    available: bool = False,
+) -> ReadingOut:
+    with authority_write(conn):
         window = _expected(conn, body)
         canonical = _canonical(sources, body)
         if canonical is None or not any(
@@ -242,18 +415,82 @@ def mark(conn: sqlite3.Connection, sources: dict[str, Source], body: ReadingRevi
             raise KeyError("headline")
         key = f"{body.source_id}:{canonical}"
         note = body.note.strip()
+        previous = window.reviews.get(key, _Review())
+        # A note edit carrying an already checked box is not a fresh review.
+        # Only false→true, or the explicit reconfirm action, captures authority.
+        receipt = None
+        if body.reviewed:
+            if not previous.reviewed or body.reconfirm_edition:
+                roster = checked_roster(conn, available=available)
+                receipt = _capture_edition(conn, sources, body, window, canonical, roster=roster)
+            else:
+                receipt = previous.edition_review
         if body.reviewed or note:
-            window.reviews[key] = _Review(reviewed=body.reviewed, note=note)
+            window.reviews[key] = _Review(reviewed=body.reviewed, note=note, edition_review=receipt)
         else:
             window.reviews.pop(key, None)
         window.revision += 1
         _persist(conn, window)
+        # Return only after commit; no phantom successful review on denied COMMIT.
     return _display(conn, sources, window, now_ms())
+
+
+def reviewed_topic_candidates(
+    conn: sqlite3.Connection,
+    sources: dict[str, Source],
+    *,
+    roster: CheckedRoster | None,
+    since: datetime,
+    at: datetime,
+) -> list[tuple[str, list[str]]]:
+    """One retained window's owner-marked headlines, never notes or article content."""
+    window = _load(conn)
+    if window is None:
+        return []
+    refs: dict[str, list[tuple[HeadlineRef, str]]] = {}
+    for ref in window.refs:
+        canonical = _canonical(sources, ref)
+        if canonical is not None:
+            refs.setdefault(f"{ref.source_id}:{canonical}", []).append((ref, canonical))
+    results = []
+    for key, review in window.reviews.items():
+        if not review.reviewed:
+            continue
+        nodes: list[str] = []
+        try:
+            receipt = _EditionReview.model_validate(review.edition_review)
+            reviewed_at = edition._date(receipt.reviewed_at)
+            candidates = refs.get(key, [])
+            if (
+                len(candidates) == 1
+                and receipt.window_id == window.id
+                and reviewed_at is not None
+                and since <= reviewed_at <= at
+                and reviewed_at.timestamp() * 1000 >= window.started_ms
+                and receipt.bindings
+            ):
+                ref, canonical = candidates[0]
+                if receipt.headline_identity == digest([ref.source_id, canonical]):
+                    current = _approved_links(
+                        conn,
+                        sources,
+                        ref,
+                        canonical,
+                        roster=roster,
+                        reviewed_at=reviewed_at,
+                    )
+                    if current == receipt.bindings:
+                        nodes = [item.node_id for item in current]
+        except (ValueError, TypeError, KeyError, OverflowError):
+            pass
+        # Private stored identity remains within this in-process read model.
+        results.append((digest(["ca-reading-candidate-v1", window.id, key]), nodes))
+    return results
 
 
 def discard(conn: sqlite3.Connection, body: ReadingDelete) -> None:
     if not body.confirm:
         raise ReadingInputError("Confirm removal of this reading window and any private notes.")
-    with transaction(conn):
+    with authority_write(conn):
         _expected(conn, body)
         clear(conn)

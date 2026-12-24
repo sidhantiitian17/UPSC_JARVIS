@@ -84,12 +84,31 @@ export async function adaptiveInterviewSmoke(win, check) {
       checked_study: 'Checked study',
       pyq_mistakes: 'PYQ mistakes',
       due_reviews: 'Due review cards (current queue)',
-      mains_submissions: 'Mains submissions'
+      mains_submissions: 'Mains submissions',
+      reviewed_ca:
+        'Owner-marked reviewed CA headlines (retained reading window; not quiz/article accuracy)'
     }
     // The UI's fresh snapshot must expose the real mapping denominators; no fabricated studied tag.
     // Read after mount because naturally due work can change while earlier smoke runs.
     const context = await get('/interview/context')
     if (context.status !== 200) throw Error('Native interview context unavailable')
+    const evidenceKinds = Object.keys(labels).sort()
+    const observedKinds = context.body.evidence.map((item) => item.kind).sort()
+    check(
+      'native interview context includes exactly all five typed evidence denominators',
+      JSON.stringify(evidenceKinds) === JSON.stringify(observedKinds) &&
+        context.body.evidence.every(
+          (item) =>
+            Number.isSafeInteger(item.observed) &&
+            Number.isSafeInteger(item.mapped) &&
+            Number.isSafeInteger(item.unmapped) &&
+            item.observed >= 0 &&
+            item.mapped >= 0 &&
+            item.unmapped >= 0 &&
+            item.observed === item.mapped + item.unmapped
+        ),
+      JSON.stringify(context.body.evidence)
+    )
     const topic = context.body.topics[0] ?? null
     const title = topic?.title ?? 'General public-service practice'
     for (const e of context.body.evidence)
@@ -106,6 +125,29 @@ export async function adaptiveInterviewSmoke(win, check) {
           { exact: true }
         )
         .waitFor()
+    const caEvidence = context.body.evidence.find((item) => item.kind === 'reviewed_ca')
+    check(
+      'native reviewed CA denominator uses actual retained owner-reading evidence with no invented topic',
+      !!caEvidence &&
+        (await panel
+          .getByText(
+            labels.reviewed_ca +
+              ': ' +
+              caEvidence.mapped +
+              '/' +
+              caEvidence.observed +
+              ' mapped, ' +
+              caEvidence.unmapped +
+              ' unmapped',
+            { exact: true }
+          )
+          .isVisible()) &&
+        (caEvidence.mapped !== 0 ||
+          context.body.topics.every(
+            (t) => !t.signals.some((signal) => signal.kind === 'reviewed_ca')
+          )),
+      JSON.stringify(caEvidence)
+    )
     if (topic) {
       const label =
         topic.title + ' ' + topic.signals.map((s) => labels[s.kind] + ': ' + s.count).join(' · ')
@@ -129,7 +171,9 @@ export async function adaptiveInterviewSmoke(win, check) {
         ? 'Recall one central idea from this topic. Explain it in your own words.'
         : topic?.signals.some((s) => s.kind === 'mains_submissions')
           ? 'Explain one public-policy question from this topic and its practical importance.'
-          : 'Explain one important idea or public-service concern, and why it matters.'
+          : topic?.signals.some((s) => s.kind === 'reviewed_ca')
+            ? 'Discuss an issue from a headline you marked reviewed. Distinguish the reported claim from your own interpretation and what you would still check.'
+            : 'Explain one important idea or public-service concern, and why it matters.'
     const first = title + ': ' + firstPrompt
     await panel.getByText(first, { exact: true }).waitFor()
     check(
@@ -175,6 +219,11 @@ export async function adaptiveInterviewSmoke(win, check) {
     await speech
       .getByRole('button', { name: 'Close and discard question speech', exact: true })
       .click()
+    check(
+      'native interview discloses typed-only microphone limitation, without starting capture',
+      (await panel.getByText(/microphone input is not connected/).isVisible()) &&
+        (await panel.locator('audio').count()) === 0
+    )
     const answer = panel.getByLabel('Your private panel answer', { exact: true })
     const submit = panel.getByRole('button', {
       name: 'Submit & continue scripted panel',

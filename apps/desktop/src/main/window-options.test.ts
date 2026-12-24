@@ -35,6 +35,16 @@ describe('window security (CLAUDE.md agent rules)', () => {
     expect(src).not.toMatch(/nodeIntegration:\s*true/)
   })
 
+  it('installs both permission callbacks and display denial without connecting future microphone authority', () => {
+    const src = readFileSync(resolve(__dirname, 'index.ts'), 'utf-8')
+    expect(src).toContain('session.defaultSession.setPermissionCheckHandler')
+    expect(src).toContain('session.defaultSession.setPermissionRequestHandler')
+    expect(src).toContain('session.defaultSession.setDisplayMediaRequestHandler')
+    expect(src).toContain('callback(null)')
+    expect(src).toContain('useSystemPicker: false')
+    expect(src).not.toContain('createMicrophonePermissionGate')
+  })
+
   it('the preload script does not pull in node-only helpers', () => {
     const src = readFileSync(resolve(__dirname, '../preload/index.ts'), 'utf-8')
     expect(src).not.toContain('@electron-toolkit/preload')

@@ -194,6 +194,7 @@ async def _notice_body(request: Request, model: type[NoticeBody], limit: int) ->
 def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter:
     router = APIRouter(prefix="/current-affairs", tags=["current-affairs"])
     sources = load_sources(sources_path) if sources_path is not None else load_sources()
+    state.current_affairs_sources = dict(sources)
     compiler = monthly_compilation.Compiler()
 
     def perform_notice(action: Callable[[], T], *, write: bool) -> T:
@@ -581,36 +582,60 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
         return edit_link(body, remove=True)
 
     def perform_reading(action: Callable[[], T]) -> T:
+        headers = {"Cache-Control": "no-store"}
         try:
             with state.lock:
+                if state.conn.in_transaction:
+                    raise HTTPException(503, "Local reading authority unavailable.", headers=headers)
                 return action()
         except reading.ReadingConflict as exc:
-            raise HTTPException(409, str(exc)) from exc
+            raise HTTPException(409, str(exc), headers=headers) from exc
         except reading.ReadingInputError as exc:
-            raise HTTPException(422, str(exc)) from exc
+            raise HTTPException(422, str(exc), headers=headers) from exc
         except KeyError as exc:
-            raise HTTPException(404, "This headline is not in your current reading window.") from exc
+            raise HTTPException(
+                404, "This headline is not in your current reading window.", headers=headers
+            ) from exc
+        except (sqlite3.Error, RuntimeError):
+            raise HTTPException(503, "Local reading authority unavailable.", headers=headers) from None
 
     @router.get("/reading", response_model=reading.ReadingOut | None)
-    def reading_window() -> reading.ReadingOut | None:
+    def reading_window(response: Response) -> reading.ReadingOut | None:
+        response.headers["Cache-Control"] = "no-store"
         return perform_reading(lambda: reading.current(state.conn, sources))
 
     @router.post("/reading", response_model=reading.ReadingOut, status_code=201)
-    def start_reading(body: reading.ReadingStart) -> reading.ReadingOut:
+    def start_reading(body: reading.ReadingStart, response: Response) -> reading.ReadingOut:
+        response.headers["Cache-Control"] = "no-store"
         return perform_reading(lambda: reading.begin(state.conn, sources, body))
 
     @router.post("/reading/finish", response_model=reading.ReadingOut)
-    def finish_reading(body: reading.ReadingExpected) -> reading.ReadingOut:
+    def finish_reading(body: reading.ReadingExpected, response: Response) -> reading.ReadingOut:
+        response.headers["Cache-Control"] = "no-store"
         return perform_reading(lambda: reading.finish(state.conn, sources, body))
 
-    @router.put("/reading/review", response_model=reading.ReadingOut)
-    def mark_reading(body: reading.ReadingReview) -> reading.ReadingOut:
-        return perform_reading(lambda: reading.mark(state.conn, sources, body))
+    @router.put(
+        "/reading/review",
+        response_model=reading.ReadingOut,
+        openapi_extra=_closed_request_schema(reading.ReadingReview),
+    )
+    async def mark_reading(request: Request, response: Response) -> reading.ReadingOut:
+        response.headers["Cache-Control"] = "no-store"
+        body = await _streamed_body(
+            request,
+            reading.ReadingReview,
+            max_bytes=64 * 1024,
+            error="Invalid private reading review.",
+        )
+        return await run_in_threadpool(
+            perform_reading,
+            lambda: reading.mark(state.conn, sources, body, available=state.ontology_available),
+        )
 
     @router.delete("/reading", status_code=204)
     def discard_reading(body: reading.ReadingDelete) -> Response:
         perform_reading(lambda: reading.discard(state.conn, body))
-        return Response(status_code=204)
+        return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
     def perform_places(action: Callable[[], T]) -> T:
         try:
