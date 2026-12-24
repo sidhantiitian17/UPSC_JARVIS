@@ -62,7 +62,13 @@ import { createFocusGuard } from './focus/focus-guard'
 import { readActiveWindow } from './focus/active-window'
 import { createPetService } from './pet/pet-service'
 import { createOpenPetsTransport } from './pet/openpets-transport'
-import { resolveSidecarCommand, startSidecar, type RunningSidecar } from './sidecar'
+import {
+  SidecarLaunchError,
+  resolveSidecarCommand,
+  startSidecar,
+  type RunningSidecar
+} from './sidecar'
+import { superviseSidecar } from './sidecar-supervisor'
 import { realSidecarDeps } from './sidecar-runtime'
 import { isTrustedSender } from './trusted-sender'
 import { existingPermissionAllowed, sameAppDocument } from './microphone-permission'
@@ -74,6 +80,7 @@ const startupAbort = new AbortController()
 let quitting = false
 let reminder: ReturnType<typeof createCoachReminder> | null = null
 let sidecar: RunningSidecar | null = null
+let supervisor: ReturnType<typeof superviseSidecar> | null = null
 let proxy: ReturnType<typeof createApiProxy> | null = null
 let restoreClient: ReturnType<typeof createRestoreClient> | null = null
 let backupWriter: ReturnType<typeof createBackupWriter> | null = null
@@ -150,45 +157,63 @@ async function syncFocusGuardSetting(): Promise<void> {
   }
 }
 
-async function bootSidecar(): Promise<void> {
-  try {
-    const backupToken = randomBytes(32).toString('hex')
-    const baseEnv: Record<string, string> = {
-      JARVIS_DATA_DIR: app.getPath('userData'),
-      JARVIS_BACKUP_TOKEN: backupToken
-    }
-    const launch = resolveSidecarCommand(app.getAppPath(), process.env, {
-      isPackaged: app.isPackaged,
-      resourcesPath: process.resourcesPath,
-      platform: process.platform
-    })
-    if (!app.isPackaged) {
-      const routing = join(app.getAppPath(), '..', '..', 'config', 'routing.yaml')
-      if (existsSync(routing)) baseEnv.JARVIS_ROUTING = routing
-    }
-    sidecar = await startSidecar(
-      { ...launch, baseEnv: { ...baseEnv, ...launch.baseEnv }, signal: startupAbort.signal },
-      realSidecarDeps()
-    )
-    if (quitting) {
-      sidecar.stop()
-      return
-    }
-    proxy = createApiProxy({ baseUrl: sidecar.baseUrl, token: sidecar.token, fetchImpl: fetch })
-    const backupOptions = {
-      baseUrl: sidecar.baseUrl,
-      token: sidecar.token,
-      backupToken,
-      fetchImpl: fetch
-    }
-    backupWriter = createBackupWriter(backupOptions)
-    restoreClient = createRestoreClient(backupOptions)
-    await pushSecretsToSidecar()
-    await syncFocusGuardSetting()
-    sidecarState = { ready: true }
-  } catch (e) {
-    sidecarState = { ready: false, error: e instanceof Error ? e.message : String(e) }
+async function launchSidecar(backupToken: string): Promise<RunningSidecar> {
+  const baseEnv: Record<string, string> = {
+    JARVIS_DATA_DIR: app.getPath('userData'),
+    JARVIS_BACKUP_TOKEN: backupToken
   }
+  const launch = resolveSidecarCommand(app.getAppPath(), process.env, {
+    isPackaged: app.isPackaged,
+    resourcesPath: process.resourcesPath,
+    platform: process.platform
+  })
+  if (!app.isPackaged) {
+    const routing = join(app.getAppPath(), '..', '..', 'config', 'routing.yaml')
+    if (existsSync(routing)) baseEnv.JARVIS_ROUTING = routing
+  }
+  return startSidecar(
+    { ...launch, baseEnv: { ...baseEnv, ...launch.baseEnv }, signal: startupAbort.signal },
+    realSidecarDeps()
+  )
+}
+
+function bootSidecar(): void {
+  let backupToken = ''
+  supervisor = superviseSidecar({
+    start: async () => {
+      backupToken = randomBytes(32).toString('hex')
+      try {
+        return await launchSidecar(backupToken)
+      } catch (e) {
+        // A missing or incomplete packaged resource will not fix itself on a retry.
+        if (e instanceof Error && /packaged|JARVIS_SIDECAR_BIN/i.test(e.message))
+          throw new SidecarLaunchError(e.message)
+        throw e
+      }
+    },
+    onReady: async (running) => {
+      sidecar = running
+      proxy = createApiProxy({ baseUrl: running.baseUrl, token: running.token, fetchImpl: fetch })
+      const backupOptions = {
+        baseUrl: running.baseUrl,
+        token: running.token,
+        backupToken,
+        fetchImpl: fetch
+      }
+      backupWriter = createBackupWriter(backupOptions)
+      restoreClient = createRestoreClient(backupOptions)
+      await pushSecretsToSidecar()
+      await syncFocusGuardSetting()
+      sidecarState = { ready: true }
+    },
+    onDown: (error) => {
+      sidecar = null
+      proxy = null
+      backupWriter = null
+      restoreClient = null
+      sidecarState = error ? { ready: false, error } : { ready: false }
+    }
+  })
 }
 
 function assertTrusted(frameUrl: string | undefined): void {
@@ -803,7 +828,7 @@ app.whenReady().then(() => {
     return res.canceled ? null : (res.filePaths[0] ?? null)
   })
 
-  void bootSidecar()
+  bootSidecar()
   if (!loginLaunch) createWindow()
 
   app.on('activate', function () {
@@ -816,6 +841,7 @@ app.on('before-quit', () => {
   reminder?.stop()
   focusGuardRef?.setSessionActive(false)
   focusGuardRef?.stop()
+  supervisor?.stop()
   startupAbort.abort()
   sidecar?.stop()
 })

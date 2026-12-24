@@ -16,9 +16,20 @@ export function realSidecarDeps(): SidecarDeps {
         shell: false,
         detached: process.platform !== 'win32' // own process group so the whole tree can be stopped
       })
+      // Without a listener a failed launch (ENOENT) would be an uncaught exception in the main process.
+      let launchFailure: Error | undefined
+      let onLaunchFailure: ((error: Error) => void) | undefined
+      child.on('error', (error) => {
+        launchFailure = error
+        onLaunchFailure?.(error)
+      })
       return {
         once: (event, cb) => {
           child.once(event, cb)
+        },
+        onError: (cb) => {
+          onLaunchFailure = cb
+          if (launchFailure) cb(launchFailure)
         },
         kill: () =>
           killProcessTree(child.pid, process.platform, {

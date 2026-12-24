@@ -1,0 +1,78 @@
+import { SidecarLaunchError, type RunningSidecar } from './sidecar'
+
+export type SupervisorOptions = {
+  start: () => Promise<RunningSidecar>
+  onReady: (sidecar: RunningSidecar) => Promise<void>
+  /** no message while a restart is under way; a message once the engine is given up on */
+  onDown: (message?: string) => void
+  log?: (line: string) => void
+  maxRestarts?: number
+}
+
+const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e))
+
+/**
+ * Keeps the local engine running: retries a transient startup failure, restarts it after an
+ * unexpected exit, and stops trying after `maxRestarts` so a broken install cannot loop.
+ */
+export function superviseSidecar({
+  start,
+  onReady,
+  onDown,
+  log = (line) => console.error(line),
+  maxRestarts = 2
+}: SupervisorOptions): { stop: () => void } {
+  let stopped = false
+  let restarts = 0
+  let current: RunningSidecar | null = null
+
+  const retryOrGiveUp = (message: string): void => {
+    log(`[sidecar] ${message}`)
+    if (restarts >= maxRestarts) {
+      onDown(message)
+      return
+    }
+    restarts += 1
+    onDown(undefined)
+    void launch()
+  }
+
+  const launch = async (): Promise<void> => {
+    let running: RunningSidecar
+    try {
+      running = await start()
+    } catch (e) {
+      if (stopped) return
+      if (e instanceof SidecarLaunchError) {
+        log(`[sidecar] ${e.message}`)
+        onDown(e.message)
+      } else retryOrGiveUp(messageOf(e))
+      return
+    }
+    if (stopped) {
+      running.stop()
+      return
+    }
+    current = running
+    try {
+      await onReady(running)
+    } catch (e) {
+      log(`[sidecar] ${messageOf(e)}`)
+      onDown(messageOf(e))
+      return
+    }
+    running.onExit((code) => {
+      if (stopped || current !== running) return
+      current = null
+      retryOrGiveUp(`the local engine stopped unexpectedly (exit code ${code})`)
+    })
+  }
+
+  void launch()
+  return {
+    stop: () => {
+      stopped = true
+      current?.stop()
+    }
+  }
+}
