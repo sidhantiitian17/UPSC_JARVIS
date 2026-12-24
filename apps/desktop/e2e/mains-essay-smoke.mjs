@@ -64,11 +64,22 @@ export async function mainsEssaySmoke(win, check, studyReceipts) {
   const setup = panel.getByRole('region', { name: 'Selected private non-GS prompts', exact: true })
   const chooser = setup.getByLabel('Selected part to prepare', { exact: true })
   const [a, b] = ['Fictional private Essay A prompt.', 'Fictional private Essay B prompt.']
+  // The workshop loads persisted state asynchronously. Wait for its actual select to mount;
+  // role counts taken immediately after opening are non-retrying.
+  await chooser.waitFor()
+  const choices = await chooser.evaluate((select) =>
+    Array.from(select.options, (option) => ({
+      value: option.value,
+      text: option.text
+    }))
+  )
   check(
     'native Essay prompt editor offers only selected whole candidates, not Q4',
-    (await chooser.getByRole('option').count()) === 2 &&
-      (await chooser.getByRole('option', { name: /Q2 whole/ }).count()) === 1 &&
-      (await chooser.getByRole('option', { name: /Q8 whole/ }).count()) === 1
+    JSON.stringify(choices) ===
+      JSON.stringify([
+        { value: '0', text: 'Q2 whole · 125 marks' },
+        { value: '1', text: 'Q8 whole · 125 marks' }
+      ])
   )
   await setup.getByLabel('Prompt Q2 whole', { exact: true }).fill(a)
   await chooser.selectOption('1')

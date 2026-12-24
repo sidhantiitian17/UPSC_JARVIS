@@ -125,3 +125,27 @@ it('appends in the actual unsaved timed answer, never saves until the owner choo
   await userEvent.click(screen.getByRole('button', { name: 'Save draft' }))
   expect(save).toHaveBeenCalledExactlyOnceWith('Existing text\n\nConcept\nOwner definition', false)
 })
+
+it.each([undefined, null, 42, { directive: 'Discuss' }])(
+  'keeps manual Sociology selection available with unavailable prompt metadata (%j)',
+  async (prompt) => {
+    const append = vi.fn()
+    render(
+      <SociologyAnswerScaffold
+        prompt={prompt}
+        disabled={false}
+        remaining={16000}
+        onAppend={append}
+      />
+    )
+    await userEvent.click(screen.getByText('Sociology I/II answer scaffold'))
+    expect(screen.getByText(/choose the directive manually/i)).toBeInTheDocument()
+    expect(screen.queryByText(/possible leading directive/i)).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Sociology directive')).toHaveValue('')
+    await userEvent.selectOptions(screen.getByLabelText('Sociology directive'), 'Discuss')
+    fireEvent.change(screen.getByLabelText('Concept'), { target: { value: 'Owner concept' } })
+    await userEvent.click(screen.getByRole('checkbox', { name: /append this preview/i }))
+    await userEvent.click(screen.getByRole('button', { name: 'Append scaffold to unsaved answer' }))
+    expect(append).toHaveBeenCalledExactlyOnceWith('Concept\nOwner concept')
+  }
+)
