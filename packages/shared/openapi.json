@@ -9167,6 +9167,71 @@
         "title": "MockStart",
         "type": "object"
       },
+      "ModDraft": {
+        "properties": {
+          "digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digest"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "manifest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Manifest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "enum": [
+              "drop",
+              "example"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "update",
+              "installed",
+              "invalid"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "id",
+          "status"
+        ],
+        "title": "ModDraft",
+        "type": "object"
+      },
       "ModErrorIn": {
         "additionalProperties": false,
         "properties": {
@@ -9298,7 +9363,7 @@
           },
           "drafts": {
             "items": {
-              "$ref": "#/components/schemas/jarvis__mods__packages__Draft"
+              "$ref": "#/components/schemas/ModDraft"
             },
             "title": "Drafts",
             "type": "array"
@@ -21724,71 +21789,6 @@
           "chunk_id"
         ],
         "title": "Select",
-        "type": "object"
-      },
-      "jarvis__mods__packages__Draft": {
-        "properties": {
-          "digest": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Digest"
-          },
-          "error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "manifest": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Manifest"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "source": {
-            "enum": [
-              "drop",
-              "example"
-            ],
-            "title": "Source",
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "new",
-              "update",
-              "installed",
-              "invalid"
-            ],
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "source",
-          "id",
-          "status"
-        ],
-        "title": "Draft",
         "type": "object"
       },
       "jarvis__planner__long_range__Day": {

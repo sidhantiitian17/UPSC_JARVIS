@@ -8213,6 +8213,26 @@ export interface components {
             /** Year */
             year?: number | null;
         };
+        /** ModDraft */
+        ModDraft: {
+            /** Digest */
+            digest?: string | null;
+            /** Error */
+            error?: string | null;
+            /** Id */
+            id: string;
+            manifest?: components["schemas"]["Manifest"] | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "drop" | "example";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "update" | "installed" | "invalid";
+        };
         /** ModErrorIn */
         ModErrorIn: {
             /** Digest */
@@ -8250,7 +8270,7 @@ export interface components {
             /** Available */
             available: boolean;
             /** Drafts */
-            drafts: components["schemas"]["jarvis__mods__packages__Draft"][];
+            drafts: components["schemas"]["ModDraft"][];
             /** Folder */
             folder: string | null;
             /** Mods */
@@ -12427,26 +12447,6 @@ export interface components {
             chunk_id: number;
             /** Document Id */
             document_id: number;
-        };
-        /** Draft */
-        jarvis__mods__packages__Draft: {
-            /** Digest */
-            digest?: string | null;
-            /** Error */
-            error?: string | null;
-            /** Id */
-            id: string;
-            manifest?: components["schemas"]["Manifest"] | null;
-            /**
-             * Source
-             * @enum {string}
-             */
-            source: "drop" | "example";
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "new" | "update" | "installed" | "invalid";
         };
         /** Day */
         jarvis__planner__long_range__Day: {

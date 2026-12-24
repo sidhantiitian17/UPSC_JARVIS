@@ -152,7 +152,7 @@ class ModView(BaseModel):
     last_error: str | None
 
 
-class Draft(BaseModel):
+class ModDraft(BaseModel):
     source: Literal["drop", "example"]
     id: str
     status: Literal["new", "update", "installed", "invalid"]
@@ -168,7 +168,7 @@ class ModsView(BaseModel):
     safe_mode_forced: bool
     state_unreadable: bool
     mods: list[ModView]
-    drafts: list[Draft]
+    drafts: list[ModDraft]
 
 
 class Frame(BaseModel):
@@ -316,7 +316,7 @@ class ModStore:
 
     # --- reading -----------------------------------------------------------------------------
 
-    def _drafts(self, state: State, source: Literal["drop", "example"], base: Path) -> list[Draft]:
+    def _drafts(self, state: State, source: Literal["drop", "example"], base: Path) -> list[ModDraft]:
         try:
             names = sorted(p.name for p in base.iterdir() if not p.name.startswith((".", "__")))
         except OSError:
@@ -326,7 +326,7 @@ class ModStore:
             try:
                 package = self._source(source, name)
             except ModError as error:
-                out.append(Draft(source=source, id=name[:80], status="invalid", error=str(error)))
+                out.append(ModDraft(source=source, id=name[:80], status="invalid", error=str(error)))
                 continue
             entry = state.mods.get(name)
             status = (
@@ -337,7 +337,7 @@ class ModStore:
                 else "update"
             )
             out.append(
-                Draft(
+                ModDraft(
                     source=source,
                     id=name,
                     status=status,
