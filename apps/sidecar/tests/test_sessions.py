@@ -9,6 +9,7 @@ from jarvis.app import create_app
 from jarvis.llm.types import ProviderError, ProviderResult
 from tests.local_routing import explicit_local_routing
 from tests.pdfgen import make_pdf
+from tests.test_gate import started_earlier
 
 TOKEN = "t" * 32
 H = {"Authorization": f"Bearer {TOKEN}"}
@@ -111,9 +112,10 @@ def test_end_closes_range_and_tags_through_the_llm(ctx):
     client, doc, llm, _ = ctx
     sid = start(client, doc, 1, 0).json()["id"]
     end_chunk = chunks(client, doc, 2)[1]["id"]
-    r = client.post(
-        f"/sessions/{sid}/end", headers=H, json={"end_chunk_id": end_chunk, "focused_seconds": 1500}
-    )
+    with started_earlier(client, sid, 1500):
+        r = client.post(
+            f"/sessions/{sid}/end", headers=H, json={"end_chunk_id": end_chunk, "focused_seconds": 1500}
+        )
     body = r.json()
     assert r.status_code == 200 and body["status"] == "gate" and body["focused_seconds"] == 1500
     assert (body["start"]["page"], body["end"]["page"]) == (1, 2) and body["document_title"] == "a"

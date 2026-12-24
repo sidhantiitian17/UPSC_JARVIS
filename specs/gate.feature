@@ -8,6 +8,12 @@ Feature: Recall gate question generation
     Then it has between 10 and 30 questions
     And a larger range or a gate penalty raises the number, never beyond 30
 
+  Scenario: Questions are spread across the whole range that was read
+    Given a range with more usable sentences than the gate needs
+    When the gate is built
+    Then questions come from every part of the range, in reading order
+    And the same session always chooses the same sentences
+
   Scenario: Every generated question is grounded in the range
     Given the model returns questions for the range
     Then each stored question has a source chunk inside the session's range

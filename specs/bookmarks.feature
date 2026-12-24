@@ -18,6 +18,12 @@ Feature: Start/end bookmarks and study sessions
     Then the session stores start, end, focused seconds and status "gate"
     And the end can never be before the start nor in another document
 
+  Scenario: Focused time cannot exceed the time since the start bookmark
+    Given a running session that started a few minutes ago
+    When the end bookmark is set with far more focused seconds than have passed
+    Then only the elapsed time plus a one minute allowance is credited
+    And a smaller focused time, for example after pauses, is kept as sent
+
   Scenario: The range is tagged with syllabus nodes through the LLM
     Given the end bookmark is set
     Then the passage and candidate syllabus nodes go through local-only LLMClient task "tag_chunk"

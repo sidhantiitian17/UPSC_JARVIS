@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from jarvis.app import create_app
 from tests.pdfgen import make_pdf
+from tests.test_gate import started_earlier
 
 TOKEN = "f" * 32
 PAGES = [
@@ -37,7 +38,8 @@ def start(client, doc):
 
 def end(client, doc, sid, page=2):
     last = client.get(f"/library/documents/{doc}/pages/{page}/chunks").json()[-1]["id"]
-    response = client.post(f"/sessions/{sid}/end", json={"end_chunk_id": last, "focused_seconds": 300})
+    with started_earlier(client, sid, 300):
+        response = client.post(f"/sessions/{sid}/end", json={"end_chunk_id": last, "focused_seconds": 300})
     assert response.is_success, response.text
 
 
