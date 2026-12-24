@@ -1,4 +1,4 @@
-"""The owner's saved backward plan: saved from an exact preview, revised or withdrawn, read by the daily plan."""
+"""The saved backward plan: kept from an exact preview, revised or withdrawn, used by the daily plan."""
 
 from __future__ import annotations
 

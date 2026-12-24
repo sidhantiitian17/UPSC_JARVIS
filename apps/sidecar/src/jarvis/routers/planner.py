@@ -27,6 +27,7 @@ from jarvis.planner import (
     topic_day,
     topic_recovery,
 )
+from jarvis.planner.catch_up import CatchUpOut
 from jarvis.planner.service import (
     StaleClock,
     build_horizon,
@@ -95,7 +96,7 @@ class StatusOut(BaseModel):
     committed_today: Committed | None
     yesterday: Yesterday | None
     catch_up_due: bool
-    catch_up: catch_up.CatchUpOut | None = None
+    catch_up: CatchUpOut | None = None
     last_60: last_sixty.LastSixtyOut
 
 
@@ -611,11 +612,11 @@ def build_router(state: AppState) -> APIRouter:
         except catch_up.NotDue as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
-    @router.post("/catch-up/start", response_model=catch_up.CatchUpOut)
+    @router.post("/catch-up/start", response_model=CatchUpOut)
     def start_catch_up() -> catch_up.CatchUpOut:
         return run_catch_up(catch_up.start)
 
-    @router.post("/catch-up/check", response_model=catch_up.CatchUpOut)
+    @router.post("/catch-up/check", response_model=CatchUpOut)
     def check_catch_up() -> catch_up.CatchUpOut:
         return run_catch_up(catch_up.check)
 
