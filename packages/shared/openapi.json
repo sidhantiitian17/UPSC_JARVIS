@@ -875,6 +875,368 @@
         "title": "AnswerIn",
         "type": "object"
       },
+      "AnswerKeyAppliedOut": {
+        "properties": {
+          "answers": {
+            "title": "Answers",
+            "type": "integer"
+          },
+          "applied_at": {
+            "title": "Applied At",
+            "type": "string"
+          },
+          "paper": {
+            "title": "Paper",
+            "type": "string"
+          },
+          "series": {
+            "title": "Series",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "paper",
+          "series",
+          "url",
+          "sha256",
+          "answers",
+          "applied_at"
+        ],
+        "title": "AnswerKeyAppliedOut",
+        "type": "object"
+      },
+      "AnswerKeyApplyIn": {
+        "additionalProperties": false,
+        "properties": {
+          "csv_text": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csv Text"
+          },
+          "order_ok": {
+            "title": "Order Ok",
+            "type": "boolean"
+          },
+          "paper": {
+            "enum": [
+              "gs-paper-1",
+              "csat"
+            ],
+            "title": "Paper",
+            "type": "string"
+          },
+          "pdf_base64": {
+            "anyOf": [
+              {
+                "maxLength": 14000000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pdf Base64"
+          },
+          "series": {
+            "enum": [
+              "A",
+              "B",
+              "C",
+              "D"
+            ],
+            "title": "Series",
+            "type": "string"
+          },
+          "series_ok": {
+            "title": "Series Ok",
+            "type": "boolean"
+          },
+          "token": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Token",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "year": {
+            "maximum": 2100.0,
+            "minimum": 2000.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "paper",
+          "series",
+          "token",
+          "series_ok",
+          "order_ok"
+        ],
+        "title": "AnswerKeyApplyIn",
+        "type": "object"
+      },
+      "AnswerKeyChangeOut": {
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "changed"
+        ],
+        "title": "AnswerKeyChangeOut",
+        "type": "object"
+      },
+      "AnswerKeyIn": {
+        "additionalProperties": false,
+        "description": "No file means the key that ships with the app.",
+        "properties": {
+          "csv_text": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csv Text"
+          },
+          "paper": {
+            "enum": [
+              "gs-paper-1",
+              "csat"
+            ],
+            "title": "Paper",
+            "type": "string"
+          },
+          "pdf_base64": {
+            "anyOf": [
+              {
+                "maxLength": 14000000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pdf Base64"
+          },
+          "series": {
+            "enum": [
+              "A",
+              "B",
+              "C",
+              "D"
+            ],
+            "title": "Series",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "year": {
+            "maximum": 2100.0,
+            "minimum": 2000.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "paper",
+          "series"
+        ],
+        "title": "AnswerKeyIn",
+        "type": "object"
+      },
+      "AnswerKeyPreviewOut": {
+        "properties": {
+          "already": {
+            "title": "Already",
+            "type": "integer"
+          },
+          "booklet_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Booklet Url"
+          },
+          "dropped": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Dropped",
+            "type": "array"
+          },
+          "matched": {
+            "title": "Matched",
+            "type": "integer"
+          },
+          "paper": {
+            "title": "Paper",
+            "type": "string"
+          },
+          "samples": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerKeySample"
+            },
+            "title": "Samples",
+            "type": "array"
+          },
+          "series": {
+            "title": "Series",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerKeySkip"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "token",
+          "year",
+          "paper",
+          "series",
+          "url",
+          "sha256",
+          "booklet_url",
+          "matched",
+          "already",
+          "dropped",
+          "skipped",
+          "samples"
+        ],
+        "title": "AnswerKeyPreviewOut",
+        "type": "object"
+      },
+      "AnswerKeySample": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "stem": {
+            "title": "Stem",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "page",
+          "stem",
+          "options",
+          "answer"
+        ],
+        "title": "AnswerKeySample",
+        "type": "object"
+      },
+      "AnswerKeySkip": {
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "reason"
+        ],
+        "title": "AnswerKeySkip",
+        "type": "object"
+      },
       "AnswerOut": {
         "properties": {
           "answer_index": {
@@ -6895,6 +7257,10 @@
             "title": "Questions",
             "type": "integer"
           },
+          "removed_failed": {
+            "title": "Removed Failed",
+            "type": "integer"
+          },
           "updated": {
             "title": "Updated",
             "type": "integer"
@@ -6906,7 +7272,8 @@
           "inserted",
           "updated",
           "kept_owner_edits",
-          "edition_conflicts"
+          "edition_conflicts",
+          "removed_failed"
         ],
         "title": "ImportOut",
         "type": "object"
@@ -13719,6 +14086,14 @@
             ],
             "title": "Raw Text"
           },
+          "review_flags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Review Flags",
+            "type": "array"
+          },
           "source_sha256": {
             "anyOf": [
               {
@@ -15089,6 +15464,95 @@
         "title": "RemoveRef",
         "type": "object"
       },
+      "RepairCounts": {
+        "properties": {
+          "compare": {
+            "title": "Compare",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "minor": {
+            "title": "Minor",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "compare",
+          "failed",
+          "minor"
+        ],
+        "title": "RepairCounts",
+        "type": "object"
+      },
+      "RepairQueueOut": {
+        "properties": {
+          "booklet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Booklet"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/RepairCounts"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PyqOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "counts",
+          "question",
+          "booklet"
+        ],
+        "title": "RepairQueueOut",
+        "type": "object"
+      },
+      "RepairSaveIn": {
+        "additionalProperties": false,
+        "properties": {
+          "compared": {
+            "const": true,
+            "title": "Compared",
+            "type": "boolean"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "title": "Options",
+            "type": "array"
+          },
+          "stem": {
+            "maxLength": 20000,
+            "title": "Stem",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stem",
+          "options",
+          "compared"
+        ],
+        "title": "RepairSaveIn",
+        "type": "object"
+      },
       "ReplayOut": {
         "properties": {
           "done": {
@@ -15149,6 +15613,49 @@
           "status"
         ],
         "title": "ReportOut",
+        "type": "object"
+      },
+      "RereadIn": {
+        "additionalProperties": false,
+        "properties": {
+          "paper": {
+            "enum": [
+              "gs-paper-1",
+              "csat"
+            ],
+            "title": "Paper",
+            "type": "string"
+          },
+          "year": {
+            "maximum": 2100.0,
+            "minimum": 2000.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "paper"
+        ],
+        "title": "RereadIn",
+        "type": "object"
+      },
+      "RereadOut": {
+        "properties": {
+          "filled": {
+            "title": "Filled",
+            "type": "integer"
+          },
+          "still_failed": {
+            "title": "Still Failed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "filled",
+          "still_failed"
+        ],
+        "title": "RereadOut",
         "type": "object"
       },
       "ResolvedMove": {
@@ -36317,6 +36824,168 @@
         ]
       }
     },
+    "/pyq/answer-keys": {
+      "get": {
+        "operationId": "list_answer_keys_pyq_answer_keys_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AnswerKeyAppliedOut"
+                  },
+                  "title": "Response List Answer Keys Pyq Answer Keys Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Answer Keys",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/answer-keys/apply": {
+      "post": {
+        "operationId": "apply_answer_key_pyq_answer_keys_apply_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerKeyApplyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerKeyChangeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply Answer Key",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/answer-keys/preview": {
+      "post": {
+        "operationId": "preview_answer_key_pyq_answer_keys_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerKeyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerKeyPreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Answer Key",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/answer-keys/{year}/{paper}": {
+      "delete": {
+        "operationId": "remove_answer_key_pyq_answer_keys__year___paper__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "paper",
+            "required": true,
+            "schema": {
+              "enum": [
+                "gs-paper-1",
+                "csat"
+              ],
+              "title": "Paper",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerKeyChangeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Answer Key",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
     "/pyq/bouncers": {
       "get": {
         "operationId": "list_bouncers_pyq_bouncers_get",
@@ -38611,6 +39280,163 @@
           }
         },
         "summary": "Verify",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/repair-queue": {
+      "get": {
+        "operationId": "repair_queue_pyq_repair_queue_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "compare",
+              "enum": [
+                "compare",
+                "failed",
+                "minor"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairQueueOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Repair Queue",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/repair-queue/{qid}": {
+      "put": {
+        "operationId": "save_repair_pyq_repair_queue__qid__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "qid",
+            "required": true,
+            "schema": {
+              "title": "Qid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepairSaveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PyqOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Repair",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/repair/booklet": {
+      "post": {
+        "operationId": "reread_booklet_pyq_repair_booklet_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RereadIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RereadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reread Booklet",
         "tags": [
           "pyq"
         ]

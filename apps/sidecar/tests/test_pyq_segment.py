@@ -5,7 +5,9 @@ import pytest
 from jarvis.pyq.segment import Block, repair_paper, resegment, text_flags
 
 
-def question(n, marker_d="(d)", options=("Copper", "Silver", "Gold", "Iron"), stem="Which metal was used first here ?"):
+def question(
+    n, marker_d="(d)", options=("Copper", "Silver", "Gold", "Iron"), stem="Which metal was used first here ?"
+):
     a, b, c, d = options
     return f"{n}. {stem}\n(a) {a}\n(b) {b}\n(c) {c}\n{marker_d} {d}"
 
@@ -25,7 +27,17 @@ def test_stuck_questions_are_separated_with_printed_numbers():
 
 
 def test_two_options_printed_on_one_line():
-    (got,) = resegment([Block(5, 3, "5. How many of the above are correct ?\n(a) Only one (b) Only two\n(c) All three (d) None")], 4, 6)
+    (got,) = resegment(
+        [
+            Block(
+                5,
+                3,
+                "5. How many of the above are correct ?\n(a) Only one (b) Only two\n(c) All three (d) None",
+            )
+        ],
+        4,
+        6,
+    )
     assert got.options == ["Only one", "Only two", "All three", "None"]
 
 
@@ -35,7 +47,9 @@ def test_two_options_printed_on_one_line():
         question(5, options=("Copper", "", "Gold", "Iron")),
         question(5).replace("(b) ", ""),
         question(5, options=("Copper", "Silver", "Copper", "Iron")),
-        question(5, stem="Consider the following :\n1. One river\n3. One lake\nWhich of the above is correct ?"),
+        question(
+            5, stem="Consider the following :\n1. One river\n3. One lake\nWhich of the above is correct ?"
+        ),
         question(5, stem="Consider these :\n1. One river\n2.\nWhich of the above is correct ?"),
         question(
             5,
@@ -82,8 +96,11 @@ def test_isolated_number_is_unconfirmed():
 
 
 def test_passage_before_the_number_is_kept_with_the_question():
-    raw = "Passage\nA river feeds the whole valley" + " and its many farms" * 12 + ".\n\n" + question(
-        12, stem="What does the passage say ?"
+    raw = (
+        "Passage\nA river feeds the whole valley"
+        + " and its many farms" * 12
+        + ".\n\n"
+        + question(12, stem="What does the passage say ?")
     )
     (got,) = resegment([Block(12, 4, raw)], 11, 13)
     assert got.stem.startswith("Passage\nA river feeds") and got.stem.endswith("What does the passage say ?")

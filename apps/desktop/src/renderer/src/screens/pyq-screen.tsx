@@ -30,6 +30,8 @@ import { PracticeInsights } from '../pyq/practice-insights'
 import { PracticePanel } from '../pyq/practice-panel'
 import { PrivateNotebook } from '../pyq/private-notebook'
 import { PrivateMockPanel } from '../pyq/private-mock-panel'
+import { AnswerKeyPanel } from '../pyq/repair/answer-key-panel'
+import { RepairPanel } from '../pyq/repair/repair-panel'
 import { PyqExplorer } from '../pyq/pyq-explorer'
 import { SectionalPanel } from '../pyq/sectional-panel'
 import { StatementCountPanel } from '../pyq/statement-count-panel'
@@ -250,6 +252,8 @@ export function PyqScreen({
   const [editing, setEditing] = useState<PyqQuestion | null>(null)
   const [notebook, setNotebook] = useState<{ questionId?: string } | null>(null)
   const [bookletsOpen, setBookletsOpen] = useState(false)
+  const [repairOpen, setRepairOpen] = useState(false)
+  const [keysOpen, setKeysOpen] = useState(false)
   const [labOpen, setLabOpen] = useState(false)
   const [privateMockOpen, setPrivateMockOpen] = useState(false)
   const [explorerOpen, setExplorerOpen] = useState(false)
@@ -366,6 +370,14 @@ export function PyqScreen({
         }}
       />
     )
+  if (repairOpen || keysOpen) {
+    const back = (): void => {
+      setRepairOpen(false)
+      setKeysOpen(false)
+      setReloads((n) => n + 1)
+    }
+    return repairOpen ? <RepairPanel onBack={back} /> : <AnswerKeyPanel onBack={back} />
+  }
   if (labOpen) return <PracticeLab onBack={() => setLabOpen(false)} />
   if (bookletsOpen) return <BookletShelf onBack={() => setBookletsOpen(false)} />
   if (privateMockOpen) return <PrivateMockPanel onBack={() => setPrivateMockOpen(false)} />
@@ -459,7 +471,9 @@ export function PyqScreen({
             tools={[
               { label: 'Explore past questions', open: () => setExplorerOpen(true) },
               { label: 'Retrospective candidate themes', open: () => setCandidatesOpen(true) },
-              { label: 'Original booklet checker', open: () => setBookletsOpen(true) }
+              { label: 'Original booklet checker', open: () => setBookletsOpen(true) },
+              { label: 'Repair queue', open: () => setRepairOpen(true) },
+              { label: 'Official answer key', open: () => setKeysOpen(true) }
             ]}
           />
           <WorkspaceGroup
@@ -576,7 +590,6 @@ export function PyqScreen({
                 </div>
                 <div className="flex shrink-0 flex-wrap justify-end gap-2">
                   {q.phase === 'prelims' &&
-                    q.paper === 'gs-paper-1' &&
                     q.status !== 'failed' &&
                     q.stem.trim() &&
                     q.options.length === 4 &&
@@ -589,13 +602,15 @@ export function PyqScreen({
                         >
                           Practise
                         </Button>
-                        <Button
-                          aria-label={`9-minute drill question ${q.number}`}
-                          disabled={starting}
-                          onClick={() => void startDrill(q.id)}
-                        >
-                          9-minute drill
-                        </Button>
+                        {q.paper === 'gs-paper-1' && (
+                          <Button
+                            aria-label={`9-minute drill question ${q.number}`}
+                            disabled={starting}
+                            onClick={() => void startDrill(q.id)}
+                          >
+                            9-minute drill
+                          </Button>
+                        )}
                       </>
                     )}
                   {q.phase === 'prelims' && q.paper === 'gs-paper-1' && (

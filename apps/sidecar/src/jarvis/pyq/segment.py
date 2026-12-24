@@ -37,8 +37,12 @@ _LEAD = r"^(?:\W{0,3}|\W{0,2}[^\W_]\s+\W{0,2})\s*"  # one stray character from t
 _STATEMENT = re.compile(_LEAD + r"([0-9]{1,2}|[lIL|])[.,;](?:\s+(.*))?$")
 _ROMAN = re.compile(_LEAD + r"([IVXil1|L]{1,4})[.,](?:\s+(.*))?$")
 _ROMANS = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII")
-_CONTEXT = re.compile(r"\bPassage\b|\bDirections?\b|\bRead the following\b|\bitems that follow\b", re.IGNORECASE)
-_STEM_WORDS = re.compile(r"\?|\b(?:consider the following|which (?:one )?of the|with reference to)\b", re.IGNORECASE)
+_CONTEXT = re.compile(
+    r"\bPassage\b|\bDirections?\b|\bRead the following\b|\bitems that follow\b", re.IGNORECASE
+)
+_STEM_WORDS = re.compile(
+    r"\?|\b(?:consider the following|which (?:one )?of the|with reference to)\b", re.IGNORECASE
+)
 _CODE = re.compile(
     r"(?:only\s+)?\d(?:\s*,\s*\d)*(?:\s*,?\s*(?:and|or|&)\s*\d)?(?:\s*only)?|(?:both|either)\s*\d\s*(?:and|or)\s*\d"
     r"|neither\s*\d\s*(?:n?or)\s*\d(?:\s*n?or\s*\d)*",
@@ -91,7 +95,7 @@ def _after_number(line: str) -> str:
 
 
 def _trim(lines: list[str]) -> list[str]:
-    """Drop punctuation-only lines at the edges. Anything inside stays, because the source must stay intact."""
+    """Drop punctuation-only lines at the edges. Anything inside stays: the source is kept intact."""
     lo, hi = 0, len(lines)
     while lo < hi and _JUNK_LINE.match(lines[lo]):
         lo += 1
@@ -244,7 +248,9 @@ def problem(stem_lines: list[str], options: list[str]) -> str | None:
         return issue
     codes = [_codes(o) for o in options]
     coded = [c for c in codes if c]
-    combined = any(re.search(r"\b(?:only|both|neither)|\dand|\band\b|only$", o, re.IGNORECASE) for o in options)
+    combined = any(
+        re.search(r"\b(?:only|both|neither)|\dand|\band\b|only$", o, re.IGNORECASE) for o in options
+    )
     if len(coded) >= 2 and combined:
         if any(c is None and not _WORD_CODE.search(o) for c, o in zip(codes, options, strict=True)):
             return "option-code"
@@ -357,7 +363,7 @@ def resegment(blocks: list[Block], lo: int, hi: int) -> list[Segment]:
 
 
 def _with_leftovers(blocks, lines, owner, found, picks, lo, hi) -> list[Segment]:  # noqa: ANN001
-    """Everything not recovered stays failed. Each printed question start gets its own record; no text is lost."""
+    """Everything not recovered stays failed. Each printed question start gets a record; no text is lost."""
     out = [seg for _, _, seg in found]
     used = {seg.number for seg in out}
     printed = {p[0]: p[1] for p in picks if p}
@@ -419,12 +425,23 @@ def text_flags(stem: str, options: list[str], raw: str | None = None) -> list[st
         flags.append("duplicate-options")
     markers = [t[0] for line in lines if (t := _marker(line)) and re.match(r"^\W*\([a-d]\)", line)]
     inner = any(re.search(r"(?:^|\s)\([a-d]\)\s", o) for o in options)
-    if len(markers) >= 2 or (inner and any(_number(p) for o in options for p in re.split(r"(?=\b\d+\. )", o))):
+    if len(markers) >= 2 or (
+        inner and any(_number(p) for o in options for p in re.split(r"(?=\b\d+\. )", o))
+    ):
         flags.append("merged-question")
     issue = problem(lines, options) if len(options) == 4 else None
-    if issue in ("statement-numbers", "empty-statement", "missing-statement", "option-code", "stem", "empty-option"):
+    if issue in (
+        "statement-numbers",
+        "empty-statement",
+        "missing-statement",
+        "option-code",
+        "stem",
+        "empty-option",
+    ):
         flags.append("incomplete-text")
-    if any(_NOISE_LINE.match(x) for x in lines if x.strip()) or any(_NOISE_TEXT.search(x) for x in (stem, *options)):
+    if any(_NOISE_LINE.match(x) for x in lines if x.strip()) or any(
+        _NOISE_TEXT.search(x) for x in (stem, *options)
+    ):
         flags.append("ocr-noise")
     words = len(re.findall(r"\w+", stem))
     if _NEEDS_PASSAGE.search(stem) and words < 90 and not re.search(r"^\W*Passage", stem, re.MULTILINE):
