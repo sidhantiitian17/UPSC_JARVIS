@@ -216,7 +216,9 @@ it('takes a full mock with a chosen penalty and keeps the marks and time', async
   await click('2 B') // wrong: the key is A
   await click(/^Submit/)
   expect(await screen.findByText(/Marks 1\.5\/200/)).toHaveTextContent('1 correct · 1 wrong')
-  await waitFor(() => expect(journal.history[0]?.mock).toMatchObject({ paper: 'gs', penalty: 0.25 }))
+  await waitFor(() =>
+    expect(journal.history[0]?.mock).toMatchObject({ paper: 'gs', penalty: 0.25 })
+  )
   view.unmount()
   render(<PracticeLab onBack={() => undefined} />)
   await click('History')

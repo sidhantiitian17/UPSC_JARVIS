@@ -1,5 +1,15 @@
 import { it, expect } from 'vitest'
-import { recover, infer, score, sampleSize, matches, sample, keyFor, paperKind, mockResult } from './lab-model'
+import {
+  recover,
+  infer,
+  score,
+  sampleSize,
+  matches,
+  sample,
+  keyFor,
+  paperKind,
+  mockResult
+} from './lab-model'
 
 it('keeps filters on the same accepted path', () => {
   const paths = [
