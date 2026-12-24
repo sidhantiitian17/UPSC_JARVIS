@@ -4,9 +4,9 @@ import json
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from jarvis.focus.service import add_samples, summary
+from jarvis.focus.service import add_samples, local_date, summary
 from jarvis.state import AppState
 
 
@@ -16,6 +16,13 @@ class Sample(BaseModel):
     ts: str | None = None
     category: Literal["study", "neutral", "distraction"]
     app: str = Field(min_length=1, max_length=80)
+
+    @field_validator("ts")
+    @classmethod
+    def readable(cls, value: str | None) -> str | None:
+        if value and local_date(value) is None:
+            raise ValueError("ts must be an ISO 8601 time")
+        return value
 
 
 class SamplesIn(BaseModel):

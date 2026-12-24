@@ -9815,6 +9815,8 @@ export interface components {
             source_proof_status?: ("content_bound" | "prior_source_check") | null;
             /** Total */
             total: number;
+            /** Vault Warning */
+            vault_warning?: string | null;
             /** Xp */
             xp: number;
         };

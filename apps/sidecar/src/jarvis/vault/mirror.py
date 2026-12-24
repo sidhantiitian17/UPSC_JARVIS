@@ -119,7 +119,8 @@ def mirror_session(conn: sqlite3.Connection, w: VaultWriter, session_id: int) ->
     w.write(f"{ROOT}/Sessions/{stem}.md", _frontmatter(fm) + "\n".join(body))
 
 
-def mirror_cards(conn: sqlite3.Connection, w: VaultWriter, session_id: int) -> None:
+def mirror_cards(conn: sqlite3.Connection, w: VaultWriter, session_id: int) -> int:
+    """Write one file per wrong answer and return how many could not be written."""
     rows = conn.execute(
         "select k.id as card_id, k.due, k.subject_id, q.*, c.page, c.ordinal, d.title as book "
         "from attempt a join question q on q.id=a.question_id join card k on k.question_id=q.id "
@@ -130,6 +131,7 @@ def mirror_cards(conn: sqlite3.Connection, w: VaultWriter, session_id: int) -> N
         (session_id, SOURCE_TEXT_RESULT),
     ).fetchall()
     nodes = _session_nodes(conn, session_id)
+    failed = 0
     for q in rows:
         options = json.loads(q["options_json"])
         fm = {
@@ -162,7 +164,8 @@ def mirror_cards(conn: sqlite3.Connection, w: VaultWriter, session_id: int) -> N
         try:
             w.write(f"{ROOT}/Cards/q-{q['id']}.md", _frontmatter(fm) + "\n".join(body))
         except VaultError:
-            continue  # one unsafe card is skipped; the rest are still mirrored
+            failed += 1  # one unsafe card is skipped; the rest are still mirrored
+    return failed
 
 
 def mirror_daily(conn: sqlite3.Connection, w: VaultWriter, at: datetime | None = None) -> None:
@@ -204,8 +207,15 @@ def mirror_daily(conn: sqlite3.Connection, w: VaultWriter, at: datetime | None =
     w.write(f"{ROOT}/Daily/{day.isoformat()}.md", _frontmatter(fm) + "\n".join(body) + "\n")
 
 
-def mirror_after_gate(conn: sqlite3.Connection, w: VaultWriter, session_id: int) -> None:
-    """Everything a finished (or skipped) gate leaves in the vault. Callers swallow failures."""
+def mirror_after_gate(conn: sqlite3.Connection, w: VaultWriter, session_id: int) -> str | None:
+    """Everything a finished (or skipped) gate leaves in the vault.
+
+    Returns a warning for the owner when some card files were left out. Other failures raise, and the
+    caller turns them into a warning so that studying never breaks.
+    """
     mirror_session(conn, w, session_id)
-    mirror_cards(conn, w, session_id)
+    failed = mirror_cards(conn, w, session_id)
     mirror_daily(conn, w)
+    if failed:
+        return f"{failed} card file(s) could not be saved to your Obsidian vault."
+    return None
