@@ -46,7 +46,8 @@ it.each([
   { line: '#DDDDDD' },
   { font: 'url(https://example.test/font)' },
   { text_scale: '125' },
-  { text_scale: 175 },
+  { text_scale: 201 },
+  { text_scale: 176 },
   { mode: 'system' },
   { palette_version: 2 },
   { extra_css: 'color: red' }
@@ -59,4 +60,13 @@ it.each([
   expect(root.style.getPropertyValue('--app-font')).toBe('')
   expect(root.style.fontSize).toBe('')
   expect(root).not.toHaveAttribute('data-theme')
+})
+
+it.each([175, 200])('admits and resets explicitly approved %i percent text scale', (text_scale) => {
+  const theme = { ...VALID, text_scale }
+  expect(readTheme(theme)).toEqual(theme)
+  applyTheme(document.documentElement, theme)
+  expect(document.documentElement.style.fontSize).toBe(`${text_scale}%`)
+  applyTheme(document.documentElement, null)
+  expect(document.documentElement.style.fontSize).toBe('')
 })

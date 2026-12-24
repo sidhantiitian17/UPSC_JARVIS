@@ -82,7 +82,12 @@ export function Shell(): React.JSX.Element {
           <TimerChip />
         </div>
       </aside>
-      <main id="main-content" ref={main} tabIndex={-1} className="min-w-0 flex-1 overflow-auto p-8">
+      <main
+        id="main-content"
+        ref={main}
+        tabIndex={-1}
+        className="shell-main min-w-0 flex-1 overflow-auto p-8"
+      >
         <SidecarStatus />
         <ProactiveBriefBanner />
         <Outlet />

@@ -261,7 +261,7 @@ class ModBroker:
                 if parts[1] == "font":
                     values["font"] = parts[2]
                 else:
-                    if parts[2] not in ("100", "112", "125", "150"):
+                    if parts[2] not in ("100", "112", "125", "150", "175", "200"):
                         raise ValueError("Choose a text scale preset.")
                     values["text_scale"] = int(parts[2])
                 raw = input_type.model_validate(values)

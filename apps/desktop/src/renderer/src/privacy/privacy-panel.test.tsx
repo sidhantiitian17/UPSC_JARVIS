@@ -212,6 +212,10 @@ it('isolates the entire background, starts safely, traps focus, and cancels with
   const review = screen.getByRole('button', { name: 'Delete Review cards' })
   await userEvent.click(library)
   const dialog = await screen.findByRole('alertdialog', { name: 'Delete Library text?' })
+  expect(dialog).toHaveClass('study-confirm-overlay')
+  expect(dialog.querySelector('.study-confirm-content')).toContainElement(
+    within(dialog).getByRole('button', { name: 'Keep my data' })
+  )
   const keep = within(dialog).getByRole('button', { name: 'Keep my data' })
   const confirm = within(dialog).getByRole('button', { name: 'Delete permanently' })
   expect(dialog).toHaveAttribute('aria-modal', 'true')

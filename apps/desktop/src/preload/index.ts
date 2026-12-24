@@ -9,6 +9,7 @@ import type {
   CoachReminderApi,
   FocusApi,
   LocalDocumentInboxResult,
+  MainsOcrPdfResult,
   PetApi,
   SecretsApi,
   SidecarState
@@ -67,6 +68,7 @@ contextBridge.exposeInMainWorld('jarvis', {
   stopLocalDocumentInbox: (): Promise<void> => ipcRenderer.invoke('documentInbox:stop'),
   idleSeconds: (): Promise<number> => ipcRenderer.invoke('system:idleSeconds'),
   pickPdf: (): Promise<string | null> => ipcRenderer.invoke('dialog:pickPdf'),
+  pickMainsOcrPdf: (): Promise<MainsOcrPdfResult> => ipcRenderer.invoke('dialog:pickMainsOcrPdf'),
   // Dropped files: the sandboxed renderer cannot read paths itself, so ask Electron's webUtils.
   pathForFile: (file: File): string => webUtils.getPathForFile(file)
 })

@@ -564,6 +564,10 @@ it('isolates the nested skip confirmation and keeps the underlying gate inert un
   const backgroundOption = screen.getAllByRole('radio')[0]
   await userEvent.click(screen.getByRole('button', { name: 'Emergency skip' }))
   const confirmation = screen.getByRole('alertdialog', { name: 'Confirm emergency skip' })
+  expect(confirmation).toHaveClass('study-confirm-overlay')
+  expect(confirmation.querySelector('.study-confirm-content')).toContainElement(
+    screen.getByRole('button', { name: 'Keep going' })
+  )
   expect(confirmation).toHaveFocus()
   expect(backgroundOption.closest('[inert]')).not.toBeNull()
   await userEvent.tab({ shift: true })

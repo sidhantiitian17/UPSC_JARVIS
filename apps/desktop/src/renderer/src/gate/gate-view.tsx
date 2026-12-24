@@ -340,7 +340,7 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
       role="dialog"
       aria-modal="true"
       aria-label="Recall gate"
-      className="fixed inset-0 z-50 flex flex-col overflow-auto bg-app-bg p-8"
+      className="study-gate-overlay fixed inset-0 z-50 flex flex-col overflow-auto bg-app-bg p-8"
     >
       <div inert={confirmSkip} className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6">
         <header className="flex items-center justify-between">
@@ -623,15 +623,15 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
           role="alertdialog"
           aria-modal="true"
           aria-label="Confirm emergency skip"
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-6"
+          className="study-confirm-overlay fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-6"
         >
-          <div className="flex max-w-md flex-col gap-4 rounded-card bg-surface p-6">
+          <div className="study-confirm-content flex max-w-md flex-col gap-4 rounded-card bg-surface p-6">
             <p>
               {gate?.short_range || changedEvidence
                 ? 'Skip this practice gate? No coverage or XP is awarded and there is no penalty.'
                 : 'Skip this gate? No coverage or XP is awarded, and tomorrow’s gate will have double the questions.'}
             </p>
-            <div className="flex gap-2">
+            <div className="study-confirm-actions flex gap-2">
               <Button variant="primary" onClick={() => void skip()}>
                 Skip anyway
               </Button>

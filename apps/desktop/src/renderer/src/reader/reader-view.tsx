@@ -294,7 +294,11 @@ export function ReaderView({
   return (
     <section
       data-reader-density={profile.reader_density}
-      className={compact ? 'flex h-full flex-col gap-2' : 'flex h-full flex-col gap-3'}
+      className={
+        compact
+          ? 'reader-screen flex h-full flex-col gap-2'
+          : 'reader-screen flex h-full flex-col gap-3'
+      }
     >
       <header
         className={
@@ -391,7 +395,13 @@ export function ReaderView({
             </p>
           </section>
         )}
-      <div className={compact ? 'flex min-h-0 flex-1 gap-2' : 'flex min-h-0 flex-1 gap-3'}>
+      <div
+        className={
+          compact
+            ? 'reader-workspace flex min-h-0 flex-1 gap-2'
+            : 'reader-workspace flex min-h-0 flex-1 gap-3'
+        }
+      >
         <div
           ref={scrollRef}
           role="region"

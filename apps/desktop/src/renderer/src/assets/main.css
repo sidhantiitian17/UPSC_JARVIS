@@ -255,3 +255,87 @@ body {
 :root[data-app-text-scale] [aria-label='PDF page viewer'] {
   padding: 16px;
 }
+
+/* Large text reflow. Only explicit high-scale profiles opt into these changes;
+   do not alter browser zoom, PDF text-layer font metrics, or page rotation. */
+:root:is([data-app-text-scale='150'], [data-app-text-scale='175'], [data-app-text-scale='200']) {
+  .shell-main,
+  .study-gate-overlay {
+    padding: clamp(16px, 2vw, 32px);
+  }
+
+  .study-gate-overlay > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .study-gate-overlay header {
+    flex-wrap: wrap;
+  }
+
+  .study-confirm-overlay {
+    align-items: flex-start;
+    overflow: auto;
+    padding: clamp(12px, 2vw, 24px);
+  }
+
+  .study-confirm-content {
+    margin-block: auto;
+    width: 100%;
+    min-width: 0;
+    padding: clamp(16px, 2vw, 24px);
+    overflow-wrap: anywhere;
+  }
+
+  .study-confirm-actions {
+    flex-wrap: wrap;
+  }
+
+  .reader-screen {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (width < 1600px) {
+  :root:is([data-app-text-scale='150'], [data-app-text-scale='175'], [data-app-text-scale='200']) {
+    .reader-screen {
+      height: auto;
+      min-height: 100%;
+    }
+
+    .reader-workspace {
+      flex: none;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    /* Keep the existing physical 16px fit-width padding and only change
+       the available viewport. The canvas and text layer retain their metrics. */
+    .reader-workspace [aria-label='PDF page viewer'] {
+      flex: none;
+      min-width: 0;
+      min-height: 240px;
+      height: clamp(240px, 48vh, 540px);
+      width: 100%;
+    }
+
+    .reader-bookmarks {
+      width: 100%;
+      min-width: 0;
+      overflow: visible;
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  :focus-visible,
+  :root[data-app-text-scale] .hover\:brightness-110:hover {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .study-confirm-content {
+    border: 1px solid CanvasText;
+  }
+}

@@ -2132,6 +2132,115 @@ try {
     'native Light preset applies through local owner confirmation',
     (await modsState()).body.profile.theme.mode === 'light'
   )
+
+  const baselineZoom = await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0].webContents.getZoomFactor()
+  )
+  for (const scale of [175, 200]) {
+    const beforeLargeScale = await rootTheme()
+    await win.getByLabel('Text size').selectOption(String(scale))
+    await win.getByRole('button', { name: 'Preview visual design' }).click()
+    await preview.waitFor()
+    const proposed = await modsState()
+    const proposedSample = await preview
+      .getByRole('group', { name: 'Study visual sample' })
+      .last()
+      .evaluate((element) => element.style.fontSize)
+    check(
+      `native ${scale}% proposal keeps app unchanged and uses absolute sample size`,
+      proposed.status === 200 &&
+        proposed.body.pending?.after.theme.text_scale === scale &&
+        proposedSample === `${(16 * scale) / 100}px` &&
+        (await apply.isDisabled()) &&
+        JSON.stringify(await rootTheme()) === JSON.stringify(beforeLargeScale)
+    )
+    await confirmTheme()
+    await win.waitForFunction(
+      (value) => document.documentElement.style.fontSize === `${value}%`,
+      scale
+    )
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1100, 700))
+    await win.waitForFunction(() => innerWidth <= 1200)
+    const windowState = await app.evaluate(({ BrowserWindow }) => {
+      const window = BrowserWindow.getAllWindows()[0]
+      return { size: window.getSize(), zoom: window.webContents.getZoomFactor() }
+    })
+    await nativeNav.getByRole('link', { name: 'Study', exact: true }).click()
+    await win.getByRole('button', { name: 'Open e2e-polity' }).click()
+    const pageViewer = win.getByRole('region', { name: 'PDF page viewer' })
+    await pageViewer.waitFor()
+    const bookmarks = win.getByRole('complementary', { name: 'Bookmarks' })
+    await bookmarks.waitFor()
+    const geometry = await pageViewer.evaluate((element) => {
+      const viewer = element.getBoundingClientRect()
+      const panel = document.querySelector('.reader-bookmarks')?.getBoundingClientRect()
+      const main = document.querySelector('#main-content')
+      return {
+        stacked: getComputedStyle(element.closest('.reader-workspace')).flexDirection === 'column',
+        viewerHeight: viewer.height,
+        viewerWidth: viewer.width,
+        panelBelow: !!panel && panel.top >= viewer.bottom,
+        noShellHorizontalOverflow: !!main && main.scrollWidth <= main.clientWidth + 1,
+        rootFont: getComputedStyle(document.documentElement).fontSize
+      }
+    })
+    const startHere = bookmarks.getByRole('button', { name: 'Start here', exact: true }).first()
+    await startHere.scrollIntoViewIfNeeded()
+    await startHere.focus()
+    const focus = await startHere.evaluate((element) => {
+      const box = element.getBoundingClientRect()
+      return (
+        document.activeElement === element &&
+        box.top >= 0 &&
+        box.bottom <= innerHeight &&
+        box.left >= 0 &&
+        box.right <= innerWidth
+      )
+    })
+    check(
+      `native ${scale}% reader at actual 1100x700 reflows and bookmark remains focusable`,
+      windowState.size.join('x') === '1100x700' &&
+        windowState.zoom === baselineZoom &&
+        geometry.stacked &&
+        geometry.viewerHeight >= 240 &&
+        geometry.viewerWidth > 0 &&
+        geometry.panelBelow &&
+        geometry.noShellHorizontalOverflow &&
+        geometry.rootFont === `${(16 * scale) / 100}px` &&
+        focus,
+      JSON.stringify(geometry)
+    )
+    await openMods()
+    const pendingDelete = win.getByRole('button', { name: 'Delete Library text' })
+    await pendingDelete.click()
+    const dialog = win.getByRole('alertdialog', { name: 'Delete Library text?' })
+    const keep = dialog.getByRole('button', { name: 'Keep my data' })
+    await keep.waitFor()
+    await keep.scrollIntoViewIfNeeded()
+    const safeDialog = await dialog.evaluate(
+      (element) => getComputedStyle(element).overflowY === 'auto'
+    )
+    const keepInitially = await keep.evaluate((element) => document.activeElement === element)
+    await win.keyboard.press('Shift+Tab')
+    const confirmFocused = await dialog
+      .getByRole('button', { name: 'Delete permanently' })
+      .evaluate((element) => document.activeElement === element)
+    await win.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'detached' })
+    check(
+      `native ${scale}% privacy dialog scrolls and traps keyboard focus; Escape cancels`,
+      safeDialog &&
+        keepInitially &&
+        confirmFocused &&
+        (await pendingDelete.evaluate((element) => document.activeElement === element))
+    )
+    check(
+      `native ${scale}% committed revision survives navigation`,
+      (await modsState()).body.profile.theme.text_scale === scale
+    )
+  }
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1360, 850))
+  await win.waitForFunction(() => innerWidth > 1200)
   await win.getByLabel('Experience command').fill('/mods reset')
   await win.getByRole('button', { name: 'Preview command' }).click()
   await confirmTheme()

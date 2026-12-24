@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 Hex = Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")]
 CanonicalHex = Annotated[str, Field(pattern=r"^#[0-9A-F]{6}$")]
 Font = Literal["inter", "system", "noto", "source-serif", "mono"]
-Scale = Literal[100, 112, 125, 150]
+Scale = Literal[100, 112, 125, 150, 175, 200]
 
 
 class ThemeBase(BaseModel):

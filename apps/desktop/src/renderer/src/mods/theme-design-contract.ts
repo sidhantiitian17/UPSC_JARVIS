@@ -1,7 +1,7 @@
 import { readTheme, type ThemeV2 } from './theme-profile'
 
 export const fonts = ['inter', 'system', 'noto', 'source-serif', 'mono'] as const
-export const scales = [100, 112, 125, 150] as const
+export const scales = [100, 112, 125, 150, 175, 200] as const
 export const coreColors = ['bg', 'surface', 'surface2', 'fg', 'accent'] as const
 export const colors = [
   ...coreColors,

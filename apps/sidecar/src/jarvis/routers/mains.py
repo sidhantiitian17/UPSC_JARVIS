@@ -1,13 +1,15 @@
+import asyncio
 import json
 from collections.abc import Callable
 from threading import Lock
 from typing import Annotated, TypeVar
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
+from starlette.concurrency import run_in_threadpool
 
 from jarvis.db.migrate import transaction
 from jarvis.llm.client import LLMClient
-from jarvis.mains import evidence, feedback, local_feedback, outline, practice, question_bank, timed_sets
+from jarvis.mains import evidence, feedback, local_feedback, ocr, outline, practice, question_bank, timed_sets
 from jarvis.mains.rubric import (
     MainsRubricEdit,
     MainsRubricOut,
@@ -42,6 +44,45 @@ async def reject_duplicate_rubric_fields(request: Request) -> None:
 def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None = None) -> APIRouter:
     router = APIRouter(prefix="/mains", tags=["mains"])
     feedback_in_flight = Lock()
+    ocr_in_flight = Lock()
+
+    @router.get("/ocr/status", response_model=ocr.OcrStatus)
+    def ocr_status():
+        return ocr.OcrStatus(available=ocr.engine_available())
+
+    @router.post(
+        "/ocr/preview",
+        response_model=ocr.OcrPreview,
+        openapi_extra={
+            "requestBody": {
+                "required": True,
+                "content": {"application/json": {"schema": ocr.OcrIn.model_json_schema()}},
+            }
+        },
+    )
+    async def ocr_preview(request: Request):
+        if not ocr_in_flight.acquire(blocking=False):
+            raise HTTPException(429, "Local OCR preview already running.")
+        try:
+            body = bytearray()
+            try:
+                async with asyncio.timeout(5):
+                    async for chunk in request.stream():
+                        if len(body) + len(chunk) > ocr.MAX_BODY:
+                            raise ValueError
+                        body.extend(chunk)
+                parsed = ocr.OcrIn.model_validate(json.loads(body, object_pairs_hook=_unique_pairs))
+                raw = ocr.decode_pdf(parsed)
+            except (ValueError, TimeoutError, RecursionError):
+                raise HTTPException(422, "Invalid or oversized PDF preview request.") from None
+            try:
+                return await run_in_threadpool(ocr.preview, raw)
+            except ocr.OcrUnavailable as exc:
+                raise HTTPException(503, str(exc)) from None
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from None
+        finally:
+            ocr_in_flight.release()
 
     @router.get("/outlines/{mode}", response_model=outline.OutlineView)
     def get_outline(mode: outline.Mode) -> outline.OutlineView:

@@ -260,13 +260,15 @@ it('renders 150% to 100% preview with independent absolute text sizes', () => {
   try {
     render(
       <>
+        <ThemeSummary theme={{ ...theme, text_scale: 200 }} />
+        <ThemeSummary theme={{ ...theme, text_scale: 175 }} />
         <ThemeSummary theme={{ ...theme, text_scale: 150 }} />
         <ThemeSummary theme={{ ...theme, text_scale: 100 }} />
         <ThemeSummary theme={null} />
       </>
     )
     const samples = screen.getAllByRole('group', { name: 'Study visual sample' })
-    expect(samples.map((el) => el.style.fontSize)).toEqual(['24px', '16px', '16px'])
+    expect(samples.map((el) => el.style.fontSize)).toEqual(['32px', '28px', '24px', '16px', '16px'])
     expect(root.style.fontSize).toBe('150%')
   } finally {
     root.style.fontSize = previous
@@ -285,4 +287,46 @@ it('shows paired-agent origin with exact owner review disabled until approval', 
   ).toBeVisible()
   expect(screen.getByRole('button', { name: 'Apply exact change' })).toBeDisabled()
   expect(api).toHaveBeenCalledExactlyOnceWith('GET', '/mods')
+})
+
+it('offers the 175% and 200% local size options and previews 200 without auto applying', async () => {
+  const next = {
+    ...proposal,
+    after: {
+      ...profile,
+      theme: {
+        ...theme,
+        mode: 'light',
+        text_scale: 200,
+        bg: '#FFFFFF',
+        surface: '#F5F5F5',
+        surface2: '#EEEEEE',
+        fg: '#111111',
+        muted: '#333333',
+        accent: '#003366',
+        accent_fg: '#FFFFFF',
+        info: '#003366',
+        success: '#005500',
+        warning: '#553300',
+        danger: '#880000',
+        line: '#555555',
+        font: 'inter'
+      }
+    }
+  }
+  vi.mocked(api).mockResolvedValueOnce(initial).mockResolvedValueOnce(next)
+  render(<ModsPanel />)
+  fireEvent.click(screen.getByRole('button', { name: 'Open experience mods' }))
+  fireEvent.change(await screen.findByLabelText('Theme mode'), { target: { value: 'light' } })
+  const size = screen.getByLabelText('Text size')
+  expect(screen.getByRole('option', { name: '175%' })).toBeInTheDocument()
+  expect(screen.getByRole('option', { name: '200%' })).toBeInTheDocument()
+  fireEvent.change(size, { target: { value: 200 } })
+  fireEvent.click(screen.getByRole('button', { name: 'Preview visual design' }))
+  expect(await screen.findByRole('heading', { name: 'Review proposed change' })).toBeVisible()
+  expect(api).toHaveBeenLastCalledWith('POST', '/mods/propose/patch', {
+    patch: { theme: { mode: 'light', font: 'inter', text_scale: 200 } },
+    expected_revision: null
+  })
+  expect(screen.getByRole('button', { name: 'Apply exact change' })).toBeDisabled()
 })

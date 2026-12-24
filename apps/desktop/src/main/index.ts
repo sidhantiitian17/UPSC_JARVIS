@@ -16,7 +16,12 @@ import { randomBytes } from 'crypto'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
-import type { ApiRequest, LocalDocumentInboxResult, SidecarState } from '@jarvis/shared'
+import type {
+  ApiRequest,
+  LocalDocumentInboxResult,
+  MainsOcrPdfResult,
+  SidecarState
+} from '@jarvis/shared'
 import {
   createCoachReminder,
   isReminderTime,
@@ -42,6 +47,7 @@ import {
   isLocalDocumentInboxMainFrame
 } from './local-document-inbox'
 import { createSecretStore } from './secret-store'
+import { readPickedMainsOcrPdf } from './mains-ocr-pdf'
 import { createFocusGuard } from './focus/focus-guard'
 import { readActiveWindow } from './focus/active-window'
 import { createPetService } from './pet/pet-service'
@@ -654,6 +660,41 @@ app.whenReady().then(() => {
   ipcMain.handle('system:idleSeconds', (event) => {
     assertTrusted(event.senderFrame?.url)
     return powerMonitor.getSystemIdleTime()
+  })
+  let mainsOcrPickerBusy = false
+  ipcMain.handle('dialog:pickMainsOcrPdf', async (event): Promise<MainsOcrPdfResult> => {
+    if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame)
+      return { kind: 'unavailable' }
+    assertTrusted(event.senderFrame.url)
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win || win.isDestroyed() || !win.isVisible() || !win.isFocused())
+      return { kind: 'unavailable' }
+    if (mainsOcrPickerBusy) return { kind: 'busy' }
+    const frame = event.senderFrame
+    const frameUrl = frame.url
+    const ownerStillActive = (): boolean =>
+      !win.isDestroyed() &&
+      win.isVisible() &&
+      win.isFocused() &&
+      event.senderFrame === frame &&
+      event.sender.mainFrame === frame &&
+      frame.url === frameUrl
+    mainsOcrPickerBusy = true
+    try {
+      const result = await dialog.showOpenDialog(win, {
+        title: 'Choose your scanned answer PDF for local OCR',
+        properties: ['openFile'],
+        filters: [{ name: 'PDF documents', extensions: ['pdf'] }]
+      })
+      if (result.canceled || result.filePaths.length !== 1 || !ownerStillActive())
+        return { kind: 'cancelled' }
+      const chosen = await readPickedMainsOcrPdf(result.filePaths[0])
+      return ownerStillActive() ? chosen : { kind: 'cancelled' }
+    } catch {
+      return { kind: 'unavailable' }
+    } finally {
+      mainsOcrPickerBusy = false
+    }
   })
   ipcMain.handle('dialog:pickPdf', async (event) => {
     assertTrusted(event.senderFrame?.url)

@@ -8,6 +8,7 @@ import type {
   CoachReminderApi,
   FocusApi,
   LocalDocumentInboxResult,
+  MainsOcrPdfResult,
   PetApi,
   SecretsApi,
   SidecarState
@@ -32,6 +33,7 @@ declare global {
       refreshLocalDocumentInbox: () => Promise<LocalDocumentInboxResult>
       stopLocalDocumentInbox: () => Promise<void>
       pickPdf: () => Promise<string | null>
+      pickMainsOcrPdf: () => Promise<MainsOcrPdfResult>
       idleSeconds: () => Promise<number>
       pathForFile: (file: File) => string
     }

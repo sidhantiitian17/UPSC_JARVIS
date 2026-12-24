@@ -20,7 +20,7 @@ export type ThemeV2 = Record<ColorKey, string> & {
   palette_version: 1
   mode: 'dark' | 'light' | 'custom'
   font: 'inter' | 'system' | 'noto' | 'source-serif' | 'mono'
-  text_scale: 100 | 112 | 125 | 150
+  text_scale: 100 | 112 | 125 | 150 | 175 | 200
 }
 
 const KEYS = new Set<string>([...COLOR_KEYS, 'palette_version', 'mode', 'font', 'text_scale'])
@@ -35,7 +35,7 @@ export function readTheme(value: unknown): ThemeV2 | null {
     theme.palette_version !== 1 ||
     !['dark', 'light', 'custom'].includes(theme.mode as string) ||
     !['inter', 'system', 'noto', 'source-serif', 'mono'].includes(theme.font as string) ||
-    ![100, 112, 125, 150].includes(theme.text_scale as number) ||
+    ![100, 112, 125, 150, 175, 200].includes(theme.text_scale as number) ||
     !COLOR_KEYS.every((key) => typeof theme[key] === 'string' && /^#[0-9A-F]{6}$/.test(theme[key]))
   )
     return null

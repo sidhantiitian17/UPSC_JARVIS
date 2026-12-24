@@ -1332,6 +1332,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mains/ocr/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ocr Preview */
+        post: operations["ocr_preview_mains_ocr_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/ocr/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ocr Status */
+        get: operations["ocr_status_mains_ocr_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mains/outlines/{mode}": {
         parameters: {
             query?: never;
@@ -4361,7 +4395,7 @@ export interface components {
              * Text Scale
              * @enum {integer}
              */
-            text_scale: 100 | 112 | 125 | 150;
+            text_scale: 100 | 112 | 125 | 150 | 175 | 200;
         };
         /** CustomizationRequest */
         CustomizationRequest: {
@@ -5829,6 +5863,60 @@ export interface components {
             /** Token */
             token: string | null;
         };
+        /** OcrPreview */
+        OcrPreview: {
+            /**
+             * Engine
+             * @default tesseract
+             * @constant
+             */
+            engine: "tesseract";
+            /**
+             * Language
+             * @default eng
+             * @constant
+             */
+            language: "eng";
+            /**
+             * Limitations
+             * @default Local English OCR machine suggestion; handwriting accuracy is unverified. Correct text before use. Temporary PDF/image/text files are cleaned normally; a crash may leave local residue.
+             */
+            limitations: string;
+            /** Pages */
+            pages: components["schemas"]["PageSuggestion"][];
+            /** Source Sha256 */
+            source_sha256: string;
+            /**
+             * Status
+             * @default machine-suggestion
+             * @constant
+             */
+            status: "machine-suggestion";
+            /** Text */
+            text: string;
+        };
+        /** OcrStatus */
+        OcrStatus: {
+            /** Available */
+            available: boolean;
+            /**
+             * Engine
+             * @default tesseract
+             * @constant
+             */
+            engine: "tesseract";
+            /**
+             * Language
+             * @default eng
+             * @constant
+             */
+            language: "eng";
+            /**
+             * Limitations
+             * @default Local English OCR machine suggestion; handwriting accuracy is unverified. Correct text before use. Temporary PDF/image/text files are cleaned normally; a crash may leave local residue.
+             */
+            limitations: string;
+        };
         /** OutlineDelete */
         OutlineDelete: {
             /** Confirm */
@@ -5885,6 +5973,13 @@ export interface components {
              * @enum {string}
              */
             mode: "sociology" | "essay" | "ethics";
+        };
+        /** PageSuggestion */
+        PageSuggestion: {
+            /** Page */
+            page: number;
+            /** Text */
+            text: string;
         };
         /** PairIn */
         PairIn: {
@@ -6321,7 +6416,7 @@ export interface components {
              * Text Scale
              * @enum {integer}
              */
-            text_scale: 100 | 112 | 125 | 150;
+            text_scale: 100 | 112 | 125 | 150 | 175 | 200;
         };
         /** Preview */
         Preview: {
@@ -7992,7 +8087,7 @@ export interface components {
              * Text Scale
              * @enum {integer}
              */
-            text_scale: 100 | 112 | 125 | 150;
+            text_scale: 100 | 112 | 125 | 150 | 175 | 200;
             /** Warning */
             warning: string;
         };
@@ -11347,6 +11442,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MainsFeedbackStatus"];
+                };
+            };
+        };
+    };
+    ocr_preview_mains_ocr_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Pdf Base64 */
+                    pdf_base64: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OcrPreview"];
+                };
+            };
+        };
+    };
+    ocr_status_mains_ocr_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OcrStatus"];
                 };
             };
         };

@@ -2627,7 +2627,9 @@
               100,
               112,
               125,
-              150
+              150,
+              175,
+              200
             ],
             "title": "Text Scale",
             "type": "integer"
@@ -6781,6 +6783,90 @@
         "title": "NotebookSaveIn",
         "type": "object"
       },
+      "OcrPreview": {
+        "properties": {
+          "engine": {
+            "const": "tesseract",
+            "default": "tesseract",
+            "title": "Engine",
+            "type": "string"
+          },
+          "language": {
+            "const": "eng",
+            "default": "eng",
+            "title": "Language",
+            "type": "string"
+          },
+          "limitations": {
+            "default": "Local English OCR machine suggestion; handwriting accuracy is unverified. Correct text before use. Temporary PDF/image/text files are cleaned normally; a crash may leave local residue.",
+            "title": "Limitations",
+            "type": "string"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/PageSuggestion"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Pages",
+            "type": "array"
+          },
+          "source_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Source Sha256",
+            "type": "string"
+          },
+          "status": {
+            "const": "machine-suggestion",
+            "default": "machine-suggestion",
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 16000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_sha256",
+          "pages",
+          "text"
+        ],
+        "title": "OcrPreview",
+        "type": "object"
+      },
+      "OcrStatus": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "engine": {
+            "const": "tesseract",
+            "default": "tesseract",
+            "title": "Engine",
+            "type": "string"
+          },
+          "language": {
+            "const": "eng",
+            "default": "eng",
+            "title": "Language",
+            "type": "string"
+          },
+          "limitations": {
+            "default": "Local English OCR machine suggestion; handwriting accuracy is unverified. Correct text before use. Temporary PDF/image/text files are cleaned normally; a crash may leave local residue.",
+            "title": "Limitations",
+            "type": "string"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "OcrStatus",
+        "type": "object"
+      },
       "OutlineDelete": {
         "additionalProperties": false,
         "properties": {
@@ -6959,6 +7045,28 @@
           "draft"
         ],
         "title": "OutlineView",
+        "type": "object"
+      },
+      "PageSuggestion": {
+        "additionalProperties": false,
+        "properties": {
+          "page": {
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "text": {
+            "maxLength": 16000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "text"
+        ],
+        "title": "PageSuggestion",
         "type": "object"
       },
       "PairIn": {
@@ -8302,7 +8410,9 @@
               100,
               112,
               125,
-              150
+              150,
+              175,
+              200
             ],
             "title": "Text Scale",
             "type": "integer"
@@ -13266,7 +13376,9 @@
               100,
               112,
               125,
-              150
+              150,
+              175,
+              200
             ],
             "title": "Text Scale",
             "type": "integer"
@@ -18874,6 +18986,71 @@
           }
         },
         "summary": "Get Mains Feedback Status",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/ocr/preview": {
+      "post": {
+        "operationId": "ocr_preview_mains_ocr_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "pdf_base64": {
+                    "maxLength": 11184812,
+                    "minLength": 1,
+                    "title": "Pdf Base64",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "pdf_base64"
+                ],
+                "title": "OcrIn",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OcrPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ocr Preview",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/ocr/status": {
+      "get": {
+        "operationId": "ocr_status_mains_ocr_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OcrStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ocr Status",
         "tags": [
           "mains"
         ]

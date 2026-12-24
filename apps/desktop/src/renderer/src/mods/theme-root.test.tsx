@@ -141,3 +141,22 @@ it('rejects malformed CSS and low-contrast forged resolved palettes; legacy and 
   expect(root.style.getPropertyValue('--app-bg')).toBe('')
   expect(root.style.fontSize).toBe('')
 })
+
+it('never applies a pending 200% proposal, applies committed 200% and resets to legacy', async () => {
+  const { refresh } = setup({
+    profile: { ...CORE, theme: LIGHT },
+    pending: { after: { ...CORE, theme: { ...LIGHT, text_scale: 200 } } }
+  })
+  const root = document.documentElement
+  render(<App />)
+  await waitFor(() => expect(root.style.fontSize).toBe('150%'))
+  expect(root.dataset.appTextScale).toBe('150')
+  refresh({ profile: { ...CORE, theme: { ...LIGHT, text_scale: 200 } }, pending: null })
+  await waitFor(() => expect(root.style.fontSize).toBe('200%'))
+  expect(root.dataset.appTextScale).toBe('200')
+  expect(screen.getByRole('navigation', { name: 'Main' })).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Skip to content' })).toBeInTheDocument()
+  refresh({ profile: { ...CORE, theme: null }, pending: null })
+  await waitFor(() => expect(root.style.fontSize).toBe(''))
+  expect(root).not.toHaveAttribute('data-app-text-scale')
+})

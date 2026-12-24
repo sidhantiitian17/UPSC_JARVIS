@@ -336,6 +336,13 @@ it('applies approved default zoom and compact density without losing reader cont
   expect(
     screen.getByRole('region', { name: 'PDF page viewer' }).closest('section')
   ).toHaveAttribute('data-reader-density', 'compact')
+  const viewer = screen.getByRole('region', { name: 'PDF page viewer' })
+  expect(viewer.closest('.reader-workspace')).toContainElement(
+    screen.getByRole('complementary', { name: 'Bookmarks' })
+  )
+  expect(viewer.closest('.reader-screen')).toContainElement(
+    screen.getByRole('button', { name: 'Fit width' })
+  )
   expect(screen.getByRole('button', { name: 'Fit width' })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Next page' })).toBeVisible()
   await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }))

@@ -163,7 +163,10 @@ export function BookmarkPanel({
     !!startPos && (c.page < startPos[0] || (c.page === startPos[0] && c.ordinal < startPos[1]))
 
   return (
-    <aside aria-label="Bookmarks" className="flex w-80 shrink-0 flex-col gap-3 overflow-auto">
+    <aside
+      aria-label="Bookmarks"
+      className="reader-bookmarks flex w-80 shrink-0 flex-col gap-3 overflow-auto"
+    >
       {error && (
         <div role="alert" className="rounded-lg border border-danger p-2 text-sm text-danger">
           {error}

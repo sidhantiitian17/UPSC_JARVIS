@@ -35,7 +35,7 @@ const defaults: Profile = {
   theme: null
 }
 const commands =
-  /^\/mods (?:today (?:balanced|plan-first|review-first)|zoom (?:fit|100|125)|density (?:comfortable|compact)|theme (?:dark|light|legacy)|font (?:inter|system|noto|source-serif|mono)|text-scale (?:100|112|125|150)|reset|undo)$/
+  /^\/mods (?:today (?:balanced|plan-first|review-first)|zoom (?:fit|100|125)|density (?:comfortable|compact)|theme (?:dark|light|legacy)|font (?:inter|system|noto|source-serif|mono)|text-scale (?:100|112|125|150|175|200)|reset|undo)$/
 
 function validProfile(value: Profile): boolean {
   return (

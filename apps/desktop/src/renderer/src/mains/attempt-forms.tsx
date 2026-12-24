@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { Button } from '../components/ui/button'
 import { formatClock } from '../timer/timer-machine'
+import { OcrPreview } from './ocr-preview'
 
 export type Attempt = components['schemas']['MainsAttemptOut']
 const field = 'mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm'
@@ -107,6 +108,7 @@ export function DraftAnswer({
           onChange={(event) => setAnswer(event.target.value)}
         />
       </label>
+      <OcrPreview draft={answer} disabled={busy} onUse={setAnswer} />
       <p className="text-sm text-muted">
         {wordCount}/{attempt.target_words} words · Use Save draft before leaving this screen.
       </p>

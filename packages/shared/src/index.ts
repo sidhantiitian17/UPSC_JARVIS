@@ -26,6 +26,7 @@ export type {
   CoachReminderApi,
   FocusApi,
   LocalDocumentInboxResult,
+  MainsOcrPdfResult,
   PetApi,
   SecretsApi,
   SidecarState

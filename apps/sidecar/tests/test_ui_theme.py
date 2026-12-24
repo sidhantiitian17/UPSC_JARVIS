@@ -121,3 +121,55 @@ def test_theme_command_updates_and_corrupt_palette_refused(tmp_path):
     conn.commit()
     assert c.get("/mods").status_code == 409
     assert c.get("/mods/recovery").json()["available"] is True
+
+
+def test_theme_scale_175_200_exact_confirmation_and_undo(tmp_path):
+    app = create_app(TOKEN, data_dir=tmp_path)
+    c = TestClient(app, headers=AUTH)
+    conn = app.state.jarvis.conn
+    before = conn.total_changes
+    for invalid in (201, "200", 175.0, True):
+        response = c.post(
+            "/mods/propose/patch",
+            json={
+                "patch": {"theme": {"mode": "dark", "font": "inter", "text_scale": invalid}},
+                "expected_revision": None,
+            },
+        )
+        assert response.status_code == 422
+    assert conn.total_changes == before
+    p = c.post(
+        "/mods/propose/patch",
+        json={
+            "patch": {"theme": {"mode": "dark", "font": "inter", "text_scale": 175}},
+            "expected_revision": None,
+        },
+    ).json()
+    assert p["before"]["theme"] is None
+    assert p["after"]["theme"]["text_scale"] == 175
+    assert conn.total_changes == before
+    applied = c.post(
+        "/mods/confirm", json={"nonce": p["nonce"], "digest": p["digest"], "confirmed": True}
+    ).json()
+    assert applied["profile"]["theme"]["text_scale"] == 175
+    higher = c.post(
+        "/mods/propose",
+        json={
+            "command": "/mods text-scale 200",
+            "expected_revision": applied["revision"],
+        },
+    ).json()
+    assert higher["after"]["theme"] == {**applied["profile"]["theme"], "text_scale": 200}
+    assert conn.total_changes == before + 1
+    confirmed = c.post(
+        "/mods/confirm", json={"nonce": higher["nonce"], "digest": higher["digest"], "confirmed": True}
+    ).json()
+    undo = c.post(
+        "/mods/propose", json={"command": "/mods undo", "expected_revision": confirmed["revision"]}
+    ).json()
+    assert undo["after"]["theme"] == applied["profile"]["theme"]
+    restored = c.post(
+        "/mods/confirm", json={"nonce": undo["nonce"], "digest": undo["digest"], "confirmed": True}
+    ).json()
+    assert restored["profile"]["theme"] == applied["profile"]["theme"]
+    assert conn.total_changes == before + 3

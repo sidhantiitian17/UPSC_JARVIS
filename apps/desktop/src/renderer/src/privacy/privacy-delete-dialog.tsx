@@ -74,14 +74,14 @@ export function PrivacyDeleteDialog({
       aria-label={`Delete ${request.title}?`}
       tabIndex={-1}
       onKeyDown={onKeyDown}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6"
+      className="study-confirm-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6"
     >
-      <div className="flex max-w-md flex-col gap-4 rounded-card bg-surface p-6">
+      <div className="study-confirm-content flex max-w-md flex-col gap-4 rounded-card bg-surface p-6">
         <p className="font-semibold">
           Delete {request.title}? {request.count} items will be removed.
         </p>
         <p>{request.warning}</p>
-        <div className="flex gap-2">
+        <div className="study-confirm-actions flex gap-2">
           <Button data-privacy-remove="" disabled={busy} onClick={onConfirm}>
             Delete permanently
           </Button>
