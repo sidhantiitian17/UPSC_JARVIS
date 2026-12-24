@@ -46,7 +46,7 @@ const PAGE =
   // crossorigin: an opaque origin would otherwise see every error as a bare "Script error."
   '<script crossorigin src="mod.js"></script></body></html>'
 
-const BASE_CSS = `:root{font:14px/1.5 var(--font,system-ui,sans-serif);color:var(--fg,#e8eaf2)}
+const BASE_CSS = `:root{font:var(--text,14px)/1.5 var(--font,system-ui,sans-serif);color:var(--fg,#e8eaf2);background:var(--surface,#171b2e);color-scheme:var(--scheme,dark)}
 *{box-sizing:border-box}
 body{margin:0;overflow-wrap:anywhere}
 button,input,select,textarea{font:inherit;color:inherit;background:var(--surface-2,#1f2440);border:1px solid var(--line,#444);border-radius:8px;padding:4px 10px}

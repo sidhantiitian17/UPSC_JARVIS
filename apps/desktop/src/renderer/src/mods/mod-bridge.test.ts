@@ -14,6 +14,7 @@ const all: Capability[] = [
 
 type Posted = Record<string, unknown>
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- inferred mocks
 function setup(granted: Capability[] = all) {
   const posted: Posted[] = []
   const services = {
@@ -113,7 +114,8 @@ describe('mod bridge', () => {
 
   it('limits requests and recovers after the window', async () => {
     const { call, tick } = setup()
-    for (let i = 0; i < 6; i++) expect(await call('toast', { text: 'a' })).toMatchObject({ ok: true })
+    for (let i = 0; i < 6; i++)
+      expect(await call('toast', { text: 'a' })).toMatchObject({ ok: true })
     expect(await call('toast', { text: 'a' })).toMatchObject({ code: 'limited' })
     for (let i = 0; i < 53; i++) await call('timer.read')
     expect(await call('timer.read')).toMatchObject({ code: 'limited' })

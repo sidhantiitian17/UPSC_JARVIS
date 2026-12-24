@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type -- shipped as plain text into the sandboxed frame */
+/* global __LINES__ */
 // Runs before mod code, in the same script, inside a sandboxed frame with its own strict CSP.
 // It is a convenience layer, not the security boundary: the frame has no token, no bridge and no
 // network, and the app checks every request again on its side.

@@ -212,8 +212,7 @@ export class ModBridge {
         if (!this.allow(times, known.perMinute, 60_000))
           throw new Refused('limited', `At most ${known.perMinute} of these a minute.`)
       }
-      const input =
-        params && typeof params === 'object' ? (params as Record<string, unknown>) : {}
+      const input = params && typeof params === 'object' ? (params as Record<string, unknown>) : {}
       const value = await known.run(this.options.services, input)
       this.send({ type: 'result', id, ok: true, value: value ?? null })
     } catch (error) {

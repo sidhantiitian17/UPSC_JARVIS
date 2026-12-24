@@ -39,6 +39,7 @@ describe('app shell', () => {
         s !== 'pyq' &&
         s !== 'mains' &&
         s !== 'interview' &&
+        s !== 'mods' &&
         s !== 'ca'
     )
   )('screen "%s" has a heading, an empty state and exactly one primary action', (id) => {

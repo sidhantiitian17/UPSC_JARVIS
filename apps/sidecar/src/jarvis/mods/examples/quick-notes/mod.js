@@ -30,7 +30,7 @@ jarvis.start(async ({ slot }) => {
     }
     list.replaceChildren(...notes.map(row))
   }
-  jarvis.on('storage', draw) // another slot of this mod saved something
+  jarvis.on('storage', draw) // fires in every slot of this mod after a save
   await draw()
 })
 

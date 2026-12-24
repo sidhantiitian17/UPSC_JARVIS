@@ -2,10 +2,16 @@ import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
 
 type Schemas = components['schemas']
-export type ModsView = Schemas['ModsView']
-export type InstalledMod = Schemas['ModView']
-export type ModDraft = Schemas['ModDraft']
-export type ModManifest = Schemas['Manifest']
+/** The service fills every default, so nothing is optional in what it returns. */
+export type ModManifest = Required<Omit<Schemas['Manifest'], 'slots'>> & {
+  slots: Required<Schemas['Slot']>[]
+}
+export type InstalledMod = Omit<Schemas['ModView'], 'manifest'> & { manifest: ModManifest | null }
+export type ModDraft = Omit<Schemas['ModDraft'], 'manifest'> & { manifest?: ModManifest | null }
+export type ModsView = Omit<Schemas['ModsView'], 'mods' | 'drafts'> & {
+  mods: InstalledMod[]
+  drafts: ModDraft[]
+}
 export type Capability = ModManifest['capabilities'][number]
 export type VisualSlot = ModManifest['slots'][number]['slot']
 export type FrameSlot = VisualSlot | 'background'
@@ -34,8 +40,7 @@ export const enableMod = (
   id: string,
   digest: string,
   capabilities: Capability[]
-): Promise<ModsView> =>
-  api('POST', `${item(id)}/enable`, { digest, capabilities, confirmed: true })
+): Promise<ModsView> => api('POST', `${item(id)}/enable`, { digest, capabilities, confirmed: true })
 export const disableMod = (id: string): Promise<ModsView> => api('POST', `${item(id)}/disable`)
 export const rollbackMod = (id: string): Promise<ModsView> => api('POST', `${item(id)}/rollback`)
 export const removeMod = (id: string): Promise<ModsView> => api('DELETE', item(id))
@@ -66,7 +71,13 @@ export function frameSlots(manifest: ModManifest): FrameSlot[] {
   return manifest.commands.length || !visual.length ? [...visual, 'background'] : visual
 }
 
-export type ModCommand = { input: string; modId: string; modName: string; name: string; title: string }
+export type ModCommand = {
+  input: string
+  modId: string
+  modName: string
+  name: string
+  title: string
+}
 
 /** `/name`, or `/mod-id:name` when two mods use the same name. */
 export function modCommands(view: ModsView | null): ModCommand[] {

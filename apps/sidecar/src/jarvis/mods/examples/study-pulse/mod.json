@@ -7,7 +7,7 @@
   "author": "UPSC JARVIS",
   "entry": "mod.js",
   "style": "mod.css",
-  "slots": [{ "slot": "band", "title": "Study pulse" }],
+  "slots": [{ "slot": "band", "title": "Study pulse", "height": 60 }],
   "commands": [{ "name": "pulse", "title": "Say where today stands" }],
   "capabilities": ["study.today", "study.progress", "toast", "navigate"]
 }
