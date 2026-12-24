@@ -3679,6 +3679,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pyq/answer-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Answer Keys */
+        get: operations["list_answer_keys_pyq_answer_keys_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pyq/answer-keys/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply Answer Key */
+        post: operations["apply_answer_key_pyq_answer_keys_apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pyq/answer-keys/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Answer Key */
+        post: operations["preview_answer_key_pyq_answer_keys_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pyq/answer-keys/{year}/{paper}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Answer Key */
+        delete: operations["remove_answer_key_pyq_answer_keys__year___paper__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pyq/bouncers": {
         parameters: {
             query?: never;
@@ -4343,6 +4411,57 @@ export interface paths {
         put?: never;
         /** Verify */
         post: operations["verify_pyq_questions__qid__verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pyq/repair-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Repair Queue */
+        get: operations["repair_queue_pyq_repair_queue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pyq/repair-queue/{qid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Repair */
+        put: operations["save_repair_pyq_repair_queue__qid__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pyq/repair/booklet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reread Booklet */
+        post: operations["reread_booklet_pyq_repair_booklet_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5360,6 +5479,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/syllabus/custom-optional": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Optional Status */
+        get: operations["optional_status_syllabus_custom_optional_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/syllabus/custom-optional/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Optional Switch */
+        put: operations["optional_switch_syllabus_custom_optional_active_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/syllabus/custom-optional/preview": {
         parameters: {
             query?: never;
@@ -5371,6 +5524,126 @@ export interface paths {
         put?: never;
         /** Preview Custom Optional */
         post: operations["preview_custom_optional_syllabus_custom_optional_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/syllabus/custom-optional/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Optional Rollback */
+        post: operations["optional_rollback_syllabus_custom_optional_rollback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/syllabus/custom-optional/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Optional Save */
+        post: operations["optional_save_syllabus_custom_optional_versions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/syllabus/custom-optional/versions/{overlay_digest}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Optional Remove */
+        delete: operations["optional_remove_syllabus_custom_optional_versions__overlay_digest__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/syllabus/owner-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Review Status */
+        get: operations["review_status_syllabus_owner_review_get"];
+        put?: never;
+        /** Review */
+        post: operations["review_syllabus_owner_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/syllabus/owner-review/branch/{node_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Review Branch */
+        get: operations["review_branch_syllabus_owner_review_branch__node_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/syllabus/owner-review/lapsed/{node_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget */
+        delete: operations["forget_syllabus_owner_review_lapsed__node_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/syllabus/owner-review/targets/{node_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Target */
+        put: operations["target_syllabus_owner_review_targets__node_id__put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5954,6 +6227,126 @@ export interface components {
             /** Time Ms */
             time_ms?: number | null;
         };
+        /** AnswerKeyAppliedOut */
+        AnswerKeyAppliedOut: {
+            /** Answers */
+            answers: number;
+            /** Applied At */
+            applied_at: string;
+            /** Paper */
+            paper: string;
+            /** Series */
+            series: string;
+            /** Sha256 */
+            sha256: string;
+            /** Url */
+            url: string;
+            /** Year */
+            year: number;
+        };
+        /** AnswerKeyApplyIn */
+        AnswerKeyApplyIn: {
+            /** Csv Text */
+            csv_text?: string | null;
+            /** Order Ok */
+            order_ok: boolean;
+            /**
+             * Paper
+             * @enum {string}
+             */
+            paper: "gs-paper-1" | "csat";
+            /** Pdf Base64 */
+            pdf_base64?: string | null;
+            /**
+             * Series
+             * @enum {string}
+             */
+            series: "A" | "B" | "C" | "D";
+            /** Series Ok */
+            series_ok: boolean;
+            /** Token */
+            token: string;
+            /** Url */
+            url?: string | null;
+            /** Year */
+            year: number;
+        };
+        /** AnswerKeyChangeOut */
+        AnswerKeyChangeOut: {
+            /** Changed */
+            changed: number;
+        };
+        /**
+         * AnswerKeyIn
+         * @description No file means the key that ships with the app.
+         */
+        AnswerKeyIn: {
+            /** Csv Text */
+            csv_text?: string | null;
+            /**
+             * Paper
+             * @enum {string}
+             */
+            paper: "gs-paper-1" | "csat";
+            /** Pdf Base64 */
+            pdf_base64?: string | null;
+            /**
+             * Series
+             * @enum {string}
+             */
+            series: "A" | "B" | "C" | "D";
+            /** Url */
+            url?: string | null;
+            /** Year */
+            year: number;
+        };
+        /** AnswerKeyPreviewOut */
+        AnswerKeyPreviewOut: {
+            /** Already */
+            already: number;
+            /** Booklet Url */
+            booklet_url: string | null;
+            /** Dropped */
+            dropped: number[];
+            /** Matched */
+            matched: number;
+            /** Paper */
+            paper: string;
+            /** Samples */
+            samples: components["schemas"]["AnswerKeySample"][];
+            /** Series */
+            series: string;
+            /** Sha256 */
+            sha256: string;
+            /** Skipped */
+            skipped: components["schemas"]["AnswerKeySkip"][];
+            /** Token */
+            token: string;
+            /** Url */
+            url: string;
+            /** Year */
+            year: number;
+        };
+        /** AnswerKeySample */
+        AnswerKeySample: {
+            /** Answer */
+            answer: string;
+            /** Number */
+            number: number;
+            /** Options */
+            options: string[];
+            /** Page */
+            page: number | null;
+            /** Stem */
+            stem: string;
+        };
+        /** AnswerKeySkip */
+        AnswerKeySkip: {
+            /** Number */
+            number: number;
+            /** Reason */
+            reason: string;
+        };
         /** AnswerOut */
         AnswerOut: {
             /** Answer Index */
@@ -6269,6 +6662,31 @@ export interface components {
             stem: string;
             /** Year */
             year: number;
+        };
+        /** BranchNode */
+        BranchNode: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Parent Id */
+            parent_id: string | null;
+            /** Reviewed */
+            reviewed: boolean;
+            /** Source */
+            source: string;
+            /** Target Pages */
+            target_pages: number | null;
+            /** Title */
+            title: string;
+        };
+        /** BranchOut */
+        BranchOut: {
+            impact: components["schemas"]["ReviewImpact"];
+            /** Nodes */
+            nodes: components["schemas"]["BranchNode"][];
+            /** Roster Sha256 */
+            roster_sha256: string;
         };
         /** BreakReminders */
         BreakReminders: {
@@ -8268,6 +8686,8 @@ export interface components {
             kept_owner_edits: number;
             /** Questions */
             questions: number;
+            /** Removed Failed */
+            removed_failed: number;
             /** Updated */
             updated: number;
         };
@@ -8444,6 +8864,24 @@ export interface components {
         LabVersionOut: {
             /** Version */
             version: number;
+        };
+        /** LapsedChoice */
+        LapsedChoice: {
+            /** Current Title */
+            current_title: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "title-changed" | "node-removed";
+            /** Saved Title */
+            saved_title: string;
+            /** Target Pages */
+            target_pages: number | null;
+            /** Was Reviewed */
+            was_reviewed: boolean;
         };
         /** LastSixtyOut */
         LastSixtyOut: {
@@ -9817,6 +10255,28 @@ export interface components {
             /** Harms */
             harms: string;
         };
+        /** OptionalStatusOut */
+        OptionalStatusOut: {
+            /** Active */
+            active: string | null;
+            /** Active Damaged */
+            active_damaged: boolean;
+            /** Can Roll Back */
+            can_roll_back: boolean;
+            /** Damaged */
+            damaged: number;
+            /** Previous */
+            previous: string | null;
+            /** Versions */
+            versions: components["schemas"]["VersionOut"][];
+        };
+        /** OptionalSwitchIn */
+        OptionalSwitchIn: {
+            /** Expected Roster Sha256 */
+            expected_roster_sha256: string;
+            /** Overlay Digest */
+            overlay_digest: string | null;
+        };
         /** OutlineDelete */
         OutlineDelete: {
             /** Confirm */
@@ -9883,6 +10343,21 @@ export interface components {
             day: string;
             /** Normal Plan */
             normal_plan: boolean;
+        };
+        /** OwnerStatus */
+        OwnerStatus: {
+            /** Available */
+            available: boolean;
+            /** Damaged */
+            damaged: number;
+            /** Lapsed */
+            lapsed: components["schemas"]["LapsedChoice"][];
+            /** Reviewed Nodes */
+            reviewed_nodes: number;
+            /** Roster Sha256 */
+            roster_sha256: string | null;
+            /** Total Nodes */
+            total_nodes: number;
         };
         /** PageSuggestion */
         PageSuggestion: {
@@ -10750,6 +11225,11 @@ export interface components {
             phase: string;
             /** Raw Text */
             raw_text: string | null;
+            /**
+             * Review Flags
+             * @default []
+             */
+            review_flags: string[];
             /** Source Sha256 */
             source_sha256: string | null;
             /** Source Url */
@@ -11216,6 +11696,34 @@ export interface components {
             /** Expected Mapping Revision */
             expected_mapping_revision: string | null;
         };
+        /** RepairCounts */
+        RepairCounts: {
+            /** Compare */
+            compare: number;
+            /** Failed */
+            failed: number;
+            /** Minor */
+            minor: number;
+        };
+        /** RepairQueueOut */
+        RepairQueueOut: {
+            /** Booklet */
+            booklet: string | null;
+            counts: components["schemas"]["RepairCounts"];
+            question: components["schemas"]["PyqOut"] | null;
+        };
+        /** RepairSaveIn */
+        RepairSaveIn: {
+            /**
+             * Compared
+             * @constant
+             */
+            compared: true;
+            /** Options */
+            options: string[];
+            /** Stem */
+            stem: string;
+        };
         /** ReplayOut */
         ReplayOut: {
             /**
@@ -11250,6 +11758,23 @@ export interface components {
             question_id: number;
             /** Status */
             status: string;
+        };
+        /** RereadIn */
+        RereadIn: {
+            /**
+             * Paper
+             * @enum {string}
+             */
+            paper: "gs-paper-1" | "csat";
+            /** Year */
+            year: number;
+        };
+        /** RereadOut */
+        RereadOut: {
+            /** Filled */
+            filled: number;
+            /** Still Failed */
+            still_failed: number;
         };
         /** ResolvedMove */
         ResolvedMove: {
@@ -11413,6 +11938,27 @@ export interface components {
             stem: string;
             /** Subject */
             subject: string;
+        };
+        /**
+         * ReviewImpact
+         * @description Saved records tied to the current syllabus version; any review change asks for them again.
+         */
+        ReviewImpact: {
+            /** Current Affairs Approvals */
+            current_affairs_approvals: number;
+            /** Source References */
+            source_references: number;
+            /** Topic Schedules */
+            topic_schedules: number;
+        };
+        /** ReviewIn */
+        ReviewIn: {
+            /** Expected Roster Sha256 */
+            expected_roster_sha256: string;
+            /** Node Ids */
+            node_ids: string[];
+            /** Reviewed */
+            reviewed: boolean;
         };
         /** ReviewPreviewOut */
         ReviewPreviewOut: {
@@ -11592,6 +12138,13 @@ export interface components {
             target_retention: number;
             /** Total Cards */
             total_cards: number;
+        };
+        /** RollbackIn */
+        RollbackIn: {
+            /** Expected Active */
+            expected_active: string | null;
+            /** Expected Roster Sha256 */
+            expected_roster_sha256: string;
         };
         /** Route */
         Route: {
@@ -12793,6 +13346,8 @@ export interface components {
             reviewed: boolean;
             /** Source */
             source: string;
+            /** Target Pages */
+            target_pages: number | null;
             /** Title */
             title: string;
         };
@@ -12816,6 +13371,13 @@ export interface components {
             node_id: string;
             /** Remaining Minutes */
             remaining_minutes: number;
+        };
+        /** TargetIn */
+        TargetIn: {
+            /** Expected Roster Sha256 */
+            expected_roster_sha256: string;
+            /** Target Pages */
+            target_pages: number | null;
         };
         /** TargetResult */
         TargetResult: {
@@ -13509,6 +14071,19 @@ export interface components {
             quote: string;
             /** Truncated */
             truncated: boolean;
+        };
+        /** VersionOut */
+        VersionOut: {
+            /** Active */
+            active: boolean;
+            /** Node Count */
+            node_count: number;
+            /** Overlay Digest */
+            overlay_digest: string;
+            /** Saved At */
+            saved_at: string;
+            /** Titles */
+            titles: string[];
         };
         /** Wake */
         Wake: {
@@ -14297,12 +14872,8 @@ export interface components {
             impact: components["schemas"]["Impact"];
             /** Overlay Digest */
             overlay_digest: string;
-            /**
-             * Removed Count
-             * @default 0
-             * @constant
-             */
-            removed_count: 0;
+            /** Removed Count */
+            removed_count: number;
             /**
              * Status
              * @default preview-only
@@ -22770,6 +23341,124 @@ export interface operations {
             };
         };
     };
+    list_answer_keys_pyq_answer_keys_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerKeyAppliedOut"][];
+                };
+            };
+        };
+    };
+    apply_answer_key_pyq_answer_keys_apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerKeyApplyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerKeyChangeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_answer_key_pyq_answer_keys_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerKeyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerKeyPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_answer_key_pyq_answer_keys__year___paper__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: number;
+                paper: "gs-paper-1" | "csat";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerKeyChangeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_bouncers_pyq_bouncers_get: {
         parameters: {
             query?: never;
@@ -24183,6 +24872,106 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PyqOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    repair_queue_pyq_repair_queue_get: {
+        parameters: {
+            query?: {
+                kind?: "compare" | "failed" | "minor";
+                after?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairQueueOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_repair_pyq_repair_queue__qid__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                qid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepairSaveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PyqOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reread_booklet_pyq_repair_booklet_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RereadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RereadOut"];
                 };
             };
             /** @description Validation Error */
@@ -26130,6 +26919,59 @@ export interface operations {
             };
         };
     };
+    optional_status_syllabus_custom_optional_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionalStatusOut"];
+                };
+            };
+        };
+    };
+    optional_switch_syllabus_custom_optional_active_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OptionalSwitchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionalStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     preview_custom_optional_syllabus_custom_optional_preview_post: {
         parameters: {
             query?: never;
@@ -26158,6 +27000,254 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["jarvis__syllabus__custom_optional__Preview"];
+                };
+            };
+        };
+    };
+    optional_rollback_syllabus_custom_optional_rollback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RollbackIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionalStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    optional_save_syllabus_custom_optional_versions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Expected Overlay Digest */
+                    expected_overlay_digest: string;
+                    /**
+                     * Format
+                     * @enum {string}
+                     */
+                    format: "json" | "yaml";
+                    /** Text */
+                    text: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionalStatusOut"];
+                };
+            };
+        };
+    };
+    optional_remove_syllabus_custom_optional_versions__overlay_digest__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                overlay_digest: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionalStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_status_syllabus_owner_review_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerStatus"];
+                };
+            };
+        };
+    };
+    review_syllabus_owner_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_branch_syllabus_owner_review_branch__node_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                node_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forget_syllabus_owner_review_lapsed__node_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                node_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    target_syllabus_owner_review_targets__node_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                node_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TargetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

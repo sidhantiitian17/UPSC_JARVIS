@@ -12,8 +12,11 @@ from __future__ import annotations
 import atexit
 import hashlib
 import json
+import os
 import re
 import shutil
+import stat
+import sys
 import tempfile
 import threading
 from collections.abc import Callable
@@ -62,6 +65,20 @@ JobState = Literal[
 ]
 STARTABLE = ("draft", "failed", "cancelled", "ready", "review", "checked", "checks_failed", "rolled_back")
 BUSY = ("running", "checking")
+
+
+def _remove_tree(folder: Path) -> None:
+    """Delete a workspace. Windows marks git objects read-only, so clear that flag and retry."""
+
+    def retry(function, path, _error) -> None:
+        try:
+            os.chmod(path, os.stat(path).st_mode | stat.S_IWRITE)
+            function(path)
+        except OSError:
+            pass  # left for the system's temp cleanup
+
+    handler = "onexc" if sys.version_info >= (3, 12) else "onerror"
+    shutil.rmtree(folder, **{handler: retry})
 
 
 class UpgradeError(ValueError):
@@ -220,7 +237,7 @@ class UpgradeService:
             and folder.name.startswith(PREFIX)
             and folder.parent == Path(tempfile.gettempdir()).resolve()
         ):
-            shutil.rmtree(folder, ignore_errors=True)
+            _remove_tree(folder)
 
     # --- what the owner sees --------------------------------------------------------------------
 

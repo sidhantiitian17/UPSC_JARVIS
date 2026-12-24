@@ -41,8 +41,10 @@ def _plan(conn: sqlite3.Connection, today: date) -> str:
                 continue
             label = {
                 "study": titles.get(block.get("subject_id")),
+                "revision": titles.get(block.get("subject_id")),
                 "review": "revision",
                 "catch_up": "catch-up recall",
+                "test": "practice test",
             }.get(block.get("kind"))
             if label:
                 parts.append(f"{label[:MAX_TITLE]} {block['minutes']}m")
