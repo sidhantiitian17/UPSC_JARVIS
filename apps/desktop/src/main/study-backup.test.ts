@@ -15,7 +15,9 @@ const BASE = 'http://127.0.0.1:5555'
 const TOKEN = 'session-token'
 const BACKUP_TOKEN = 'main-only-capability'
 const WIN = 'trusted-native-window'
-const DEST = '/private/owner choice.zip'
+// Mock a native chooser result on the running OS; the actual guard stays platform-specific.
+const DEST =
+  process.platform === 'win32' ? 'C:\\Private\\owner choice.zip' : '/private/owner choice.zip'
 
 describe('Native backup flow', () => {
   type Confirm = (window: string) => Promise<boolean>
@@ -65,7 +67,7 @@ describe('Native backup flow', () => {
 
   it('rejects invalid paths/extensions and never substitutes a destination', async () => {
     const d = deps()
-    d.choose.mockResolvedValue('/private/raw.db')
+    d.choose.mockResolvedValue(DEST.replace(/\.zip$/, '.db'))
     expect(await createBackupFlow(d)(WIN)).toEqual({ kind: 'invalid' })
     expect(d.write).not.toHaveBeenCalled()
   })
@@ -100,6 +102,8 @@ describe('Native backup flow', () => {
   it('distinguishes supported local ZIP paths from UNC, ADS, relative and extended paths lexically', () => {
     expect(isBackupDestination('/home/owner/private.ZIP', 'linux')).toBe(true)
     expect(isBackupDestination('C:\\Owner\\private.zip', 'win32')).toBe(true)
+    expect(isBackupDestination('/home/owner/private.zip', 'win32')).toBe(false)
+    expect(isBackupDestination('C:\\Owner\\private.zip', 'linux')).toBe(false)
     for (const path of [
       'relative.zip',
       '//server/share.zip',

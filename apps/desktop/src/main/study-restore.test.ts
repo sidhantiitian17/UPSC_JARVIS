@@ -20,8 +20,9 @@ const preview = {
   sha256: 'a'.repeat(64),
   archive_sha256: 'b'.repeat(64)
 }
-const ARCHIVE = '/private/study.zip'
-const OUTPUT = '/private/new study.db'
+// Native open/save dialogs return absolute paths for the current OS.
+const ARCHIVE = process.platform === 'win32' ? 'C:\\Private\\study.zip' : '/private/study.zip'
+const OUTPUT = process.platform === 'win32' ? 'C:\\Private\\new study.db' : '/private/new study.db'
 const BASE = 'http://127.0.0.1:5555'
 const options = { baseUrl: BASE, token: 'ordinary', backupToken: 'native-only' }
 
@@ -83,21 +84,27 @@ describe('native restore flow', () => {
 
   it('refuses malformed paths or invalid preview without publication', async () => {
     const d = deps()
-    d.chooseArchive.mockResolvedValue('/private/incorrect.db')
+    d.chooseArchive.mockResolvedValue(ARCHIVE.replace(/\.zip$/, '.db'))
     expect(await createRestoreFlow(d)('window')).toEqual({ kind: 'invalid' })
     expect(d.inspect).not.toHaveBeenCalled()
     const d2 = deps()
     d2.chooseOutput.mockResolvedValue('//network/unsafe.db')
     expect(await createRestoreFlow(d2)('window')).toEqual({ kind: 'invalid' })
+    expect(d2.inspect).toHaveBeenCalledExactlyOnceWith(ARCHIVE)
+    expect(d2.chooseOutput).toHaveBeenCalledExactlyOnceWith('window')
     expect(d2.restore).not.toHaveBeenCalled()
     const d3 = deps()
     d3.inspect.mockResolvedValue({ kind: 'invalid' })
     expect(await createRestoreFlow(d3)('window')).toEqual({ kind: 'invalid' })
+    expect(d3.inspect).toHaveBeenCalledExactlyOnceWith(ARCHIVE)
     expect(d3.chooseOutput).not.toHaveBeenCalled()
   })
 
   it('retains lexical Windows local-file rules for the new database extension', () => {
     expect(isLocalFilePath('C:\\Private\\new.DB', '.db', 'win32')).toBe(true)
+    expect(isLocalFilePath('/private/new.DB', '.db', 'linux')).toBe(true)
+    expect(isLocalFilePath('/private/new.DB', '.db', 'win32')).toBe(false)
+    expect(isLocalFilePath('C:\\Private\\new.DB', '.db', 'linux')).toBe(false)
     for (const bad of [
       '\\server\\share\\new.db',
       'C:\\Private\\NUL.db',
