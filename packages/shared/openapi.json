@@ -8086,7 +8086,8 @@
               "qualifying-hindi",
               "qualifying-english",
               "sociology-i",
-              "sociology-ii"
+              "sociology-ii",
+              "essay"
             ],
             "title": "Paper",
             "type": "string"
@@ -8193,7 +8194,8 @@
               "qualifying-hindi",
               "qualifying-english",
               "sociology-i",
-              "sociology-ii"
+              "sociology-ii",
+              "essay"
             ],
             "title": "Paper",
             "type": "string"
@@ -9041,7 +9043,8 @@
               "qualifying-hindi",
               "qualifying-english",
               "sociology-i",
-              "sociology-ii"
+              "sociology-ii",
+              "essay"
             ],
             "title": "Paper",
             "type": "string"
@@ -9095,7 +9098,8 @@
               "qualifying-hindi",
               "qualifying-english",
               "sociology-i",
-              "sociology-ii"
+              "sociology-ii",
+              "essay"
             ],
             "title": "Paper",
             "type": "string"
@@ -24216,7 +24220,8 @@
                           "qualifying-hindi",
                           "qualifying-english",
                           "sociology-i",
-                          "sociology-ii"
+                          "sociology-ii",
+                          "essay"
                         ],
                         "title": "Paper",
                         "type": "string"
@@ -24465,7 +24470,8 @@
                           "qualifying-hindi",
                           "qualifying-english",
                           "sociology-i",
-                          "sociology-ii"
+                          "sociology-ii",
+                          "essay"
                         ],
                         "title": "Paper",
                         "type": "string"
@@ -25206,7 +25212,8 @@
                       "qualifying-hindi",
                       "qualifying-english",
                       "sociology-i",
-                      "sociology-ii"
+                      "sociology-ii",
+                      "essay"
                     ],
                     "title": "Paper",
                     "type": "string"

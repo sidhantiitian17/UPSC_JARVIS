@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-PaperType = Literal["qualifying-hindi", "qualifying-english", "sociology-i", "sociology-ii"]
+PaperType = Literal["qualifying-hindi", "qualifying-english", "sociology-i", "sociology-ii", "essay"]
 GroupId = Annotated[str, StringConstraints(pattern=r"^Q[1-9][0-9]?$")]
 PartId = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32)]
 
@@ -117,6 +117,26 @@ def preview(body: PaperFormatIn) -> PaperFormatOut:
             or selected_marks != 250
         ):
             raise ValueError("Select Q1 and Q5, plus three other groups with at least one from each section.")
+    elif body.paper == "essay":
+        # Supported template only: the owner reviewed the chosen edition and
+        # entered all candidate essays. The number/order of choices is not an
+        # inferred official roster for any year.
+        if any(
+            group.section not in ("A", "B")
+            or len(group.parts) != 1
+            or group.parts[0].part_id != "whole"
+            or group.parts[0].marks != 125
+            for group in groups.values()
+        ):
+            raise ValueError(
+                "This Essay format requires each candidate in section A or B, one whole 125-mark part."
+            )
+        if (
+            len(selected) != 2
+            or {groups[group_id].section for group_id in selected} != {"A", "B"}
+            or selected_marks != 250
+        ):
+            raise ValueError("Select one whole Essay candidate from section A and one from section B.")
     elif selected != groups.keys() or available_marks != 300:
         raise ValueError(
             "This qualifying format requires all entered groups and parts, totaling exactly 300 marks."

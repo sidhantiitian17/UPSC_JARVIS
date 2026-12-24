@@ -7025,7 +7025,7 @@ export interface components {
              * Paper
              * @enum {string}
              */
-            paper: "qualifying-hindi" | "qualifying-english" | "sociology-i" | "sociology-ii";
+            paper: "qualifying-hindi" | "qualifying-english" | "sociology-i" | "sociology-ii" | "essay";
             /** Preview Digest */
             preview_digest: string;
             /** Revision */
@@ -7061,7 +7061,7 @@ export interface components {
              * Paper
              * @enum {string}
              */
-            paper: "qualifying-hindi" | "qualifying-english" | "sociology-i" | "sociology-ii";
+            paper: "qualifying-hindi" | "qualifying-english" | "sociology-i" | "sociology-ii" | "essay";
             /** Preview Digest */
             preview_digest: string;
             /** Remaining Ms */
@@ -7377,7 +7377,7 @@ export interface components {
              * Paper
              * @enum {string}
              */
-            paper: "qualifying-hindi" | "qualifying-english" | "sociology-i" | "sociology-ii";
+            paper: "qualifying-hindi" | "qualifying-english" | "sociology-i" | "sociology-ii" | "essay";
             /** Source Locator */
             source_locator: string;
             /** Year */
@@ -7399,7 +7399,7 @@ export interface components {
              * Paper
              * @enum {string}
              */
-            paper: "qualifying-hindi" | "qualifying-english" | "sociology-i" | "sociology-ii";
+            paper: "qualifying-hindi" | "qualifying-english" | "sociology-i" | "sociology-ii" | "essay";
             /**
              * Preview Only
              * @default true
@@ -14192,7 +14192,7 @@ export interface operations {
                          * Paper
                          * @enum {string}
                          */
-                        paper: "qualifying-hindi" | "qualifying-english" | "sociology-i" | "sociology-ii";
+                        paper: "qualifying-hindi" | "qualifying-english" | "sociology-i" | "sociology-ii" | "essay";
                         /** Source Locator */
                         source_locator: string;
                         /** Year */
@@ -14286,7 +14286,7 @@ export interface operations {
                          * Paper
                          * @enum {string}
                          */
-                        paper: "qualifying-hindi" | "qualifying-english" | "sociology-i" | "sociology-ii";
+                        paper: "qualifying-hindi" | "qualifying-english" | "sociology-i" | "sociology-ii" | "essay";
                         /** Source Locator */
                         source_locator: string;
                         /** Year */
@@ -14687,7 +14687,7 @@ export interface operations {
                      * Paper
                      * @enum {string}
                      */
-                    paper: "qualifying-hindi" | "qualifying-english" | "sociology-i" | "sociology-ii";
+                    paper: "qualifying-hindi" | "qualifying-english" | "sociology-i" | "sociology-ii" | "essay";
                     /** Source Locator */
                     source_locator: string;
                     /** Year */

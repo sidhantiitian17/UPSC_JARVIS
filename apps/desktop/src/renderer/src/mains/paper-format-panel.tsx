@@ -3,12 +3,14 @@ import { ApiError, api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { NonGsTimedPanel } from './non-gs-timed-panel'
+import { fitsEssayTemplate } from './paper-format-rules'
 
 const PAPERS = [
   { id: 'qualifying-hindi', title: 'Qualifying Hindi' },
   { id: 'qualifying-english', title: 'Qualifying English' },
   { id: 'sociology-i', title: 'Sociology Paper I' },
-  { id: 'sociology-ii', title: 'Sociology Paper II' }
+  { id: 'sociology-ii', title: 'Sociology Paper II' },
+  { id: 'essay', title: 'Essay (supported two-section format)' }
 ] as const
 type Paper = (typeof PAPERS)[number]['id']
 type Entry = { key: number; group: string; section: string; parts: string; selected: boolean }
@@ -77,7 +79,8 @@ function validPreview(result: Preview, input: Manifest): boolean {
     result.source_locator === input.source_locator &&
     result.available_marks === total(input.groups) &&
     result.selected_marks === total(selected) &&
-    result.selected_marks === (input.paper.startsWith('sociology') ? 250 : 300) &&
+    result.selected_marks === (input.paper.startsWith('qualifying') ? 300 : 250) &&
+    (input.paper !== 'essay' || fitsEssayTemplate(input.groups)) &&
     result.selected_groups === selected.length &&
     Array.isArray(result.groups) &&
     result.groups.length === input.groups.length &&
@@ -118,11 +121,13 @@ export function PaperFormatPanel(): React.JSX.Element {
     []
   )
   const sociology = paper.startsWith('sociology')
+  const essay = paper === 'essay'
   const parsed = groups.map(parse)
   const validGroups = parsed.filter((g): g is Group => g !== null)
   const valid =
     validGroups.length === groups.length &&
     validGroups.reduce((sum, g) => sum + g.parts.length, 0) <= 128 &&
+    (!essay || fitsEssayTemplate(validGroups)) &&
     /^20(1[6-9]|2[0-6])$/.test(year) &&
     !!source.trim() &&
     Array.from(source.trim()).length <= 300
@@ -266,12 +271,14 @@ export function PaperFormatPanel(): React.JSX.Element {
           <p className="text-sm">
             {sociology
               ? 'Supported Sociology format: enter all eight groups Q1–Q8; A is Q1–Q4, B is Q5–Q8. Each group totals 50 marks. Select Q1 and Q5 plus three other groups with at least one other group from each section.'
-              : 'Supported qualifying format: enter every required group and every required part for the chosen edition. Select all groups; marks must total 300. No optional alternatives are supported.'}
+              : essay
+                ? 'Supported Essay template only: enter the actual candidate list from your reviewed edition, not a fixed count. Every candidate is one whole essay of 125 marks in section A or B. Select exactly one from each section (250 selected marks). If your edition differs, do not use this template.'
+                : 'Supported qualifying format: enter every required group and every required part for the chosen edition. Select all groups; marks must total 300. No optional alternatives are supported.'}
           </p>
           <p className="text-xs text-muted">
-            Enter each part on its own line as identifier, marks (for example a, 20). For a question
-            with no subparts use whole, 50 (or the printed marks). Hindi part labels such as क are
-            supported; group IDs use Q plus their exact number.
+            {essay
+              ? 'For this Essay template enter whole, 125 for every candidate. Group IDs identify the actual candidate (Q plus its exact number); no question text or official roster is supplied.'
+              : 'Enter each part on its own line as identifier, marks (for example a, 20). For a question with no subparts use whole, 50 (or the printed marks). Hindi part labels such as क are supported; group IDs use Q plus their exact number.'}
           </p>
           <div className="space-y-2">
             {groups.map((entry, i) => (
@@ -295,7 +302,7 @@ export function PaperFormatPanel(): React.JSX.Element {
                     <input
                       aria-label={`Section ${i + 1}`}
                       className={field}
-                      placeholder={sociology ? 'A or B' : 'Blank if none'}
+                      placeholder={sociology || essay ? 'A or B' : 'Blank if none'}
                       maxLength={40}
                       value={entry.section}
                       disabled={busy}

@@ -3,6 +3,7 @@ import { api, ApiError } from '../api/client'
 import { Button } from '../components/ui/button'
 import { formatClock } from '../timer/timer-machine'
 import type { Manifest } from './paper-format-panel'
+import { fitsEssayTemplate } from './paper-format-rules'
 import {
   clearNonGsEditor,
   keepNonGsEditor,
@@ -17,7 +18,7 @@ const digest = (value: unknown): value is string =>
   typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
 const safe = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-const types = ['qualifying-hindi', 'qualifying-english', 'sociology-i', 'sociology-ii']
+const types = ['qualifying-hindi', 'qualifying-english', 'sociology-i', 'sociology-ii', 'essay']
 type Prompt = { group_id: string; part_id: string; prompt: string; media_locator: string | null }
 type StartBody = { manifest: Manifest; prompts: Prompt[]; media_available: true }
 type PreviewSlot = Prompt & { slot_index: number; marks: number; snapshot_hash: string }
@@ -103,6 +104,7 @@ function validManifest(m: Manifest): boolean {
   const groupTotals = m.groups.map((g) => g.parts.reduce((n, p) => n + p.marks, 0))
   const chosen = m.groups.filter((g) => g.selected)
   const chosenMarks = selected(m).reduce((n, p) => n + p.marks, 0)
+  if (m.paper === 'essay') return fitsEssayTemplate(m.groups)
   if (!m.paper.startsWith('sociology'))
     return chosen.length === m.groups.length && chosenMarks === 300
   const ids = new Set(m.groups.map((g) => g.group_id))
@@ -649,8 +651,9 @@ export function NonGsTimedPanel({ manifest }: { manifest: Manifest | null }): Re
     >
       <h2 className="font-semibold">Non-GS timed practice</h2>
       <p className="text-sm text-muted">
-        Practice your own qualifying Hindi/English or Sociology I/II paper. No official content
-        supplied. One server-authoritative three-hour clock. No score is calculated.
+        Practice your own qualifying Hindi/English, Sociology I/II or supported two-section Essay
+        paper. No official content supplied. One server-authoritative three-hour clock. No score is
+        calculated.
       </p>
       {!open ? (
         <Button

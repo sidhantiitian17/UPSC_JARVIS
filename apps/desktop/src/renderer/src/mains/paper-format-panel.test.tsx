@@ -106,3 +106,65 @@ it('keeps edited manifest after server selection refusal and shows no false fit'
   ).not.toBeInTheDocument()
   expect(api).toHaveBeenCalledTimes(1)
 })
+
+it('requires one owner-selected whole Essay from each section, not a fixed candidate count', async () => {
+  vi.mocked(api).mockReset()
+  const essay = {
+    ...body,
+    paper: 'essay',
+    groups: [
+      { group_id: 'Q7', section: 'B', selected: true, parts: [{ part_id: 'whole', marks: 125 }] },
+      { group_id: 'Q2', section: 'A', selected: false, parts: [{ part_id: 'whole', marks: 125 }] },
+      { group_id: 'Q4', section: 'A', selected: true, parts: [{ part_id: 'whole', marks: 125 }] }
+    ]
+  }
+  vi.mocked(api).mockResolvedValueOnce({
+    ...result,
+    paper: 'essay',
+    groups: essay.groups,
+    available_marks: 375,
+    selected_marks: 250,
+    selected_groups: 2
+  })
+  render(<PaperFormatPanel />)
+  fireEvent.click(screen.getByRole('button', { name: 'Non-GS paper format preview' }))
+  fireEvent.change(screen.getByLabelText('Paper format'), { target: { value: 'essay' } })
+  fireEvent.change(screen.getByLabelText('Owner source locator label'), {
+    target: { value: 'My reviewed fixture' }
+  })
+  for (const [i, group] of essay.groups.entries()) {
+    if (i > 0) fireEvent.click(screen.getByRole('button', { name: 'Add question group' }))
+    fireEvent.change(screen.getByLabelText('Group ID ' + (i + 1)), {
+      target: { value: group.group_id }
+    })
+    fireEvent.change(screen.getByLabelText('Section ' + (i + 1)), {
+      target: { value: group.section }
+    })
+    fireEvent.change(screen.getByLabelText('Part IDs and marks ' + (i + 1)), {
+      target: { value: 'whole, 125' }
+    })
+  }
+  fireEvent.click(screen.getByLabelText('Select group 2'))
+  fireEvent.click(screen.getByLabelText('Select group 3'))
+  fireEvent.click(screen.getByLabelText(/I reviewed this exact edition/))
+  const validate = screen.getByRole('button', { name: 'Validate paper format preview' })
+  expect(validate).toBeDisabled()
+  expect(api).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByLabelText('Select group 2'))
+  fireEvent.click(screen.getByLabelText('Select group 1'))
+  fireEvent.change(screen.getByLabelText('Part IDs and marks 1'), {
+    target: { value: 'whole, 124' }
+  })
+  fireEvent.click(screen.getByLabelText(/I reviewed this exact edition/))
+  expect(validate).toBeDisabled()
+  fireEvent.change(screen.getByLabelText('Part IDs and marks 1'), {
+    target: { value: 'whole, 125' }
+  })
+  fireEvent.click(screen.getByLabelText(/I reviewed this exact edition/))
+  expect(validate).toBeEnabled()
+  fireEvent.click(validate)
+  expect(
+    await screen.findByRole('heading', { name: 'Owner manifest fits the supported format' })
+  ).toBeVisible()
+  expect(api).toHaveBeenCalledExactlyOnceWith('POST', '/mains/paper-format/preview', essay)
+})

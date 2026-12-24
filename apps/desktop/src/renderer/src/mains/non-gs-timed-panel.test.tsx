@@ -247,3 +247,85 @@ it('recovers from a deleted paper on explicit refresh and keeps its unsaved answ
   expect(await screen.findByLabelText('Prompt Q1 whole')).toHaveValue('')
   expect(screen.getByRole('button', { name: 'Preview exact non-GS paper' })).toBeDisabled()
 })
+
+it('uses only the two selected Essay whole prompts in owner manifest order and rejects a mismatched preview', async () => {
+  const essayManifest: Manifest = {
+    ...manifest,
+    paper: 'essay',
+    groups: [
+      { group_id: 'Q9', section: 'B', selected: true, parts: [{ part_id: 'whole', marks: 125 }] },
+      { group_id: 'Q1', section: 'A', selected: false, parts: [{ part_id: 'whole', marks: 125 }] },
+      { group_id: 'Q2', section: 'A', selected: true, parts: [{ part_id: 'whole', marks: 125 }] }
+    ]
+  }
+  const essaySlots = [
+    { ...slot, slot_index: 0, group_id: 'Q9', marks: 125, prompt: 'Private B prompt' },
+    { ...slot, slot_index: 1, group_id: 'Q2', marks: 125, prompt: 'Private A prompt' }
+  ]
+  const essayPreview = { ...preview, manifest: essayManifest, slots: essaySlots }
+  let invalid = true
+  const api = vi.fn<(req: Request) => Promise<Response>>(async (req) => {
+    if (req.path === PATH + '/current') return { status: 200, body: null }
+    if (req.path === PATH && req.method === 'GET') return { status: 200, body: [] }
+    if (req.path === PATH + '/preview')
+      return {
+        status: 200,
+        body: invalid ? { ...essayPreview, slots: [essaySlots[1], essaySlots[0]] } : essayPreview
+      }
+    if (req.path === PATH && req.method === 'POST')
+      return {
+        status: 201,
+        body: {
+          ...paper,
+          paper: 'essay',
+          manifest: essayManifest,
+          slots: essaySlots.map((s) => ({ ...s, answer: '', skipped: false }))
+        }
+      }
+    throw Error('unexpected')
+  })
+  vi.stubGlobal('jarvis', { api })
+  render(<NonGsTimedPanel manifest={essayManifest} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Open non-GS timed practice' }))
+  fireEvent.change(await screen.findByLabelText('Prompt Q9 whole'), {
+    target: { value: 'Private B prompt' }
+  })
+  expect(screen.getByLabelText('Selected part to prepare')).toHaveTextContent('Q9 whole')
+  expect(screen.getByLabelText('Selected part to prepare')).not.toHaveTextContent('Q1 whole')
+  fireEvent.change(screen.getByLabelText('Selected part to prepare'), { target: { value: '1' } })
+  fireEvent.change(screen.getByLabelText('Prompt Q2 whole'), {
+    target: { value: 'Private A prompt' }
+  })
+  fireEvent.click(screen.getByRole('checkbox', { name: /I have the private edition/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Preview exact non-GS paper' }))
+  await screen.findByRole('alert')
+  expect(screen.queryByRole('button', { name: 'Start non-GS paper' })).not.toBeInTheDocument()
+  expect(api).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: PATH + '/preview',
+    body: {
+      manifest: essayManifest,
+      prompts: essaySlots.map(({ group_id, part_id, prompt, media_locator }) => ({
+        group_id,
+        part_id,
+        prompt,
+        media_locator
+      })),
+      media_available: true
+    }
+  })
+  invalid = false
+  fireEvent.click(screen.getByRole('button', { name: 'Reload non-GS saved state' }))
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Preview exact non-GS paper' })).toBeEnabled()
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Preview exact non-GS paper' }))
+  const start = await screen.findByRole('button', { name: 'Start non-GS paper' })
+  expect(start).toBeDisabled()
+  fireEvent.click(screen.getByRole('checkbox', { name: /Start the continuous 180-minute/ }))
+  fireEvent.click(start)
+  await screen.findByLabelText('Non-GS answer draft')
+  expect(screen.getByLabelText('Current answer part')).toHaveTextContent('Q9 whole · 125 marks')
+  expect(screen.getByLabelText('Current answer part')).toHaveTextContent('Q2 whole · 125 marks')
+  expect(screen.getByLabelText('Current answer part')).not.toHaveTextContent('Q1 whole')
+})

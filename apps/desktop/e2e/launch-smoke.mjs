@@ -24,6 +24,7 @@ import { mainsSourceQuestionSmoke } from './mains-source-question-smoke.mjs'
 import { backwardPlannerSmoke } from './backward-planner-smoke.mjs'
 import { mainsFullPaperSmoke } from './mains-full-paper-smoke.mjs'
 import { mainsNonGsSmoke } from './mains-non-gs-smoke.mjs'
+import { mainsEssaySmoke } from './mains-essay-smoke.mjs'
 import { mainsArchiveSmoke } from './mains-archive-smoke.mjs'
 import { mainsArchiveAssociationSmoke } from './mains-archive-association-smoke.mjs'
 
@@ -1252,6 +1253,7 @@ try {
   await mainsFullPaperSmoke(win, check, mainsReceipts, (questions) =>
     mainsNonGsSmoke(win, questions, check, mainsReceipts)
   )
+  await mainsEssaySmoke(win, check, mainsReceipts)
   await mainsArchiveSmoke(win, pdfPath, check, mainsReceipts)
   await mainsArchiveAssociationSmoke(win, pdfPath, added.body, check, mainsReceipts)
   await win.click('nav[aria-label="Main"] a[href="#/settings"]')
