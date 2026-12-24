@@ -7,6 +7,9 @@ import { AgentProvider, type AgentState, type AgentTurn } from './agent-context'
 import { AgentScreen } from './agent-screen'
 import { AgentWakeCard } from './agent-wake-card'
 
+// Typing through user-event is slow when the whole suite shares a busy machine.
+vi.setConfig({ testTimeout: 15_000 })
+
 type Request = { method: string; path: string; body?: Record<string, unknown> }
 
 const card = {

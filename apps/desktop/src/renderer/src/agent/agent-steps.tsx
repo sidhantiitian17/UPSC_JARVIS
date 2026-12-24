@@ -1,14 +1,6 @@
 import { Button } from '../components/ui/button'
 import { useAgent, type AgentStep } from './agent-context'
-
-export const STATUS_WORDS: Record<AgentStep['status'], string> = {
-  done: 'Done',
-  waiting: 'Waiting for you',
-  refused: 'Refused',
-  failed: 'Not done',
-  rejected: 'You said no',
-  undone: 'Undone'
-}
+import { STATUS_WORDS } from './status-words'
 
 /** What really happened, from the app itself and not from the model's words. */
 export function AgentSteps({ steps }: { steps: AgentStep[] }): React.JSX.Element | null {

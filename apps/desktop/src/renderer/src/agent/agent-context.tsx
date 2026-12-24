@@ -69,6 +69,12 @@ function problem(e: unknown): string {
   return 'The agent could not be reached. Check the activity log before trying again.'
 }
 
+/** Runs after the effect, so a reply never sets state while React is still committing. */
+const soon = (work: () => void): (() => void) => {
+  const id = window.setTimeout(work, 0)
+  return () => window.clearTimeout(id)
+}
+
 const screenOf = (path: string): ScreenId | null =>
   SCREENS.find((id) => path === `/${id}` || path.startsWith(`/${id}/`)) ?? null
 
@@ -229,21 +235,26 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
   const awake = Boolean(state?.running && state.preferences.proactive)
   useEffect(() => {
     if (!awake) return
-    void tick('app_opened')
+    const cancel = soon(() => void tick('app_opened'))
     const id = window.setInterval(() => void tick('schedule'), TICK_MS)
-    return () => window.clearInterval(id)
+    return () => {
+      cancel()
+      window.clearInterval(id)
+    }
   }, [awake, tick])
 
   const focusOver = timer.state.status === 'expired' && kind === 'focus'
   useEffect(() => {
-    if (awake && focusOver) void tick('focus_finished')
+    if (!awake || !focusOver) return
+    return soon(() => void tick('focus_finished'))
   }, [awake, focusOver, tick])
 
   const seenGate = useRef(gateRevision)
   useEffect(() => {
     if (seenGate.current === gateRevision) return
     seenGate.current = gateRevision
-    if (awake) void tick('gate_finished')
+    if (!awake) return
+    return soon(() => void tick('gate_finished'))
   }, [awake, gateRevision, tick])
 
   const value = useMemo<AgentApi>(

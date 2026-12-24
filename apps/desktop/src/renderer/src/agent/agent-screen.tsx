@@ -4,7 +4,8 @@ import { Card } from '../components/ui/card'
 import { SCREEN_META } from '../screens'
 import { useAgent } from './agent-context'
 import { AgentSettings } from './agent-settings'
-import { AgentSteps, STATUS_WORDS } from './agent-steps'
+import { AgentSteps } from './agent-steps'
+import { STATUS_WORDS } from './status-words'
 
 const ORIGIN = { owner: 'You', agent: 'Agent, for you', proactive: 'Agent, by itself' } as const
 const time = (iso: string): string =>
