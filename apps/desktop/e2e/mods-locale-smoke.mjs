@@ -102,12 +102,25 @@ export async function modsLocaleSmoke(win, check) {
   await win.getByRole('region', { name: 'PDF page viewer' }).waitFor()
   const readerPage = win.getByRole('spinbutton', { name: 'पृष्ठ संख्या', exact: true })
   const readerFit = win.getByRole('button', { name: 'चौड़ाई फ़िट करें', exact: true })
+  // The viewer region is unconditional; the Reader initially renders its localized placeholder
+  // title while getDocumentInfo loads. Wait for the exact source heading, not the empty viewer.
+  const sourceHeading = win.getByRole('heading', { name: 'e2e-polity', exact: true })
+  await sourceHeading.waitFor()
+  const readerEvidence = {
+    sourceTitle: await sourceHeading.textContent(),
+    sourceVisible: await sourceHeading.isVisible(),
+    pageLanguage: await lang(readerPage),
+    fitLanguage: await lang(readerFit),
+    route: await win.evaluate(() => location.hash)
+  }
   check(
     'native Hindi reader controls preserve the original source title and study route',
-    (await win.getByRole('heading', { name: 'e2e-polity', exact: true }).isVisible()) &&
-      (await lang(readerPage)) === 'hi' &&
-      (await lang(readerFit)) === 'hi' &&
-      (await win.evaluate(() => location.hash)) === '#/study'
+    readerEvidence.sourceTitle === 'e2e-polity' &&
+      readerEvidence.sourceVisible &&
+      readerEvidence.pageLanguage === 'hi' &&
+      readerEvidence.fitLanguage === 'hi' &&
+      readerEvidence.route === '#/study',
+    JSON.stringify(readerEvidence)
   )
   await hindi.getByRole('link', { name: 'सेटिंग्स', exact: true }).click()
   await win.getByRole('button', { name: 'Open experience mods' }).click()
