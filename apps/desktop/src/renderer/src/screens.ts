@@ -1,4 +1,5 @@
 import {
+  Bot,
   BookOpen,
   Brain,
   Compass,
@@ -95,6 +96,14 @@ export const SCREEN_META: Record<ScreenId, ScreenMeta> = {
     emptyTitle: 'Not enough data',
     emptyBody: 'Complete a few sessions with recall gates to see your real numbers.',
     primaryAction: 'Start a study block'
+  },
+  agent: {
+    label: 'Agent',
+    icon: Bot,
+    description: 'Ask for anything in the app. Risky steps always wait for your tap.',
+    emptyTitle: 'No messages yet',
+    emptyBody: 'Try “plan 4 hours”, “open pyq” or “start timer”. These work without AI.',
+    primaryAction: 'Send'
   },
   settings: {
     label: 'Settings',

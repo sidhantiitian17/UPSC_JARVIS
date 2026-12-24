@@ -32,6 +32,7 @@ describe('app shell', () => {
     SCREENS.filter(
       (s) =>
         s !== 'settings' &&
+        s !== 'agent' &&
         s !== 'syllabus' &&
         s !== 'study' &&
         s !== 'today' &&

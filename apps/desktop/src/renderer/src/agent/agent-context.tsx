@@ -1,0 +1,275 @@
+/* eslint-disable react-refresh/only-export-components -- the provider and its hook belong together */
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { SCREENS, type ApiMethod, type components, type ScreenId } from '@jarvis/shared'
+import { ApiError, api } from '../api/client'
+import { useGate } from '../gate/gate-host'
+import { SETTINGS_CHANGED, useTimer } from '../timer/timer-context'
+
+type Schemas = components['schemas']
+export type AgentState = Schemas['AgentStateOut']
+export type AgentPreferences = AgentState['preferences']
+export type AgentStep = Schemas['StepOut']
+export type AgentTurn = Schemas['Turn']
+export type AgentCard = Schemas['PendingOut']
+export type AgentWake = Schemas['Wake']
+type Ui = Schemas['UiState']
+type Effect = Schemas['Effect']
+type WakeEvent = Schemas['TickIn']['event']
+
+export type ChatLine =
+  { id: number; from: 'owner'; text: string } | { id: number; from: 'agent'; turn: AgentTurn }
+
+const TICK_MS = 60_000
+/** Older lines leave the window; nothing of the chat is saved anywhere. */
+const MAX_LINES = 60
+
+type AgentApi = {
+  state: AgentState | null
+  lines: ChatLine[]
+  wake: AgentWake | null
+  busy: boolean
+  error: string | null
+  refresh: () => Promise<void>
+  send: (message: string) => Promise<boolean>
+  run: (action: string, args: Record<string, unknown>) => Promise<boolean>
+  confirm: (card: AgentCard) => Promise<boolean>
+  reject: (card: AgentCard) => Promise<boolean>
+  undo: (logId: string) => Promise<boolean>
+  /** Owner switches that answer with the new state: preferences, consent, pause, stop, clear chat. */
+  control: (method: ApiMethod, path: string, body?: unknown) => Promise<boolean>
+  clearChat: () => Promise<boolean>
+  dismissWake: () => void
+}
+
+const nothing = async (): Promise<boolean> => false
+const AgentContext = createContext<AgentApi>({
+  state: null,
+  lines: [],
+  wake: null,
+  busy: false,
+  error: null,
+  refresh: async () => undefined,
+  send: nothing,
+  run: nothing,
+  confirm: nothing,
+  reject: nothing,
+  undo: nothing,
+  control: nothing,
+  clearChat: nothing,
+  dismissWake: () => undefined
+})
+export const useAgent = (): AgentApi => useContext(AgentContext)
+
+function problem(e: unknown): string {
+  if (e instanceof ApiError) {
+    const detail = (e.body as { detail?: unknown } | null)?.detail
+    if (typeof detail === 'string') return detail
+  }
+  return 'The agent could not be reached. Check the activity log before trying again.'
+}
+
+const screenOf = (path: string): ScreenId | null =>
+  SCREENS.find((id) => path === `/${id}` || path.startsWith(`/${id}/`)) ?? null
+
+export function AgentProvider({ children }: { children: React.ReactNode }): React.JSX.Element {
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const { requestReader, gateRevision } = useGate()
+  const timer = useTimer()
+  const [state, setState] = useState<AgentState | null>(null)
+  const [lines, setLines] = useState<ChatLine[]>([])
+  const [wake, setWake] = useState<AgentWake | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const working = useRef(false)
+  const nextId = useRef(1)
+
+  const kind = timer.state.status === 'idle' ? null : timer.state.kind
+  // Replies can take many seconds, so effects use the window as it is when they arrive.
+  const live = useRef({ timer, screen: screenOf(pathname) })
+  useEffect(() => {
+    live.current = { timer, screen: screenOf(pathname) }
+  })
+  const ui = useCallback((): Ui => {
+    const { timer: now, screen } = live.current
+    return {
+      screen,
+      timer: now.state.status,
+      timer_kind: now.state.status === 'idle' ? null : now.state.kind
+    }
+  }, [])
+
+  const apply = useCallback(
+    (effects: Effect[]) => {
+      for (const effect of effects) {
+        const { timer: now } = live.current
+        if (effect.type === 'navigate' && effect.screen) navigate(`/${effect.screen}`)
+        else if (effect.type === 'open_book' && effect.document_id)
+          requestReader({ documentId: effect.document_id, page: effect.page ?? 1 })
+        else if (effect.type === 'open_question' && effect.question_id)
+          navigate(`/pyq/question/${encodeURIComponent(effect.question_id)}`)
+        else if (effect.type === 'timer') {
+          if (effect.op === 'start_focus') now.startFocus()
+          else if (effect.op === 'start_break') now.startBreak()
+          else if (effect.op === 'pause') now.pause()
+          else if (effect.op === 'resume') now.resume()
+          else if (effect.op === 'stop') now.stop()
+        }
+      }
+    },
+    [navigate, requestReader]
+  )
+
+  const refresh = useCallback(async () => {
+    try {
+      setState(await api<AgentState>('GET', '/agent/state'))
+    } catch (e) {
+      setError(problem(e))
+    }
+  }, [])
+
+  const add = useCallback(
+    (line: { from: 'owner'; text: string } | { from: 'agent'; turn: AgentTurn }) => {
+      const id = nextId.current++
+      setLines((old) => [...old, { ...line, id }].slice(-MAX_LINES))
+    },
+    []
+  )
+
+  /** One owner request at a time, so a double tap cannot act twice. */
+  const once = useCallback(async (work: () => Promise<void>): Promise<boolean> => {
+    if (working.current) return false
+    working.current = true
+    setBusy(true)
+    setError(null)
+    try {
+      await work()
+      return true
+    } catch (e) {
+      setError(problem(e))
+      return false
+    } finally {
+      working.current = false
+      setBusy(false)
+    }
+  }, [])
+
+  const settled = useCallback((steps: AgentStep[]) => {
+    if (steps.some((s) => s.action === 'settings.update' && s.status !== 'waiting'))
+      window.dispatchEvent(new Event(SETTINGS_CHANGED))
+  }, [])
+
+  const turn = useCallback(
+    async (path: string, body: object): Promise<boolean> => {
+      const ok = await once(async () => {
+        const reply = await api<AgentTurn>('POST', path, { ...body, ui: ui() })
+        add({ from: 'agent', turn: reply })
+        settled(reply.steps ?? [])
+        apply(reply.effects ?? [])
+      })
+      await refresh()
+      return ok
+    },
+    [add, apply, once, refresh, settled, ui]
+  )
+
+  const control = useCallback(
+    async (method: ApiMethod, path: string, body?: unknown): Promise<boolean> => {
+      // Stopping must work while a reply is still on its way.
+      const stop = path === '/agent/running'
+      const work = async (): Promise<void> => setState(await api<AgentState>(method, path, body))
+      if (!stop) {
+        const ok = await once(work)
+        if (!ok) await refresh()
+        return ok
+      }
+      try {
+        await work()
+        setWake(null)
+        return true
+      } catch (e) {
+        setError(problem(e))
+        return false
+      }
+    },
+    [once, refresh]
+  )
+
+  const send = useCallback(
+    async (message: string): Promise<boolean> => {
+      if (working.current) return false
+      add({ from: 'owner', text: message })
+      return turn('/agent/chat', { message })
+    },
+    [add, turn]
+  )
+
+  const tick = useCallback(
+    async (event: WakeEvent): Promise<void> => {
+      if (working.current) return
+      try {
+        const found = await api<AgentWake | null>('POST', '/agent/tick', { event, ui: ui() })
+        if (!found) return
+        setWake(found)
+        settled(found.steps ?? [])
+        await refresh()
+      } catch {
+        // A missed wake is only a missed suggestion.
+      }
+    },
+    [refresh, settled, ui]
+  )
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the reply arrives
+    void refresh()
+  }, [refresh])
+
+  const awake = Boolean(state?.running && state.preferences.proactive)
+  useEffect(() => {
+    if (!awake) return
+    void tick('app_opened')
+    const id = window.setInterval(() => void tick('schedule'), TICK_MS)
+    return () => window.clearInterval(id)
+  }, [awake, tick])
+
+  const focusOver = timer.state.status === 'expired' && kind === 'focus'
+  useEffect(() => {
+    if (awake && focusOver) void tick('focus_finished')
+  }, [awake, focusOver, tick])
+
+  const seenGate = useRef(gateRevision)
+  useEffect(() => {
+    if (seenGate.current === gateRevision) return
+    seenGate.current = gateRevision
+    if (awake) void tick('gate_finished')
+  }, [awake, gateRevision, tick])
+
+  const value = useMemo<AgentApi>(
+    () => ({
+      state,
+      lines,
+      wake,
+      busy,
+      error,
+      refresh,
+      send,
+      run: (action, args) => turn('/agent/run', { action, args }),
+      confirm: (card) =>
+        turn(`/agent/pending/${card.id}/confirm`, { digest: card.digest, confirmed: true }),
+      reject: (card) =>
+        control('POST', `/agent/pending/${card.id}/reject`, { digest: card.digest }),
+      undo: (logId) => turn(`/agent/log/${logId}/undo`, {}),
+      control,
+      clearChat: async () => {
+        const ok = await control('POST', '/agent/chat/reset')
+        if (ok) setLines([])
+        return ok
+      },
+      dismissWake: () => setWake(null)
+    }),
+    [state, lines, wake, busy, error, refresh, send, turn, control]
+  )
+  return <AgentContext.Provider value={value}>{children}</AgentContext.Provider>
+}

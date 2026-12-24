@@ -6,6 +6,8 @@ import { TimerChip } from './timer/timer-chip'
 import { SCREEN_META } from './screens'
 import { cn } from './lib/utils'
 import { ProactiveBriefBanner } from './today/proactive-brief-banner'
+import { AgentProvider } from './agent/agent-context'
+import { AgentWakeCard } from './agent/agent-wake-card'
 import { useLocale } from './i18n/locale-context'
 import { NAV_MESSAGES } from './i18n/catalogue'
 
@@ -63,42 +65,45 @@ export function Shell(): React.JSX.Element {
   const main = useRef<HTMLElement>(null)
   const { locale, t } = useLocale()
   return (
-    <div className="flex h-full">
-      <a
-        href="#main-content"
-        lang={locale}
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface-2 focus:px-4 focus:py-3 focus:text-fg"
-        onClick={(event) => {
-          // HashRouter owns the URL hash. Move focus, not the application route.
-          event.preventDefault()
-          main.current?.focus()
-        }}
-      >
-        {t('skipContent')}
-      </a>
-      <aside className="shell-nav-rail flex w-60 shrink-0 flex-col gap-6 border-r border-line bg-surface p-4">
-        <div className="px-2 text-lg font-semibold tracking-tight max-[1200px]:hidden">
-          {APP_NAME}
-        </div>
-        <nav lang={locale} aria-label={t('mainNavigation')} className="flex flex-col gap-1">
-          {SCREENS.map((id) => (
-            <NavigationLink key={id} id={id} />
-          ))}
-        </nav>
-        <div className="mt-auto">
-          <TimerChip />
-        </div>
-      </aside>
-      <main
-        id="main-content"
-        ref={main}
-        tabIndex={-1}
-        className="shell-main min-w-0 flex-1 overflow-auto p-8"
-      >
-        <SidecarStatus />
-        <ProactiveBriefBanner />
-        <Outlet />
-      </main>
-    </div>
+    <AgentProvider>
+      <div className="flex h-full">
+        <a
+          href="#main-content"
+          lang={locale}
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface-2 focus:px-4 focus:py-3 focus:text-fg"
+          onClick={(event) => {
+            // HashRouter owns the URL hash. Move focus, not the application route.
+            event.preventDefault()
+            main.current?.focus()
+          }}
+        >
+          {t('skipContent')}
+        </a>
+        <aside className="shell-nav-rail flex w-60 shrink-0 flex-col gap-6 border-r border-line bg-surface p-4">
+          <div className="px-2 text-lg font-semibold tracking-tight max-[1200px]:hidden">
+            {APP_NAME}
+          </div>
+          <nav lang={locale} aria-label={t('mainNavigation')} className="flex flex-col gap-1">
+            {SCREENS.map((id) => (
+              <NavigationLink key={id} id={id} />
+            ))}
+          </nav>
+          <div className="mt-auto">
+            <TimerChip />
+          </div>
+        </aside>
+        <main
+          id="main-content"
+          ref={main}
+          tabIndex={-1}
+          className="shell-main min-w-0 flex-1 overflow-auto p-8"
+        >
+          <SidecarStatus />
+          <ProactiveBriefBanner />
+          <AgentWakeCard />
+          <Outlet />
+        </main>
+      </div>
+    </AgentProvider>
   )
 }
