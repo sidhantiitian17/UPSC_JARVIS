@@ -263,3 +263,29 @@ def test_refuse_unsafe_library_paths_before_indexed_file_authority(tmp_path, mon
             result = c.post(BASE + "/preview", json={**UNPINNED, "document_id": doc})
             assert result.status_code == 409, (path, result.text)
         spy.assert_not_called()
+
+
+def test_packaged_catalogue_exact_lf_bytes_and_tamper_fail_closed(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    import pytest
+
+    from jarvis.mains import archive_association
+
+    real_path = Path(archive_association.__file__).with_name("archive_association_catalogue.json")
+    raw = real_path.read_bytes()
+    assert raw.endswith(b"\n") and b"\r" not in raw
+    assert hashlib.sha256(raw).hexdigest() == archive_association.CATALOGUE_SHA256
+    path = tmp_path / real_path.name
+    monkeypatch.setattr(archive_association, "__file__", str(tmp_path / "archive_association.py"))
+    try:
+        for altered in (raw.replace(b"\n", b"\r\n"), raw.replace(b'"essay"', b'"wrong"', 1)):
+            path.write_bytes(altered)
+            archive_association.catalogue.cache_clear()
+            with pytest.raises(archive_association.Conflict, match="metadata unavailable"):
+                archive_association.catalogue()
+        path.write_bytes(raw)
+        archive_association.catalogue.cache_clear()
+        assert archive_association.catalogue()[(2016, "essay", "")] is not None
+    finally:
+        archive_association.catalogue.cache_clear()
