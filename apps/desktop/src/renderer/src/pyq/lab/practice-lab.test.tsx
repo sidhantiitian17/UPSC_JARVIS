@@ -203,3 +203,44 @@ it('shows labelled bilingual working and deletes an attempt after confirmation',
   await click('Delete permanently')
   await waitFor(() => expect(journal.history).toEqual([]))
 })
+
+it('takes a full mock with a chosen penalty and keeps the marks and time', async () => {
+  saved.add('gs25')
+  const view = render(<PracticeLab onBack={() => undefined} />)
+  await click('Open 2025 GS I')
+  expect(await screen.findByLabelText('Negative marking')).toHaveDisplayValue('⅓ (UPSC)')
+  await userEvent.selectOptions(screen.getByLabelText('Negative marking'), '¼')
+  await click(/^Start · 120 min/)
+  expect(screen.queryByLabelText('Negative marking')).toBeNull()
+  await click('1 B') // right
+  await click('2 B') // wrong: the key is A
+  await click(/^Submit/)
+  expect(await screen.findByText(/Marks 1\.5\/200/)).toHaveTextContent('1 correct · 1 wrong')
+  await waitFor(() =>
+    expect(journal.history[0]?.mock).toMatchObject({ paper: 'gs', penalty: 0.25 })
+  )
+  view.unmount()
+  render(<PracticeLab onBack={() => undefined} />)
+  await click('History')
+  expect(await screen.findByText(/Marks 1\.5\/200/)).toBeInTheDocument()
+  expect(screen.queryByText(/Qualifying/)).toBeNull()
+})
+
+it('shows the CSAT qualifying line and no penalty for an unscored paper', async () => {
+  saved.add('cs25')
+  saved.add('gs24')
+  override = (r) =>
+    r.path === '/pyq/lab/booklets'
+      ? { status: 200, body: ['cs25', 'gs24'].map((id) => ({ id, saved: true })) }
+      : undefined
+  render(<PracticeLab onBack={() => undefined} />)
+  await click('Open 2025 CSAT')
+  await click(/^Start/)
+  await click('1 C')
+  await click(/^Submit/)
+  expect(await screen.findByText(/Qualifying 33% = 66\/200/)).toHaveTextContent('below')
+  await click('Original papers')
+  await userEvent.selectOptions(await screen.findByLabelText('Year'), '2024')
+  await click('Open 2024 GS I')
+  expect(screen.queryByLabelText('Negative marking')).toBeNull()
+})
