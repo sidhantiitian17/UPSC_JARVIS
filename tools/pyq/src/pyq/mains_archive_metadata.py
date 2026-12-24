@@ -152,10 +152,13 @@ def main() -> None:
     catalogue = build_catalogue(records)
     args.output.write_text(json.dumps(catalogue, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     if args.association_output:
-        args.association_output.write_text(
-            json.dumps(build_association_catalogue(catalogue), ensure_ascii=False, separators=(",", ":"))
-            + "\n",
-            encoding="utf-8",
+        # This compact asset has an exact runtime byte digest; Windows text
+        # newline conversion would change the pin without changing JSON.
+        args.association_output.write_bytes(
+            (
+                json.dumps(build_association_catalogue(catalogue), ensure_ascii=False, separators=(",", ":"))
+                + "\n"
+            ).encode("utf-8")
         )
 
 

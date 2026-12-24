@@ -85,10 +85,12 @@ export async function mainsNonGsSmoke(win, questions, check, studyReceipts) {
     .getByRole('heading', { name: 'Review the exact selected paper', exact: true })
     .waitFor()
   const begin = preparation.getByRole('button', { name: 'Start non-GS paper', exact: true })
+  const previewList = preparation.getByRole('list')
   check(
     'native preview shows both synthetic prompts and requires fresh start confirmation without writing an active paper',
-    (await preparation.getByText(a, { exact: true }).isVisible()) &&
-      (await preparation.getByText(b, { exact: true }).isVisible()) &&
+    (await previewList.getByRole('listitem').count()) === 2 &&
+      (await previewList.getByText(a, { exact: true }).isVisible()) &&
+      (await previewList.getByText(b, { exact: true }).isVisible()) &&
       !(await begin.isEnabled()) &&
       (await request('GET', `${base}/current`)).body === null
   )
