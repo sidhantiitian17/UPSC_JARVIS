@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getPyqQuestions, getSyllabusTree, type PyqPaper, type SyllabusNode } from '../api/client'
-import { keyFor, matches, paperKind, sample } from './practice-model'
+import { Clock, PdfMock } from './mock'
+import { useJournal } from './journal'
+import { recover, infer, sampleSize, score, type Attempt, keyFor, matches, paperKind, sample } from './practice-model'
 import './practice.css'
 
 async function loadBank(papers: PyqPaper[]) {
@@ -18,12 +20,17 @@ async function loadBank(papers: PyqPaper[]) {
     }
   }
   visit(tree, [])
-  return groups.flat().filter(q => q.status !== 'failed' && q.options.length === 4 && q.stem.trim())
-    .map(q => {
+  return groups.flat()
+    .map(source => {
+      const draft = source.status === 'failed' ? recover(source.raw_text) : null
+      const q = draft ? { ...source, ...draft } : source
       const paths = (q.tags ?? []).filter(t => t.status === 'accepted')
         .map(t => index.get(t.node_id) ?? [t.title])
-      const search = [q.stem, ...q.options, ...paths.flat()].join(' ').toLowerCase()
-      return { ...q, paths, search }
+      const inferred = !paths.length
+      if (inferred) paths.push(infer(q.stem || q.raw_text || '', q.paper))
+      const usable = !!draft || q.status !== 'failed' && q.options.length === 4 && !!q.stem.trim()
+      const search = [q.id, q.raw_text, q.stem, ...q.options, ...paths.flat()].join(' ').toLowerCase()
+      return { ...q, recovered: !!draft, paths, inferred, usable, search }
     })
 }
 
@@ -34,14 +41,21 @@ const letters = ['a', 'b', 'c', 'd']
 export function Practice({ papers, close }: { papers: PyqPaper[]; close: () => void }) {
   const [bank, setBank] = useState<Bank>()
   const [error, setError] = useState(false)
-  const [dark, setDark] = useState(true)
+  const { data, update, message } = useJournal()
+  const { dark, hindi, answers, saved, history, notes } = data ?? {
+    dark: true, hindi: false, answers: {} as Picks, saved: [] as string[],
+    history: [] as Attempt[], notes: {} as Picks
+  }
+  const [minutes, setMinutes] = useState(120)
+  const [size, setSize] = useState(100)
+  const [end, setEnd] = useState(0)
+  const [pdf, setPdf] = useState<File>()
+  const [rank, setRank] = useState(false)
   const [paper, setPaper] = useState('GS')
   const [query, setQuery] = useState('')
   const [filters, setFilters] = useState(['', '', '', ''])
   const [random, setRandom] = useState<Bank>()
-  const [saved, setSaved] = useState<string[]>([])
   const [view, setView] = useState('Practice')
-  const [answers, setAnswers] = useState<Picks>({})
   const [test, setTest] = useState<Picks>()
   const [review, setReview] = useState(false)
   const [limit, setLimit] = useState(20)
@@ -56,20 +70,38 @@ export function Practice({ papers, close }: { papers: PyqPaper[]; close: () => v
     return () => { active = false }
   }, [papers])
 
-  const pool = useMemo(() => (bank ?? []).filter(q => paperKind(q.paper) === paper), [bank, paper])
+  const pool = useMemo(() => (bank ?? []).filter(q => paperKind(q.paper) === paper && (view === 'Archive' || view === 'Bookmarks' || q.usable)), [bank, paper, view])
   const [year, ...topics] = filters
   const term = query.trim().toLowerCase()
   const filtered = pool.filter(q => (!year || String(q.year) === year)
-    && matches(q.paths, topics) && q.search.includes(term))
+    && matches(q.paths, topics) && (q.search.includes(term) || notes[q.id]?.toLowerCase().includes(term)))
   const selected = term || filters.some(Boolean)
   const results = random ?? (view === 'Bookmarks' ? filtered.filter(q => saved.includes(q.id))
     : view === 'Progress' ? filtered.filter(q => answers[q.id])
-    : selected ? filtered : [])
+    : selected || view === 'Archive' ? filtered : [])
   const picks = test ?? answers
   const attempted = results.filter(q => picks[q.id])
   const graded = attempted.filter(keyFor)
   const correct = graded.filter(q => picks[q.id] === keyFor(q)).length
   const testing = test !== undefined && !review
+
+  function record(attempt: Attempt): void {
+    update({ history: [attempt, ...history] })
+  }
+
+  function finish(): void {
+    if (!test || review) return
+    const keys: Picks = {}
+    for (const q of results) {
+      const key = keyFor(q)
+      if (key) keys[q.id] = key
+    }
+    update({ answers: { ...answers, ...test }, history: [
+      { title: paper, at: Date.now(), ids: results.map(q => q.id), picks: test, keys },
+      ...history
+    ] })
+    setReview(true)
+  }
 
   function reset(): void {
     setRandom(undefined)
@@ -78,14 +110,31 @@ export function Practice({ papers, close }: { papers: PyqPaper[]; close: () => v
     setReview(false)
   }
 
+  if (!data) return <div>{message || 'Loading practice…'} <button onClick={close}>Back</button></div>
+  if (pdf) return <PdfMock file={pdf} count={size} minutes={minutes} onDone={attempt => {
+    if (attempt) { record(attempt); setView('History'); reset() }
+    setPdf(undefined)
+  }} />
+
+  const tr = (en: string, hi: string): string => hindi ? hi : en
+  const labels: Record<string, string> = { Practice: 'अभ्यास', Progress: 'प्रगति', Bookmarks: 'सहेजे गए',
+    Archive: 'संग्रह', History: 'इतिहास', Year: 'वर्ष', Subject: 'विषय', Theme: 'थीम', Microtheme: 'उपविषय' }
+  const accuracy = (a: Attempt): number => {
+    const s = score(a)
+    return s.graded ? s.correct / s.graded : -1
+  }
+  const attempts = rank ? history.filter(a => score(a).graded).sort((a,b) => accuracy(b) - accuracy(a)) : history
   return (
     <section className="pyq-practice" data-light={!dark}>
       <header>
         <strong>PYQ <span>Practice</span></strong>
-        <button onClick={close}>Review corpus</button>
-        <button onClick={() => setDark(!dark)}>{dark ? '☼ Light' : '☾ Dark'}</button>
+        <button disabled={testing} onClick={close}>{tr('Review corpus','प्रश्न समीक्षा')}</button>
+        <button onClick={() => update({ hindi: !hindi })}>{hindi ? 'English' : 'हिन्दी'}</button>
+        <button onClick={() => update({ dark: !dark })}>{dark ? '☼ Light' : '☾ Dark'}</button>
       </header>
       <div className="practice-body">
+        {message && <p role="status">{message}</p>}
+        {hindi && <p>प्रश्न मूल भाषा में हैं। केवल सत्यापित उत्तरों पर अंक मिलते हैं।</p>}
         {error ? <p role="alert">Could not load papers or syllabus. Reopen practice to retry.</p>
           : !bank ? <p role="status">Loading papers…</p> : <>
           <fieldset disabled={!!test}>
@@ -98,16 +147,16 @@ export function Practice({ papers, close }: { papers: PyqPaper[]; close: () => v
                   setQuery('')
                 }}>{kind} Paper {kind === 'GS' ? 'I' : 'II'}</button>)}
               <span>☑ CSE Only</span>
-              {['Practice', 'Progress', 'Bookmarks'].map(name =>
+              {['Practice', 'Progress', 'Bookmarks', 'Archive', 'History'].map(name =>
                 <button key={name} aria-pressed={view === name} onClick={() => {
                   reset()
                   setView(name)
                   setFilters(['', '', '', ''])
                   setQuery('')
-                }}>{name}</button>)}
+                }}>{tr(name, labels[name])}</button>)}
             </nav>
-            <div className="practice-panel">
-              <input type="search" placeholder="Search questions or topics..." aria-label="Search questions or topics"
+            {view !== 'History' && <div className="practice-panel">
+              <input type="search" placeholder={tr('Search questions, notes or topics...', 'प्रश्न, नोट्स या विषय खोजें')} aria-label="Search questions or topics"
                 value={query} onChange={e => { reset(); setQuery(e.target.value) }} />
               <div className="facets">
                 {['Year', 'Subject', 'Theme', 'Microtheme'].map((label, i) => {
@@ -119,28 +168,55 @@ export function Practice({ papers, close }: { papers: PyqPaper[]; close: () => v
                     reset()
                     setFilters(filters.map((v, j) => j < i ? v : j === i ? e.target.value : ''))
                   }}>
-                    <option value="">{label}</option>
+                    <option value="">{tr(label, labels[label])}</option>
                     {Array.from(new Set(choices)).sort().map(c => <option key={c}>{c}</option>)}
                   </select>
                 })}
               </div>
               <span role="status">Results: <b>{results.length}</b></span>
-              {!!results.length && !test && <button className="action" onClick={() => {
-                setTest({})
-                setLimit(results.length)
-              }}>Attempt (Test)</button>}
-            </div>
+              {!test && view !== 'Archive' && view !== 'Bookmarks' && <>
+                <div className="config">
+                  <label>{tr('Questions','प्रश्न')} <input type="number" min="1" max="200" value={size}
+                    onChange={e => setSize(Math.max(1, Math.min(200, Math.floor(+e.target.value))))} /></label>
+                  <label>{tr('Minutes','मिनट')} <input type="number" min="1" max="240" value={minutes}
+                    onChange={e => setMinutes(Math.max(1, Math.min(240, Math.floor(+e.target.value))))} /></label>
+                  <button disabled={!results.length && (view !== 'Practice' || !!selected)} onClick={() => {
+                    const rows = results.length ? results : pool
+                    if (!rows.length) return
+                    setRandom(sampleSize(rows, size))
+                    setEnd(Date.now() + minutes * 60000)
+                    setTest({})
+                    setLimit(size)
+                  }}>{tr('Start timed mock','टेस्ट शुरू करें')}</button>
+                  <label>{tr('My PDF','मेरी पीडीएफ')} <input type="file" accept="application/pdf"
+                    onChange={e => setPdf(e.target.files?.[0])} /></label>
+                </div>
+              </>}
+            </div>}
           </fieldset>
-          {test && <button className="action" onClick={() => {
-            if (review) {
-              setTest(undefined)
-              setReview(false)
-              setLimit(20)
-            } else {
-              setAnswers({ ...answers, ...test })
-              setReview(true)
-            }
-          }}>{review ? 'Return to practice' : 'Finish test'} · {attempted.length}/{results.length} attempted</button>}
+          {view === 'History' ? <>
+            <button onClick={() => setRank(!rank)}>{rank ? 'Chronological' : 'Personal leaderboard'}</button>
+            {!attempts.length && <p>{rank ? 'No graded attempts yet.' : 'No completed tests yet.'}</p>}
+            {attempts.map((a, i) => {
+              const summary = score(a)
+              return <article key={a.at}><details>
+                <summary>{i + 1}. {a.title} · {new Date(a.at).toLocaleString()} · Practice score {summary.correct}/{summary.graded}
+                  {' · '}{summary.skipped} skipped · {summary.unscored} unscored</summary>
+                {a.ids.map(id => <div key={id}>{id} · {a.picks[id]?.toUpperCase() || '—'}
+                  {a.keys[id] && ' / ' + a.keys[id].toUpperCase()}</div>)}
+              </details></article>
+            })}
+          </> : <>
+          {testing && <div className="countdown"><Clock end={end} finish={finish} />
+            <button onClick={finish}>Submit · {attempted.length}/{results.length}</button></div>}
+          {review && <button onClick={reset}>Return to practice</button>}
+          {view === 'Progress' && !testing && <article>
+            <h3>Accuracy by subject · latest responses</h3>
+            {Array.from(new Set(attempted.map(q => q.paths[0][0]))).map(subject => {
+              const rows = graded.filter(q => q.paths[0][0] === subject)
+              return <p key={subject}>{subject} · {rows.filter(q => answers[q.id] === keyFor(q)).length}/{rows.length} verified</p>
+            })}
+          </article>}
           {!testing && (review || view === 'Progress' || attempted.length > 0) &&
             <p role="status">Practice score: {correct}/{graded.length} verified · {attempted.length - graded.length} unscored
               {review && ' · ' + (results.length - attempted.length) + ' skipped'}</p>}
@@ -156,25 +232,45 @@ export function Practice({ papers, close }: { papers: PyqPaper[]; close: () => v
             const marked = saved.includes(q.id)
             return <article key={q.id}>
               <button className="mark" disabled={!!test && view === 'Bookmarks'} aria-label={'Bookmark ' + q.id} aria-pressed={marked}
-                onClick={() => setSaved(marked ? saved.filter(id => id !== q.id) : [...saved, q.id])}>
+                onClick={() => update({ saved: marked ? saved.filter(id => id !== q.id) : [...saved, q.id] })}>
                 {marked ? '★' : '☆'}
               </button>
-              <small>{q.paths.map(path => path.join(' › ')).join(' · ')} · UPSC CSE {q.year} · Q{q.number}</small>
+              <small>{q.inferred && 'Suggested · '}{q.paths.map(path => path.join(' › ')).join(' · ')} · UPSC CSE {q.year} · Q{q.number} · {q.recovered ? 'OCR draft · check source' : q.status}</small>
+              {q.source_url && <details><summary>Source · page {q.page ?? 'unknown'}</summary>{q.source_url}<br />{q.source_sha256}</details>}
+              {!q.usable ? <p style={{ whiteSpace: 'pre-wrap' }}>{q.raw_text || q.stem || 'No readable text'} · Needs review</p> : <>
               <h3>Q. {q.stem}</h3>
               {q.options.map((option, i) => {
                 const choice = letters[i]
                 return <button key={choice} className="choice" aria-pressed={answer === choice}
                   data-correct={reveal && key === choice} disabled={reveal}
-                  onClick={() => (testing ? setTest : setAnswers)({ ...picks, [q.id]: choice })}>
+                  onClick={() => {
+                    if (testing && Date.now() >= end) return finish()
+                    const next = { ...picks, [q.id]: choice }
+                    if (testing) {
+                      if (answer === choice) delete next[q.id]
+                      setTest(next)
+                    } else update({ answers: next })
+                  }}>
                   <b>{choice.toUpperCase()}</b>{option}
                 </button>
               })}
               {reveal && <p>{!answer ? 'Skipped. ' : ''}{key ?
                 (answer === key ? 'Correct' : 'Verified answer: ' + key.toUpperCase()) : 'Unverified key · unscored'}</p>}
+              {reveal && !review && <button onClick={() => {
+                const next = { ...answers }
+                delete next[q.id]
+                update({ answers: next })
+              }}>Retry</button>}
+              </>}
+              {!testing && <details><summary>{tr('My explanation / notes','मेरे नोट्स')}</summary>
+                <textarea key={q.id} defaultValue={notes[q.id] || ''} placeholder="Add source-backed reasoning"
+                  onBlur={e => update({ notes: { ...notes, [q.id]: e.target.value } })} />
+              </details>}
             </article>
           })}
           {limit < results.length && <button onClick={() => setLimit(limit + 20)}>Show more</button>}
-          <footer>Progress and bookmarks last until you leave practice. Only verified answers are scored.</footer>
+          </>}
+          <footer>Local history · suggested subjects need review · only verified keys are scored.</footer>
         </>}
       </div>
     </section>

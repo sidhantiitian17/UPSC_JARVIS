@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from jarvis.pyq.importer import import_dataset
+from jarvis.pyq.practice import practice_router
 from jarvis.pyq.service import (
     PyqError,
     get_question,
@@ -136,6 +137,7 @@ class EditIn(BaseModel):
 
 def build_router(state: AppState) -> APIRouter:
     router = APIRouter(prefix="/pyq", tags=["pyq"])
+    router.include_router(practice_router(state))
 
     def guarded(fn):  # maps service errors onto HTTP statuses
         try:

@@ -14,3 +14,19 @@ Feature: Local Prelims practice
     When I start a test from results
     Then answers remain hidden until I finish
     And I can review answers, skipped questions and bookmarks
+
+  Scenario: Reopen local study history
+    Given I save a bookmark, explanation and timed attempt
+    When I reopen practice
+    Then my selections, notes and attempt history are restored from SQLite
+    And a stale tab cannot overwrite a later save
+
+  Scenario: Browse incomplete papers
+    When an imported record has failed OCR
+    Then its raw text is searchable in the archive but it cannot be scored
+    And inferred subjects are labelled separately from accepted syllabus tags
+
+  Scenario: Sit a custom mock
+    When I choose a duration and size or open a local PDF
+    Then I can mark answers until submission or timeout
+    And the review separates skipped and unverified responses from scored answers

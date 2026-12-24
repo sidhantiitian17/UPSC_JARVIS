@@ -57,3 +57,23 @@
   p { margin-top: 14px; }
   button:disabled { cursor: default; }
 }
+
+.pyq-practice {
+  .config { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 12px; }
+  input[type=number] { width: 80px; }
+  input[type=file] { max-width: 245px; }
+  details { margin-top: 10px; color: var(--sub); }
+  summary { cursor: pointer; }
+  textarea { width: 100%; min-height: 100px; background: var(--fill); padding: 12px; }
+  .countdown { position: sticky; top: 0; z-index: 1; padding: 8px; background: var(--panel); }
+  .countdown b { color: var(--gold); margin-right: 18px; font-variant-numeric: tabular-nums; }
+  .mock-grid { display: grid; grid-template-columns: minmax(0, 1fr) 225px; gap: 12px; }
+  .mock-grid > div { overflow: auto; max-height: 65vh; }
+  .mock-grid canvas { max-width: 100%; height: auto !important; }
+  .mock-grid button { padding: 6px 11px; margin: 2px; }
+  @media (max-width: 700px) {
+    .mock-grid { grid-template-columns: 1fr; }
+    .mock-grid > div { max-height: 36vh; }
+    .practice-body, article { padding: 10px; }
+  }
+}

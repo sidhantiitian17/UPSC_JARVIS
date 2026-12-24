@@ -41,7 +41,17 @@ function setup(
   opts: { papers?: object[]; questions?: object[]; verify?: Res; imported?: object } = {}
 ): ReturnType<typeof vi.fn> {
   let papers = opts.papers ?? []
+  let journal: object = {
+    version: 0, answers: {}, saved: [], history: [], notes: {}, dark: true, hindi: false
+  }
   const api = vi.fn(async (req: { method: string; path: string; body?: unknown }): Promise<Res> => {
+    if (req.path === '/pyq/practice') {
+      if (req.method === 'PUT') {
+        journal = req.body as object
+        return { status: 200, body: 1 }
+      }
+      return { status: 200, body: journal }
+    }
     if (req.path === '/pyq/papers') return { status: 200, body: papers }
     if (req.path === '/pyq/import') {
       papers = [paper()]
@@ -356,4 +366,23 @@ describe('PYQ screen', () => {
     await userEvent.click(await screen.findByRole('button', { name: /open question 2/i }))
     expect(await screen.findByRole('button', { name: /suggest tags/i })).toBeDisabled()
   })
+})
+
+it('hides feedback during a timed attempt and restores history after reopening', async () => {
+  setup({ papers: [paper()], questions: [q({ status: 'verified', answer: 'a' })] })
+  const user = userEvent.setup()
+  render(<PyqScreen />)
+  const click = async (name: string | RegExp): Promise<void> => {
+    await user.click(await screen.findByRole('button', { name }))
+  }
+  await click('Practice')
+  await click('Start timed mock')
+  await click(/Only one/)
+  expect(screen.queryByText('Correct')).toBeNull()
+  await click(/Submit/)
+  expect(await screen.findByText('Correct')).toBeTruthy()
+  await click('Review corpus')
+  await click('Practice')
+  await click('History')
+  expect(await screen.findByText(/Practice score 1\/1/)).toBeTruthy()
 })

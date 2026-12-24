@@ -1527,6 +1527,121 @@
         "title": "PositionIn",
         "type": "object"
       },
+      "PracticeAttempt": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "integer"
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ids",
+            "type": "array"
+          },
+          "keys": {
+            "additionalProperties": {
+              "enum": [
+                "a",
+                "b",
+                "c",
+                "d"
+              ],
+              "type": "string"
+            },
+            "title": "Keys",
+            "type": "object"
+          },
+          "picks": {
+            "additionalProperties": {
+              "enum": [
+                "a",
+                "b",
+                "c",
+                "d"
+              ],
+              "type": "string"
+            },
+            "title": "Picks",
+            "type": "object"
+          },
+          "title": {
+            "maxLength": 300,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "at",
+          "ids",
+          "picks",
+          "keys"
+        ],
+        "title": "PracticeAttempt",
+        "type": "object"
+      },
+      "PracticeJournal": {
+        "properties": {
+          "answers": {
+            "additionalProperties": {
+              "enum": [
+                "a",
+                "b",
+                "c",
+                "d"
+              ],
+              "type": "string"
+            },
+            "default": {},
+            "title": "Answers",
+            "type": "object"
+          },
+          "dark": {
+            "default": true,
+            "title": "Dark",
+            "type": "boolean"
+          },
+          "hindi": {
+            "default": false,
+            "title": "Hindi",
+            "type": "boolean"
+          },
+          "history": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PracticeAttempt"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "notes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Notes",
+            "type": "object"
+          },
+          "saved": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Saved",
+            "type": "array"
+          },
+          "version": {
+            "default": 0,
+            "minimum": 0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "title": "PracticeJournal",
+        "type": "object"
+      },
       "PrivacyOut": {
         "properties": {
           "categories": {
@@ -4023,6 +4138,67 @@
           }
         },
         "summary": "Papers",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/practice": {
+      "get": {
+        "operationId": "read_practice_pyq_practice_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeJournal"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Practice",
+        "tags": [
+          "pyq"
+        ]
+      },
+      "put": {
+        "operationId": "save_practice_pyq_practice_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PracticeJournal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Save Practice Pyq Practice Put",
+                  "type": "integer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Practice",
         "tags": [
           "pyq"
         ]
