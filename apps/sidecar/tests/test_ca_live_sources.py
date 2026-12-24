@@ -441,5 +441,9 @@ def test_page_links_are_bounded_and_need_the_launch_token(setup):
         parse_links(b"x" * (2 * 1024 * 1024 + 1), source)
     many = "".join(f'<a href="/billtrack/the-x{i}-bill-2026">The X{i} Bill, 2026</a>' for i in range(400))
     assert len(parse_links(many.encode(), source)) == 250
-    for method, path in (("POST", "fetch"), ("PUT", f"sources/{PIB}/live"), ("GET", "tracker/bill/suggestions")):
+    for method, path in (
+        ("POST", "fetch"),
+        ("PUT", f"sources/{PIB}/live"),
+        ("GET", "tracker/bill/suggestions"),
+    ):
         assert c.request(method, f"{BASE}/{path}", headers={"Authorization": ""}).status_code == 401

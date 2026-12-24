@@ -1,4 +1,4 @@
-"""Authenticated local import of owner-supplied current-affairs feed snapshots."""
+"""Authenticated current-affairs routes: owner-supplied snapshots and owner-enabled live checks."""
 
 from __future__ import annotations
 
@@ -6,20 +6,22 @@ import asyncio
 import json
 import math
 import sqlite3
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager, suppress
 from datetime import UTC, date, datetime
 from pathlib import Path
 from secrets import token_hex
 from typing import Literal, TypeVar
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import BaseModel, HttpUrl
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
+from pydantic import BaseModel, ConfigDict, HttpUrl
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 
 from jarvis.current_affairs import (
     brief,
     edition,
+    fetcher,
     mains_prompt,
     mixed_revision,
     monthly,
@@ -53,13 +55,28 @@ _MAX_JSON_BODY_BYTES = 6 * MAX_FEED_BYTES + 32
 class CurrentAffairsSourceOut(BaseModel):
     id: str
     name: str
-    feed_url: HttpUrl
+    kind: Literal["feed", "page", "manual"]
+    role: Literal["news", "bills", "notices"]
+    feed_url: HttpUrl | None
     catalogue_url: HttpUrl
-    copyright_url: HttpUrl
+    copyright_url: HttpUrl | None
+    licence_note: str
+    live: fetcher.LiveStatus
+
+
+class LiveSwitchIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    enabled: bool
+    terms_read: bool = False
+
+
+class LiveFetchIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    source_id: str | None = None
 
 
 class CurrentAffairsSourcesOut(BaseModel):
-    live_fetch_enabled: Literal[False] = False
+    live_fetch_enabled: bool
     sources: list[CurrentAffairsSourceOut]
 
 
@@ -75,7 +92,8 @@ class CurrentAffairsEntryOut(BaseModel):
     title: str
     url: str
     published_at: str
-    provenance: Literal["owner_supplied_snapshot"]
+    provenance: Literal["owner_supplied_snapshot", "publisher_feed"]
+    summary: str | None = None
 
 
 class CurrentAffairsDigestOut(BaseModel):
@@ -158,6 +176,23 @@ def notice_time() -> datetime:
     return datetime.now(UTC)
 
 
+def make_fetcher() -> fetcher.Fetcher:
+    return fetcher.Fetcher()
+
+
+_FIRST_CHECK_SECONDS = 45
+_CHECK_EVERY_SECONDS = 15 * 60
+
+
+async def _daily_checks(live: fetcher.LiveChecks) -> None:
+    """While the app is open, look every 15 minutes for a source whose day has passed."""
+    await asyncio.sleep(_FIRST_CHECK_SECONDS)
+    while True:
+        with suppress(fetcher.Busy, sqlite3.Error, RuntimeError):
+            await run_in_threadpool(live.check_due)
+        await asyncio.sleep(_CHECK_EVERY_SECONDS)
+
+
 def _notice_schema(model: type[BaseModel]) -> dict:
     schema = model.model_json_schema()
     definitions = schema.pop("$defs", {})
@@ -192,8 +227,21 @@ async def _notice_body(request: Request, model: type[NoticeBody], limit: int) ->
 
 
 def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter:
-    router = APIRouter(prefix="/current-affairs", tags=["current-affairs"])
     sources = load_sources(sources_path) if sources_path is not None else load_sources()
+    live = fetcher.LiveChecks(state, sources, lambda: notice_time(), lambda: make_fetcher())
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        app.state.ca_live = live
+        daily = asyncio.create_task(_daily_checks(live))
+        try:
+            yield
+        finally:
+            daily.cancel()
+            with suppress(asyncio.CancelledError):
+                await daily
+
+    router = APIRouter(prefix="/current-affairs", tags=["current-affairs"], lifespan=lifespan)
     state.current_affairs_sources = dict(sources)
     compiler = monthly_compilation.Compiler()
 
@@ -222,10 +270,28 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
             except (sqlite3.Error, RuntimeError):
                 raise HTTPException(503, "Local notice tracker unavailable.", headers=headers) from None
 
+    def with_inbox(snapshot: notices.NoticeSnapshot) -> notices.NoticeSnapshot:
+        status = fetcher.statuses(state.conn, sources)
+        on = any(status[ident].enabled for ident, source in sources.items() if source.role == "notices")
+        return snapshot.model_copy(update={"inbox": notices.inbox(state.conn), "live_fetch_enabled": on})
+
+    def current_notices() -> notices.NoticeSnapshot:
+        return with_inbox(notices.view(notices.load(state.conn), notice_time()))
+
     @router.get("/upsc-notices", response_model=notices.NoticeSnapshot)
     def upsc_notices(response: Response) -> notices.NoticeSnapshot:
         response.headers["Cache-Control"] = "no-store"
-        return perform_notice(lambda: notices.view(notices.load(state.conn), notice_time()), write=False)
+        return perform_notice(current_notices, write=False)
+
+    @router.post("/upsc-notices/inbox/{notice_id}/opened", response_model=notices.NoticeSnapshot)
+    def open_inbox_notice(notice_id: notices.Digest, response: Response) -> notices.NoticeSnapshot:
+        response.headers["Cache-Control"] = "no-store"
+
+        def opened() -> notices.NoticeSnapshot:
+            notices.mark_opened(state.conn, notice_id)
+            return current_notices()
+
+        return perform_notice(opened, write=True)
 
     @router.post(
         "/upsc-notices",
@@ -235,9 +301,12 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
     async def import_upsc_notices(request: Request, response: Response) -> notices.UpscNoticeImportOut:
         response.headers["Cache-Control"] = "no-store"
         body = await _notice_body(request, notices.UpscNoticeImportIn, 1024 * 1024)
-        return await run_in_threadpool(
-            lambda: perform_notice(lambda: notices.import_items(state.conn, body, notice_time()), write=True)
-        )
+
+        def save() -> notices.UpscNoticeImportOut:
+            result = notices.import_items(state.conn, body, notice_time())
+            return result.model_copy(update={"snapshot": with_inbox(result.snapshot)})
+
+        return await run_in_threadpool(lambda: perform_notice(save, write=True))
 
     @router.delete(
         "/upsc-notices/{notice_id}",
@@ -251,13 +320,44 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
         body = await _notice_body(request, notices.UpscNoticeRemoveIn, 4096)
         return await run_in_threadpool(
             lambda: perform_notice(
-                lambda: notices.remove(state.conn, notice_id, body, notice_time()), write=True
+                lambda: with_inbox(notices.remove(state.conn, notice_id, body, notice_time())), write=True
             )
         )
 
     @router.get("/sources", response_model=CurrentAffairsSourcesOut)
     def registry() -> dict:
-        return {"sources": [source.model_dump() for source in sources.values()]}
+        with state.lock:
+            status = fetcher.statuses(state.conn, sources)
+        return {
+            "live_fetch_enabled": any(row.enabled for row in status.values()),
+            "sources": [{**source.model_dump(), "live": status[source.id]} for source in sources.values()],
+        }
+
+    @router.put("/sources/{source_id}/live", response_model=CurrentAffairsSourcesOut)
+    def switch_source(source_id: str, body: LiveSwitchIn) -> dict:
+        source = sources.get(source_id)
+        if source is None:
+            raise HTTPException(404, "unknown current-affairs source")
+        try:
+            with state.lock:
+                fetcher.set_enabled(state.conn, source, body.enabled, body.terms_read)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        except (sqlite3.Error, RuntimeError):
+            raise HTTPException(503, "Local source settings unavailable.") from None
+        return registry()
+
+    @router.post("/fetch", response_model=CurrentAffairsSourcesOut)
+    def check_sources(body: LiveFetchIn) -> dict:
+        if body.source_id is not None and body.source_id not in sources:
+            raise HTTPException(404, "unknown current-affairs source")
+        try:
+            live.check_now(body.source_id)
+        except fetcher.Busy as exc:
+            raise HTTPException(409, str(exc)) from None
+        except sqlite3.Error:
+            raise HTTPException(503, "Local source settings unavailable.") from None
+        return registry()
 
     @router.post(
         "/import/{source_id}",
@@ -283,6 +383,8 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
         source = sources.get(source_id)
         if source is None:
             raise HTTPException(404, "unknown current-affairs source")
+        if source.role == "notices":
+            raise HTTPException(422, "UPSC notices are not a headline feed.")
         payload = await _snapshot(request)
         try:
             entries, skipped = parse_snapshot(payload, source)
@@ -773,6 +875,18 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
         )
         await run_in_threadpool(lambda: bill_action(lambda: tracker.remove(state.conn, sources, body)))
         return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+    @router.get("/tracker/bill/suggestions", response_model=tracker.BillSuggestionsOut)
+    def bill_suggestions(response: Response) -> tracker.BillSuggestionsOut:
+        response.headers["Cache-Control"] = "no-store"
+        return bill_action(lambda: tracker.bill_suggestions(state.conn, sources), read=True)
+
+    @router.post("/tracker/bill/suggestions/{suggestion_id}", response_model=tracker.BillSuggestionsOut)
+    def decide_bill_suggestion(
+        suggestion_id: str, body: tracker.SuggestionDecision, response: Response
+    ) -> tracker.BillSuggestionsOut:
+        response.headers["Cache-Control"] = "no-store"
+        return bill_action(lambda: tracker.decide_suggestion(state.conn, sources, suggestion_id, body))
 
     @router.post(
         "/tracker/bill/use",
