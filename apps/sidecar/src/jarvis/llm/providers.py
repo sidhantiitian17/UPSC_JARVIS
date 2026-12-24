@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from base64 import b64encode
 from time import monotonic
 
 import httpx
@@ -96,6 +97,18 @@ def _post(
     return payload
 
 
+def _openai_content(message: Message) -> str | list[dict]:
+    if not message.images:
+        return message.content
+    return [{"type": "text", "text": message.content}] + [
+        {
+            "type": "image_url",
+            "image_url": {"url": f"data:{i.mime};base64,{b64encode(i.data).decode('ascii')}"},
+        }
+        for i in message.images
+    ]
+
+
 class OpenAICompatProvider:
     """OmniRoute, Ollama (/v1) or any OpenAI-compatible endpoint."""
 
@@ -122,7 +135,8 @@ class OpenAICompatProvider:
         self._key = api_key
         if client is not None:
             self._client = client
-        elif kind == "local":
+        elif kind == "local" or is_literal_loopback_url(base_url):
+            # A router on this PC is reached directly, never through a configured web proxy.
             self._client = httpx.Client(trust_env=False, follow_redirects=False)
         else:
             self._client = httpx.Client()
@@ -133,7 +147,8 @@ class OpenAICompatProvider:
         body: dict = {
             "model": model,
             "temperature": 0,
-            "messages": [{"role": m.role, "content": m.content} for m in messages],
+            "messages": [{"role": m.role, "content": _openai_content(m)} for m in messages],
+            "stream": False,  # some routers stream unless told not to
         }
         if self._max_output_tokens is not None:
             body["max_tokens"] = self._max_output_tokens
@@ -166,6 +181,13 @@ class OpenAICompatProvider:
         )
 
 
+def _gemini_parts(message: Message) -> list[dict]:
+    return [{"text": message.content}] + [
+        {"inlineData": {"mimeType": i.mime, "data": b64encode(i.data).decode("ascii")}}
+        for i in message.images
+    ]
+
+
 class GeminiProvider:
     """Google AI Studio (Gemini API) free key. The key travels in a header, never in the URL."""
 
@@ -186,7 +208,7 @@ class GeminiProvider:
     ) -> ProviderResult:
         system = "\n".join(m.content for m in messages if m.role == "system")
         contents = [
-            {"role": "model" if m.role == "assistant" else "user", "parts": [{"text": m.content}]}
+            {"role": "model" if m.role == "assistant" else "user", "parts": _gemini_parts(m)}
             for m in messages
             if m.role != "system"
         ]

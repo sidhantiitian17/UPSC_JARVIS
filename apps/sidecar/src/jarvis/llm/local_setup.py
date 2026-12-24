@@ -14,6 +14,8 @@ from jarvis.llm.json_wire import load_wire_json
 
 SETTING = "local_model_setup"
 PROVIDER = "owner-local"
+# These never use an online provider, whatever the study AI mode.
+LOCAL_ONLY_TASKS = frozenset({"tag_chunk", "mains_feedback"})
 DEFAULT_ENDPOINT = "http://127.0.0.1:11434/v1"
 TAG = re.compile(r"[A-Za-z0-9][A-Za-z0-9_/.:@-]{0,127}")
 
@@ -134,9 +136,14 @@ def effective_routing(base: RoutingConfig, setup: LocalSetupOut) -> RoutingConfi
         while name in cfg["providers"]:
             name += "-profile"
         cfg["providers"][name] = _provider(setup)
-        # Never add this model to existing general ping or any unreviewed automatic task.
-        for task in ("tag_chunk", "mains_feedback"):
-            cfg["tasks"][task] = {"ladder": [{"provider": name, "model": setup.model}]}
+        step = {"provider": name, "model": setup.model}
+        for task in LOCAL_ONLY_TASKS:
+            cfg["tasks"][task] = {"ladder": [step]}
+        # The other study tasks run only when a study feature is used; try this computer first.
+        # The general ping stays separate: it has its own exact-target test.
+        for task, spec in cfg["tasks"].items():
+            if task != "ping" and task not in LOCAL_ONLY_TASKS:
+                spec["ladder"] = [step, *spec["ladder"]]
     return RoutingConfig.model_validate(cfg)
 
 

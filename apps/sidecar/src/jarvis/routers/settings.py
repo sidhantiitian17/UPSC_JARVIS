@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from datetime import date
 from pathlib import Path
@@ -13,9 +14,10 @@ from jarvis.db.migrate import current_version
 from jarvis.guards.service import sleep_config
 from jarvis.lecture_search import SECRET_NAME as YOUTUBE_SEARCH_KEY
 from jarvis.lecture_search import valid_key as valid_youtube_key
-from jarvis.llm.client import AllProvidersFailed
+from jarvis.llm.client import AIUnavailable, AllProvidersFailed
 from jarvis.llm.local_setup import LocalSetupIn, LocalSetupOut, SetupConflict, SetupRevision
 from jarvis.llm.types import Message
+from jarvis.routers import study_ai
 from jarvis.routers.coach import allowed_coach_secret, secret_in_coach_route
 from jarvis.routers.speech import allowed_speech_secret, secret_in_speech_route
 from jarvis.state import AppState
@@ -90,6 +92,12 @@ class AiTestOut(BaseModel):
     error: str | None = None
 
 
+# Names later Telegram features read; the renderer stores them through Electron safeStorage.
+TELEGRAM_SECRETS = {
+    "telegram_api_id": r"[1-9][0-9]{0,11}",
+    "telegram_api_hash": r"[0-9a-f]{32}",
+    "telegram_bot_token": r"[0-9]{6,12}:[A-Za-z0-9_-]{30,64}",
+}
 FOLDER_KEYS = ("library_path", "vault_path")
 DEFAULT_FOCUS_MINUTES = 50
 DEFAULT_BREAK_MINUTES = 10
@@ -111,6 +119,7 @@ def _put(state: AppState, key: str, value: str | int) -> None:
 
 def build_router(state: AppState) -> APIRouter:
     router = APIRouter()
+    router.include_router(study_ai.build_router(state))
 
     def snapshot() -> SettingsOut:
         providers = [
@@ -122,7 +131,7 @@ def build_router(state: AppState) -> APIRouter:
                 key_set=bool(spec.api_key_secret and state.secrets.has(spec.api_key_secret)),
                 secret_name=spec.api_key_secret,
             )
-            for name, spec in state.routing.providers.items()
+            for name, spec in state.configured_routing.providers.items()
         ]
         sleep_cfg = sleep_config(state.conn)
         return SettingsOut(
@@ -145,8 +154,9 @@ def build_router(state: AppState) -> APIRouter:
         )
 
     def allowed_secret_names() -> set[str]:
-        return {s.api_key_secret for s in state.routing.providers.values() if s.api_key_secret} | {
-            YOUTUBE_SEARCH_KEY
+        return {s.api_key_secret for s in state.configured_routing.providers.values() if s.api_key_secret} | {
+            YOUTUBE_SEARCH_KEY,
+            *TELEGRAM_SECRETS,
         }
 
     @router.get("/settings", response_model=SettingsOut)
@@ -196,6 +206,8 @@ def build_router(state: AppState) -> APIRouter:
                 raise HTTPException(status_code=404, detail="unknown secret name")
             if name == YOUTUBE_SEARCH_KEY and not valid_youtube_key(body.value):
                 raise HTTPException(422, "Invalid YouTube search key")
+            if name in TELEGRAM_SECRETS and not re.fullmatch(TELEGRAM_SECRETS[name], body.value):
+                raise HTTPException(422, "That does not look like the Telegram value for this field")
             if secret_in_coach_route(state, body.value) or secret_in_speech_route(state, body.value):
                 raise HTTPException(422, "Credential appears in router configuration")
             state.secrets.set(name, body.value)
@@ -219,7 +231,7 @@ def build_router(state: AppState) -> APIRouter:
     @router.get("/settings/local-model", response_model=LocalSetupOut)
     def get_local_model() -> LocalSetupOut:
         with state.lock:
-            return state.local_model
+            return state.saved_local_model
 
     @router.put("/settings/local-model", response_model=LocalSetupOut)
     def put_local_model(body: LocalSetupIn) -> LocalSetupOut:
@@ -236,25 +248,29 @@ def build_router(state: AppState) -> APIRouter:
                 client = state.local_ping_client(body.revision)
             except SetupConflict as e:
                 raise HTTPException(status_code=409, detail=str(e)) from e
-            try:
-                result = client.complete(
-                    "ping",
-                    [
-                        Message("system", "Connectivity test only. Reply: pong."),
-                        Message("user", f"ping {uuid.uuid4().hex}"),
-                    ],
-                    local_only=True,
-                    queue_on_failure=False,
-                    timeout=10,
-                )
-            except AllProvidersFailed:
-                return AiTestOut(
-                    ok=False,
-                    error="Local model unavailable; check the saved service and installed tag.",
-                )
-            return AiTestOut(
-                ok=True, provider=result.provider, model=result.model, text=result.text.strip()[:200]
+        # The model may take its time; other requests keep working meanwhile.
+        try:
+            result = client.complete(
+                "ping",
+                [
+                    Message("system", "Connectivity test only. Reply: pong."),
+                    Message("user", f"ping {uuid.uuid4().hex}"),
+                ],
+                local_only=True,
+                queue_on_failure=False,
+                timeout=10,
             )
+        except AllProvidersFailed as e:
+            stopped = isinstance(e, AIUnavailable) and e.reason in {"off", "offline", "daily_limit"}
+            return AiTestOut(
+                ok=False,
+                error=e.message
+                if stopped
+                else "Local model unavailable; check the saved service and installed tag.",
+            )
+        return AiTestOut(
+            ok=True, provider=result.provider, model=result.model, text=result.text.strip()[:200]
+        )
 
     @router.post("/llm/test", response_model=AiTestOut)
     def llm_test() -> AiTestOut:
@@ -262,13 +278,15 @@ def build_router(state: AppState) -> APIRouter:
             Message("system", "You are a connectivity test. Reply with exactly one word: pong."),
             Message("user", f"ping {uuid.uuid4().hex}"),  # unique prompt: never answered from the cache
         ]
-        with state.lock:
-            try:
-                res = state.llm.complete("ping", messages)
-            except KeyError:
-                return AiTestOut(ok=False, error="task 'ping' is not configured in routing.yaml")
-            except AllProvidersFailed as e:
-                return AiTestOut(ok=False, error=str(e))
+        try:
+            res = state.llm.complete("ping", messages, cache_enabled=False)
+        except KeyError:
+            return AiTestOut(ok=False, error="task 'ping' is not configured in routing.yaml")
+        except AIUnavailable as e:
+            return AiTestOut(ok=False, error=str(e) if e.reason in {"failed", "no_provider"} else e.message)
+        except AllProvidersFailed as e:
+            return AiTestOut(ok=False, error=str(e))
+        state.provider_answered(res)
         return AiTestOut(ok=True, provider=res.provider, model=res.model, text=res.text.strip()[:200])
 
     return router

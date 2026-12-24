@@ -1,6 +1,10 @@
 from __future__ import annotations
 
 
+# Stored encrypted like a key, but a short number that ordinary study text may contain.
+_IDENTIFIERS = frozenset({"telegram_api_id"})
+
+
 class SecretStore:
     """In-memory secrets (API keys). Never persisted by the sidecar and never printed."""
 
@@ -23,7 +27,7 @@ class SecretStore:
 
     def values(self) -> list[str]:
         """Non-empty secret values, for guards that must never let one leak into a file."""
-        return [v for v in self._values.values() if v]
+        return [v for n, v in self._values.items() if v and n not in _IDENTIFIERS]
 
     def names(self) -> list[str]:
         return sorted(n for n, v in self._values.items() if v)

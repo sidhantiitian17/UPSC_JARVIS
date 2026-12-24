@@ -140,10 +140,13 @@ def results(conn: sqlite3.Connection) -> list[dict[str, str]]:
 
 
 def _present(conn: sqlite3.Connection, result: Result) -> bool:
-    return conn.execute(
-        "select 1 from external_mock_result where date=? and title=? and score_cents=? and max_score_cents=?",
-        astuple(result),
-    ).fetchone() is not None
+    return (
+        conn.execute(
+            "select 1 from external_mock_result where date=? and title=? and score_cents=? and max_score_cents=?",
+            astuple(result),
+        ).fetchone()
+        is not None
+    )
 
 
 def already_saved_count(conn: sqlite3.Connection, batch: Batch) -> int:

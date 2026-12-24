@@ -94,7 +94,11 @@ def import_dataset(conn: sqlite3.Connection, root: Path) -> dict[str, int]:
     if not root.is_dir():
         raise PyqError("The dataset folder does not exist.")
     stats = {
-        "files": 0, "questions": 0, "inserted": 0, "updated": 0, "kept_owner_edits": 0,
+        "files": 0,
+        "questions": 0,
+        "inserted": 0,
+        "updated": 0,
+        "kept_owner_edits": 0,
         "edition_conflicts": 0,
     }
     now = datetime.now(UTC).isoformat()
