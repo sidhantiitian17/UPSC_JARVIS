@@ -9,7 +9,15 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from jarvis.db.migrate import transaction
-from jarvis.planner import intention, long_range, mock_calendar, multiday, start_delay, topic_day
+from jarvis.planner import (
+    completion_range,
+    intention,
+    long_range,
+    mock_calendar,
+    multiday,
+    start_delay,
+    topic_day,
+)
 from jarvis.planner.service import build_horizon, commit_plan, planner_status, preview_plan, recovery_preview
 from jarvis.state import AppState
 from jarvis.syllabus.active_ontology import authority_write
@@ -206,6 +214,31 @@ def build_router(state: AppState) -> APIRouter:
                 state.conn.execute("begin")
                 try:
                     return long_range.preview(
+                        state.conn, body, current_time(), available=state.ontology_available
+                    )
+                finally:
+                    state.conn.execute("rollback")
+            except long_range.OntologyIntegrityConflict:
+                state.invalidate_ontology()
+                raise HTTPException(
+                    409, "Current syllabus roster integrity failed; reload before planning."
+                ) from None
+            except (long_range.Conflict, topic_day.Conflict, mock_calendar.Conflict) as exc:
+                raise HTTPException(409, str(exc)) from None
+            except sqlite3.Error:
+                raise HTTPException(409, "Local planning evidence unavailable.") from None
+            except (ValueError, OverflowError) as exc:
+                raise HTTPException(422, str(exc)) from None
+
+    @router.post("/completion-range", response_model=completion_range.CompletionRange)
+    def completion_range_draft(
+        body: completion_range.CompletionRangeRequest,
+    ) -> completion_range.CompletionRange:
+        with planner_access(state):
+            try:
+                state.conn.execute("begin")
+                try:
+                    return completion_range.preview(
                         state.conn, body, current_time(), available=state.ontology_available
                     )
                 finally:

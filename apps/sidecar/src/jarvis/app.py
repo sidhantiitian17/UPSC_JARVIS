@@ -27,6 +27,7 @@ from jarvis.routers import lecture_search as lecture_search_router
 from jarvis.routers import library as library_router
 from jarvis.routers import mains as mains_router
 from jarvis.routers import mock_calendar as mock_calendar_router
+from jarvis.routers import opinions as opinions_router
 from jarvis.routers import planner as planner_router
 from jarvis.routers import privacy as privacy_router
 from jarvis.routers import pyq as pyq_router
@@ -114,6 +115,7 @@ def create_app(
     app.include_router(pyq_explore_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(csat_router.build_router(), dependencies=[Depends(require_token)])
     app.include_router(mains_router.build_router(state), dependencies=[Depends(require_token)])
+    app.include_router(opinions_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(value_bank_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(
         current_affairs_router.build_router(state, current_affairs_sources),

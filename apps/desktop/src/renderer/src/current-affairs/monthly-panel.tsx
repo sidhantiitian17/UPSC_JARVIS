@@ -3,6 +3,7 @@ import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import { MonthlyCompilation } from './monthly-compilation'
 
 type MonthlyReview = components['schemas']['MonthlyOut']
 const categories = ['bill', 'scheme', 'index', 'report', 'other', null] as const
@@ -99,6 +100,7 @@ export function MonthlyPanel(): React.JSX.Element {
           {busy ? 'Loading month…' : 'Load monthly review'}
         </Button>
       </form>
+      <MonthlyCompilation key={month} month={month} />
       {error && (
         <p className="mt-3 text-sm text-danger" role="alert">
           {error}

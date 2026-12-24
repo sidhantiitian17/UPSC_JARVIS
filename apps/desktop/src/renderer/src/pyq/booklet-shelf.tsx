@@ -2,51 +2,11 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import manifest from './booklet-manifest.json'
+import { readLocalPdfFile } from './local-pdf-read'
 
 type Edition = { id: string; label: string; digest: string }
 const LIMIT = 64 * 1024 * 1024
 const BookletViewer = lazy(() => import('./booklet-viewer'))
-
-function readFile(file: File): { promise: Promise<ArrayBuffer>; cancel: () => void } {
-  const reader = new FileReader()
-  let rejectRead: (reason: Error) => void = () => undefined
-  const release = (): void => {
-    reader.onload = null
-    reader.onerror = null
-    reader.onabort = null
-  }
-  const promise = new Promise<ArrayBuffer>((resolve, reject) => {
-    rejectRead = reject
-    reader.onload = () => {
-      const result = reader.result
-      release()
-      if (result instanceof ArrayBuffer) resolve(result)
-      else reject(new Error('File could not be read.'))
-    }
-    reader.onerror = reader.onabort = () => {
-      release()
-      reject(new Error('File could not be read.'))
-    }
-    try {
-      reader.readAsArrayBuffer(file)
-    } catch (error) {
-      release()
-      reject(error)
-    }
-  })
-  return {
-    promise,
-    cancel: () => {
-      release()
-      rejectRead(new Error('Local read cancelled.'))
-      try {
-        reader.abort()
-      } catch {
-        // The read is already invalidated; no stale result can proceed.
-      }
-    }
-  }
-}
 
 export function BookletShelf({
   editions = manifest,
@@ -93,7 +53,7 @@ export function BookletShelf({
     }
     setMessage('Checking local bytes…')
     try {
-      const read = readFile(file)
+      const read = readLocalPdfFile(file)
       activeRead.current = read.cancel
       const bytes = await read.promise
       if (ticket !== generation.current) return

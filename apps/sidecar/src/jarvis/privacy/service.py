@@ -11,6 +11,7 @@ from jarvis.current_affairs.reading import count_window_and_reviews
 from jarvis.current_affairs.tracker import clear as clear_headline_tracker
 from jarvis.current_affairs.tracker import count as count_headline_tracker
 from jarvis.external_mocks.service import clear as clear_external_mocks
+from jarvis.mains import opinion_bank
 from jarvis.mains.evidence import clear_all as clear_mains_citations
 from jarvis.mains.evidence import count_citations as count_mains_citations
 from jarvis.mains.full_paper import clear as clear_mains_full_papers
@@ -28,6 +29,7 @@ CATEGORY_IDS = (
     "study_history",
     "mains_practice",
     "mains_questions",
+    "opinion_bank",
     "review",
     "ai_cache",
     "focus",
@@ -40,7 +42,7 @@ _CATEGORIES = {
     "library": {
         "title": "Library text",
         "description": "PDF titles and searchable text, paragraph annotations, and private Mains value-addition citations and notes. The count includes documents, annotations, value-addition entries and owner-mapped syllabus references. The PDF files stay where you keep them.",
-        "warning": "This also removes sessions tied to those books, gate results, generated recall questions and their review cards/logs, Mains citation copies and owner assessments, paragraph annotations, their private notes, private Mains value-addition citations and notes, owner-mapped syllabus references, and source-linked PYQ three-pass plans with private analysis. Independent PYQ cards and practice receipts remain. Manually copied text in saved Mains answers or historical question/paper artifacts may remain; those categories are separate. AI cache, vault notes and existing backups may retain copies.",
+        "warning": "This also removes sessions tied to those books, gate results, generated recall questions and their review cards/logs, Mains citation copies and owner assessments, paragraph annotations, their private notes, private Mains value-addition citations and notes, owner-mapped syllabus references, and source-linked PYQ three-pass plans with private analysis. Independent PYQ cards and practice receipts remain. Opinion-bank source locators are removed but owner-written opinion reasoning remains. Manually copied text in saved Mains answers or historical question/paper artifacts may remain; those categories are separate. AI cache, vault notes and existing backups may retain copies.",
     },
     "study_history": {
         "title": "Study history",
@@ -56,6 +58,11 @@ _CATEGORIES = {
         "title": "Mains question bank",
         "description": "Your private question prompts, topics, provenance and optional attribution.",
         "warning": "This empties the bank. Frozen future set and unfinished full-paper items will be unavailable. Saved attempts and historical paper artifacts can retain prompt copies.",
+    },
+    "opinion_bank": {
+        "title": "Private opinion bank",
+        "description": "Your own issue, pro, con, trade-off and conclusion notes and optional exact local source locators.",
+        "warning": "This removes your private opinions and source locators, not the original PDFs or unrelated practice. Existing backups may retain copies.",
     },
     "review": {
         "title": "Review cards",
@@ -118,6 +125,7 @@ def _counts(conn: sqlite3.Connection) -> dict[str, int]:
         + count_mains_timed_sets(conn)
         + count_mains_full_papers(conn),
         "mains_questions": _count(conn, "select count(*) from mains_question"),
+        "opinion_bank": opinion_bank.count(conn),
         "review": _count(conn, "select count(*) from card"),
         "ai_cache": _count(conn, "select count(*) from llm_cache")
         + _count(conn, "select count(*) from llm_usage")
@@ -193,6 +201,7 @@ def delete_category(conn: sqlite3.Connection, category: str) -> None:
                 "delete from link where src_type='current_affairs' and dst_type='chunk' and kind='owner-related'"
             )
             clear_mains_citations(conn)
+            opinion_bank.detach_sources(conn)
             conn.execute("delete from question where source in ('generated','fallback')")
             conn.execute("delete from document")
             conn.execute("delete from setting where key glob 'syllabus_source_ref:*'")
@@ -212,6 +221,8 @@ def delete_category(conn: sqlite3.Connection, category: str) -> None:
             clear_mains_full_papers(conn)
         elif category == "mains_questions":
             conn.execute("delete from mains_question")
+        elif category == "opinion_bank":
+            opinion_bank.clear(conn)
         elif category == "review":
             conn.execute("delete from review_log")
             conn.execute("delete from card")

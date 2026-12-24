@@ -1,7 +1,9 @@
 import { DiagramTrainer } from '../mains/diagram-trainer'
+import { MainsArchivePanel } from '../mains/mains-archive-panel'
 import { PracticePanel } from '../mains/practice-panel'
 import { FullPaperPanel } from '../mains/full-paper-panel'
 import { RubricEditor } from '../mains/rubric-editor'
+import { OpinionBank } from '../opinions/opinion-bank'
 
 export function MainsScreen(): React.JSX.Element {
   return (
@@ -12,10 +14,12 @@ export function MainsScreen(): React.JSX.Element {
           Practice writing and review your answer with a local rubric.
         </p>
       </header>
+      <MainsArchivePanel />
       <PracticePanel />
       <FullPaperPanel />
       <DiagramTrainer />
       <RubricEditor />
+      <OpinionBank />
     </section>
   )
 }

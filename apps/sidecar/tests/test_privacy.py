@@ -78,6 +78,7 @@ def test_summary_lists_categories_with_counts_and_locations(client):
             "study_history",
             "mains_practice",
             "mains_questions",
+            "opinion_bank",
             "review",
             "ai_cache",
             "focus",

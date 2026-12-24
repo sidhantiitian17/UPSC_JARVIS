@@ -80,6 +80,167 @@ type Plan = {
   preview_only: true
   notes: string[]
 }
+type Scenario = {
+  status: 'feasible' | 'shortfall' | 'unknown'
+  known_available_minutes: number
+  known_shortfall_minutes: number
+  unknown_learning_days: number
+  overbooked_learning_days: number
+  completion_day: string | null
+}
+type CompletionRange = {
+  as_of: string
+  ontology_generation: string
+  roster_sha256: string
+  requested_minutes: number
+  deadline_day: string
+  conservative_capacity_percent: number
+  higher: Scenario
+  conservative: Scenario
+  conditional_range: [string, string] | null
+  observation: {
+    start_day: string
+    end_day: string
+    known_days: number
+    unknown_days: number
+    zero_days: number
+    nonzero_days: number
+    recorded_verified_seconds: number
+    recorded_average_seconds: number | null
+  }
+  preview_only: true
+}
+function validRange(
+  value: CompletionRange,
+  request: Request,
+  roster: Eligible,
+  percent: number,
+  history: number
+): boolean {
+  if (!value || !value.higher || !value.conservative || !value.observation) return false
+  const requested = request.targets.reduce((sum, t) => sum + t.remaining_minutes, 0)
+  const exam = instant(request.deadline_day)
+  const today = instant(value.as_of)
+  if (exam === null || today === null || value.as_of !== localStudyDay(new Date())) return false
+  const end = iso(exam - request.revision_buffer_days * DAY)
+  const o = value.observation
+  const validScenario = (s: Scenario): boolean => {
+    if (
+      !integer(s.known_available_minutes) ||
+      !integer(s.known_shortfall_minutes) ||
+      s.known_shortfall_minutes !== Math.max(0, requested - s.known_available_minutes) ||
+      !integer(s.unknown_learning_days, 730) ||
+      !integer(s.overbooked_learning_days, 730)
+    )
+      return false
+    if (s.unknown_learning_days > 0) return s.status === 'unknown' && s.completion_day === null
+    if (s.known_shortfall_minutes > 0) return s.status === 'shortfall' && s.completion_day === null
+    return (
+      s.status === 'feasible' &&
+      s.completion_day !== null &&
+      instant(s.completion_day) !== null &&
+      s.completion_day >= request.start_day &&
+      s.completion_day < end
+    )
+  }
+  const earlier = value.higher.completion_day,
+    later = value.conservative.completion_day
+  const validDates =
+    earlier !== null && later !== null
+      ? Array.isArray(value.conditional_range) &&
+        value.conditional_range.length === 2 &&
+        earlier <= later &&
+        value.conditional_range[0] === earlier &&
+        value.conditional_range[1] === later
+      : value.conditional_range === null
+  return (
+    value.preview_only === true &&
+    value.ontology_generation === roster.ontology_generation &&
+    value.roster_sha256 === roster.roster_sha256 &&
+    value.requested_minutes === requested &&
+    value.deadline_day === request.deadline_day &&
+    value.conservative_capacity_percent === percent &&
+    validScenario(value.higher) &&
+    validScenario(value.conservative) &&
+    value.conservative.known_available_minutes <= value.higher.known_available_minutes &&
+    validDates &&
+    o.start_day === iso(today - history * DAY) &&
+    o.end_day === iso(today - DAY) &&
+    integer(o.known_days, history) &&
+    integer(o.unknown_days, history) &&
+    o.known_days + o.unknown_days === history &&
+    integer(o.nonzero_days, history) &&
+    integer(o.zero_days, history) &&
+    o.nonzero_days + o.zero_days === o.known_days &&
+    integer(o.recorded_verified_seconds, history * 86400) &&
+    o.recorded_average_seconds ===
+      (o.unknown_days === 0 && o.known_days >= 7 && o.nonzero_days >= 3
+        ? Math.floor(o.recorded_verified_seconds / o.known_days)
+        : null)
+  )
+}
+function CompletionResult({ range }: { range: CompletionRange }): React.JSX.Element {
+  const o = range.observation
+  return (
+    <section
+      className="space-y-2 rounded border border-line p-3"
+      aria-label="Conditional completion range"
+    >
+      <h3 className="font-semibold">Conditional completion range</h3>
+      <p className="text-sm">
+        Selected workload only: {range.requested_minutes} owner-estimated minutes. Snapshot{' '}
+        {range.as_of}.
+      </p>
+      {range.conditional_range ? (
+        <p>
+          Estimated workload fits the entered capacity scenarios between{' '}
+          {range.conditional_range[0]} and {range.conditional_range[1]}.
+        </p>
+      ) : (
+        <p>
+          No conditional date range: one or both capacity scenarios are unknown or insufficient
+          before the exam.
+        </p>
+      )}
+      {[
+        { name: 'Entered capacity', scenario: range.higher },
+        { name: 'Reduced capacity', scenario: range.conservative }
+      ].map(({ name, scenario: s }) => (
+        <div key={name} className="rounded border border-line p-2 text-sm">
+          <p className="font-medium">
+            {name}: {s.status}
+          </p>
+          <p>
+            {s.known_available_minutes} known net minutes; {s.known_shortfall_minutes} min not
+            covered by known capacity.
+          </p>
+          <p>
+            {s.unknown_learning_days} unknown learning days; {s.overbooked_learning_days} overbooked
+            days.
+          </p>
+          {s.completion_day && <p>Conditional earliest fit: {s.completion_day}.</p>}
+        </div>
+      ))}
+      <h4 className="font-medium">Recorded source-checked receipt history</h4>
+      <p className="text-sm">
+        {o.start_day} to {o.end_day}: {o.known_days} readable days, {o.unknown_days} unknown,{' '}
+        {o.zero_days} with no qualifying receipt, {o.nonzero_days} with recorded receipts.
+      </p>
+      <p className="text-sm">
+        {o.recorded_verified_seconds} recorded receipt seconds.{' '}
+        {o.recorded_average_seconds === null
+          ? 'No descriptive daily average: insufficient or unreadable evidence.'
+          : `Descriptive mean: ${o.recorded_average_seconds} recorded seconds per calendar day.`}
+      </p>
+      <p className="text-xs text-muted">
+        Receipt history is not time spent on these selected topics or evidence of mastery. Zeros
+        mean no qualifying receipt recorded, not no study. Dates are conditional arithmetic from
+        your estimates, not a prediction, guarantee or plan commitment. Refresh when evidence or
+        assumptions change.
+      </p>
+    </section>
+  )
+}
 function validEligible(value: Eligible): boolean {
   return (
     !!value &&
@@ -379,6 +540,19 @@ export function BackwardPlanner(): React.JSX.Element {
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<{ node: Node; minutes: string }[]>([])
   const [result, setResult] = useState<Plan | null>(null)
+  const [range, setRange] = useState<CompletionRange | null>(null)
+  const [percent, setPercent] = useState('60')
+  const [history, setHistory] = useState('14')
+  const [localDay, setLocalDay] = useState(() => localStudyDay(new Date()))
+  useEffect(() => {
+    const refreshDay = (): void => setLocalDay(localStudyDay(new Date()))
+    const timer = window.setInterval(refreshDay, 15_000)
+    window.addEventListener('focus', refreshDay)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refreshDay)
+    }
+  }, [])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const lock = useRef(false)
@@ -391,6 +565,7 @@ export function BackwardPlanner(): React.JSX.Element {
   )
   const clear = (): void => {
     setResult(null)
+    setRange(null)
     setError('')
   }
   const run = async (work: (current: () => boolean) => Promise<void>): Promise<void> => {
@@ -455,7 +630,7 @@ export function BackwardPlanner(): React.JSX.Element {
     selected.length >= 1 &&
     selected.length <= 64 &&
     selected.every((item) => number(item.minutes, 100000, 1) !== null)
-  function preview(): void {
+  function preview(mode: 'plan' | 'range' = 'plan'): void {
     if (!valid || !eligible || bufferValue === null || reviewValue === null) return
     const roster = eligible
     const request: Request = {
@@ -476,6 +651,20 @@ export function BackwardPlanner(): React.JSX.Element {
       review_reserve_minutes: reviewValue
     }
     void run(async (current) => {
+      if (mode === 'range') {
+        const p = number(percent, 100, 10),
+          h = number(history, 28, 7)
+        if (p === null || h === null) throw Error('invalid scenario')
+        const response = await api<CompletionRange>('POST', '/planner/completion-range', {
+          plan: request,
+          conservative_capacity_percent: p,
+          history_days: h
+        })
+        if (!current()) return
+        if (!validRange(response, request, roster, p, h)) throw Error('invalid completion range')
+        setRange(response)
+        return
+      }
       const plan = await api<Plan>('POST', PATH, request)
       if (!current()) return
       if (!validPlan(plan, request, roster)) throw Error('invalid plan')
@@ -776,9 +965,67 @@ export function BackwardPlanner(): React.JSX.Element {
               </ol>
             )}
           </div>
-          <Button type="button" disabled={busy || !valid} onClick={preview}>
+          <Button type="button" disabled={busy || !valid} onClick={() => preview()}>
             Preview backward study plan
           </Button>
+          <details className="space-y-2 rounded border border-line p-2">
+            <summary className="cursor-pointer font-medium">
+              Compare conditional completion capacity
+            </summary>
+            <p className="text-sm text-muted">
+              Use the same selected workload, entered daily capacity, reservations and exam buffer.
+              Compare the entered capacity with a lower-capacity scenario; recorded history is shown
+              separately.
+            </p>
+            <label className="text-sm">
+              Reduced capacity (% of entered)
+              <input
+                className={FIELD}
+                type="number"
+                min={10}
+                max={100}
+                value={percent}
+                disabled={busy}
+                onChange={(event) => {
+                  setPercent(event.target.value)
+                  clear()
+                }}
+              />
+            </label>
+            <label className="text-sm">
+              Completed history days
+              <input
+                className={FIELD}
+                type="number"
+                min={7}
+                max={28}
+                value={history}
+                disabled={busy}
+                onChange={(event) => {
+                  setHistory(event.target.value)
+                  clear()
+                }}
+              />
+            </label>
+            <Button
+              type="button"
+              disabled={
+                busy ||
+                !valid ||
+                number(percent, 100, 10) === null ||
+                number(history, 28, 7) === null
+              }
+              onClick={() => preview('range')}
+            >
+              Compare capacity scenarios
+            </Button>
+          </details>
+          {range && range.as_of === localDay && <CompletionResult range={range} />}
+          {range && range.as_of !== localDay && (
+            <p role="status">
+              The local day changed. Compare capacity scenarios again for a current snapshot.
+            </p>
+          )}
           {busy && <p role="status">Reading the current local planner evidence…</p>}
           {error && (
             <p role="alert" className="text-sm">

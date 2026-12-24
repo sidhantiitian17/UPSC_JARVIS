@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { OpinionBank } from '../opinions/opinion-bank'
 import {
   buildPracticeQuestions,
   PANEL_STYLES,
@@ -51,8 +52,8 @@ export function InterviewScreen(): React.JSX.Element {
         </p>
       </header>
       <p className="max-w-prose text-sm text-muted">
-        Original practice questions, not predictions. Topics and drafts are not saved or sent.
-        Leaving this screen discards them. No score is assigned.
+        Original practice questions, not predictions. Rehearsal topics and drafts are not saved or
+        sent. Leaving this screen discards them. No score is assigned.
       </p>
 
       {rehearsal && question ? (
@@ -181,6 +182,7 @@ export function InterviewScreen(): React.JSX.Element {
           <li>If rehearsing in interview clothes, check comfort and freedom to sit upright.</li>
         </ul>
       </aside>
+      <OpinionBank />
     </section>
   )
 }

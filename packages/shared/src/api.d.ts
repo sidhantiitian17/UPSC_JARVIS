@@ -278,6 +278,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/current-affairs/monthly/compilation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compilation Preview */
+        get: operations["compilation_preview_current_affairs_monthly_compilation_get"];
+        put?: never;
+        /** Compilation Save */
+        post: operations["compilation_save_current_affairs_monthly_compilation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/current-affairs/places": {
         parameters: {
             query?: never;
@@ -1975,6 +1993,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/opinions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inventory */
+        get: operations["inventory_opinions_get"];
+        put?: never;
+        /** Create */
+        post: operations["create_opinions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/opinions/source-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["preview_opinions_source_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/opinions/{ident}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["read_opinions__ident__get"];
+        /** Edit */
+        put: operations["edit_opinions__ident__put"];
+        post?: never;
+        /** Remove */
+        delete: operations["remove_opinions__ident__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/opinions/{ident}/source-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review */
+        post: operations["review_opinions__ident__source_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/planner/commit": {
         parameters: {
             query?: never;
@@ -1986,6 +2075,23 @@ export interface paths {
         put?: never;
         /** Commit */
         post: operations["commit_planner_commit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/planner/completion-range": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Completion Range Draft */
+        post: operations["completion_range_draft_planner_completion_range_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4614,17 +4720,73 @@ export interface components {
             /** Sources */
             sources: components["schemas"]["BookCandidate"][];
         };
-        /** Confirm */
-        Confirm: {
-            /**
-             * Confirmed
-             * @constant
-             */
-            confirmed: true;
+        /** CompilationOut */
+        CompilationOut: {
             /** Digest */
             digest: string;
-            /** Nonce */
-            nonce: string;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Filename */
+            filename: string;
+            /** Markdown */
+            markdown: string;
+            /** Month */
+            month: string;
+            /** Save Token */
+            save_token?: string | null;
+            /**
+             * Timezone
+             * @default Asia/Kolkata
+             * @constant
+             */
+            timezone: "Asia/Kolkata";
+            /** Total */
+            total: number;
+            /** Vault Available */
+            vault_available: boolean;
+        };
+        /** CompletionRange */
+        CompletionRange: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Conditional Range */
+            conditional_range: [
+                string,
+                string
+            ] | null;
+            conservative: components["schemas"]["Scenario"];
+            /** Conservative Capacity Percent */
+            conservative_capacity_percent: number;
+            /**
+             * Deadline Day
+             * Format: date
+             */
+            deadline_day: string;
+            higher: components["schemas"]["Scenario"];
+            observation: components["schemas"]["Observation"];
+            /** Ontology Generation */
+            ontology_generation: string;
+            /**
+             * Preview Only
+             * @default true
+             * @constant
+             */
+            preview_only: true;
+            /** Requested Minutes */
+            requested_minutes: number;
+            /** Roster Sha256 */
+            roster_sha256: string;
+        };
+        /** CompletionRangeRequest */
+        CompletionRangeRequest: {
+            /** Conservative Capacity Percent */
+            conservative_capacity_percent: number;
+            /** History Days */
+            history_days: number;
+            plan: components["schemas"]["LongRangeRequest"];
         };
         /** ConfirmAction */
         ConfirmAction: {
@@ -4708,24 +4870,6 @@ export interface components {
              * @constant
              */
             worker_connected: false;
-        };
-        /** Create */
-        Create: {
-            /**
-             * Category
-             * @enum {string}
-             */
-            category: "judgment" | "report" | "committee" | "quote" | "stat";
-            /** Chunk Id */
-            chunk_id: number;
-            /** Confirmed */
-            confirmed: boolean;
-            /** Document Id */
-            document_id: number;
-            /** Owner Note */
-            owner_note: string;
-            /** Source Digest */
-            source_digest: string;
         };
         /** CsatChoiceIn */
         CsatChoiceIn: {
@@ -5049,6 +5193,29 @@ export interface components {
             /** Unmeasured Interval */
             unmeasured_interval: number;
         };
+        /** Detail */
+        Detail: {
+            /** Con */
+            con: string;
+            /** Conclusion */
+            conclusion: string;
+            /** Id */
+            id: string;
+            /** Issue */
+            issue: string;
+            /** Pro */
+            pro: string;
+            /** Revision */
+            revision: string;
+            source: components["schemas"]["jarvis__library__compare__PassageRef"] | null;
+            /**
+             * Source Status
+             * @enum {string}
+             */
+            source_status: "none" | "pending-check";
+            /** Tradeoff */
+            tradeoff: string;
+        };
         /** DistractorNotesIn */
         DistractorNotesIn: {
             /** Confirmed */
@@ -5231,22 +5398,6 @@ export interface components {
              * @enum {string}
              */
             source: "generated" | "fallback" | "pyq";
-        };
-        /** Edit */
-        Edit: {
-            /**
-             * Category
-             * @enum {string}
-             */
-            category: "judgment" | "report" | "committee" | "quote" | "stat";
-            /** Confirmed */
-            confirmed: boolean;
-            /** Owner Note */
-            owner_note: string;
-            /** Source Digest */
-            source_digest: string;
-            /** Version */
-            version: number;
         };
         /** EditIn */
         EditIn: {
@@ -5797,30 +5948,6 @@ export interface components {
             tomorrow: components["schemas"]["IntentionOut"] | null;
             /** Tomorrow Date */
             tomorrow_date: string;
-        };
-        /** Inventory */
-        Inventory: {
-            /**
-             * Category
-             * @enum {string}
-             */
-            category: "judgment" | "report" | "committee" | "quote" | "stat";
-            /** Document Id */
-            document_id: number;
-            /** Document Title */
-            document_title: string;
-            /** Id */
-            id: string;
-            /** Page */
-            page: number;
-            /**
-             * Status
-             * @default needs-check
-             * @constant
-             */
-            status: "needs-check";
-            /** Version */
-            version: number;
         };
         /** LectureHit */
         LectureHit: {
@@ -6711,6 +6838,31 @@ export interface components {
             /** Token */
             token: string | null;
         };
+        /** Observation */
+        Observation: {
+            /**
+             * End Day
+             * Format: date
+             */
+            end_day: string;
+            /** Known Days */
+            known_days: number;
+            /** Nonzero Days */
+            nonzero_days: number;
+            /** Recorded Average Seconds */
+            recorded_average_seconds: number | null;
+            /** Recorded Verified Seconds */
+            recorded_verified_seconds: number;
+            /**
+             * Start Day
+             * Format: date
+             */
+            start_day: string;
+            /** Unknown Days */
+            unknown_days: number;
+            /** Zero Days */
+            zero_days: number;
+        };
         /** OcrPreview */
         OcrPreview: {
             /**
@@ -6930,13 +7082,6 @@ export interface components {
              * @enum {string}
              */
             status: "verified" | "pending";
-        };
-        /** PassageRef */
-        "PassageRef-Output": {
-            /** Receipt */
-            receipt: string;
-            /** Target Id */
-            target_id: string;
         };
         /** PassageRequest */
         PassageRequest: {
@@ -7983,6 +8128,15 @@ export interface components {
              */
             source: "YouTube";
         };
+        /** Review */
+        Review: {
+            passage?: components["schemas"]["ComparedPassage"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "none" | "pending-check" | "verified-local-edition";
+        };
         /** ReviewAnswerIn */
         ReviewAnswerIn: {
             /** Chosen Index */
@@ -8248,6 +8402,20 @@ export interface components {
             /** Samples */
             samples: components["schemas"]["Sample"][];
         };
+        /** SaveCompilation */
+        SaveCompilation: {
+            /**
+             * Confirmed
+             * @constant
+             */
+            confirmed: true;
+            /** Digest */
+            digest: string;
+            /** Month */
+            month: string;
+            /** Save Token */
+            save_token: string;
+        };
         /** SaveDashboardIn */
         SaveDashboardIn: {
             /** Revision */
@@ -8318,12 +8486,39 @@ export interface components {
             /** Review Digest */
             review_digest: string;
         };
+        /** SavedCompilation */
+        SavedCompilation: {
+            /** Cleanup Warning */
+            cleanup_warning?: string | null;
+            /** Digest */
+            digest: string;
+            /** Filename */
+            filename: string;
+        };
         /** SavedStudyCard */
         SavedStudyCard: {
             /** Card Id */
             card_id: number;
             /** Question Id */
             question_id: number;
+        };
+        /** Scenario */
+        Scenario: {
+            /** Completion Day */
+            completion_day: string | null;
+            /** Known Available Minutes */
+            known_available_minutes: number;
+            /** Known Shortfall Minutes */
+            known_shortfall_minutes: number;
+            /** Overbooked Learning Days */
+            overbooked_learning_days: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "feasible" | "shortfall" | "unknown";
+            /** Unknown Learning Days */
+            unknown_learning_days: number;
         };
         /** SchedulableCard */
         SchedulableCard: {
@@ -9472,7 +9667,7 @@ export interface components {
             due: boolean;
             /** Note */
             note: string;
-            passage_ref?: components["schemas"]["PassageRef-Output"] | null;
+            passage_ref?: components["schemas"]["jarvis__current_affairs__tracker__PassageRef"] | null;
             /**
              * Provenance
              * @default owner_supplied_snapshot
@@ -9719,6 +9914,18 @@ export interface components {
             /** Verified Minutes */
             verified_minutes: number;
         };
+        /** Confirm */
+        jarvis__brain__ui_mods__Confirm: {
+            /**
+             * Confirmed
+             * @constant
+             */
+            confirmed: true;
+            /** Digest */
+            digest: string;
+            /** Nonce */
+            nonce: string;
+        };
         /** PassageRef */
         jarvis__current_affairs__tracker__PassageRef: {
             /** Receipt */
@@ -9734,6 +9941,124 @@ export interface components {
             document_id: number;
             /** Source Digest */
             source_digest: string;
+        };
+        /** Confirm */
+        jarvis__mains__opinion_bank__Confirm: {
+            /** Confirmed */
+            confirmed: boolean;
+            /** Expected Revision */
+            expected_revision: string;
+        };
+        /** Create */
+        jarvis__mains__opinion_bank__Create: {
+            /** Con */
+            con: string;
+            /** Conclusion */
+            conclusion: string;
+            /** Confirmed */
+            confirmed: boolean;
+            /** Issue */
+            issue: string;
+            /** Pro */
+            pro: string;
+            source?: components["schemas"]["jarvis__library__compare__PassageRef"] | null;
+            /** Tradeoff */
+            tradeoff: string;
+        };
+        /** Edit */
+        jarvis__mains__opinion_bank__Edit: {
+            /** Con */
+            con: string;
+            /** Conclusion */
+            conclusion: string;
+            /** Confirmed */
+            confirmed: boolean;
+            /** Expected Revision */
+            expected_revision: string;
+            /** Issue */
+            issue: string;
+            /** Pro */
+            pro: string;
+            source?: components["schemas"]["jarvis__library__compare__PassageRef"] | null;
+            /**
+             * Source Action
+             * @enum {string}
+             */
+            source_action: "keep" | "attach" | "clear";
+            /** Tradeoff */
+            tradeoff: string;
+        };
+        /** Inventory */
+        jarvis__mains__opinion_bank__Inventory: {
+            /** Id */
+            id: string;
+            /** Issue */
+            issue: string;
+            /** Revision */
+            revision: string;
+            /**
+             * Source Status
+             * @enum {string}
+             */
+            source_status: "none" | "pending-check";
+        };
+        /** Create */
+        jarvis__mains__value_bank__Create: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "judgment" | "report" | "committee" | "quote" | "stat";
+            /** Chunk Id */
+            chunk_id: number;
+            /** Confirmed */
+            confirmed: boolean;
+            /** Document Id */
+            document_id: number;
+            /** Owner Note */
+            owner_note: string;
+            /** Source Digest */
+            source_digest: string;
+        };
+        /** Edit */
+        jarvis__mains__value_bank__Edit: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "judgment" | "report" | "committee" | "quote" | "stat";
+            /** Confirmed */
+            confirmed: boolean;
+            /** Owner Note */
+            owner_note: string;
+            /** Source Digest */
+            source_digest: string;
+            /** Version */
+            version: number;
+        };
+        /** Inventory */
+        jarvis__mains__value_bank__Inventory: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "judgment" | "report" | "committee" | "quote" | "stat";
+            /** Document Id */
+            document_id: number;
+            /** Document Title */
+            document_title: string;
+            /** Id */
+            id: string;
+            /** Page */
+            page: number;
+            /**
+             * Status
+             * @default needs-check
+             * @constant
+             */
+            status: "needs-check";
+            /** Version */
+            version: number;
         };
         /** Day */
         jarvis__planner__long_range__Day: {
@@ -10351,6 +10676,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MonthlyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compilation_preview_current_affairs_monthly_compilation_get: {
+        parameters: {
+            query: {
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompilationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compilation_save_current_affairs_monthly_compilation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveCompilation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedCompilation"];
                 };
             };
             /** @description Validation Error */
@@ -13678,7 +14067,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Inventory"][];
+                    "application/json": components["schemas"]["jarvis__mains__value_bank__Inventory"][];
                 };
             };
         };
@@ -13692,7 +14081,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Create"];
+                "application/json": components["schemas"]["jarvis__mains__value_bank__Create"];
             };
         };
         responses: {
@@ -13760,7 +14149,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Edit"];
+                "application/json": components["schemas"]["jarvis__mains__value_bank__Edit"];
             };
         };
         responses: {
@@ -14035,7 +14424,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Confirm"];
+                "application/json": components["schemas"]["jarvis__brain__ui_mods__Confirm"];
             };
         };
         responses: {
@@ -14211,6 +14600,226 @@ export interface operations {
             };
         };
     };
+    inventory_opinions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["jarvis__mains__opinion_bank__Inventory"][];
+                };
+            };
+        };
+    };
+    create_opinions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["jarvis__mains__opinion_bank__Create"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Detail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_opinions_source_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Select"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComparedPassage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_opinions__ident__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ident: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Detail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_opinions__ident__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ident: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["jarvis__mains__opinion_bank__Edit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Detail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_opinions__ident__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ident: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["jarvis__mains__opinion_bank__Confirm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_opinions__ident__source_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ident: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["jarvis__mains__opinion_bank__Confirm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     commit_planner_commit_post: {
         parameters: {
             query?: never;
@@ -14231,6 +14840,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Committed"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    completion_range_draft_planner_completion_range_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompletionRangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompletionRange"];
                 };
             };
             /** @description Validation Error */

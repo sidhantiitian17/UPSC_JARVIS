@@ -160,6 +160,12 @@ def _validate_snapshot(path: Path, *, scrubbed: bool, schema_version: int | None
             )
         ):
             raise BackupError("The backup contains excluded live ontology or review authority.")
+        from jarvis.mains import opinion_bank
+
+        try:
+            opinion_bank.validate_snapshot(db)
+        except opinion_bank.Conflict as exc:
+            raise BackupError("The backup contains an invalid private opinion bank.") from exc
         if version >= 25:
             from jarvis.mains.full_paper_artifact import ArtifactConflict, validate_artifact
 

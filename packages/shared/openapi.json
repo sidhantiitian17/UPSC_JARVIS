@@ -2268,31 +2268,181 @@
         "title": "ComparisonOut",
         "type": "object"
       },
-      "Confirm": {
-        "additionalProperties": false,
+      "CompilationOut": {
         "properties": {
-          "confirmed": {
-            "const": true,
-            "title": "Confirmed",
-            "type": "boolean"
-          },
           "digest": {
-            "pattern": "^[a-f0-9]{64}$",
             "title": "Digest",
             "type": "string"
           },
-          "nonce": {
-            "pattern": "^[a-f0-9]{32}$",
-            "title": "Nonce",
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "markdown": {
+            "title": "Markdown",
+            "type": "string"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "save_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Save Token"
+          },
+          "timezone": {
+            "const": "Asia/Kolkata",
+            "default": "Asia/Kolkata",
+            "title": "Timezone",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "vault_available": {
+            "title": "Vault Available",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "month",
+          "total",
+          "markdown",
+          "digest",
+          "filename",
+          "vault_available"
+        ],
+        "title": "CompilationOut",
+        "type": "object"
+      },
+      "CompletionRange": {
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "conditional_range": {
+            "anyOf": [
+              {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "format": "date",
+                    "type": "string"
+                  },
+                  {
+                    "format": "date",
+                    "type": "string"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conditional Range"
+          },
+          "conservative": {
+            "$ref": "#/components/schemas/Scenario"
+          },
+          "conservative_capacity_percent": {
+            "title": "Conservative Capacity Percent",
+            "type": "integer"
+          },
+          "deadline_day": {
+            "format": "date",
+            "title": "Deadline Day",
+            "type": "string"
+          },
+          "higher": {
+            "$ref": "#/components/schemas/Scenario"
+          },
+          "observation": {
+            "$ref": "#/components/schemas/Observation"
+          },
+          "ontology_generation": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Ontology Generation",
+            "type": "string"
+          },
+          "preview_only": {
+            "const": true,
+            "default": true,
+            "title": "Preview Only",
+            "type": "boolean"
+          },
+          "requested_minutes": {
+            "title": "Requested Minutes",
+            "type": "integer"
+          },
+          "roster_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Roster Sha256",
             "type": "string"
           }
         },
         "required": [
-          "nonce",
-          "digest",
-          "confirmed"
+          "as_of",
+          "ontology_generation",
+          "roster_sha256",
+          "requested_minutes",
+          "deadline_day",
+          "conservative_capacity_percent",
+          "higher",
+          "conservative",
+          "conditional_range",
+          "observation"
         ],
-        "title": "Confirm",
+        "title": "CompletionRange",
+        "type": "object"
+      },
+      "CompletionRangeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "conservative_capacity_percent": {
+            "maximum": 100.0,
+            "minimum": 10.0,
+            "title": "Conservative Capacity Percent",
+            "type": "integer"
+          },
+          "history_days": {
+            "maximum": 28.0,
+            "minimum": 7.0,
+            "title": "History Days",
+            "type": "integer"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/LongRangeRequest"
+          }
+        },
+        "required": [
+          "plan",
+          "conservative_capacity_percent",
+          "history_days"
+        ],
+        "title": "CompletionRangeRequest",
         "type": "object"
       },
       "ConfirmAction": {
@@ -2516,59 +2666,6 @@
           "last_result"
         ],
         "title": "ConsentView",
-        "type": "object"
-      },
-      "Create": {
-        "additionalProperties": false,
-        "properties": {
-          "category": {
-            "enum": [
-              "judgment",
-              "report",
-              "committee",
-              "quote",
-              "stat"
-            ],
-            "title": "Category",
-            "type": "string"
-          },
-          "chunk_id": {
-            "maximum": 9.223372036854776e+18,
-            "minimum": 1.0,
-            "title": "Chunk Id",
-            "type": "integer"
-          },
-          "confirmed": {
-            "title": "Confirmed",
-            "type": "boolean"
-          },
-          "document_id": {
-            "maximum": 9.223372036854776e+18,
-            "minimum": 1.0,
-            "title": "Document Id",
-            "type": "integer"
-          },
-          "owner_note": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Owner Note",
-            "type": "string"
-          },
-          "source_digest": {
-            "pattern": "^[a-f0-9]{64}$",
-            "title": "Source Digest",
-            "type": "string"
-          }
-        },
-        "required": [
-          "document_id",
-          "chunk_id",
-          "source_digest",
-          "category",
-          "owner_note",
-          "confirmed"
-        ],
-        "title": "Create",
         "type": "object"
       },
       "CsatChoiceIn": {
@@ -3345,6 +3442,82 @@
         "title": "DelayedRetrievalOut",
         "type": "object"
       },
+      "Detail": {
+        "additionalProperties": false,
+        "properties": {
+          "con": {
+            "maxLength": 1200,
+            "minLength": 1,
+            "title": "Con",
+            "type": "string"
+          },
+          "conclusion": {
+            "maxLength": 1200,
+            "minLength": 1,
+            "title": "Conclusion",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "issue": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Issue",
+            "type": "string"
+          },
+          "pro": {
+            "maxLength": 1200,
+            "minLength": 1,
+            "title": "Pro",
+            "type": "string"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Revision",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/jarvis__library__compare__PassageRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_status": {
+            "enum": [
+              "none",
+              "pending-check"
+            ],
+            "title": "Source Status",
+            "type": "string"
+          },
+          "tradeoff": {
+            "maxLength": 1200,
+            "minLength": 1,
+            "title": "Tradeoff",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issue",
+          "pro",
+          "con",
+          "tradeoff",
+          "conclusion",
+          "id",
+          "revision",
+          "source",
+          "source_status"
+        ],
+        "title": "Detail",
+        "type": "object"
+      },
       "DistractorNotesIn": {
         "additionalProperties": false,
         "properties": {
@@ -3840,52 +4013,6 @@
           "due"
         ],
         "title": "DueSource",
-        "type": "object"
-      },
-      "Edit": {
-        "additionalProperties": false,
-        "properties": {
-          "category": {
-            "enum": [
-              "judgment",
-              "report",
-              "committee",
-              "quote",
-              "stat"
-            ],
-            "title": "Category",
-            "type": "string"
-          },
-          "confirmed": {
-            "title": "Confirmed",
-            "type": "boolean"
-          },
-          "owner_note": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Owner Note",
-            "type": "string"
-          },
-          "source_digest": {
-            "pattern": "^[a-f0-9]{64}$",
-            "title": "Source Digest",
-            "type": "string"
-          },
-          "version": {
-            "maximum": 9.223372036854776e+18,
-            "minimum": 1.0,
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "category",
-          "owner_note",
-          "version",
-          "confirmed",
-          "source_digest"
-        ],
-        "title": "Edit",
         "type": "object"
       },
       "EditIn": {
@@ -5495,62 +5622,6 @@
           "subjects"
         ],
         "title": "IntentionSnapshot",
-        "type": "object"
-      },
-      "Inventory": {
-        "properties": {
-          "category": {
-            "enum": [
-              "judgment",
-              "report",
-              "committee",
-              "quote",
-              "stat"
-            ],
-            "title": "Category",
-            "type": "string"
-          },
-          "document_id": {
-            "maximum": 9.223372036854776e+18,
-            "minimum": 1.0,
-            "title": "Document Id",
-            "type": "integer"
-          },
-          "document_title": {
-            "title": "Document Title",
-            "type": "string"
-          },
-          "id": {
-            "pattern": "^[0-9a-f]{32}$",
-            "title": "Id",
-            "type": "string"
-          },
-          "page": {
-            "title": "Page",
-            "type": "integer"
-          },
-          "status": {
-            "const": "needs-check",
-            "default": "needs-check",
-            "title": "Status",
-            "type": "string"
-          },
-          "version": {
-            "maximum": 9.223372036854776e+18,
-            "minimum": 1.0,
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "category",
-          "document_id",
-          "document_title",
-          "page",
-          "version"
-        ],
-        "title": "Inventory",
         "type": "object"
       },
       "LectureHit": {
@@ -8061,6 +8132,63 @@
         "title": "NotebookSaveIn",
         "type": "object"
       },
+      "Observation": {
+        "properties": {
+          "end_day": {
+            "format": "date",
+            "title": "End Day",
+            "type": "string"
+          },
+          "known_days": {
+            "title": "Known Days",
+            "type": "integer"
+          },
+          "nonzero_days": {
+            "title": "Nonzero Days",
+            "type": "integer"
+          },
+          "recorded_average_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded Average Seconds"
+          },
+          "recorded_verified_seconds": {
+            "title": "Recorded Verified Seconds",
+            "type": "integer"
+          },
+          "start_day": {
+            "format": "date",
+            "title": "Start Day",
+            "type": "string"
+          },
+          "unknown_days": {
+            "title": "Unknown Days",
+            "type": "integer"
+          },
+          "zero_days": {
+            "title": "Zero Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start_day",
+          "end_day",
+          "known_days",
+          "unknown_days",
+          "zero_days",
+          "nonzero_days",
+          "recorded_verified_seconds",
+          "recorded_average_seconds"
+        ],
+        "title": "Observation",
+        "type": "object"
+      },
       "OcrPreview": {
         "properties": {
           "engine": {
@@ -8628,27 +8756,6 @@
           "status"
         ],
         "title": "PassageOut",
-        "type": "object"
-      },
-      "PassageRef-Output": {
-        "additionalProperties": false,
-        "properties": {
-          "receipt": {
-            "pattern": "^[a-f0-9]{64}$",
-            "title": "Receipt",
-            "type": "string"
-          },
-          "target_id": {
-            "pattern": "^[1-9][0-9]{0,18}$",
-            "title": "Target Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "target_id",
-          "receipt"
-        ],
-        "title": "PassageRef",
         "type": "object"
       },
       "PassageRequest": {
@@ -11773,6 +11880,35 @@
         "title": "Results",
         "type": "object"
       },
+      "Review": {
+        "additionalProperties": false,
+        "properties": {
+          "passage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparedPassage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "none",
+              "pending-check",
+              "verified-local-edition"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Review",
+        "type": "object"
+      },
       "ReviewAnswerIn": {
         "additionalProperties": false,
         "properties": {
@@ -12534,6 +12670,39 @@
         "title": "SamplesIn",
         "type": "object"
       },
+      "SaveCompilation": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "const": true,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "month": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+            "title": "Month",
+            "type": "string"
+          },
+          "save_token": {
+            "pattern": "^[a-f0-9]{32}\\.[a-f0-9]{64}$",
+            "title": "Save Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "digest",
+          "save_token",
+          "confirmed"
+        ],
+        "title": "SaveCompilation",
+        "type": "object"
+      },
       "SaveDashboardIn": {
         "additionalProperties": false,
         "properties": {
@@ -12750,6 +12919,35 @@
         "title": "SaveTemplate",
         "type": "object"
       },
+      "SavedCompilation": {
+        "properties": {
+          "cleanup_warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cleanup Warning"
+          },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "digest"
+        ],
+        "title": "SavedCompilation",
+        "type": "object"
+      },
       "SavedStudyCard": {
         "properties": {
           "card_id": {
@@ -12766,6 +12964,57 @@
           "question_id"
         ],
         "title": "SavedStudyCard",
+        "type": "object"
+      },
+      "Scenario": {
+        "properties": {
+          "completion_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completion Day"
+          },
+          "known_available_minutes": {
+            "title": "Known Available Minutes",
+            "type": "integer"
+          },
+          "known_shortfall_minutes": {
+            "title": "Known Shortfall Minutes",
+            "type": "integer"
+          },
+          "overbooked_learning_days": {
+            "title": "Overbooked Learning Days",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "feasible",
+              "shortfall",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "unknown_learning_days": {
+            "title": "Unknown Learning Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "known_available_minutes",
+          "known_shortfall_minutes",
+          "unknown_learning_days",
+          "overbooked_learning_days",
+          "completion_day"
+        ],
+        "title": "Scenario",
         "type": "object"
       },
       "SchedulableCard": {
@@ -16302,7 +16551,7 @@
           "passage_ref": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PassageRef-Output"
+                "$ref": "#/components/schemas/jarvis__current_affairs__tracker__PassageRef"
               },
               {
                 "type": "null"
@@ -17071,6 +17320,33 @@
         "title": "Yesterday",
         "type": "object"
       },
+      "jarvis__brain__ui_mods__Confirm": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "const": true,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "nonce": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Nonce",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nonce",
+          "digest",
+          "confirmed"
+        ],
+        "title": "Confirm",
+        "type": "object"
+      },
       "jarvis__current_affairs__tracker__PassageRef": {
         "additionalProperties": false,
         "properties": {
@@ -17119,6 +17395,352 @@
           "source_digest"
         ],
         "title": "PassageRef",
+        "type": "object"
+      },
+      "jarvis__mains__opinion_bank__Confirm": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "expected_revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Expected Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "confirmed"
+        ],
+        "title": "Confirm",
+        "type": "object"
+      },
+      "jarvis__mains__opinion_bank__Create": {
+        "additionalProperties": false,
+        "properties": {
+          "con": {
+            "maxLength": 1200,
+            "minLength": 1,
+            "title": "Con",
+            "type": "string"
+          },
+          "conclusion": {
+            "maxLength": 1200,
+            "minLength": 1,
+            "title": "Conclusion",
+            "type": "string"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "issue": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Issue",
+            "type": "string"
+          },
+          "pro": {
+            "maxLength": 1200,
+            "minLength": 1,
+            "title": "Pro",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/jarvis__library__compare__PassageRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tradeoff": {
+            "maxLength": 1200,
+            "minLength": 1,
+            "title": "Tradeoff",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issue",
+          "pro",
+          "con",
+          "tradeoff",
+          "conclusion",
+          "confirmed"
+        ],
+        "title": "Create",
+        "type": "object"
+      },
+      "jarvis__mains__opinion_bank__Edit": {
+        "additionalProperties": false,
+        "properties": {
+          "con": {
+            "maxLength": 1200,
+            "minLength": 1,
+            "title": "Con",
+            "type": "string"
+          },
+          "conclusion": {
+            "maxLength": 1200,
+            "minLength": 1,
+            "title": "Conclusion",
+            "type": "string"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "expected_revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Expected Revision",
+            "type": "string"
+          },
+          "issue": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Issue",
+            "type": "string"
+          },
+          "pro": {
+            "maxLength": 1200,
+            "minLength": 1,
+            "title": "Pro",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/jarvis__library__compare__PassageRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_action": {
+            "enum": [
+              "keep",
+              "attach",
+              "clear"
+            ],
+            "title": "Source Action",
+            "type": "string"
+          },
+          "tradeoff": {
+            "maxLength": 1200,
+            "minLength": 1,
+            "title": "Tradeoff",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issue",
+          "pro",
+          "con",
+          "tradeoff",
+          "conclusion",
+          "confirmed",
+          "expected_revision",
+          "source_action"
+        ],
+        "title": "Edit",
+        "type": "object"
+      },
+      "jarvis__mains__opinion_bank__Inventory": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "issue": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Issue",
+            "type": "string"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Revision",
+            "type": "string"
+          },
+          "source_status": {
+            "enum": [
+              "none",
+              "pending-check"
+            ],
+            "title": "Source Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "issue",
+          "revision",
+          "source_status"
+        ],
+        "title": "Inventory",
+        "type": "object"
+      },
+      "jarvis__mains__value_bank__Create": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "enum": [
+              "judgment",
+              "report",
+              "committee",
+              "quote",
+              "stat"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "chunk_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Chunk Id",
+            "type": "integer"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "document_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "owner_note": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Owner Note",
+            "type": "string"
+          },
+          "source_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Source Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "chunk_id",
+          "source_digest",
+          "category",
+          "owner_note",
+          "confirmed"
+        ],
+        "title": "Create",
+        "type": "object"
+      },
+      "jarvis__mains__value_bank__Edit": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "enum": [
+              "judgment",
+              "report",
+              "committee",
+              "quote",
+              "stat"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "owner_note": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Owner Note",
+            "type": "string"
+          },
+          "source_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Source Digest",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category",
+          "owner_note",
+          "version",
+          "confirmed",
+          "source_digest"
+        ],
+        "title": "Edit",
+        "type": "object"
+      },
+      "jarvis__mains__value_bank__Inventory": {
+        "properties": {
+          "category": {
+            "enum": [
+              "judgment",
+              "report",
+              "committee",
+              "quote",
+              "stat"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "document_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "document_title": {
+            "title": "Document Title",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "status": {
+            "const": "needs-check",
+            "default": "needs-check",
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "document_id",
+          "document_title",
+          "page",
+          "version"
+        ],
+        "title": "Inventory",
         "type": "object"
       },
       "jarvis__planner__long_range__Day": {
@@ -18151,6 +18773,89 @@
           }
         },
         "summary": "Monthly Review",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
+    "/current-affairs/monthly/compilation": {
+      "get": {
+        "operationId": "compilation_preview_current_affairs_monthly_compilation_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "maxLength": 7,
+              "minLength": 7,
+              "title": "Month",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompilationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Compilation Preview",
+        "tags": [
+          "current-affairs"
+        ]
+      },
+      "post": {
+        "operationId": "compilation_save_current_affairs_monthly_compilation_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCompilation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedCompilation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Compilation Save",
         "tags": [
           "current-affairs"
         ]
@@ -22802,7 +23507,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/Inventory"
+                    "$ref": "#/components/schemas/jarvis__mains__value_bank__Inventory"
                   },
                   "title": "Response Inventory Mains Value Bank Get",
                   "type": "array"
@@ -22823,7 +23528,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Create"
+                "$ref": "#/components/schemas/jarvis__mains__value_bank__Create"
               }
             }
           },
@@ -22961,7 +23666,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Edit"
+                "$ref": "#/components/schemas/jarvis__mains__value_bank__Edit"
               }
             }
           },
@@ -23283,7 +23988,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Confirm"
+                "$ref": "#/components/schemas/jarvis__brain__ui_mods__Confirm"
               }
             }
           },
@@ -23500,6 +24205,302 @@
         ]
       }
     },
+    "/opinions": {
+      "get": {
+        "operationId": "inventory_opinions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/jarvis__mains__opinion_bank__Inventory"
+                  },
+                  "title": "Response Inventory Opinions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Inventory",
+        "tags": [
+          "opinions"
+        ]
+      },
+      "post": {
+        "operationId": "create_opinions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/jarvis__mains__opinion_bank__Create"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Detail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create",
+        "tags": [
+          "opinions"
+        ]
+      }
+    },
+    "/opinions/source-preview": {
+      "post": {
+        "operationId": "preview_opinions_source_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Select"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComparedPassage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview",
+        "tags": [
+          "opinions"
+        ]
+      }
+    },
+    "/opinions/{ident}": {
+      "delete": {
+        "operationId": "remove_opinions__ident__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ident",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Ident",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/jarvis__mains__opinion_bank__Confirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove",
+        "tags": [
+          "opinions"
+        ]
+      },
+      "get": {
+        "operationId": "read_opinions__ident__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ident",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Ident",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Detail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read",
+        "tags": [
+          "opinions"
+        ]
+      },
+      "put": {
+        "operationId": "edit_opinions__ident__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ident",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Ident",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/jarvis__mains__opinion_bank__Edit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Detail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit",
+        "tags": [
+          "opinions"
+        ]
+      }
+    },
+    "/opinions/{ident}/source-review": {
+      "post": {
+        "operationId": "review_opinions__ident__source_review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ident",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Ident",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/jarvis__mains__opinion_bank__Confirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Review"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review",
+        "tags": [
+          "opinions"
+        ]
+      }
+    },
     "/planner/commit": {
       "post": {
         "operationId": "commit_planner_commit_post",
@@ -23536,6 +24537,47 @@
           }
         },
         "summary": "Commit",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
+    "/planner/completion-range": {
+      "post": {
+        "operationId": "completion_range_draft_planner_completion_range_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompletionRangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompletionRange"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Completion Range Draft",
         "tags": [
           "planner"
         ]

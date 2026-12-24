@@ -95,9 +95,45 @@ const plan = {
   preview_only: true,
   notes: ['Owner workload only.']
 }
+const range = {
+  as_of: today,
+  ontology_generation: roster.ontology_generation,
+  roster_sha256: roster.roster_sha256,
+  requested_minutes: 120,
+  deadline_day: exam,
+  conservative_capacity_percent: 60,
+  higher: {
+    status: 'unknown',
+    known_available_minutes: 60,
+    known_shortfall_minutes: 60,
+    unknown_learning_days: 1,
+    overbooked_learning_days: 0,
+    completion_day: null
+  },
+  conservative: {
+    status: 'unknown',
+    known_available_minutes: 36,
+    known_shortfall_minutes: 84,
+    unknown_learning_days: 1,
+    overbooked_learning_days: 0,
+    completion_day: null
+  },
+  conditional_range: null,
+  observation: {
+    start_day: next(today, -14),
+    end_day: next(today, -1),
+    known_days: 14,
+    unknown_days: 0,
+    zero_days: 14,
+    nonzero_days: 0,
+    recorded_verified_seconds: 0,
+    recorded_average_seconds: null
+  },
+  preview_only: true
+}
 type FixtureApi = (input: { method: string; path: string; body?: unknown }) => Promise<{
   status: number
-  body: typeof roster | typeof plan
+  body: typeof roster | typeof plan | typeof range
 }>
 
 function setup(): Mock<FixtureApi> {
@@ -177,4 +213,31 @@ it('refuses a malformed capacity receipt instead of showing false feasibility', 
   )
   expect(screen.queryByRole('heading', { name: 'Read-only plan preview' })).not.toBeInTheDocument()
   expect(api).toHaveBeenCalledTimes(2)
+})
+
+it('compares selected workload scenarios explicitly and abstains on missing capacity or sparse history', async () => {
+  const api = setup()
+  await prepare()
+  fireEvent.click(screen.getByText('Compare conditional completion capacity'))
+  api.mockResolvedValueOnce({ status: 200, body: range })
+  fireEvent.click(screen.getByRole('button', { name: 'Compare capacity scenarios' }))
+  expect(await screen.findByRole('heading', { name: 'Conditional completion range' })).toBeVisible()
+  expect(screen.getByText(/No conditional date range/)).toBeVisible()
+  expect(screen.getByText(/No descriptive daily average/)).toBeVisible()
+  expect(api).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: '/planner/completion-range',
+    body: {
+      plan: request,
+      conservative_capacity_percent: 60,
+      history_days: 14
+    }
+  })
+  expect(api).toHaveBeenCalledTimes(2)
+  fireEvent.change(screen.getByLabelText('Reduced capacity (% of entered)'), {
+    target: { value: '50' }
+  })
+  expect(
+    screen.queryByRole('heading', { name: 'Conditional completion range' })
+  ).not.toBeInTheDocument()
 })

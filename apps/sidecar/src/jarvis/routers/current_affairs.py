@@ -13,12 +13,24 @@ from typing import Literal, TypeVar
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, HttpUrl
 
-from jarvis.current_affairs import brief, edition, monthly, passage, places, reading, revision, tracker
+from jarvis.current_affairs import (
+    brief,
+    edition,
+    monthly,
+    monthly_compilation,
+    passage,
+    places,
+    reading,
+    revision,
+    tracker,
+)
 from jarvis.current_affairs import related as study_links
 from jarvis.current_affairs.feeds import MAX_FEED_BYTES, FeedError, load_sources, parse_snapshot
 from jarvis.current_affairs.service import list_entries, practice_queue, save_entries, syllabus_headlines
+from jarvis.db.migrate import transaction
 from jarvis.state import AppState
 from jarvis.syllabus.active_ontology import authority_write
+from jarvis.vault.writer import VaultError
 
 T = TypeVar("T")
 
@@ -132,6 +144,7 @@ async def _strict_place_json(request: Request) -> None:
 def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter:
     router = APIRouter(prefix="/current-affairs", tags=["current-affairs"])
     sources = load_sources(sources_path) if sources_path is not None else load_sources()
+    compiler = monthly_compilation.Compiler()
 
     @router.get("/sources", response_model=CurrentAffairsSourcesOut)
     def registry() -> dict:
@@ -282,6 +295,32 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
             raise HTTPException(422, str(exc)) from exc
         except tracker.TrackerConflict as exc:
             raise HTTPException(409, str(exc)) from None
+
+    @router.get("/monthly/compilation", response_model=monthly_compilation.CompilationOut)
+    def compilation_preview(month: str = Query(min_length=7, max_length=7)):
+        try:
+            with state.lock, transaction(state.conn):
+                current = monthly_compilation.snapshot(state.conn, sources, month, state.secrets.values)
+                return compiler.preview(current)
+        except monthly.MonthError as exc:
+            raise HTTPException(422, str(exc)) from None
+        except (monthly_compilation.CompilationConflict, tracker.TrackerConflict, VaultError, ValueError):
+            raise HTTPException(409, "Complete month cannot be safely previewed. Use paged review.") from None
+        except sqlite3.Error:
+            raise HTTPException(503, "Local compilation unavailable.") from None
+
+    @router.post("/monthly/compilation", status_code=201, response_model=monthly_compilation.SavedCompilation)
+    def compilation_save(body: monthly_compilation.SaveCompilation):
+        try:
+            with state.lock, transaction(state.conn):
+                current = monthly_compilation.snapshot(state.conn, sources, body.month, state.secrets.values)
+                return compiler.save(current, body, state.secrets.values)
+        except monthly.MonthError as exc:
+            raise HTTPException(422, str(exc)) from None
+        except (monthly_compilation.CompilationConflict, tracker.TrackerConflict, VaultError, ValueError):
+            raise HTTPException(409, "Compilation or destination unsafe or stale. Preview again.") from None
+        except sqlite3.Error:
+            raise HTTPException(503, "Local compilation unavailable.") from None
 
     @router.post("/related", response_model=study_links.RelatedOut)
     def find_related(body: study_links.RelatedQuery) -> study_links.RelatedOut:

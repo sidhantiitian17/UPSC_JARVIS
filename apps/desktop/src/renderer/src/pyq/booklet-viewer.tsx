@@ -66,10 +66,16 @@ class PreviewCanvasFactory {
   }
 }
 
-const OPEN_FAILED = 'Could not open this checked PDF within local preview limits.'
+const OPEN_FAILED = 'Could not open this local PDF within preview limits.'
 const PAGE_FAILED = 'Could not render this page within local preview limits.'
 
-export default function BookletViewer({ bytes }: { bytes: ArrayBuffer }): React.JSX.Element {
+export default function BookletViewer({
+  bytes,
+  unverified = false
+}: {
+  bytes: ArrayBuffer
+  unverified?: boolean
+}): React.JSX.Element {
   const [document, setDocument] = useState<PDFDocumentProxy | null>(null)
   const [pageNumber, setPageNumber] = useState(1)
   const [failure, setFailure] = useState<string | null>(null)
@@ -194,7 +200,10 @@ export default function BookletViewer({ bytes }: { bytes: ArrayBuffer }): React.
         canvas.height = h
         canvas.className = 'mx-auto block h-auto max-w-full bg-white'
         canvas.setAttribute('role', 'img')
-        canvas.setAttribute('aria-label', `Original booklet page ${pageNumber}`)
+        canvas.setAttribute(
+          'aria-label',
+          `${unverified ? 'Local PDF' : 'Original booklet'} page ${pageNumber}`
+        )
         render = page.render({ canvas, viewport, annotationMode: pdf.AnnotationMode.DISABLE })
         try {
           await render.promise
@@ -217,7 +226,7 @@ export default function BookletViewer({ bytes }: { bytes: ArrayBuffer }): React.
       render?.cancel()
       discard()
     }
-  }, [document, pageNumber])
+  }, [document, pageNumber, unverified])
 
   const loadingPage = readyPage !== pageNumber
   const status =
@@ -226,15 +235,22 @@ export default function BookletViewer({ bytes }: { bytes: ArrayBuffer }): React.
       ? loadingPage
         ? `Rendering page ${pageNumber}…`
         : `Page ${pageNumber} of ${document.numPages}`
-      : 'Opening checked booklet locally…')
+      : unverified
+        ? 'Opening unverified private PDF locally…'
+        : 'Opening checked booklet locally…')
   return (
-    <section aria-label="Checked original PDF preview" className="flex flex-col gap-2">
+    <section
+      aria-label={unverified ? 'Unverified private PDF preview' : 'Checked original PDF preview'}
+      className="flex min-w-0 flex-col gap-2"
+    >
       <p className="text-sm text-muted">
-        Local canvas preview only. No links, selection, or scoring. Unsupported content may be
-        omitted.
+        {unverified
+          ? 'Edition unverified. Private local canvas preview only.'
+          : 'Local canvas preview only.'}{' '}
+        No links, selection, or scoring. Unsupported content may be omitted.
       </p>
       {document && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             disabled={loadingPage || pageNumber === 1}
             onClick={() => setPageNumber((current) => Math.max(1, current - 1))}

@@ -174,3 +174,14 @@ it('destroys the pending document after a page timeout, disabling further page w
     vi.useRealTimers()
   }
 })
+
+it('unverified private PDF uses accurate labels, without claiming historical original', async () => {
+  fixture()
+  render(<BookletViewer bytes={new ArrayBuffer(1)} unverified />)
+  expect(await screen.findByRole('img', { name: 'Local PDF page 1' })).toBeVisible()
+  expect(screen.getByRole('region', { name: 'Unverified private PDF preview' })).toBeVisible()
+  expect(
+    screen.queryByRole('region', { name: 'Checked original PDF preview' })
+  ).not.toBeInTheDocument()
+  expect(screen.queryByRole('img', { name: 'Original booklet page 1' })).not.toBeInTheDocument()
+})
