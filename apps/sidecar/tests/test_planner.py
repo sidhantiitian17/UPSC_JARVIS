@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from jarvis.app import create_app
-from jarvis.planner.service import build_plan, commit_plan, planner_status
+from jarvis.planner.service import build_plan, commit_plan, planner_status, weak_subjects
 from tests.test_review import question as source_review_question
 
 H = {"Authorization": "Bearer " + "t" * 32}
@@ -384,3 +384,33 @@ def test_recovery_route_strict_auth_and_exact_minute_budget(client, monkeypatch)
     assert result["recovery"]["planned_minutes"] == 31
     assert result["unallocated_deficit_minutes"] == 39
     assert conn.total_changes == before
+
+
+def test_sessions_without_a_tag_never_become_an_unknown_subject(client):
+    conn = conn_of(client)
+    seed_history(conn, "gs2.polity", right=1, total=10)
+    conn.execute("delete from link where src_type = 'session'")
+    assert all(subject != "unknown" for subject, _ in weak_subjects(conn))
+    plan = build_plan(conn, 4, NOW)
+    study = [b for b in plan["blocks"] if b["kind"] == "study"]
+    assert study and all(b["subject_id"] != "unknown" for b in study)
+
+
+def test_an_untouched_subject_still_gets_a_block_once_three_have_history(client):
+    conn = conn_of(client)
+    seed_history(conn, "gs2.polity", right=2, total=10)
+    seed_history(conn, "gs2.governance", right=5, total=10)
+    seed_history(conn, "gs3.economy", right=9, total=10)
+    study = [b for b in build_plan(conn, 2, NOW)["blocks"] if b["kind"] == "study"]
+    assert study[0]["subject_id"] == "gs2.polity"
+    assert study[1]["subject_id"] in {"pre.polity", "pre.history", "pre.economy"}
+    assert "not studied yet" in study[1]["reason"]
+    later = [
+        [
+            b["subject_id"]
+            for b in build_plan(conn, 2, NOW + timedelta(days=d))["blocks"]
+            if b["kind"] == "study"
+        ]
+        for d in range(3)
+    ]
+    assert {ids[1] for ids in later} == {"pre.polity", "pre.history", "pre.economy"}

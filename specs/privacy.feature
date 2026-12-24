@@ -66,3 +66,9 @@ Feature: Privacy panel
     Then the exact private note, source digest and version are preserved
     And the saved passage is unavailable without the original PDF
     But a schema 17 archive is refused with no file published
+
+  Scenario: Deleting study history removes committed daily plans
+    Given a committed daily plan
+    When study history is deleted
+    Then the plan is gone and unrelated settings stay
+    And deleting library text leaves committed plans alone
