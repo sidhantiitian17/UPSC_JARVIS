@@ -45,7 +45,14 @@ def _cue_in_remaining_text(sentence: str, match: re.Match, kind: str) -> bool:
     return bool(re.search(rf"(?<!\w){re.escape(match.group())}(?!\w)", f"{before} {after}", re.I))
 
 
-def cloze_questions(chunks: list[dict], n: int, seen_stems: set[str], seed: int) -> list[dict]:
+def cloze_questions(
+    chunks: list[dict], n: int, seen_stems: set[str], seed: int, *, spread: bool = False
+) -> list[dict]:
+    """Build up to `n` questions in reading order.
+
+    With `spread`, a range holding more usable sentences than `n` is cut into `n` equal
+    parts and one sentence is drawn from each, so the end of a reading is tested too.
+    """
     rng = random.Random(seed)
     candidates = []
     for chunk_id, sentence in _sentences(chunks):
@@ -61,10 +68,9 @@ def cloze_questions(chunks: list[dict], n: int, seen_stems: set[str], seed: int)
         term = match.group()
         pools[kind].setdefault(_key(term, kind), term)
 
-    out: list[dict] = []
+    eligible = []
+    stems = set(seen_stems)
     for chunk_id, sentence, match, kind in candidates:
-        if len(out) >= n:
-            break
         term = match.group()
         term_key = _key(term, kind)
         distractors = [value for key, value in pools[kind].items() if key != term_key]
@@ -72,8 +78,17 @@ def cloze_questions(chunks: list[dict], n: int, seen_stems: set[str], seed: int)
             continue
         blanked = sentence[: match.start()] + "_____" + sentence[match.end() :]
         stem = "Fill in the blank: " + " ".join(blanked.split())
-        if stem.casefold() in seen_stems:
+        if stem.casefold() in stems:
             continue
+        stems.add(stem.casefold())
+        eligible.append((chunk_id, sentence, term, stem, distractors))
+
+    total = len(eligible)
+    if spread and total > n > 0:
+        eligible = [rng.choice(eligible[i * total // n : (i + 1) * total // n]) for i in range(n)]
+
+    out: list[dict] = []
+    for chunk_id, sentence, term, stem, distractors in eligible[: max(n, 0)]:
         options = [term, *rng.sample(distractors, 3)]
         rng.shuffle(options)
         out.append(

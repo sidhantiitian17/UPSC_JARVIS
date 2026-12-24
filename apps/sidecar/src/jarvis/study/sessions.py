@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 from jarvis.db.migrate import transaction
 from jarvis.llm.client import LLMClient
+from jarvis.study.credit import credited_focus_seconds
 from jarvis.study.session_range import capture_end
 from jarvis.study.tagging import tag_passage
 
@@ -152,9 +153,7 @@ def end_session(
         raise SessionError("The end bookmark must be in the same document as the start.")
     if start is None or _pos(end) < _pos(start):
         raise SessionError("The end bookmark cannot be before the start bookmark.")
-    if focused_seconds is None:
-        elapsed = datetime.now(UTC) - datetime.fromisoformat(row["started_at"])
-        focused_seconds = max(0, int(elapsed.total_seconds()))
+    focused_seconds = credited_focus_seconds(focused_seconds, row["started_at"], datetime.now(UTC))
     with transaction(conn):
         changed = conn.execute(
             "update study_session set end_chunk_id=?, ended_at=?, focused_seconds=?, status='gate' "

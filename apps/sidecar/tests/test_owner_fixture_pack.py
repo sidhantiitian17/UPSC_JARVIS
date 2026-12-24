@@ -4,6 +4,7 @@ import json
 import pytest
 
 from tests.owner_fixture_pack import generate
+from tests.test_gate import started_earlier
 
 
 def test_pack_is_deterministic_and_existing_folder_never_touched(tmp_path):
@@ -64,14 +65,15 @@ def test_fixture_pack_actual_offline_pdf_recall_and_feeds(tmp_path):
         )
         assert started.is_success
         sid = started.json()["id"]
-        assert (
-            client.post(
-                f"/sessions/{sid}/end",
-                headers=auth,
-                json={"end_chunk_id": last[-1]["id"], "focused_seconds": 3000},
-            ).json()["status"]
-            == "gate"
-        )
+        with started_earlier(client, sid, 3000):
+            assert (
+                client.post(
+                    f"/sessions/{sid}/end",
+                    headers=auth,
+                    json={"end_chunk_id": last[-1]["id"], "focused_seconds": 3000},
+                ).json()["status"]
+                == "gate"
+            )
         gate = client.post(f"/sessions/{sid}/gate", headers=auth)
         assert gate.is_success, gate.text
         question_set = gate.json()
