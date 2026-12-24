@@ -5,17 +5,21 @@ import json
 import sqlite3
 from contextlib import contextmanager
 from datetime import UTC, date, datetime
-from typing import Annotated, TypeVar
+from typing import Annotated, Literal, TypeVar
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 
 from jarvis.db.migrate import transaction
 from jarvis.planner import (
+    backward_plan,
+    catch_up,
     completion_range,
+    day_clock,
     intention,
+    last_sixty,
     long_range,
     mock_calendar,
     multiday,
@@ -23,7 +27,15 @@ from jarvis.planner import (
     topic_day,
     topic_recovery,
 )
-from jarvis.planner.service import build_horizon, commit_plan, planner_status, preview_plan, recovery_preview
+from jarvis.planner.service import (
+    StaleClock,
+    build_horizon,
+    commit_plan,
+    planner_status,
+    preview_plan,
+    recovery_preview,
+    yesterday_status,
+)
 from jarvis.state import AppState
 from jarvis.syllabus.active_ontology import authority_write
 
@@ -38,6 +50,10 @@ class Block(BaseModel):
     subject: str | None
     minutes: int
     reason: str
+    starts: str | None = None
+    ends: str | None = None
+    node_id: str | None = None
+    topic: str | None = None
 
 
 class PlanOut(BaseModel):
@@ -46,20 +62,24 @@ class PlanOut(BaseModel):
     blocks: list[Block]
     catch_up: bool
     notes: list[str]
+    mode: Literal["normal", "last_60"] = "normal"
 
 
 class DailyPreview(PlanOut):
     preview_date: date
     preview_digest: str
+    clock_from: datetime
 
 
 class CommitIn(PlanIn):
     model_config = ConfigDict(extra="forbid")
     preview_date: date
     preview_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    clock_from: AwareDatetime | None = None
 
 
 class Committed(BaseModel):
+    source: Literal["daily", "topic_calendar"] = "daily"
     free_minutes: int
     study_minutes: int
     blocks: list[Block]
@@ -75,6 +95,8 @@ class StatusOut(BaseModel):
     committed_today: Committed | None
     yesterday: Yesterday | None
     catch_up_due: bool
+    catch_up: catch_up.CatchUpOut | None = None
+    last_60: last_sixty.LastSixtyOut
 
 
 class RecoveryIn(BaseModel):
@@ -544,7 +566,10 @@ def build_router(state: AppState) -> APIRouter:
                     )
             except topic_day.Conflict as exc:
                 raise HTTPException(status_code=409, detail=str(exc)) from exc
-            preview = preview_plan(state.conn, body.free_hours, now)
+            try:
+                preview = preview_plan(state.conn, body.free_hours, now, body.clock_from)
+            except StaleClock as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
             if (preview["preview_date"], preview["preview_digest"]) != (
                 body.preview_date.isoformat(),
                 body.preview_digest,
@@ -557,7 +582,82 @@ def build_router(state: AppState) -> APIRouter:
     @router.get("/status", response_model=StatusOut)
     def status() -> dict:
         with planner_access(state):
-            return planner_status(state.conn)
+            return planner_status(state.conn, current_time())
+
+    @router.get("/windows", response_model=day_clock.Windows)
+    def get_windows() -> day_clock.Windows:
+        with planner_access(state):
+            return day_clock.load(state.conn)
+
+    @router.put("/windows", response_model=day_clock.Windows)
+    def put_windows(body: day_clock.Windows) -> day_clock.Windows:
+        with planner_access(state), transaction(state.conn):
+            return day_clock.save(state.conn, body)
+
+    @router.put("/last-60", response_model=last_sixty.LastSixtyOut)
+    def put_last_60(body: last_sixty.OverrideIn) -> last_sixty.LastSixtyOut:
+        try:
+            with planner_access(state), transaction(state.conn):
+                return last_sixty.override(state.conn, body, current_time().astimezone().date())
+        except last_sixty.Conflict as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    def run_catch_up(step) -> catch_up.CatchUpOut:  # noqa: ANN001
+        try:
+            with planner_access(state), transaction(state.conn):
+                now = current_time()
+                yesterday = yesterday_status(state.conn, now)
+                return step(state.conn, now, missed=bool(yesterday and yesterday["missed"]))
+        except catch_up.NotDue as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @router.post("/catch-up/start", response_model=catch_up.CatchUpOut)
+    def start_catch_up() -> catch_up.CatchUpOut:
+        return run_catch_up(catch_up.start)
+
+    @router.post("/catch-up/check", response_model=catch_up.CatchUpOut)
+    def check_catch_up() -> catch_up.CatchUpOut:
+        return run_catch_up(catch_up.check)
+
+    @contextmanager
+    def backward_errors():
+        try:
+            yield
+        except long_range.OntologyIntegrityConflict:
+            state.invalidate_ontology()
+            raise HTTPException(
+                409, "Current syllabus roster integrity failed; reload before planning."
+            ) from None
+        except (long_range.Conflict, topic_day.Conflict, mock_calendar.Conflict) as exc:
+            raise HTTPException(409, str(exc)) from None
+        except sqlite3.Error:
+            raise HTTPException(503, "Local planner evidence unavailable; retry after recovery.") from None
+        except (ValueError, OverflowError) as exc:
+            raise HTTPException(422, str(exc)) from None
+
+    @router.get("/backward-plan", response_model=backward_plan.BackwardPlanView)
+    def get_backward_plan() -> backward_plan.BackwardPlanView:
+        with planner_access(state), backward_errors():
+            return backward_plan.view(state.conn, current_time().astimezone().date())
+
+    @router.get("/backward-plan/estimates", response_model=backward_plan.Estimates)
+    def backward_estimates() -> backward_plan.Estimates:
+        with planner_access(state), backward_errors():
+            state.conn.execute("begin")
+            try:
+                return backward_plan.estimates(state.conn, current_time(), available=state.ontology_available)
+            finally:
+                state.conn.execute("rollback")
+
+    @router.post("/backward-plan/save", response_model=backward_plan.BackwardPlanView)
+    def save_backward_plan(body: backward_plan.SaveBackwardPlan) -> backward_plan.BackwardPlanView:
+        with planner_access(state), backward_errors(), authority_write(state.conn):
+            return backward_plan.save(state.conn, body, current_time(), available=state.ontology_available)
+
+    @router.post("/backward-plan/withdraw", response_model=backward_plan.BackwardPlanView)
+    def withdraw_backward_plan(body: backward_plan.WithdrawBackwardPlan) -> backward_plan.BackwardPlanView:
+        with planner_access(state), backward_errors(), transaction(state.conn):
+            return backward_plan.withdraw(state.conn, body, current_time())
 
     @router.get("/start-delay", response_model=start_delay.StartDelayOut)
     def get_start_delay(day: date | None = None) -> start_delay.StartDelayOut:
