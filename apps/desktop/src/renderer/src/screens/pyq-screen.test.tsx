@@ -491,7 +491,11 @@ describe('PYQ screen', () => {
     render(<PyqScreen />)
     const importButton = await screen.findByRole('button', { name: 'Import dataset' })
     const groups = {
-      Explore: ['Explore past questions', 'Original booklet checker'],
+      Explore: [
+        'Explore past questions',
+        'Retrospective candidate themes',
+        'Original booklet checker'
+      ],
       Practice: [
         'Private custom mock',
         'Sectional mini-mock',
@@ -513,6 +517,8 @@ describe('PYQ screen', () => {
     expect(importButton).toHaveFocus()
     await user.tab()
     expect(screen.getByRole('button', { name: 'Explore past questions' })).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Retrospective candidate themes' })).toHaveFocus()
     await user.tab()
     expect(screen.getByRole('button', { name: 'Original booklet checker' })).toHaveFocus()
     await user.keyboard('{Enter}')
