@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from jarvis.coverage.service import distinct_scope_coverage
 from jarvis.current_affairs.feeds import MAX_URL_CHARS, Source, canonical_article_url
+from jarvis.current_affairs.mixed_epoch import rotate as rotate_mixed_epoch
 from jarvis.library.service import search
 from jarvis.syllabus.active_ontology import authority_write
 
@@ -263,6 +264,7 @@ def update(
                 values,
             )
         if body.kind == "chunk" and changed.rowcount == 1:
+            rotate_mixed_epoch(conn)
             # Rotate the revision on an actual related-passage mutation, not an
             # idempotent link request. Keep the still-valid node edition approval.
             # This prevents a reviewed CA/static prompt from reviving after unlink/relink.

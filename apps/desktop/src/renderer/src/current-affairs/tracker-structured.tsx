@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
+import { complete, type Preview } from './tracker-passage-proof'
 
 type Schemas = components['schemas']
 type Passage = Schemas['ComparedPassage']
@@ -17,35 +18,9 @@ export type Structured = {
 }
 export type PassageRef = { target_id: string; receipt: string }
 export type TrackerFields = { structured?: Structured | null; passage_ref?: PassageRef | null }
-type Preview = { status: 'verified' | 'pending'; passage: Passage | null; receipt: string | null }
 type Used = Preview & { structured: Structured | null }
 const PATH = '/current-affairs/tracker'
-const hex = (value: unknown): value is string =>
-  typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
-const integer = (value: unknown, min = 0): value is number =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value >= min
-const validPassage = (value: Passage | null, target: string): boolean =>
-  !!value &&
-  integer(value.document_id, 1) &&
-  integer(value.chunk_id, 1) &&
-  String(value.chunk_id) === target &&
-  integer(value.page, 1) &&
-  integer(value.ordinal) &&
-  integer(value.char_start) &&
-  integer(value.char_end) &&
-  value.char_end > value.char_start &&
-  typeof value.quote === 'string' &&
-  !!value.quote.trim() &&
-  Array.from(value.quote).length <= 900 &&
-  Array.from(value.quote).length === value.char_end - value.char_start &&
-  hex(value.book_sha256) &&
-  hex(value.source_digest)
-const complete = (value: Preview, target: string): boolean =>
-  !!value &&
-  value.status === 'verified' &&
-  hex(value.receipt) &&
-  validPassage(value.passage, target)
-function Quote({ passage }: { passage: Passage }): React.JSX.Element {
+export function Quote({ passage }: { passage: Passage }): React.JSX.Element {
   return (
     <div className="space-y-1 rounded border border-line p-2 text-sm">
       <blockquote className="whitespace-pre-wrap break-words">{passage.quote}</blockquote>

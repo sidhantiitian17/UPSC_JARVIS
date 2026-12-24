@@ -319,3 +319,200 @@ def test_privacy_question_clear_retires_pending_preview(local, tmp_path):
     save.update(review_digest=p["review_digest"], preview_token=p["preview_token"])
     assert post(client, "save", save).status_code == 201
     assert counts(db)[0] == 1
+
+
+def test_saved_source_binding_explicit_recheck_and_edit(local, tmp_path):
+    client, db, static, ca = setup(local, tmp_path)
+    body = {**REF, "ca_chunk_id": ca[2]}
+    p = post(client, "preview", body).json()
+    save = {
+        **body,
+        "review_digest": p["review_digest"],
+        "preview_token": p["preview_token"],
+        "confirmed": True,
+        "allow_private_use": True,
+    }
+    q = post(client, "save", save).json()
+    endpoint = PROMPT + f"/{q['id']}/sources"
+    assert client.post(endpoint, json={"revision": 0}).status_code == 401
+    result = client.post(endpoint, headers=AUTH, json={"revision": 0})
+    assert result.status_code == 200, result.text
+    assert result.headers["cache-control"] == "no-store"
+    v = result.json()
+    assert v["status"] == "verified" and v["question_id"] == q["id"] and v["revision"] == 0
+    assert v["static_source"] == p["static_source"]
+    assert v["ca_source"] == p["ca_source"]
+    raw = db.execute(
+        "select value_json from setting where key=?", ("ca_mains_binding_v1:" + str(q["id"]),)
+    ).fetchone()[0]
+    assert p["ca_source"]["quote"] not in raw and str(ca[0]) not in raw and p["headline"]["title"] not in raw
+    # No parsing of historical free-text attribution into authority.
+    created = client.post(
+        "/mains/questions",
+        headers=AUTH,
+        json={
+            **{k: q[k] for k in ("prompt", "topic", "marks", "provenance", "attribution")},
+            "allow_private_use": True,
+        },
+    ).json()
+    old = client.post(PROMPT + f"/{created['id']}/sources", headers=AUTH, json={"revision": 0}).json()
+    assert old["status"] == "unbound" and old["static_source"] is None and old["ca_source"] is None
+    # Link mutation or exact PDF change cannot expose stale quotes.
+    link_chunk(client, ca[2], "DELETE")
+    v = client.post(endpoint, headers=AUTH, json={"revision": 0}).json()
+    assert v["status"] == "pending" and v["static_source"] is None and v["ca_source"] is None
+    link_chunk(client, ca[2])
+    assert client.post(endpoint, headers=AUTH, json={"revision": 0}).json()["status"] == "pending"
+    # Edit invalidates binding atomically; copied attribution grants nothing.
+    edit = client.put(
+        "/mains/questions/" + str(q["id"]),
+        headers=AUTH,
+        json={
+            **{k: q[k] for k in ("prompt", "topic", "marks", "provenance", "attribution")},
+            "revision": 0,
+            "allow_private_use": True,
+        },
+    )
+    assert edit.is_success, edit.text
+    assert client.post(endpoint, headers=AUTH, json={"revision": 1}).json()["status"] == "unbound"
+    assert not db.execute(
+        "select 1 from setting where key=?", ("ca_mains_binding_v1:" + str(q["id"]),)
+    ).fetchone()
+    assert client.post(endpoint, headers=AUTH, json={"revision": 0}).json()["status"] == "pending"
+
+
+def test_saved_binding_backup_exclusion_and_privacy(local, tmp_path):
+    import sqlite3
+    from contextlib import closing
+
+    import pytest
+
+    from jarvis.study_backup import BackupError, _validate_snapshot, create_backup, restore_backup
+
+    client, db, _, ca = setup(local, tmp_path)
+    body = {**REF, "ca_chunk_id": ca[2]}
+    p = post(client, "preview", body).json()
+    save = {
+        **body,
+        "preview_token": p["preview_token"],
+        "review_digest": p["review_digest"],
+        "confirmed": True,
+        "allow_private_use": True,
+    }
+    q = post(client, "save", save).json()
+    key = "ca_mains_binding_v1:" + str(q["id"])
+    raw = db.execute("select value_json from setting where key=?", (key,)).fetchone()[0]
+    archive = tmp_path / "link.zip"
+    restored = tmp_path / "restored.db"
+    create_backup(local[2].parent / "data" / "jarvis.db", archive)
+    restore_backup(archive, restored)
+    with closing(sqlite3.connect(restored, isolation_level=None)) as copy:
+        assert not copy.execute("select 1 from setting where key=?", (key,)).fetchone()
+        assert copy.execute("select id from mains_question where id=?", (q["id"],)).fetchone()
+        copy.execute("insert into setting values (?,?)", (key, raw))
+    with pytest.raises(BackupError, match="excluded local state"):
+        _validate_snapshot(restored, scrubbed=True)
+    # Owner CA clear removes private linkage, retains independent historical prompt.
+    assert client.delete("/privacy/current_affairs?confirm=yes", headers=AUTH).is_success
+    assert not db.execute("select 1 from setting where key=?", (key,)).fetchone()
+    v = client.post(PROMPT + f"/{q['id']}/sources", headers=AUTH, json={"revision": 0}).json()
+    assert v["status"] == "unbound" and v["static_source"] is None and v["ca_source"] is None
+
+
+def test_saved_binding_corrupt_source_changed_and_direct_delete(local, tmp_path):
+    client, db, _, ca = setup(local, tmp_path)
+    body = {**REF, "ca_chunk_id": ca[2]}
+    p = post(client, "preview", body).json()
+    q = post(
+        client,
+        "save",
+        {
+            **body,
+            "preview_token": p["preview_token"],
+            "review_digest": p["review_digest"],
+            "confirmed": True,
+            "allow_private_use": True,
+        },
+    ).json()
+    key = "ca_mains_binding_v1:" + str(q["id"])
+    original = db.execute("select value_json from setting where key=?", (key,)).fetchone()[0]
+    endpoint = PROMPT + f"/{q['id']}/sources"
+
+    def recheck():
+        r = client.post(endpoint, headers=AUTH, json={"revision": 0})
+        assert r.is_success, r.text
+        return r.json()
+
+    assert recheck()["status"] == "verified"
+    db.execute("update setting set value_json=? where key=?", (b"corrupt", key))
+    r = recheck()
+    assert r["status"] == "pending" and r["static_source"] is None and r["ca_source"] is None
+    db.execute("update setting set value_json=? where key=?", (original, key))
+    ca[0].write_bytes(make_pdf(["Changed local source!"]))
+    r = recheck()
+    assert r["status"] == "pending" and r["static_source"] is None and r["ca_source"] is None
+    assert client.delete(f"/mains/questions/{q['id']}?revision=0&confirm=yes", headers=AUTH).is_success
+    assert not db.execute("select 1 from setting where key=?", (key,)).fetchone()
+    assert recheck()["status"] == "pending"
+
+
+def test_blob_binding_alias_is_sanitized_and_not_portable(local, tmp_path):
+    import sqlite3
+    from contextlib import closing
+
+    import pytest
+
+    from jarvis.mains import ca_source_binding
+    from jarvis.study_backup import BackupError, _validate_snapshot, create_backup, restore_backup
+
+    client, db, _, ca = setup(local, tmp_path)
+    body = {**REF, "ca_chunk_id": ca[2]}
+    p = post(client, "preview", body).json()
+    q = post(
+        client,
+        "save",
+        {
+            **body,
+            "preview_token": p["preview_token"],
+            "review_digest": p["review_digest"],
+            "confirmed": True,
+            "allow_private_use": True,
+        },
+    ).json()
+    key = ca_source_binding.PREFIX + str(q["id"])
+    raw = db.execute("select value_json from setting where key=?", (key,)).fetchone()[0]
+    db.execute("insert into setting values (?,?)", (key.encode(), raw))
+    endpoint = PROMPT + f"/{q['id']}/sources"
+    v = client.post(endpoint, headers=AUTH, json={"revision": 0}).json()
+    assert v["status"] == "pending" and v["static_source"] is None and v["ca_source"] is None
+    assert ca_source_binding.count(db) == 2
+    # A BLOB-only alias is invalid, not a valid or silently absent binding.
+    db.execute("delete from setting where key=?", (key,))
+    v = client.post(endpoint, headers=AUTH, json={"revision": 0}).json()
+    assert v["status"] == "pending" and v["static_source"] is None and v["ca_source"] is None
+    assert ca_source_binding.count(db) == 1
+    archive = tmp_path / "alias.zip"
+    restored = tmp_path / "alias.db"
+    create_backup(local[2].parent / "data" / "jarvis.db", archive)
+    restore_backup(archive, restored)
+    with closing(sqlite3.connect(restored, isolation_level=None)) as copy:
+        assert not copy.execute("select 1 from setting where cast(key as text)=?", (key,)).fetchone()
+        copy.execute("insert into setting values (?,?)", (key.encode(), raw))
+    with pytest.raises(BackupError, match="excluded local state"):
+        _validate_snapshot(restored, scrubbed=True)
+    # Explicit row edit removes malformed aliases as well as legitimate text keys.
+    assert client.put(
+        "/mains/questions/" + str(q["id"]),
+        headers=AUTH,
+        json={
+            **{k: q[k] for k in ("prompt", "topic", "marks", "provenance", "attribution")},
+            "revision": 0,
+            "allow_private_use": True,
+        },
+    ).is_success
+    assert ca_source_binding.count(db) == 0
+    db.execute("insert into setting values (?,?)", (key.encode(), raw))
+    assert ca_source_binding.count(db) == 1
+    assert client.delete("/privacy/library?confirm=yes", headers=AUTH).is_success
+    assert ca_source_binding.count(db) == 0
+    assert not db.execute("select 1 from setting where cast(key as text)=?", (key,)).fetchone()

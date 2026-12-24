@@ -8,13 +8,13 @@ from secrets import token_hex
 from time import monotonic
 from typing import Literal
 
-from pydantic import ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from jarvis.current_affairs import edition, passage, tracker
 from jarvis.current_affairs.feeds import Source
 from jarvis.library.compare import ComparedPassage, Digest, Identity
 from jarvis.library.source_proof import verify_exact_chunks
-from jarvis.mains import practice, question_bank
+from jarvis.mains import ca_source_binding, practice, question_bank
 from jarvis.syllabus import source_reference
 from jarvis.syllabus.active_ontology import CheckedRoster, active_microtheme, digest
 
@@ -192,6 +192,83 @@ def _existing(
     return _unchanged(conn, rows[0][0], entry) if rows else None
 
 
+class SourceRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    revision: int = Field(ge=0, lt=2**63 - 1)
+
+
+class SavedSources(BaseModel):
+    question_id: Identity
+    revision: int
+    status: Literal["verified", "pending", "unbound"]
+    static_source: source_reference.SourceEvidence | None = None
+    ca_source: ComparedPassage | None = None
+    review_digest: Digest | None = None
+
+
+def _locator(p: ComparedPassage) -> ca_source_binding.Locator:
+    return ca_source_binding.Locator(**p.model_dump(include=set(ca_source_binding.Locator.model_fields)))
+
+
+def _record(question: question_bank.MainsQuestionOut, checked: EvidencePreview) -> ca_source_binding.Binding:
+    return ca_source_binding.Binding(
+        question_id=question.id,
+        source_id=checked.source_id,
+        url=checked.headline.url,
+        node_id=checked.node_id,
+        directive=checked.directive,
+        marks=checked.marks,
+        review_digest=checked.review_digest,
+        static=_locator(checked.static_source),
+        ca=_locator(checked.ca_source),
+    )
+
+
+def recheck_saved(
+    conn: sqlite3.Connection,
+    sources: dict[str, Source],
+    question_id: int,
+    body: SourceRequest,
+    *,
+    roster: CheckedRoster | None,
+) -> SavedSources:
+    result = {"question_id": question_id, "revision": body.revision}
+    try:
+        question = question_bank.get_question(conn, question_id)
+        if question.revision != body.revision:
+            return SavedSources(**result, status="pending")
+        bound = ca_source_binding.read(conn, question_id)
+        if bound is None:
+            return SavedSources(**result, status="unbound")
+        if question.revision != bound.revision:
+            return SavedSources(**result, status="pending")
+        checked = preview(
+            conn,
+            sources,
+            Input(
+                source_id=bound.source_id,
+                url=bound.url,
+                node_id=bound.node_id,
+                ca_chunk_id=bound.ca.chunk_id,
+                directive=bound.directive,
+                marks=bound.marks,
+            ),
+            roster=roster,
+        )
+        if _record(question, checked) != bound or checked.review_digest != bound.review_digest:
+            return SavedSources(**result, status="pending")
+        _unchanged(conn, question_id, _entry(checked))
+        return SavedSources(
+            **result,
+            status="verified",
+            static_source=checked.static_source,
+            ca_source=checked.ca_source,
+            review_digest=checked.review_digest,
+        )
+    except (KeyError, ValueError):
+        return SavedSources(**result, status="pending")
+
+
 @dataclass
 class _Receipt:
     digest: str
@@ -256,7 +333,9 @@ class PromptBroker:
         existing = _existing(conn, entry)
         if existing is not None:
             return existing
-        return question_bank.create_question_in_transaction(conn, entry)
+        question = question_bank.create_question_in_transaction(conn, entry)
+        ca_source_binding.insert(conn, _record(question, checked))
+        return question
 
     def committed(self, body: Save, question: question_bank.MainsQuestionOut) -> None:
         # Run only after authority_write committed successfully. Pin all still-live

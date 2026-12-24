@@ -10,10 +10,39 @@ export type CheckedPassage = {
   char_start: number
   char_end: number
   quote: string
+  ca_mains_reference?: {
+    question_id: number
+    revision: number
+    review_digest: string
+    role: 'static' | 'ca'
+  }
   syllabus_reference?: { node_id: string; node_revision: string; mapping_revision: string }
 }
 
 export async function recheckPassage(expected: CheckedPassage): Promise<CheckedPassage> {
+  const ca = expected.ca_mains_reference
+  if (ca) {
+    const current = await api<{
+      status: string
+      question_id: number
+      revision: number
+      review_digest: string | null
+      static_source: CheckedPassage | null
+      ca_source: CheckedPassage | null
+    }>('POST', '/current-affairs/mains-prompt/' + ca.question_id + '/sources', {
+      revision: ca.revision
+    })
+    const passage = ca.role === 'static' ? current.static_source : current.ca_source
+    if (
+      current.status !== 'verified' ||
+      current.question_id !== ca.question_id ||
+      current.revision !== ca.revision ||
+      current.review_digest !== ca.review_digest ||
+      !passage
+    )
+      throw new Error('The saved CA practice sources changed; review them again.')
+    assertSamePassage(expected, passage)
+  }
   const source = expected.syllabus_reference
   if (source) {
     const mapping = await api<{

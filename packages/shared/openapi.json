@@ -932,6 +932,179 @@
         "title": "BatchOut",
         "type": "object"
       },
+      "BillObservation": {
+        "additionalProperties": false,
+        "description": "An owner's reported observation, not a current legal status.",
+        "properties": {
+          "checked_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked On"
+          },
+          "house": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lok-sabha",
+                  "rajya-sabha",
+                  "both",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "House"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "proposed",
+                  "introduced",
+                  "committee",
+                  "passed-one-house",
+                  "passed-both-houses",
+                  "assent-reported",
+                  "enacted",
+                  "withdrawn",
+                  "lapsed",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 1800.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "title": "BillObservation",
+        "type": "object"
+      },
+      "BillReview": {
+        "properties": {
+          "bill": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillObservation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "passage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparedPassage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "receipt": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receipt"
+          },
+          "status": {
+            "enum": [
+              "verified",
+              "pending"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "BillReview",
+        "type": "object"
+      },
+      "BillSaved": {
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/TrackedHeadline"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "item"
+        ],
+        "title": "BillSaved",
+        "type": "object"
+      },
+      "BillSnapshot": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TrackedHeadline"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "revision"
+        ],
+        "title": "BillSnapshot",
+        "type": "object"
+      },
       "Block": {
         "properties": {
           "kind": {
@@ -7860,6 +8033,118 @@
         "title": "Metrics",
         "type": "object"
       },
+      "MixedPrompt": {
+        "properties": {
+          "count": {
+            "default": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "distinct_passages": {
+            "default": 0,
+            "title": "Distinct Passages",
+            "type": "integer"
+          },
+          "pending_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "source_changed_or_missing",
+                  "not_enough_exact_text"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Reason"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/RevisionQuestion"
+            },
+            "maxItems": 10,
+            "title": "Questions",
+            "type": "array"
+          },
+          "receipt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receipt"
+          },
+          "requested": {
+            "const": 10,
+            "default": 10,
+            "title": "Requested",
+            "type": "integer"
+          },
+          "selected_headlines": {
+            "default": 0,
+            "title": "Selected Headlines",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "ready",
+              "pending"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "MixedPrompt",
+        "type": "object"
+      },
+      "MixedResult": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RevisionMatch"
+            },
+            "maxItems": 10,
+            "title": "Items",
+            "type": "array"
+          },
+          "pending_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "source_changed_or_missing",
+                  "not_enough_exact_text"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Reason"
+          },
+          "status": {
+            "enum": [
+              "checked",
+              "pending"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "MixedResult",
+        "type": "object"
+      },
       "MockCalendarEvent": {
         "additionalProperties": false,
         "properties": {
@@ -14612,6 +14897,68 @@
         "title": "SavedCompilation",
         "type": "object"
       },
+      "SavedSources": {
+        "properties": {
+          "ca_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparedPassage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "question_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Question Id",
+            "type": "integer"
+          },
+          "review_digest": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Digest"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "static_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "verified",
+              "pending",
+              "unbound"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question_id",
+          "revision",
+          "status"
+        ],
+        "title": "SavedSources",
+        "type": "object"
+      },
       "SavedStudyCard": {
         "properties": {
           "card_id": {
@@ -18342,6 +18689,39 @@
       "TrackedHeadline": {
         "additionalProperties": false,
         "properties": {
+          "bill": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillObservation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bill_source_current": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill Source Current"
+          },
+          "bill_source_digest": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill Source Digest"
+          },
           "category": {
             "enum": [
               "scheme",
@@ -18364,6 +18744,7 @@
             "type": "boolean"
           },
           "note": {
+            "maxLength": 1000,
             "title": "Note",
             "type": "string"
           },
@@ -18388,6 +18769,7 @@
             "type": "string"
           },
           "record_id": {
+            "pattern": "^[0-9a-f]{32}$",
             "title": "Record Id",
             "type": "string"
           },
@@ -18404,6 +18786,8 @@
             "title": "Review On"
           },
           "revision": {
+            "exclusiveMaximum": 9.223372036854776e+18,
+            "minimum": 0.0,
             "title": "Revision",
             "type": "integer"
           },
@@ -21833,6 +22217,71 @@
         ]
       }
     },
+    "/current-affairs/mains-prompt/{question_id}/sources": {
+      "post": {
+        "operationId": "saved_mains_sources_current_affairs_mains_prompt__question_id__sources_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "revision": {
+                    "exclusiveMaximum": 9223372036854775807,
+                    "minimum": 0,
+                    "title": "Revision",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "revision"
+                ],
+                "title": "SourceRequest",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedSources"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Saved Mains Sources",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
     "/current-affairs/monthly": {
       "get": {
         "operationId": "monthly_review_current_affairs_monthly_get",
@@ -22582,6 +23031,177 @@
         ]
       }
     },
+    "/current-affairs/revision/mixed": {
+      "post": {
+        "operationId": "mixed_start_current_affairs_revision_mixed_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirmed": {
+                    "title": "Confirmed",
+                    "type": "boolean"
+                  },
+                  "day": {
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                    "title": "Day",
+                    "type": "string"
+                  },
+                  "headlines": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "source_id": {
+                          "pattern": "^[a-z][a-z0-9-]{0,63}$",
+                          "title": "Source Id",
+                          "type": "string"
+                        },
+                        "url": {
+                          "maxLength": 2048,
+                          "minLength": 1,
+                          "title": "Url",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "source_id",
+                        "url"
+                      ],
+                      "title": "HeadlineRef",
+                      "type": "object"
+                    },
+                    "maxItems": 5,
+                    "minItems": 2,
+                    "title": "Headlines",
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "day",
+                  "headlines",
+                  "confirmed"
+                ],
+                "title": "MixedIn",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MixedPrompt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Mixed Start",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
+    "/current-affairs/revision/mixed/check": {
+      "post": {
+        "operationId": "mixed_check_current_affairs_revision_mixed_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "choices": {
+                    "items": {
+                      "maximum": 3.0,
+                      "minimum": 0.0,
+                      "type": "integer"
+                    },
+                    "maxItems": 10,
+                    "title": "Choices",
+                    "type": "array"
+                  },
+                  "confirmed": {
+                    "title": "Confirmed",
+                    "type": "boolean"
+                  },
+                  "day": {
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                    "title": "Day",
+                    "type": "string"
+                  },
+                  "headlines": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "source_id": {
+                          "pattern": "^[a-z][a-z0-9-]{0,63}$",
+                          "title": "Source Id",
+                          "type": "string"
+                        },
+                        "url": {
+                          "maxLength": 2048,
+                          "minLength": 1,
+                          "title": "Url",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "source_id",
+                        "url"
+                      ],
+                      "title": "HeadlineRef",
+                      "type": "object"
+                    },
+                    "maxItems": 5,
+                    "minItems": 2,
+                    "title": "Headlines",
+                    "type": "array"
+                  },
+                  "receipt": {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "title": "Receipt",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "day",
+                  "headlines",
+                  "confirmed",
+                  "receipt",
+                  "choices"
+                ],
+                "title": "MixedCheck",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MixedResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Mixed Check",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
     "/current-affairs/revision/repeat": {
       "post": {
         "operationId": "repeat_revision_current_affairs_revision_repeat_post",
@@ -22901,6 +23521,495 @@
           }
         },
         "summary": "Save Tracker",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
+    "/current-affairs/tracker/bill": {
+      "delete": {
+        "operationId": "delete_bill_current_affairs_tracker_bill_delete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirm": {
+                    "title": "Confirm",
+                    "type": "boolean"
+                  },
+                  "expected_tracker_revision": {
+                    "pattern": "^[0-9a-f]{32}$",
+                    "title": "Expected Tracker Revision",
+                    "type": "string"
+                  },
+                  "record_id": {
+                    "pattern": "^[0-9a-f]{32}$",
+                    "title": "Record Id",
+                    "type": "string"
+                  },
+                  "revision": {
+                    "exclusiveMaximum": 9.223372036854776e+18,
+                    "minimum": 0.0,
+                    "title": "Revision",
+                    "type": "integer"
+                  },
+                  "source_id": {
+                    "pattern": "^[a-z][a-z0-9-]{0,63}$",
+                    "title": "Source Id",
+                    "type": "string"
+                  },
+                  "url": {
+                    "maxLength": 2048,
+                    "minLength": 1,
+                    "title": "Url",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "source_id",
+                  "url",
+                  "record_id",
+                  "revision",
+                  "confirm",
+                  "expected_tracker_revision"
+                ],
+                "title": "BillDelete",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Delete Bill",
+        "tags": [
+          "current-affairs"
+        ]
+      },
+      "get": {
+        "operationId": "bill_snapshot_current_affairs_tracker_bill_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Bill Snapshot",
+        "tags": [
+          "current-affairs"
+        ]
+      },
+      "put": {
+        "operationId": "save_bill_current_affairs_tracker_bill_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "bill": {
+                    "additionalProperties": false,
+                    "description": "An owner's reported observation, not a current legal status.",
+                    "properties": {
+                      "checked_on": {
+                        "anyOf": [
+                          {
+                            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Checked On"
+                      },
+                      "house": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "lok-sabha",
+                              "rajya-sabha",
+                              "both",
+                              "other"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "House"
+                      },
+                      "name": {
+                        "anyOf": [
+                          {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Name"
+                      },
+                      "stage": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "proposed",
+                              "introduced",
+                              "committee",
+                              "passed-one-house",
+                              "passed-both-houses",
+                              "assent-reported",
+                              "enacted",
+                              "withdrawn",
+                              "lapsed",
+                              "other"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Stage"
+                      },
+                      "year": {
+                        "anyOf": [
+                          {
+                            "maximum": 2100.0,
+                            "minimum": 1800.0,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Year"
+                      }
+                    },
+                    "title": "BillObservation",
+                    "type": "object"
+                  },
+                  "category": {
+                    "const": "bill",
+                    "title": "Category",
+                    "type": "string"
+                  },
+                  "confirm": {
+                    "title": "Confirm",
+                    "type": "boolean"
+                  },
+                  "expected_tracker_revision": {
+                    "pattern": "^[0-9a-f]{32}$",
+                    "title": "Expected Tracker Revision",
+                    "type": "string"
+                  },
+                  "note": {
+                    "default": "",
+                    "maxLength": 1000,
+                    "title": "Note",
+                    "type": "string"
+                  },
+                  "passage_ref": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "receipt": {
+                            "pattern": "^[a-f0-9]{64}$",
+                            "title": "Receipt",
+                            "type": "string"
+                          },
+                          "target_id": {
+                            "pattern": "^[1-9][0-9]{0,18}$",
+                            "title": "Target Id",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "target_id",
+                          "receipt"
+                        ],
+                        "title": "PassageRef",
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "record_id": {
+                    "anyOf": [
+                      {
+                        "pattern": "^[0-9a-f]{32}$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Record Id"
+                  },
+                  "review_on": {
+                    "anyOf": [
+                      {
+                        "format": "date",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Review On"
+                  },
+                  "revision": {
+                    "anyOf": [
+                      {
+                        "exclusiveMaximum": 9.223372036854776e+18,
+                        "minimum": 0.0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Revision"
+                  },
+                  "source_id": {
+                    "pattern": "^[a-z][a-z0-9-]{0,63}$",
+                    "title": "Source Id",
+                    "type": "string"
+                  },
+                  "structured": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "description": "Owner-entered fields, unknown by default; not independently fact-validated.",
+                        "properties": {
+                          "edition": {
+                            "anyOf": [
+                              {
+                                "maxLength": 100,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "title": "Edition"
+                          },
+                          "name": {
+                            "anyOf": [
+                              {
+                                "maxLength": 200,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "title": "Name"
+                          },
+                          "rank": {
+                            "anyOf": [
+                              {
+                                "maximum": 1000000.0,
+                                "minimum": 1.0,
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "title": "Rank"
+                          },
+                          "reporting_body": {
+                            "anyOf": [
+                              {
+                                "maxLength": 200,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "title": "Reporting Body"
+                          },
+                          "units": {
+                            "anyOf": [
+                              {
+                                "maxLength": 40,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "title": "Units"
+                          },
+                          "value": {
+                            "anyOf": [
+                              {
+                                "pattern": "^-?(0|[1-9][0-9]{0,11})(\\.[0-9]{1,6})?$",
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "title": "Value"
+                          },
+                          "year": {
+                            "anyOf": [
+                              {
+                                "maximum": 2100.0,
+                                "minimum": 1800.0,
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "title": "Year"
+                          }
+                        },
+                        "title": "Structured",
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "url": {
+                    "maxLength": 2048,
+                    "minLength": 1,
+                    "title": "Url",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "source_id",
+                  "url",
+                  "category",
+                  "revision",
+                  "confirm",
+                  "bill",
+                  "expected_tracker_revision"
+                ],
+                "title": "BillEdit",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Save Bill",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
+    "/current-affairs/tracker/bill/use": {
+      "post": {
+        "operationId": "use_bill_current_affairs_tracker_bill_use_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirm": {
+                    "title": "Confirm",
+                    "type": "boolean"
+                  },
+                  "receipt": {
+                    "pattern": "^[a-f0-9]{64}$",
+                    "title": "Receipt",
+                    "type": "string"
+                  },
+                  "record_id": {
+                    "pattern": "^[0-9a-f]{32}$",
+                    "title": "Record Id",
+                    "type": "string"
+                  },
+                  "revision": {
+                    "exclusiveMaximum": 9.223372036854776e+18,
+                    "minimum": 0.0,
+                    "title": "Revision",
+                    "type": "integer"
+                  },
+                  "source_id": {
+                    "pattern": "^[a-z][a-z0-9-]{0,63}$",
+                    "title": "Source Id",
+                    "type": "string"
+                  },
+                  "url": {
+                    "maxLength": 2048,
+                    "minLength": 1,
+                    "title": "Url",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "source_id",
+                  "url",
+                  "record_id",
+                  "revision",
+                  "receipt",
+                  "confirm"
+                ],
+                "title": "StructuredUse",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillReview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Use Bill",
         "tags": [
           "current-affairs"
         ]

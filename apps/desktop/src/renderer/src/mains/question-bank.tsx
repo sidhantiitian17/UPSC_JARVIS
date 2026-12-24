@@ -5,6 +5,7 @@ import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { IntroConclusionDrill } from './intro-conclusion-drill'
 import { SourceQuestionBuilder } from './source-question-builder'
+import { CaSavedSources } from './ca-saved-sources'
 
 type Schemas = components['schemas']
 type Question = Schemas['MainsQuestionOut']
@@ -361,6 +362,14 @@ export function QuestionBank({
                     Remove question
                   </Button>
                 </div>
+              )}
+              {confirmDelete?.id !== question.id && !editor && (
+                <CaSavedSources
+                  key={`source:${question.id}:${question.revision}`}
+                  questionId={question.id}
+                  revision={question.revision}
+                  disabled={busy}
+                />
               )}
               {confirmDelete?.id !== question.id && (
                 <IntroConclusionDrill

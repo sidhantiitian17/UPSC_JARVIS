@@ -64,3 +64,36 @@ it('refuses a changed syllabus mapping or edition after the opening request was 
     .mockResolvedValueOnce({ ...expected, book_sha256: 'd'.repeat(64) })
   await expect(recheckPassage(expected)).rejects.toThrow(/passage changed/)
 })
+
+it('refuses a stale saved CA association even when the exact local file is still present', async () => {
+  const expected: CheckedPassage = {
+    document_id: 1,
+    chunk_id: 2,
+    page: 1,
+    ordinal: 0,
+    char_start: 0,
+    char_end: 3,
+    quote: 'abc',
+    source_digest: 'a'.repeat(64),
+    book_sha256: 'b'.repeat(64),
+    ca_mains_reference: { question_id: 3, revision: 0, review_digest: 'c'.repeat(64), role: 'ca' }
+  }
+  vi.mocked(api).mockResolvedValueOnce({
+    question_id: 3,
+    revision: 0,
+    status: 'pending',
+    review_digest: null,
+    static_source: null,
+    ca_source: null
+  })
+  await expect(recheckPassage(expected)).rejects.toThrow(/saved CA practice sources changed/)
+  vi.mocked(api).mockResolvedValueOnce({
+    question_id: 3,
+    revision: 0,
+    status: 'verified',
+    review_digest: 'd'.repeat(64),
+    static_source: null,
+    ca_source: expected
+  })
+  await expect(recheckPassage(expected)).rejects.toThrow(/saved CA practice sources changed/)
+})

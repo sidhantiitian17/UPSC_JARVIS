@@ -3,6 +3,13 @@ import type { components } from '@jarvis/shared'
 import { ApiError, api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import { useGate } from '../gate/gate-host'
+import {
+  BillObservationForm,
+  BillObservationSummary,
+  type BillFields,
+  type BillObservation
+} from './bill-observation'
 import {
   StructuredSummary,
   StructuredRevisionUse,
@@ -14,22 +21,34 @@ import {
 
 type Schemas = components['schemas']
 type Headline = Schemas['CurrentAffairsEntryOut']
-type Tracked = Schemas['TrackedHeadline'] & TrackerFields
+type Tracked = Omit<Schemas['TrackedHeadline'], 'structured' | 'bill'> & TrackerFields & BillFields
 type TrackEdit = Schemas['TrackerEdit'] & TrackerFields
-function normalizeTracked(item: Schemas['TrackedHeadline']): Tracked {
-  const value = item.structured
-  if (!value) return { ...item, structured: value }
+function normalizeTracked(
+  item: Schemas['TrackedHeadline'] & { bill?: Partial<BillObservation> | null }
+): Tracked {
+  const { bill, structured, ...other } = item
   return {
-    ...item,
-    structured: {
-      name: value.name ?? null,
-      edition: value.edition ?? null,
-      year: value.year ?? null,
-      reporting_body: value.reporting_body ?? null,
-      rank: value.rank ?? null,
-      value: value.value ?? null,
-      units: value.units ?? null
-    }
+    ...other,
+    bill: bill
+      ? {
+          name: bill.name ?? null,
+          house: bill.house ?? null,
+          year: bill.year ?? null,
+          stage: bill.stage ?? null,
+          checked_on: bill.checked_on ?? null
+        }
+      : bill,
+    structured: structured
+      ? {
+          name: structured.name ?? null,
+          edition: structured.edition ?? null,
+          year: structured.year ?? null,
+          reporting_body: structured.reporting_body ?? null,
+          rank: structured.rank ?? null,
+          value: structured.value ?? null,
+          units: structured.units ?? null
+        }
+      : structured
   }
 }
 type Category = TrackEdit['category']
@@ -345,6 +364,17 @@ function TrackerForm({
 }
 
 export function TrackerPanel({ entries }: { entries: readonly Headline[] }): React.JSX.Element {
+  const { privacyPending, privacyUncertain, privacyRevision } = useGate()
+  if (privacyPending || privacyUncertain)
+    return (
+      <Card role="region" aria-label="Manual tracker">
+        <p>Tracker hidden pending privacy verification.</p>
+      </Card>
+    )
+  return <TrackerPanelCurrent key={privacyRevision} entries={entries} />
+}
+
+function TrackerPanelCurrent({ entries }: { entries: readonly Headline[] }): React.JSX.Element {
   const [items, setItems] = useState<Tracked[]>([])
   const [selected, setSelected] = useState('')
   const [filter, setFilter] = useState('')
@@ -460,13 +490,22 @@ export function TrackerPanel({ entries }: { entries: readonly Headline[] }): Rea
                 ))}
               </select>
             </label>
-            {entry && (
+            {entry && !previous?.bill && (
               <TrackerForm
                 key={`${selected}-${previous?.record_id ?? 'new'}-${previous?.revision ?? 0}`}
                 entry={entry}
                 previous={previous}
                 busy={busy || stale}
                 save={save}
+              />
+            )}
+            {entry && (!previous || previous.category === 'bill') && (
+              <BillObservationForm
+                key={`${selected}-bill-${previous?.record_id ?? 'new'}-${previous?.revision ?? 0}`}
+                entry={entry}
+                previous={previous}
+                disabled={busy || stale}
+                onChanged={() => setReload((value) => value + 1)}
               />
             )}
           </div>
@@ -537,6 +576,12 @@ export function TrackerPanel({ entries }: { entries: readonly Headline[] }): Rea
                         />
                       </div>
                     )}
+                    {item.category === 'bill' && (
+                      <BillObservationSummary
+                        key={`${item.record_id}:${item.revision}:${reload}`}
+                        item={item}
+                      />
+                    )}
                     <div className="mt-2 flex flex-wrap gap-2">
                       {confirm === key ? (
                         <>
@@ -567,14 +612,16 @@ export function TrackerPanel({ entries }: { entries: readonly Headline[] }): Rea
                           >
                             Edit tracker
                           </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            disabled={busy || stale}
-                            onClick={() => setConfirm(key)}
-                          >
-                            Remove from tracker
-                          </Button>
+                          {!item.bill && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              disabled={busy || stale}
+                              onClick={() => setConfirm(key)}
+                            >
+                              Remove from tracker
+                            </Button>
+                          )}
                         </>
                       )}
                     </div>

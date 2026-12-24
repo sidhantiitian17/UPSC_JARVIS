@@ -9,6 +9,7 @@ import sqlite3
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 from pathlib import Path
+from secrets import token_hex
 from typing import Literal, TypeVar
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -20,6 +21,7 @@ from jarvis.current_affairs import (
     brief,
     edition,
     mains_prompt,
+    mixed_revision,
     monthly,
     monthly_compilation,
     notices,
@@ -408,6 +410,39 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
         )
         return await run_in_threadpool(run_mains_prompt, body, save=True)
 
+    def run_saved_sources(question_id: int, body: mains_prompt.SourceRequest):
+        try:
+            with state.lock, authority_write(state.conn):
+                roster = source_reference.reference_roster(state.conn, available=state.ontology_available)
+                return mains_prompt.recheck_saved(state.conn, sources, question_id, body, roster=roster)
+        except source_reference.RosterIntegrityConflict:
+            state.invalidate_ontology()
+            return mains_prompt.SavedSources(
+                question_id=question_id, revision=body.revision, status="pending"
+            )
+        except (sqlite3.Error, RuntimeError) as exc:
+            if state.conn.in_transaction:
+                state.invalidate_ontology()
+            raise HTTPException(
+                503,
+                "Saved sources unavailable; reopen and review again.",
+                headers={"Cache-Control": "no-store"},
+            ) from exc
+
+    @router.post(
+        "/mains-prompt/{question_id}/sources",
+        response_model=mains_prompt.SavedSources,
+        openapi_extra=_closed_request_schema(mains_prompt.SourceRequest),
+    )
+    async def saved_mains_sources(question_id: int, request: Request, response: Response):
+        response.headers["Cache-Control"] = "no-store"
+        if not 0 < question_id <= 2**63 - 1:
+            raise HTTPException(422, "Invalid saved question ID.", headers={"Cache-Control": "no-store"})
+        body = await _streamed_body(
+            request, mains_prompt.SourceRequest, max_bytes=1024, error="Invalid saved source review request."
+        )
+        return await run_in_threadpool(run_saved_sources, question_id, body)
+
     @router.get("/study-brief", response_model=brief.StudyBriefOut)
     def daily_study_brief(
         day: date,
@@ -654,6 +689,80 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
     def use_structured_tracker(body: tracker.StructuredUse):
         return perform_tracker(lambda: tracker_read_snapshot(lambda: tracker.use(state.conn, sources, body)))
 
+    # Bill observations share the existing tracker and its evidence/consent authority.
+    bill_authority_unavailable = False
+
+    def bill_action(action: Callable[[], T], *, read: bool = False) -> T:
+        nonlocal bill_authority_unavailable
+        headers = {"Cache-Control": "no-store"}
+        with state.lock:
+            if state.conn.in_transaction:
+                bill_authority_unavailable = True
+            if bill_authority_unavailable:
+                raise HTTPException(
+                    503, "Local Bill tracker unavailable; reopen the engine.", headers=headers
+                )
+            try:
+                return tracker_read_snapshot(action) if read else action()
+            except tracker.TrackerConflict:
+                raise HTTPException(
+                    409, "Bill tracker or evidence changed; reopen and review.", headers=headers
+                ) from None
+            except (tracker.TrackerError, ValueError):
+                raise HTTPException(
+                    422, "Invalid owner Bill observation or confirmation.", headers=headers
+                ) from None
+            except KeyError:
+                raise HTTPException(
+                    404, "This headline is not in your saved digest.", headers=headers
+                ) from None
+            except (sqlite3.Error, RuntimeError):
+                raise HTTPException(503, "Local Bill tracker unavailable.", headers=headers) from None
+            finally:
+                if state.conn.in_transaction:
+                    bill_authority_unavailable = True
+
+    @router.get("/tracker/bill", response_model=tracker.BillSnapshot)
+    def bill_snapshot(response: Response) -> tracker.BillSnapshot:
+        response.headers["Cache-Control"] = "no-store"
+        return bill_action(lambda: tracker.bills(state.conn, sources), read=True)
+
+    @router.put(
+        "/tracker/bill",
+        response_model=tracker.BillSaved,
+        openapi_extra=_closed_request_schema(tracker.BillEdit),
+    )
+    async def save_bill(request: Request, response: Response) -> tracker.BillSaved:
+        response.headers["Cache-Control"] = "no-store"
+        body = await _streamed_body(
+            request, tracker.BillEdit, max_bytes=32768, error="Invalid or oversized Bill observation."
+        )
+        return await run_in_threadpool(
+            lambda: bill_action(lambda: tracker.save_bill(state.conn, sources, body))
+        )
+
+    @router.delete("/tracker/bill", status_code=204, openapi_extra=_closed_request_schema(tracker.BillDelete))
+    async def delete_bill(request: Request) -> Response:
+        body = await _streamed_body(
+            request, tracker.BillDelete, max_bytes=16384, error="Invalid Bill removal."
+        )
+        await run_in_threadpool(lambda: bill_action(lambda: tracker.remove(state.conn, sources, body)))
+        return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+    @router.post(
+        "/tracker/bill/use",
+        response_model=tracker.BillReview,
+        openapi_extra=_closed_request_schema(tracker.StructuredUse),
+    )
+    async def use_bill(request: Request, response: Response) -> tracker.BillReview:
+        response.headers["Cache-Control"] = "no-store"
+        body = await _streamed_body(
+            request, tracker.StructuredUse, max_bytes=16384, error="Invalid Bill source review."
+        )
+        return await run_in_threadpool(
+            lambda: bill_action(lambda: tracker.use_bill(state.conn, sources, body), read=True)
+        )
+
     def prepare_revision(
         ref: study_links.HeadlineRef,
         *,
@@ -696,5 +805,75 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
             return revision.RevisionCheckOut(status="pending", pending_reason="source_changed_or_missing")
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
+
+    mixed_nonce = token_hex(32)
+    mixed_unavailable = False
+    mixed_headers = {"Cache-Control": "no-store"}
+
+    def run_mixed(body: mixed_revision.MixedIn, *, checking: bool = False):
+        nonlocal mixed_unavailable
+        try:
+            with state.lock:
+                if mixed_unavailable or state.conn.in_transaction:
+                    mixed_unavailable = True
+                    raise RuntimeError
+                try:
+                    # A read snapshot binds exact links, day, metadata and bytes.
+                    # No practice receipt is returned if closing it fails.
+                    with authority_write(state.conn):
+                        current = mixed_revision.snapshot(state.conn, sources, body, mixed_nonce)
+                        prompt, proofs = mixed_revision.prepare(
+                            current, expected_receipt=body.receipt if checking else None
+                        )
+                        if checking:
+                            return mixed_revision.check(prompt, proofs, body)
+                        return prompt
+                finally:
+                    if state.conn.in_transaction:
+                        mixed_unavailable = True
+                        raise RuntimeError
+        except (mixed_revision.Conflict, KeyError):
+            if checking:
+                return mixed_revision.MixedResult(
+                    status="pending", pending_reason="source_changed_or_missing"
+                )
+            return mixed_revision.pending()
+        except ValueError:
+            raise HTTPException(
+                422,
+                "Choose distinct saved headlines on the selected IST day and complete answers.",
+                headers=mixed_headers,
+            ) from None
+        except (sqlite3.Error, RuntimeError):
+            raise HTTPException(
+                503, "Local mixed revision unavailable; reopen.", headers=mixed_headers
+            ) from None
+
+    @router.post(
+        "/revision/mixed",
+        response_model=mixed_revision.MixedPrompt,
+        openapi_extra=_closed_request_schema(mixed_revision.MixedIn),
+    )
+    async def mixed_start(request: Request, response: Response):
+        response.headers.update(mixed_headers)
+        body = await _streamed_body(
+            request, mixed_revision.MixedIn, max_bytes=32768, error="Invalid bounded mixed revision request."
+        )
+        return await run_in_threadpool(lambda: run_mixed(body))
+
+    @router.post(
+        "/revision/mixed/check",
+        response_model=mixed_revision.MixedResult,
+        openapi_extra=_closed_request_schema(mixed_revision.MixedCheck),
+    )
+    async def mixed_check(request: Request, response: Response):
+        response.headers.update(mixed_headers)
+        body = await _streamed_body(
+            request,
+            mixed_revision.MixedCheck,
+            max_bytes=32768,
+            error="Invalid bounded mixed revision answers.",
+        )
+        return await run_in_threadpool(lambda: run_mixed(body, checking=True))
 
     return router

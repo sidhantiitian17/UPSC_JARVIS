@@ -9,6 +9,7 @@ import os
 import re
 import stat
 import struct
+from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 from typing import Literal
 
@@ -198,7 +199,163 @@ def _check_header(binary: Path, target_os: str, arch: str, *, library: bool = Fa
                 raise ValueError("Wrong ELF architecture or executable header")
 
 
+def _windows_platform() -> bool:
+    return os.name == "nt"
+
+
+@contextmanager
+def _windows_resource(path: Path):
+    """Open the actual final entry without following a reparse point.
+
+    Windows-opaque file identity and metadata are obtained from this live
+    handle, not compared to CPython's different by-name and fstat adapters.
+    """
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    class HandleInfo(ctypes.Structure):
+        _fields_ = [
+            ("attributes", wintypes.DWORD),
+            ("created", wintypes.FILETIME),
+            ("accessed", wintypes.FILETIME),
+            ("written", wintypes.FILETIME),
+            ("volume_serial", wintypes.DWORD),
+            ("size_high", wintypes.DWORD),
+            ("size_low", wintypes.DWORD),
+            ("links", wintypes.DWORD),
+            ("index_high", wintypes.DWORD),
+            ("index_low", wintypes.DWORD),
+        ]
+
+    class FileIdInfo(ctypes.Structure):
+        _fields_ = [("volume_serial", ctypes.c_uint64), ("file_id", ctypes.c_ubyte * 16)]
+
+    try:
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        file_id = kernel.GetFileInformationByHandleEx
+    except (AttributeError, OSError) as exc:
+        raise ValueError("Windows native file identity API unavailable") from exc
+    create = kernel.CreateFileW
+    create.argtypes = (
+        wintypes.LPCWSTR,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        ctypes.c_void_p,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.HANDLE,
+    )
+    create.restype = wintypes.HANDLE
+    close = kernel.CloseHandle
+    close.argtypes = (wintypes.HANDLE,)
+    close.restype = wintypes.BOOL
+    kind = kernel.GetFileType
+    kind.argtypes = (wintypes.HANDLE,)
+    kind.restype = wintypes.DWORD
+    info = kernel.GetFileInformationByHandle
+    info.argtypes = (wintypes.HANDLE, ctypes.POINTER(HandleInfo))
+    info.restype = wintypes.BOOL
+    file_id.argtypes = (wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD)
+    file_id.restype = wintypes.BOOL
+
+    # GENERIC_READ, FILE_SHARE_READ only, OPEN_EXISTING,
+    # FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_SEQUENTIAL_SCAN.
+    # Outstanding writable/deletable handles cause refusal, not a retry with
+    # weaker sharing. We do not create, modify or execute a resource.
+    handle = create(str(path), 0x80000000, 1, None, 3, 0x00200000 | 0x08000000, None)
+    if handle is None or handle == ctypes.c_void_p(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    fd = None
+    try:
+        if kind(handle) != 1:  # FILE_TYPE_DISK
+            raise ValueError("Windows resource is not an ordinary disk file")
+
+        def snapshot(handle_value):
+            properties = HandleInfo()
+            identifier = FileIdInfo()
+            if not info(handle_value, ctypes.byref(properties)):
+                raise ctypes.WinError(ctypes.get_last_error())
+            # FILE_INFO_BY_HANDLE_CLASS.FileIdInfo == 18. No zero-ID or
+            # truncated FileId fallback for filesystems without this support.
+            if not file_id(handle_value, 18, ctypes.byref(identifier), ctypes.sizeof(identifier)):
+                raise ValueError("Windows resource filesystem does not expose a reliable file identity")
+            return (
+                identifier.volume_serial,
+                bytes(identifier.file_id),
+                properties.attributes,
+                (properties.size_high << 32) | properties.size_low,
+                properties.links,
+                (properties.written.dwHighDateTime << 32) | properties.written.dwLowDateTime,
+            )
+
+        # Validate before handing ownership to the CRT; fstat is intentionally
+        # not an identity adapter on this path.
+        _checked_windows_signature(snapshot(handle))
+        fd = msvcrt.open_osfhandle(handle, os.O_RDONLY | getattr(os, "O_BINARY", 0))
+        handle = None  # CRT fd now exclusively owns the native HANDLE.
+        # The stream never owns the fd: one explicit os.close in finally,
+        # including when stream construction itself raises.
+        with os.fdopen(fd, "rb", closefd=False) as stream:
+            native_handle = msvcrt.get_osfhandle(stream.fileno())
+            yield stream, lambda: _checked_windows_signature(snapshot(native_handle))
+    finally:
+        if fd is not None:
+            os.close(fd)
+        if handle is not None:
+            close(handle)
+
+
+def _checked_windows_signature(signature: tuple) -> tuple:
+    volume, file_id, attributes, size, links, modified = signature
+    if not volume or len(file_id) != 16 or not any(file_id):
+        raise ValueError("Windows resource filesystem does not expose a reliable file identity")
+    if attributes & (0x10 | 0x400) or links != 1:
+        raise ValueError("Windows directory/reparse-point/hard-linked resource refused")
+    if not 0 <= size <= MAX_FILE_BYTES or modified < 0:
+        raise ValueError("Windows resource metadata outside bounds")
+    return signature
+
+
+def _windows_path_state(path: Path) -> tuple:
+    item = _check_node(path)
+    if not stat.S_ISREG(item.st_mode):
+        raise ValueError("Resource digest requires a regular file")
+    # Same by-name adapter only. The path's synthetic permission bits are
+    # irrelevant; native file ID/mtime/attrs are checked separately on handles.
+    return (item.st_dev, item.st_ino, item.st_size, item.st_mtime_ns, item.st_nlink)
+
+
+def _digest_windows(path: Path) -> dict:
+    before = _windows_path_state(path)
+    h = hashlib.sha256()
+    size = 0
+    with _windows_resource(path) as (stream, snapshot):
+        initial = _checked_windows_signature(snapshot())
+        if initial[3] != before[2] or _windows_path_state(path) != before:
+            raise ValueError("Windows resource changed before hashing")
+        while block := stream.read(1024**2):
+            size += len(block)
+            if size > MAX_FILE_BYTES:
+                raise ValueError("Resource grew past byte limit during scan")
+            h.update(block)
+        if size != initial[3] or _checked_windows_signature(snapshot()) != initial:
+            raise ValueError("Windows resource changed during hashing")
+        if _windows_path_state(path) != before:
+            raise ValueError("Windows resource changed during scan")
+        # Reopen the actual path while the original handle still denies
+        # write/delete sharing. Match native volume/file ID and exact metadata.
+        with _windows_resource(path) as (_, reopened):
+            if _checked_windows_signature(reopened()) != initial:
+                raise ValueError("Windows resource identity changed during scan")
+            if _checked_windows_signature(snapshot()) != initial or _windows_path_state(path) != before:
+                raise ValueError("Windows resource changed during scan")
+    return {"bytes": size, "sha256": h.hexdigest()}
+
+
 def _digest(path: Path) -> dict:
+    if _windows_platform():
+        return _digest_windows(path)
     info = _check_node(path)
     if not stat.S_ISREG(info.st_mode):
         raise ValueError("Resource digest requires a regular file")

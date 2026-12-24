@@ -124,7 +124,8 @@ export function ReaderView({
         ) {
           throw new Error('The selected passage page is absent in the loaded edition.')
         }
-        if (initialCitation?.syllabus_reference) await recheckPassage(initialCitation)
+        if (initialCitation?.syllabus_reference || initialCitation?.ca_mains_reference)
+          await recheckPassage(initialCitation)
         if (!alive) return
         const start = clampPage(initialPage ?? info.last_page, opened.numPages)
         savedPage.current = start
@@ -399,6 +400,11 @@ export function ReaderView({
             className="max-h-48 shrink-0 overflow-auto rounded-lg border border-line bg-surface p-3 text-sm"
           >
             <h2 className="font-semibold">Verified passage</h2>
+            {initialCitation.ca_mains_reference && (
+              <p className="text-xs text-muted">
+                Saved CA practice binding rechecked at opening, not proof of headline accuracy.
+              </p>
+            )}
             {initialCitation.syllabus_reference && (
               <p className="text-xs text-muted">
                 Owner mapping checked at opening; exact local source, not proof of official origin

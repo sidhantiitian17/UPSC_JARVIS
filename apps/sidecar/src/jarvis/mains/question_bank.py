@@ -8,7 +8,7 @@ from typing import Annotated, Self
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 from jarvis.db.migrate import transaction
-from jarvis.mains import practice
+from jarvis.mains import ca_source_binding, practice
 
 Topic = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 
@@ -127,12 +127,14 @@ def edit_question(conn: sqlite3.Connection, question_id: int, entry: MainsQuesti
             "revision=revision+1 where id=?",
             (*_values(entry), question_id),
         )
+        ca_source_binding.clear_one(conn, question_id)
         return get_question(conn, question_id)
 
 
 def delete_question(conn: sqlite3.Connection, question_id: int, revision: int) -> None:
     with transaction(conn):
         _assert_revision(get_question(conn, question_id), revision)
+        ca_source_binding.clear_one(conn, question_id)
         conn.execute("delete from mains_question where id=?", (question_id,))
 
 

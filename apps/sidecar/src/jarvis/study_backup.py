@@ -20,6 +20,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile
 from zlib import error as DeflateError
 
 from jarvis.db.migrate import load_migrations, migrate
+from jarvis.mains.ca_source_binding import PATTERN as CA_MAINS_BINDING_PATTERN
 
 DATABASE = "jarvis.db"
 MANIFEST = "manifest.json"
@@ -144,8 +145,9 @@ def _validate_snapshot(path: Path, *, scrubbed: bool, schema_version: int | None
         if scrubbed and (
             any(db.execute(f"select 1 from {table} limit 1").fetchone() for table in TRANSIENT_TABLES)
             or db.execute(
-                f"select 1 from setting where key in ({LOCAL_KEY_PLACEHOLDERS}) or key glob ?",
-                (*LOCAL_PATH_KEYS, PENDING_REVIEW_PATTERN),
+                f"select 1 from setting where key in ({LOCAL_KEY_PLACEHOLDERS}) "
+                "or key glob ? or cast(key as text) glob ?",
+                (*LOCAL_PATH_KEYS, PENDING_REVIEW_PATTERN, CA_MAINS_BINDING_PATTERN),
             ).fetchone()
         ):
             raise BackupError("The backup contains excluded local state.")
@@ -162,7 +164,7 @@ def _validate_snapshot(path: Path, *, scrubbed: bool, schema_version: int | None
             )
         ):
             raise BackupError("The backup contains excluded live ontology or review authority.")
-        from jarvis.current_affairs import notices
+        from jarvis.current_affairs import notices, tracker
         from jarvis.library import transcripts
         from jarvis.mains import archive_association, ethics_case, opinion_bank
         from jarvis.planner import topic_day
@@ -187,6 +189,10 @@ def _validate_snapshot(path: Path, *, scrubbed: bool, schema_version: int | None
             notices.load(db)
         except notices.Conflict as exc:
             raise BackupError("The backup contains invalid local UPSC notice metadata.") from exc
+        try:
+            tracker.validate_snapshot(db)
+        except tracker.TrackerConflict as exc:
+            raise BackupError("The backup contains invalid owner headline or Bill observations.") from exc
         try:
             topic_day._schedule(db)
         except topic_day.Conflict as exc:
@@ -248,8 +254,9 @@ def _snapshot(source: Path, destination: Path) -> None:
         for table in TRANSIENT_TABLES:
             copy.execute(f"delete from {table}")
         copy.execute(
-            f"delete from setting where key in ({LOCAL_KEY_PLACEHOLDERS}) or key glob ?",
-            (*LOCAL_PATH_KEYS, PENDING_REVIEW_PATTERN),
+            f"delete from setting where key in ({LOCAL_KEY_PLACEHOLDERS}) "
+            "or key glob ? or cast(key as text) glob ?",
+            (*LOCAL_PATH_KEYS, PENDING_REVIEW_PATTERN, CA_MAINS_BINDING_PATTERN),
         )
         # Active ontology generations and pending approval tokens are device-local
         # authority, not portable study history. Keep the reviewed receipt fields,
@@ -466,7 +473,7 @@ def restore_backup(
         # Rotate only in the isolated, fully validated restore staging DB.
         # An archive never carries current CAS authority into a new profile.
         try:
-            from jarvis.current_affairs import notices
+            from jarvis.current_affairs import notices, tracker
             from jarvis.library import transcripts
             from jarvis.mains import archive_association
             from jarvis.planner import topic_day
@@ -478,6 +485,7 @@ def restore_backup(
                     archive_association.rotate_restored_epoch(restored)
                     transcripts.rotate_restored_epoch(restored)
                     notices.rotate_restored_revision(restored)
+                    tracker.rotate_restored_revision(restored)
                     topic_day.rotate_restored_revision(restored)
                 restored.execute("pragma journal_mode=delete")
             if snapshot.stat().st_size > MAX_DATABASE:

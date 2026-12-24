@@ -295,6 +295,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/current-affairs/mains-prompt/{question_id}/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Saved Mains Sources */
+        post: operations["saved_mains_sources_current_affairs_mains_prompt__question_id__sources_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/current-affairs/monthly": {
         parameters: {
             query?: never;
@@ -521,6 +538,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/current-affairs/revision/mixed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mixed Start */
+        post: operations["mixed_start_current_affairs_revision_mixed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-affairs/revision/mixed/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mixed Check */
+        post: operations["mixed_check_current_affairs_revision_mixed_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/current-affairs/revision/repeat": {
         parameters: {
             query?: never;
@@ -603,6 +654,42 @@ export interface paths {
         post?: never;
         /** Remove Tracker */
         delete: operations["remove_tracker_current_affairs_tracker_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-affairs/tracker/bill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bill Snapshot */
+        get: operations["bill_snapshot_current_affairs_tracker_bill_get"];
+        /** Save Bill */
+        put: operations["save_bill_current_affairs_tracker_bill_put"];
+        post?: never;
+        /** Delete Bill */
+        delete: operations["delete_bill_current_affairs_tracker_bill_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-affairs/tracker/bill/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Use Bill */
+        post: operations["use_bill_current_affairs_tracker_bill_use_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4860,6 +4947,47 @@ export interface components {
             /** Tagged */
             tagged: number;
         };
+        /**
+         * BillObservation
+         * @description An owner's reported observation, not a current legal status.
+         */
+        BillObservation: {
+            /** Checked On */
+            checked_on?: string | null;
+            /** House */
+            house?: ("lok-sabha" | "rajya-sabha" | "both" | "other") | null;
+            /** Name */
+            name?: string | null;
+            /** Stage */
+            stage?: ("proposed" | "introduced" | "committee" | "passed-one-house" | "passed-both-houses" | "assent-reported" | "enacted" | "withdrawn" | "lapsed" | "other") | null;
+            /** Year */
+            year?: number | null;
+        };
+        /** BillReview */
+        BillReview: {
+            bill?: components["schemas"]["BillObservation"] | null;
+            passage?: components["schemas"]["ComparedPassage"] | null;
+            /** Receipt */
+            receipt?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "verified" | "pending";
+        };
+        /** BillSaved */
+        BillSaved: {
+            item: components["schemas"]["TrackedHeadline"];
+            /** Revision */
+            revision: string;
+        };
+        /** BillSnapshot */
+        BillSnapshot: {
+            /** Items */
+            items: components["schemas"]["TrackedHeadline"][];
+            /** Revision */
+            revision: string;
+        };
         /** Block */
         Block: {
             /** Kind */
@@ -7334,6 +7462,53 @@ export interface components {
             /** Prevalence Log Loss */
             prevalence_log_loss: number;
         };
+        /** MixedPrompt */
+        MixedPrompt: {
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /**
+             * Distinct Passages
+             * @default 0
+             */
+            distinct_passages: number;
+            /** Pending Reason */
+            pending_reason?: ("source_changed_or_missing" | "not_enough_exact_text") | null;
+            /** Questions */
+            questions?: components["schemas"]["RevisionQuestion"][];
+            /** Receipt */
+            receipt?: string | null;
+            /**
+             * Requested
+             * @default 10
+             * @constant
+             */
+            requested: 10;
+            /**
+             * Selected Headlines
+             * @default 0
+             */
+            selected_headlines: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ready" | "pending";
+        };
+        /** MixedResult */
+        MixedResult: {
+            /** Items */
+            items?: components["schemas"]["RevisionMatch"][];
+            /** Pending Reason */
+            pending_reason?: ("source_changed_or_missing" | "not_enough_exact_text") | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "checked" | "pending";
+        };
         /** MockCalendarEvent */
         MockCalendarEvent: {
             /** Duration Minutes */
@@ -9665,6 +9840,22 @@ export interface components {
             /** Filename */
             filename: string;
         };
+        /** SavedSources */
+        SavedSources: {
+            ca_source?: components["schemas"]["ComparedPassage"] | null;
+            /** Question Id */
+            question_id: number;
+            /** Review Digest */
+            review_digest?: string | null;
+            /** Revision */
+            revision: number;
+            static_source?: components["schemas"]["SourceEvidence"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "verified" | "pending" | "unbound";
+        };
         /** SavedStudyCard */
         SavedStudyCard: {
             /** Card Id */
@@ -10881,6 +11072,11 @@ export interface components {
         };
         /** TrackedHeadline */
         TrackedHeadline: {
+            bill?: components["schemas"]["BillObservation"] | null;
+            /** Bill Source Current */
+            bill_source_current?: boolean | null;
+            /** Bill Source Digest */
+            bill_source_digest?: string | null;
             /**
              * Category
              * @enum {string}
@@ -12387,6 +12583,44 @@ export interface operations {
             };
         };
     };
+    saved_mains_sources_current_affairs_mains_prompt__question_id__sources_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Revision */
+                    revision: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSources"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     monthly_review_current_affairs_monthly_get: {
         parameters: {
             query: {
@@ -12951,6 +13185,82 @@ export interface operations {
             };
         };
     };
+    mixed_start_current_affairs_revision_mixed_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Confirmed */
+                    confirmed: boolean;
+                    /** Day */
+                    day: string;
+                    /** Headlines */
+                    headlines: {
+                        /** Source Id */
+                        source_id: string;
+                        /** Url */
+                        url: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MixedPrompt"];
+                };
+            };
+        };
+    };
+    mixed_check_current_affairs_revision_mixed_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Choices */
+                    choices: number[];
+                    /** Confirmed */
+                    confirmed: boolean;
+                    /** Day */
+                    day: string;
+                    /** Headlines */
+                    headlines: {
+                        /** Source Id */
+                        source_id: string;
+                        /** Url */
+                        url: string;
+                    }[];
+                    /** Receipt */
+                    receipt: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MixedResult"];
+                };
+            };
+        };
+    };
     repeat_revision_current_affairs_revision_repeat_post: {
         parameters: {
             query?: never;
@@ -13161,6 +13471,185 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bill_snapshot_current_affairs_tracker_bill_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillSnapshot"];
+                };
+            };
+        };
+    };
+    save_bill_current_affairs_tracker_bill_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * BillObservation
+                     * @description An owner's reported observation, not a current legal status.
+                     */
+                    bill: {
+                        /** Checked On */
+                        checked_on?: string | null;
+                        /** House */
+                        house?: ("lok-sabha" | "rajya-sabha" | "both" | "other") | null;
+                        /** Name */
+                        name?: string | null;
+                        /** Stage */
+                        stage?: ("proposed" | "introduced" | "committee" | "passed-one-house" | "passed-both-houses" | "assent-reported" | "enacted" | "withdrawn" | "lapsed" | "other") | null;
+                        /** Year */
+                        year?: number | null;
+                    };
+                    /**
+                     * Category
+                     * @constant
+                     */
+                    category: "bill";
+                    /** Confirm */
+                    confirm: boolean;
+                    /** Expected Tracker Revision */
+                    expected_tracker_revision: string;
+                    /**
+                     * Note
+                     * @default
+                     */
+                    note?: string;
+                    passage_ref?: {
+                        /** Receipt */
+                        receipt: string;
+                        /** Target Id */
+                        target_id: string;
+                    } | null;
+                    /** Record Id */
+                    record_id?: string | null;
+                    /** Review On */
+                    review_on?: string | null;
+                    /** Revision */
+                    revision: number | null;
+                    /** Source Id */
+                    source_id: string;
+                    structured?: {
+                        /** Edition */
+                        edition?: string | null;
+                        /** Name */
+                        name?: string | null;
+                        /** Rank */
+                        rank?: number | null;
+                        /** Reporting Body */
+                        reporting_body?: string | null;
+                        /** Units */
+                        units?: string | null;
+                        /** Value */
+                        value?: string | null;
+                        /** Year */
+                        year?: number | null;
+                    } | null;
+                    /** Url */
+                    url: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillSaved"];
+                };
+            };
+        };
+    };
+    delete_bill_current_affairs_tracker_bill_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Confirm */
+                    confirm: boolean;
+                    /** Expected Tracker Revision */
+                    expected_tracker_revision: string;
+                    /** Record Id */
+                    record_id: string;
+                    /** Revision */
+                    revision: number;
+                    /** Source Id */
+                    source_id: string;
+                    /** Url */
+                    url: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    use_bill_current_affairs_tracker_bill_use_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Confirm */
+                    confirm: boolean;
+                    /** Receipt */
+                    receipt: string;
+                    /** Record Id */
+                    record_id: string;
+                    /** Revision */
+                    revision: number;
+                    /** Source Id */
+                    source_id: string;
+                    /** Url */
+                    url: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillReview"];
                 };
             };
         };

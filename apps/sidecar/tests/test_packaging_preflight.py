@@ -296,3 +296,120 @@ def test_release_gate_uses_exact_desktop_identity_and_blocks_unproved_artifacts(
     for command in ("build:win", "build:unpack", "build:mac", "build:linux"):
         assert scripts[command] == "node build/packaging-unavailable.cjs"
     assert "throw new Error" in (root / config["beforePack"]).read_text()
+
+
+def test_windows_hash_uses_same_native_identity_not_stat_family_tuple(tmp_path, monkeypatch):
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+
+    from jarvis import packaging_preflight as preflight
+
+    path = tmp_path / "ordinary.exe"
+    payload = b"synthetic executable bytes, never executed"
+    path.write_bytes(payload)
+    real_fstat = os.fstat
+
+    def different_stat_family(fd):
+        result = real_fstat(fd)
+        return SimpleNamespace(
+            st_mode=result.st_mode ^ 0o111,
+            st_size=result.st_size,
+            st_mtime_ns=result.st_mtime_ns - 100,
+            st_dev=result.st_dev + 1,
+            st_ino=result.st_ino + 1,
+            st_nlink=result.st_nlink,
+        )
+
+    @contextmanager
+    def native_open(selected):
+        with selected.open("rb") as stream:
+            snapshot = (42, b"A" * 16, 32, len(payload), 1, 123456789)
+            yield stream, lambda: snapshot
+
+    monkeypatch.setattr(os, "fstat", different_stat_family)
+    monkeypatch.setattr(preflight, "_windows_platform", lambda: True, raising=False)
+    monkeypatch.setattr(preflight, "_windows_resource", native_open, raising=False)
+    assert preflight._digest(path) == {"bytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest()}
+
+
+def test_windows_reopened_native_identity_change_refused(tmp_path, monkeypatch):
+    from contextlib import contextmanager
+
+    from jarvis import packaging_preflight as preflight
+
+    path = tmp_path / "ordinary.exe"
+    path.write_bytes(b"same bytes")
+    calls = 0
+
+    @contextmanager
+    def changed_path_open(selected):
+        nonlocal calls
+        calls += 1
+        with selected.open("rb") as stream:
+            identity = (42, bytes([calls]) * 16, 32, 10, 1, 123)
+            yield stream, lambda: identity
+
+    monkeypatch.setattr(preflight, "_windows_platform", lambda: True, raising=False)
+    monkeypatch.setattr(preflight, "_windows_resource", changed_path_open, raising=False)
+    with pytest.raises(ValueError, match="identity|changed"):
+        preflight._digest(path)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX replacement while original handle remains open")
+def test_actual_path_replacement_during_digest_refused(tmp_path, monkeypatch):
+    from jarvis import packaging_preflight as preflight
+
+    path = tmp_path / "ordinary"
+    replacement = tmp_path / "replacement"
+    path.write_bytes(b"same bytes")
+    replacement.write_bytes(path.read_bytes())
+    original = os.open
+
+    def replace_after_open(selected, flags):
+        descriptor = original(selected, flags)
+        if selected == path:
+            os.replace(replacement, path)
+        return descriptor
+
+    monkeypatch.setattr(os, "open", replace_after_open)
+    with pytest.raises(ValueError, match="changed"):
+        preflight._digest(path)
+    assert path.read_bytes() == b"same bytes"
+
+
+@pytest.mark.parametrize(
+    "signature",
+    [
+        (0, b"A" * 16, 32, 10, 1, 123),
+        (42, b"\0" * 16, 32, 10, 1, 123),
+        (42, b"A" * 16, 0x400, 10, 1, 123),
+        (42, b"A" * 16, 32, 10, 2, 123),
+    ],
+)
+def test_windows_unsupported_identity_reparse_or_hardlink_refused(signature):
+    from jarvis.packaging_preflight import _checked_windows_signature
+
+    with pytest.raises(ValueError):
+        _checked_windows_signature(signature)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="native Windows identity and share-mode proof")
+def test_windows_native_handle_denies_write_delete_and_releases(tmp_path):
+    from jarvis.packaging_preflight import _windows_resource
+
+    path = tmp_path / "ordinary.exe"
+    renamed = tmp_path / "renamed.exe"
+    path.write_bytes(b"owner synthetic fixture")
+    with _windows_resource(path) as (stream, snapshot):
+        before = snapshot()
+        assert stream.read() == b"owner synthetic fixture"
+        assert before == snapshot()
+        with pytest.raises(OSError):
+            with path.open("wb"):
+                pass
+        with pytest.raises(OSError):
+            path.replace(renamed)
+        assert path.read_bytes() == b"owner synthetic fixture"
+    # Once closed, an ordinary local owner operation can proceed.
+    path.replace(renamed)
+    assert renamed.read_bytes() == b"owner synthetic fixture"
