@@ -87,8 +87,11 @@ def test_mains_ocr_refuses_bad_inputs_and_unavailable(tmp_path, monkeypatch):
     assert conn.total_changes == before
 
 
-def test_worker_deadline_kills_group_and_cleans_temp(monkeypatch):
+@pytest.mark.parametrize("platform", ["linux", "win32"])
+def test_worker_deadline_kills_group_and_cleans_temp(monkeypatch, platform):
     import subprocess
+
+    monkeypatch.setattr(ocr.sys, "platform", platform)
 
     calls = []
     directories = []
@@ -112,7 +115,10 @@ def test_worker_deadline_kills_group_and_cleans_temp(monkeypatch):
 
     def popen(*args, **kwargs):
         directories.append(Path(kwargs["cwd"]))
-        assert kwargs["start_new_session"] is True
+        if platform == "win32":
+            assert kwargs["creationflags"] & 0x08000000  # no console window
+        else:
+            assert kwargs["start_new_session"] is True
         assert "JARVIS_TOKEN" not in kwargs["env"]
         handles.extend([kwargs["stdin"], kwargs["stdout"]])
         assert all(hasattr(handle, "fileno") for handle in handles)
@@ -122,6 +128,13 @@ def test_worker_deadline_kills_group_and_cleans_temp(monkeypatch):
     monkeypatch.setattr(ocr.subprocess, "Popen", popen)
     monkeypatch.setattr(ocr.os, "killpg", lambda pid, sig: calls.append((pid, sig)), raising=False)
     monkeypatch.setattr(ocr.signal, "SIGKILL", 9, raising=False)
+
+    def taskkill(command, **kwargs):
+        assert command[0].endswith("taskkill.exe") and command[1:4] == ["/T", "/F", "/PID"]
+        assert kwargs["timeout"] == 10
+        calls.append((int(command[4]), 9))
+
+    monkeypatch.setattr(ocr.subprocess, "run", taskkill)
     with pytest.raises(ocr.OcrUnavailable, match="deadline"):
         ocr.preview(_pdf())
     assert calls == [(1234, 9)]

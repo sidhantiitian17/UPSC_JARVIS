@@ -310,7 +310,7 @@ def preview(conn: sqlite3.Connection, body: LongRangeRequest, now: datetime, *, 
         unknown_days=sum(d.status == "unknown" for d in draft),
         preview_digest=digest,
         notes=[
-            "Owner estimates only; no page-to-minute inference, completion forecast or plan commitment.",
+            "Minutes are the ones the owner entered or accepted; no completion forecast or plan commitment.",
             "Mock overlaps merged. Recorded focus and existing commitments reserved separately "
             "because overlap is unknown.",
             "Review reserve is owner-entered, not a future FSRS forecast. "

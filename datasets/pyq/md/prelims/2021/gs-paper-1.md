@@ -32,11 +32,28 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following statements :
+1. The Governor of the Reserve Bank
+of India (RBI) is appointed by the
+Central Government.
+2. Certain provisions in the
+Constitution of India give the
+Central Government the right to
+issue directions to the RBI in public
+interest.
+3. The Governor of the RBI draws his
+power from the RBI Act.
+Which of the above statements are
+correct?
+
+- (a) 1 and 2 only
+- (b) 2 and 3 only
+- (c) 1 and 3 only
+- (d) 1, 2 and 3
 
 **Raw text (unparsed):**
 ```text
@@ -111,11 +128,18 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Which among the following steps is
+most likely to be taken at the time of
+5 an economic recession?
+
+- (a) Cut in tax rates accompanied by : increase in interest rate
+- (b) Increase in expenditure on public projects 5
+- (c) Increase in tax rates accompanied by reduction of interest rate
+- (d) Reduction of expenditure on public projects
 
 **Raw text (unparsed):**
 ```text
@@ -126,7 +150,8 @@ most likely to be taken at the time of
 (a) Cut in tax rates accompanied by
 : increase in interest rate
 )
-> (b) Increase in expenditure on public
+>
+(b) Increase in expenditure on public
 projects
 5
 (c) Increase in tax rates accompanied
@@ -421,14 +446,31 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** With reference to Indian economy,
+demand-pull inflation can be caused/
+increased by which of the following?
+:
+1. Expansionary policies
+2. Fiscal stimulus
+) 3. Inflation-indexing wages
+4. Higher purchasing power :
+5. Rising interest rates
+Select the correct answer using the
+) code given below.
+
+- (a) 1, 2 and 4 only F
+- (b) 3, 4 and 5 only
+- (c) 1, 2, 3 and 5 only
+- (d) 1, 2, 3, 4 and 5
 
 **Raw text (unparsed):**
 ```text
+[ P:TO.
+
 12. With reference to Indian economy,
 demand-pull inflation can be caused/
 increased by which of the following?
@@ -446,8 +488,6 @@ F
 (b) 3, 4 and 5 only
 (c) 1, 2, 3 and 5 only
 (ad) 1, 2, 3, 4 and 5
-
-[ P:TO.
 ```
 
 ## Q13
@@ -502,11 +542,27 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** With reference to ‘WaterCredit’, consider
+the following statements :
+1. It puts microfinance tools to work
+in the water and sanitation sector.
+2. It is a global initiative launched
+under the aegis of the World Health
+Organization and the World Bank.
+3. It aims to enable the poor people
+to meet their water needs without
+depending on subsidies.
+Which of the statements given above
+are correct?
+
+- (a) 1 and 2 only
+- (b) 2 and 3 only
+- (c) 1 and 3 only
+- (d) 1, 2 and 3
 
 **Raw text (unparsed):**
 ```text
@@ -526,8 +582,6 @@ are correct?
 (b) 2 and 3 only
 (c) 1 and 3 only
 (ad) 1, 2 and 3
-
-|
 ```
 
 ## Q15
@@ -754,11 +808,17 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Which one of the following is used in
+preparing a natural mosquito repellent?
+
+- (a) Congress grass
+- (b) Elephant grass
+- (c) Lemongrass
+- (d) Nut grass
 
 **Raw text (unparsed):**
 ```text
@@ -890,14 +950,32 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Magnetite particles, suspected to
+cause neurodegenerative problems, are
+generated as environmental pollutants
+from which of the following?
+1. Brakes of motor vehicles
+2. Engines of motor vehicles
+3. Microwave stoves within homes
+d 4. Power plants
+5. Telephone lines
+/
+Select the correct answer using the
+code given below.
+
+- (a) 1, 2, 3 and 5 only
+- (b) 1, 2 and 4 only
+- (c) 3, 4 and 5 only
+- (d) 1, 2, 3, 5
 
 **Raw text (unparsed):**
 ```text
+13 UP.T.O%
+
 25. Magnetite particles, suspected to
 cause neurodegenerative problems, are
 generated as environmental pollutants
@@ -914,8 +992,6 @@ code given below.
 (b) 1, 2 and 4 only
 (c) 3, 4 and 5 only
 (dj 1, 2, 3, 5
-
-13 UP.T.O%
 ```
 
 ## Q26
@@ -956,11 +1032,19 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** In case of which one of the following
+biogeochemical cycles, the weathering
+of rocks is the main source of release
+of nutrient to enter the cycle?
+
+- (a) Carbon cycle
+- (b) Nitrogen cycle
+- (c) Phosphorus cycle
+- (d) Sulphur cycle
 
 **Raw text (unparsed):**
 ```text
@@ -987,11 +1071,23 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Which of the following are detritivores?
+1. Earthworms
+2. Jellyfish
+3. Millipedes
+4. Seahorses
+5. Woodlice
+Select the correct answer using the
+code given below.
+
+- (a) 1, 2 and 4 only
+- (b) 2, 3, 4 and 5 only
+- (c) 1, 3 and 5 only
+- (d) 1, 2,3, 4 and 5
 
 **Raw text (unparsed):**
 ```text
@@ -1023,11 +1119,17 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** The ‘Common Carbon Metric’, supported
+by UNEP, has been developed for
+
+- (a) assessing the carbon footprint of building operations around the world
+- (b) enabling commercial farming entities around the world to enter carbon emission trading
+- (c) enabling governments to assess the 3 overall carbon footprint caused by 2 their countries
+- (d) assessing the overall carbon foot- print caused by the use of fossil fuels by the world in a unit time
 
 **Raw text (unparsed):**
 ```text
@@ -1247,11 +1349,26 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
+review_flags:
+- number-unconfirmed
 ```
 
-**Question.** 
+**Question.** According to Portuguese writer Nuniz,
+the women in Vijayanagara Empire were
+expert in which of the following areas?
+1. Wrestling
+2. Astrology
+| 3. Accounting
+4. Soothsaying
+Select the correct answer using the
+“ code given below.
+
+- (a) 1, 2 and 3 only
+- (b) 1, 3 and 4 only
+- (c) 2 and 4 only
+- (d) 1, 2,3 and 4
 
 **Raw text (unparsed):**
 ```text
@@ -1297,7 +1414,8 @@ Andhra Pradesh, which one of the
 following statements is correct?
 (a) Pingali Venkayya designed the
 tricolour Indian National Flag here.
-: (b) Pattabhi Sitaramaiah led the Quit
+:
+(b) Pattabhi Sitaramaiah led the Quit
 India Movement of Andhra region
 from here.
 (c) Rabindranath Tagore translated
@@ -1395,11 +1513,26 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following statements :
+|
+1. St. Francis Xavier was one of the
+founding members of the Jesuit
+Order.
+2. St. Francis Xavier died in Goa and
+a church is dedicated to him there.
+3. The Feast of St. Francis Xavier is
+celebrated in Goa each year.
+Which of the statements given above
+are correct?
+
+- (a) 1 and 2 only
+- (b) 2 and 3 only
+- (c) 1 and 3 only
+- (d) 1, 2 and 3
 
 **Raw text (unparsed):**
 ```text
@@ -1480,11 +1613,18 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** With reference to the history of
+ancient India, Bhavabhuti, Hastimalla
+; and Kshemeshvara were famous
+
+- (a) Jain monks l
+- (b) playwrights
+- (c) temple architects
+- (d) philosophers
 
 **Raw text (unparsed):**
 ```text
@@ -1494,7 +1634,8 @@ ancient India, Bhavabhuti, Hastimalla
 (a). Jain monks
 l
 (b) playwrights
-; (c) temple architects
+;
+(c) temple architects
 (ad) philosophers
 ```
 
@@ -1511,11 +1652,25 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following statements :
+1. The Montagu-Chelmsford Reforms
+of 1919 recommended granting
+voting. rights to all the women
+above the age of 21.
+f 2. The Government of India Act of
+1935 gave women reserved seats
+in legislature.
+E Which of the statements given above
+is/are correct?
+
+- (a) 1 only
+- (b) 2 only
+- (c) Both 1 and 2
+- (d) Neither 1 nor 2
 
 **Raw text (unparsed):**
 ```text
@@ -1549,11 +1704,18 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** With reference to 8th August, 1942 in
+F Indian history, which one of the
+f following statements is correct?
+
+- (a) The Quit India Resolution was , adopted by the AICC. 7
+- (b) The Viceroy’s Executive Council was expanded to include more Indians.
+- (c) The Congress ministries resigned in seven provinces.
+- (d) Cripps proposed an Indian Union with full Dominion Status once the Second World War was over.
 
 **Raw text (unparsed):**
 ```text
@@ -1571,8 +1733,6 @@ in seven provinces.
 (ad) Cripps proposed an Indian Union
 with full Dominion Status once the
 Second World War was over.
-
-|
 ```
 
 ## Q44
@@ -1670,11 +1830,20 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** In the context of Colonial India, Shah
+Nawaz Khan, Prem Kumar Sehgal
+et
+and Gurbaksh Singh Dhillon are
+remembered as
+
+- (a) leaders of Swadeshi and Boycott Movement
+- (b) members of the Interim Government in 1946
+- (c) members of the Drafting Committee | ! in the Constituent Assembly
+- (d) officers of the Indian National Army
 
 **Raw text (unparsed):**
 ```text
@@ -1685,7 +1854,8 @@ and Gurbaksh Singh Dhillon are
 remembered as
 ‘ (a) leaders of Swadeshi and Boycott
 Movement
-| (b) members of the Interim
+|
+(b) members of the Interim
 Government in 1946
 (c) members of the Drafting Committee
 | ! in the Constituent Assembly
@@ -1752,7 +1922,8 @@ tags: []
 is correct?
 (a) Ajanta Caves lie in the gorge of
 1 Waghora river.
-] (b) Sanchi Stupa lies in the gorge of
+]
+(b) Sanchi Stupa lies in the gorge of
 3 Chambal river.
 (c) Pandu-lena Cave Shrines lie in the
 gorge of Narmada river.
@@ -1888,11 +2059,21 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** With reference to the Indus river system,
+of the following four rivers, three of
+5 them pour into one of them which joins
+1 the Indus direct. Among the following,
+which one is such river that joins the
+- Indus direct?
+
+- (a) Chenab
+- (b) Jhelum
+- (c) Ravi
+- (d) Sutlej
 
 **Raw text (unparsed):**
 ```text
@@ -2266,11 +2447,17 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** The black cotton soil of India has been
+formed due to the weathering of
+
+- (a) brown forest soil
+- (b) fissure volcanic rock
+- (c) granite and schist
+- (d) shale and limestone 29
 
 **Raw text (unparsed):**
 ```text
@@ -2389,11 +2576,23 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** In a pressure cooker, the temperature
+r at which the food is cooked depends
+g mainly upon which of the following?
+1. Area of the hole in the lid
+2. Temperature of the flame
+3. Weight of the lid
+Select the correct answer using the
+code given below.
+
+- (a) 1 and 2 only
+- (b) 2 and 3 only
+- (c) 1 and 3 only
+- (d) 1, 2 and 3
 
 **Raw text (unparsed):**
 ```text
@@ -2709,11 +2908,18 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** ‘Right to Privacy’ is protected under
+V which Article of the Constitution of
+India?
+
+- (a) Article 15
+- (b) Article 19
+- (c) Article 21
+- (d) Article 29
 
 **Raw text (unparsed):**
 ```text
@@ -2725,7 +2931,8 @@ India?
 
 (b) Article 19
 
-) (c) Article 21
+)
+(c) Article 21
 
 ; (d) Article 29
 ```
@@ -3227,11 +3434,19 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
+review_flags:
+- number-unconfirmed
 ```
 
-**Question.** 
+**Question.** With reference to India, the terms
+‘Halbi, Ho and Kui’ pertain to
+
+- (a) dance forms of Northwest India
+- (b) musical instruments
+- (c) pre-historic cave paintings
+- (d) tribal languages
 
 **Raw text (unparsed):**
 ```text

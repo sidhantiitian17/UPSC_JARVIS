@@ -9,10 +9,20 @@ import {
   type NodeCoverage,
   type SyllabusNode
 } from '../api/client'
+import {
+  getOptionalStatus,
+  getOwnerStatus,
+  type OptionalStatus,
+  type OwnerStatus
+} from '../api/syllabus-owner'
 import { EmptyState } from '../components/empty-state'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { SCREEN_META } from '../screens'
+import { OptionalVersions } from '../syllabus/optional-versions'
+import { OwnerReviewPanel } from '../syllabus/owner-review-panel'
+import { OwnerStatusCard } from '../syllabus/owner-status-card'
+import { SyllabusHeatmap } from '../syllabus/syllabus-heatmap'
 import { SyllabusSourcePanel } from '../syllabus/syllabus-source-panel'
 import { SyllabusMindMap } from '../syllabus/syllabus-mind-map'
 
@@ -79,12 +89,14 @@ function TreeNode({
   node,
   depth,
   coverage,
-  onMap
+  onMap,
+  onReview
 }: {
   node: SyllabusNode
   depth: number
   coverage: CoverageMap
   onMap: (id: string, trigger: HTMLButtonElement) => void
+  onReview: (id: string, trigger: HTMLButtonElement) => void
 }): React.JSX.Element {
   const [open, setOpen] = useState(depth === 0)
   const hasChildren = node.children.length > 0
@@ -131,12 +143,30 @@ function TreeNode({
         >
           Mind map
         </button>
+        <button
+          type="button"
+          className="min-h-8 text-xs text-accent underline underline-offset-4"
+          aria-label={`Review ${node.title}`}
+          onClick={(event) => onReview(node.id, event.currentTarget)}
+        >
+          Review
+        </button>
+        {node.target_pages ? (
+          <span className="text-xs text-muted">Target {node.target_pages} pages</span>
+        ) : null}
         <Verified c={coverage.get(node.id)} title={node.title} />
       </div>
       {hasChildren && open && (
         <ul role="group">
           {node.children.map((c) => (
-            <TreeNode key={c.id} node={c} depth={depth + 1} coverage={coverage} onMap={onMap} />
+            <TreeNode
+              key={c.id}
+              node={c}
+              depth={depth + 1}
+              coverage={coverage}
+              onMap={onMap}
+              onReview={onReview}
+            />
           ))}
         </ul>
       )}
@@ -151,22 +181,47 @@ export function SyllabusScreen(): React.JSX.Element {
   const [reloading, setReloading] = useState(false)
   const [coverage, setCoverage] = useState<CoverageMap>(new Map())
   const [mappedId, setMappedId] = useState<string | null>(null)
+  const [reviewId, setReviewId] = useState<string | null>(null)
+  const [owner, setOwner] = useState<OwnerStatus | null>(null)
+  const [optional, setOptional] = useState<OptionalStatus | null>(null)
+  const [heatmap, setHeatmap] = useState(false)
   const mapTrigger = useRef<HTMLButtonElement | null>(null)
   const screenHeading = useRef<HTMLHeadingElement>(null)
   const mappedBranch = tree && mappedId ? findSyllabusBranch(tree, mappedId) : null
   const mappedNode = mappedBranch?.at(-1)
 
   useEffect(() => {
-    if (!mappedId && mapTrigger.current) {
+    if (!mappedId && !reviewId && mapTrigger.current) {
       const nextFocus = mapTrigger.current.isConnected ? mapTrigger.current : screenHeading.current
       nextFocus?.focus()
       mapTrigger.current = null
     }
-  }, [mappedId])
+  }, [mappedId, reviewId])
 
   const openMindMap = (id: string, trigger: HTMLButtonElement): void => {
     mapTrigger.current = trigger
     setMappedId(id)
+  }
+
+  const openReview = (id: string, trigger: HTMLButtonElement): void => {
+    mapTrigger.current = trigger
+    setReviewId(id)
+  }
+
+  /** Everything on this screen that a review, target, reload or optional switch can change. */
+  const refresh = async (): Promise<void> => {
+    const [nextTree, nextCoverage, nextOwner, nextOptional] = await Promise.all([
+      getSyllabusTree(),
+      getCoverage(),
+      getOwnerStatus(),
+      getOptionalStatus()
+    ])
+    setTree(nextTree)
+    setMappedId((id) => (id && findSyllabusBranch(nextTree, id) ? id : null))
+    setReviewId((id) => (id && findSyllabusBranch(nextTree, id) ? id : null))
+    setCoverage(new Map(nextCoverage.map((x) => [x.id, x])))
+    setOwner(nextOwner)
+    setOptional(nextOptional)
   }
 
   useEffect(() => {
@@ -177,6 +232,12 @@ export function SyllabusScreen(): React.JSX.Element {
     getCoverage()
       .then((c) => alive && setCoverage(new Map(c.map((x) => [x.id, x]))))
       .catch(() => undefined) // the tree is still useful without progress numbers
+    getOwnerStatus()
+      .then((s) => alive && setOwner(s))
+      .catch(() => undefined)
+    getOptionalStatus()
+      .then((s) => alive && setOptional(s))
+      .catch(() => undefined)
     return () => {
       alive = false
     }
@@ -187,10 +248,7 @@ export function SyllabusScreen(): React.JSX.Element {
     setError(null)
     try {
       await reloadSyllabus()
-      const nextTree = await getSyllabusTree()
-      setTree(nextTree)
-      setMappedId((id) => (id && findSyllabusBranch(nextTree, id) ? id : null))
-      setCoverage(new Map((await getCoverage()).map((x) => [x.id, x])))
+      await refresh()
     } catch (e) {
       setError(reloadError(e))
     } finally {
@@ -208,13 +266,26 @@ export function SyllabusScreen(): React.JSX.Element {
           <p className="mt-1 text-muted">{m.description}</p>
         </div>
         {tree && tree.length > 0 && (
-          <Button onClick={reload} disabled={reloading} aria-label="Reload syllabus files">
-            Reload
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button aria-pressed={heatmap} onClick={() => setHeatmap(!heatmap)}>
+              Heatmap
+            </Button>
+            <Button onClick={reload} disabled={reloading} aria-label="Reload syllabus files">
+              Reload
+            </Button>
+          </div>
         )}
       </header>
 
-      {!mappedNode && <CustomOptionalPreview disabled={reloading} />}
+      {owner?.available && !reviewId && !mappedNode && (
+        <OwnerStatusCard status={owner} onStatus={setOwner} />
+      )}
+      {!mappedNode && !reviewId && (
+        <CustomOptionalPreview disabled={reloading} onSaved={setOptional} />
+      )}
+      {optional?.versions && !mappedNode && !reviewId && (
+        <OptionalVersions status={optional} onStatus={setOptional} onSwitched={refresh} />
+      )}
       {error && (
         <div role="alert" className="rounded-lg border border-danger p-3 text-sm text-danger">
           {error}
@@ -238,11 +309,30 @@ export function SyllabusScreen(): React.JSX.Element {
         />
       )}
 
+      {reviewId && (
+        <OwnerReviewPanel
+          key={reviewId}
+          nodeId={reviewId}
+          onChanged={refresh}
+          onClose={() => setReviewId(null)}
+        />
+      )}
+      {heatmap && tree && tree.length > 0 && !mappedNode && !reviewId && (
+        <SyllabusHeatmap tree={tree} coverage={coverage} />
+      )}
+
       {tree && tree.length > 0 && (
-        <Card hidden={Boolean(mappedNode)}>
+        <Card hidden={Boolean(mappedNode || reviewId)}>
           <ul role="tree" aria-label="Syllabus">
             {tree.map((n) => (
-              <TreeNode key={n.id} node={n} depth={0} coverage={coverage} onMap={openMindMap} />
+              <TreeNode
+                key={n.id}
+                node={n}
+                depth={0}
+                coverage={coverage}
+                onMap={openMindMap}
+                onReview={openReview}
+              />
             ))}
           </ul>
           <p className="mt-3 text-xs text-muted">

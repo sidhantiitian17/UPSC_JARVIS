@@ -1,0 +1,7 @@
+{
+  "sha256": "e87b90910f1abe6544ea2ea1d81f4489d94fa3148c2fa2022c6cff5c2560d48b",
+  "tables": [
+    "pyq_notebook",
+    "pyq_notebook_revision_key"
+  ]
+}

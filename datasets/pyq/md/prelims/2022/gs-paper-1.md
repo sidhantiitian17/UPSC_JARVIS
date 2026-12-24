@@ -12,7 +12,7 @@ source_sha256: 04847f1cb38471042066a58333aa332c34b991ed08a23df1dc133d8a5c158d53
 retrieved_at: '2026-11-01T10:26:09Z'
 page_count: 48
 parser: pyq-tools 0.1.0
-question_count: 98
+question_count: 90
 expected_question_count: 100
 verified_count: 0
 ---
@@ -40,41 +40,6 @@ tags: []
 
 **Raw text (unparsed):**
 ```text
-1. “Rapid Financing Instrument” and “Rapid |
-Credit Facility” are related to the provisions
-of lending by which one of the following ?
-(a) Asian Development Bank |
-(b) International Monetary Fund
-(c) United Nations Environment
-Programme Finance Initiative
-World Bank
-|
-|
-```
-
-## Q2
-```yaml
-id: PRE-2022-GS1-002
-phase: prelims
-year: 2022
-paper: gs-paper-1
-number: 2
-page: 3
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
-2. With reference to the Indian economy,
-consider the following statements :
 1. An increase in Nominal Effective
 Exchange Rate (NEER) indicates the
 | |
@@ -92,6 +57,20 @@ Which of the above statements are correct ?
 (ec)
 (d) 1,2and3
 |
+
+1. “Rapid Financing Instrument” and “Rapid |
+Credit Facility” are related to the provisions
+of lending by which one of the following ?
+(a) Asian Development Bank |
+(b) International Monetary Fund
+(c) United Nations Environment
+Programme Finance Initiative
+World Bank
+|
+|
+
+2. With reference to the Indian economy,
+consider the following statements :
 ```
 
 ## Q3
@@ -524,29 +503,7 @@ below :
 ;
 (c) land3
 (d) 3only
-```
 
-## Q16
-```yaml
-id: PRE-2022-GS1-016
-phase: prelims
-year: 2022
-paper: gs-paper-1
-number: 16
-page: 9
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 3. With reference to anti-defection law in India,
 consider the following statements :
 1. The law specifies that a nominated
@@ -1050,29 +1007,7 @@ open-source digital platforms ?
 (b) 2,3
 (c) 1,3 and4only
 (d) 1,2,3and4
-```
 
-## Q32
-```yaml
-id: PRE-2022-GS1-032
-phase: prelims
-year: 2022
-paper: gs-paper-1
-number: 32
-page: 15
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 2, With reference to Web 3-0, consider the
 following statements :
 1, Web 3-0 enables people to
@@ -1088,29 +1023,7 @@ correct ?
 (b) 2and 3 only
 (c)
 (d) 1,2and 3
-```
 
-## Q33
-```yaml
-id: PRE-2022-GS1-033
-phase: prelims
-year: 2022
-paper: gs-paper-1
-number: 33
-page: 17
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 33. With reference to “Software as a Service | 3
 (SaaS)”, consider the following statements: |
 1. SaaS buyers can customise the user
@@ -1710,29 +1623,7 @@ _
 In medieval India, the term “Fanam” referred
 _
 to: |
-```
 
-## Q52
-```yaml
-id: PRE-2022-GS1-052
-phase: prelims
-year: 2022
-paper: gs-paper-1
-number: 52
-page: 25
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 (a) Clothing
 _(b) Coins 5
 3
@@ -1933,29 +1824,7 @@ following were known as “Kulah-Daran” ?
 (b) Qalandars
 (c) Persian calligraphists
 (d) Sayyids
-```
 
-## Q59
-```yaml
-id: PRE-2022-GS1-059
-phase: prelims
-year: 2022
-paper: gs-paper-1
-number: 59
-page: 27
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 9. With reference to Indian history, consider the
 following statements :
 1. The Dutch established their !
@@ -1974,29 +1843,7 @@ correct ?
 (b) 2and3 only
 (c) land 3 only
 (dq) 1,2and3
-```
 
-## Q60
-```yaml
-id: PRE-2022-GS1-060
-phase: prelims
-year: 2022
-paper: gs-paper-1
-number: 60
-page: 27
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 0. According to Kautilya’s Arthashastra, which
 of the following are correct ?
 1. could be a slave as a result of a
@@ -2013,29 +1860,7 @@ correct ?
 (b) 2and3 only
 (c) land 3 only
 (d) 1,2and3
-```
 
-## Q61
-```yaml
-id: PRE-2022-GS1-061
-phase: prelims
-year: 2022
-paper: gs-paper-1
-number: 61
-page: 29
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 61. Consider the following statements :
 1. Tight monetary policy of US Federal
 Reserve could lead to capital flight.

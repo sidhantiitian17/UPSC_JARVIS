@@ -10,10 +10,15 @@ from datetime import UTC, date, datetime, timedelta
 
 from jarvis.coverage.service import coverage_nodes
 from jarvis.gamification.service import load_days
+from jarvis.planner import catch_up as catch_up_gate
+from jarvis.planner import day_clock, last_sixty, mock_calendar
 from jarvis.review.fsrs_service import stats as review_stats
 from jarvis.review.fsrs_service import subject_for_session
 
 MIN_STUDY_BLOCK = 25
+MIN_TOPIC_BLOCK = 10  # the exam plan can leave a short tail of a topic for a day
+STUDY_KINDS = ("study", "revision")
+CLOCK_VALID = timedelta(minutes=15)
 CATCH_UP_MINUTES = 15
 CATCH_UP_THRESHOLD = 0.7
 REVIEW_MIN, REVIEW_MAX_SHARE, REVIEW_CAP = 10, 0.25, 40
@@ -30,6 +35,11 @@ CATCH_UP_NOTE = (
     "Yesterday's plan was only partly verified. A short catch-up recall gate comes first. "
     "No penalty, just a gentle reset."
 )
+LAST_60_NOTE = "Last 60 days: revision and tests only. You can choose a normal plan for today."
+
+
+class StaleClock(ValueError):
+    """The preview's clock times can no longer be kept."""
 
 
 def _setting(conn: sqlite3.Connection, key: str):  # noqa: ANN202
@@ -78,13 +88,50 @@ def _untouched(conn: sqlite3.Connection, titles: dict[str, str], seen: set[str])
     return [s for s in STARTERS if s in titles and s not in seen] or [s for s in titles if s not in seen]
 
 
+def day_commitment(conn: sqlite3.Connection, day: date) -> dict | None:
+    """That day's commitment: the committed daily plan, else a confirmed topic-calendar day."""
+    committed = _setting(conn, f"plan:{day.isoformat()}")
+    if isinstance(committed, dict):
+        return committed
+    from jarvis.planner import topic_day
+
+    try:
+        saved = topic_day._schedule(conn).plans.get(day.isoformat())
+    except topic_day.Conflict:
+        return None  # an unreadable schedule never proves a commitment
+    if saved is None:
+        return None
+    draft = saved.draft
+    blocks = []
+    if draft.review_minutes:
+        blocks.append(_block("review", draft.review_minutes, "confirmed in the topic calendar"))
+    blocks += [
+        _block(
+            "study",
+            topic.minutes,
+            "confirmed in the topic calendar",
+            subject_id=topic.subject_id,
+            subject=topic.subject_title,
+            node_id=topic.node_id,
+            topic=topic.title,
+        )
+        for topic in draft.topics
+    ]
+    return {
+        "source": "topic_calendar",
+        "free_minutes": draft.available_minutes,
+        "study_minutes": draft.study_minutes,
+        "blocks": blocks,
+    }
+
+
 def yesterday_status(conn: sqlite3.Connection, now: datetime | None) -> dict | None:
-    at = _local(now)
-    y = (at - timedelta(days=1)).date()
-    committed = _setting(conn, f"plan:{y.isoformat()}")
+    y = _local(now).date() - timedelta(days=1)
+    committed = day_commitment(conn, y)
     if not committed or not committed.get("study_minutes"):
         return None
-    verified = round(load_days(conn).get(y).minutes) if y in load_days(conn) else 0
+    days = load_days(conn)
+    verified = round(days[y].minutes) if y in days else 0
     mins = int(committed["study_minutes"])
     return {
         "committed_minutes": mins,
@@ -93,88 +140,200 @@ def yesterday_status(conn: sqlite3.Connection, now: datetime | None) -> dict | N
     }
 
 
-def build_plan(conn: sqlite3.Connection, free_hours: float, now: datetime | None = None) -> dict:
-    return _build_plan_minutes(conn, int(free_hours * 60), now)
+def _missed(yday: dict | None) -> bool:
+    return bool(yday and yday["missed"])
 
 
-def _build_plan_minutes(conn: sqlite3.Connection, free: int, now: datetime | None) -> dict:
+def _block(kind: str, minutes: int, reason: str, **extra: str | None) -> dict:
+    return {"kind": kind, "subject_id": None, "subject": None, "minutes": minutes, "reason": reason, **extra}
+
+
+def build_plan(
+    conn: sqlite3.Connection,
+    free_hours: float,
+    now: datetime | None = None,
+    *,
+    exam: date | None = None,
+    clock_from: datetime | None = None,
+) -> dict:
+    return _build_plan_minutes(conn, int(free_hours * 60), now, exam=exam, clock_from=clock_from)
+
+
+def _subject_picks(
+    conn: sqlite3.Connection, titles: dict[str, str], today: date, *, revising: bool
+) -> list[tuple[str, str]]:
+    """[(subject_id, reason)] in the order study time is handed out."""
+    weak = weak_subjects(conn)
+    prefix = "revise your weakest area" if revising else "weakest area"
+    picks = [(s, f"{prefix}: {pct}% recall") for s, pct in weak[:3]]
+    if len(picks) >= 3 and not revising:
+        fresh = _untouched(conn, titles, {s for s, _ in weak})
+        if fresh:
+            # Rotates by date, and sits second so that even a two-block day reaches it.
+            sid = fresh[today.toordinal() % len(fresh)]
+            picks = [picks[0], (sid, "not studied yet"), picks[1]]
+    reason = "revise what you have already read" if revising else "starter subject for Prelims"
+    for s in _starters(conn, titles):
+        if len(picks) >= 3:
+            break
+        if all(s != p[0] for p in picks):
+            picks.append((s, reason))
+    return picks
+
+
+def _todays_intention(conn: sqlite3.Connection, now: datetime | None, titles: dict[str, str]) -> str | None:
+    from jarvis.planner import intention
+
+    try:
+        saved = intention.snapshot(conn, now or datetime.now(UTC)).today
+    except intention.IntentionConflict:
+        return None
+    return saved.subject_id if saved and saved.subject_id in titles else None
+
+
+def _exam_plan_topics(conn: sqlite3.Connection, today: date) -> tuple[list, list[str]]:
+    from jarvis.planner import backward_plan, long_range
+
+    try:
+        saved = backward_plan.load(conn)
+    except long_range.Conflict:
+        return [], ["Your saved backward plan could not be read, so it was not used."]
+    if saved is None:
+        return [], []
+    share = backward_plan.share(conn, saved, today)
+    changed = (
+        "Some topics in your saved backward plan changed in the syllabus. Revise the plan to include them."
+    )
+    return share.topics, [changed] if share.changed else []
+
+
+def _build_plan_minutes(
+    conn: sqlite3.Connection,
+    free: int,
+    now: datetime | None,
+    *,
+    exam: date | None = None,
+    clock_from: datetime | None = None,
+) -> dict:
     focus = int(_setting(conn, "focus_minutes") or 50)
     rest = int(_setting(conn, "break_minutes") or 10)
     titles = _subject_titles(conn)
+    today = _local(now).date()
+    revising = last_sixty.snapshot(conn, today, exam).active
+    clock, layout_notes = day_clock.for_day(conn, free, _local(clock_from or now))
     blocks: list[dict] = []
     notes: list[str] = []
-    used = 0
 
-    yday = yesterday_status(conn, now)
-    catch_up = bool(yday and yday["missed"]) and free >= 3 * MIN_STUDY_BLOCK
+    def place(kind: str, minutes: int, reason: str, **extra: str | None) -> None:
+        blocks.append(_block(kind, minutes, reason, **extra, **clock.take(minutes)))
+
+    def rest_if_more() -> None:
+        if clock.room - rest >= MIN_STUDY_BLOCK:
+            place("break", rest, "rest")
+
+    catch_up = (
+        _missed(yesterday_status(conn, now))
+        and not catch_up_gate.is_done(conn, today)
+        and free >= 3 * MIN_STUDY_BLOCK
+        and clock.seek(CATCH_UP_MINUTES)
+    )
     if catch_up:
-        blocks.append(
-            {"kind": "catch_up", "subject_id": None, "subject": None, "minutes": CATCH_UP_MINUTES,
-             "reason": "catch-up recall gate for yesterday's plan"}
-        )  # fmt: skip
-        used += CATCH_UP_MINUTES
+        place("catch_up", CATCH_UP_MINUTES, "catch-up recall gate for yesterday's plan")
         notes.append(CATCH_UP_NOTE)
 
     stats = review_stats(conn, (now or datetime.now(UTC)).astimezone(UTC))
     due = min(stats["due_now"], stats["remaining_today"])
     cap = min(REVIEW_CAP, int(REVIEW_MAX_SHARE * free))
-    if due > 0 and cap >= REVIEW_MIN:
-        minutes = max(REVIEW_MIN, min(due, cap))
-        blocks.append(
-            {"kind": "review", "subject_id": None, "subject": None, "minutes": minutes,
-             "reason": f"{due} cards due"}
-        )  # fmt: skip
-        used += minutes
+    if due > 0 and cap >= REVIEW_MIN and clock.seek(REVIEW_MIN):
+        place("review", min(clock.room, max(REVIEW_MIN, min(due, cap))), f"{due} cards due")
 
-    weak = weak_subjects(conn)
-    picks: list[tuple[str, str]] = [(s, f"weakest area: {pct}% recall") for s, pct in weak[:3]]
-    if len(picks) >= 3:
-        fresh = _untouched(conn, titles, {s for s, _ in weak})
-        if fresh:
-            # Rotates by date, and sits second so that even a two-block day reaches it.
-            sid = fresh[_local(now).date().toordinal() % len(fresh)]
-            picks = [picks[0], (sid, "not studied yet"), picks[1]]
-    for s in _starters(conn, titles):
-        if len(picks) >= 3:
-            break
-        if all(s != p[0] for p in picks):
-            picks.append((s, "starter subject for Prelims"))
+    if revising:
+        notes.append(LAST_60_NOTE)
+        if _mock_today(conn, today):
+            notes.append("A mock is booked today, so no extra test is added.")
+        else:
+            length = 120 if free >= 240 else 60 if free >= 120 else 0
+            if length and (clock.seek(length) or (length := 60) and clock.seek(length)):
+                place("test", length, "timed practice test on what you have revised")
+                rest_if_more()
 
-    i = 0
-    remaining = free - used
-    while remaining >= MIN_STUDY_BLOCK and picks:
-        minutes = min(focus, remaining)
+    kind = "revision" if revising else "study"
+
+    def place_study(minutes: int, reason: str, least: int = MIN_STUDY_BLOCK, **extra: str | None) -> int:
+        """One block at the next stretch with room for `least`; returns the minutes placed."""
+        while clock.room < least:
+            if not clock.next_span():
+                return 0
+        minutes = min(minutes, clock.room)
+        place(kind, minutes, reason, **extra)
+        rest_if_more()
+        return minutes
+
+    picks = _subject_picks(conn, titles, today, revising=revising)
+    first = _todays_intention(conn, now, titles)
+    if first:
+        place_study(focus, "your intention from last evening", subject_id=first, subject=titles[first])
+    if not revising:
+        topics, plan_notes = _exam_plan_topics(conn, today)
+        notes += plan_notes
+        for topic in topics:
+            left = max(MIN_TOPIC_BLOCK, topic.minutes)
+            while left > 0:
+                # A tail too short to be useful joins the block before it.
+                chunk = left if left < focus + MIN_STUDY_BLOCK else focus
+                placed = place_study(
+                    chunk,
+                    "from your exam plan",
+                    min(chunk, MIN_STUDY_BLOCK),
+                    subject_id=topic.subject_id,
+                    subject=topic.subject,
+                    node_id=topic.node_id,
+                    topic=topic.title,
+                )
+                if not placed:
+                    break
+                left -= placed
+                if 0 < left < MIN_TOPIC_BLOCK:
+                    break
+    i = 1 if first and len(picks) > 1 and picks[0][0] == first else 0
+    while picks:
         sid, reason = picks[i % len(picks)]
-        blocks.append(
-            {
-                "kind": "study",
-                "subject_id": sid,
-                "subject": titles.get(sid, sid),
-                "minutes": minutes,
-                "reason": reason,
-            }
-        )
+        if not place_study(focus, reason, subject_id=sid, subject=titles.get(sid, sid)):
+            break
         i += 1
-        remaining -= minutes
-        if remaining - rest >= MIN_STUDY_BLOCK:
-            blocks.append(
-                {"kind": "break", "subject_id": None, "subject": None, "minutes": rest, "reason": "rest"}
-            )
-            remaining -= rest
-    planned = sum(b["minutes"] for b in blocks)
+    if blocks and blocks[-1]["kind"] == "break":
+        blocks.pop()
     return {
         "free_minutes": free,
-        "planned_minutes": planned,
+        "planned_minutes": sum(b["minutes"] for b in blocks),
         "blocks": blocks,
         "catch_up": catch_up,
-        "notes": notes,
+        "notes": notes + layout_notes,
+        "mode": "last_60" if revising else "normal",
     }
 
 
-def preview_plan(conn: sqlite3.Connection, free_hours: float, now: datetime) -> dict:
+def _mock_today(conn: sqlite3.Connection, today: date) -> bool:
+    try:
+        return bool(day_clock.mock_spans(conn, today))
+    except mock_calendar.Conflict:
+        return False
+
+
+def preview_plan(
+    conn: sqlite3.Connection, free_hours: float, now: datetime, clock_from: datetime | None = None
+) -> dict:
     """Bind the visible plan to its local date and the inputs/evidence used to build it."""
     day = _local(now).date().isoformat()
-    plan = build_plan(conn, free_hours, now)
+    laid_out = now
+    if clock_from is not None and day_clock.load(conn).windows:
+        if (
+            not timedelta(0) <= now - clock_from <= CLOCK_VALID
+            or _local(clock_from).date().isoformat() != day
+        ):
+            raise StaleClock("These clock times are out of date. Preview the plan again.")
+        laid_out = clock_from
+    plan = build_plan(conn, free_hours, now, clock_from=laid_out)
     payload = {
         "date": day,
         "free_hours": free_hours,
@@ -185,14 +344,19 @@ def preview_plan(conn: sqlite3.Connection, free_hours: float, now: datetime) -> 
         "current_commitment": _setting(conn, f"plan:{day}"),
     }
     digest = hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    return {**plan, "preview_date": day, "preview_digest": digest}
+    return {
+        **plan,
+        "preview_date": day,
+        "preview_digest": digest,
+        "clock_from": _local(laid_out).isoformat(),
+    }
 
 
 def commit_plan(conn: sqlite3.Connection, plan: dict, now: datetime | None = None) -> dict:
     day = _local(now).date().isoformat()
     record = {
         "free_minutes": plan["free_minutes"],
-        "study_minutes": sum(b["minutes"] for b in plan["blocks"] if b["kind"] == "study"),
+        "study_minutes": sum(b["minutes"] for b in plan["blocks"] if b["kind"] in STUDY_KINDS),
         "blocks": plan["blocks"],
     }
     existing = _setting(conn, f"plan:{day}")
@@ -210,12 +374,15 @@ def commit_plan(conn: sqlite3.Connection, plan: dict, now: datetime | None = Non
 
 
 def planner_status(conn: sqlite3.Connection, now: datetime | None = None) -> dict:
-    day = _local(now).date().isoformat()
+    today = _local(now).date()
     yday = yesterday_status(conn, now)
+    gate = catch_up_gate.snapshot(conn, _local(now), missed=_missed(yday))
     return {
-        "committed_today": _setting(conn, f"plan:{day}"),
+        "committed_today": day_commitment(conn, today),
         "yesterday": yday,
-        "catch_up_due": bool(yday and yday["missed"]),
+        "catch_up_due": _missed(yday) and not catch_up_gate.is_done(conn, today),
+        "catch_up": gate,
+        "last_60": last_sixty.snapshot(conn, today),
     }
 
 
@@ -263,7 +430,9 @@ def build_horizon(
         "due_cards": review["due_now"],
         "review_remaining_today": review["remaining_today"],
         "coverage": [n for n in coverage_nodes(conn) if n["kind"] == "subject"],
-        "today_preview": build_plan(conn, free_hours, at) if today.isoweekday() in available else None,
+        "today_preview": build_plan(conn, free_hours, at, exam=exam_date)
+        if today.isoweekday() in available
+        else None,
     }
 
 
@@ -272,8 +441,8 @@ def recovery_preview(conn: sqlite3.Connection, remaining_minutes: int, now: date
     if type(remaining_minutes) is not int or not 0 <= remaining_minutes <= 960:
         raise ValueError("Choose 0 to 960 remaining minutes.")
     yesterday = (_local(now) - timedelta(days=1)).date()
-    commitment = _setting(conn, f"plan:{yesterday.isoformat()}")
-    committed = commitment.get("study_minutes") if isinstance(commitment, dict) else None
+    commitment = day_commitment(conn, yesterday)
+    committed = commitment.get("study_minutes") if commitment else None
     days = load_days(conn)
     verified = round(days[yesterday].minutes) if yesterday in days else 0
     deficit = max(0, committed - verified) if type(committed) is int and committed >= 0 else None
@@ -284,10 +453,13 @@ def recovery_preview(conn: sqlite3.Connection, remaining_minutes: int, now: date
     allocated = 0
     if deficit is not None and deficit >= MIN_STUDY_BLOCK:
         blocks = ordinary["blocks"].copy()
-        study = next((i for i in range(len(blocks) - 1, -1, -1) if blocks[i]["kind"] == "study"), None)
+        study = next((i for i in range(len(blocks) - 1, -1, -1) if blocks[i]["kind"] in STUDY_KINDS), None)
+        timed = bool(day_clock.load(conn).windows)
         available = (
             blocks[study]["minutes"]
             if study is not None
+            else 0
+            if timed  # no window has room, so there is no clock time to offer
             else min(
                 int(_setting(conn, "focus_minutes") or 50), remaining_minutes - ordinary["planned_minutes"]
             )
@@ -304,6 +476,8 @@ def recovery_preview(conn: sqlite3.Connection, remaining_minutes: int, now: date
             if study is None:
                 blocks.append(general)
             else:
+                if starts := blocks[study].get("starts"):
+                    general |= {"starts": starts, "ends": day_clock.later(starts, minutes)}
                 blocks[study] = general
             allocated = minutes
             recovery = {

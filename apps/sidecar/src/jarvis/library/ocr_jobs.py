@@ -1,0 +1,240 @@
+"""Background reading of scanned books: one thread, one page at a time, never holding the app lock
+while a page is read. Progress is in the database, so a pause or a restart loses at most one page."""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import sqlite3
+import threading
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from jarvis.db.migrate import transaction
+from jarvis.library import ocr_book, transcripts
+from jarvis.library.service import get_document
+from jarvis.library.source_proof import local_source_path
+from jarvis.mains import ocr, ocr_engine
+from jarvis.mains.ocr_engine import LANGUAGE_NAMES
+
+if TYPE_CHECKING:
+    from jarvis.state import AppState
+
+RESTART_DELAY = 5.0  # let the app finish starting before work continues
+MAX_FAILURES_IN_A_ROW = 5
+MOVED = "The PDF was moved or deleted. Put it back in its original place, then resume."
+CHANGED = "The PDF changed since it was added. Add the new version to the library."
+NO_ENGINE = "Tesseract OCR was not found on this computer. Install it or pick where it is, then resume."
+MANY_FAILURES = "Several pages in a row could not be read. Check the PDF and Tesseract, then resume."
+
+
+class NotFound(KeyError):
+    pass
+
+
+class Refused(ValueError):
+    """The action does not fit the book's present state; the message is safe to show."""
+
+
+class _Pause(Exception):
+    """Stop this book with a plain reason; finished pages are kept."""
+
+
+def _identity(path: Path) -> tuple[int, int, int]:
+    info = path.stat()
+    return info.st_ino, info.st_size, info.st_mtime_ns
+
+
+class Runner:
+    def __init__(self, state: AppState) -> None:
+        self._state = state
+        self._thread: threading.Thread | None = None
+        self._wake = threading.Event()
+        self._interrupt = threading.Event()
+        self._checked: dict[str, tuple[int, int, int]] = {}
+        self._failures = 0
+
+    # Owner actions. The caller holds the app lock.
+
+    def _book(self, conn: sqlite3.Connection, doc_id: int) -> dict:
+        doc = get_document(conn, doc_id)
+        if doc is None:
+            raise NotFound(doc_id)
+        if not doc["scanned"] or not doc["page_count"]:
+            raise Refused("This book already has readable text.")
+        return doc
+
+    def start(self, doc_id: int, languages: str | None) -> dict:
+        """Start a book, or resume it and retry pages that failed."""
+        conn = self._state.conn
+        doc = self._book(conn, doc_id)
+        job = ocr_book.get_job(conn, doc["sha256"])
+        chosen = languages or (job.languages if job is not None else "eng")
+        engine = ocr_engine.find_engine(refresh=True)
+        if engine is None:
+            raise ocr.OcrUnavailable(NO_ENGINE)
+        for code in chosen.split("+"):
+            if code not in engine.languages:
+                raise Refused(f"Tesseract has no {LANGUAGE_NAMES[code]} data. Install it, then try again.")
+        with transaction(conn):
+            ocr_book.forget_failed_pages(conn, doc["sha256"])
+            ocr_book.put_job(conn, doc["sha256"], ocr_book.Job(status="running", languages=chosen))
+        self._failures = 0
+        self.wake()
+        return doc
+
+    def pause(self, doc_id: int) -> dict:
+        conn = self._state.conn
+        doc = self._book(conn, doc_id)
+        job = ocr_book.get_job(conn, doc["sha256"])
+        if job is None or job.status != "running":
+            raise Refused("This book is not being read now.")
+        ocr_book.put_job(conn, doc["sha256"], job.model_copy(update={"status": "paused"}))
+        self._interrupt.set()
+        return doc
+
+    def cancel(self, doc_id: int) -> dict:
+        conn = self._state.conn
+        doc = self._book(conn, doc_id)
+        if ocr_book.get_job(conn, doc["sha256"]) is None:
+            raise Refused("This book has no OCR text.")
+        if ocr_book.used_in_study(conn, doc_id):
+            raise Refused(
+                "A study session already uses this book's text, so it cannot be removed. "
+                "Pause instead, or correct single pages."
+            )
+        with transaction(conn):
+            ocr_book.forget_book(conn, doc_id, doc["sha256"])
+        self._interrupt.set()
+        return doc
+
+    # Background thread.
+
+    def wake(self, delay: float = 0) -> None:
+        with self._state.lock:
+            self._wake.set()
+            if self._thread is None:
+                self._thread = threading.Thread(
+                    target=self._run, args=(delay,), name="jarvis-book-ocr", daemon=True
+                )
+                self._thread.start()
+
+    def join(self, timeout: float) -> None:
+        thread = self._thread
+        if thread is not None:
+            thread.join(timeout)
+
+    def _run(self, delay: float) -> None:
+        if delay:
+            self._wake.clear()
+            self._wake.wait(delay)  # an owner action starts work at once
+        try:
+            while True:
+                with self._state.lock:
+                    doc = ocr_book.running_book(self._state.conn)
+                    if doc is None:
+                        self._thread = None
+                        return
+                    self._interrupt.clear()
+                try:
+                    self._step(doc)
+                except _Pause as reason:
+                    self._stop_book(doc["sha256"], str(reason))
+        except (sqlite3.Error, RuntimeError):
+            # The database is closing or unusable. Progress is saved; the next start continues.
+            with self._state.lock:
+                self._thread = None
+
+    def _stop_book(self, sha: str, message: str) -> None:
+        with self._state.lock:
+            job = ocr_book.get_job(self._state.conn, sha)
+            if job is not None and job.status == "running":
+                stopped = job.model_copy(update={"status": "paused", "message": message})
+                ocr_book.put_job(self._state.conn, sha, stopped)
+
+    def _verified(self, doc: dict) -> Path:
+        """Full hash once per run and file version; afterwards the file's identity is enough."""
+        try:
+            path = local_source_path(doc["path"])
+            before = _identity(path)
+            if self._checked.get(doc["sha256"]) != before:
+                with path.open("rb") as file:
+                    digest = hashlib.file_digest(file, "sha256").hexdigest()
+                if digest != doc["sha256"] or _identity(path) != before:
+                    raise _Pause(CHANGED)
+                self._checked[doc["sha256"]] = before
+            return Path(os.path.abspath(path))
+        except OSError:
+            raise _Pause(MOVED) from None
+
+    def _step(self, doc: dict) -> None:
+        state, sha = self._state, doc["sha256"]
+        with state.lock:
+            job = ocr_book.get_job(state.conn, sha)
+            page = ocr_book.next_page(state.conn, doc)
+            if job is None or job.status != "running":
+                return
+            if page is None:
+                ocr_book.put_job(state.conn, sha, job.model_copy(update={"status": "done"}))
+                return
+            try:
+                owner = transcripts.owner_text(state.conn, doc["id"], page, sha)
+            except transcripts.Conflict:
+                raise _Pause("Saved page transcripts are damaged, so reading stopped.") from None
+            if owner is not None:
+                with transaction(state.conn):
+                    ocr_book.save_owner_text(state.conn, doc["id"], sha, page, owner)
+                return
+
+        path = self._verified(doc)
+        result: ocr.OcrPage | None = None
+        try:
+            result = ocr.recognise(path, page=page, languages=job.languages, stop=self._interrupt.is_set)
+        except ocr.OcrStopped:
+            return
+        except ocr.OcrUnavailable:
+            if ocr_engine.find_engine(refresh=True) is None:
+                raise _Pause(NO_ENGINE) from None
+        except ValueError:
+            pass
+        # The text belongs to this edition only if the file did not change while it was read.
+        try:
+            if _identity(path) != self._checked[sha]:
+                raise _Pause(CHANGED)
+        except OSError:
+            raise _Pause(MOVED) from None
+
+        with state.lock:
+            current = ocr_book.get_job(state.conn, sha)
+            stored = get_document(state.conn, doc["id"])
+            if (
+                current is None
+                or current.status != "running"
+                or stored is None
+                or stored["sha256"] != sha
+                or ocr_book.get_page(state.conn, sha, page) is not None  # corrected by the owner meanwhile
+            ):
+                return
+            with transaction(state.conn):
+                if result is None:
+                    ocr_book.save_failed_page(state.conn, sha, page)
+                else:
+                    ocr_book.save_machine_page(state.conn, doc, result)
+        self._failures = self._failures + 1 if result is None else 0
+        if self._failures >= MAX_FAILURES_IN_A_ROW:
+            self._failures = 0
+            raise _Pause(MANY_FAILURES)
+
+
+def runner(state: AppState) -> Runner:
+    """The one runner of this app. Unfinished books continue after a restart."""
+    found = getattr(state, "_book_ocr_runner", None)
+    if found is None:
+        with state.lock:
+            saved = ocr_book.saved_engine_path(state.conn)
+            ocr_engine.use_owner_path(None if saved is None else Path(saved))
+            found = Runner(state)
+            state._book_ocr_runner = found
+            if ocr_book.running_book(state.conn) is not None:
+                found.wake(RESTART_DELAY)
+    return found

@@ -113,7 +113,8 @@ export function PracticePanel({
             {backLabel}
           </Button>
           <h2 className="font-semibold">
-            Timed practice · {attempt.year} Prelims GS-I · Q{attempt.number}
+            Timed practice · {attempt.year} Prelims {attempt.paper === 'csat' ? 'CSAT' : 'GS-I'} · Q
+            {attempt.number}
           </h2>
           {!result && (
             <time aria-label="Time remaining" className="ml-auto font-mono tabular-nums">
@@ -216,11 +217,13 @@ export function PracticePanel({
         {(result?.outcome === 'correct' || result?.outcome === 'incorrect') && (
           <PracticeSourcePanel attemptId={attempt.attempt_id} questionId={attempt.question_id} />
         )}
-        {onThreePass && (result?.outcome === 'correct' || result?.outcome === 'incorrect') && (
-          <div>
-            <Button onClick={() => onThreePass(attempt)}>Open three-pass plan</Button>
-          </div>
-        )}
+        {onThreePass &&
+          attempt.paper === 'gs-paper-1' &&
+          (result?.outcome === 'correct' || result?.outcome === 'incorrect') && (
+            <div>
+              <Button onClick={() => onThreePass(attempt)}>Open three-pass plan</Button>
+            </div>
+          )}
         {(result?.outcome === 'correct' || result?.outcome === 'incorrect') && (
           <DistractorNotes key={attempt.attempt_id} attemptId={attempt.attempt_id} />
         )}

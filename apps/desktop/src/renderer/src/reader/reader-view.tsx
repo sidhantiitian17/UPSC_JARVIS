@@ -381,13 +381,6 @@ export function ReaderView({
         </div>
       )}
 
-      {doc?.id === documentId && doc.scanned && (
-        <p className="rounded-lg border border-line p-3 text-sm text-muted">
-          This scanned book has no text layer, so study sessions and the recall gate are not
-          available for it. You can read it here and try the OCR preview for one page at a time.
-        </p>
-      )}
-
       {sessionRunning && timer.state.status === 'idle' && (
         <div className="flex items-center gap-3 rounded-lg border border-line p-3 text-sm">
           <span>A study session is running but its timer is not.</span>
@@ -443,13 +436,16 @@ export function ReaderView({
         loadedEdition?.documentId === documentId &&
         !locked &&
         !gate.annotationsLocked && (
-          <ScannedPageOcr
-            key={`${documentId}:${documentGeneration}:${page}:${loadedEdition.digest}`}
-            documentId={documentId}
-            page={page}
-            bookSha256={loadedEdition.digest}
-            onOpenPage={goTo}
-          />
+          <details className="shrink-0 text-sm">
+            <summary className="cursor-pointer text-muted">Scanned page OCR and transcript</summary>
+            <ScannedPageOcr
+              key={`${documentId}:${documentGeneration}:${page}:${loadedEdition.digest}`}
+              documentId={documentId}
+              page={page}
+              bookSha256={loadedEdition.digest}
+              onOpenPage={goTo}
+            />
+          </details>
         )}
       <div
         className={
@@ -518,6 +514,7 @@ export function ReaderView({
           <BookmarkPanel
             documentId={documentId}
             page={page}
+            readingOnly={doc?.id === documentId && doc.scanned && doc.chunks === 0}
             loadedBookSha256={
               loadedEdition?.documentId === documentId ? loadedEdition.digest : undefined
             }

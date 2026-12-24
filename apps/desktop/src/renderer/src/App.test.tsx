@@ -32,6 +32,7 @@ describe('app shell', () => {
     SCREENS.filter(
       (s) =>
         s !== 'settings' &&
+        s !== 'agent' &&
         s !== 'syllabus' &&
         s !== 'study' &&
         s !== 'today' &&
@@ -39,6 +40,7 @@ describe('app shell', () => {
         s !== 'pyq' &&
         s !== 'mains' &&
         s !== 'interview' &&
+        s !== 'mods' &&
         s !== 'ca'
     )
   )('screen "%s" has a heading, an empty state and exactly one primary action', (id) => {

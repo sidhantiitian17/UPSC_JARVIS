@@ -1,0 +1,90 @@
+{
+ "prelims/2016/csat": {
+  "failed": 36,
+  "parsed": 16
+ },
+ "prelims/2016/gs-paper-1": {
+  "failed": 39,
+  "parsed": 19
+ },
+ "prelims/2017/csat": {
+  "failed": 32,
+  "parsed": 42
+ },
+ "prelims/2017/gs-paper-1": {
+  "failed": 47,
+  "parsed": 41
+ },
+ "prelims/2018/csat": {
+  "failed": 35,
+  "parsed": 0
+ },
+ "prelims/2018/gs-paper-1": {
+  "failed": 41,
+  "parsed": 53
+ },
+ "prelims/2019/csat": {
+  "failed": 18,
+  "parsed": 1
+ },
+ "prelims/2019/gs-paper-1": {
+  "failed": 53,
+  "parsed": 20
+ },
+ "prelims/2020/csat": {
+  "failed": 38,
+  "parsed": 31
+ },
+ "prelims/2020/gs-paper-1": {
+  "failed": 38,
+  "parsed": 29
+ },
+ "prelims/2021/csat": {
+  "failed": 35,
+  "parsed": 40
+ },
+ "prelims/2021/gs-paper-1": {
+  "failed": 36,
+  "parsed": 61
+ },
+ "prelims/2022/csat": {
+  "failed": 29,
+  "parsed": 48
+ },
+ "prelims/2022/gs-paper-1": {
+  "failed": 34,
+  "parsed": 64
+ },
+ "prelims/2023/csat": {
+  "failed": 31,
+  "parsed": 39
+ },
+ "prelims/2023/gs-paper-1": {
+  "failed": 6,
+  "parsed": 94
+ },
+ "prelims/2024/csat": {
+  "failed": 39,
+  "parsed": 11
+ },
+ "prelims/2024/gs-paper-1": {
+  "failed": 27,
+  "parsed": 72
+ },
+ "prelims/2025/csat": {
+  "failed": 42,
+  "parsed": 17
+ },
+ "prelims/2025/gs-paper-1": {
+  "failed": 36,
+  "parsed": 54
+ },
+ "prelims/2026/csat": {
+  "failed": 48,
+  "parsed": 0
+ },
+ "prelims/2026/gs-paper-1": {
+  "failed": 27,
+  "parsed": 68
+ }
+}

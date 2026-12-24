@@ -12,7 +12,7 @@ source_sha256: a6994347123ec86243ef7786c220bfd9e21831a2a028bd49b400d8b1aeeaed53
 retrieved_at: '2026-11-01T10:26:32Z'
 page_count: 48
 parser: pyq-tools 0.1.0
-question_count: 75
+question_count: 71
 expected_question_count: 80
 verified_count: 0
 ---
@@ -73,58 +73,14 @@ remainder ?
 (a) 1
 (b) 3
 er 41
-```
 
-## Q6
-```yaml
-id: PRE-2021-CSAT-006
-phase: prelims
-year: 2021
-paper: csat
-number: 6
-page: 7
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 6. The number 3798125P369 is divisible by 7.
 What is the value of the digit P ?
 (a) 1
 (b) 6
 
 (d) 9
-```
 
-## Q7
-```yaml
-id: PRE-2021-CSAT-007
-phase: prelims
-year: 2021
-paper: csat
-number: 7
-page: 7
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 7. From January 1, 2021, the price of petrol
 (in Rupees per litre) on m* day of the year is
 80 + 0-1m, where m = 1, 2, 38, ..., 100 and
@@ -1119,29 +1075,7 @@ Indians who can speak English
 (b) 30
 (c) 30orless
 (d)
-```
 
-## Q36
-```yaml
-id: PRE-2021-CSAT-036
-phase: prelims
-year: 2021
-paper: csat
-number: 36
-page: 25
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 86. Consider all 3-digit numbers (without
 repetition of digits) obtained using three
 non-zero digits which are multiples of 3. Let S
@@ -1155,29 +1089,7 @@ below :
 (b) 2only
 (c) Both1and 2
 (d) Neither 1 nor 2
-```
 
-## Q37
-```yaml
-id: PRE-2021-CSAT-037
-phase: prelims
-year: 2021
-paper: csat
-number: 37
-page: 25
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 $7. There are two Classes A and B having 25 and
 30 students respectively. In Class-A the
 highest score is 21 and lowest score is 17. In
@@ -2201,11 +2113,21 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** There are 6 persons arranged in a row.
+Another person has to shake hands with 3 of
+them so that he should not shake hands with
+two consecutive persons. In how many distinct
+possible combinations can the handshakes
+take place ?
+
+- (a) “3
+- (b) 4
+- (c) 5 |
+- (d) 6
 
 **Raw text (unparsed):**
 ```text
@@ -2499,11 +2421,20 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
+review_flags:
+- number-from-position
 ```
 
-**Question.** 
+**Question.** When number is multiplied by 7, the
+product entirely comprises ones only (1111...).
+What is the smallest such number ?
+
+- (a) 15713
+- (b) 15723
+- (c) 15783
+- (d) 15873
 
 **Raw text (unparsed):**
 ```text

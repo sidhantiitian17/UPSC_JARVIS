@@ -11,6 +11,8 @@ from uuid import uuid4
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
 
+from jarvis.planner import catch_up
+
 PREFIX = "planned_start:"
 
 
@@ -211,8 +213,11 @@ def invalidate(conn: sqlite3.Connection, day: str) -> None:
 
 
 def privacy_count(conn: sqlite3.Connection) -> int:
-    return conn.execute("select count(*) from setting where key glob ?", (PREFIX + "*",)).fetchone()[0]
+    # Catch-up gate records share this privacy category: both follow recorded study sessions.
+    own = conn.execute("select count(*) from setting where key glob ?", (PREFIX + "*",)).fetchone()[0]
+    return own + catch_up.privacy_count(conn)
 
 
 def privacy_clear(conn: sqlite3.Connection) -> None:
     conn.execute("delete from setting where key glob ?", (PREFIX + "*",))
+    catch_up.privacy_clear(conn)

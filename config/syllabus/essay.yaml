@@ -12,3 +12,25 @@ nodes:
   - id: essay.essay
     title: 'Essay writing: themes, structure and balance'
     kind: subject
+    children:
+    - id: essay.essay.philosophical
+      title: Philosophical and quotation-based topics
+      kind: microtheme
+    - id: essay.essay.society
+      title: Society, culture and education
+      kind: microtheme
+    - id: essay.essay.polity-economy
+      title: Polity, governance, economy and development
+      kind: microtheme
+    - id: essay.essay.science-environment
+      title: Science, technology and environment
+      kind: microtheme
+    - id: essay.essay.planning
+      title: Reading the topic, brainstorming and outline
+      kind: microtheme
+    - id: essay.essay.opening-closing
+      title: Introduction and conclusion
+      kind: microtheme
+    - id: essay.essay.argument
+      title: Argument, counter-view, examples and balance
+      kind: microtheme

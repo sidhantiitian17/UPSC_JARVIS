@@ -1,0 +1,22 @@
+{
+  "sha256": "623d5dce3cae3db036b36fd46ca94bc26bf5c91edf7fb771febc2c014ebe821e",
+  "tables": [
+    "attempt",
+    "card",
+    "chunk",
+    "chunk_fts",
+    "chunk_fts_config",
+    "chunk_fts_data",
+    "chunk_fts_docsize",
+    "chunk_fts_idx",
+    "document",
+    "link",
+    "llm_cache",
+    "llm_usage",
+    "question",
+    "review_log",
+    "setting",
+    "study_session",
+    "syllabus_node"
+  ]
+}

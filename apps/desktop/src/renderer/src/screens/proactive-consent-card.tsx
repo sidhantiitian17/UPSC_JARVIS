@@ -50,9 +50,9 @@ export function ProactiveConsentCard(): React.JSX.Element {
     <Card className="flex flex-col gap-3">
       <h3 className="text-xl font-semibold">Proactive AI coaching</h3>
       <p className="text-sm text-muted">
-        Antigravity is the primary brain. The existing local deterministic brief remains available.
-        Background model requests are not active in this build: secure worker and quota verification
-        are pending.
+        This allows one short AI study tip a day. The Agent screen asks for it while the app is
+        open, through your own AI router, once proactive help is on there. The local daily brief
+        works without it. Google Antigravity cannot do this yet.
       </p>
       <Button onClick={refresh} disabled={busy}>
         {view ? 'Refresh coaching settings' : 'Open coaching settings'}
@@ -61,7 +61,7 @@ export function ProactiveConsentCard(): React.JSX.Element {
         <>
           <p role="status">
             Recurring consent: {view.enabled ? 'saved' : 'off'} · provider: {view.provider} ·
-            worker: not connected
+            worker: {view.worker_connected ? 'connected' : 'not connected'}
           </p>
           <label>
             Provider
@@ -75,14 +75,13 @@ export function ProactiveConsentCard(): React.JSX.Element {
               className="block bg-app-bg border border-line rounded p-2"
             >
               <option value="antigravity">Google Antigravity</option>
-              <option value="freellmapi">FreeLLMAPI (separate opt-in)</option>
+              <option value="freellmapi">Your AI router, FreeLLMAPI or OmniRoute</option>
             </select>
           </label>
           <p className="text-sm">
-            When a verified worker is available, at most one daily request may use only counts of
-            ended sessions, checked gate passes, review ratings, scored PYQs, Mains submissions and
-            today&apos;s committed-plan flag. No document, chat, title or credential is included. No
-            silent provider switch.
+            At most one daily request may use only counts of ended sessions, checked gate passes,
+            review ratings, scored PYQs, Mains submissions and today&apos;s committed-plan flag. No
+            document, chat, title or credential is included. No silent provider switch.
           </p>
           <label className="flex gap-2 items-center text-sm">
             <input

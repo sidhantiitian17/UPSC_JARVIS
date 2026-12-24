@@ -13,7 +13,9 @@ import { Card } from '../components/ui/card'
 import { SCREEN_META } from '../screens'
 import { useGate } from '../gate/gate-host'
 import { ReaderView } from '../reader/reader-view'
+import { TextOrigin } from '../reader/text-origin'
 import { AnnotationManager } from '../reader/annotation-manager'
+import { ScannedBookOcr } from '../reader/scanned-book-ocr'
 import { BookComparison } from '../reader/book-comparison'
 import type { CheckedPassage } from '../reader/checked-source'
 import { useTimer } from '../timer/timer-context'
@@ -84,6 +86,8 @@ export function LibraryScreen(): React.JSX.Element {
       setBusy(false)
     }
   }, [])
+
+  const reload = useCallback(() => setReloads((n) => n + 1), [])
 
   const pick = async (): Promise<void> => {
     const path = await window.jarvis.pickPdf()
@@ -209,6 +213,7 @@ export function LibraryScreen(): React.JSX.Element {
                   <li key={h.id} className="border-b border-line pb-3 last:border-0">
                     <div className="text-xs text-muted">
                       <span data-testid="hit-doc">{titleOf(h.document_id)}</span> · page {h.page}
+                      <TextOrigin chunk={h} />
                     </div>
                     <p className="text-sm">{h.text}</p>
                   </li>
@@ -245,10 +250,11 @@ export function LibraryScreen(): React.JSX.Element {
                     {d.page_count} pages · {d.chunks} chunks
                     {d.scanned && (
                       <span className="ml-2 rounded border border-warning px-1.5 text-xs text-warning">
-                        Scanned
+                        {d.chunks > 0 ? 'Scanned · OCR text' : 'Scanned · reading only'}
                       </span>
                     )}
                   </span>
+                  {d.scanned && <ScannedBookOcr document={d} onChanged={reload} />}
                 </li>
               ))}
             </ul>

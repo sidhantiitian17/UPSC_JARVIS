@@ -12,7 +12,7 @@ source_sha256: a84ad287d4dff9c17eeb8e94636535bbf039dd5bb4c274d3658828384cfd6952
 retrieved_at: '2026-11-01T10:27:05Z'
 page_count: 48
 parser: pyq-tools 0.1.0
-question_count: 73
+question_count: 84
 expected_question_count: 100
 verified_count: 0
 ---
@@ -45,29 +45,7 @@ tags: []
 East India Company in India except
 for trade in tea and trade with
 China. .
-```
 
-## Q2
-```yaml
-id: PRE-2019-GS1-002
-phase: prelims
-year: 2019
-paper: gs-paper-1
-number: 2
-page: 3
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 2. It asserted the sovereignty of the .
 British Crown over the Indian
 territories held by the Company.
@@ -617,11 +595,27 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following statements :
+1. Asiatic lion is naturally found in
+, India
+|
+2. Double-humped came! is naturally
+found in India only.
+.
+3, One-horned rhinoceros is naturally
+found in India only.
+7
+Which of the statements given above
+- is/are correct?
+
+- (a) 1 only
+- (b) 2 only
+- (c) 1 and 3 only
+- (d) 1, 2 and 3.
 
 **Raw text (unparsed):**
 ```text
@@ -923,11 +917,20 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Recently, there was a growing awareness
+in our country about the importance of
+Himalayan nettle (Girardinia diversifolia)
+_ because it is found to be a sustainable
+source of
+
+- (a) anti-malarial
+- (b) biodiesel
+- (c) pulp for paper industry
+- (d) textile fibre
 
 **Raw text (unparsed):**
 ```text
@@ -1334,11 +1337,17 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** What is common to the places known as
+Aliyar, Isapur and Kangsabati?
+
+- (a) Recently discovered uranium deposits
+- (b) Tropical rain forests
+- (c) Underground cave systems
+- (d) Water reservoirs
 
 **Raw text (unparsed):**
 ```text
@@ -1722,7 +1731,42 @@ correct?
 (b) 2,3 and 4
 
 _ fa) 1,3 and 4
+```
 
+## Q52
+```yaml
+id: PRE-2019-GS1-052
+phase: prelims
+year: 2019
+paper: gs-paper-1
+number: 52
+page: 21
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+review_flags:
+- page-unconfirmed
+```
+
+**Question.** With reference to the Constitution of
+prohibitions or limitations or
+provisions contained in ordinary laws
+cannot act as prohibitions or limitations
+on the constitutional powers under
+Article 142. it could mean which one of
+the following?
+
+- (a) The decisions taken by the Election Commission of India while discharging its duties cannot be challenged in any court of law.
+- (b) The Supreme Court of India is not . . . gonstrained in the exercise of its powers by laws made by the Parliament.
+- (c) In the event of grave financial crisis in the country, the President of . India can declare Financial ‘Emergency’ without the counsel . from the Cabinet.
+- (d) State Legislatures cannot make Jaws on certain matters without the concurrence of Union. Legislature.
+
+**Raw text (unparsed):**
+```text
 52. With reference to the Constitution of
 prohibitions or limitations or
 provisions contained in ordinary laws
@@ -1751,7 +1795,29 @@ India can declare Financial
 7 (d) State Legislatures cannot make
 Jaws on certain matters without the
 concurrence of Union. Legislature.
+```
 
+## Q53
+```yaml
+id: PRE-2019-GS1-053
+phase: prelims
+year: 2019
+paper: gs-paper-1
+number: 53
+page: 21
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 53. With reference to the Legislative
 Assembly of a State in India, consider
 the following statements
@@ -1815,24 +1881,57 @@ correct?
 (d) 1, 2, 3 and 4
 ```
 
-## Q52
+## Q55
 ```yaml
-id: PRE-2019-GS1-052
+id: PRE-2019-GS1-055
 phase: prelims
 year: 2019
 paper: gs-paper-1
-number: 52
+number: 55
 page: 25
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
+review_flags:
+- number-unconfirmed
 ```
 
-**Question.** 
+**Question.** Consider the following statements :
+1. As per recent amendment to th
+Indian Forest Act, 1927, fore:
+dwellers have the right to feil th
+bamboos grown on forest areas.
+
+BKL-~F-GHP/54A
+
+i
+
+|
+i
+2. As per the Scheduled Tribes and
+Other Traditional Forest Dwellers
+(Recognition of Forest Rights) Act,
+- 2006, bamboo is a minor forest
+|
+produce.
+
+3. The Scheduled Tribes and Other
+Traditional Forest Dwellers
+(Recognition of Forest Rights) Act,
+2006 allows ownership of minor
+forest produce to forest dwellers.
+
+Which of the statements given
+is/are correct?
+
+- (a) 1 and 2 only l |
+- (b) | 2 and 3 only
+- (c) 3 only
+- (d) 1,2 and 3 . |
 
 **Raw text (unparsed):**
 ```text
@@ -1871,7 +1970,29 @@ l |
 {c} 3 only
 
 {@) 1,2 and 3 . |
+```
 
+## Q56
+```yaml
+id: PRE-2019-GS1-056
+phase: prelims
+year: 2019
+paper: gs-paper-1
+number: 56
+page: 25
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 86. Which Article of the Constitution of India
 safeguards one’s right to marry the
 person of one’s choice?
@@ -1900,7 +2021,8 @@ Which of the statements given above
 is/are correct? |
 | .
 1 and 3 only
-| (b) 2 and 3 only
+|
+(b) 2 and 3 only
 fc) 3 only
 fd) 1,2 and 3
 
@@ -1944,7 +2066,29 @@ and waste processing facilities.
 generator that the waste generated
 in one district cannot be moved to
 another district.
+```
 
+## Q60
+```yaml
+id: PRE-2019-GS1-060
+phase: prelims
+year: 2019
+paper: gs-paper-1
+number: 60
+page: 25
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 60. Consider the following statements -
 
 As per the Industrial Employment
@@ -1968,13 +2112,13 @@ fa}
 (d) Neither 1 nor 2 :
 ```
 
-## Q53
+## Q61
 ```yaml
-id: PRE-2019-GS1-053
+id: PRE-2019-GS1-061
 phase: prelims
 year: 2019
 paper: gs-paper-1
-number: 53
+number: 61
 page: 28
 marks: null
 negative_marks: null
@@ -1997,7 +2141,52 @@ Programme —
 fc) Mahatma Gandhi National Rural
 , Employment Guarantee Scheme
 National Skill Development Mission
+```
 
+## Q62
+```yaml
+id: PRE-2019-GS1-062
+phase: prelims
+year: 2019
+paper: gs-paper-1
+number: 62
+page: 28
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+review_flags:
+- page-unconfirmed
+```
+
+**Question.** With reference to the management of
+- minor minerals in India, consider the
+following statements:
+1. Sand is a ‘minor mineral’ according
+to the prevailing law in the country.
+2. State Governments have the power
+to grant mining leases of minor
+minerals, but the powers regarding
+the formation of rules related to the
+of minor minerals lie with the
+Central Government.
+3. State Governments have the powel!
+to frame rules to prevent illega
+mining of minor minerals.
+
+Which of the statements given abov
+is/are correct? _
+
+- (a) 1 and 3 only
+- (b) 2 and 3 only
+- (c) 3 only
+- (d) 1, 2 and 3
+
+**Raw text (unparsed):**
+```text
 62. With reference to the management of
 - minor minerals in India, consider the
 following statements:
@@ -2022,24 +2211,35 @@ is/are correct? _
 (dq) 1, 2 and 3
 ```
 
-## Q54
+## Q63
 ```yaml
-id: PRE-2019-GS1-054
+id: PRE-2019-GS1-063
 phase: prelims
 year: 2019
 paper: gs-paper-1
-number: 54
+number: 63
 page: 29
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following statements
+1. Most of India’s external debt is |
+owed by governmental entities.
+2. All of India’s external debt is —
+denominated in US dollars.
+Which of the statements given above
+is/are correct? .
+
+- (a) 1 only
+- (b) 2 only ;
+- (c) Both 1 and 2
+- (d) Neither 1 nor 2
 
 **Raw text (unparsed):**
 ```text
@@ -2057,13 +2257,13 @@ fa) 1 only
 (d) Neither 1 nor 2
 ```
 
-## Q55
+## Q64
 ```yaml
-id: PRE-2019-GS1-055
+id: PRE-2019-GS1-064
 phase: prelims
 year: 2019
 paper: gs-paper-1
-number: 55
+number: 64
 page: 29
 marks: null
 negative_marks: null
@@ -2085,29 +2285,7 @@ fa). Advances
 (b} Deposits
 (c)
 {d) Money at call and short notice
-```
 
-## Q56
-```yaml
-id: PRE-2019-GS1-056
-phase: prelims
-year: 2019
-paper: gs-paper-1
-number: 56
-page: 29
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 = 65. In the context of India, which of the
 following factors is/are
 | contributors to reducing the risk of a
@@ -2121,35 +2299,50 @@ India’s IT
 Select the correct answer using the code
 given. below.
 {a} 1 only
-| (b) 1 and 3 only
+|
+(b) 1 and 3 only
 (c) .2 only
 (d) 1, 2 and 3
+
+a [| P.T.O.
+29
 ```
 
-## Q57
+## Q66
 ```yaml
-id: PRE-2019-GS1-057
+id: PRE-2019-GS1-066
 phase: prelims
 year: 2019
 paper: gs-paper-1
-number: 57
+number: 66
 page: 29
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
+review_flags:
+- number-unconfirmed
 ```
 
-**Question.** 
+**Question.** Which one of the following suggested that
+| the Governor should be an eminent
+person from outside the State and
+should be a detached figure
+|
+intense political links or should not
+have taken part in politics in the recent
+| past?
+
+- (a) First Administrative Reforms Commission {1966)
+- (b) Rajamannar Committee
+- (c) Sarkaria Commission {1983) _
+- (d) National Commission to Review the Working of the Constitution (2000)
 
 **Raw text (unparsed):**
 ```text
-a [| P.T.O.
-29
-
 66. Which one of the following suggested that
 | the Governor should be an eminent
 person from outside the State and
@@ -2169,13 +2362,13 @@ Working of the Constitution (2000)
 |
 ```
 
-## Q58
+## Q67
 ```yaml
-id: PRE-2019-GS1-058
+id: PRE-2019-GS1-067
 phase: prelims
 year: 2019
 paper: gs-paper-1
-number: 58
+number: 67
 page: 31
 marks: null
 negative_marks: null
@@ -2200,7 +2393,45 @@ registering themselves directly?
 |
 (c) Promissory Note
 Participatory
+```
 
+## Q68
+```yaml
+id: PRE-2019-GS1-068
+phase: prelims
+year: 2019
+paper: gs-paper-1
+number: 68
+page: 31
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+```
+
+**Question.** Consider the following statements :
+1. As per law, the Compensatory
+Afforestation Fund Management
+and Planning Authority exists at
+| both National and State levels.
+2. People’s participation is mandatory
+in the compensatory afforestation
+programmes carried out under the
+Compensatory Afforestation Fund
+Act, 2016.
+Which of the statements given above
+correct?
+
+- (a) 1 only
+- (b) 2 only
+- (c) Both 1 and 2
+- (d) Neither 1 nor 2
+
+**Raw text (unparsed):**
+```text
 68. Consider the following statements :
 1. As per law, the Compensatory
 Afforestation Fund Management
@@ -2219,13 +2450,13 @@ ja} 1 only
 (d) Neither 1 nor 2
 ```
 
-## Q59
+## Q69
 ```yaml
-id: PRE-2019-GS1-059
+id: PRE-2019-GS1-069
 phase: prelims
 year: 2019
 paper: gs-paper-1
-number: 59
+number: 69
 page: 31
 marks: null
 negative_marks: null
@@ -2260,13 +2491,13 @@ fa) land 2
 fd) 2 and 5
 ```
 
-## Q60
+## Q70
 ```yaml
-id: PRE-2019-GS1-060
+id: PRE-2019-GS1-070
 phase: prelims
 year: 2019
 paper: gs-paper-1
-number: 60
+number: 70
 page: 31
 marks: null
 negative_marks: null
@@ -2306,7 +2537,29 @@ given below.
 {d) 1,2 and 3
 
 31
+```
 
+## Q71
+```yaml
+id: PRE-2019-GS1-071
+phase: prelims
+year: 2019
+paper: gs-paper-1
+number: 71
+page: 31
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 71. With reference to Asian Infrastructure
 | Investment Bank (AIIB), consider the
 following statements :
@@ -2323,7 +2576,38 @@ is/are correct?
 (b} 2 and 3 only
 (c) 1 and 3 only
 fd) 1, 2 and 3 |
+```
 
+## Q72
+```yaml
+id: PRE-2019-GS1-072
+phase: prelims
+year: 2019
+paper: gs-paper-1
+number: 72
+page: 31
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+review_flags:
+- page-unconfirmed
+```
+
+**Question.** What was the purpose of Inter-Creditor
+Apreement signed by Indian banks and
+financial institutions recently?
+
+- (a) To lessen the Government of India’s perennial burden of fiscal deficit and current account deficit
+- (b) To support. the infrastructure | projects of Central and State | Governments
+- (c) To act as independent regulator in case of applications for loans of crore or more
+- (d) To aim at faster. resolution of - assets of @50 crore ot more which are under consortium . J lending
+
+**Raw text (unparsed):**
+```text
 72. What was the purpose of Inter-Creditor
 Apreement signed by Indian banks and
 financial institutions recently?
@@ -2346,24 +2630,30 @@ more which are under consortium
 J lending
 ```
 
-## Q61
+## Q73
 ```yaml
-id: PRE-2019-GS1-061
+id: PRE-2019-GS1-073
 phase: prelims
 year: 2019
 paper: gs-paper-1
-number: 61
+number: 73
 page: 33
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** The Chairmen of public sector banks are
+selected by the
+
+- (a) Banks Board Bureau
+- (b) Reserve Bank of India
+- (c) Union Ministry of Finance
+- (d) Management of concerned bank
 
 **Raw text (unparsed):**
 ```text
@@ -2377,13 +2667,13 @@ fa) Banks Board Bureau
 (d) Management of concerned bank
 ```
 
-## Q62
+## Q74
 ```yaml
-id: PRE-2019-GS1-062
+id: PRE-2019-GS1-074
 phase: prelims
 year: 2019
 paper: gs-paper-1
-number: 62
+number: 74
 page: 33
 marks: null
 negative_marks: null
@@ -2420,7 +2710,29 @@ correct?
 .
 |
 1, 2 and 3
+```
 
+## Q75
+```yaml
+id: PRE-2019-GS1-075
+phase: prelims
+year: 2019
+paper: gs-paper-1
+number: 75
+page: 33
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 75, With reference to communication
 - technologies, . what is/are the |
 difference / differences between LTE
@@ -2440,29 +2752,7 @@ fa} 1 only
 (b) 2 only
 {c} Both 1 and 2 |
 (d) Neither ] nor 2
-```
 
-## Q63
-```yaml
-id: PRE-2019-GS1-063
-phase: prelims
-year: 2019
-paper: gs-paper-1
-number: 63
-page: 33
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 33 [ P.T.O.
 
 6. Which of the following statements is/are
@@ -2496,7 +2786,8 @@ gub-index of the World Bank’s ‘Ease
 |
 {a) Maintenance of law and order
 
-| (b) Paying taxes
+|
+(b) Paying taxes
 |
 
 (c) Registering property
@@ -2504,14 +2795,14 @@ gub-index of the World Bank’s ‘Ease
 (d) Dealing with construction permit
 ```
 
-## Q64
+## Q78
 ```yaml
-id: PRE-2019-GS1-064
+id: PRE-2019-GS1-078
 phase: prelims
 year: 2019
 paper: gs-paper-1
-number: 64
-page: 35
+number: 78
+page: 33
 marks: null
 negative_marks: null
 answer: null
@@ -2542,6 +2833,29 @@ The Food Safety and Standard |
 Regulations, 2011 :
 
 .
+```
+
+## Q79
+```yaml
+id: PRE-2019-GS1-079
+phase: prelims
+year: 2019
+paper: gs-paper-1
+number: 79
+page: 35
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 79. The economic cost of food grains to the
 Food Corporation of India is Minimum
 | Support Price and bonus {if any) paid to |
@@ -2555,24 +2869,31 @@ distribution cost
 charges for godowns
 ```
 
-## Q65
+## Q80
 ```yaml
-id: PRE-2019-GS1-065
+id: PRE-2019-GS1-080
 phase: prelims
 year: 2019
 paper: gs-paper-1
-number: 65
+number: 80
 page: 35
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** In the context of any country, which one.
+a of the following would be considered as
+of part of its social capital?
+
+- (a) The proportion of literates in the population |
+- (b) The stock of its buildings, other infrastructure and machines
+- (c) The size of population in the working age group
+- (d) The level of mutual trust and ts harmony in the society
 
 **Raw text (unparsed):**
 ```text
@@ -2589,13 +2910,13 @@ working age group
 ts harmony in the society
 ```
 
-## Q66
+## Q81
 ```yaml
-id: PRE-2019-GS1-066
+id: PRE-2019-GS1-081
 phase: prelims
 year: 2019
 paper: gs-paper-1
-number: 66
+number: 81
 page: 35
 marks: null
 negative_marks: null
@@ -2610,8 +2931,6 @@ tags: []
 
 **Raw text (unparsed):**
 ```text
-35
-
 81. With reference to the Constitution of
 India, consider . the following
 statements :
@@ -2632,29 +2951,7 @@ fa) 1 only |
 fc) Both 1 and 2 |
 (d) Neither 1 nor 2 |
 |
-```
 
-## Q67
-```yaml
-id: PRE-2019-GS1-067
-phase: prelims
-year: 2019
-paper: gs-paper-1
-number: 67
-page: 37
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 $2. Consider the following statements -
 1. Purchasing Power Parity (PPP)
 exchange rates are calculated by
@@ -2693,6 +2990,39 @@ fa}
 (b} 2, 3 and 4 only ran
 2 and 4 only
 (dq) 1,2, 3 and 4 |
+```
+
+## Q84
+```yaml
+id: PRE-2019-GS1-084
+phase: prelims
+year: 2019
+paper: gs-paper-1
+number: 84
+page: 37
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+```
+
+**Question.** Among the agricultural commodities
+imported by India, which one of the
+following accounts for the highest
+imports in terms of value in the
+} five years?
+
+- (a) Spices
+- (b) Fresh fruits
+- (c) Pulses
+- (d) Vegetable oils. .
+
+**Raw text (unparsed):**
+```text
+35
 
 84. Among the agricultural commodities
 imported by India, which one of the
@@ -2705,24 +3035,31 @@ yo (a) Spices
 e {d) Vegetable oils. .
 ```
 
-## Q68
+## Q85
 ```yaml
-id: PRE-2019-GS1-068
+id: PRE-2019-GS1-085
 phase: prelims
 year: 2019
 paper: gs-paper-1
-number: 68
+number: 85
 page: 37
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** In the context of polity, which one of the
+e following would you accept as the most
+appropriate definition of liberty?
+
+- (a) Protection against the tyranny of political rulers .
+- (b) Absence of restraint
+- (c) Opportunity to do whatever one likes
+- (d) Opportunity to develop oneself fully
 
 **Raw text (unparsed):**
 ```text
@@ -2737,13 +3074,13 @@ likes
 (a) Opportunity to develop oneself fully
 ```
 
-## Q69
+## Q86
 ```yaml
-id: PRE-2019-GS1-069
+id: PRE-2019-GS1-086
 phase: prelims
 year: 2019
 paper: gs-paper-1
-number: 69
+number: 86
 page: 37
 marks: null
 negative_marks: null
@@ -2758,9 +3095,6 @@ tags: []
 
 **Raw text (unparsed):**
 ```text
-‘oT
-37
-
 . 86. Which ene of the following is not the
 Most likely measure the .Government/
 .. RBI takes to stop the slide of Indian
@@ -2815,6 +3149,42 @@ The European Union |
 
 ' _. The United States of America
 
+‘oT
+37
+```
+
+## Q89
+```yaml
+id: PRE-2019-GS1-089
+phase: prelims
+year: 2019
+paper: gs-paper-1
+number: 89
+page: 37
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+review_flags:
+- number-unconfirmed
+```
+
+**Question.** Recently, India signed a deal known as
+‘Action Plan for Prioritization and
+Impleméntation of Cooperation Areas in
+F the Nuclear Field’ with which of the :
+r following countries?
+
+- (a) Japan
+- (b) Russia
+- (c) United Kingdom —
+- (d) ~The United ‘States of America 3
+
+**Raw text (unparsed):**
+```text
 89. Recently, India signed a deal known as
 ‘Action Plan for Prioritization and
 Impleméntation of Cooperation Areas in
@@ -2828,14 +3198,14 @@ fd} ~The United ‘States of America
 3
 ```
 
-## Q70
+## Q90
 ```yaml
-id: PRE-2019-GS1-070
+id: PRE-2019-GS1-090
 phase: prelims
 year: 2019
 paper: gs-paper-1
-number: 70
-page: 39
+number: 90
+page: 37
 marks: null
 negative_marks: null
 answer: null
@@ -2861,13 +3231,13 @@ ratio
 country
 ```
 
-## Q71
+## Q91
 ```yaml
-id: PRE-2019-GS1-071
+id: PRE-2019-GS1-091
 phase: prelims
 year: 2019
 paper: gs-paper-1
-number: 71
+number: 91
 page: 40
 marks: null
 negative_marks: null
@@ -2909,24 +3279,30 @@ fb} 3 and
 (d) 4 only
 ```
 
-## Q72
+## Q92
 ```yaml
-id: PRE-2019-GS1-072
+id: PRE-2019-GS1-092
 phase: prelims
 year: 2019
 paper: gs-paper-1
-number: 72
+number: 92
 page: 41
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** The word ‘Denisovan’ is sometimes
+mentioned in media in reference to
+
+- (a) fossils of a kind of dinosaurs
+- (b) an early human species
+- (c) system found in North-East ‘India
+- (d) a geological period in the history of Indian subcontinent
 
 **Raw text (unparsed):**
 ```text
@@ -2940,24 +3316,31 @@ mentioned in media in reference to
 Indian subcontinent
 ```
 
-## Q73
+## Q93
 ```yaml
-id: PRE-2019-GS1-073
+id: PRE-2019-GS1-093
 phase: prelims
 year: 2019
 paper: gs-paper-1
-number: 73
+number: 93
 page: 41
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** With reference to the recent
+developments in science, which one of
+the following statements is not correct?
+
+- (a) Functional chromosomes can be created by joining segments of DNA taken from cells of different speciés,
+- (b) Pieces of artificial functional DNA can be created in laboratories.
+- (c) A piece of DNA taken out from an animal cell can be made to replicate . outside a living cell in a laboratory.
+- (d) Cells taken out from plants and animals can be made to undergo ‘cell division in laboratory petn | dishes. |
 
 **Raw text (unparsed):**
 ```text
@@ -2980,13 +3363,13 @@ animals can be made to undergo
 dishes. |
 ```
 
-## Q74
+## Q94
 ```yaml
-id: PRE-2019-GS1-074
+id: PRE-2019-GS1-094
 phase: prelims
 year: 2019
 paper: gs-paper-1
-number: 74
+number: 94
 page: 41
 marks: null
 negative_marks: null
@@ -3020,18 +3403,19 @@ is/are correct?
 fa) 1 only
 (b) 2 and 3 only
 |
-; (c) 3 only
+;
+(c) 3 only
 .
 {dq} 1, 2 and 3
 ```
 
-## Q75
+## Q95
 ```yaml
-id: PRE-2019-GS1-075
+id: PRE-2019-GS1-095
 phase: prelims
 year: 2019
 paper: gs-paper-1
-number: 75
+number: 95
 page: 41
 marks: null
 negative_marks: null
@@ -3061,7 +3445,29 @@ fb) 2 only —
 fa) 1, 2 and 3
 
 41 [| P.T.O.
+```
 
+## Q96
+```yaml
+id: PRE-2019-GS1-096
+phase: prelims
+year: 2019
+paper: gs-paper-1
+number: 96
+page: 41
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 96. ‘RNA interference (RNAi)’ technology has
 gained popularity in the last few years.
 Why?
@@ -3082,7 +3488,29 @@ given below.
 (b) 2 and 3
 (ce) 1 and 3
 1 and 4 only
+```
 
+## Q97
+```yaml
+id: PRE-2019-GS1-097
+phase: prelims
+year: 2019
+paper: gs-paper-1
+number: 97
+page: 41
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 97. Recently, scientists observed the merger
 of giant ‘blackholes’ billions of light-
 ' years away from the Earth. What is the
@@ -3097,13 +3525,13 @@ fq) It enabled the _ scientists to
 understand ‘singularity’.
 ```
 
-## Q76
+## Q98
 ```yaml
-id: PRE-2019-GS1-076
+id: PRE-2019-GS1-098
 phase: prelims
 year: 2019
 paper: gs-paper-1
-number: 76
+number: 98
 page: 43
 marks: null
 negative_marks: null
@@ -3141,7 +3569,37 @@ _
 (jc) 1,3 |
 2,3 and 4
 |
+```
 
+## Q99
+```yaml
+id: PRE-2019-GS1-099
+phase: prelims
+year: 2019
+paper: gs-paper-1
+number: 99
+page: 43
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+review_flags:
+- number-unconfirmed
+```
+
+**Question.** What is Cas9 protein that is often
+mentioned in news?
+
+- (a) A molecular scissors used in targeted gene editing
+- (b) A biosensor used in the accurate detection of pathogens in patients
+- (c) A gene that makes plants pest- resistant
+- (d) A herbicidal substance synthesized in genetically modified crops
+
+**Raw text (unparsed):**
+```text
 99. What is Cas9 protein that is often
 mentioned in news?
 ja} A molecular scissors used in

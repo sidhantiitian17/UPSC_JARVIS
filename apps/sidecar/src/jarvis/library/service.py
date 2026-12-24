@@ -10,6 +10,7 @@ import stat
 from datetime import UTC, datetime
 from pathlib import Path
 
+from jarvis.library import ocr_book
 from jarvis.library.extract import ExtractError, chunk_text, extract_pages
 
 SCANNED_MIN_CHARS_PER_PAGE = 25
@@ -138,8 +139,8 @@ def add_pdf(conn: sqlite3.Connection, path: Path) -> dict:
     text_chars = sum(len(re.sub(r"\s", "", p)) for p in pages)
     scanned = len(pages) == 0 or text_chars < SCANNED_MIN_CHARS_PER_PAGE * len(pages)
     warning = (
-        "This looks like a scanned PDF (no readable text). It was added, but it cannot be searched, "
-        "tagged or used for recall questions until it is OCR'd."
+        "This looks like a scanned PDF (no readable text). You can open it to read. You can also make it "
+        "searchable; until then it cannot be searched, tagged or used for recall questions."
         if scanned
         else None
     )
@@ -172,12 +173,12 @@ def search(conn: sqlite3.Connection, query: str, limit: int = 20) -> list[dict]:
         return []
     fts = " OR ".join(f'"{t}"' for t in tokens)
     rows = conn.execute(
-        "select c.id, c.document_id, c.page, c.char_start, c.char_end, c.text "
+        "select c.id, c.document_id, c.page, c.ordinal, c.char_start, c.char_end, c.text "
         "from chunk_fts f join chunk c on c.id = f.rowid "
         "where chunk_fts match ? order by bm25(chunk_fts) limit ?",
         (fts, limit),
     ).fetchall()
-    return [dict(r) for r in rows]
+    return ocr_book.mark(conn, [dict(r) for r in rows])
 
 
 def set_position(conn: sqlite3.Connection, doc_id: int, page: int) -> dict:
@@ -192,8 +193,8 @@ def set_position(conn: sqlite3.Connection, doc_id: int, page: int) -> dict:
 
 def page_chunks(conn: sqlite3.Connection, doc_id: int, page: int) -> list[dict]:
     rows = conn.execute(
-        "select id, page, ordinal, text, char_start, char_end from chunk "
+        "select id, document_id, page, ordinal, text, char_start, char_end from chunk "
         "where document_id = ? and page = ? order by ordinal",
         (doc_id, page),
     ).fetchall()
-    return [dict(r) for r in rows]
+    return ocr_book.mark(conn, [dict(r) for r in rows])

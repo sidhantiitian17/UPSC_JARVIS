@@ -494,7 +494,9 @@ describe('PYQ screen', () => {
       Explore: [
         'Explore past questions',
         'Retrospective candidate themes',
-        'Original booklet checker'
+        'Original booklet checker',
+        'Repair queue',
+        'Official answer key'
       ],
       Practice: [
         'Practice lab & original papers',
@@ -524,6 +526,15 @@ describe('PYQ screen', () => {
     expect(screen.getByRole('button', { name: 'Original booklet checker' })).toHaveFocus()
     await user.keyboard('{Enter}')
     expect(screen.getByText('Original booklet edition checker')).toBeVisible()
+  })
+
+  it('offers timed practice, but no GS-only tools, for a readable CSAT question', async () => {
+    setup({ papers: [paper({ paper: 'csat' })], questions: [q({ paper: 'csat' })] })
+    const user = userEvent.setup()
+    render(<PyqScreen />)
+    await user.click(await screen.findByRole('button', { name: 'Review Prelims 2023 csat' }))
+    expect(await screen.findByRole('button', { name: 'Practise question 1' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: '9-minute drill question 1' })).toBeNull()
   })
 
   it('opens the private edition checker without a new API request', async () => {

@@ -5,6 +5,7 @@ from datetime import date
 from fastapi import APIRouter, HTTPException
 
 from jarvis.brain import action_broker, proactive_provider
+from jarvis.brain.agent.engine import daily_brief_ready
 from jarvis.brain.customization import CustomizationRequest, CustomizationWorkOrder, prepare_work_order
 from jarvis.brain.study_context import DailyStudyContext, daily_context
 from jarvis.planner import intention
@@ -63,7 +64,9 @@ def build_router(state: AppState) -> APIRouter:
     def proactive_consent() -> proactive_provider.ConsentView:
         try:
             with state.lock:
-                return proactive_provider.consent_view(proactive_provider.load(state.conn))
+                return proactive_provider.consent_view(
+                    proactive_provider.load(state.conn), freellmapi_ready=daily_brief_ready(state)
+                )
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from exc
 
@@ -71,7 +74,9 @@ def build_router(state: AppState) -> APIRouter:
     def set_proactive_consent(body: proactive_provider.Consent) -> proactive_provider.ConsentView:
         try:
             with state.lock:
-                return proactive_provider.consent_view(proactive_provider.configure(state.conn, body))
+                return proactive_provider.consent_view(
+                    proactive_provider.configure(state.conn, body), freellmapi_ready=daily_brief_ready(state)
+                )
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from exc
 

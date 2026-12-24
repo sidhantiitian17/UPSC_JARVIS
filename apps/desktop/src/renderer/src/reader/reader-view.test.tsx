@@ -95,19 +95,55 @@ describe('ReaderView', () => {
     expect(screen.getByRole('heading', { name: /polity/i })).toBeInTheDocument()
   })
 
-  it('says that a scanned book has no study session or recall gate', async () => {
-    setup({ ...DOC, scanned: true, chunks: 0 })
-    const { engine } = fakeEngine()
-    render(<ReaderView documentId={7} engine={engine} onBack={() => {}} />)
-    expect(await screen.findByText(/this scanned book has no text layer/i)).toBeInTheDocument()
-  })
-
-  it('shows no scanned-book note for a book with text', async () => {
-    setup()
+  it('opens a textless scanned book for reading only', async () => {
+    const { api } = setup({ ...DOC, scanned: true, chunks: 0 })
     const { engine, renders } = fakeEngine()
     render(<ReaderView documentId={7} engine={engine} onBack={() => {}} />)
     await waitFor(() => expect(lastPage(renders)).toBe(4))
-    expect(screen.queryByText(/this scanned book has no text layer/i)).not.toBeInTheDocument()
+    expect(await screen.findByText(/^Reading only\./)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /set start bookmark/i })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: /next page/i }))
+    await waitFor(() => expect(lastPage(renders)).toBe(5))
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({ method: 'PUT', path: '/library/documents/7/position' })
+      )
+    )
+    expect(api).not.toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'POST', path: '/sessions' })
+    )
+  })
+
+  it('offers bookmarks, but no exact-quotation tools, on marked OCR text', async () => {
+    const { api } = setup({ ...DOC, scanned: true, chunks: 12 })
+    const answer = api.getMockImplementation()!
+    api.mockImplementation(async (req) =>
+      req.path.endsWith('/pages/4/chunks')
+        ? {
+            status: 200,
+            body: [
+              {
+                id: 9,
+                page: 4,
+                ordinal: 0,
+                text: 'Machine words',
+                char_start: 0,
+                char_end: 13,
+                text_source: 'ocr',
+                confidence: 83.6
+              }
+            ]
+          }
+        : answer(req)
+    )
+    const { engine } = fakeEngine()
+    render(<ReaderView documentId={7} engine={engine} onBack={() => {}} />)
+    expect(await screen.findByText('OCR text · confidence 84%')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /set start bookmark/i })).toBeEnabled()
+    expect(
+      screen.queryByRole('button', { name: /annotate|practice recall|ask from|related/i })
+    ).toBeNull()
+    expect(screen.queryByText(/^Reading only\./)).toBeNull()
   })
 
   it('goes to next and previous pages and stops at the ends', async () => {

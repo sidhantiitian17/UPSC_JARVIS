@@ -75,14 +75,16 @@ const PAGE_FAILED = 'Could not render this page within local preview limits.'
 export default function BookletViewer({
   bytes,
   unverified = false,
+  initialPage = 1,
   note = 'No links, selection, or scoring. Unsupported content may be omitted.'
 }: {
   bytes: ArrayBuffer
   unverified?: boolean
+  initialPage?: number
   note?: string
 }): React.JSX.Element {
   const [document, setDocument] = useState<PDFDocumentProxy | null>(null)
-  const [pageNumber, setPageNumber] = useState(1)
+  const [pageNumber, setPageNumber] = useState(Math.max(1, Math.floor(initialPage)))
   const [failure, setFailure] = useState<string | null>(null)
   const [readyPage, setReadyPage] = useState<number | null>(null)
   const stopDocument = useRef<(() => void) | null>(null)
@@ -134,6 +136,7 @@ export default function BookletViewer({
           opened.numPages > MAX_PAGES
         )
           throw new Error(OPEN_FAILED)
+        setPageNumber((current) => Math.min(current, opened.numPages))
         setDocument(opened)
       } catch {
         fail()
