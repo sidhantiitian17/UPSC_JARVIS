@@ -7537,6 +7537,109 @@
         "title": "HeatDay",
         "type": "object"
       },
+      "HighlightDeleteIn": {
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "HighlightDeleteIn",
+        "type": "object"
+      },
+      "HighlightDeleted": {
+        "properties": {
+          "deleted": {
+            "title": "Deleted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "title": "HighlightDeleted",
+        "type": "object"
+      },
+      "HighlightIn": {
+        "additionalProperties": false,
+        "properties": {
+          "book_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Book Sha256",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Note",
+            "type": "string"
+          },
+          "occurrence": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Occurrence",
+            "type": "integer"
+          },
+          "page": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "quote": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Quote",
+            "type": "string"
+          }
+        },
+        "required": [
+          "book_sha256",
+          "page",
+          "quote",
+          "occurrence"
+        ],
+        "title": "HighlightIn",
+        "type": "object"
+      },
+      "HighlightNoteIn": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "maxLength": 1000,
+            "title": "Note",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "note"
+        ],
+        "title": "HighlightNoteIn",
+        "type": "object"
+      },
+      "HighlightSaved": {
+        "properties": {
+          "highlight": {
+            "$ref": "#/components/schemas/ReaderHighlight"
+          }
+        },
+        "required": [
+          "highlight"
+        ],
+        "title": "HighlightSaved",
+        "type": "object"
+      },
       "Hit": {
         "additionalProperties": false,
         "properties": {
@@ -12762,6 +12865,35 @@
         "title": "OwnerStatus",
         "type": "object"
       },
+      "PageMarks": {
+        "properties": {
+          "hidden_notes": {
+            "title": "Hidden Notes",
+            "type": "integer"
+          },
+          "highlights": {
+            "items": {
+              "$ref": "#/components/schemas/ReaderHighlight"
+            },
+            "title": "Highlights",
+            "type": "array"
+          },
+          "paragraph_notes": {
+            "items": {
+              "$ref": "#/components/schemas/ParagraphNote"
+            },
+            "title": "Paragraph Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "highlights",
+          "paragraph_notes",
+          "hidden_notes"
+        ],
+        "title": "PageMarks",
+        "type": "object"
+      },
       "PageSuggestion": {
         "additionalProperties": false,
         "properties": {
@@ -13206,6 +13338,39 @@
           "finish_kind"
         ],
         "title": "PaperSummary",
+        "type": "object"
+      },
+      "ParagraphNote": {
+        "properties": {
+          "chunk_id": {
+            "title": "Chunk Id",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "ordinal": {
+            "title": "Ordinal",
+            "type": "integer"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "chunk_id",
+          "ordinal",
+          "quote",
+          "note"
+        ],
+        "title": "ParagraphNote",
         "type": "object"
       },
       "Part": {
@@ -15599,6 +15764,44 @@
           "receipt"
         ],
         "title": "ReadResults",
+        "type": "object"
+      },
+      "ReaderHighlight": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "occurrence": {
+            "title": "Occurrence",
+            "type": "integer"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "page",
+          "quote",
+          "occurrence",
+          "note"
+        ],
+        "title": "ReaderHighlight",
         "type": "object"
       },
       "ReadingDelete": {
@@ -42221,6 +42424,241 @@
         "summary": "Report",
         "tags": [
           "gate"
+        ]
+      }
+    },
+    "/reader-marks/documents/{doc_id}/highlights": {
+      "post": {
+        "operationId": "add_highlight_reader_marks_documents__doc_id__highlights_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HighlightIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HighlightSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Highlight",
+        "tags": [
+          "reader marks"
+        ]
+      }
+    },
+    "/reader-marks/documents/{doc_id}/highlights/{highlight_id}": {
+      "delete": {
+        "operationId": "delete_highlight_reader_marks_documents__doc_id__highlights__highlight_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "highlight_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Highlight Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HighlightDeleteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HighlightDeleted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Highlight",
+        "tags": [
+          "reader marks"
+        ]
+      },
+      "put": {
+        "operationId": "edit_highlight_reader_marks_documents__doc_id__highlights__highlight_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "highlight_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Highlight Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HighlightNoteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HighlightSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Highlight",
+        "tags": [
+          "reader marks"
+        ]
+      }
+    },
+    "/reader-marks/documents/{doc_id}/pages/{page}": {
+      "get": {
+        "operationId": "page_marks_reader_marks_documents__doc_id__pages__page__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "book_sha256",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{64}$",
+              "title": "Book Sha256",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageMarks"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Page Marks",
+        "tags": [
+          "reader marks"
         ]
       }
     },
