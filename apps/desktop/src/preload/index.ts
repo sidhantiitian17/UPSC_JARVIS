@@ -16,6 +16,7 @@ import type {
   SecretsApi,
   SidecarState
 } from '@jarvis/shared'
+import { buildPreloadExtensions } from './extensions'
 
 const agyBrain: AgyBrainApi = {
   status: () => ipcRenderer.invoke('agy-brain:status'),
@@ -49,7 +50,15 @@ const coachReminder: CoachReminderApi = {
   stop: () => ipcRenderer.invoke('coachReminder:stop')
 }
 
+// New features drop a file into ext/ (see ext/README.md) instead of adding a function below.
+const ext = buildPreloadExtensions(
+  import.meta.glob<{ default?: unknown }>(['./ext/*.ts', '!./ext/*.test.ts'], { eager: true }),
+  ipcRenderer,
+  (path, error) => console.error(`Preload extension ${path} was left out:`, error)
+)
+
 contextBridge.exposeInMainWorld('jarvis', {
+  ext,
   coachReminder,
   agyBrain,
   pet,

@@ -71,7 +71,9 @@ import {
 import { superviseSidecar } from './sidecar-supervisor'
 import { realSidecarDeps } from './sidecar-runtime'
 import { isTrustedSender } from './trusted-sender'
-import { existingPermissionAllowed, sameAppDocument } from './microphone-permission'
+import { startMainExtensions } from './extensions'
+import { createPermissionGrants } from './permission-grants'
+import { exactOwner, existingPermissionAllowed, sameAppDocument } from './microphone-permission'
 import { isAllowedExternalUrl, secureWebPreferences } from './window-options'
 
 const ownsInstance = app.requestSingleInstanceLock()
@@ -89,14 +91,19 @@ let secretStore: ReturnType<typeof createSecretStore> | null = null
 let focusGuardRef: ReturnType<typeof createFocusGuard> | null = null
 // Track only BrowserWindows created here; permission callbacks never trust an arbitrary file:// URL.
 const permissionOwners = new WeakMap<WebContents, { window: BrowserWindow; documentUrl: string }>()
+const permissionGrants = createPermissionGrants()
 function permissionAllowed(
   contents: WebContents | null,
   permission: string,
-  details: { isMainFrame: boolean; requestingUrl?: string }
+  details: {
+    isMainFrame: boolean
+    requestingUrl?: string
+    mediaTypes?: readonly string[]
+    mediaType?: string
+  }
 ): boolean {
   try {
-    if (permission !== 'clipboard-sanitized-write' || !contents || contents.isDestroyed())
-      return false
+    if (!contents || contents.isDestroyed()) return false
     const owned = permissionOwners.get(contents)
     if (
       !owned ||
@@ -107,21 +114,33 @@ function permissionAllowed(
       return false
     const frame = contents.mainFrame
     if (!sameAppDocument(frame.url, owned.documentUrl)) return false
-    return existingPermissionAllowed(
-      permission,
-      {
-        webContents: contents,
-        frame,
-        url: details.requestingUrl,
-        mainFrame: details.isMainFrame,
-        foreground: owned.window.isVisible() && owned.window.isFocused()
-      },
-      { webContents: contents, frame, documentUrl: owned.documentUrl }
+    const target = {
+      webContents: contents,
+      frame,
+      url: details.requestingUrl,
+      mainFrame: details.isMainFrame,
+      foreground: owned.window.isVisible() && owned.window.isFocused()
+    }
+    const owner = { webContents: contents, frame, documentUrl: owned.documentUrl }
+    return (
+      existingPermissionAllowed(permission, target, owner) ||
+      (exactOwner(target, owner) && permissionGrants.allows(contents, permission, details))
     )
   } catch {
     // Navigation/teardown may invalidate a WebFrameMain while inspecting it.
     return false
   }
+}
+
+/** The window this app created for these contents, while it shows the app's own page. */
+function ownWindow(contents: WebContents): BrowserWindow | null {
+  if (contents.isDestroyed()) return null
+  const owned = permissionOwners.get(contents)
+  return owned &&
+    !owned.window.isDestroyed() &&
+    sameAppDocument(contents.getURL(), owned.documentUrl)
+    ? owned.window
+    : null
 }
 
 // Deliberately no worker until an isolated Windows launcher passes its own native proof.
@@ -274,8 +293,8 @@ app.on('second-instance', (_event, argv) => {
 app.whenReady().then(() => {
   if (!ownsInstance || quitting) return
   electronApp.setAppUserModelId('com.upscjarvis.app')
-  // No configured/verified microphone runtime exists. Deny media/screen capture, background and
-  // foreign permissions. Preserve the existing local clipboard-write action only.
+  // Deny media/screen capture, background and foreign permissions. Allowed: the existing local
+  // clipboard-write action, and the microphone or camera while an extension holds a live grant.
   session.defaultSession.setPermissionCheckHandler((contents, permission, _origin, details) =>
     permissionAllowed(contents, permission, details)
   )
@@ -827,6 +846,32 @@ app.whenReady().then(() => {
     const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
     return res.canceled ? null : (res.filePaths[0] ?? null)
   })
+
+  // New features drop a file into ext/ (see ext/README.md) instead of adding a handler above.
+  startMainExtensions(
+    import.meta.glob<{ default?: unknown }>(['./ext/*.ts', '!./ext/*.test.ts'], { eager: true }),
+    {
+      ipc: ipcMain,
+      ownWindow: (event) => {
+        const frame = event.senderFrame
+        const window = ownWindow(event.sender)
+        const owned = permissionOwners.get(event.sender)
+        return frame &&
+          frame === event.sender.mainFrame &&
+          owned &&
+          sameAppDocument(frame.url, owned.documentUrl)
+          ? window
+          : null
+      },
+      isOwn: (window) => !window.isDestroyed() && ownWindow(window.webContents) === window,
+      grants: permissionGrants,
+      api: async (request) =>
+        proxy && sidecarState.ready
+          ? proxy(request)
+          : { status: 503, body: { error: 'sidecar-not-ready' } },
+      onError: (path, error) => console.error(`Extension ${path} was not started:`, error)
+    }
+  )
 
   bootSidecar()
   if (!loginLaunch) createWindow()
