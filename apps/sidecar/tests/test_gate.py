@@ -1,6 +1,8 @@
 """WU-P02-008: recall-gate generation + validation (specs/gate.feature). Offline: scripted LLM."""
 
 import json
+from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -105,6 +107,19 @@ def make(tmp_path, llm):
     return TestClient(app)
 
 
+@contextmanager
+def started_earlier(client, sid, seconds):
+    """Let a synthetic session claim `seconds` of focus, then restore its real start time."""
+    conn = client.app.state.jarvis.conn
+    real = conn.execute("select started_at from study_session where id=?", (sid,)).fetchone()[0]
+    earlier = (datetime.now(UTC) - timedelta(seconds=seconds)).isoformat()
+    conn.execute("update study_session set started_at=? where id=?", (earlier, sid))
+    try:
+        yield
+    finally:
+        conn.execute("update study_session set started_at=? where id=?", (real, sid))
+
+
 def finished_session(client, tmp_path, name="polity", pages=PAGES):
     p = tmp_path / f"{name}.pdf"
     p.write_bytes(make_pdf(pages))
@@ -113,7 +128,10 @@ def finished_session(client, tmp_path, name="polity", pages=PAGES):
     last_page = len(pages)
     last = client.get(f"/library/documents/{doc}/pages/{last_page}/chunks", headers=H).json()[-1]["id"]
     sid = client.post("/sessions", headers=H, json={"document_id": doc, "start_chunk_id": first}).json()["id"]
-    r = client.post(f"/sessions/{sid}/end", headers=H, json={"end_chunk_id": last, "focused_seconds": 3000})
+    with started_earlier(client, sid, 3000):
+        r = client.post(
+            f"/sessions/{sid}/end", headers=H, json={"end_chunk_id": last, "focused_seconds": 3000}
+        )
     assert r.json()["status"] == "gate"
     return sid, doc
 
@@ -233,6 +251,28 @@ def test_gate_is_built_once(tmp_path):
     assert [x["id"] for x in again["questions"]] == [x["id"] for x in first["questions"]]
     assert len(llm.calls) == calls
     assert client.get(f"/sessions/{sid}/gate", headers=H).json()["questions"] == again["questions"]
+
+
+def test_gate_questions_cover_every_page_of_the_range_in_reading_order(tmp_path):
+    client = make(tmp_path, FakeLLM())
+    sid, _ = finished_session(client, tmp_path)
+    questions = client.post(f"/sessions/{sid}/gate", headers=H).json()["questions"]
+    places = [(q["page"], q["ordinal"]) for q in questions]
+    assert {page for page, _ in places} == {1, 2}
+    assert places == sorted(places)
+
+
+def test_end_bookmark_never_credits_more_time_than_has_passed(tmp_path):
+    client = make(tmp_path, FakeLLM())
+    p = tmp_path / "quick.pdf"
+    p.write_bytes(make_pdf(PAGES))
+    doc = client.post("/library/documents", headers=H, json={"path": str(p)}).json()["id"]
+    first = client.get(f"/library/documents/{doc}/pages/1/chunks", headers=H).json()[0]["id"]
+    sid = client.post("/sessions", headers=H, json={"document_id": doc, "start_chunk_id": first}).json()["id"]
+    body = client.post(
+        f"/sessions/{sid}/end", headers=H, json={"end_chunk_id": first, "focused_seconds": 86400}
+    ).json()
+    assert 0 <= body["focused_seconds"] <= 120
 
 
 @pytest.mark.golden

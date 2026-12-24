@@ -35,3 +35,9 @@ Feature: Local timed Mains answer practice
     Given a saved practice attempt
     When the owner explicitly confirms its deletion
     Then the attempt and its answer are unavailable
+
+  Scenario: A draft answer is saved without pressing Save
+    Given a timed answer draft is open
+    When the owner types and a few seconds pass
+    Then the draft is saved on this PC
+    And leaving the screen saves the latest text

@@ -18,6 +18,12 @@ Feature: Start/end bookmarks and study sessions
     Then the session stores start, end, focused seconds and status "gate"
     And the end can never be before the start nor in another document
 
+  Scenario: Focused time cannot exceed the time since the start bookmark
+    Given a running session that started a few minutes ago
+    When the end bookmark is set with far more focused seconds than have passed
+    Then only the elapsed time plus a one minute allowance is credited
+    And a smaller focused time, for example after pauses, is kept as sent
+
   Scenario: The range is tagged with syllabus nodes through the LLM
     Given the end bookmark is set
     Then the passage and candidate syllabus nodes go through local-only LLMClient task "tag_chunk"
@@ -62,3 +68,10 @@ Feature: Start/end bookmarks and study sessions
     When the owner finishes a book range
     Then tag suggestions use keyword fallback or are left for manual review
     And no online model receives the range
+
+  Scenario: A slow tagging model does not stall the app
+    Given a local model that is slow to answer
+    When I finish a book range
+    Then the end of the session is already saved and other study screens keep responding
+    And tags I add by hand while it runs are kept
+    And history I delete while it runs is not written back

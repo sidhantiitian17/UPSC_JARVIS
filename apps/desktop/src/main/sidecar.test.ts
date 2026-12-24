@@ -201,3 +201,40 @@ describe('packaged sidecar resource contract', () => {
     }
   })
 })
+
+describe('startSidecar failures', () => {
+  it('rejects with the missing command instead of crashing when the launch itself fails', async () => {
+    let fail: ((e: Error) => void) | undefined
+    const child = fakeChild()
+    const { d } = deps({
+      spawn: () => ({
+        ...child,
+        onError: (cb) => {
+          fail = cb
+        }
+      }),
+      fetchHealth: async () => false,
+      sleep: async () => {
+        fail?.(Object.assign(new Error('spawn uv ENOENT'), { code: 'ENOENT' }))
+      }
+    })
+    await expect(startSidecar(cfg, d)).rejects.toThrow(/could not start "uv".*not found/i)
+  })
+
+  it('reports an unexpected exit after it was ready, but not one caused by stop', async () => {
+    const first = deps()
+    const running = await startSidecar(cfg, first.d)
+    const seen = vi.fn()
+    running.onExit(seen)
+    first.child.exit(7)
+    expect(seen).toHaveBeenCalledWith(7)
+
+    const second = deps()
+    const stopped = await startSidecar(cfg, second.d)
+    const ignored = vi.fn()
+    stopped.onExit(ignored)
+    stopped.stop()
+    second.child.exit(0)
+    expect(ignored).not.toHaveBeenCalled()
+  })
+})

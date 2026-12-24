@@ -49,3 +49,14 @@ Feature: PYQ weightage trends and Direction Drift Alert
     And thresholds use unrounded values; displayed percentages are rounded
     And output is a historical local sample comparison, not predicted exam yield, mastery, or a target allocation
     And no plan, rating, study credit, network call, or model call is made by the report
+
+  Scenario: Insights shows the accepted-tag inventory by year
+    Given accepted PYQ tags
+    When the owner opens Insights
+    Then each subject shows its question count per year, total and share
+    And the card says how many readable questions are tagged and calls it a local sample
+
+  Scenario: Insights is honest when nothing is tagged or the inventory cannot be read
+    Given no accepted PYQ tags
+    Then the card says there are no accepted tags yet and shows no table
+    And an unreadable response is reported as unavailable instead of as zero

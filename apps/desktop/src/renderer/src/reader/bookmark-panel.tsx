@@ -44,6 +44,8 @@ type Props = {
   /** focused seconds from the timer, sent with the end bookmark */
   annotationsLocked?: boolean
   focusedSeconds?: number
+  /** the focus block has expired, so the reader can no longer turn pages */
+  timeUp?: boolean
   onStarted?: () => void
   onEnded?: (session: StudySession) => void
   onCancelled?: () => void
@@ -59,6 +61,7 @@ export function BookmarkPanel({
   readingOnly = false,
   focusedSeconds,
   annotationsLocked = false,
+  timeUp = false,
   onStarted,
   onEnded,
   onCancelled,
@@ -144,6 +147,36 @@ export function BookmarkPanel({
     }
   }, [saved?.needs_tagging, saved?.id])
 
+  // Paging is locked once time is up. If this page offers no end bookmark (an image-only page, or one
+  // before the start), find the last page of the session that does, so the time is not lost.
+  const [fallback, setFallback] = useState<{ key: string; chunks: ChunkInfo[] } | null>(null)
+  const startPage = active?.document_id === documentId ? active.start?.page : undefined
+  const startOrdinal = active?.start?.ordinal ?? 0
+  const needsFallback =
+    timeUp &&
+    startPage !== undefined &&
+    !!chunks &&
+    !chunks.some((c) => c.page > startPage || (c.page === startPage && c.ordinal >= startOrdinal))
+  const fallbackKey = `${documentId}:${page}:${startPage}`
+  useEffect(() => {
+    if (!needsFallback || startPage === undefined) return
+    let alive = true
+    ;(async () => {
+      for (let p = Math.max(startPage, page - 1); p >= startPage; p -= 1) {
+        const found = await listChunks(documentId, p)
+        if (!alive) return
+        if (found.length && found.every((c) => c.page === p)) {
+          setFallback({ key: fallbackKey, chunks: found })
+          return
+        }
+      }
+    })().catch((e) => alive && setError(messageOf(e)))
+    return () => {
+      alive = false
+    }
+  }, [needsFallback, documentId, page, startPage, fallbackKey])
+  const fallbackChunks = needsFallback && fallback?.key === fallbackKey ? fallback.chunks : null
+
   const run = async (fn: () => Promise<void>): Promise<void> => {
     // Block a second click before React commits the disabled state.
     if (pendingWrite.current) return
@@ -164,6 +197,14 @@ export function BookmarkPanel({
   const startPos = here?.start ? [here.start.page, here.start.ordinal] : null
   const beforeStart = (c: ChunkInfo): boolean =>
     !!startPos && (c.page < startPos[0] || (c.page === startPos[0] && c.ordinal < startPos[1]))
+  const finish = (sessionId: number, chunkId: number): Promise<void> =>
+    run(async () => {
+      const s = await endSession(sessionId, chunkId, focusedSeconds)
+      setActive(null)
+      onEnded?.(s)
+      setSaved(s)
+      setPick('')
+    })
 
   return (
     <aside
@@ -268,6 +309,28 @@ export function BookmarkPanel({
             : 'No readable text on this page (it may be an image).'}
         </p>
       )}
+      {here && fallbackChunks && (
+        <div className="rounded-lg border border-line p-2 text-sm">
+          <p>
+            Time is up and this page has no paragraph to end on. Finish at page{' '}
+            {fallbackChunks[0].page}, the last readable page of this session.
+          </p>
+          <ul className="mt-2 flex flex-col gap-2">
+            {fallbackChunks.map((c) => (
+              <li key={c.id}>
+                <p className="mb-1 text-muted">{snippet(c.text)}</p>
+                <Button
+                  disabled={saving || beforeStart(c)}
+                  aria-label={`Set end bookmark at paragraph ${c.ordinal + 1} of page ${c.page}`}
+                  onClick={() => finish(here.id, c.id)}
+                >
+                  End here
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <ol className="flex flex-col gap-2">
         {chunks?.map((c) => (
           <li key={c.id} className="rounded-lg border border-line p-2 text-sm">
@@ -278,15 +341,7 @@ export function BookmarkPanel({
               <Button
                 disabled={saving || beforeStart(c)}
                 aria-label={`Set end bookmark at paragraph ${c.ordinal + 1}`}
-                onClick={() =>
-                  run(async () => {
-                    const s = await endSession(here.id, c.id, focusedSeconds)
-                    setActive(null)
-                    onEnded?.(s)
-                    setSaved(s)
-                    setPick('')
-                  })
-                }
+                onClick={() => finish(here.id, c.id)}
               >
                 End here
               </Button>

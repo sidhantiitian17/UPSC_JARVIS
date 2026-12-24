@@ -319,6 +319,8 @@ export const savePyqDrillNote = (id: string, note: string): Promise<PyqDrill> =>
 export type PyqTag = Schemas['PyqTagOut']
 export const suggestPyqTags = (id: string): Promise<PyqTag[]> =>
   api('POST', `/pyq/questions/${id}/suggest-tags`)
+export const suggestPyqTagsBatch = (limit: number): Promise<Schemas['BatchOut']> =>
+  api('POST', '/pyq/suggest-tags', { limit })
 export const decidePyqTag = (
   id: string,
   node: string,

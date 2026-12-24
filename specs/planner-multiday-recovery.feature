@@ -18,3 +18,8 @@ Feature: Read-only missed-day capacity reallocation
     Then a fresh preview is required
     And this endpoint cannot commit, finish, grant XP, reschedule or overwrite an existing plan
     And future reviewer approval must use the separate existing planner authority
+
+  Scenario: A busy database does not freeze the local engine
+    Given another request is holding the local database
+    When a topic recovery request waits for it
+    Then health checks and other requests are still answered

@@ -30,14 +30,22 @@ def _minutes(n: int) -> float:
     return round(n * SAMPLE_SECONDS / 60, 1)
 
 
+def local_date(ts: str) -> date | None:
+    """The local calendar day of a stored or incoming timestamp, or None when it cannot be read."""
+    try:
+        return datetime.fromisoformat(ts).astimezone().date()
+    except (TypeError, ValueError, OverflowError, OSError):  # OSError: Windows, far out of range
+        return None
+
+
 def summary(conn: sqlite3.Connection, days: int = 7, now: datetime | None = None) -> dict:
     today = (now or datetime.now(UTC)).astimezone().date()
     first = today - timedelta(days=days - 1)
     per_day: dict[date, dict[str, int]] = defaultdict(lambda: dict.fromkeys(CATEGORIES, 0))
     apps: dict[str, int] = defaultdict(int)
     for r in conn.execute("select ts, category, app from focus_sample"):
-        d = datetime.fromisoformat(r["ts"]).astimezone().date()
-        if d < first or d > today:
+        d = local_date(r["ts"])
+        if d is None or d < first or d > today:
             continue
         per_day[d][r["category"]] += 1
         if r["category"] == "distraction":

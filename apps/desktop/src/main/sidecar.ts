@@ -4,6 +4,8 @@ import { accessSync, constants, existsSync, statSync } from 'fs'
 export type ChildLike = {
   kill: () => void
   once: (event: 'exit', cb: (code: number | null) => void) => void
+  /** the launch itself failed (for example the command does not exist); no 'exit' follows */
+  onError?: (cb: (error: Error) => void) => void
 }
 
 export type SidecarDeps = {
@@ -28,7 +30,27 @@ export type SidecarConfig = {
   signal?: AbortSignal
 }
 
-export type RunningSidecar = { baseUrl: string; token: string; stop: () => void }
+export type RunningSidecar = {
+  baseUrl: string
+  token: string
+  stop: () => void
+  /** called once if the engine exits without stop() having been asked for */
+  onExit: (cb: (code: number | null) => void) => void
+}
+
+/** A launch that cannot succeed by trying again. */
+export class SidecarLaunchError extends Error {}
+
+function launchError(command: string, error: Error): Error {
+  if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+    const hint =
+      command === 'uv'
+        ? ' Install uv (https://docs.astral.sh/uv/) and restart UPSC JARVIS.'
+        : ' Reinstall it or check the configured path.'
+    return new SidecarLaunchError(`could not start "${command}": command not found.${hint}`)
+  }
+  return new SidecarLaunchError(`could not start "${command}": ${error.message}`)
+}
 
 const POLL_MS = 250
 
@@ -44,15 +66,25 @@ export async function startSidecar(cfg: SidecarConfig, deps: SidecarDeps): Promi
     cwd: cfg.cwd
   })
   let exited: number | null | undefined
+  let failed: Error | undefined
+  let stopped = false
+  let exitListener: ((code: number | null) => void) | undefined
   child.once('exit', (code) => {
     exited = code
+    if (!stopped) exitListener?.(code)
+  })
+  child.onError?.((error) => {
+    failed = error
   })
 
-  let stopped = false
   const stop = (): void => {
     if (stopped) return
     stopped = true
-    if (exited === undefined) child.kill()
+    if (exited === undefined && !failed) child.kill()
+  }
+  const onExit = (cb: (code: number | null) => void): void => {
+    exitListener = cb
+    if (exited !== undefined && !stopped) cb(exited)
   }
   const checkCancelled = (): void => {
     if (cfg.signal?.aborted) throw new Error('sidecar startup cancelled')
@@ -62,6 +94,7 @@ export async function startSidecar(cfg: SidecarConfig, deps: SidecarDeps): Promi
     const start = deps.now()
     for (;;) {
       checkCancelled()
+      if (failed) throw launchError(cfg.command, failed)
       if (exited !== undefined) throw new Error(`sidecar exited with code ${exited}`)
       const healthy = await deps.fetchHealth(baseUrl, token)
       checkCancelled()
@@ -70,7 +103,7 @@ export async function startSidecar(cfg: SidecarConfig, deps: SidecarDeps): Promi
         throw new Error(`sidecar did not become healthy within ${timeoutMs} ms`)
       await deps.sleep(POLL_MS)
     }
-    return { baseUrl, token, stop }
+    return { baseUrl, token, stop, onExit }
   } catch (error) {
     stop()
     throw error

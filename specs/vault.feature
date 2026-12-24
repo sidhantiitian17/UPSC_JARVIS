@@ -34,3 +34,9 @@ Feature: Obsidian vault mirror
     Given the vault folder was deleted or is read-only
     When a gate is finished
     Then the gate still completes and the mirror failure is swallowed
+
+  Scenario: A failed mirror is reported, not hidden
+    Given a vault folder that can no longer be written
+    When a gate is finished or skipped
+    Then the gate still completes
+    And the result says the vault note was not saved

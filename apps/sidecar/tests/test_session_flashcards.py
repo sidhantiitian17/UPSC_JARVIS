@@ -1,5 +1,7 @@
 """Checked completed-session proposals are ephemeral, consented and range-bound."""
 
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -37,6 +39,11 @@ def start(client, doc):
 
 def end(client, doc, sid, page=2):
     last = client.get(f"/library/documents/{doc}/pages/{page}/chunks").json()[-1]["id"]
+    # Backdated for good: the range receipt captured at the end pins started_at.
+    client.app.state.jarvis.conn.execute(
+        "update study_session set started_at=? where id=?",
+        ((datetime.now(UTC) - timedelta(seconds=300)).isoformat(), sid),
+    )
     response = client.post(f"/sessions/{sid}/end", json={"end_chunk_id": last, "focused_seconds": 300})
     assert response.is_success, response.text
 

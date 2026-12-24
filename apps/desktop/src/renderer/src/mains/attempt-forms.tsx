@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { Button } from '../components/ui/button'
 import { formatClock } from '../timer/timer-machine'
@@ -9,6 +9,7 @@ import { appendSociologyDraft, sociologyRemaining } from './sociology-scaffold-g
 
 export type Attempt = components['schemas']['MainsAttemptOut']
 const field = 'mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm'
+const AUTOSAVE_MS = 5000
 
 export function StartPractice({
   busy,
@@ -66,13 +67,31 @@ export function StartPractice({
 export function DraftAnswer({
   attempt,
   busy,
-  onSave
+  onSave,
+  onAutosave
 }: {
   attempt: Attempt
   busy: boolean
   onSave: (answer: string, submit: boolean) => void
+  /** quiet save of the current text; the caller ignores it when nothing changed */
+  onAutosave: (attemptId: number, answer: string) => void
 }): React.JSX.Element {
   const [answer, setAnswer] = useState(attempt.answer)
+  const latest = useRef(answer)
+  const autosave = useRef(onAutosave)
+  useEffect(() => {
+    latest.current = answer
+    autosave.current = onAutosave
+  })
+  useEffect(() => {
+    const id = attempt.id
+    const interval = window.setInterval(() => autosave.current(id, latest.current), AUTOSAVE_MS)
+    return () => {
+      window.clearInterval(interval)
+      // Leaving the screen keeps what was typed since the last tick.
+      autosave.current(id, latest.current)
+    }
+  }, [attempt.id])
   const [now, setNow] = useState(() => Date.now())
   const remaining = Math.max(0, attempt.deadline_ms - now)
   const running = remaining > 0
@@ -136,7 +155,7 @@ export function DraftAnswer({
         }
       />
       <p className="text-sm text-muted">
-        {wordCount}/{attempt.target_words} words · Use Save draft before leaving this screen.
+        {wordCount}/{attempt.target_words} words · Your draft is saved on this PC as you write.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button

@@ -49,3 +49,9 @@ Feature: Library
     And the reader does not offer bookmarks for the refused file
     And the original indexed source remains unchanged
     And adding the replacement creates its own document and source identity
+
+  Scenario: Search words with punctuation reach the library
+    Given the owner searches for text with brackets, an apostrophe, stars or dots
+    When the request passes through the authenticated bridge
+    Then those characters are accepted in the query string only
+    And unsafe paths are still refused

@@ -187,7 +187,7 @@ def _build_gate(conn: sqlite3.Connection, session_id: int, today: date | None) -
 
     # Current-source quota and scoring cannot be filled by older cards.
     # Optional FSRS due supplements have a separate review authority.
-    fill = cloze_questions(chunks, n, set(), seed=session_id)
+    fill = cloze_questions(chunks, n, set(), seed=session_id, spread=True)
     newly_proven = [qid for q in fill if (qid := _store(conn, q)) is not None]
     if not newly_proven:
         raise GateError("Jarvis could not build source-text questions. Try a longer reading range.")

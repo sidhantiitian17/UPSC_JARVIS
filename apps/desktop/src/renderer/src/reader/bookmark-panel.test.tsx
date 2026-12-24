@@ -330,6 +330,33 @@ describe('BookmarkPanel', () => {
     expect(await screen.findByText(/no readable text on this page/i)).toBeInTheDocument()
   })
 
+  it('offers the last readable page as the end when time is up on a page without text', async () => {
+    const onEnded = vi.fn()
+    const api = setup({
+      'GET /library/documents/7/pages/7/chunks': { status: 200, body: [] },
+      'GET /library/documents/7/pages/6/chunks': PAGE_SIX,
+      'GET /sessions/active': { status: 200, body: session() },
+      'POST /sessions/3/end': {
+        status: 200,
+        body: session({ status: 'ended', end: point(21, 6, 0), focused_seconds: 3000 })
+      }
+    })
+    render(
+      <BookmarkPanel documentId={7} page={7} timeUp focusedSeconds={3000} onEnded={onEnded} />
+    )
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Set end bookmark at paragraph 1 of page 6' })
+    )
+    await waitFor(() => expect(onEnded).toHaveBeenCalled())
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'POST',
+        path: '/sessions/3/end',
+        body: { end_chunk_id: 21, focused_seconds: 3000 }
+      })
+    )
+  })
+
   it('tells the reader when a session starts, ends (with focused seconds) and is cancelled', async () => {
     const onStarted = vi.fn()
     const onEnded = vi.fn()

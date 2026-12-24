@@ -31,4 +31,16 @@ describe('SidecarStatus', () => {
     render(<SidecarStatus pollMs={10} />)
     expect(await screen.findByRole('status')).toHaveTextContent(/starting/i)
   })
+  it('notices an engine that stops after it was ready', async () => {
+    let state: { ready: boolean; error?: string } = { ready: true }
+    ;(window as unknown as { jarvis: unknown }).jarvis = {
+      platform: 'test',
+      api: async () => ({ status: 200, body: {} }),
+      status: async () => state
+    }
+    render(<SidecarStatus pollMs={10} readyPollMs={10} />)
+    await new Promise((r) => setTimeout(r, 30))
+    state = { ready: false, error: 'the local engine stopped unexpectedly' }
+    expect(await screen.findByRole('alert')).toHaveTextContent(/stopped unexpectedly/)
+  })
 })

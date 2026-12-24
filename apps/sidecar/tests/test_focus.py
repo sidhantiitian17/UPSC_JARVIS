@@ -101,3 +101,22 @@ def test_privacy_panel_counts_and_deletes_focus_samples(client):
     assert cats["focus"]["count"] == 4
     after = client.delete("/privacy/focus?confirm=yes", headers=H).json()
     assert {c["id"]: c["count"] for c in after["categories"]}["focus"] == 0
+
+
+def test_one_unreadable_timestamp_does_not_break_the_summary(client):
+    enable(client)
+    conn = client.app.state.jarvis.conn
+    good = datetime.now(UTC).isoformat()
+    for ts in ("yesterday-ish", "", good):
+        conn.execute("insert into focus_sample(ts,category,app) values (?,'study','Acrobat')", (ts,))
+    r = client.get("/focus/summary?days=7", headers=H)
+    assert r.status_code == 200
+    assert r.json()["totals"]["study_minutes"] == round(SAMPLE_SECONDS / 60, 1)
+
+
+def test_an_unreadable_timestamp_is_refused_on_the_way_in(client):
+    enable(client)
+    bad = {"ts": "not a time", "category": "study", "app": "Acrobat"}
+    assert client.post("/focus/samples", headers=H, json={"samples": [bad]}).status_code == 422
+    ok = {"ts": "2026-11-05T10:00:00.000Z", "category": "study", "app": "Acrobat"}
+    assert client.post("/focus/samples", headers=H, json={"samples": [ok]}).status_code == 200

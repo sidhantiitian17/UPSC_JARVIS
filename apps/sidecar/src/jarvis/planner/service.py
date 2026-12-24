@@ -58,6 +58,8 @@ def weak_subjects(conn: sqlite3.Connection) -> list[tuple[str, int]]:
         if r["session_id"] is None:
             continue
         subject = subject_for_session(conn, r["session_id"])
+        if subject == "unknown":  # an untagged session is evidence about no subject
+            continue
         total[subject] += r["n"]
         right[subject] += r["ok"]
     ranked = sorted(
@@ -69,6 +71,11 @@ def weak_subjects(conn: sqlite3.Connection) -> list[tuple[str, int]]:
 def _starters(conn: sqlite3.Connection, titles: dict[str, str]) -> list[str]:
     present = [s for s in STARTERS if s in titles]
     return present or list(titles)[:3]
+
+
+def _untouched(conn: sqlite3.Connection, titles: dict[str, str], seen: set[str]) -> list[str]:
+    """Subjects with no recall history: Prelims starters first, then any other subject."""
+    return [s for s in STARTERS if s in titles and s not in seen] or [s for s in titles if s not in seen]
 
 
 def yesterday_status(conn: sqlite3.Connection, now: datetime | None) -> dict | None:
@@ -121,6 +128,12 @@ def _build_plan_minutes(conn: sqlite3.Connection, free: int, now: datetime | Non
 
     weak = weak_subjects(conn)
     picks: list[tuple[str, str]] = [(s, f"weakest area: {pct}% recall") for s, pct in weak[:3]]
+    if len(picks) >= 3:
+        fresh = _untouched(conn, titles, {s for s, _ in weak})
+        if fresh:
+            # Rotates by date, and sits second so that even a two-block day reaches it.
+            sid = fresh[_local(now).date().toordinal() % len(fresh)]
+            picks = [picks[0], (sid, "not studied yet"), picks[1]]
     for s in _starters(conn, titles):
         if len(picks) >= 3:
             break

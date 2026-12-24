@@ -41,3 +41,10 @@ Feature: PDF reader
   Scenario: A broken PDF shows a friendly error
     Given the file cannot be opened
     Then the reader shows what went wrong and a way back to the library
+
+  Scenario: Time runs out on a page with no readable paragraph
+    Given a study session is running and the focus timer has expired
+    And the current page has no readable paragraph
+    When the owner looks at the Bookmarks panel
+    Then the paragraphs of the last readable page of the session are offered as the end bookmark
+    And the session is saved with its focused time instead of being cancelled

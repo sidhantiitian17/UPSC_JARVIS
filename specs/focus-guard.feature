@@ -26,3 +26,8 @@ Feature: Focus Guard (opt-in, local)
 
   Scenario: Samples can be deleted
     Then the privacy panel counts focus samples and deletes them on request
+
+  Scenario: One unreadable timestamp never breaks the summary
+    Given a stored sample whose time cannot be read
+    Then the weekly summary still loads and leaves that sample out
+    And a new sample with an unreadable time is refused

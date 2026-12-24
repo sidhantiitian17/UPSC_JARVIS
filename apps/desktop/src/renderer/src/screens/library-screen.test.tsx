@@ -169,6 +169,14 @@ describe('Library screen', () => {
     await userEvent.click(await screen.findByRole('button', { name: /back to library/i }))
     expect(await screen.findByRole('list', { name: /documents/i })).toBeInTheDocument()
   })
+  it('opens a scanned document so its pages can be read and previewed', async () => {
+    setup({ docs: [{ ...DOC, scanned: true, chunks: 0 }] })
+    render(<LibraryScreen />)
+    const open = await screen.findByRole('button', { name: /open laxmikanth polity/i })
+    expect(open).toBeEnabled()
+    await userEvent.click(open)
+    expect(await screen.findByRole('button', { name: /back to library/i })).toBeInTheDocument()
+  })
   it('deletes a private annotation without opening absent PDF or showing any note', async () => {
     const id = 'a'.repeat(32)
     const { api } = setup({

@@ -504,6 +504,11 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
             aria-label="Gate result"
             className="flex flex-col gap-4 rounded-card border border-line p-6"
           >
+            {result.vault_warning && (
+              <p role="status" className="text-warning">
+                {result.vault_warning}
+              </p>
+            )}
             {practiceResult ? (
               <>
                 <h2 className="text-xl font-semibold">
@@ -611,6 +616,11 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
             className="flex flex-col items-start gap-3 rounded-card border border-line p-6"
           >
             <h2 className="text-xl font-semibold">Gate skipped</h2>
+            {result?.vault_warning && (
+              <p role="status" className="text-warning">
+                {result.vault_warning}
+              </p>
+            )}
             <p>
               {freeSkip
                 ? 'No coverage or XP was awarded. There is no penalty when the questions are not eligible for a scored check.'

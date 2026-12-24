@@ -112,7 +112,7 @@ it('appends in the actual unsaved timed answer, never saves until the owner choo
     target_words: 150
   } as Attempt
   const save = vi.fn()
-  render(<DraftAnswer attempt={attempt} busy={false} onSave={save} />)
+  render(<DraftAnswer attempt={attempt} busy={false} onSave={save} onAutosave={vi.fn()} />)
   await userEvent.click(screen.getByText('Sociology I/II answer scaffold'))
   await userEvent.selectOptions(screen.getByLabelText('Sociology directive'), 'Discuss')
   fireEvent.change(screen.getByLabelText('Concept'), { target: { value: 'Owner definition' } })
