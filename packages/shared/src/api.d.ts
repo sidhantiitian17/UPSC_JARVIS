@@ -277,6 +277,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask Books */
+        post: operations["ask_books_ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ask/chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Ask Chats */
+        get: operations["list_ask_chats_ask_chats_get"];
+        put?: never;
+        post?: never;
+        /** Delete Ask Chats */
+        delete: operations["delete_ask_chats_ask_chats_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ask/chats/{chat_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Ask Chat */
+        get: operations["read_ask_chat_ask_chats__chat_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Ask Chat */
+        delete: operations["delete_ask_chat_ask_chats__chat_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/coach/ask": {
         parameters: {
             query?: never;
@@ -6392,6 +6445,124 @@ export interface components {
             approved: boolean;
             /** Preview Id */
             preview_id: string;
+        };
+        /** AskChat */
+        AskChat: {
+            /** Chat Id */
+            chat_id: string;
+            /** Last At */
+            last_at: string;
+            /** Title */
+            title: string;
+            /** Turns */
+            turns: number;
+        };
+        /** AskChats */
+        AskChats: {
+            /** Chats */
+            chats: components["schemas"]["AskChat"][];
+        };
+        /** AskIn */
+        AskIn: {
+            /** Chat Id */
+            chat_id?: string | null;
+            /** Question */
+            question: string;
+        };
+        /** AskPassage */
+        AskPassage: {
+            /** Confidence */
+            confidence?: number | null;
+            /** Document Id */
+            document_id: number;
+            /**
+             * Id
+             * @description S1, S2, … as cited by the sentences
+             */
+            id: string;
+            /** Page */
+            page: number;
+            /** Paragraph */
+            paragraph: number;
+            /** Text */
+            text: string;
+            /** Text Source */
+            text_source?: ("ocr" | "owner") | null;
+            /** Title */
+            title: string;
+        };
+        /** AskRelated */
+        AskRelated: {
+            /** Detail */
+            detail: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "syllabus" | "headline";
+            /** Title */
+            title: string;
+        };
+        /** AskSentence */
+        AskSentence: {
+            /**
+             * Quote
+             * @description exact words of that passage
+             */
+            quote: string;
+            /**
+             * Source
+             * @description id of the passage it was checked against
+             */
+            source: string;
+            /** Text */
+            text: string;
+        };
+        /** AskTurn */
+        AskTurn: {
+            /** Asked At */
+            asked_at: string;
+            /** Chat Id */
+            chat_id: string;
+            /**
+             * Dropped
+             * @description AI sentences left out because the books did not back them
+             */
+            dropped: number;
+            /**
+             * Gone
+             * @description Passages that were changed or removed since
+             */
+            gone: number;
+            /** Id */
+            id: number;
+            /** Model */
+            model: string | null;
+            /**
+             * Notice
+             * @description Why there is no written answer
+             */
+            notice: string | null;
+            /** Passages */
+            passages: components["schemas"]["AskPassage"][];
+            /** Question */
+            question: string;
+            /** Related */
+            related: components["schemas"]["AskRelated"][];
+            /** Sentences */
+            sentences: components["schemas"]["AskSentence"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "answered" | "passages" | "not_in_books";
+        };
+        /** AskTurns */
+        AskTurns: {
+            /** Chat Id */
+            chat_id: string;
+            /** Turns */
+            turns: components["schemas"]["AskTurn"][];
         };
         /** AuthorizationPreview */
         AuthorizationPreview: {
@@ -15401,6 +15572,141 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["jarvis__routers__antigravity_pair__Status"];
+                };
+            };
+        };
+    };
+    ask_books_ask_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskTurn"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_ask_chats_ask_chats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskChats"];
+                };
+            };
+        };
+    };
+    delete_ask_chats_ask_chats_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskChats"];
+                };
+            };
+        };
+    };
+    read_ask_chat_ask_chats__chat_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskTurns"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_ask_chat_ask_chats__chat_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskChats"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
