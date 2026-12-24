@@ -1,8 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
+import { Maximize2 } from 'lucide-react'
 import { APP_NAME, SCREENS, type ScreenId } from '@jarvis/shared'
 import { SidecarStatus } from './components/sidecar-status'
 import { TimerChip } from './timer/timer-chip'
+import { useTimer } from './timer/timer-context'
+import { BreakAfterGate } from './timer/break-after-gate'
+import { BreakReminders } from './timer/break-reminders'
+import { LateNightNotice } from './timer/late-night-notice'
+import { useDistractionFree } from './timer/distraction-free'
+import { useGate } from './gate/gate-host'
+import { Button } from './components/ui/button'
 import { SCREEN_META } from './screens'
 import { cn } from './lib/utils'
 import { ProactiveBriefBanner } from './today/proactive-brief-banner'
@@ -62,6 +70,10 @@ function NavigationLink({ id }: { id: ScreenId }): React.JSX.Element {
 export function Shell(): React.JSX.Element {
   const main = useRef<HTMLElement>(null)
   const { locale, t } = useLocale()
+  const free = useDistractionFree()
+  const gate = useGate()
+  const { state: timer } = useTimer()
+  const focusing = timer.status === 'running' && timer.kind === 'focus'
   return (
     <div className="flex h-full">
       <a
@@ -76,19 +88,30 @@ export function Shell(): React.JSX.Element {
       >
         {t('skipContent')}
       </a>
-      <aside className="shell-nav-rail flex w-60 shrink-0 flex-col gap-6 border-r border-line bg-surface p-4">
-        <div className="px-2 text-lg font-semibold tracking-tight max-[1200px]:hidden">
-          {APP_NAME}
-        </div>
-        <nav lang={locale} aria-label={t('mainNavigation')} className="flex flex-col gap-1">
-          {SCREENS.map((id) => (
-            <NavigationLink key={id} id={id} />
-          ))}
-        </nav>
-        <div className="mt-auto">
+      {free.active ? (
+        <div className="fixed right-4 bottom-4 z-40 flex flex-col items-end gap-2 bg-surface">
           <TimerChip />
+          <Button onClick={free.leave}>Leave distraction-free mode (Esc)</Button>
         </div>
-      </aside>
+      ) : (
+        <aside className="shell-nav-rail flex w-60 shrink-0 flex-col gap-6 border-r border-line bg-surface p-4">
+          <div className="px-2 text-lg font-semibold tracking-tight max-[1200px]:hidden">
+            {APP_NAME}
+          </div>
+          <nav lang={locale} aria-label={t('mainNavigation')} className="flex flex-col gap-1">
+            {SCREENS.map((id) => (
+              <NavigationLink key={id} id={id} />
+            ))}
+          </nav>
+          <div className="mt-auto flex flex-col gap-2">
+            <Button variant="ghost" aria-label="Distraction-free mode" onClick={free.enter}>
+              <Maximize2 className="shrink-0" aria-hidden size={18} />
+              <span className="max-[1200px]:hidden">Distraction-free</span>
+            </Button>
+            <TimerChip />
+          </div>
+        </aside>
+      )}
       <main
         id="main-content"
         ref={main}
@@ -97,6 +120,9 @@ export function Shell(): React.JSX.Element {
       >
         <SidecarStatus />
         <ProactiveBriefBanner />
+        <BreakAfterGate gateRevision={gate.gateRevision} restudy={gate.readerRequest !== null} />
+        <BreakReminders gateOpen={gate.annotationsLocked} />
+        {focusing && <LateNightNotice />}
         <Outlet />
       </main>
     </div>

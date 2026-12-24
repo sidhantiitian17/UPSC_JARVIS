@@ -945,6 +945,16 @@
       },
       "BadDayOut": {
         "properties": {
+          "cards_done": {
+            "default": 0,
+            "title": "Cards Done",
+            "type": "integer"
+          },
+          "cards_required": {
+            "default": 0,
+            "title": "Cards Required",
+            "type": "integer"
+          },
           "note": {
             "title": "Note",
             "type": "string"
@@ -1353,6 +1363,30 @@
           "current"
         ],
         "title": "BouncerOut",
+        "type": "object"
+      },
+      "BreakReminders": {
+        "additionalProperties": false,
+        "properties": {
+          "eye": {
+            "title": "Eye",
+            "type": "boolean"
+          },
+          "stretch": {
+            "title": "Stretch",
+            "type": "boolean"
+          },
+          "water": {
+            "title": "Water",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "eye",
+          "stretch",
+          "water"
+        ],
+        "title": "BreakReminders",
         "type": "object"
       },
       "BriefCounts": {
@@ -25636,6 +25670,66 @@
           }
         },
         "summary": "Put Bad Day",
+        "tags": [
+          "guard"
+        ]
+      }
+    },
+    "/guard/breaks": {
+      "get": {
+        "operationId": "get_breaks_guard_breaks_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BreakReminders"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Breaks",
+        "tags": [
+          "guard"
+        ]
+      },
+      "put": {
+        "operationId": "put_breaks_guard_breaks_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BreakReminders"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BreakReminders"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Breaks",
         "tags": [
           "guard"
         ]

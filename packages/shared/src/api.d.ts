@@ -849,6 +849,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/guard/breaks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Breaks */
+        get: operations["get_breaks_guard_breaks_get"];
+        /** Put Breaks */
+        put: operations["put_breaks_guard_breaks_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/guard/status": {
         parameters: {
             query?: never;
@@ -5205,6 +5223,16 @@ export interface components {
         };
         /** BadDayOut */
         BadDayOut: {
+            /**
+             * Cards Done
+             * @default 0
+             */
+            cards_done: number;
+            /**
+             * Cards Required
+             * @default 0
+             */
+            cards_required: number;
             /** Note */
             note: string;
             /** Today Active */
@@ -5326,6 +5354,15 @@ export interface components {
             stem: string;
             /** Year */
             year: number;
+        };
+        /** BreakReminders */
+        BreakReminders: {
+            /** Eye */
+            eye: boolean;
+            /** Stretch */
+            stretch: boolean;
+            /** Water */
+            water: boolean;
         };
         /** BriefCounts */
         BriefCounts: {
@@ -14600,6 +14637,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GuardOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_breaks_guard_breaks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakReminders"];
+                };
+            };
+        };
+    };
+    put_breaks_guard_breaks_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BreakReminders"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakReminders"];
                 };
             };
             /** @description Validation Error */
