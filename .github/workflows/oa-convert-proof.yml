@@ -1,0 +1,48 @@
+name: Optional oa-convert synthetic hosted proof
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [dot/ontology-converter-proof-20261224]
+
+permissions:
+  contents: read
+
+jobs:
+  pinned-converter-proof:
+    if: github.ref == 'refs/heads/dot/ontology-converter-proof-20261224'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Verify pinned sources and closure
+        run: |
+          python third_party/ontology-anything/verify_vendor.py
+          python tools/oa_convert_ci.py plan
+          python -m unittest discover -s tools -p test_oa_convert_ci.py
+      - name: Fail closed if required bubblewrap is unavailable
+        run: python tools/oa_convert_ci.py preflight
+      - name: Provision exact official Rust toolchain
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --no-self-update
+          rustc +1.100.1 --version
+          cargo +1.100.1 --version
+      - name: Download only approved exact checksum crates
+        shell: bash
+        run: |
+          set -eu
+          proof="$(mktemp -d "$RUNNER_TEMP/oa-convert-proof-XXXXXXXX")"
+          printf 'OA_PROOF_DIR=%s\n' "$proof" >> "$GITHUB_ENV"
+          mkdir "$proof/workspace" "$proof/build" "$proof/cargo" "$proof/target"
+          python tools/oa_convert_ci.py prepare "$proof/workspace"
+      - name: Resolve, audit, build and test in isolated bubblewrap namespaces
+        shell: bash
+        run: |
+          set -eu
+          python tools/oa_convert_ci.py hosted "$OA_PROOF_DIR"
+      # No artifact publication. Review the controlled package/license manifest in the job log.
