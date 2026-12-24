@@ -2184,7 +2184,9 @@ try {
         rootFont: getComputedStyle(document.documentElement).fontSize
       }
     })
-    const startHere = bookmarks.getByRole('button', { name: 'Start here', exact: true }).first()
+    const startHere = bookmarks
+      .getByRole('button', { name: /^Set start bookmark at paragraph [1-9][0-9]*$/ })
+      .first()
     await startHere.scrollIntoViewIfNeeded()
     await startHere.focus()
     const focus = await startHere.evaluate((element) => {
