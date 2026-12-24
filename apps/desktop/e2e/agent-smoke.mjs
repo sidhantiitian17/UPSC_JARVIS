@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/explicit-function-return-type -- plain Node script */
 // Real window and sidecar, AI off: plan, undo, confirm card and stop on the Agent screen. Build first.
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
