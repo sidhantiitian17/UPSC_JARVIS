@@ -1,0 +1,240 @@
+"""Owner-side routes of the in-app agent. Nothing the model writes can reach the control routes."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, HTTPException
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+
+from jarvis.brain.agent import engine, store
+from jarvis.brain.agent.registry import ActionInfo, UiState, build_registry
+from jarvis.brain.agent.service import (
+    AgentBusy,
+    AgentService,
+    AgentStopped,
+    ConfirmIn,
+    OnlyTrue,
+    PendingOut,
+    Turn,
+    Wake,
+)
+from jarvis.state import AppState
+
+Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
+Event = Literal["schedule", "app_opened", "focus_finished", "gate_finished"]
+
+
+class In(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ChatIn(In):
+    message: str = Field(min_length=1, max_length=2000)
+    ui: UiState = Field(default_factory=UiState)
+
+
+class TickIn(In):
+    event: Event = "schedule"
+    ui: UiState = Field(default_factory=UiState)
+
+
+class RunIn(In):
+    action: str = Field(max_length=64)
+    args: dict = Field(default_factory=dict)
+    ui: UiState = Field(default_factory=UiState)
+
+
+class UndoIn(In):
+    ui: UiState = Field(default_factory=UiState)
+
+
+class AgentPreferencesIn(store.Preferences):
+    expected_revision: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+class ConsentGrantIn(In):
+    digest: Digest
+    confirmed: OnlyTrue
+
+
+class RejectIn(In):
+    digest: Digest
+
+
+class PauseIn(In):
+    minutes: int | None = Field(description="null resumes", ge=5, le=7 * 24 * 60)
+
+
+class SwitchIn(In):
+    running: bool
+
+
+class ConsentOffer(BaseModel):
+    text: str
+    digest: str
+    accepted: bool
+
+
+class AgentLogOut(BaseModel):
+    id: str
+    at: AwareDatetime
+    origin: store.Origin
+    action: str
+    title: str
+    status: store.Status
+    summary: str
+    args: dict
+    undoable: bool
+
+
+class AgentStateOut(BaseModel):
+    preferences: store.Preferences
+    revision: str
+    running: bool
+    paused_until: AwareDatetime | None
+    ai_ready: bool
+    ai_problem: str | None
+    destination: str | None
+    consent: ConsentOffer | None
+    calls_today: int
+    pending: list[PendingOut]
+    log: list[AgentLogOut] = Field(description="Newest first")
+
+
+def build_router(state: AppState) -> APIRouter:
+    router = APIRouter(prefix="/agent", tags=["agent"])
+    agent = AgentService(state, build_registry())
+
+    def mapped(fn):
+        try:
+            return fn()
+        except AgentStopped as error:
+            raise HTTPException(423, str(error)) from None
+        except (AgentBusy, store.Conflict) as error:
+            raise HTTPException(409, str(error)) from None
+
+    def view() -> AgentStateOut:
+        with state.lock:
+            config = store.load(state.conn)
+            found = engine.resolve(state, config)
+            route = found.route
+            offer = None
+            if route is not None and route.online:
+                digest = route.digest(config.share_text)
+                offer = ConsentOffer(
+                    text=route.consent_text(config.share_text),
+                    digest=digest,
+                    accepted=config.consent_digest == digest,
+                )
+            now = datetime.now(UTC)
+            paused = config.paused_until if config.paused_until and config.paused_until > now else None
+            return AgentStateOut(
+                preferences=store.Preferences(
+                    **config.model_dump(include=set(store.Preferences.model_fields))
+                ),
+                revision=config.revision,
+                running=config.running,
+                paused_until=paused,
+                ai_ready=found.ready,
+                ai_problem=found.reason,
+                destination=route.destination if route else None,
+                consent=offer,
+                calls_today=min(store.runtime(state.conn, now).calls, config.daily_cap),
+                pending=agent.pending(),
+                log=[
+                    AgentLogOut(**e.model_dump(exclude={"undo"}), undoable=e.undo is not None)
+                    for e in reversed(store.log(state.conn)[-60:])
+                ],
+            )
+
+    @router.get("/state", response_model=AgentStateOut)
+    def get_state() -> AgentStateOut:
+        return view()
+
+    @router.get("/actions", response_model=list[ActionInfo])
+    def actions() -> list[ActionInfo]:
+        return [
+            ActionInfo(
+                name=a.name, title=a.title, description=a.description, risk=a.risk, args_schema=a.schema()
+            )
+            for a in agent.registry
+        ]
+
+    @router.post("/chat", response_model=Turn)
+    def chat(body: ChatIn) -> Turn:
+        return mapped(lambda: agent.chat(body.message, body.ui))
+
+    @router.post("/chat/reset", response_model=AgentStateOut)
+    def reset() -> AgentStateOut:
+        agent.reset_chat()
+        return view()
+
+    @router.post("/run", response_model=Turn)
+    def run(body: RunIn) -> Turn:
+        return mapped(lambda: agent.run_suggestion(body.action, body.args, body.ui))
+
+    @router.post("/tick", response_model=Wake | None)
+    def tick(body: TickIn) -> Wake | None:
+        return agent.tick(body.event, body.ui)
+
+    @router.post("/pending/{pending_id}/confirm", response_model=Turn)
+    def confirm(pending_id: str, body: ConfirmIn) -> Turn:
+        return mapped(lambda: agent.confirm(pending_id, body))
+
+    @router.post("/pending/{pending_id}/reject", response_model=AgentStateOut)
+    def reject(pending_id: str, body: RejectIn) -> AgentStateOut:
+        mapped(lambda: agent.reject(pending_id, body.digest))
+        return view()
+
+    @router.post("/log/{log_id}/undo", response_model=Turn)
+    def undo(log_id: str, body: UndoIn) -> Turn:
+        return mapped(lambda: agent.undo(log_id, body.ui))
+
+    @router.put("/preferences", response_model=AgentStateOut)
+    def preferences(body: AgentPreferencesIn) -> AgentStateOut:
+        def save() -> None:
+            with state.lock:
+                values = store.Preferences(**body.model_dump(exclude={"expected_revision"}))
+                store.update(state.conn, body.expected_revision, values)
+
+        mapped(save)
+        return view()
+
+    @router.post("/consent", response_model=AgentStateOut)
+    def consent(body: ConsentGrantIn) -> AgentStateOut:
+        def grant() -> None:
+            with state.lock:
+                config = store.load(state.conn)
+                route = engine.resolve(state, config).route
+                if route is None or not route.online or route.digest(config.share_text) != body.digest:
+                    raise store.Conflict("The AI choice changed. Read the new text first.")
+                store.set_consent(state.conn, body.digest)
+
+        mapped(grant)
+        return view()
+
+    @router.delete("/consent", response_model=AgentStateOut)
+    def withdraw() -> AgentStateOut:
+        with state.lock:
+            store.set_consent(state.conn, None)
+        return view()
+
+    @router.post("/pause", response_model=AgentStateOut)
+    def pause(body: PauseIn) -> AgentStateOut:
+        with state.lock:
+            until = datetime.now(UTC) + timedelta(minutes=body.minutes) if body.minutes else None
+            store.pause(state.conn, until)
+        return view()
+
+    @router.put("/running", response_model=AgentStateOut)
+    def running(body: SwitchIn) -> AgentStateOut:
+        if body.running:
+            with state.lock:
+                store.set_running(state.conn, True)
+        else:
+            agent.stop()
+        return view()
+
+    return router

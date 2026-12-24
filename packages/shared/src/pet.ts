@@ -5,7 +5,8 @@ export const PET_EVENTS = [
   'gate_pass',
   'gate_not_passed',
   'level_up',
-  'distraction'
+  'distraction',
+  'break_due'
 ] as const
 export type PetEvent = (typeof PET_EVENTS)[number]
 
@@ -55,7 +56,8 @@ const REACTION: Record<PetEvent, PetReaction> = {
   gate_pass: 'celebrating',
   gate_not_passed: 'thinking',
   level_up: 'celebrating',
-  distraction: 'waving'
+  distraction: 'waving',
+  break_due: 'waving'
 }
 
 type Template = (ctx: PetContext) => string
@@ -73,7 +75,8 @@ const COACH: Record<PetEvent, Template> = {
     c.level !== undefined
       ? `Level ${c.level}! Steady chal rahe ho.`
       : 'Level badh gaya! Steady chal rahe ho.',
-  distraction: () => 'Wapas page par? Ek gehri saans, phir bas ek paragraph.'
+  distraction: () => 'Wapas page par? Ek gehri saans, phir bas ek paragraph.',
+  break_due: () => 'Ek chhota break: aankhein door, thoda paani, halka stretch.'
 }
 
 const STRICT: Record<PetEvent, Template> = {
@@ -83,7 +86,8 @@ const STRICT: Record<PetEvent, Template> = {
     c.retentionPct !== undefined ? `Gate pass. Retention ${c.retentionPct}%.` : 'Gate pass.',
   gate_not_passed: () => 'Gate nahi nikla. Restudy list dekho.',
   level_up: (c) => (c.level !== undefined ? `Level ${c.level}.` : 'Level up.'),
-  distraction: () => 'Focus block chal raha hai. Wapas padhai par.'
+  distraction: () => 'Focus block chal raha hai. Wapas padhai par.',
+  break_due: () => 'Aankhon aur body ko 20 second do.'
 }
 
 /** What the pet does for an event. Silent mode animates only; every text is capped at PET_MAX_SAY. */

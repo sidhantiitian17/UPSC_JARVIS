@@ -7,6 +7,7 @@ from contextlib import closing
 
 import pytest
 
+from jarvis.db.migrate import latest_version
 from jarvis.study_backup import BackupError, create_backup, inspect_backup, restore_backup
 from tests.test_backup_v24_upgrade import pack_raw, populate_source
 
@@ -44,7 +45,7 @@ def seed_paper(db, paper=PAPER, status="timed"):
 
 
 def prep_current(path):
-    populate_source(path, 27)
+    populate_source(path, latest_version())
     with closing(sqlite3.connect(path, isolation_level=None)) as db:
         db.execute("insert into document(sha256,path,title,added_at) values('h','p','Synthetic','x')")
         db.execute(
@@ -138,7 +139,7 @@ def test_refuse_malformed_or_authorizing_paper(tmp_path, fault):
             create_backup(db, archive)
         assert not archive.exists()
     else:
-        pack_raw(db, archive, 27)
+        pack_raw(db, archive, latest_version())
         with pytest.raises(BackupError):
             restore_backup(archive, output)
         assert not output.exists()
@@ -161,13 +162,13 @@ def test_exact_v24_upgrade_preserves_ca_history_no_inferred_papers(tmp_path):
     with pytest.raises(BackupError, match="explicit"):
         restore_backup(archive, output)
     with pytest.raises(BackupError, match="approval"):
-        restore_backup(archive, output, upgrade_v23_to_v27=True, upgrade_v24_to_v27=True)
+        restore_backup(archive, output, upgrade=(23, latest_version()))
     from jarvis.study_backup import main
 
     with pytest.raises(SystemExit):
         main(["restore", "--archive", str(archive), "--output", str(output), "--upgrade-v23-to-v24"])
     assert not output.exists()
-    restore_backup(archive, output, preview=preview, upgrade_v24_to_v27=True)
+    restore_backup(archive, output, preview=preview, upgrade=(24, latest_version()))
     with closing(sqlite3.connect(db)) as old, closing(sqlite3.connect(output)) as new:
         for table in (
             "review_log",
@@ -184,5 +185,5 @@ def test_exact_v24_upgrade_preserves_ca_history_no_inferred_papers(tmp_path):
             )
         for table in ("mains_full_paper", "mains_full_paper_slot", "mains_value_addition"):
             assert new.execute(f"select * from {table}").fetchall() == []
-        assert new.execute("select max(version) from schema_migrations").fetchone() == (27,)
+        assert new.execute("select max(version) from schema_migrations").fetchone() == (latest_version(),)
     assert archive.read_bytes() == before

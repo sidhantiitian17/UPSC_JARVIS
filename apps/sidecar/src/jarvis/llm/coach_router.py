@@ -6,6 +6,7 @@ settings and a dedicated in-memory secret; this service does not load ambient co
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sqlite3
@@ -17,10 +18,15 @@ import httpx
 
 from jarvis.llm.client import LLMClient
 from jarvis.llm.config import ProviderSpec, RoutingConfig, Step, TaskSpec, is_literal_loopback_url
+from jarvis.llm.local_setup import LOCAL_ONLY_TASKS
+from jarvis.llm.policy import GatewayPolicy
 from jarvis.llm.providers import OpenAICompatProvider
 from jarvis.llm.secrets import SecretStore
 from jarvis.llm.types import Message
 
+ROUTER = "study_coach_router"  # also its name in the usage ledger and for a daily limit
+ROUTE_SETTING = "study_coach_route"
+REVISION_SETTING = "study_coach_revision"
 _SECRET = "study_coach_router_key"
 _TASK = "study_coach_reply"
 _FQDN = r"[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?"
@@ -59,6 +65,63 @@ def validate_route(route: CoachRoute) -> bool:
     return _configured_endpoint(route.base_url)
 
 
+@dataclass(frozen=True)
+class SavedRoute:
+    route: CoachRoute
+    revision: str
+    secret_name: str
+
+
+def load_saved_route(conn: sqlite3.Connection, secret_values: list[str]) -> SavedRoute | None:
+    """The owner's saved router, or None when it is absent, invalid or contains a saved key."""
+    row = conn.execute("select value_json from setting where key=?", (ROUTE_SETTING,)).fetchone()
+    if not row:
+        return None
+    try:
+        body = json.loads(row["value_json"])
+        if not isinstance(body, dict) or set(body) != {"base_url", "model"}:
+            return None
+        if not all(isinstance(v, str) for v in body.values()):
+            return None
+        route = CoachRoute(**body)
+        validate_route(route)
+    except ValueError:
+        return None
+    if any(secret in route.base_url or secret in route.model for secret in secret_values):
+        return None
+    # Legacy persisted routes use their original digest until explicitly changed.
+    row = conn.execute("select value_json from setting where key=?", (REVISION_SETTING,)).fetchone()
+    canonical = json.dumps(
+        {"base_url": route.base_url, "model": route.model}, separators=(",", ":"), ensure_ascii=False
+    )
+    digest = hashlib.sha256((canonical + (row["value_json"] if row else "")).encode()).hexdigest()
+    # 224-bit route binding, satisfies existing secure store name limit
+    return SavedRoute(route, digest, "coach_" + digest[:56])
+
+
+def with_owner_router(base: RoutingConfig, saved: SavedRoute | None) -> RoutingConfig:
+    """Offer the owner's router (FreeLLMAPI, OmniRoute, ...) to every study task, first among the online ones.
+
+    It is never local: a gateway on this PC still forwards requests to other companies.
+    """
+    if saved is None or ROUTER in base.providers:
+        return base
+    cfg = base.model_dump()
+    cfg["providers"][ROUTER] = {
+        "type": "openai_compat",
+        "kind": "recurring_free",
+        "base_url": saved.route.base_url,
+        "api_key_secret": saved.secret_name,
+    }
+    step = {"provider": ROUTER, "model": saved.route.model}
+    for name, task in cfg["tasks"].items():
+        if name not in LOCAL_ONLY_TASKS:
+            local = [s for s in task["ladder"] if cfg["providers"][s["provider"]]["kind"] == "local"]
+            rest = [s for s in task["ladder"] if s not in local]
+            task["ladder"] = [*local, step, *rest]
+    return RoutingConfig.model_validate(cfg)
+
+
 def ask_coach_router(
     conn: sqlite3.Connection,
     secrets: SecretStore,
@@ -71,6 +134,7 @@ def ask_coach_router(
     recall_waiting: bool,
     transport: httpx.BaseTransport | None = None,
     record_lock: AbstractContextManager | None = None,
+    policy: GatewayPolicy | None = None,
 ) -> str:
     if approved is not True:
         raise PermissionError("explicit owner approval is required")
@@ -92,7 +156,7 @@ def ask_coach_router(
     ):
         raise ValueError("invalid aggregate study metrics")
 
-    name = "study_coach_router"
+    name = ROUTER
     config = RoutingConfig(
         providers={name: ProviderSpec(kind="recurring_free", base_url=route.base_url)},
         tasks={_TASK: TaskSpec(ladder=[Step(provider=name, model=route.model)])},
@@ -110,7 +174,7 @@ def ask_coach_router(
             max_output_tokens=240,
         )
         answer = (
-            LLMClient(conn, config, {name: provider}, record_lock=record_lock)
+            LLMClient(conn, config, {name: provider}, record_lock=record_lock, policy=policy)
             .complete(
                 _TASK,
                 [

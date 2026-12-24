@@ -12,10 +12,12 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from jarvis.db.migrate import transaction
+from jarvis.llm.policy import REASONS
 from jarvis.llm.speech import SpeechRoute, speak, validate_speech_route
 from jarvis.llm.types import ProviderError
 from jarvis.state import AppState
 
+PROVIDER = "study_speech_router"  # its name in the usage ledger and for a daily limit
 _SETTING = "study_speech_route"
 _REVISION = "study_speech_revision"
 
@@ -146,6 +148,10 @@ def build_router(state: AppState) -> APIRouter:
     def synthesize(body: SpeechIn) -> SpeechOut:
         if not body.approved:
             raise HTTPException(403, "Explicit speech consent required")
+        if reason := state.ai_policy.blocked():
+            raise HTTPException(503, REASONS[reason])
+        if not state.ai_policy.within_limit(PROVIDER):
+            raise HTTPException(503, REASONS["daily_limit"])
         with state.lock:
             setup = _snapshot(state)
             if not setup or body.revision != setup.revision:
@@ -157,12 +163,17 @@ def build_router(state: AppState) -> APIRouter:
             if any(secret in body.text for secret in state.secrets.values()):
                 raise HTTPException(422, "Text contains a configured secret")
         # Do not hold the application database lock across speech network I/O.
+        status = "unavailable"
         try:
             data = speak(
                 SpeechRoute(setup.base_url, setup.model, setup.voice, setup.response_format), key, body.text
             )
-        except (ValueError, ProviderError):
+            status = "ok"
+        except (ValueError, ProviderError) as error:
+            status = error.kind if isinstance(error, ProviderError) else "bad_request"
             raise HTTPException(502, "Speech router unavailable; check setup or quota") from None
+        finally:
+            state.record_call(PROVIDER, setup.model, "speech", status, (None, None))
         with state.lock:
             current = _snapshot(state)
             if (

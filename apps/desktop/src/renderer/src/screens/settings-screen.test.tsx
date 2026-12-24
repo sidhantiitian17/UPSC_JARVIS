@@ -88,6 +88,31 @@ function setup(
           notes: []
         }
       }
+    if (req.method === 'GET' && req.path === '/study-ai/queue') return { status: 200, body: [] }
+    if (req.method === 'GET' && req.path === '/coach/setup') return { status: 200, body: null }
+    if (req.method === 'GET' && req.path === '/study-ai')
+      return {
+        status: 200,
+        body: {
+          mode: 'local',
+          offline: false,
+          online_ready: false,
+          consent_needed: false,
+          status: 'Only a model on this computer is used.',
+          notice: {
+            digest: 'd',
+            destinations: [],
+            leaves_this_pc: [],
+            never_sent: [],
+            provider_notice: ''
+          },
+          providers: [],
+          daily_limits: {},
+          image_providers: [],
+          calls_today: {},
+          waiting: 0
+        }
+      }
     if (req.method === 'GET' && req.path === '/settings/local-model')
       return { status: 200, body: local }
     if (req.method === 'PUT' && req.path === '/settings/local-model') {
@@ -167,6 +192,7 @@ describe('Settings screen', () => {
       'Proactive AI coaching',
       'Daily study reminder',
       'Study agent action review',
+      'Study AI',
       'Local model',
       'AI providers',
       'Pair Antigravity CLI',

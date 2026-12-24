@@ -6,6 +6,7 @@ from contextlib import closing
 import pytest
 from fastapi.testclient import TestClient
 
+from jarvis.db.migrate import latest_version
 from jarvis.study_backup import BackupError, create_backup, restore_backup
 from tests.test_reader_ocr import AUTH, fixture
 
@@ -132,7 +133,7 @@ def test_empty_archive_epoch_and_forged_malformed_restore(tmp_path):
             (transcripts.PREFIX + "0" * 64, '{"text":"forged","text":"second"}'),
         )
     forged = tmp_path / "forged.zip"
-    pack_raw(restored, forged, 27)
+    pack_raw(restored, forged, latest_version())
     with pytest.raises(BackupError, match="transcript"):
         restore_backup(forged, tmp_path / "denied.db")
     assert not (tmp_path / "denied.db").exists()
