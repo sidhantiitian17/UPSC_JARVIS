@@ -1573,6 +1573,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/library/documents/{doc_id}/ocr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Book Ocr Status */
+        get: operations["book_ocr_status_library_documents__doc_id__ocr_get"];
+        put?: never;
+        /** Book Ocr Action */
+        post: operations["book_ocr_action_library_documents__doc_id__ocr_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/library/documents/{doc_id}/pages/{page}/chunks": {
         parameters: {
             query?: never;
@@ -1582,6 +1600,23 @@ export interface paths {
         };
         /** Chunks Of Page */
         get: operations["chunks_of_page_library_documents__doc_id__pages__page__chunks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/documents/{doc_id}/pages/{page}/ocr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Book Ocr Page */
+        get: operations["book_ocr_page_library_documents__doc_id__pages__page__ocr_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1617,6 +1652,24 @@ export interface paths {
         get?: never;
         /** Position */
         put: operations["position_library_documents__doc_id__position_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/ocr/engine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ocr Engine Status */
+        get: operations["ocr_engine_status_library_ocr_engine_get"];
+        /** Choose Ocr Engine */
+        put: operations["choose_ocr_engine_library_ocr_engine_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -5995,6 +6048,43 @@ export interface components {
             /** Title */
             title: string | null;
         };
+        /** BookOcr */
+        BookOcr: {
+            /**
+             * Confidence
+             * @description Average machine confidence, 0 to 100
+             */
+            confidence?: number | null;
+            /** Document Id */
+            document_id: number;
+            /** Languages */
+            languages?: ("eng" | "hin" | "eng+hin") | null;
+            /** Message */
+            message?: string | null;
+            /** Page Count */
+            page_count: number;
+            /** Pages Done */
+            pages_done: number;
+            /** Pages Failed */
+            pages_failed: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "none" | "running" | "paused" | "done";
+        };
+        /** BookOcrIn */
+        BookOcrIn: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "start" | "pause" | "resume" | "cancel";
+            /** Confirmed */
+            confirmed: boolean;
+            /** Languages */
+            languages?: ("eng" | "hin" | "eng+hin") | null;
+        };
         /** BookletOut */
         BookletOut: {
             /** Id */
@@ -6393,6 +6483,8 @@ export interface components {
             char_end: number;
             /** Char Start */
             char_start: number;
+            /** Confidence */
+            confidence?: number | null;
             /** Id */
             id: number;
             /** Ordinal */
@@ -6401,6 +6493,8 @@ export interface components {
             page: number;
             /** Text */
             text: string;
+            /** Text Source */
+            text_source?: ("ocr" | "owner") | null;
         };
         /** ClearIntention */
         ClearIntention: {
@@ -8314,6 +8408,15 @@ export interface components {
             /** Weekday Capacity */
             weekday_capacity: (number | null)[];
         };
+        /** LowWord */
+        LowWord: {
+            /** Confidence */
+            confidence: number;
+            /** End */
+            end: number;
+            /** Start */
+            start: number;
+        };
         /** MainsAnswerEdit */
         MainsAnswerEdit: {
             /** Answer */
@@ -9395,6 +9498,26 @@ export interface components {
             /** Zero Days */
             zero_days: number;
         };
+        /** OcrEngineIn */
+        OcrEngineIn: {
+            /** Confirmed */
+            confirmed: boolean;
+            /** Path */
+            path: string | null;
+        };
+        /** OcrEngineOut */
+        OcrEngineOut: {
+            /** Available */
+            available: boolean;
+            /** Languages */
+            languages: string[];
+            /** Path */
+            path: string | null;
+            /** Source */
+            source: ("standard" | "owner") | null;
+            /** Version */
+            version: string | null;
+        };
         /** OcrPreview */
         OcrPreview: {
             /**
@@ -9545,6 +9668,24 @@ export interface components {
         PageSuggestion: {
             /** Page */
             page: number;
+            /** Text */
+            text: string;
+        };
+        /** PageText */
+        PageText: {
+            /** Confidence */
+            confidence?: number | null;
+            /** Document Id */
+            document_id: number;
+            /** Low Words */
+            low_words: components["schemas"]["LowWord"][];
+            /** Page */
+            page: number;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "ocr" | "owner";
             /** Text */
             text: string;
         };
@@ -11540,6 +11681,8 @@ export interface components {
             char_end: number;
             /** Char Start */
             char_start: number;
+            /** Confidence */
+            confidence?: number | null;
             /** Document Id */
             document_id: number;
             /** Id */
@@ -11548,6 +11691,8 @@ export interface components {
             page: number;
             /** Text */
             text: string;
+            /** Text Source */
+            text_source?: ("ocr" | "owner") | null;
         };
         /** SearchOut */
         SearchOut: {
@@ -17380,6 +17525,72 @@ export interface operations {
             };
         };
     };
+    book_ocr_status_library_documents__doc_id__ocr_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookOcr"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    book_ocr_action_library_documents__doc_id__ocr_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookOcrIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookOcr"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     chunks_of_page_library_documents__doc_id__pages__page__chunks_get: {
         parameters: {
             query?: never;
@@ -17399,6 +17610,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChunkOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    book_ocr_page_library_documents__doc_id__pages__page__ocr_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: number;
+                page: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageText"];
                 };
             };
             /** @description Validation Error */
@@ -17475,6 +17718,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ocr_engine_status_library_ocr_engine_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OcrEngineOut"];
+                };
+            };
+        };
+    };
+    choose_ocr_engine_library_ocr_engine_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OcrEngineIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OcrEngineOut"];
                 };
             };
             /** @description Validation Error */

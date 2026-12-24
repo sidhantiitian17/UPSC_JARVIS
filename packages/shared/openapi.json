@@ -1632,6 +1632,125 @@
         "title": "BookCandidate",
         "type": "object"
       },
+      "BookOcr": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Average machine confidence, 0 to 100",
+            "title": "Confidence"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "languages": {
+            "anyOf": [
+              {
+                "enum": [
+                  "eng",
+                  "hin",
+                  "eng+hin"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Languages"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "page_count": {
+            "title": "Page Count",
+            "type": "integer"
+          },
+          "pages_done": {
+            "title": "Pages Done",
+            "type": "integer"
+          },
+          "pages_failed": {
+            "title": "Pages Failed",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "none",
+              "running",
+              "paused",
+              "done"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "status",
+          "page_count",
+          "pages_done",
+          "pages_failed"
+        ],
+        "title": "BookOcr",
+        "type": "object"
+      },
+      "BookOcrIn": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "start",
+              "pause",
+              "resume",
+              "cancel"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "languages": {
+            "anyOf": [
+              {
+                "enum": [
+                  "eng",
+                  "hin",
+                  "eng+hin"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Languages"
+          }
+        },
+        "required": [
+          "action",
+          "confirmed"
+        ],
+        "title": "BookOcrIn",
+        "type": "object"
+      },
       "BookletOut": {
         "properties": {
           "id": {
@@ -2771,6 +2890,17 @@
             "title": "Char Start",
             "type": "integer"
           },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -2786,6 +2916,21 @@
           "text": {
             "title": "Text",
             "type": "string"
+          },
+          "text_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ocr",
+                  "owner"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Source"
           }
         },
         "required": [
@@ -8209,6 +8354,29 @@
         "title": "LongRangeRequest",
         "type": "object"
       },
+      "LowWord": {
+        "properties": {
+          "confidence": {
+            "title": "Confidence",
+            "type": "number"
+          },
+          "end": {
+            "title": "End",
+            "type": "integer"
+          },
+          "start": {
+            "title": "Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "confidence"
+        ],
+        "title": "LowWord",
+        "type": "object"
+      },
       "MainsAnswerEdit": {
         "additionalProperties": false,
         "properties": {
@@ -11331,6 +11499,94 @@
         "title": "Observation",
         "type": "object"
       },
+      "OcrEngineIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          }
+        },
+        "required": [
+          "path",
+          "confirmed"
+        ],
+        "title": "OcrEngineIn",
+        "type": "object"
+      },
+      "OcrEngineOut": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "standard",
+                  "owner"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "available",
+          "path",
+          "version",
+          "languages",
+          "source"
+        ],
+        "title": "OcrEngineOut",
+        "type": "object"
+      },
       "OcrPreview": {
         "properties": {
           "engine": {
@@ -11705,6 +11961,57 @@
           "text"
         ],
         "title": "PageSuggestion",
+        "type": "object"
+      },
+      "PageText": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "low_words": {
+            "items": {
+              "$ref": "#/components/schemas/LowWord"
+            },
+            "title": "Low Words",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "source": {
+            "enum": [
+              "ocr",
+              "owner"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "page",
+          "source",
+          "text",
+          "low_words"
+        ],
+        "title": "PageText",
         "type": "object"
       },
       "PairIn": {
@@ -17422,6 +17729,17 @@
             "title": "Char Start",
             "type": "integer"
           },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
           "document_id": {
             "title": "Document Id",
             "type": "integer"
@@ -17437,6 +17755,21 @@
           "text": {
             "title": "Text",
             "type": "string"
+          },
+          "text_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ocr",
+                  "owner"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Source"
           }
         },
         "required": [
@@ -29803,6 +30136,98 @@
         ]
       }
     },
+    "/library/documents/{doc_id}/ocr": {
+      "get": {
+        "operationId": "book_ocr_status_library_documents__doc_id__ocr_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookOcr"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Book Ocr Status",
+        "tags": [
+          "library"
+        ]
+      },
+      "post": {
+        "operationId": "book_ocr_action_library_documents__doc_id__ocr_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookOcrIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookOcr"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Book Ocr Action",
+        "tags": [
+          "library"
+        ]
+      }
+    },
     "/library/documents/{doc_id}/pages/{page}/chunks": {
       "get": {
         "operationId": "chunks_of_page_library_documents__doc_id__pages__page__chunks_get",
@@ -29853,6 +30278,57 @@
           }
         },
         "summary": "Chunks Of Page",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/documents/{doc_id}/pages/{page}/ocr": {
+      "get": {
+        "operationId": "book_ocr_page_library_documents__doc_id__pages__page__ocr_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "title": "Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageText"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Book Ocr Page",
         "tags": [
           "library"
         ]
@@ -29983,6 +30459,66 @@
           }
         },
         "summary": "Position",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/ocr/engine": {
+      "get": {
+        "operationId": "ocr_engine_status_library_ocr_engine_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OcrEngineOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ocr Engine Status",
+        "tags": [
+          "library"
+        ]
+      },
+      "put": {
+        "operationId": "choose_ocr_engine_library_ocr_engine_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OcrEngineIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OcrEngineOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose Ocr Engine",
         "tags": [
           "library"
         ]

@@ -5,6 +5,7 @@ import json
 import sqlite3
 from pathlib import Path
 from threading import Lock
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -15,6 +16,8 @@ from jarvis.library import (
     annotations,
     compare,
     evidence_answer,
+    ocr_book,
+    ocr_jobs,
     page_ocr,
     pyq_relevance,
     source_answers,
@@ -32,7 +35,7 @@ from jarvis.library.service import (
     search,
     set_position,
 )
-from jarvis.mains import ocr
+from jarvis.mains import ocr, ocr_engine
 from jarvis.routers.review_access import review_access
 from jarvis.state import AppState
 from jarvis.syllabus import source_reference
@@ -62,7 +65,14 @@ class PositionIn(BaseModel):
     page: int
 
 
-class ChunkOut(BaseModel):
+class TextOrigin(BaseModel):
+    """Present only for paragraphs of a scanned book: a machine reading or the owner's correction."""
+
+    text_source: Literal["ocr", "owner"] | None = None
+    confidence: float | None = None
+
+
+class ChunkOut(TextOrigin):
     id: int
     page: int
     ordinal: int
@@ -71,7 +81,28 @@ class ChunkOut(BaseModel):
     char_end: int
 
 
-class SearchHit(BaseModel):
+class OcrEngineOut(BaseModel):
+    available: bool
+    path: str | None
+    version: str | None
+    languages: list[str]
+    source: Literal["standard", "owner"] | None
+
+
+class OcrEngineIn(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    path: str | None = Field(max_length=1000)
+    confirmed: bool
+
+
+class BookOcrIn(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    action: Literal["start", "pause", "resume", "cancel"]
+    languages: ocr_book.Languages | None = None
+    confirmed: bool
+
+
+class SearchHit(TextOrigin):
     id: int
     document_id: int
     page: int
@@ -141,6 +172,7 @@ class AnnotationDeleted(BaseModel):
 def build_router(state: AppState) -> APIRouter:
     router = APIRouter(prefix="/library", tags=["library"])
     qa_in_flight = Lock()
+    book_ocr = ocr_jobs.runner(state)
 
     @router.get("/documents", response_model=list[DocumentOut])
     def documents() -> list[dict]:
@@ -187,10 +219,78 @@ def build_router(state: AppState) -> APIRouter:
         except LibraryError as e:
             raise HTTPException(status_code=422, detail=str(e)) from e
 
-    @router.get("/documents/{doc_id}/pages/{page}/chunks", response_model=list[ChunkOut])
+    @router.get(
+        "/documents/{doc_id}/pages/{page}/chunks",
+        response_model=list[ChunkOut],
+        response_model_exclude_none=True,
+    )
     def chunks_of_page(doc_id: int, page: int) -> list[dict]:
         with state.lock:
             return page_chunks(state.conn, doc_id, page)
+
+    def engine_status(found: ocr_engine.Engine | None) -> OcrEngineOut:
+        return OcrEngineOut(
+            available=found is not None,
+            path=None if found is None else str(found.path),
+            version=None if found is None else found.version,
+            languages=[] if found is None else list(found.languages),
+            source=None if found is None else found.source,
+        )
+
+    @router.get("/ocr/engine", response_model=OcrEngineOut)
+    def ocr_engine_status() -> OcrEngineOut:
+        return engine_status(ocr_engine.find_engine(refresh=True))
+
+    @router.put("/ocr/engine", response_model=OcrEngineOut)
+    def choose_ocr_engine(body: OcrEngineIn) -> OcrEngineOut:
+        if not body.confirmed:
+            raise HTTPException(422, "Confirm that this is your Tesseract program.")
+        if body.path is not None and ocr_engine.check(Path(body.path), "owner") is None:
+            raise HTTPException(422, "That file is not a working Tesseract program on this computer.")
+        with state.lock:
+            ocr_book.save_engine_path(state.conn, body.path)
+            ocr_engine.use_owner_path(None if body.path is None else Path(body.path))
+        return engine_status(ocr_engine.find_engine())
+
+    def scanned_document(doc_id: int) -> dict:
+        doc = get_document(state.conn, doc_id)
+        if doc is None:
+            raise HTTPException(404, "document not found")
+        return doc
+
+    @router.get("/documents/{doc_id}/ocr", response_model=ocr_book.BookOcr)
+    def book_ocr_status(doc_id: int) -> ocr_book.BookOcr:
+        with state.lock:
+            return ocr_book.status(state.conn, scanned_document(doc_id))
+
+    @router.post("/documents/{doc_id}/ocr", response_model=ocr_book.BookOcr)
+    def book_ocr_action(doc_id: int, body: BookOcrIn) -> ocr_book.BookOcr:
+        if not body.confirmed:
+            raise HTTPException(422, "Confirm this action for the scanned book.")
+        try:
+            with state.lock:
+                if body.action in ("start", "resume"):
+                    doc = book_ocr.start(doc_id, body.languages)
+                elif body.action == "pause":
+                    doc = book_ocr.pause(doc_id)
+                else:
+                    doc = book_ocr.cancel(doc_id)
+                return ocr_book.status(state.conn, doc)
+        except ocr_jobs.NotFound as exc:
+            raise HTTPException(404, "document not found") from exc
+        except ocr_jobs.Refused as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except ocr.OcrUnavailable as exc:
+            raise HTTPException(503, str(exc)) from exc
+
+    @router.get("/documents/{doc_id}/pages/{page}/ocr", response_model=ocr_book.PageText)
+    def book_ocr_page(doc_id: int, page: int, response: Response) -> ocr_book.PageText:
+        response.headers["Cache-Control"] = "no-store"
+        with state.lock:
+            found = ocr_book.page_text(state.conn, scanned_document(doc_id), page)
+        if found is None:
+            raise HTTPException(404, "This page has no OCR text yet.")
+        return found
 
     @router.post(
         "/documents/{doc_id}/pages/{page}/ocr-preview",
@@ -480,7 +580,7 @@ def build_router(state: AppState) -> APIRouter:
         except (sqlite3.Error, RuntimeError) as exc:
             raise HTTPException(503, "Current source relevance unavailable; reload before retrying.") from exc
 
-    @router.get("/search", response_model=list[SearchHit])
+    @router.get("/search", response_model=list[SearchHit], response_model_exclude_none=True)
     def search_chunks(q: str = Query(max_length=300), limit: int = Query(20, ge=1, le=100)) -> list[dict]:
         with state.lock:
             return search(state.conn, q, limit)

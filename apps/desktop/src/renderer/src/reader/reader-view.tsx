@@ -514,7 +514,7 @@ export function ReaderView({
           <BookmarkPanel
             documentId={documentId}
             page={page}
-            readingOnly={doc?.id === documentId && doc.scanned}
+            readingOnly={doc?.id === documentId && doc.scanned && doc.chunks === 0}
             loadedBookSha256={
               loadedEdition?.documentId === documentId ? loadedEdition.digest : undefined
             }
