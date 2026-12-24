@@ -19,7 +19,8 @@ PIB_LINK = "https://www.pib.gov.in/PressReleasePage.aspx?PRID=9990001"
 RSS = (
     '<rss version="2.0"><channel><item><title>Fictional Water Bill, 2026 introduced</title>'
     f"<link>{PIB_LINK}</link><pubDate>Wed, 23 Dec 2026 10:00:00 +0530</pubDate>"
-    "<description>&lt;p&gt;Short &lt;b&gt;publisher&lt;/b&gt; note.&lt;/p&gt;&lt;script&gt;x()&lt;/script&gt;</description>"
+    "<description>&lt;p&gt;Short &lt;b&gt;publisher&lt;/b&gt; note.&lt;/p&gt;"
+    "&lt;script&gt;x()&lt;/script&gt;</description>"
     "</item></channel></rss>"
 )
 RBI_RSS = RSS.replace(PIB_LINK, "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=1").replace(
@@ -343,7 +344,8 @@ def test_bill_suggestions_wait_for_the_owner(setup, web):
     assert added.status_code == 200 and added.json()["items"] == []
     saved = c.get(f"{BASE}/tracker/bill").json()["items"][0]
     assert saved["bill"] == {
-        "name": "The Fictional Rivers Bill, 2026", "year": 2026, "house": None, "stage": None, "checked_on": None,
+        "name": "The Fictional Rivers Bill, 2026", "year": 2026,
+        "house": None, "stage": None, "checked_on": None,
     }  # fmt: skip
     assert "first seen" in saved["title"] and saved["url"].startswith("https://prsindia.org/billtrack/")
     assert c.post(f"{path}/{ident}", json={"action": "add", "confirm": True}).status_code == 404

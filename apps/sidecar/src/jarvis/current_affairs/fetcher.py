@@ -237,7 +237,7 @@ class Fetcher:
         headers = {
             "Host": host,
             "User-Agent": USER_AGENT,
-            "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, text/html, */*;q=0.1",
+            "Accept": "application/rss+xml, application/atom+xml, application/xml, text/html, */*;q=0.1",
             "Accept-Encoding": "identity",
             **extra,
         }
