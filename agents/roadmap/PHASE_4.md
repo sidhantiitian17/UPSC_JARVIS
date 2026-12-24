@@ -40,6 +40,7 @@ Mains PYQ, CA, LightRAG (trigger check hi hoga, build nahi).
 | WU-P04-007 | 9-min drill + Mistake Autopsy + Bouncers + calibration | Timer phases 2/5/2; 4-type autopsy form; bouncer tag; chart | desktop PYQ Lab | prev WU | scoped tests + manual check | planned | — |
 | WU-P04-008 | Local Prelims practice | Filter, sample, bookmark and test with verified scoring | desktop PYQ Lab | 001, 002 | practice-model tests, renderer smoke pending | ready-for-review | — |
 | WU-P04-009 | Archive and local mocks | OCR drafts, topic hints, timed sets, PDF sheets, SQLite journal | desktop + sidecar | 008 | model and journal checks passed, Electron smoke pending | ready-for-review | — |
+| WU-P04-010 | Bilingual originals and booklet review | 22 digest-pinned papers, 2025 Series A keys, 39 worked solutions | desktop + sidecar | 009 | model, cache, PDF and route checks passed, Electron smoke pending | ready-for-review | — |
 
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.

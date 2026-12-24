@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+from http.client import HTTPException as HTTPExceptionBase
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 
+from jarvis.pyq.booklets import read_booklet
 from jarvis.pyq.importer import import_dataset
 from jarvis.pyq.practice import practice_router
 from jarvis.pyq.service import (
@@ -147,6 +149,16 @@ def build_router(state: AppState) -> APIRouter:
             raise HTTPException(status_code=404, detail="question not found") from e
         except PyqError as e:
             raise HTTPException(status_code=422, detail=str(e)) from e
+
+    @router.get("/booklets/{paper}/file")
+    def booklet_file(paper: str) -> Response:
+        try:
+            data = read_booklet(state.data_dir, paper)
+        except KeyError as exc:
+            raise HTTPException(404, "Unknown paper") from exc
+        except (OSError, ValueError, HTTPExceptionBase) as exc:
+            raise HTTPException(502, "Could not retrieve a matching UPSC booklet") from exc
+        return Response(content=data, media_type="application/pdf")
 
     @router.post("/import", response_model=ImportOut)
     def import_(body: ImportIn | None = None) -> dict:

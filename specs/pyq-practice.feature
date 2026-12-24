@@ -30,3 +30,16 @@ Feature: Local Prelims practice
     When I choose a duration and size or open a local PDF
     Then I can mark answers until submission or timeout
     And the review separates skipped and unverified responses from scored answers
+
+  Scenario: Read a complete original bilingual booklet
+    Given an original CSE Prelims paper with a pinned UPSC URL and digest
+    When I open the paper
+    Then the application checks the bytes before showing the original pages
+    And a matching local copy is reusable offline
+    And unknown paper IDs and altered files cannot be served
+
+  Scenario: Review a booklet without trusting OCR numbering
+    When I submit a recognised Series A booklet
+    Then only the matching directly sourced final key can score my sheet
+    And mirror-only keys are identified as references
+    And bilingual explanations are available after submission where written

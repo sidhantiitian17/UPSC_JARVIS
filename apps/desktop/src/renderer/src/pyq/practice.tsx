@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getPyqQuestions, getSyllabusTree, type PyqPaper, type SyllabusNode } from '../api/client'
+import { Booklets, SheetReview } from './booklets'
 import { Clock, PdfMock } from './mock'
 import { useJournal } from './journal'
 import { recover, infer, sampleSize, score, type Attempt, keyFor, matches, paperKind, sample } from './practice-model'
@@ -49,6 +50,7 @@ export function Practice({ papers, close }: { papers: PyqPaper[]; close: () => v
   const [minutes, setMinutes] = useState(120)
   const [size, setSize] = useState(100)
   const [end, setEnd] = useState(0)
+  const [book, setBook] = useState<string>()
   const [pdf, setPdf] = useState<File>()
   const [rank, setRank] = useState(false)
   const [paper, setPaper] = useState('GS')
@@ -111,8 +113,10 @@ export function Practice({ papers, close }: { papers: PyqPaper[]; close: () => v
   }
 
   if (!data) return <div>{message || 'Loading practice…'} <button onClick={close}>Back</button></div>
-  if (pdf) return <PdfMock file={pdf} count={size} minutes={minutes} onDone={attempt => {
+  if (pdf) return <PdfMock file={pdf} book={book} hindi={hindi}
+    count={book ? (book.startsWith('gs') ? 100 : 80) : size} minutes={book ? 120 : minutes} onDone={attempt => {
     if (attempt) { record(attempt); setView('History'); reset() }
+    setBook(undefined)
     setPdf(undefined)
   }} />
 
@@ -127,14 +131,17 @@ export function Practice({ papers, close }: { papers: PyqPaper[]; close: () => v
   return (
     <section className="pyq-practice" data-light={!dark}>
       <header>
-        <strong>PYQ <span>Practice</span></strong>
+        <strong>PYQ <span>{tr('Practice','अभ्यास')}</span></strong>
         <button disabled={testing} onClick={close}>{tr('Review corpus','प्रश्न समीक्षा')}</button>
         <button onClick={() => update({ hindi: !hindi })}>{hindi ? 'English' : 'हिन्दी'}</button>
-        <button onClick={() => update({ dark: !dark })}>{dark ? '☼ Light' : '☾ Dark'}</button>
+        <button onClick={() => update({ dark: !dark })}>{dark ? tr('☼ Light','☼ उजला') : tr('☾ Dark','☾ गहरा')}</button>
       </header>
       <div className="practice-body">
         {message && <p role="status">{message}</p>}
-        {hindi && <p>प्रश्न मूल भाषा में हैं। केवल सत्यापित उत्तरों पर अंक मिलते हैं।</p>}
+        {!test && view === 'Practice' && <Booklets hindi={hindi} open={(file, id) => {
+          setBook(id)
+          setPdf(file)
+        }} />}
         {error ? <p role="alert">Could not load papers or syllabus. Reopen practice to retry.</p>
           : !bank ? <p role="status">Loading papers…</p> : <>
           <fieldset disabled={!!test}>
@@ -195,15 +202,14 @@ export function Practice({ papers, close }: { papers: PyqPaper[]; close: () => v
             </div>}
           </fieldset>
           {view === 'History' ? <>
-            <button onClick={() => setRank(!rank)}>{rank ? 'Chronological' : 'Personal leaderboard'}</button>
+            <button onClick={() => setRank(!rank)}>{rank ? tr('Chronological','तिथि क्रम') : tr('Personal leaderboard','व्यक्तिगत रैंकिंग')}</button>
             {!attempts.length && <p>{rank ? 'No graded attempts yet.' : 'No completed tests yet.'}</p>}
             {attempts.map((a, i) => {
               const summary = score(a)
               return <article key={a.at}><details>
-                <summary>{i + 1}. {a.title} · {new Date(a.at).toLocaleString()} · Practice score {summary.correct}/{summary.graded}
-                  {' · '}{summary.skipped} skipped · {summary.unscored} unscored</summary>
-                {a.ids.map(id => <div key={id}>{id} · {a.picks[id]?.toUpperCase() || '—'}
-                  {a.keys[id] && ' / ' + a.keys[id].toUpperCase()}</div>)}
+                <summary>{i + 1}. {a.title} · {new Date(a.at).toLocaleString()} · {summary.graded ? tr('Practice score','अभ्यास अंक') + ' ' + summary.correct + '/' + summary.graded : tr('No graded answers','कोई उत्तर अंकित नहीं')}
+                  {' · '}{summary.skipped} {tr('skipped','छोड़े गए')} · {summary.unscored} {tr('unscored','बिना अंक')}</summary>
+                <SheetReview attempt={a} hindi={hindi} />
               </details></article>
             })}
           </> : <>

@@ -226,7 +226,7 @@ export function PyqScreen(): React.JSX.Element {
           <h1 className="text-3xl font-semibold tracking-tight">{m.label}</h1>
           <p className="mt-1 text-muted">{m.description}</p>
         </div>
-        {papers && papers.length > 0 && !open && (
+        {papers && !open && (
           <Button disabled={busy} onClick={() => setPractice(true)}>Practice</Button>
         )}
         {papers && papers.length > 0 && !open && (
