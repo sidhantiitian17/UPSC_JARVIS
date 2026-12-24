@@ -41,3 +41,13 @@ Feature: Review queue (FSRS)
     And legacy, preview-only, expired replacement, stale and duplicate responses never create objective evidence
     And served previews retain only non-authorizing per-generation exposure markers
     And overlapping 1-day and 7-day cohorts report correct and total observations, not exam accuracy
+
+  Scenario: Insights shows the revision queue counts
+    Given revision cards
+    When the owner opens Insights
+    Then the card shows cards due now, reviewed today against the daily limit, remaining today and the total
+
+  Scenario: The revision queue counts are never invented
+    Given no revision cards
+    Then the card says there are no revision cards yet
+    And an unreadable response is reported as unavailable instead of as zero

@@ -30,3 +30,10 @@ Feature: Tagging PYQs to syllabus nodes
     When the owner requests tag suggestions
     Then the keyword fallback may suggest local tags
     And no online model receives the question or its options
+
+  Scenario: The owner starts a batch suggestion from PYQ Lab
+    Given imported questions
+    When the owner presses the batch suggestion button
+    Then one batch of at most 20 questions is requested and the counts are reported
+    And nothing is requested before the button is pressed
+    And the screen says suggestions count only after the owner accepts them

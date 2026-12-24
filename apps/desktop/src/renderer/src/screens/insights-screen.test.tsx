@@ -300,6 +300,17 @@ describe('Insights (Truth Dashboard)', () => {
     expect(document.body.textContent?.toLowerCase()).not.toContain('predicted')
   })
 
+  it('includes the tag inventory and the revision queue cards', async () => {
+    setup({ status: 200, body: TRUTH })
+    render(
+      <MemoryRouter>
+        <InsightsScreen />
+      </MemoryRouter>
+    )
+    expect(await screen.findByRole('region', { name: 'PYQ tags by year' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Revision queue' })).toBeInTheDocument()
+  })
+
   it('says why there is no drift alert when data is thin', async () => {
     pyqTrends = {
       years: [],
