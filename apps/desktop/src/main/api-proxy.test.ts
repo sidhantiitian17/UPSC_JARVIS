@@ -39,12 +39,32 @@ describe('api proxy (token never leaves the main process)', () => {
     'health',
     '/a#b',
     '/a b',
-    ''
+    '',
+    '/a(1)',
+    '/a*?q=1',
+    '/../a?q=1',
+    '/a/..?q=1',
+    '/a?q=b#c',
+    '/a?q=b c',
+    '/a?q=b\\c'
   ])('rejects unsafe path %j', async (path) => {
     const f = okFetch()
     const proxy = createApiProxy({ baseUrl: BASE, token: TOKEN, fetchImpl: f })
     await expect(proxy({ method: 'GET', path })).rejects.toThrow(/invalid api request/)
     expect(f).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    '/library/search?q=Article%2019(1)',
+    "/library/search?q=Citizen's%20Charter",
+    '/library/search?q=Really!',
+    '/pyq/explore?q=a*b',
+    '/mains/questions?topic=and...so'
+  ])('forwards punctuation in the query string %j', async (path) => {
+    const f = okFetch([])
+    const proxy = createApiProxy({ baseUrl: BASE, token: TOKEN, fetchImpl: f })
+    await proxy({ method: 'GET', path })
+    expect((f as unknown as ReturnType<typeof vi.fn>).mock.calls[0][0]).toBe(`${BASE}${path}`)
   })
 
   it('rejects methods outside the whitelist', async () => {

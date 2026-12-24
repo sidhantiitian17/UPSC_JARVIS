@@ -42,3 +42,15 @@ Feature: Library
     And the reader does not offer bookmarks for the refused file
     And the original indexed source remains unchanged
     And adding the replacement creates its own document and source identity
+
+  Scenario: A scanned PDF can still be opened from the library
+    Given a document flagged as scanned
+    When the owner opens it from the library
+    Then the reader opens so that pages can be read and previewed with OCR
+    And the reader says that study sessions and the recall gate need readable text
+
+  Scenario: Search words with punctuation reach the library
+    Given the owner searches for text with brackets, an apostrophe, stars or dots
+    When the request passes through the authenticated bridge
+    Then those characters are accepted in the query string only
+    And unsafe paths are still refused
