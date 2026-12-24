@@ -185,20 +185,26 @@ def test_path_based_cleanup_never_unlinks_namesake_in_replacement_vault(tmp_path
     ticket = c.get(PATH, headers=H).json()
     previous = tmp_path / "vault-previous"
     saved_name = None
-    sync = os.fsync
+    from jarvis.vault import writer
+
+    identity = writer.vault_identity
     monkeypatch.setattr(os, "supports_dir_fd", set())
 
-    def swap(fd):
+    def swap_after_close(root):
         nonlocal saved_name
-        sync(fd)
         staged = list(vault.glob(".jarvis-*.tmp"))
-        assert len(staged) == 1
-        saved_name = staged[0].name
-        vault.rename(previous)
-        vault.mkdir()
-        (vault / saved_name).write_text("Unrelated owner file", encoding="utf-8")
+        # This is the first identity check after the staging handle closes.
+        # Windows can refuse a directory rename during fsync with an open file.
+        # Inject at the real closed-handle publication boundary on both OSes.
+        if staged and saved_name is None:
+            assert len(staged) == 1
+            saved_name = staged[0].name
+            vault.rename(previous)
+            vault.mkdir()
+            (vault / saved_name).write_text("Unrelated owner file", encoding="utf-8")
+        return identity(root)
 
-    monkeypatch.setattr(os, "fsync", swap)
+    monkeypatch.setattr(writer, "vault_identity", swap_after_close)
     rejected = c.post(PATH, headers=H, json={"revision": ticket["revision"]})
     assert rejected.status_code == 409
     assert "staging file may remain" in rejected.json()["detail"]

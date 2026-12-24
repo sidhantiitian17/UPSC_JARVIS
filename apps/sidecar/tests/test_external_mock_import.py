@@ -115,7 +115,10 @@ def test_backup_and_scoped_category_deletion(client, tmp_path):
     conn.execute("insert into setting(key,value_json) values('unrelated_owner_choice','true')")
     source_db = tmp_path / "data" / "jarvis.db"
     original_csv = tmp_path / "original.csv"
-    original_csv.write_text(CSV, encoding="utf-8")
+    # CSV already carries BOM + CRLF. Text-mode newline translation on Windows
+    # would change CRLF to CRCRLF before this test even exercises deletion.
+    original_bytes = CSV.encode("utf-8")
+    original_csv.write_bytes(original_bytes)
     backup = tmp_path / "owner-backup.zip"
     create_backup(source_db, backup)
     restored_db = tmp_path / "separate.db"
@@ -132,7 +135,7 @@ def test_backup_and_scoped_category_deletion(client, tmp_path):
     removed = client.delete("/privacy/external_mocks?confirm=yes", headers=AUTH)
     assert removed.status_code == 200, removed.text
     assert history(client) == []
-    assert original_csv.read_text(encoding="utf-8").splitlines() == CSV.splitlines()
+    assert original_csv.read_bytes() == original_bytes
     assert backup.exists()
     row = conn.execute("select value_json from setting where key='unrelated_owner_choice'").fetchone()
     assert row[0] == "true"

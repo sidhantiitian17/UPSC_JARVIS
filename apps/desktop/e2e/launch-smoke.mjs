@@ -146,7 +146,8 @@ try {
   await caLink.focus()
   await win.keyboard.press('Escape')
   check('wide rail retains visible label after Escape', await compactLabel.isVisible())
-  await win.click('text=Syllabus')
+  await nativeNav.getByRole('link', { name: 'Syllabus', exact: true }).click()
+  await win.getByRole('heading', { name: 'Syllabus', exact: true, level: 1 }).waitFor()
   check('navigation works', (await win.textContent('h1')) === 'Syllabus')
   const treeOk = await win
     .waitForSelector('[role="tree"] >> text=GS Paper I', { timeout: 20000 })

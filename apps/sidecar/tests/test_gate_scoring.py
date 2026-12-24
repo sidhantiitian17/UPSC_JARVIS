@@ -166,9 +166,9 @@ def test_interleaved_restudy_resolves_both_source_books_in_result_and_vault(tmp_
     shared_locations = earlier_locations & current_locations
     assert shared_locations, "fixture must exercise identical page/paragraph in two books"
     content = next(
-        p.read_text()
+        p.read_text(encoding="utf-8")
         for p in (vault / "JARVIS" / "Sessions").glob("*.md")
-        if "# Study session: Current book" in p.read_text()
+        if "# Study session: Current book" in p.read_text(encoding="utf-8")
     )
     for book in ("Earlier book", "Current book"):
         for page, ordinal in shared_locations:

@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import shutil
 import struct
 from pathlib import Path
@@ -98,7 +99,7 @@ def test_preflight_refuses_unsafe_or_incomplete_stage(staged, fault):
         inspect_staging(staged, "windows", "x64")
 
 
-def test_preflight_linux_elf_architecture_and_permission(staged):
+def test_preflight_linux_elf_architecture_and_permission(staged, monkeypatch):
     info = staged / "build-info.json"
     build = json.loads(info.read_text())
     build.update(target_os="linux", arch="arm64", sqlite_vec="jarvis-sidecar/vec0.so")
@@ -109,9 +110,26 @@ def test_preflight_linux_elf_architecture_and_permission(staged):
     data[:6] = b"\x7fELF\x02\x01"
     struct.pack_into("<HH", data, 16, 2, 183)
     executable.write_bytes(data)
-    executable.chmod(0o700)
+    executable.chmod(0o600)
     struct.pack_into("<HH", data, 16, 3, 183)
     library.write_bytes(data)
+    # Negative control uses the real filesystem on both hosts.
+    with pytest.raises(ValueError, match="no executable permission"):
+        inspect_staging(staged, "linux", "arm64")
+    executable.chmod(0o700)
+    if os.name == "nt":
+        # NTFS Python chmod does not expose POSIX execute bits for this extensionless
+        # synthetic ELF. Emulate just the stat mode for the positive cross-target
+        # fixture; production inspect_staging still enforces the actual mode.
+        original_stat = Path.stat
+
+        def executable_mode(path, *, follow_symlinks=True):
+            result = original_stat(path, follow_symlinks=follow_symlinks)
+            if path == executable and follow_symlinks:
+                return os.stat_result([result.st_mode | 0o100, *result[1:]])
+            return result
+
+        monkeypatch.setattr(Path, "stat", executable_mode)
     assert inspect_staging(staged, "linux", "arm64")["target_os"] == "linux"
     struct.pack_into("<HH", data, 16, 3, 62)
     library.write_bytes(data)

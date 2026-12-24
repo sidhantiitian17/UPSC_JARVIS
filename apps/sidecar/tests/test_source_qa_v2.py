@@ -79,8 +79,8 @@ def test_quoted_instruction_is_not_an_answer_and_an_abstention_is_explicit():
 
 @pytest.mark.parametrize("mutation", ["answer", "operands", "citation"])
 def test_oracle_arithmetic_mutation_is_rejected_before_any_model(tmp_path, mutation):
-    inputs = json.loads((CASES / "inputs.json").read_text())
-    labels = json.loads((CASES / "labels.json").read_text())
+    inputs = json.loads((CASES / "inputs.json").read_text(encoding="utf-8"))
+    labels = json.loads((CASES / "labels.json").read_text(encoding="utf-8"))
     arithmetic = next(row for row in labels if row["arithmetic"])
     if mutation == "answer":
         arithmetic["answer"] = str(int(arithmetic["answer"]) + 1)

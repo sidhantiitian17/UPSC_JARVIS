@@ -1,7 +1,9 @@
 """P06-006a monthly projection from existing local metadata, without new persistence."""
 
 import socket
+import threading
 
+import pytest
 from fastapi.testclient import TestClient
 
 from tests.test_current_affairs import AUTH, BASE, IMPORT, LINK, SOURCE, XML, item, offline_app, rss
@@ -14,6 +16,86 @@ def monthly(client, month="2027-01", **params):
     response = client.get(MONTHLY, headers=AUTH, params={"month": month, **params})
     assert response.status_code == 200, response.text
     return response.json()
+
+
+def install_no_network(monkeypatch):
+    """Keep TestClient's Windows self-pipe working, without permitting app network access."""
+    pair_context = threading.local()
+    original_pair = socket.socketpair
+    original_connect = socket.socket.connect
+    original_connect_ex = socket.socket.connect_ex
+
+    def denied(*args, **kwargs):
+        raise AssertionError("monthly preview attempted a network connection")
+
+    def pair(*args, **kwargs):
+        # CPython's Windows socketpair fallback connects its own literal loopback
+        # listener. Only that trusted call on the current thread gets this exception.
+        previous = getattr(pair_context, "inside", False)
+        pair_context.inside = True
+        try:
+            return original_pair(*args, **kwargs)
+        finally:
+            pair_context.inside = previous
+
+    def is_self_pipe(address):
+        return (
+            getattr(pair_context, "inside", False)
+            and isinstance(address, tuple)
+            and len(address) >= 2
+            and address[0] in ("127.0.0.1", "::1")
+        )
+
+    def connect(sock, address):
+        if not is_self_pipe(address):
+            denied()
+        return original_connect(sock, address)
+
+    def connect_ex(sock, address):
+        if not is_self_pipe(address):
+            denied()
+        return original_connect_ex(sock, address)
+
+    monkeypatch.setattr(socket, "socketpair", pair)
+    monkeypatch.setattr(socket.socket, "connect", connect)
+    monkeypatch.setattr(socket.socket, "connect_ex", connect_ex)
+    monkeypatch.setattr(socket.socket, "sendto", denied)
+    monkeypatch.setattr(socket, "getaddrinfo", denied)
+    monkeypatch.setattr(socket, "gethostbyname", denied)
+    monkeypatch.setattr(socket, "gethostbyname_ex", denied)
+
+
+def test_network_guard_permits_only_socketpair_loopback(monkeypatch):
+    calls = []
+
+    def fake_connect(sock, address):
+        calls.append(address)
+
+    def fake_pair(address=("127.0.0.1", 12345)):
+        with socket.socket() as sock:
+            sock.connect(address)
+
+    monkeypatch.setattr(socket.socket, "connect", fake_connect)
+    monkeypatch.setattr(socket, "socketpair", fake_pair)
+    install_no_network(monkeypatch)
+    with socket.socket() as sock:
+        for address in (("127.0.0.1", 12345), ("203.0.113.1", 12345)):
+            with pytest.raises(AssertionError, match="network connection"):
+                sock.connect(address)
+            with pytest.raises(AssertionError, match="network connection"):
+                sock.connect_ex(address)
+    with pytest.raises(AssertionError, match="network connection"):
+        socket.socketpair(("203.0.113.1", 12345))
+    with pytest.raises(AssertionError, match="network connection"):
+        socket.getaddrinfo("example.invalid", 443)
+    with socket.socket() as sock:
+        with pytest.raises(AssertionError, match="network connection"):
+            sock.sendto(b"probe", ("203.0.113.1", 12345))
+    socket.socketpair()
+    with socket.socket() as sock:
+        with pytest.raises(AssertionError, match="network connection"):
+            sock.connect(("127.0.0.1", 12345))
+    assert calls == [("127.0.0.1", 12345)]
 
 
 def test_month_boundaries_duplicate_count_and_complete_paginated_coverage(tmp_path):
@@ -92,10 +174,7 @@ def test_owner_categories_and_current_links_without_notes_or_source_facts(tmp_pa
             ("current_affairs", f"{SOURCE}:{LINK.replace('www.', '')}", "chunk", "99", "owner-related"),
         )
 
-        def denied(*args, **kwargs):
-            raise AssertionError("monthly preview attempted a network connection")
-
-        monkeypatch.setattr(socket.socket, "connect", denied)
+        install_no_network(monkeypatch)
         before = client.get("/privacy/summary", headers=AUTH).json()
         result = monthly(client)
         assert client.get("/privacy/summary", headers=AUTH).json() == before

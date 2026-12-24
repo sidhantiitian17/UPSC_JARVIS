@@ -6,3 +6,6 @@
 *.feature text eol=lf
 *.md text eol=lf
 *.pdf binary
+# Frozen QA receipts hash exact source bytes, not normalized JSON.
+apps/sidecar/tests/source_qa/*.json text eol=lf
+apps/sidecar/tests/source_qa_v2/*.json text eol=lf
