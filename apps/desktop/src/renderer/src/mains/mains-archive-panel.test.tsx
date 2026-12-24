@@ -67,10 +67,7 @@ it('shows 99 historical locator slots but zero session byte matches, with year a
   const list = screen.getByRole('list', { name: /nine mains paper slots/i })
   expect(within(list).getAllByRole('listitem')).toHaveLength(9)
   for (const label of ['Exam year', 'Qualifying Paper A', 'Optional subject']) {
-    expect(screen.getByRole('combobox', { name: label, exact: true })).toHaveAttribute(
-      'aria-label',
-      label
-    )
+    expect(screen.getByRole('combobox', { name: label })).toHaveAttribute('aria-label', label)
   }
   await userEvent.click(screen.getByText(/year completeness/i))
   const table = screen.getByRole('table', { name: /historical source completeness/i })
@@ -87,8 +84,7 @@ it('shows 99 historical locator slots but zero session byte matches, with year a
   expect(screen.getByLabelText('Local Mains PDF')).toBeDisabled()
   expect(
     screen.getByRole('checkbox', {
-      name: 'I am authorized to use this private local PDF.',
-      exact: true
+      name: 'I am authorized to use this private local PDF.'
     })
   ).toHaveAttribute('aria-label', 'I am authorized to use this private local PDF.')
 })

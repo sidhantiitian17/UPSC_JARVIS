@@ -1504,10 +1504,12 @@ try {
           'library',
           'mains_practice',
           'mains_questions',
+          'opinion_bank',
           'review',
           'study_history'
         ]) &&
       privacy.body.categories.find((c) => c.id === 'external_mocks')?.count === 0 &&
+      privacy.body.categories.find((c) => c.id === 'opinion_bank')?.count === 0 &&
       privacy.body.categories.find((c) => c.id === 'study_history')?.count >= 1
   )
   await win.click('nav[aria-label="Main"] >> text=Today')
