@@ -65,6 +65,9 @@ try {
   assert.equal(await study.locator('.shell-nav-label').isVisible(), true)
   if (process.argv[2]) await win.screenshot({ path: process.argv[2] })
   await win.keyboard.press('Enter')
+  // The route change lands after the key event; wait for it before asserting.
+  await win.waitForFunction(() => location.hash.startsWith('#/study'))
+  await nav.locator('[aria-current="page"]').filter({ hasText: 'Study' }).waitFor()
   assert.equal(await study.getAttribute('aria-current'), 'page')
   assert.equal(await today.getAttribute('aria-current'), null)
   console.log('PASS compact keyboard: current route, focus label, Escape, next entry')

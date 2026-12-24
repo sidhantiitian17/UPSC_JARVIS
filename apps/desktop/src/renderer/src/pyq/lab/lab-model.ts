@@ -126,6 +126,40 @@ export function score({ ids, picks, keys }: Attempt): Score {
   }
 }
 
+export type MockPaper = NonNullable<Attempt['mock']>['paper']
+const MARKS: Record<MockPaper, number> = { gs: 2, csat: 2.5, other: 0 }
+
+export type MockResult = {
+  correct: number
+  wrong: number
+  blank: number
+  seconds: number
+  /** Null when there is no official key to mark against. */
+  marks: number | null
+  max: number | null
+  /** CSAT only: 33% of the paper. */
+  qualifying: number | null
+}
+
+export function mockResult(attempt: Attempt): MockResult | null {
+  const { mock } = attempt
+  if (!mock) return null
+  const s = score(attempt)
+  const each = MARKS[mock.paper]
+  const marked = each > 0 && attempt.ids.every((id) => attempt.keys[id])
+  const wrong = s.graded - s.correct
+  const max = marked ? attempt.ids.length * each : null
+  return {
+    correct: s.correct,
+    wrong,
+    blank: s.skipped,
+    seconds: mock.seconds,
+    marks: marked ? Math.round((s.correct - wrong * mock.penalty) * each * 100) / 100 : null,
+    max,
+    qualifying: max !== null && mock.paper === 'csat' ? Math.floor(max * 0.33) : null
+  }
+}
+
 /** Display-only extraction. Do not repair the source or supply a key. */
 export function recover(raw: string | null): { stem: string; options: string[] } | null {
   if (!raw) return null

@@ -1,5 +1,15 @@
 import { it, expect } from 'vitest'
-import { recover, infer, score, sampleSize, matches, sample, keyFor, paperKind } from './lab-model'
+import {
+  recover,
+  infer,
+  score,
+  sampleSize,
+  matches,
+  sample,
+  keyFor,
+  paperKind,
+  mockResult
+} from './lab-model'
 
 it('keeps filters on the same accepted path', () => {
   const paths = [
@@ -53,4 +63,34 @@ it('recovers only a single ordered set of four distinct OCR options', () => {
   expect(recover(raw)?.options.length).toBe(4)
   expect(recover(raw + '\n(a) Extra')).toBe(null)
   expect(recover(raw.replace('Two', 'One'))).toBe(null)
+})
+
+it('marks a full mock with negative marking and the CSAT qualifying line', () => {
+  const ids = Array.from({ length: 100 }, (_, i) => `gs25-${i + 1}`)
+  const keys = Object.fromEntries(ids.map((id) => [id, 'a' as const]))
+  const attempt = {
+    title: 'UPSC 2025 GS I',
+    at: 1,
+    ids,
+    picks: { 'gs25-1': 'a' as const, 'gs25-2': 'b' as const },
+    keys,
+    mock: { paper: 'gs' as const, penalty: 1 / 3, seconds: 60 }
+  }
+  expect(mockResult(attempt)).toEqual({
+    correct: 1,
+    wrong: 1,
+    blank: 98,
+    seconds: 60,
+    marks: 1.33,
+    max: 200,
+    qualifying: null
+  })
+  const csat = { ...attempt, mock: { paper: 'csat' as const, penalty: 0, seconds: 60 } }
+  expect(mockResult({ ...csat, ids: ids.slice(0, 80) })).toMatchObject({
+    marks: 2.5,
+    max: 200,
+    qualifying: 66
+  })
+  expect(mockResult({ ...attempt, keys: {} })).toMatchObject({ marks: null, max: null })
+  expect(mockResult({ ...attempt, mock: undefined })).toBeNull()
 })
