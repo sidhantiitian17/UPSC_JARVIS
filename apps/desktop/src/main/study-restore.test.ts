@@ -15,10 +15,11 @@ import {
 
 const preview = {
   format_version: 1,
-  schema_version: 11,
+  schema_version: 27,
   bytes: 4096,
   sha256: 'a'.repeat(64),
-  archive_sha256: 'b'.repeat(64)
+  archive_sha256: 'b'.repeat(64),
+  current_schema_version: 27
 }
 // Native open/save dialogs return absolute paths for the current OS.
 const ARCHIVE = process.platform === 'win32' ? 'C:\\Private\\study.zip' : '/private/study.zip'
@@ -248,7 +249,7 @@ it('explicitly names the v21 to v27 sequential upgrade and binds authorization t
     archive: ARCHIVE,
     output: OUTPUT,
     preview: previous,
-    upgrade_schema_21_to_27: true
+    approve_upgrade: true
   })
 })
 
@@ -270,7 +271,7 @@ it('explicitly authorizes only the v22 to v27 upgrade and preserves evidence wor
     archive: ARCHIVE,
     output: OUTPUT,
     preview: previous,
-    upgrade_schema_22_to_27: true
+    approve_upgrade: true
   })
 })
 
@@ -291,7 +292,7 @@ it('explicitly authorizes v23 to v27 with no inferred current edition approval',
     archive: ARCHIVE,
     output: OUTPUT,
     preview: previous,
-    upgrade_schema_23_to_27: true
+    approve_upgrade: true
   })
 })
 
@@ -314,7 +315,7 @@ it('explicitly authorizes v24 to v27 and discloses that no live paper timer resu
     archive: ARCHIVE,
     output: OUTPUT,
     preview: previous,
-    upgrade_schema_24_to_27: true
+    approve_upgrade: true
   })
 })
 
@@ -339,7 +340,7 @@ it('explicitly upgrades v25 while preserving historical GS artifacts and startin
     archive: ARCHIVE,
     output: OUTPUT,
     preview: previous,
-    upgrade_schema_25_to_27: true
+    approve_upgrade: true
   })
 })
 
@@ -360,6 +361,29 @@ it('explicitly authorizes only the v26 to v27 upgrade with an empty new lab hist
     archive: ARCHIVE,
     output: OUTPUT,
     preview: previous,
-    upgrade_schema_26_to_27: true
+    approve_upgrade: true
   })
+})
+
+it('names a later current schema for any older backup', () => {
+  const older = { ...preview, schema_version: 28, current_schema_version: 31 }
+  const confirm = restoreConfirmation(ARCHIVE, OUTPUT, older)
+  expect(confirm.message).toContain('Restore schema 28')
+  expect(confirm.message).toContain('to schema 31')
+  expect(confirm.detail).toContain('Only an exact schema 28 backup is accepted')
+  expect(confirm.detail).toContain('features added after this backup was made start empty')
+  expect(confirm.detail).not.toContain('practice lab history')
+  expect(restoreConfirmation(ARCHIVE, OUTPUT, preview).buttons).toEqual([
+    'Cancel',
+    'Restore new database'
+  ])
+})
+
+it('refuses inspection metadata without the current schema', async () => {
+  const incomplete = { ...preview, current_schema_version: undefined }
+  const fetchImpl = vi
+    .fn<typeof fetch>()
+    .mockResolvedValue(new Response(JSON.stringify(incomplete)))
+  const client = createRestoreClient({ ...options, fetchImpl })
+  expect(await client.inspect(ARCHIVE)).toEqual({ kind: 'error' })
 })

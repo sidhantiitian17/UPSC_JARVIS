@@ -4,6 +4,7 @@ import { ApiError, getSettings, putSettings, testAi } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { LocalModelCard } from './local-model-card'
+import { StudyAiCard } from './study-ai-card'
 import { CoachReminderCard } from './coach-reminder-card'
 import { LocalDocumentInboxCard } from './local-document-inbox-card'
 import { AntigravityPairCard } from './antigravity-pair-card'
@@ -67,7 +68,9 @@ function ProviderRow({
   return (
     <li className="flex flex-col gap-2 border-b border-line py-3 last:border-0">
       <div className="flex items-baseline justify-between gap-4">
-        <span className="font-semibold">{p.name}</span>
+        <span className="font-semibold">
+          {p.name === 'study_coach_router' ? 'Your free AI router' : p.name}
+        </span>
         <span className="text-sm text-muted">
           {p.kind.replace('_', ' ')} · {providerStatus(p)}
         </span>
@@ -551,12 +554,13 @@ export function SettingsScreen(): React.JSX.Element {
           For a manual alternative, open AI study chat in Today and configure your own router.
           Speech is a separate, explicitly approved request from a text reply.
         </p>
+        <StudyAiCard version={reloads} onSaved={load} />
         <LocalModelCard onSaved={load} />
         <Card>
           <h3 className="mb-2 text-xl font-semibold">AI providers</h3>
           <p className="mb-3 text-sm text-muted">
-            Recall and tagging stay on this computer. Recall uses source-text blanks; tagging uses a
-            local model or keyword suggestions.
+            Recall and tagging stay on this computer. Other AI features follow the Study AI switch
+            above. A free Gemini key comes from Google AI Studio.
           </p>
           <ul aria-label="AI providers">
             {settings?.providers.map((p) => (

@@ -8,6 +8,7 @@ type Preview = {
   bytes: number
   sha256: string
   archive_sha256: string
+  current_schema_version: number
 }
 type InspectResult =
   { kind: 'preview'; preview: Preview } | { kind: 'invalid' | 'unavailable' | 'error' }
@@ -24,48 +25,50 @@ export const RESTORE_SAVE: SaveDialogOptions = {
   filters: [{ name: 'SQLite study database', extensions: ['db'] }]
 }
 
+/** What an exact older backup already holds. Later schemas need no entry: the generic text covers them. */
+const UPGRADE_SOURCE: Record<number, string> = {
+  21: 'Legacy reviews are preserved, but objective answer evidence, generation exposure and cycle binding start empty.',
+  22: 'Existing objective answer evidence and generation exposure are preserved; cycle bindings start empty.',
+  23: 'Existing objective answer evidence, generation exposure and cycle bindings are preserved.',
+  24: 'Historical current-affairs edition receipts are preserved.',
+  25: 'Historical value notes and GS full-paper artifacts are preserved.',
+  26: 'Historical value notes and GS and non-GS full-paper artifacts are preserved.'
+}
+/** Records that did not exist before the given schema. */
+const ADDED_IN: [number, string][] = [
+  [
+    24,
+    'New current-affairs edition bindings and active ontology authority start empty. No historical review is upgraded into a new approval.'
+  ],
+  [25, 'New private Mains value notes and full-paper artifacts start empty.'],
+  [26, 'New non-GS timed paper artifacts start empty.'],
+  [27, 'New PYQ practice lab history starts empty.']
+]
+
+function upgradeDetail({ schema_version: from, current_schema_version: to }: Preview): string[] {
+  return [
+    `Only an exact schema ${from} backup is accepted, and it is upgraded one schema at a time to ${to}. ${UPGRADE_SOURCE[from] ?? 'Its existing study records are preserved.'} The original ZIP remains unchanged.`,
+    ...ADDED_IN.filter(([version]) => from < version).map(([, text]) => text),
+    ...(to > 27 ? ['Records of features added after this backup was made start empty.'] : [])
+  ]
+}
+
 export function restoreConfirmation(
   archive: string,
   output: string,
   preview: Preview
 ): MessageBoxOptions {
-  const upgrade = [21, 22, 23, 24, 25, 26].includes(preview.schema_version)
+  const upgrade = preview.schema_version < preview.current_schema_version
   return {
     type: 'warning',
     title: 'Restore private study database',
     message: upgrade
-      ? `Restore schema ${preview.schema_version} and explicitly upgrade the new copy to schema 27?`
+      ? `Restore schema ${preview.schema_version} and explicitly upgrade the new copy to schema ${preview.current_schema_version}?`
       : 'Restore to the selected new database?',
     detail: [
       `Archive: ${archive}\nNew database: ${output}`,
       `Declared backup metadata: format ${preview.format_version}, schema ${preview.schema_version}, ${preview.bytes} bytes.\nDatabase SHA-256: ${preview.sha256}\nArchive SHA-256: ${preview.archive_sha256}`,
-      ...(upgrade
-        ? [
-            preview.schema_version === 21
-              ? 'Only an exact schema 21 backup is accepted for this sequential upgrade through schemas 22, 23, 24, 25, 26 and 27. Legacy reviews are preserved, but objective answer evidence, generation exposure and cycle binding start empty. The original ZIP remains unchanged.'
-              : preview.schema_version === 22
-                ? 'Only an exact schema 22 backup is accepted. Existing objective answer evidence and generation exposure are preserved; cycle bindings start empty. The original ZIP remains unchanged.'
-                : preview.schema_version === 23
-                  ? 'Only an exact schema 23 backup is accepted. Existing objective answer evidence, generation exposure and cycle bindings are preserved. The original ZIP remains unchanged.'
-                  : preview.schema_version === 24
-                    ? 'Only an exact schema 24 backup is accepted. Historical current-affairs edition receipts are preserved. The original ZIP remains unchanged.'
-                    : preview.schema_version === 25
-                      ? 'Only an exact schema 25 backup is accepted. Historical value notes and GS full-paper artifacts are preserved. The original ZIP remains unchanged.'
-                      : 'Only an exact schema 26 backup is accepted. Historical value notes and GS and non-GS full-paper artifacts are preserved. The original ZIP remains unchanged.',
-            ...(preview.schema_version < 24
-              ? [
-                  'New current-affairs edition bindings and active ontology authority start empty. No historical review is upgraded into a new approval.'
-                ]
-              : []),
-            ...(preview.schema_version < 25
-              ? ['New private Mains value notes and full-paper artifacts start empty.']
-              : []),
-            ...(preview.schema_version < 26
-              ? ['New non-GS timed paper artifacts start empty.']
-              : []),
-            'New PYQ practice lab history starts empty.'
-          ]
-        : []),
+      ...(upgrade ? upgradeDetail(preview) : []),
       'GS and non-GS full-paper drafts and answers may be retained, but live timing is never restored. Recovered papers are not completed exams or scored attempts.',
       'Current-affairs approval receipts may remain historical; active ontology authority and pending edition proposals are not restored.',
       'The snapshot is not yet validated. Full digest, SQLite schema and integrity checks run before publication. A changed or incompatible archive is refused.',
@@ -129,9 +132,10 @@ function isPreview(value: unknown): value is Preview {
     typeof v === 'number' && Number.isSafeInteger(v) && v > 0
   const digest = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v)
   return (
-    Object.keys(value).length === 5 &&
+    Object.keys(value).length === 6 &&
     p.format_version === 1 &&
     integer(p.schema_version) &&
+    integer(p.current_schema_version) &&
     integer(p.bytes) &&
     p.bytes <= 512 * 1024 * 1024 &&
     digest(p.sha256) &&
@@ -181,12 +185,10 @@ export function createRestoreClient({
           archive,
           output,
           preview,
-          ...(preview.schema_version === 21 ? { upgrade_schema_21_to_27: true } : {}),
-          ...(preview.schema_version === 22 ? { upgrade_schema_22_to_27: true } : {}),
-          ...(preview.schema_version === 23 ? { upgrade_schema_23_to_27: true } : {}),
-          ...(preview.schema_version === 24 ? { upgrade_schema_24_to_27: true } : {}),
-          ...(preview.schema_version === 25 ? { upgrade_schema_25_to_27: true } : {}),
-          ...(preview.schema_version === 26 ? { upgrade_schema_26_to_27: true } : {})
+          // The owner confirmed this exact preview, which names both schemas.
+          ...(preview.schema_version < preview.current_schema_version
+            ? { approve_upgrade: true }
+            : {})
         })
         if (res.redirected) return 'error'
         if (res.status === 409) return 'exists'

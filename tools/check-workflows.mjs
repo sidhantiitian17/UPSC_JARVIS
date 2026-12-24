@@ -24,7 +24,7 @@ for (const f of files) {
 }
 
 const ci = readFileSync(join(dir, 'ci.yml'), 'utf8')
-for (const smoke of ['navigation-smoke', 'external-mock-import-smoke']) {
+for (const smoke of ['navigation-smoke', 'external-mock-import-smoke', 'mods-smoke']) {
   if (!ci.includes(`e2e/${smoke}.mjs`)) failures.push(`ci.yml: ${smoke} is not run`)
 }
 const verify = readFileSync(join(import.meta.dirname, '..', 'scripts', 'verify.mjs'), 'utf8')

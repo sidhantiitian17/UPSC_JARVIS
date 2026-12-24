@@ -14,6 +14,8 @@ import {
 } from '../api/client'
 import { Button } from '../components/ui/button'
 import { petEvent } from '../lib/pet'
+import { LateNightNotice } from '../timer/late-night-notice'
+import { useTimer } from '../timer/timer-context'
 import { AnnotationPanel } from './annotation-panel'
 import { SourceAnswerPanel } from './source-answer-panel'
 import { StudyCardPanel } from './study-card-panel'
@@ -72,6 +74,7 @@ export function BookmarkPanel({
     | { key: string; error: string; chunks?: never }
     | null
   >(null)
+  const { state: timer, stop: stopTimer } = useTimer()
   const [pageReloads, setPageReloads] = useState(0)
   const [saving, setSaving] = useState(false)
   const pendingWrite = useRef(false)
@@ -92,6 +95,8 @@ export function BookmarkPanel({
         if (!alive) return
         setActive(s)
         if (s && s.document_id === documentId) onActive?.(true)
+        // A focus timer restored without its session would keep the reader locked.
+        if (!s && timer.status !== 'idle' && timer.kind === 'focus') stopTimer()
       })
       .catch((e) => alive && setError(messageOf(e)))
     return () => {
@@ -288,6 +293,7 @@ export function BookmarkPanel({
         </section>
       )}
 
+      {!active && <LateNightNotice />}
       <h2 className="text-sm font-semibold">Page {page} paragraphs</h2>
       {!visible && (
         <p aria-live="polite" className="text-sm text-muted">

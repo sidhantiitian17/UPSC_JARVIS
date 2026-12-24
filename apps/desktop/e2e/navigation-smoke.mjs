@@ -34,9 +34,9 @@ try {
       return { w: box.width, h: box.height, iw: icon.width, ih: icon.height }
     })
   )
-  assert.equal(rail.length, 10)
+  assert.equal(rail.length, 12)
   assert(rail.every(({ w, h, iw, ih }) => w >= 44 && h >= 44 && iw === 18 && ih === 18))
-  console.log('PASS compact rail: ten 44px+ targets, all icons 18px', JSON.stringify(rail[0]))
+  console.log('PASS compact rail: twelve 44px+ targets, all icons 18px', JSON.stringify(rail[0]))
   const label = ca.locator('.shell-nav-label')
   await win.mouse.move(500, 50)
   assert.equal(await label.isVisible(), false)
