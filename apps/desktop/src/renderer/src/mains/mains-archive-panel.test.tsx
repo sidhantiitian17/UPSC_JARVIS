@@ -66,6 +66,12 @@ it('shows 99 historical locator slots but zero session byte matches, with year a
   ).toBeInTheDocument()
   const list = screen.getByRole('list', { name: /nine mains paper slots/i })
   expect(within(list).getAllByRole('listitem')).toHaveLength(9)
+  for (const label of ['Exam year', 'Qualifying Paper A', 'Optional subject']) {
+    expect(screen.getByRole('combobox', { name: label, exact: true })).toHaveAttribute(
+      'aria-label',
+      label
+    )
+  }
   await userEvent.click(screen.getByText(/year completeness/i))
   const table = screen.getByRole('table', { name: /historical source completeness/i })
   expect(within(table).getAllByRole('row')).toHaveLength(12)
@@ -79,6 +85,12 @@ it('shows 99 historical locator slots but zero session byte matches, with year a
     'https://www.upsc.gov.in/sites/default/files/ENGLISH%20%28COM%29.pdf'
   )
   expect(screen.getByLabelText('Local Mains PDF')).toBeDisabled()
+  expect(
+    screen.getByRole('checkbox', {
+      name: 'I am authorized to use this private local PDF.',
+      exact: true
+    })
+  ).toHaveAttribute('aria-label', 'I am authorized to use this private local PDF.')
 })
 
 it('only opens authorized matching pinned file and clears bytes when choosing another slot', async () => {

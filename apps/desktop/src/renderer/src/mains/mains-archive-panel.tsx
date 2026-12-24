@@ -130,6 +130,7 @@ export function MainsArchivePanel({
           <label className="flex min-w-0 max-w-full flex-col gap-1 text-sm">
             Qualifying Paper A
             <select
+              aria-label="Qualifying Paper A"
               value={language}
               onChange={(event) => {
                 clearSelection()
@@ -145,6 +146,7 @@ export function MainsArchivePanel({
           <label className="flex min-w-0 max-w-full flex-col gap-1 text-sm">
             Optional subject
             <select
+              aria-label="Optional subject"
               value={optional}
               onChange={(event) => {
                 clearSelection()
@@ -203,6 +205,7 @@ export function MainsArchivePanel({
         <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
           Exam year
           <select
+            aria-label="Exam year"
             value={year}
             onChange={(event) => {
               clearSelection()
@@ -303,6 +306,7 @@ export function MainsArchivePanel({
                 <label className="flex items-start gap-2 text-sm">
                   <input
                     type="checkbox"
+                    aria-label="I am authorized to use this private local PDF."
                     checked={authorized}
                     onChange={(event) => {
                       cancelLocal()
