@@ -50,8 +50,8 @@ _CATEGORIES = {
     },
     "study_history": {
         "title": "Study history",
-        "description": "Reading sessions, recall answers and confidence, results, syllabus tags, PYQ practice, private drill notes, sectional mini-mocks, Bouncer labels, three-pass plans with private owner analysis, saved study intentions, source-bound planned starts and owner-entered mock calendar events and confirmed topic schedules.",
-        "warning": "Your coverage and streak are rebuilt from this, so they reset. Three-pass plans, private analysis, saved study intentions, planned starts and mock calendar events are removed. Existing backups may retain copies. Private distractor reasons and PYQ notebook bookmarks and notes are also removed. Review cards stay until separately deleted.",
+        "description": "Reading sessions, recall answers and confidence, results, syllabus tags, PYQ practice, private drill notes, sectional mini-mocks, Bouncer labels, three-pass plans with private owner analysis, saved study intentions, source-bound planned starts and owner-entered mock calendar events, confirmed topic schedules and explicit whole-allocation recovery records.",
+        "warning": "Your coverage and streak are rebuilt from this, so they reset. Three-pass plans, private analysis, saved study intentions, planned starts, mock calendar events, topic schedules and their recovery records are removed. Existing backups may retain copies. Private distractor reasons and PYQ notebook bookmarks and notes are also removed. Review cards stay until separately deleted.",
     },
     "mains_practice": {
         "title": "Mains practice",

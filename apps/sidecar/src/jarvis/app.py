@@ -22,6 +22,7 @@ from jarvis.routers import external_mocks as external_mocks_router
 from jarvis.routers import focus as focus_router
 from jarvis.routers import gamification as gamification_router
 from jarvis.routers import gate as gate_router
+from jarvis.routers import gate_supplements as gate_supplements_router
 from jarvis.routers import guards as guards_router
 from jarvis.routers import insights as insights_router
 from jarvis.routers import lecture_search as lecture_search_router
@@ -101,6 +102,7 @@ def create_app(
     app.include_router(study_agent_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(ui_mods_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(gate_router.build_router(state), dependencies=[Depends(require_token)])
+    app.include_router(gate_supplements_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(review_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(coverage_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(vault_dashboard_router.build_router(state), dependencies=[Depends(require_token)])

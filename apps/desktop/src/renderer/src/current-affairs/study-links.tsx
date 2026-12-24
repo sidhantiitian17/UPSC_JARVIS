@@ -6,6 +6,7 @@ import { Button } from '../components/ui/button'
 import { useGate } from '../gate/gate-host'
 import { VerifiedPassage } from './verified-passage'
 import { RevisionPanel } from './revision-panel'
+import { CaMainsPromptPanel } from './mains-prompt-panel'
 
 type Related = components['schemas']['RelatedOut']
 type Target = components['schemas']['RelatedTarget']
@@ -223,6 +224,16 @@ export function StudyLinks({
               No new matches. Try another local search or add study material.
             </p>
           )}
+          {!busy &&
+            result.saved.some((target) => target.kind === 'node') &&
+            result.saved.some((target) => target.kind === 'chunk') && (
+              <CaMainsPromptPanel
+                key={sourceId + ':' + url + ':' + linksRevision}
+                sourceId={sourceId}
+                url={url}
+                saved={result.saved}
+              />
+            )}
           {result.saved.some((target) => target.kind === 'chunk') && (
             <RevisionPanel sourceId={sourceId} url={url} />
           )}

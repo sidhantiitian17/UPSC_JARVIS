@@ -19,6 +19,7 @@ from starlette.requests import ClientDisconnect
 from jarvis.current_affairs import (
     brief,
     edition,
+    mains_prompt,
     monthly,
     monthly_compilation,
     notices,
@@ -32,7 +33,10 @@ from jarvis.current_affairs import related as study_links
 from jarvis.current_affairs.feeds import MAX_FEED_BYTES, FeedError, load_sources, parse_snapshot
 from jarvis.current_affairs.service import list_entries, practice_queue, save_entries, syllabus_headlines
 from jarvis.db.migrate import transaction
+from jarvis.mains import practice, question_bank
+from jarvis.routers.mains import _closed_request_schema, _streamed_body
 from jarvis.state import AppState
+from jarvis.syllabus import source_reference
 from jarvis.syllabus.active_ontology import authority_write
 from jarvis.vault.writer import VaultError
 
@@ -337,6 +341,72 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
             if state.conn.in_transaction:
                 state.invalidate_ontology()
             raise HTTPException(503, "Edition revocation unavailable; try again.") from exc
+
+    prompt_broker = state.ca_prompt_broker
+
+    def run_mains_prompt(body: mains_prompt.Input | mains_prompt.Save, *, save: bool):
+        try:
+            with state.lock:
+                with authority_write(state.conn):
+                    roster = source_reference.reference_roster(state.conn, available=state.ontology_available)
+                    if save:
+                        result = prompt_broker.save(state.conn, sources, body, roster=roster)
+                    else:
+                        return prompt_broker.issue(
+                            state.conn, mains_prompt.preview(state.conn, sources, body, roster=roster)
+                        )
+                prompt_broker.committed(body, result)
+                return result
+        except source_reference.RosterIntegrityConflict as exc:
+            state.invalidate_ontology()
+            raise HTTPException(
+                409,
+                "Loaded ontology changed; reload and review again.",
+                headers={"Cache-Control": "no-store"},
+            ) from exc
+        except (edition.EditionConflict, practice.PracticeConflict) as exc:
+            raise HTTPException(409, str(exc), headers={"Cache-Control": "no-store"}) from exc
+        except (ValueError, KeyError) as exc:
+            raise HTTPException(
+                422,
+                "Review and confirm the exact private practice prompt.",
+                headers={"Cache-Control": "no-store"},
+            ) from exc
+        except (sqlite3.Error, RuntimeError) as exc:
+            with state.lock:
+                prompt_broker.clear()
+                if state.conn.in_transaction:
+                    state.invalidate_ontology()
+            raise HTTPException(
+                503,
+                "CA practice prompt unavailable; reopen and review again.",
+                headers={"Cache-Control": "no-store"},
+            ) from exc
+
+    @router.post(
+        "/mains-prompt/preview",
+        response_model=mains_prompt.Preview,
+        openapi_extra=_closed_request_schema(mains_prompt.Input),
+    )
+    async def preview_mains_prompt(request: Request, response: Response):
+        response.headers["Cache-Control"] = "no-store"
+        body = await _streamed_body(
+            request, mains_prompt.Input, max_bytes=32 * 1024, error="Invalid CA practice prompt request."
+        )
+        return await run_in_threadpool(run_mains_prompt, body, save=False)
+
+    @router.post(
+        "/mains-prompt/save",
+        response_model=question_bank.MainsQuestionOut,
+        status_code=201,
+        openapi_extra=_closed_request_schema(mains_prompt.Save),
+    )
+    async def save_mains_prompt(request: Request, response: Response):
+        response.headers["Cache-Control"] = "no-store"
+        body = await _streamed_body(
+            request, mains_prompt.Save, max_bytes=32 * 1024, error="Invalid CA practice prompt request."
+        )
+        return await run_in_threadpool(run_mains_prompt, body, save=True)
 
     @router.get("/study-brief", response_model=brief.StudyBriefOut)
     def daily_study_brief(

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createLoginReminder, LOGIN_NAME, LOGIN_FLAG, packagedLoginTarget } from './coach-login'
 
-const path = 'C:\\Program Files\\JARVIS\\desktop.exe'
+const path = 'C:\\Program Files\\JARVIS\\UPSC-JARVIS.exe'
 const args = [LOGIN_FLAG]
 const owned = { name: LOGIN_NAME, path, args, scope: 'user' as const, enabled: true }
 const other = { ...owned, name: 'Other app' }
@@ -100,7 +100,7 @@ describe('owner-confirmed packaged-only login schedule', () => {
     h.setItems([other, { ...owned, enabled: false }])
     expect(h.controller.resume()).toBe(false)
     expect(h.update).toHaveBeenCalledTimes(1)
-    h.setPreference({ version: 1, time: '19:00', path: 'C:\\elsewhere\\desktop.exe' })
+    h.setPreference({ version: 1, time: '19:00', path: 'C:\\elsewhere\\UPSC-JARVIS.exe' })
     h.setItems([owned])
     expect(h.controller.resume()).toBe(false)
   })
@@ -128,7 +128,10 @@ describe('owner-confirmed packaged-only login schedule', () => {
     expect(packagedLoginTarget(base)).toBe(path)
     expect(packagedLoginTarget({ ...base, packaged: false })).toBeNull()
     expect(packagedLoginTarget({ ...base, platform: 'linux' })).toBeNull()
-    expect(packagedLoginTarget({ ...base, exePath: 'desktop.exe' })).toBeNull()
+    expect(packagedLoginTarget({ ...base, exePath: 'UPSC-JARVIS.exe' })).toBeNull()
+    expect(
+      packagedLoginTarget({ ...base, exePath: 'C:\\Program Files\\JARVIS\\desktop.exe' })
+    ).toBeNull()
     expect(packagedLoginTarget({ ...base, resourcesPath: 'C:\\elsewhere' })).toBeNull()
     expect(packagedLoginTarget({ ...base, isFile: () => false })).toBeNull()
   })

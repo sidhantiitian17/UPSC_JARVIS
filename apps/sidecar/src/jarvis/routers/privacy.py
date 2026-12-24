@@ -224,6 +224,10 @@ def build_router(state: AppState, *, backup_token: str | None = None) -> APIRout
         if confirm != "yes":
             raise HTTPException(status_code=422, detail="Deleting needs explicit confirmation (confirm=yes).")
         with state.lock:
+            if category in {"mains_questions", "mains_practice", "library", "current_affairs"}:
+                # Confirmed privacy deletion retires in-memory pending CA prompt authority,
+                # including on an uncertain failed DB deletion. No old save can repopulate it.
+                state.ca_prompt_broker.clear()
             delete_category(state.conn, category)
             if category == "mains_practice" and state.paper_clock is not None:
                 state.paper_clock.invalidate()

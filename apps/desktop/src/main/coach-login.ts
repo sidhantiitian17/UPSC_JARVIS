@@ -22,7 +22,7 @@ export function packagedLoginTarget(target: Target): string | null {
     platform !== 'win32' ||
     !/^[a-z]:\\/i.test(exePath) ||
     /["\r\n]/.test(exePath) ||
-    win32.basename(exePath).toLowerCase() !== 'desktop.exe' ||
+    win32.basename(exePath).toLowerCase() !== 'upsc-jarvis.exe' ||
     !exact(resourcesPath, win32.join(win32.dirname(exePath), 'resources')) ||
     !exact(appPath, win32.join(resourcesPath, 'app.asar'))
   )

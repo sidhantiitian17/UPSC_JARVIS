@@ -597,3 +597,18 @@ it('wraps Shift+Tab from the selected radio, the first native Tab stop', async (
   await userEvent.tab({ shift: true })
   expect(screen.getByRole('button', { name: 'Emergency skip' })).toHaveFocus()
 })
+
+it('optional due review controls do not trigger scored-gate keyboard shortcuts', async () => {
+  const api = setup({ gate: gate({ composition_version: 'current-source-v2' }) })
+  open()
+  await screen.findByText('First question?')
+  await userEvent.keyboard('2g')
+  const supplemental = await screen.findByRole('button', { name: 'Check related due reviews' })
+  supplemental.focus()
+  fireEvent.keyDown(supplemental, { key: 'Enter' })
+  expect(screen.getByText('First question?')).toBeInTheDocument()
+  expect(screen.queryByText('Second question?')).not.toBeInTheDocument()
+  expect(
+    api.mock.calls.filter(([request]) => request.path === '/sessions/3/gate/answer')
+  ).toHaveLength(1)
+})

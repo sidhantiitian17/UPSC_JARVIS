@@ -1,20 +1,38 @@
-appId: com.electron.app
-productName: desktop
+appId: com.upscjarvis.app
+productName: UPSC JARVIS
+# Source-only hold. No installer or unpacked artifact is supported yet.
+beforePack: build/refuse-unverified-package.cjs
 directories:
   buildResources: build
 files:
   - '!**/.vscode/*'
   - '!src/*'
+  - '!build/windows-x64-stage/**'
   - '!electron.vite.config.{js,ts,mjs,cjs}'
   - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
   - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
 asarUnpack:
   - resources/**
+extraResources:
+  - from: build/windows-x64-stage/jarvis-sidecar
+    to: jarvis-sidecar
+  - from: build/windows-x64-stage/config
+    to: config
+  - from: build/windows-x64-stage/notices
+    to: notices
+  - from: build/windows-x64-stage/build-info.json
+    to: build-info.json
 win:
-  executableName: desktop
+  executableName: UPSC-JARVIS
+  target:
+    - target: nsis
+      arch: x64
 nsis:
-  artifactName: ${name}-${version}-setup.${ext}
+  artifactName: UPSC-JARVIS-${version}-setup.${ext}
+  perMachine: false
+  oneClick: false
+  deleteAppDataOnUninstall: false
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
@@ -38,6 +56,4 @@ linux:
 appImage:
   artifactName: ${name}-${version}.${ext}
 npmRebuild: false
-publish:
-  provider: generic
-  url: https://example.com/auto-updates
+publish: null

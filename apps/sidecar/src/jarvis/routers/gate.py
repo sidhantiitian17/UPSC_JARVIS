@@ -28,6 +28,7 @@ class GateQuestion(BaseModel):
 
 class GateOut(BaseModel):
     session_id: int
+    composition_version: Literal["current-source-v2"] | None = None
     questions: list[GateQuestion]
     answered_question_ids: list[int]
     discarded: int

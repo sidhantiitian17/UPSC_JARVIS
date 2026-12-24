@@ -209,3 +209,90 @@ def test_malformed_config_is_refused(staged, path):
     (staged / path).write_text("invalid: [")
     with pytest.raises(ValueError, match="schema"):
         inspect_staging(staged, "windows", "x64")
+
+
+def pinned_release(staged, tmp_path):
+    manifest_path = tmp_path / "owner-pinned-manifest.json"
+    manifest = inspect_staging(staged, "windows", "x64")
+    write_manifest(manifest_path, staged, manifest)
+    return manifest_path, hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+
+
+def test_release_gate_checks_exact_manifest_commit_and_copy(staged, tmp_path):
+    from jarvis.packaging_preflight import verify_windows_stage
+
+    manifest, digest = pinned_release(staged, tmp_path)
+    copied = tmp_path / "copied"
+    shutil.copytree(staged, copied)
+    result = verify_windows_stage(staged, manifest, digest, "a" * 40, copied_root=copied)
+    assert result["verified_header_only"] and result["execution_verified"] is False
+    with pytest.raises(ValueError, match="commit"):
+        verify_windows_stage(staged, manifest, digest, "b" * 40)
+    with pytest.raises(ValueError, match="manifest"):
+        verify_windows_stage(staged, manifest, "b" * 64, "a" * 40)
+    (copied / "jarvis-sidecar" / "jarvis.exe").write_bytes(
+        (copied / "jarvis-sidecar" / "jarvis.exe").read_bytes() + b"changed"
+    )
+    with pytest.raises(ValueError, match="inventory"):
+        verify_windows_stage(staged, manifest, digest, "a" * 40, copied_root=copied)
+    (staged / "jarvis-sidecar" / "added.dll").write_bytes(b"extra")
+    with pytest.raises(ValueError, match="inventory"):
+        verify_windows_stage(staged, manifest, digest, "a" * 40)
+
+
+@pytest.mark.parametrize(
+    "fault", ["extra-config", "changed-config", "undeclared-notice", "windows-alias", "secret"]
+)
+def test_release_gate_refuses_even_pinned_unsafe_stage(staged, tmp_path, fault):
+    from jarvis.packaging_preflight import verify_windows_stage
+
+    if fault == "extra-config":
+        (staged / "config" / "other.yaml").write_text("unused: true")
+    elif fault == "changed-config":
+        path = staged / "config" / "routing.yaml"
+        path.write_bytes(path.read_bytes() + b"\n# changed\n")
+    elif fault == "undeclared-notice":
+        (staged / "notices" / "extra.txt").write_text("Other synthetic notice")
+    elif fault == "windows-alias":
+        # A name that Windows might normalize to another physical locator.
+        (staged / "jarvis-sidecar" / "short~1.dll").write_bytes(b"alias")
+    else:
+        (staged / "jarvis-sidecar" / "api_token.txt").write_text("synthetic")
+    manifest, digest = pinned_release(staged, tmp_path)
+    with pytest.raises(ValueError):
+        verify_windows_stage(staged, manifest, digest, "a" * 40)
+
+
+def test_release_gate_refuses_duplicate_manifest_fields(staged, tmp_path):
+    from jarvis.packaging_preflight import verify_windows_stage
+
+    manifest, _ = pinned_release(staged, tmp_path)
+    manifest.write_text(manifest.read_text().replace('"schema": 1', '"schema": 1, "schema": 1'))
+    digest = hashlib.sha256(manifest.read_bytes()).hexdigest()
+    with pytest.raises(ValueError, match="manifest"):
+        verify_windows_stage(staged, manifest, digest, "a" * 40)
+
+
+def test_release_gate_uses_exact_desktop_identity_and_blocks_unproved_artifacts():
+    import yaml
+
+    root = Path(__file__).resolve().parents[2] / "desktop"
+    config = yaml.safe_load((root / "electron-builder.yml").read_text())
+    assert config["appId"] == "com.upscjarvis.app"
+    assert config["productName"] == "UPSC JARVIS"
+    assert config["win"]["executableName"] == "UPSC-JARVIS"
+    assert "publish" not in config or config["publish"] is None
+    assert config["beforePack"] == "build/refuse-unverified-package.cjs"
+    resources = config["extraResources"]
+    assert [entry["to"] for entry in resources] == ["jarvis-sidecar", "config", "notices", "build-info.json"]
+    script = (root / "build/installer.nsh").read_text()
+    assert r"\UPSC-JARVIS.exe" in script
+    assert r"\desktop.exe" not in script
+    assert "DeleteRegKey" not in script and "RMDir" not in script
+    assert script.count("DeleteRegValue HKCU") == 2
+    assert "com.upscjarvis.app.CoachReminder" in script
+    assert config["nsis"]["deleteAppDataOnUninstall"] is False
+    scripts = json.loads((root / "package.json").read_text())["scripts"]
+    for command in ("build:win", "build:unpack", "build:mac", "build:linux"):
+        assert scripts[command] == "node build/packaging-unavailable.cjs"
+    assert "throw new Error" in (root / config["beforePack"]).read_text()

@@ -1839,6 +1839,68 @@
         "title": "Capacity",
         "type": "object"
       },
+      "Card": {
+        "properties": {
+          "answered_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered Index"
+          },
+          "card_id": {
+            "title": "Card Id",
+            "type": "integer"
+          },
+          "due": {
+            "title": "Due",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "question_id": {
+            "title": "Question Id",
+            "type": "integer"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "selection_digest": {
+            "title": "Selection Digest",
+            "type": "string"
+          },
+          "stem": {
+            "title": "Stem",
+            "type": "string"
+          }
+        },
+        "required": [
+          "card_id",
+          "question_id",
+          "revision",
+          "selection_digest",
+          "stem",
+          "options",
+          "due",
+          "page"
+        ],
+        "title": "Card",
+        "type": "object"
+      },
       "Case": {
         "additionalProperties": false,
         "properties": {
@@ -3559,6 +3621,113 @@
         "title": "DelayedRetrievalOut",
         "type": "object"
       },
+      "Destination": {
+        "additionalProperties": false,
+        "properties": {
+          "capacity_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity Minutes"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicDayOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mock_minutes": {
+            "title": "Mock Minutes",
+            "type": "integer"
+          },
+          "recorded_focus_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded Focus Seconds"
+          },
+          "remaining_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Minutes"
+          },
+          "requested_minutes": {
+            "title": "Requested Minutes",
+            "type": "integer"
+          },
+          "review_reserve_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Reserve Minutes"
+          },
+          "shortfall_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shortfall Minutes"
+          },
+          "status": {
+            "enum": [
+              "ready",
+              "unknown",
+              "collision",
+              "insufficient"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "capacity_minutes",
+          "review_reserve_minutes",
+          "mock_minutes",
+          "recorded_focus_seconds",
+          "requested_minutes",
+          "remaining_minutes",
+          "shortfall_minutes",
+          "status",
+          "draft"
+        ],
+        "title": "Destination",
+        "type": "object"
+      },
       "Detail": {
         "additionalProperties": false,
         "properties": {
@@ -4459,34 +4628,6 @@
         "title": "EditionStatus",
         "type": "object"
       },
-      "Eligible": {
-        "properties": {
-          "nodes": {
-            "items": {
-              "$ref": "#/components/schemas/EligibleNode"
-            },
-            "title": "Nodes",
-            "type": "array"
-          },
-          "ontology_generation": {
-            "pattern": "^[0-9a-f]{64}$",
-            "title": "Ontology Generation",
-            "type": "string"
-          },
-          "roster_sha256": {
-            "pattern": "^[0-9a-f]{64}$",
-            "title": "Roster Sha256",
-            "type": "string"
-          }
-        },
-        "required": [
-          "ontology_generation",
-          "roster_sha256",
-          "nodes"
-        ],
-        "title": "Eligible",
-        "type": "object"
-      },
       "EligibleNode": {
         "properties": {
           "lineage_sha256": {
@@ -4517,6 +4658,44 @@
           "lineage_sha256"
         ],
         "title": "EligibleNode",
+        "type": "object"
+      },
+      "EligibleSource": {
+        "additionalProperties": false,
+        "properties": {
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "node_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Node Id",
+            "type": "string"
+          },
+          "source_day": {
+            "format": "date",
+            "title": "Source Day",
+            "type": "string"
+          },
+          "source_plan_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Source Plan Digest",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_day",
+          "node_id",
+          "source_plan_digest",
+          "title",
+          "minutes"
+        ],
+        "title": "EligibleSource",
         "type": "object"
       },
       "EndIn": {
@@ -5297,6 +5476,18 @@
             },
             "title": "Answered Question Ids",
             "type": "array"
+          },
+          "composition_version": {
+            "anyOf": [
+              {
+                "const": "current-source-v2",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Composition Version"
           },
           "discarded": {
             "title": "Discarded",
@@ -12418,6 +12609,47 @@
         "title": "RecoverIn",
         "type": "object"
       },
+      "RecoveryBatch": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed_at": {
+            "title": "Confirmed At",
+            "type": "string"
+          },
+          "destinations": {
+            "additionalProperties": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "maxProperties": 7,
+            "minProperties": 1,
+            "title": "Destinations",
+            "type": "object"
+          },
+          "id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "moves": {
+            "items": {
+              "$ref": "#/components/schemas/RecoveryMove"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Moves",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "confirmed_at",
+          "moves",
+          "destinations"
+        ],
+        "title": "RecoveryBatch",
+        "type": "object"
+      },
       "RecoveryDraft": {
         "properties": {
           "allocated_recovery_minutes": {
@@ -12501,6 +12733,53 @@
         "title": "RecoveryIn",
         "type": "object"
       },
+      "RecoveryMove": {
+        "additionalProperties": false,
+        "properties": {
+          "destination_day": {
+            "format": "date",
+            "title": "Destination Day",
+            "type": "string"
+          },
+          "minutes": {
+            "maximum": 960.0,
+            "minimum": 25.0,
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "node_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Node Id",
+            "type": "string"
+          },
+          "source_day": {
+            "format": "date",
+            "title": "Source Day",
+            "type": "string"
+          },
+          "source_plan_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Source Plan Digest",
+            "type": "string"
+          },
+          "source_snapshot_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Source Snapshot Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_day",
+          "node_id",
+          "source_plan_digest",
+          "source_snapshot_sha256",
+          "minutes",
+          "destination_day"
+        ],
+        "title": "RecoveryMove",
+        "type": "object"
+      },
       "RecoveryOut": {
         "properties": {
           "allocated_recovery_minutes": {
@@ -12576,31 +12855,22 @@
         "title": "RecoveryOut",
         "type": "object"
       },
-      "RecoveryPreview": {
+      "RecoveryRecord": {
         "additionalProperties": false,
         "properties": {
-          "available": {
-            "title": "Available",
-            "type": "boolean"
+          "batch": {
+            "$ref": "#/components/schemas/RecoveryBatch"
           },
-          "fingerprint": {
-            "anyOf": [
-              {
-                "pattern": "^[a-f0-9]{64}$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Fingerprint"
+          "can_withdraw": {
+            "title": "Can Withdraw",
+            "type": "boolean"
           }
         },
         "required": [
-          "available",
-          "fingerprint"
+          "batch",
+          "can_withdraw"
         ],
-        "title": "RecoveryPreview",
+        "title": "RecoveryRecord",
         "type": "object"
       },
       "RecoveryRequest": {
@@ -12958,6 +13228,80 @@
           "status"
         ],
         "title": "ReportOut",
+        "type": "object"
+      },
+      "ResolvedMove": {
+        "additionalProperties": false,
+        "properties": {
+          "destination_day": {
+            "format": "date",
+            "title": "Destination Day",
+            "type": "string"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "node_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Node Id",
+            "type": "string"
+          },
+          "source_day": {
+            "format": "date",
+            "title": "Source Day",
+            "type": "string"
+          },
+          "source_focus_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Focus Seconds"
+          },
+          "source_plan_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Source Plan Digest",
+            "type": "string"
+          },
+          "source_snapshot_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Source Snapshot Sha256",
+            "type": "string"
+          },
+          "source_verified_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Verified Seconds"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_day",
+          "node_id",
+          "source_plan_digest",
+          "destination_day",
+          "source_snapshot_sha256",
+          "minutes",
+          "title",
+          "source_focus_seconds",
+          "source_verified_seconds"
+        ],
+        "title": "ResolvedMove",
         "type": "object"
       },
       "RestudyItem": {
@@ -17895,6 +18239,33 @@
         "title": "TopicIn",
         "type": "object"
       },
+      "TopicRecoveryCommitted": {
+        "additionalProperties": false,
+        "properties": {
+          "added_dates": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Added Dates",
+            "type": "array"
+          },
+          "batch": {
+            "$ref": "#/components/schemas/RecoveryBatch"
+          },
+          "revision": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "batch",
+          "added_dates"
+        ],
+        "title": "TopicRecoveryCommitted",
+        "type": "object"
+      },
       "TopicScheduleView": {
         "properties": {
           "confirmed_dates": {
@@ -18731,6 +19102,29 @@
         "title": "WeeklyReviewQueue",
         "type": "object"
       },
+      "Withdrawn": {
+        "additionalProperties": false,
+        "properties": {
+          "removed_dates": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Removed Dates",
+            "type": "array"
+          },
+          "revision": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "removed_dates"
+        ],
+        "title": "Withdrawn",
+        "type": "object"
+      },
       "Yesterday": {
         "properties": {
           "committed_minutes": {
@@ -18781,6 +19175,33 @@
         "title": "Confirm",
         "type": "object"
       },
+      "jarvis__brain__ui_mods__RecoveryPreview": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "fingerprint": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fingerprint"
+          }
+        },
+        "required": [
+          "available",
+          "fingerprint"
+        ],
+        "title": "RecoveryPreview",
+        "type": "object"
+      },
       "jarvis__brain__ui_mods__View": {
         "additionalProperties": false,
         "properties": {
@@ -18821,6 +19242,109 @@
           "pending"
         ],
         "title": "View",
+        "type": "object"
+      },
+      "jarvis__current_affairs__mains_prompt__Preview": {
+        "additionalProperties": false,
+        "properties": {
+          "ca_chunk_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Ca Chunk Id",
+            "type": "integer"
+          },
+          "ca_source": {
+            "$ref": "#/components/schemas/ComparedPassage"
+          },
+          "directive": {
+            "enum": [
+              "Discuss",
+              "Analyse"
+            ],
+            "title": "Directive",
+            "type": "string"
+          },
+          "duration_seconds": {
+            "title": "Duration Seconds",
+            "type": "integer"
+          },
+          "headline": {
+            "$ref": "#/components/schemas/EditionHeadline"
+          },
+          "marks": {
+            "enum": [
+              10,
+              15
+            ],
+            "title": "Marks",
+            "type": "integer"
+          },
+          "node_id": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+            "title": "Node Id",
+            "type": "string"
+          },
+          "node_title": {
+            "title": "Node Title",
+            "type": "string"
+          },
+          "preview_token": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Preview Token",
+            "type": "string"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "review_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Review Digest",
+            "type": "string"
+          },
+          "source_id": {
+            "pattern": "^[a-z][a-z0-9-]{0,63}$",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "static_source": {
+            "$ref": "#/components/schemas/SourceEvidence"
+          },
+          "status": {
+            "const": "offline-ca-static-practice-template",
+            "default": "offline-ca-static-practice-template",
+            "title": "Status",
+            "type": "string"
+          },
+          "target_words": {
+            "title": "Target Words",
+            "type": "integer"
+          },
+          "url": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "url",
+          "node_id",
+          "ca_chunk_id",
+          "directive",
+          "marks",
+          "headline",
+          "node_title",
+          "prompt",
+          "static_source",
+          "ca_source",
+          "target_words",
+          "duration_seconds",
+          "review_digest",
+          "preview_token"
+        ],
+        "title": "Preview",
         "type": "object"
       },
       "jarvis__current_affairs__tracker__PassageRef": {
@@ -19891,6 +20415,135 @@
         "title": "Draft",
         "type": "object"
       },
+      "jarvis__planner__long_range__Eligible": {
+        "properties": {
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/EligibleNode"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "ontology_generation": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Ontology Generation",
+            "type": "string"
+          },
+          "roster_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Roster Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ontology_generation",
+          "roster_sha256",
+          "nodes"
+        ],
+        "title": "Eligible",
+        "type": "object"
+      },
+      "jarvis__planner__topic_recovery__Eligible": {
+        "additionalProperties": false,
+        "properties": {
+          "recoveries": {
+            "items": {
+              "$ref": "#/components/schemas/RecoveryRecord"
+            },
+            "title": "Recoveries",
+            "type": "array"
+          },
+          "revision": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Revision",
+            "type": "string"
+          },
+          "roster_available": {
+            "title": "Roster Available",
+            "type": "boolean"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/EligibleSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "today",
+          "revision",
+          "roster_available",
+          "sources",
+          "recoveries"
+        ],
+        "title": "Eligible",
+        "type": "object"
+      },
+      "jarvis__planner__topic_recovery__RecoveryPreview": {
+        "additionalProperties": false,
+        "properties": {
+          "destinations": {
+            "items": {
+              "$ref": "#/components/schemas/Destination"
+            },
+            "title": "Destinations",
+            "type": "array"
+          },
+          "moves": {
+            "items": {
+              "$ref": "#/components/schemas/ResolvedMove"
+            },
+            "title": "Moves",
+            "type": "array"
+          },
+          "preview_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Preview Digest",
+            "type": "string"
+          },
+          "preview_only": {
+            "const": true,
+            "default": true,
+            "title": "Preview Only",
+            "type": "boolean"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "schedule_revision": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Schedule Revision",
+            "type": "string"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "total_moved_minutes": {
+            "title": "Total Moved Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "today",
+          "schedule_revision",
+          "preview_digest",
+          "ready",
+          "moves",
+          "destinations",
+          "total_moved_minutes"
+        ],
+        "title": "RecoveryPreview",
+        "type": "object"
+      },
       "jarvis__review__calibration__CalibrationOut": {
         "properties": {
           "as_of": {
@@ -20154,6 +20807,32 @@
           "active"
         ],
         "title": "Status",
+        "type": "object"
+      },
+      "jarvis__routers__gate_supplements__Inventory": {
+        "properties": {
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/Card"
+            },
+            "title": "Cards",
+            "type": "array"
+          },
+          "requested": {
+            "title": "Requested",
+            "type": "integer"
+          },
+          "scored_count": {
+            "title": "Scored Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scored_count",
+          "requested",
+          "cards"
+        ],
+        "title": "Inventory",
         "type": "object"
       },
       "jarvis__routers__insights__Day": {
@@ -20965,6 +21644,190 @@
           }
         },
         "summary": "Import Snapshot",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
+    "/current-affairs/mains-prompt/preview": {
+      "post": {
+        "operationId": "preview_mains_prompt_current_affairs_mains_prompt_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "ca_chunk_id": {
+                    "maximum": 9.223372036854776e+18,
+                    "minimum": 1.0,
+                    "title": "Ca Chunk Id",
+                    "type": "integer"
+                  },
+                  "directive": {
+                    "enum": [
+                      "Discuss",
+                      "Analyse"
+                    ],
+                    "title": "Directive",
+                    "type": "string"
+                  },
+                  "marks": {
+                    "enum": [
+                      10,
+                      15
+                    ],
+                    "title": "Marks",
+                    "type": "integer"
+                  },
+                  "node_id": {
+                    "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+                    "title": "Node Id",
+                    "type": "string"
+                  },
+                  "source_id": {
+                    "pattern": "^[a-z][a-z0-9-]{0,63}$",
+                    "title": "Source Id",
+                    "type": "string"
+                  },
+                  "url": {
+                    "maxLength": 2048,
+                    "minLength": 1,
+                    "title": "Url",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "source_id",
+                  "url",
+                  "node_id",
+                  "ca_chunk_id",
+                  "directive",
+                  "marks"
+                ],
+                "title": "Input",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/jarvis__current_affairs__mains_prompt__Preview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Preview Mains Prompt",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
+    "/current-affairs/mains-prompt/save": {
+      "post": {
+        "operationId": "save_mains_prompt_current_affairs_mains_prompt_save_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "allow_private_use": {
+                    "title": "Allow Private Use",
+                    "type": "boolean"
+                  },
+                  "ca_chunk_id": {
+                    "maximum": 9.223372036854776e+18,
+                    "minimum": 1.0,
+                    "title": "Ca Chunk Id",
+                    "type": "integer"
+                  },
+                  "confirmed": {
+                    "title": "Confirmed",
+                    "type": "boolean"
+                  },
+                  "directive": {
+                    "enum": [
+                      "Discuss",
+                      "Analyse"
+                    ],
+                    "title": "Directive",
+                    "type": "string"
+                  },
+                  "marks": {
+                    "enum": [
+                      10,
+                      15
+                    ],
+                    "title": "Marks",
+                    "type": "integer"
+                  },
+                  "node_id": {
+                    "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+                    "title": "Node Id",
+                    "type": "string"
+                  },
+                  "preview_token": {
+                    "pattern": "^[a-f0-9]{64}$",
+                    "title": "Preview Token",
+                    "type": "string"
+                  },
+                  "review_digest": {
+                    "pattern": "^[a-f0-9]{64}$",
+                    "title": "Review Digest",
+                    "type": "string"
+                  },
+                  "source_id": {
+                    "pattern": "^[a-z][a-z0-9-]{0,63}$",
+                    "title": "Source Id",
+                    "type": "string"
+                  },
+                  "url": {
+                    "maxLength": 2048,
+                    "minLength": 1,
+                    "title": "Url",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "source_id",
+                  "url",
+                  "node_id",
+                  "ca_chunk_id",
+                  "directive",
+                  "marks",
+                  "review_digest",
+                  "preview_token",
+                  "confirmed",
+                  "allow_private_use"
+                ],
+                "title": "Save",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MainsQuestionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Save Mains Prompt",
         "tags": [
           "current-affairs"
         ]
@@ -28485,7 +29348,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RecoveryPreview"
+                  "$ref": "#/components/schemas/jarvis__brain__ui_mods__RecoveryPreview"
                 }
               }
             },
@@ -29147,7 +30010,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Eligible"
+                  "$ref": "#/components/schemas/jarvis__planner__long_range__Eligible"
                 }
               }
             },
@@ -29470,6 +30333,396 @@
           }
         },
         "summary": "Topic Preview",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
+    "/planner/topic-recovery/confirm": {
+      "post": {
+        "operationId": "confirm_topic_recovery_planner_topic_recovery_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirmed": {
+                    "title": "Confirmed",
+                    "type": "boolean"
+                  },
+                  "exam_day": {
+                    "format": "date",
+                    "title": "Exam Day",
+                    "type": "string"
+                  },
+                  "expected_revision": {
+                    "pattern": "^[0-9a-f]{32}$",
+                    "title": "Expected Revision",
+                    "type": "string"
+                  },
+                  "future": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "capacity_minutes": {
+                          "anyOf": [
+                            {
+                              "maximum": 960.0,
+                              "minimum": 0.0,
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "title": "Capacity Minutes"
+                        },
+                        "day": {
+                          "format": "date",
+                          "title": "Day",
+                          "type": "string"
+                        },
+                        "review_reserve_minutes": {
+                          "anyOf": [
+                            {
+                              "maximum": 960.0,
+                              "minimum": 0.0,
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "title": "Review Reserve Minutes"
+                        }
+                      },
+                      "required": [
+                        "day",
+                        "capacity_minutes",
+                        "review_reserve_minutes"
+                      ],
+                      "title": "Capacity",
+                      "type": "object"
+                    },
+                    "maxItems": 7,
+                    "minItems": 1,
+                    "title": "Future",
+                    "type": "array"
+                  },
+                  "moves": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "destination_day": {
+                          "format": "date",
+                          "title": "Destination Day",
+                          "type": "string"
+                        },
+                        "node_id": {
+                          "maxLength": 200,
+                          "minLength": 1,
+                          "title": "Node Id",
+                          "type": "string"
+                        },
+                        "source_day": {
+                          "format": "date",
+                          "title": "Source Day",
+                          "type": "string"
+                        },
+                        "source_plan_digest": {
+                          "pattern": "^[0-9a-f]{64}$",
+                          "title": "Source Plan Digest",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "source_day",
+                        "node_id",
+                        "source_plan_digest",
+                        "destination_day"
+                      ],
+                      "title": "MoveChoice",
+                      "type": "object"
+                    },
+                    "maxItems": 12,
+                    "minItems": 1,
+                    "title": "Moves",
+                    "type": "array"
+                  },
+                  "owner_uncompleted": {
+                    "title": "Owner Uncompleted",
+                    "type": "boolean"
+                  },
+                  "preview_digest": {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "title": "Preview Digest",
+                    "type": "string"
+                  },
+                  "revision_buffer_days": {
+                    "maximum": 730.0,
+                    "minimum": 0.0,
+                    "title": "Revision Buffer Days",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "expected_revision",
+                  "owner_uncompleted",
+                  "moves",
+                  "future",
+                  "exam_day",
+                  "revision_buffer_days",
+                  "preview_digest",
+                  "confirmed"
+                ],
+                "title": "ConfirmRecovery",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicRecoveryCommitted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Confirm Topic Recovery",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
+    "/planner/topic-recovery/eligible": {
+      "get": {
+        "operationId": "recovery_eligible_planner_topic_recovery_eligible_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/jarvis__planner__topic_recovery__Eligible"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Recovery Eligible",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
+    "/planner/topic-recovery/preview": {
+      "post": {
+        "operationId": "topic_recovery_preview_planner_topic_recovery_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "exam_day": {
+                    "format": "date",
+                    "title": "Exam Day",
+                    "type": "string"
+                  },
+                  "expected_revision": {
+                    "pattern": "^[0-9a-f]{32}$",
+                    "title": "Expected Revision",
+                    "type": "string"
+                  },
+                  "future": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "capacity_minutes": {
+                          "anyOf": [
+                            {
+                              "maximum": 960.0,
+                              "minimum": 0.0,
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "title": "Capacity Minutes"
+                        },
+                        "day": {
+                          "format": "date",
+                          "title": "Day",
+                          "type": "string"
+                        },
+                        "review_reserve_minutes": {
+                          "anyOf": [
+                            {
+                              "maximum": 960.0,
+                              "minimum": 0.0,
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "title": "Review Reserve Minutes"
+                        }
+                      },
+                      "required": [
+                        "day",
+                        "capacity_minutes",
+                        "review_reserve_minutes"
+                      ],
+                      "title": "Capacity",
+                      "type": "object"
+                    },
+                    "maxItems": 7,
+                    "minItems": 1,
+                    "title": "Future",
+                    "type": "array"
+                  },
+                  "moves": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "destination_day": {
+                          "format": "date",
+                          "title": "Destination Day",
+                          "type": "string"
+                        },
+                        "node_id": {
+                          "maxLength": 200,
+                          "minLength": 1,
+                          "title": "Node Id",
+                          "type": "string"
+                        },
+                        "source_day": {
+                          "format": "date",
+                          "title": "Source Day",
+                          "type": "string"
+                        },
+                        "source_plan_digest": {
+                          "pattern": "^[0-9a-f]{64}$",
+                          "title": "Source Plan Digest",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "source_day",
+                        "node_id",
+                        "source_plan_digest",
+                        "destination_day"
+                      ],
+                      "title": "MoveChoice",
+                      "type": "object"
+                    },
+                    "maxItems": 12,
+                    "minItems": 1,
+                    "title": "Moves",
+                    "type": "array"
+                  },
+                  "owner_uncompleted": {
+                    "title": "Owner Uncompleted",
+                    "type": "boolean"
+                  },
+                  "revision_buffer_days": {
+                    "maximum": 730.0,
+                    "minimum": 0.0,
+                    "title": "Revision Buffer Days",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "expected_revision",
+                  "owner_uncompleted",
+                  "moves",
+                  "future",
+                  "exam_day",
+                  "revision_buffer_days"
+                ],
+                "title": "RecoveryIn",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/jarvis__planner__topic_recovery__RecoveryPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Topic Recovery Preview",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
+    "/planner/topic-recovery/withdraw": {
+      "post": {
+        "operationId": "withdraw_topic_recovery_planner_topic_recovery_withdraw_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "batch_id": {
+                    "pattern": "^[0-9a-f]{32}$",
+                    "title": "Batch Id",
+                    "type": "string"
+                  },
+                  "confirmed": {
+                    "title": "Confirmed",
+                    "type": "boolean"
+                  },
+                  "expected_revision": {
+                    "pattern": "^[0-9a-f]{32}$",
+                    "title": "Expected Revision",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "batch_id",
+                  "expected_revision",
+                  "confirmed"
+                ],
+                "title": "WithdrawRecovery",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Withdrawn"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Withdraw Topic Recovery",
         "tags": [
           "planner"
         ]
@@ -33687,6 +34940,232 @@
           }
         },
         "summary": "Skip",
+        "tags": [
+          "gate"
+        ]
+      }
+    },
+    "/sessions/{session_id}/gate/supplements": {
+      "get": {
+        "operationId": "inventory_sessions__session_id__gate_supplements_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/jarvis__routers__gate_supplements__Inventory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Inventory",
+        "tags": [
+          "gate"
+        ]
+      }
+    },
+    "/sessions/{session_id}/gate/supplements/answer": {
+      "post": {
+        "operationId": "answer_sessions__session_id__gate_supplements_answer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "card_id": {
+                    "maximum": 9223372036854775807,
+                    "minimum": 1,
+                    "title": "Card Id",
+                    "type": "integer"
+                  },
+                  "chosen_index": {
+                    "maximum": 3,
+                    "minimum": 0,
+                    "title": "Chosen Index",
+                    "type": "integer"
+                  },
+                  "resume": {
+                    "default": false,
+                    "title": "Resume",
+                    "type": "boolean"
+                  },
+                  "revision": {
+                    "pattern": "^[a-f0-9]{64}$",
+                    "title": "Revision",
+                    "type": "string"
+                  },
+                  "selection_digest": {
+                    "pattern": "^[a-f0-9]{64}$",
+                    "title": "Selection Digest",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "card_id",
+                  "revision",
+                  "selection_digest",
+                  "chosen_index"
+                ],
+                "title": "Answer",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewAnswerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer",
+        "tags": [
+          "gate"
+        ]
+      }
+    },
+    "/sessions/{session_id}/gate/supplements/rate": {
+      "post": {
+        "operationId": "rate_sessions__session_id__gate_supplements_rate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "answer_receipt": {
+                    "pattern": "^[a-f0-9]{64}$",
+                    "title": "Answer Receipt",
+                    "type": "string"
+                  },
+                  "card_id": {
+                    "maximum": 9223372036854775807,
+                    "minimum": 1,
+                    "title": "Card Id",
+                    "type": "integer"
+                  },
+                  "confirmed": {
+                    "title": "Confirmed",
+                    "type": "boolean"
+                  },
+                  "rating": {
+                    "maximum": 4,
+                    "minimum": 1,
+                    "title": "Rating",
+                    "type": "integer"
+                  },
+                  "revision": {
+                    "pattern": "^[a-f0-9]{64}$",
+                    "title": "Revision",
+                    "type": "string"
+                  },
+                  "selection_digest": {
+                    "pattern": "^[a-f0-9]{64}$",
+                    "title": "Selection Digest",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "card_id",
+                  "revision",
+                  "selection_digest",
+                  "rating",
+                  "answer_receipt",
+                  "confirmed"
+                ],
+                "title": "Rate",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rate",
         "tags": [
           "gate"
         ]

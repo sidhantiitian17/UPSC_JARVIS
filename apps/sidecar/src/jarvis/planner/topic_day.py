@@ -122,10 +122,29 @@ class ConfirmedTopicPlan(BaseModel):
     draft: TopicDayOut
 
 
+class RecoveryMove(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    source_day: date
+    node_id: NodeId
+    source_plan_digest: Digest
+    source_snapshot_sha256: Digest
+    minutes: int = Field(ge=MIN_STUDY_BLOCK, le=960)
+    destination_day: date
+
+
+class RecoveryBatch(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    id: Revision
+    confirmed_at: str
+    moves: list[RecoveryMove] = Field(min_length=1, max_length=12)
+    destinations: dict[str, Digest] = Field(min_length=1, max_length=7)
+
+
 class TopicSchedule(BaseModel):
     model_config = ConfigDict(extra="forbid")
     revision: Revision
     plans: dict[str, ConfirmedTopicPlan] = Field(max_length=366)
+    recoveries: list[RecoveryBatch] = Field(default_factory=list, max_length=366)
 
 
 class TopicScheduleView(BaseModel):
@@ -136,13 +155,144 @@ class TopicScheduleView(BaseModel):
     saved_authority_matches: bool | None = None
 
 
+def _unique_pairs(pairs: list[tuple]) -> dict:
+    out = {}
+    for key, value in pairs:
+        if key in out:
+            raise ValueError("Duplicate schedule field.")
+        out[key] = value
+    return out
+
+
+def valid_recovery_budget(draft: TopicDayOut) -> bool:
+    minutes = [
+        draft.available_minutes,
+        draft.mock_booked_minutes,
+        draft.mock_reserved_minutes,
+        draft.mock_over_budget_minutes,
+        draft.review_minutes,
+        draft.study_minutes,
+        draft.unallocated_minutes,
+    ]
+    if not all(type(value) is int and 0 <= value <= 960 for value in minutes):
+        return False
+    if (
+        draft.status != "ready"
+        or draft.mock_booked_minutes != draft.mock_reserved_minutes
+        or draft.mock_over_budget_minutes != 0
+        or draft.mock_reserved_minutes
+        + draft.review_minutes
+        + draft.study_minutes
+        + draft.unallocated_minutes
+        != draft.available_minutes
+        or not 1 <= len(draft.topics) <= 12
+        or len({topic.node_id for topic in draft.topics}) != len(draft.topics)
+        or not all(
+            type(topic.minutes) is int and MIN_STUDY_BLOCK <= topic.minutes <= 960 for topic in draft.topics
+        )
+        or sum(topic.minutes for topic in draft.topics) != draft.study_minutes
+    ):
+        return False
+    subjects: Counter = Counter()
+    for topic in draft.topics:
+        subjects[topic.subject_id] += topic.minutes
+    return (
+        len(draft.subjects) == len(subjects)
+        and all(type(subject.minutes) is int and subject.minutes > 0 for subject in draft.subjects)
+        and {subject.subject_id: subject.minutes for subject in draft.subjects} == subjects
+    )
+
+
+def recovery_source_digest(plan: ConfirmedTopicPlan) -> str:
+    return hashlib.sha256(
+        json.dumps(plan.model_dump(mode="json"), sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+
+
+def recovery_draft_digest(draft: TopicDayOut) -> str:
+    return hashlib.sha256(
+        json.dumps(
+            draft.model_dump(mode="json", exclude={"preview_digest"}), sort_keys=True, separators=(",", ":")
+        ).encode()
+    ).hexdigest()
+
+
+def _validate_recoveries(schedule: TopicSchedule) -> None:
+    ids = set()
+    consumed = set()
+    used_destinations = set()
+    for batch in schedule.recoveries:
+        if batch.id in ids or datetime.fromisoformat(batch.confirmed_at).utcoffset() is None:
+            raise ValueError("Invalid recovery receipt.")
+        ids.add(batch.id)
+        destinations = {move.destination_day.isoformat() for move in batch.moves}
+        if destinations != set(batch.destinations) or used_destinations.intersection(destinations):
+            raise ValueError("Overlapping recovery destinations.")
+        used_destinations.update(destinations)
+        expected_topics: dict[str, Counter] = {}
+        for move in batch.moves:
+            source_day, destination_day = move.source_day.isoformat(), move.destination_day.isoformat()
+            source = schedule.plans.get(source_day)
+            destination = schedule.plans.get(destination_day)
+            key = (source_day, move.node_id)
+            if (
+                key in consumed
+                or move.source_day >= move.destination_day
+                or source is None
+                or destination is None
+                or source.draft.preview_digest != move.source_plan_digest
+                or recovery_source_digest(source) != move.source_snapshot_sha256
+                or not valid_recovery_budget(source.draft)
+                or not valid_recovery_budget(destination.draft)
+            ):
+                raise ValueError("Invalid or duplicate recovery source.")
+            consumed.add(key)
+            allocations = [topic for topic in source.draft.topics if topic.node_id == move.node_id]
+            if (
+                len(allocations) != 1
+                or allocations[0].kind != "microtheme"
+                or not allocations[0].reviewed
+                or allocations[0].minutes != move.minutes
+            ):
+                raise ValueError("Recovery source is not an exact reviewed whole allocation.")
+            left, right = source.draft.ontology_stamp, destination.draft.ontology_stamp
+            if (
+                left is None
+                or right is None
+                or (left.ontology_generation, left.roster_sha256)
+                != (right.ontology_generation, right.roster_sha256)
+                or move.node_id not in left.lineages
+                or left.lineages.get(move.node_id) != right.lineages.get(move.node_id)
+            ):
+                raise ValueError("Recovery source lineage changed.")
+            expected_topics.setdefault(destination_day, Counter())[move.node_id] += move.minutes
+        for day, digest in batch.destinations.items():
+            plan = schedule.plans[day]
+            if (
+                plan.confirmed_at != batch.confirmed_at
+                or plan.draft.preview_digest != digest
+                or recovery_draft_digest(plan.draft) != digest
+                or {topic.node_id: topic.minutes for topic in plan.draft.topics} != expected_topics[day]
+                or not all(topic.kind == "microtheme" and topic.reviewed for topic in plan.draft.topics)
+            ):
+                raise ValueError("Recovery destination changed or lost estimated minutes.")
+
+
+def recovery_involved(schedule: TopicSchedule, day: str) -> bool:
+    return any(
+        day in batch.destinations or any(move.source_day.isoformat() == day for move in batch.moves)
+        for batch in schedule.recoveries
+    )
+
+
 def parse_schedule(raw: str) -> TopicSchedule:
     """Use the same typed persisted-record validation for planner and aggregate readers."""
     try:
         if not isinstance(raw, str) or len(raw) > MAX_SCHEDULE_CHARS:
             raise ValueError("Invalid stored schedule")
+        json.loads(raw, object_pairs_hook=_unique_pairs)
         schedule = TopicSchedule.model_validate_json(raw, strict=True)
-        if schedule.plans and schedule.revision == "0" * 32:
+        if (schedule.plans or schedule.recoveries) and schedule.revision == "0" * 32:
             raise ValueError("Unconfirmed schedule")
         if any(
             day != plan.draft.day.isoformat()
@@ -156,8 +306,9 @@ def parse_schedule(raw: str) -> TopicSchedule:
             for day, plan in schedule.plans.items()
         ):
             raise ValueError("Invalid schedule")
+        _validate_recoveries(schedule)
         return schedule
-    except (ValidationError, ValueError, TypeError, OverflowError) as exc:
+    except (ValidationError, ValueError, TypeError, OverflowError, RecursionError, KeyError) as exc:
         raise Conflict("Saved topic schedule is unreadable. Clear it through Study history.") from exc
 
 
@@ -203,13 +354,30 @@ def has_schedule(conn: sqlite3.Connection, day: date) -> bool:
     return day.isoformat() in _schedule(conn).plans
 
 
-def _store(conn: sqlite3.Connection, plans: dict[str, ConfirmedTopicPlan]) -> None:
-    schedule = TopicSchedule(revision=uuid4().hex, plans=plans)
+def _store(
+    conn: sqlite3.Connection,
+    plans: dict[str, ConfirmedTopicPlan],
+    recoveries: list[RecoveryBatch] | None = None,
+) -> TopicSchedule:
+    fields = {"revision": uuid4().hex, "plans": plans}
+    if recoveries:
+        fields["recoveries"] = recoveries
+    schedule = TopicSchedule(**fields)
+    _validate_recoveries(schedule)
+    raw = schedule.model_dump_json(exclude_unset=True)
+    if len(raw) > MAX_SCHEDULE_CHARS:
+        raise ValueError("The saved topic schedule exceeds its bound.")
     conn.execute(
         "insert into setting(key,value_json) values(?,?) "
         "on conflict(key) do update set value_json=excluded.value_json",
-        (KEY, schedule.model_dump_json(exclude_unset=True)),
+        (KEY, raw),
     )
+    return schedule
+
+
+def rotate_restored_revision(conn: sqlite3.Connection) -> None:
+    current = _schedule(conn)
+    _store(conn, current.plans, current.recoveries)
 
 
 def _check_revision(conn: sqlite3.Connection, revision: str) -> TopicSchedule:
@@ -235,6 +403,8 @@ def confirm(
         raise Conflict("Draft evidence changed or an ordinary plan exists. Preview again.")
     day = request.day.isoformat()
     existing = day in schedule.plans
+    if recovery_involved(schedule, day):
+        raise Conflict("This date is part of a saved recovery. Withdraw the eligible recovery first.")
     if existing != request.replace_existing:
         raise Conflict("A saved plan exists or was removed. Explicit replacement requires a fresh preview.")
     if not existing and len(schedule.plans) >= 366:
@@ -242,7 +412,7 @@ def confirm(
     schedule.plans[day] = ConfirmedTopicPlan(
         confirmed_at=now.astimezone(UTC).isoformat(), draft=TopicDayOut.model_validate(draft)
     )
-    _store(conn, schedule.plans)
+    _store(conn, schedule.plans, schedule.recoveries)
     return schedule_view(conn, request.day, roster=roster)
 
 
@@ -253,8 +423,10 @@ def clear(conn: sqlite3.Connection, request: ClearTopicDay) -> TopicScheduleView
     day = request.day.isoformat()
     if day not in schedule.plans:
         raise Conflict("This date has no confirmed topic schedule.")
+    if recovery_involved(schedule, day):
+        raise Conflict("This date is part of a saved recovery. Withdraw the eligible recovery first.")
     del schedule.plans[day]
-    _store(conn, schedule.plans)
+    _store(conn, schedule.plans, schedule.recoveries)
     return schedule_view(conn, request.day)
 
 

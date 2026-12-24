@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+import asyncio
+import json
 import sqlite3
 from contextlib import contextmanager
 from datetime import UTC, date, datetime
-from typing import Annotated
+from typing import Annotated, TypeVar
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.requests import ClientDisconnect
 
 from jarvis.db.migrate import transaction
 from jarvis.planner import (
@@ -17,6 +20,7 @@ from jarvis.planner import (
     multiday,
     start_delay,
     topic_day,
+    topic_recovery,
 )
 from jarvis.planner.service import build_horizon, commit_plan, planner_status, preview_plan, recovery_preview
 from jarvis.state import AppState
@@ -136,6 +140,87 @@ def planner_access(state: AppState):
                 # Even if an unrelated operation later clears it, do not revive
                 # capacity authority on this connection.
                 state.planner_authority_unavailable = True
+
+
+_RecoveryBody = TypeVar("_RecoveryBody", bound=BaseModel)
+_RECOVERY_HEADERS = {"Cache-Control": "no-store"}
+
+
+def _recovery_schema(model: type[BaseModel]) -> dict:
+    schema = model.model_json_schema()
+    definitions = schema.pop("$defs", {})
+
+    def expand(value):
+        if isinstance(value, list):
+            return [expand(item) for item in value]
+        if isinstance(value, dict):
+            if "$ref" in value:
+                return expand(definitions[value["$ref"].removeprefix("#/$defs/")])
+            return {key: expand(item) for key, item in value.items()}
+        return value
+
+    return {"requestBody": {"required": True, "content": {"application/json": {"schema": expand(schema)}}}}
+
+
+def _recovery_unique(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate field")
+        result[key] = value
+    return result
+
+
+def _recovery_noninteger(_value):
+    # Every numeric field in this closed contract is a strict integer.
+    raise ValueError("noninteger field")
+
+
+def _recovery_depth(value, depth=0):
+    if depth > 8:
+        raise ValueError("nested body")
+    if isinstance(value, dict):
+        for part in value.values():
+            _recovery_depth(part, depth + 1)
+    elif isinstance(value, list):
+        for part in value:
+            _recovery_depth(part, depth + 1)
+
+
+async def _recovery_body(request: Request, model: type[_RecoveryBody]) -> _RecoveryBody:
+    body = bytearray()
+    try:
+        if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
+            raise ValueError("content type")
+        async with asyncio.timeout(5):
+            async for part in request.stream():
+                if len(body) + len(part) > 65536:
+                    raise ValueError("body too large")
+                body.extend(part)
+        value = json.loads(
+            body.decode("utf-8", errors="strict"),
+            object_pairs_hook=_recovery_unique,
+            parse_constant=_recovery_noninteger,
+            parse_float=_recovery_noninteger,
+        )
+        _recovery_depth(value)
+        return model.model_validate(value)
+    except (ValueError, TypeError, RecursionError, TimeoutError, ClientDisconnect):
+        raise HTTPException(
+            422, "Malformed or oversized topic recovery request.", headers=_RECOVERY_HEADERS
+        ) from None
+
+
+@contextmanager
+def _recovery_access(state: AppState, response: Response):
+    response.headers.update(_RECOVERY_HEADERS)
+    try:
+        with planner_access(state):
+            yield
+    except HTTPException as exc:
+        raise HTTPException(exc.status_code, exc.detail, headers=_RECOVERY_HEADERS) from None
+    except (sqlite3.Error, RuntimeError):
+        raise HTTPException(503, "Local topic recovery unavailable.", headers=_RECOVERY_HEADERS) from None
 
 
 def build_router(state: AppState) -> APIRouter:
@@ -337,6 +422,95 @@ def build_router(state: AppState) -> APIRouter:
             raise HTTPException(503, "Local planner write unavailable; retry after recovery.") from None
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @router.get("/topic-recovery/eligible", response_model=topic_recovery.Eligible)
+    def recovery_eligible(response: Response) -> topic_recovery.Eligible:
+        with _recovery_access(state, response):
+            try:
+                state.conn.execute("begin")
+                try:
+                    roster = (
+                        topic_day.current_roster(state.conn, available=True)
+                        if state.ontology_available
+                        else None
+                    )
+                    return topic_recovery.eligible(state.conn, current_time(), roster=roster)
+                finally:
+                    state.conn.execute("rollback")
+            except topic_day.OntologyIntegrityConflict as exc:
+                state.invalidate_ontology()
+                raise HTTPException(409, str(exc)) from None
+            except topic_day.Conflict as exc:
+                raise HTTPException(409, str(exc)) from None
+            except sqlite3.Error:
+                raise HTTPException(503, "Local topic recovery unavailable.") from None
+
+    @router.post(
+        "/topic-recovery/preview",
+        response_model=topic_recovery.RecoveryPreview,
+        openapi_extra=_recovery_schema(topic_recovery.RecoveryIn),
+    )
+    async def topic_recovery_preview(request: Request, response: Response) -> topic_recovery.RecoveryPreview:
+        body = await _recovery_body(request, topic_recovery.RecoveryIn)
+        with _recovery_access(state, response):
+            try:
+                state.conn.execute("begin")
+                try:
+                    roster = topic_day.current_roster(state.conn, available=state.ontology_available)
+                    return topic_recovery.preview(state.conn, body, current_time(), roster=roster)
+                finally:
+                    state.conn.execute("rollback")
+            except topic_day.OntologyIntegrityConflict as exc:
+                state.invalidate_ontology()
+                raise HTTPException(409, str(exc)) from None
+            except (topic_day.Conflict, mock_calendar.Conflict, long_range.Conflict) as exc:
+                raise HTTPException(409, str(exc)) from None
+            except sqlite3.Error:
+                raise HTTPException(503, "Local topic recovery unavailable.") from None
+            except (ValueError, OverflowError):
+                raise HTTPException(422, "Invalid topic recovery request.") from None
+
+    @router.post(
+        "/topic-recovery/confirm",
+        response_model=topic_recovery.TopicRecoveryCommitted,
+        openapi_extra=_recovery_schema(topic_recovery.ConfirmRecovery),
+    )
+    async def confirm_topic_recovery(
+        request: Request, response: Response
+    ) -> topic_recovery.TopicRecoveryCommitted:
+        body = await _recovery_body(request, topic_recovery.ConfirmRecovery)
+        with _recovery_access(state, response):
+            try:
+                with authority_write(state.conn):
+                    roster = topic_day.current_roster(state.conn, available=state.ontology_available)
+                    return topic_recovery.confirm(state.conn, body, current_time(), roster=roster)
+            except topic_day.OntologyIntegrityConflict as exc:
+                state.invalidate_ontology()
+                raise HTTPException(409, str(exc)) from None
+            except (topic_day.Conflict, mock_calendar.Conflict, long_range.Conflict) as exc:
+                raise HTTPException(409, str(exc)) from None
+            except sqlite3.Error:
+                raise HTTPException(503, "Local topic recovery unavailable.") from None
+            except (ValueError, OverflowError):
+                raise HTTPException(422, "Invalid topic recovery request.") from None
+
+    @router.post(
+        "/topic-recovery/withdraw",
+        response_model=topic_recovery.Withdrawn,
+        openapi_extra=_recovery_schema(topic_recovery.WithdrawRecovery),
+    )
+    async def withdraw_topic_recovery(request: Request, response: Response) -> topic_recovery.Withdrawn:
+        body = await _recovery_body(request, topic_recovery.WithdrawRecovery)
+        with _recovery_access(state, response):
+            try:
+                with authority_write(state.conn):
+                    return topic_recovery.withdraw(state.conn, body, current_time())
+            except topic_day.Conflict as exc:
+                raise HTTPException(409, str(exc)) from None
+            except sqlite3.Error:
+                raise HTTPException(503, "Local topic recovery unavailable.") from None
+            except (ValueError, OverflowError):
+                raise HTTPException(422, "Invalid topic recovery request.") from None
 
     @router.post("/plan", response_model=DailyPreview)
     def plan(body: PlanIn) -> dict:

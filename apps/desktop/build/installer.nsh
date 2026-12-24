@@ -5,8 +5,8 @@
   ${ifNot} ${isUpdated}
     Push $R0
     ReadRegStr $R0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "com.upscjarvis.app.CoachReminder"
-    ${if} $R0 == '$\"$INSTDIR\desktop.exe$\" --jarvis-coach-login'
-    ${orIf} $R0 == '$\"$INSTDIR\desktop.exe$\" $\"--jarvis-coach-login$\"'
+    ${if} $R0 == '$\"$INSTDIR\UPSC-JARVIS.exe$\" --jarvis-coach-login'
+    ${orIf} $R0 == '$\"$INSTDIR\UPSC-JARVIS.exe$\" $\"--jarvis-coach-login$\"'
       DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "com.upscjarvis.app.CoachReminder"
       DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "com.upscjarvis.app.CoachReminder"
     ${endIf}

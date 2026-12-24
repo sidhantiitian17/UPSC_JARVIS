@@ -248,7 +248,7 @@ def test_llm_failure_falls_back_to_offline_cloze(tmp_path):
     assert "_____" in one["stem"] and len(one["options"]) == 4
 
 
-def test_bank_questions_are_interleaved_and_reported_ones_are_excluded(tmp_path):
+def test_new_gate_uses_only_current_source_and_reported_ones_are_excluded(tmp_path):
     llm = FakeLLM()
     client = make(tmp_path, llm)
     sid1, _ = finished_session(client, tmp_path, "a")
@@ -261,10 +261,10 @@ def test_bank_questions_are_interleaved_and_reported_ones_are_excluded(tmp_path)
     assert client.post(f"/questions/{bad_id}/report", headers=H, json={"reason": "wrong"}).status_code == 200
     g2 = client.post(f"/sessions/{sid2}/gate", headers=H).json()
     inter = [x for x in g2["questions"] if x["interleaved"]]
-    n = len(g2["questions"])
-    assert 1 <= len(inter) <= round(0.2 * n) + 1
+    assert len(g2["questions"]) >= 10
+    assert not inter
     assert bad_id not in [x["id"] for x in g2["questions"]]
-    assert all(x["id"] in {y["id"] for y in g1["questions"]} for x in inter)
+    assert not ({x["id"] for x in g2["questions"]} & {y["id"] for y in g1["questions"]})
     state = client.app.state.jarvis
     assert (
         state.conn.execute("select status from question where id = ?", (bad_id,)).fetchone()[0] == "reported"

@@ -1,4 +1,4 @@
-# desktop
+# UPSC JARVIS desktop
 
 An Electron application with React and TypeScript
 
@@ -6,32 +6,48 @@ An Electron application with React and TypeScript
 
 - [VSCode](https://code.visualstudio.com/) + [ESLint](https://marketplace.visualstudio.com/items?itemName=dbaeumer.vscode-eslint) + [Prettier](https://marketplace.visualstudio.com/items?itemName=esbenp.prettier-vscode)
 
-## Project Setup
+## Source-only setup
 
-### Install
+Use the repository root, a normal user account, Node 22+, the pinned pnpm
+10.28.0, Python 3.12 and uv. Start with an isolated profile and no model key.
+Install the locked dependencies only after approving any required downloads.
+On Windows PowerShell from the root:
 
-```bash
-$ npm install
+```powershell
+pnpm install --frozen-lockfile
+if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed" }
+Push-Location apps/sidecar
+uv sync --locked --python 3.12
+$uvCode = $LASTEXITCODE
+Pop-Location
+if ($uvCode -ne 0) { throw "Sidecar synchronization failed" }
+$env:UV_OFFLINE = "1"
+$env:UV_NO_SYNC = "1"
+$testProfile = Join-Path $env:LOCALAPPDATA ("UPSC-JARVIS-Owner-Test-" + [Guid]::NewGuid().ToString("N"))
+pnpm --filter desktop build
+if ($LASTEXITCODE -ne 0) { throw "Desktop build failed" }
+pnpm --filter desktop exec electron . "--user-data-dir=$testProfile"
 ```
 
-### Development
+This source-run procedure is an owner-device test, not a verified Windows installer.
+It does not migrate an earlier profile or promise offline network isolation.
 
-```bash
-$ npm run dev
-```
+### Source build and packaging hold
 
-### Build
+The product is UPSC JARVIS (`com.upscjarvis.app`, Windows executable basename
+`UPSC-JARVIS.exe`); the former placeholder updater is disabled. Generic
+`build:win`, `build:unpack`, `build:mac` and `build:linux` commands deliberately
+refuse unverified packages. Do not disable this hold to generate an artifact.
 
-```bash
-# For windows
-$ npm run build:win
-
-# For macOS
-$ npm run build:mac
-
-# For Linux
-$ npm run build:linux
-```
+The Windows x64 static stage is exactly `config`, `jarvis-sidecar`, `notices`
+and `build-info.json`. For an independently reviewed external manifest, use the
+sidecar environment's `python -m jarvis.packaging_preflight` with `--target-os
+windows --arch x64 --expected-manifest <reviewed manifest>` and the independently
+pinned `--manifest-sha256` and `--source-commit` values; `--copied-root` checks a
+separate copied payload tree. This checks static byte consistency, not executable
+provenance, signing, licensing completeness or installation. No real standalone
+binary has been built or proven. Keep private staging out of Git. Physical clean
+install, sidecar start/stop, offline relaunch and uninstall acceptance remain pending.
 
 ### Preview a local document inbox
 

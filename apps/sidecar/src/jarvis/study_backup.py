@@ -165,6 +165,7 @@ def _validate_snapshot(path: Path, *, scrubbed: bool, schema_version: int | None
         from jarvis.current_affairs import notices
         from jarvis.library import transcripts
         from jarvis.mains import archive_association, ethics_case, opinion_bank
+        from jarvis.planner import topic_day
 
         try:
             ethics_case.read(db)
@@ -186,6 +187,10 @@ def _validate_snapshot(path: Path, *, scrubbed: bool, schema_version: int | None
             notices.load(db)
         except notices.Conflict as exc:
             raise BackupError("The backup contains invalid local UPSC notice metadata.") from exc
+        try:
+            topic_day._schedule(db)
+        except topic_day.Conflict as exc:
+            raise BackupError("The backup contains an invalid local topic recovery or schedule.") from exc
         if version >= 25:
             from jarvis.mains.full_paper_artifact import ArtifactConflict, validate_artifact
 
@@ -464,6 +469,7 @@ def restore_backup(
             from jarvis.current_affairs import notices
             from jarvis.library import transcripts
             from jarvis.mains import archive_association
+            from jarvis.planner import topic_day
             from jarvis.syllabus.active_ontology import authority_write
 
             with closing(sqlite3.connect(snapshot, isolation_level=None)) as restored:
@@ -472,6 +478,7 @@ def restore_backup(
                     archive_association.rotate_restored_epoch(restored)
                     transcripts.rotate_restored_epoch(restored)
                     notices.rotate_restored_revision(restored)
+                    topic_day.rotate_restored_revision(restored)
                 restored.execute("pragma journal_mode=delete")
             if snapshot.stat().st_size > MAX_DATABASE:
                 raise BackupError("Restored database exceeds the study backup size bound.")

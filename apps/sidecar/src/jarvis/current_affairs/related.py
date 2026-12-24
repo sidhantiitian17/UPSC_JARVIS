@@ -6,6 +6,7 @@ import re
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
+from secrets import token_hex
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -242,7 +243,7 @@ def update(
             _chunk_id(body.target_id)
         values = (SOURCE_TYPE, headline.key, body.kind, body.target_id, LINK_KIND)
         if remove:
-            conn.execute(
+            changed = conn.execute(
                 "delete from link where src_type=? and src_id=? and dst_type=? and dst_id=? and kind=?",
                 values,
             )
@@ -256,9 +257,19 @@ def update(
             already_linked = any((item.kind, item.target_id) == (body.kind, body.target_id) for item in saved)
             if not already_linked and len(saved) >= _MAX_LINKS:
                 raise RelatedError(f"Save at most {_MAX_LINKS} local study links per headline.")
-            conn.execute(
+            changed = conn.execute(
                 "insert into link(src_type,src_id,dst_type,dst_id,kind) values (?,?,?,?,?) "
                 "on conflict do nothing",
                 values,
+            )
+        if body.kind == "chunk" and changed.rowcount == 1:
+            # Rotate the revision on an actual related-passage mutation, not an
+            # idempotent link request. Keep the still-valid node edition approval.
+            # This prevents a reviewed CA/static prompt from reviving after unlink/relink.
+            source_id, url_key = headline.key.split(":", 1)
+            conn.execute(
+                "update ca_edition_binding set approval_revision=?,proposal_token=NULL,"
+                "proposal_digest=NULL,proposal_expires_at=NULL where source_id=? and url_key=?",
+                (token_hex(32), source_id, url_key),
             )
     return _related(conn, headline)

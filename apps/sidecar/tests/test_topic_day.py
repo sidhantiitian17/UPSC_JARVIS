@@ -135,8 +135,11 @@ def test_explicit_confirm_revision_restore_generic_conflict_and_clear(tmp_path, 
     create_backup(tmp_path / "jarvis.db", archive)
     restore_backup(archive, restored)
     with closing(connect(restored)) as copy:
-        assert topic_day.schedule_view(copy, day).model_dump(mode="json") == {
+        restored_view = topic_day.schedule_view(copy, day).model_dump(mode="json")
+        assert restored_view["revision"] != snapshot["revision"]
+        assert restored_view == {
             **snapshot,
+            "revision": restored_view["revision"],
             "saved_authority_matches": None,
         }
 

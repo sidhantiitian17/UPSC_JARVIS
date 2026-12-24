@@ -18,6 +18,7 @@ import { PlanCard } from '../planner/plan-card'
 import { TopicCalendar } from '../planner/topic-calendar'
 import { StartDelayCard } from '../planner/start-delay-card'
 import { MultidayRecoveryCard } from '../planner/multiday-recovery-card'
+import { TopicRecoveryPanel } from '../planner/topic-recovery-panel'
 import { RecoveryCard } from '../planner/recovery-card'
 import { HorizonCard } from '../planner/horizon-card'
 import { ReviewSession } from '../review/review-session'
@@ -253,6 +254,7 @@ export function TodayScreen(): React.JSX.Element {
     </Fragment>,
     <Fragment key="multiday-recovery">
       <MultidayRecoveryCard />
+      <TopicRecoveryPanel />
     </Fragment>,
     <Fragment key="ritual">{data && waiting === null && <StartRitual />}</Fragment>,
     <Fragment key="evening">

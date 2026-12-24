@@ -131,7 +131,7 @@ def test_below_seventy_fails_with_restudy_advice_for_wrong_answers_only(gate):
     assert status == "done"
 
 
-def test_interleaved_restudy_resolves_both_source_books_in_result_and_vault(tmp_path):
+def test_historical_prepared_interleaved_restudy_resolves_both_source_books_in_result_and_vault(tmp_path):
     client = make(tmp_path, FakeLLM())
     vault = tmp_path / "vault"
     vault.mkdir()
@@ -144,6 +144,31 @@ def test_interleaved_restudy_resolves_both_source_books_in_result_and_vault(tmp_
         client, tmp_path, "Current book", pages=[PAGES[0] + "\nExtra Constitution sentence.", PAGES[1]]
     )
     g = client.post(f"/sessions/{current}/gate", headers=H).json()
+    # Recreate the earlier prepared frozen composition (historical version).
+    # The new generator never introduces these bank rows, but previously
+    # prepared receipts and their cross-book restudy must remain readable.
+    import json
+
+    from jarvis.gate.evidence import read_proof
+
+    conn = client.app.state.jarvis.conn
+    old_ids = [q["id"] for q in earlier_gate["questions"][:2]]
+    current_ids = [q["id"] for q in g["questions"][:-2]]
+    conn.execute("delete from gate_question where session_id=?", (current,))
+    for position, qid in enumerate(old_ids + current_ids):
+        conn.execute(
+            "insert into gate_question(session_id,question_id,position,interleaved) values(?,?,?,?)",
+            (current, qid, position, int(qid in old_ids)),
+        )
+    meta = json.loads(
+        conn.execute("select value_json from setting where key=?", (f"gate_meta:{current}",)).fetchone()[0]
+    )
+    meta.pop("composition_version")
+    meta.pop("supplement_target")
+    meta["source_checked_question_ids"] = old_ids + current_ids
+    meta["source_checked_fingerprints"] = {str(qid): read_proof(conn, qid) for qid in old_ids + current_ids}
+    conn.execute("update setting set value_json=? where key=?", (json.dumps(meta), f"gate_meta:{current}"))
+    g = client.get(f"/sessions/{current}/gate", headers=H).json()
     earlier_chunks = {q["chunk_id"] for q in g["questions"] if q["interleaved"]}
     current_chunks = {q["chunk_id"] for q in g["questions"] if not q["interleaved"]}
     assert earlier_chunks and current_chunks and not earlier_chunks & current_chunks

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from jarvis.brain.action_broker import IntentionActionBroker
 from jarvis.brain.ui_mods import ModBroker
+from jarvis.current_affairs.mains_prompt import PromptBroker
 from jarvis.db.migrate import connect, migrate, transaction
 from jarvis.llm.client import LLMClient
 from jarvis.llm.config import RoutingConfig, load_routing
@@ -49,6 +50,7 @@ class AppState:
         self._rotate_ontology_on_recovery = False
         self.intention_actions = IntentionActionBroker()
         self.mods = ModBroker()
+        self.ca_prompt_broker = PromptBroker()
         self.base_routing = routing
         self._local_model = load_setup(conn, routing)
         self._routing = effective_routing(routing, self._local_model)

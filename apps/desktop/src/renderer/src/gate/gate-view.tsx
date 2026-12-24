@@ -15,6 +15,7 @@ import {
 import { Button } from '../components/ui/button'
 import { petEvent } from '../lib/pet'
 import { SessionFlashcardsPanel } from './session-flashcards-panel'
+import { DueSupplementsPanel } from './due-supplements-panel'
 
 export type GateClose = { openPage?: { documentId: number; page: number } } | undefined
 type Props = { sessionId: number; documentId: number; onClose: (r?: GateClose) => void }
@@ -242,6 +243,7 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
     if (
       !target ||
       !scope.contains(target) ||
+      target.closest('[data-gate-supplement]') ||
       target.closest(
         'textarea, select, input:not([type="radio"]), [contenteditable]:not([contenteditable="false"])'
       )
@@ -476,6 +478,9 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
                   </blockquote>
                 ) : (
                   <p className="text-sm text-muted">Source page unavailable.</p>
+                )}
+                {gate?.composition_version === 'current-source-v2' && !current.interleaved && (
+                  <DueSupplementsPanel key={`${sessionId}:${current.id}`} sessionId={sessionId} />
                 )}
                 <Button variant="primary" onClick={next}>
                   {index + 1 >= questions.length ? 'See result' : 'Next question'}

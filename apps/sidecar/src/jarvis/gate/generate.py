@@ -19,7 +19,6 @@ from jarvis.gate.evidence import (
     saved_unchecked_attempts,
 )
 from jarvis.gate.fallback import cloze_questions
-from jarvis.gate.questions import _norm
 from jarvis.study.sessions import SessionConflict
 
 MIN_Q, MAX_Q = MIN_SOURCE_QUESTIONS, 30
@@ -54,27 +53,6 @@ def _range_chunks(conn: sqlite3.Connection, session: sqlite3.Row) -> list[dict]:
 def _setting(conn: sqlite3.Connection, key: str):  # noqa: ANN202
     row = conn.execute("select value_json from setting where key = ?", (key,)).fetchone()
     return json.loads(row["value_json"]) if row else None
-
-
-def _bank(conn: sqlite3.Connection, session_id: int, limit: int) -> list[sqlite3.Row]:
-    if limit <= 0:
-        return []
-    rows = conn.execute(
-        "select distinct q.* from question q join chunk c on c.id=q.source_chunk_id "
-        "join gate_question g on g.question_id = q.id and g.session_id != ? "
-        "join link lo on lo.src_type='session' and lo.src_id = cast(g.session_id as text) "
-        "and lo.dst_type='node' and lo.kind='tag' "
-        "join link lc on lc.src_type='session' and lc.src_id = ? and lc.dst_type='node' "
-        "and lc.kind='tag' and lc.dst_id = lo.dst_id "
-        f"where q.status = 'active' and ({SOURCE_CHECKED}) "
-        "and q.id not in (select question_id from gate_question where session_id = ?) "
-        "order by q.id limit ?",
-        (session_id, str(session_id), session_id, limit * 4),
-    ).fetchall()
-    unique = {}
-    for row in rows:
-        unique.setdefault(_norm(row["stem"]), row)
-    return list(unique.values())[:limit]
 
 
 def _store(conn: sqlite3.Connection, q: dict) -> int | None:
@@ -156,6 +134,9 @@ def gate_view(conn: sqlite3.Connection, session_id: int) -> dict:
     )
     return {
         "session_id": session_id,
+        "composition_version": meta.get("composition_version")
+        if meta.get("composition_version") == "current-source-v2"
+        else None,
         "questions": questions,
         "answered_question_ids": [r["id"] for r in rows if r["answered"]],
         "discarded": meta.get("discarded", 0),
@@ -204,22 +185,15 @@ def _build_gate(conn: sqlite3.Connection, session_id: int, today: date | None) -
     multiplier = int(penalty.get("multiplier", 1)) if due else 1
     n = target_count(len(chunks), multiplier)
 
-    bank = _bank(conn, session_id, round(BANK_SHARE * n))
-    seen = {_norm(r["stem"]) for r in bank}
-    fill = cloze_questions(chunks, n - len(bank), seen, seed=session_id)
+    # Current-source quota and scoring cannot be filled by older cards.
+    # Optional FSRS due supplements have a separate review authority.
+    fill = cloze_questions(chunks, n, set(), seed=session_id)
     newly_proven = [qid for q in fill if (qid := _store(conn, q)) is not None]
     if not newly_proven:
         raise GateError("Jarvis could not build source-text questions. Try a longer reading range.")
 
     position = 0
     ids = []
-    for row in bank:
-        conn.execute(
-            "insert into gate_question(session_id,question_id,position,interleaved) values (?,?,?,1)",
-            (session_id, row["id"], position),
-        )
-        ids.append(row["id"])
-        position += 1
     for qid in newly_proven:
         conn.execute(
             "insert into gate_question(session_id,question_id,position,interleaved) values (?,?,?,0)",
@@ -236,6 +210,8 @@ def _build_gate(conn: sqlite3.Connection, session_id: int, today: date | None) -
         "fallback_used": True,
         "short_range": position < MIN_Q,
         "source_checked_question_ids": ids,
+        "composition_version": "current-source-v2",
+        "supplement_target": min(6, round(BANK_SHARE * n)),
         "source_checked_fingerprints": {str(qid): read_proof(conn, qid) for qid in ids},
     }
     conn.execute(

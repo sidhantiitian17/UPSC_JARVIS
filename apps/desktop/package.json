@@ -1,7 +1,7 @@
 {
   "name": "desktop",
   "version": "1.0.0",
-  "description": "UPSC JARVIS desktop app (electron-vite react-ts template)",
+  "description": "UPSC JARVIS desktop study workspace",
   "main": "./out/main/index.js",
   "author": "UPSC JARVIS owner",
   "homepage": "",
@@ -15,10 +15,10 @@
     "dev": "electron-vite dev",
     "build": "npm run typecheck && electron-vite build",
     "postinstall": "install-electron",
-    "build:unpack": "npm run build && electron-builder --dir",
-    "build:win": "npm run build && electron-builder --win",
-    "build:mac": "electron-vite build && electron-builder --mac",
-    "build:linux": "electron-vite build && electron-builder --linux",
+    "build:unpack": "node build/packaging-unavailable.cjs",
+    "build:win": "node build/packaging-unavailable.cjs",
+    "build:mac": "node build/packaging-unavailable.cjs",
+    "build:linux": "node build/packaging-unavailable.cjs",
     "test": "vitest run --passWithNoTests",
     "e2e": "node e2e/launch-smoke.mjs"
   },
