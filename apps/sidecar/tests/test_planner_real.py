@@ -203,6 +203,7 @@ def test_backward_plan_is_saved_revised_and_withdrawn(kit):
     )
     assert reopened.get("/planner/backward-plan").json()["plan"]["revision"] == view["plan"]["revision"]
 
+    kit.state.apply_ontology(kit.nodes)  # the reopened app loaded the bundled syllabus
     _, _, second = kit.backward(capacity=120, revision=view["plan"]["revision"])
     revision = second.json()["plan"]["revision"]
     assert second.status_code == 200 and revision != view["plan"]["revision"]
@@ -241,12 +242,12 @@ def test_saved_backward_plan_feeds_the_daily_plan(kit):
 
 def test_changed_topics_are_left_out_with_a_note(kit):
     kit.backward(capacity=90)
-    renamed = [n if n.id != "m1" else FlatNode("m1", "s", "Renamed", "microtheme", None, 0, 40, True, "owner")
-               for n in kit.nodes]  # fmt: skip
+    new = FlatNode("m2", "s", "Renamed", "microtheme", None, 1, None, True, "owner")
+    renamed = [new if n.id == "m2" else n for n in kit.nodes]
     kit.state.apply_ontology(renamed)
     assert kit.ok("GET", "/backward-plan")["state"] == "needs_revision"
     plan = kit.plan(5)
-    assert all(b["node_id"] != "m1" for b in plan["blocks"])
+    assert all(b["node_id"] != "m2" for b in plan["blocks"])
     assert any("revise" in n.lower() for n in plan["notes"])
 
 
@@ -263,7 +264,8 @@ def read_session(conn, day, pages, mins, nodes=(), passed=1):
     ).lastrowid
     chunk = [
         conn.execute(
-            "insert into chunk(document_id,page,ordinal,text) values(?,?,?,'t')", (did, p, p)
+            "insert into chunk(document_id,page,ordinal,text,char_start,char_end) values(?,?,?,'t',0,1)",
+            (did, p, p),
         ).lastrowid
         for p in (1, pages)
     ]
@@ -321,8 +323,7 @@ def test_last_sixty_has_revision_and_tests_only_with_a_one_day_override(kit):
     assert saved.status_code == 200, saved.text
     revision = sum(b["minutes"] for b in plan["blocks"] if b["kind"] == "revision")
     assert saved.json()["study_minutes"] == revision
-    draft = kit.ok("POST", "/multiday-recovery", missed_days=[(DAY - timedelta(days=1)).isoformat()],
-                   future_days=[{"day": DAY.isoformat(), "capacity_minutes": 960}])  # fmt: skip
+    draft, _, _ = kit.backward(capacity=960)  # revision and test blocks count as committed time
     assert draft["days"][0]["existing_commitment_minutes"] == plan["planned_minutes"]
 
     body = {"day": DAY.isoformat(), "normal_plan": True}

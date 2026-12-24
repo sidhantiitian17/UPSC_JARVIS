@@ -3045,6 +3045,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/planner/backward-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Backward Plan */
+        get: operations["get_backward_plan_planner_backward_plan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/planner/backward-plan/estimates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Backward Estimates */
+        get: operations["backward_estimates_planner_backward_plan_estimates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/planner/backward-plan/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save Backward Plan */
+        post: operations["save_backward_plan_planner_backward_plan_save_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/planner/backward-plan/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw Backward Plan */
+        post: operations["withdraw_backward_plan_planner_backward_plan_withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/planner/catch-up/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Catch Up */
+        post: operations["check_catch_up_planner_catch_up_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/planner/catch-up/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Catch Up */
+        post: operations["start_catch_up_planner_catch_up_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/planner/commit": {
         parameters: {
             query?: never;
@@ -3125,6 +3227,23 @@ export interface paths {
         put?: never;
         /** Clear Intention */
         post: operations["clear_intention_planner_intention_clear_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/planner/last-60": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Last 60 */
+        put: operations["put_last_60_planner_last_60_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3398,6 +3517,24 @@ export interface paths {
         put?: never;
         /** Confirm Topic Day */
         post: operations["confirm_topic_day_planner_topic_schedule_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/planner/windows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Windows */
+        get: operations["get_windows_planner_windows_get"];
+        /** Put Windows */
+        put: operations["put_windows_planner_windows_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5731,6 +5868,17 @@ export interface components {
              */
             restored: true;
         };
+        /** BackwardPlanView */
+        BackwardPlanView: {
+            plan: components["schemas"]["SavedPlan"] | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "none" | "current" | "needs_revision" | "ended";
+            /** Today */
+            today: components["schemas"]["TodayTopic"][];
+        };
         /** BadDayIn */
         BadDayIn: {
             /** Active */
@@ -5815,16 +5963,24 @@ export interface components {
         };
         /** Block */
         Block: {
+            /** Ends */
+            ends?: string | null;
             /** Kind */
             kind: string;
             /** Minutes */
             minutes: number;
+            /** Node Id */
+            node_id?: string | null;
             /** Reason */
             reason: string;
+            /** Starts */
+            starts?: string | null;
             /** Subject */
             subject: string | null;
             /** Subject Id */
             subject_id: string | null;
+            /** Topic */
+            topic?: string | null;
         };
         /** BookCandidate */
         BookCandidate: {
@@ -6182,6 +6338,32 @@ export interface components {
             /** Nodes */
             nodes: components["schemas"]["Node"][];
         };
+        /** CatchUpOut */
+        CatchUpOut: {
+            /**
+             * Done Count
+             * @default 0
+             */
+            done_count: number;
+            /** Finished At */
+            finished_at?: string | null;
+            /**
+             * Missed Day
+             * Format: date
+             */
+            missed_day: string;
+            /** Needed */
+            needed?: number | null;
+            /** Route */
+            route?: ("review" | "reading") | null;
+            /** Started At */
+            started_at?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "due" | "started" | "done";
+        };
         /** CategoryOut */
         CategoryOut: {
             /** Count */
@@ -6313,6 +6495,8 @@ export interface components {
         };
         /** CommitIn */
         CommitIn: {
+            /** Clock From */
+            clock_from?: string | null;
             /** Free Hours */
             free_hours: number;
             /**
@@ -6329,6 +6513,12 @@ export interface components {
             blocks: components["schemas"]["Block"][];
             /** Free Minutes */
             free_minutes: number;
+            /**
+             * Source
+             * @default daily
+             * @enum {string}
+             */
+            source: "daily" | "topic_calendar";
             /** Study Minutes */
             study_minutes: number;
         };
@@ -6797,8 +6987,19 @@ export interface components {
             blocks: components["schemas"]["Block"][];
             /** Catch Up */
             catch_up: boolean;
+            /**
+             * Clock From
+             * Format: date-time
+             */
+            clock_from: string;
             /** Free Minutes */
             free_minutes: number;
+            /**
+             * Mode
+             * @default normal
+             * @enum {string}
+             */
+            mode: "normal" | "last_60";
             /** Notes */
             notes: string[];
             /** Planned Minutes */
@@ -7285,6 +7486,28 @@ export interface components {
                 "thesis" | "perspectives" | "counterargument" | "outline" | "conclusion"
             ][];
             source: components["schemas"]["jarvis__mains__opinion_bank__Review"];
+        };
+        /** Estimate */
+        Estimate: {
+            /** Minutes */
+            minutes: number | null;
+            /** Node Id */
+            node_id: string;
+            /** Remaining Pages */
+            remaining_pages: number | null;
+            /** Target Pages */
+            target_pages: number | null;
+        };
+        /** Estimates */
+        Estimates: {
+            /** Items */
+            items: components["schemas"]["Estimate"][];
+            /** Minutes Per Page */
+            minutes_per_page: number | null;
+            /** Pages */
+            pages: number;
+            /** Sessions */
+            sessions: number;
         };
         /** Event */
         Event: {
@@ -7907,6 +8130,19 @@ export interface components {
         LabVersionOut: {
             /** Version */
             version: number;
+        };
+        /** LastSixtyOut */
+        LastSixtyOut: {
+            /** Active */
+            active: boolean;
+            /** Days Left */
+            days_left: number | null;
+            /** Exam Date */
+            exam_date: string | null;
+            /** In Last 60 */
+            in_last_60: boolean;
+            /** Overridden Today */
+            overridden_today: boolean;
         };
         /** LectureHit */
         LectureHit: {
@@ -9295,6 +9531,16 @@ export interface components {
              */
             mode: "sociology" | "essay" | "ethics";
         };
+        /** OverrideIn */
+        OverrideIn: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Normal Plan */
+            normal_plan: boolean;
+        };
         /** PageSuggestion */
         PageSuggestion: {
             /** Page */
@@ -9628,6 +9874,12 @@ export interface components {
             catch_up: boolean;
             /** Free Minutes */
             free_minutes: number;
+            /**
+             * Mode
+             * @default normal
+             * @enum {string}
+             */
+            mode: "normal" | "last_60";
             /** Notes */
             notes: string[];
             /** Planned Minutes */
@@ -11086,6 +11338,16 @@ export interface components {
             /** Year */
             year: number;
         };
+        /** SaveBackwardPlan */
+        SaveBackwardPlan: {
+            /** Confirmed */
+            confirmed: boolean;
+            /** Expected Revision */
+            expected_revision: string | null;
+            /** Preview Digest */
+            preview_digest: string;
+            request: components["schemas"]["LongRangeRequest"];
+        };
         /** SaveCompilation */
         SaveCompilation: {
             /**
@@ -11178,6 +11440,29 @@ export interface components {
             digest: string;
             /** Filename */
             filename: string;
+        };
+        /** SavedPlan */
+        SavedPlan: {
+            /** Days */
+            days: {
+                [key: string]: components["schemas"]["Allocation"][];
+            };
+            request: components["schemas"]["LongRangeRequest"];
+            /** Revision */
+            revision: string;
+            /**
+             * Saved At
+             * Format: date-time
+             */
+            saved_at: string;
+            /** Targets */
+            targets: components["schemas"]["TargetResult"][];
+            /** Total Allocated Minutes */
+            total_allocated_minutes: number;
+            /** Total Requested Minutes */
+            total_requested_minutes: number;
+            /** Total Shortfall Minutes */
+            total_shortfall_minutes: number;
         };
         /** SavedSources */
         SavedSources: {
@@ -11837,9 +12122,11 @@ export interface components {
         };
         /** StatusOut */
         StatusOut: {
+            catch_up?: components["schemas"]["CatchUpOut"] | null;
             /** Catch Up Due */
             catch_up_due: boolean;
             committed_today: components["schemas"]["Committed"] | null;
+            last_60: components["schemas"]["LastSixtyOut"];
             yesterday: components["schemas"]["Yesterday"] | null;
         };
         /** StepOut */
@@ -12401,6 +12688,19 @@ export interface components {
             /** Verified Minutes Week */
             verified_minutes_week: number;
         };
+        /** TodayTopic */
+        TodayTopic: {
+            /** Minutes */
+            minutes: number;
+            /** Node Id */
+            node_id: string;
+            /** Subject */
+            subject: string | null;
+            /** Subject Id */
+            subject_id: string | null;
+            /** Title */
+            title: string;
+        };
         /** ToolArguments */
         ToolArguments: {
             /** Approval Id */
@@ -12841,6 +13141,30 @@ export interface components {
             overdue: number;
             /** Remaining Today */
             remaining_today: number;
+        };
+        /**
+         * Window
+         * @description A same-day window. An end of 00:00 means midnight; a later night needs a second window.
+         */
+        Window: {
+            /** End */
+            end: string;
+            /** Start */
+            start: string;
+            /** Weekdays */
+            weekdays: number[];
+        };
+        /** Windows */
+        Windows: {
+            /** Windows */
+            windows: components["schemas"]["Window"][];
+        };
+        /** WithdrawBackwardPlan */
+        WithdrawBackwardPlan: {
+            /** Confirmed */
+            confirmed: boolean;
+            /** Expected Revision */
+            expected_revision: string;
         };
         /** Withdrawn */
         Withdrawn: {
@@ -20706,6 +21030,152 @@ export interface operations {
             };
         };
     };
+    get_backward_plan_planner_backward_plan_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackwardPlanView"];
+                };
+            };
+        };
+    };
+    backward_estimates_planner_backward_plan_estimates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Estimates"];
+                };
+            };
+        };
+    };
+    save_backward_plan_planner_backward_plan_save_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveBackwardPlan"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackwardPlanView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_backward_plan_planner_backward_plan_withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithdrawBackwardPlan"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackwardPlanView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_catch_up_planner_catch_up_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatchUpOut"];
+                };
+            };
+        };
+    };
+    start_catch_up_planner_catch_up_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatchUpOut"];
+                };
+            };
+        };
+    };
     commit_planner_commit_post: {
         parameters: {
             query?: never;
@@ -20878,6 +21348,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IntentionSnapshot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_last_60_planner_last_60_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LastSixtyOut"];
                 };
             };
             /** @description Validation Error */
@@ -21462,6 +21965,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TopicScheduleView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_windows_planner_windows_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Windows"];
+                };
+            };
+        };
+    };
+    put_windows_planner_windows_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Windows"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Windows"];
                 };
             };
             /** @description Validation Error */

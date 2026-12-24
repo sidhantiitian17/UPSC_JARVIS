@@ -1201,6 +1201,44 @@
         "title": "BackupRestoreOut",
         "type": "object"
       },
+      "BackwardPlanView": {
+        "properties": {
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SavedPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "none",
+              "current",
+              "needs_revision",
+              "ended"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "today": {
+            "items": {
+              "$ref": "#/components/schemas/TodayTopic"
+            },
+            "title": "Today",
+            "type": "array"
+          }
+        },
+        "required": [
+          "state",
+          "plan",
+          "today"
+        ],
+        "title": "BackwardPlanView",
+        "type": "object"
+      },
       "BadDayIn": {
         "properties": {
           "active": {
@@ -1458,6 +1496,17 @@
       },
       "Block": {
         "properties": {
+          "ends": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends"
+          },
           "kind": {
             "title": "Kind",
             "type": "string"
@@ -1466,9 +1515,31 @@
             "title": "Minutes",
             "type": "integer"
           },
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Id"
+          },
           "reason": {
             "title": "Reason",
             "type": "string"
+          },
+          "starts": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts"
           },
           "subject": {
             "anyOf": [
@@ -1491,6 +1562,17 @@
               }
             ],
             "title": "Subject Id"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
           }
         },
         "required": [
@@ -2538,6 +2620,85 @@
         "title": "Catalogue",
         "type": "object"
       },
+      "CatchUpOut": {
+        "properties": {
+          "done_count": {
+            "default": 0,
+            "title": "Done Count",
+            "type": "integer"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "missed_day": {
+            "format": "date",
+            "title": "Missed Day",
+            "type": "string"
+          },
+          "needed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needed"
+          },
+          "route": {
+            "anyOf": [
+              {
+                "enum": [
+                  "review",
+                  "reading"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "enum": [
+              "due",
+              "started",
+              "done"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "missed_day",
+          "status"
+        ],
+        "title": "CatchUpOut",
+        "type": "object"
+      },
       "CategoryOut": {
         "properties": {
           "count": {
@@ -2911,6 +3072,18 @@
       "CommitIn": {
         "additionalProperties": false,
         "properties": {
+          "clock_from": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clock From"
+          },
           "free_hours": {
             "maximum": 16.0,
             "minimum": 1.0,
@@ -2948,6 +3121,15 @@
           "free_minutes": {
             "title": "Free Minutes",
             "type": "integer"
+          },
+          "source": {
+            "default": "daily",
+            "enum": [
+              "daily",
+              "topic_calendar"
+            ],
+            "title": "Source",
+            "type": "string"
           },
           "study_minutes": {
             "title": "Study Minutes",
@@ -4136,9 +4318,23 @@
             "title": "Catch Up",
             "type": "boolean"
           },
+          "clock_from": {
+            "format": "date-time",
+            "title": "Clock From",
+            "type": "string"
+          },
           "free_minutes": {
             "title": "Free Minutes",
             "type": "integer"
+          },
+          "mode": {
+            "default": "normal",
+            "enum": [
+              "normal",
+              "last_60"
+            ],
+            "title": "Mode",
+            "type": "string"
           },
           "notes": {
             "items": {
@@ -4168,7 +4364,8 @@
           "catch_up",
           "notes",
           "preview_date",
-          "preview_digest"
+          "preview_digest",
+          "clock_from"
         ],
         "title": "DailyPreview",
         "type": "object"
@@ -5587,6 +5784,93 @@
           "source"
         ],
         "title": "EssayPreviewOut",
+        "type": "object"
+      },
+      "Estimate": {
+        "properties": {
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "remaining_pages": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Pages"
+          },
+          "target_pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Pages"
+          }
+        },
+        "required": [
+          "node_id",
+          "target_pages",
+          "remaining_pages",
+          "minutes"
+        ],
+        "title": "Estimate",
+        "type": "object"
+      },
+      "Estimates": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Estimate"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "minutes_per_page": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes Per Page"
+          },
+          "pages": {
+            "title": "Pages",
+            "type": "integer"
+          },
+          "sessions": {
+            "title": "Sessions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "minutes_per_page",
+          "sessions",
+          "pages",
+          "items"
+        ],
+        "title": "Estimates",
         "type": "object"
       },
       "Event": {
@@ -7371,6 +7655,54 @@
           "version"
         ],
         "title": "LabVersionOut",
+        "type": "object"
+      },
+      "LastSixtyOut": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "days_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Left"
+          },
+          "exam_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Date"
+          },
+          "in_last_60": {
+            "title": "In Last 60",
+            "type": "boolean"
+          },
+          "overridden_today": {
+            "title": "Overridden Today",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "exam_date",
+          "days_left",
+          "in_last_60",
+          "overridden_today",
+          "active"
+        ],
+        "title": "LastSixtyOut",
         "type": "object"
       },
       "LectureHit": {
@@ -11333,6 +11665,26 @@
         "title": "OutlineView",
         "type": "object"
       },
+      "OverrideIn": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "normal_plan": {
+            "title": "Normal Plan",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "day",
+          "normal_plan"
+        ],
+        "title": "OverrideIn",
+        "type": "object"
+      },
       "PageSuggestion": {
         "additionalProperties": false,
         "properties": {
@@ -12279,6 +12631,15 @@
           "free_minutes": {
             "title": "Free Minutes",
             "type": "integer"
+          },
+          "mode": {
+            "default": "normal",
+            "enum": [
+              "normal",
+              "last_60"
+            ],
+            "title": "Mode",
+            "type": "string"
           },
           "notes": {
             "items": {
@@ -16465,6 +16826,43 @@
         "title": "Save",
         "type": "object"
       },
+      "SaveBackwardPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "expected_revision": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Revision"
+          },
+          "preview_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Preview Digest",
+            "type": "string"
+          },
+          "request": {
+            "$ref": "#/components/schemas/LongRangeRequest"
+          }
+        },
+        "required": [
+          "request",
+          "preview_digest",
+          "expected_revision",
+          "confirmed"
+        ],
+        "title": "SaveBackwardPlan",
+        "type": "object"
+      },
       "SaveCompilation": {
         "additionalProperties": false,
         "properties": {
@@ -16741,6 +17139,66 @@
           "digest"
         ],
         "title": "SavedCompilation",
+        "type": "object"
+      },
+      "SavedPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/Allocation"
+              },
+              "type": "array"
+            },
+            "maxProperties": 730,
+            "title": "Days",
+            "type": "object"
+          },
+          "request": {
+            "$ref": "#/components/schemas/LongRangeRequest"
+          },
+          "revision": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Revision",
+            "type": "string"
+          },
+          "saved_at": {
+            "format": "date-time",
+            "title": "Saved At",
+            "type": "string"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/TargetResult"
+            },
+            "title": "Targets",
+            "type": "array"
+          },
+          "total_allocated_minutes": {
+            "title": "Total Allocated Minutes",
+            "type": "integer"
+          },
+          "total_requested_minutes": {
+            "title": "Total Requested Minutes",
+            "type": "integer"
+          },
+          "total_shortfall_minutes": {
+            "title": "Total Shortfall Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "saved_at",
+          "request",
+          "targets",
+          "days",
+          "total_requested_minutes",
+          "total_allocated_minutes",
+          "total_shortfall_minutes"
+        ],
+        "title": "SavedPlan",
         "type": "object"
       },
       "SavedSources": {
@@ -18812,6 +19270,16 @@
       },
       "StatusOut": {
         "properties": {
+          "catch_up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CatchUpOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "catch_up_due": {
             "title": "Catch Up Due",
             "type": "boolean"
@@ -18825,6 +19293,9 @@
                 "type": "null"
               }
             ]
+          },
+          "last_60": {
+            "$ref": "#/components/schemas/LastSixtyOut"
           },
           "yesterday": {
             "anyOf": [
@@ -18840,7 +19311,8 @@
         "required": [
           "committed_today",
           "yesterday",
-          "catch_up_due"
+          "catch_up_due",
+          "last_60"
         ],
         "title": "StatusOut",
         "type": "object"
@@ -20493,6 +20965,53 @@
         "title": "TodayOut",
         "type": "object"
       },
+      "TodayTopic": {
+        "properties": {
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "subject_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "title",
+          "subject_id",
+          "subject",
+          "minutes"
+        ],
+        "title": "TodayTopic",
+        "type": "object"
+      },
       "ToolArguments": {
         "additionalProperties": false,
         "properties": {
@@ -21839,6 +22358,78 @@
           "by_source"
         ],
         "title": "WeeklyReviewQueue",
+        "type": "object"
+      },
+      "Window": {
+        "additionalProperties": false,
+        "description": "A same-day window. An end of 00:00 means midnight; a later night needs a second window.",
+        "properties": {
+          "end": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Start",
+            "type": "string"
+          },
+          "weekdays": {
+            "items": {
+              "maximum": 7.0,
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Weekdays",
+            "type": "array"
+          }
+        },
+        "required": [
+          "weekdays",
+          "start",
+          "end"
+        ],
+        "title": "Window",
+        "type": "object"
+      },
+      "Windows": {
+        "additionalProperties": false,
+        "properties": {
+          "windows": {
+            "items": {
+              "$ref": "#/components/schemas/Window"
+            },
+            "maxItems": 21,
+            "title": "Windows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "windows"
+        ],
+        "title": "Windows",
+        "type": "object"
+      },
+      "WithdrawBackwardPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "expected_revision": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Expected Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "confirmed"
+        ],
+        "title": "WithdrawBackwardPlan",
         "type": "object"
       },
       "Withdrawn": {
@@ -34951,6 +35542,172 @@
         ]
       }
     },
+    "/planner/backward-plan": {
+      "get": {
+        "operationId": "get_backward_plan_planner_backward_plan_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackwardPlanView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Backward Plan",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
+    "/planner/backward-plan/estimates": {
+      "get": {
+        "operationId": "backward_estimates_planner_backward_plan_estimates_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Estimates"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Backward Estimates",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
+    "/planner/backward-plan/save": {
+      "post": {
+        "operationId": "save_backward_plan_planner_backward_plan_save_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveBackwardPlan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackwardPlanView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Backward Plan",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
+    "/planner/backward-plan/withdraw": {
+      "post": {
+        "operationId": "withdraw_backward_plan_planner_backward_plan_withdraw_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawBackwardPlan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackwardPlanView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Withdraw Backward Plan",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
+    "/planner/catch-up/check": {
+      "post": {
+        "operationId": "check_catch_up_planner_catch_up_check_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatchUpOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Check Catch Up",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
+    "/planner/catch-up/start": {
+      "post": {
+        "operationId": "start_catch_up_planner_catch_up_start_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatchUpOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Start Catch Up",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
     "/planner/commit": {
       "post": {
         "operationId": "commit_planner_commit_post",
@@ -35170,6 +35927,47 @@
           }
         },
         "summary": "Clear Intention",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
+    "/planner/last-60": {
+      "put": {
+        "operationId": "put_last_60_planner_last_60_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OverrideIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LastSixtyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Last 60",
         "tags": [
           "planner"
         ]
@@ -36062,6 +36860,66 @@
           }
         },
         "summary": "Confirm Topic Day",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
+    "/planner/windows": {
+      "get": {
+        "operationId": "get_windows_planner_windows_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Windows"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Windows",
+        "tags": [
+          "planner"
+        ]
+      },
+      "put": {
+        "operationId": "put_windows_planner_windows_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Windows"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Windows"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Windows",
         "tags": [
           "planner"
         ]
