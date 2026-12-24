@@ -245,7 +245,10 @@ export function TodayScreen(): React.JSX.Element {
       />
     </Fragment>,
     <Fragment key="plan">
-      <PlanCard />
+      <PlanCard
+        onReview={data && waiting === null ? () => setReviewing(true) : undefined}
+        onRead={() => navigate('/study')}
+      />
     </Fragment>,
     <Fragment key="topic-calendar">
       <TopicCalendar />

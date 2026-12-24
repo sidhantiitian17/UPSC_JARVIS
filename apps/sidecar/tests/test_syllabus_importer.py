@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from jarvis.syllabus.importer import TYPO_FIXES, build_ontology, main, write_ontology
+from jarvis.state import DEFAULT_SYLLABUS
+from jarvis.syllabus.importer import TYPO_FIXES, add_drafts, build_ontology, main, write_ontology
 from jarvis.syllabus.ontology import load_ontology
 
 MD = Path(__file__).resolve().parents[3] / "datasets" / "syllabus" / "cse-2026-mains.md"
@@ -124,3 +125,57 @@ def test_regenerating_is_deterministic(tmp_path):
 def test_a_document_without_the_expected_structure_is_rejected():
     with pytest.raises(ValueError):
         build_ontology("---\nx: y\n---\nnothing useful here")
+
+
+# ---- draft micro-themes (specs/syllabus-draft-microthemes.feature) ----
+
+
+def test_shipped_files_match_the_generator(tmp_path):
+    assert main([str(MD), str(tmp_path)]) == 0
+    for p in tmp_path.glob("*.yaml"):
+        assert p.read_text(encoding="utf-8") == (DEFAULT_SYLLABUS / p.name).read_text(encoding="utf-8")
+
+
+def test_drafts_only_add_nodes_and_are_never_reviewed(roots):
+    shipped = {n.id: n for n in load_ontology(DEFAULT_SYLLABUS)}
+    official = by_id(roots)
+    for node_id, n in official.items():
+        assert (shipped[node_id].title, shipped[node_id].kind) == (n["title"], n["kind"])
+    added = [n for i, n in shipped.items() if i not in official]
+    assert added and all(n.source == "draft" and not n.reviewed and n.target_pages is None for n in added)
+    assert not any(n.reviewed for n in shipped.values())
+
+
+def test_every_area_has_its_drafts():
+    nodes = load_ontology(DEFAULT_SYLLABUS)
+    parents = {n.parent_id for n in nodes if n.kind == "microtheme"}
+    for n in nodes:
+        if n.kind == "topic" and n.id.startswith("gs") and n.id != "gs4.ethics.intro":
+            assert n.id in parents, n.id
+        if n.kind == "subject" and n.paper == "PRE-GS1":
+            assert n.id in parents, n.id
+    kinds = {(n.paper, n.kind) for n in nodes}
+    assert {("SOC1", "concept"), ("SOC2", "concept"), ("SOC1", "thinker"), ("SOC2", "thinker")} <= kinds
+    assert {("PRE-CSAT", "microtheme"), ("ESSAY", "microtheme")} <= kinds
+
+
+def test_ids_that_existed_before_the_drafts_are_still_there():
+    ids = {n.id for n in load_ontology(DEFAULT_SYLLABUS)}
+    assert {
+        "pre", "pre.current", "pre.history", "pre.geography", "pre.polity", "pre.economy",
+        "pre.environment", "pre.science", "essay", "essay.essay",
+    } <= ids  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    "drafts,named",
+    [
+        ({"gs1.nope": {"microtheme": {"a": "A"}}}, "gs1.nope"),
+        ({"gs1.culture": {"microtheme": {"p1": "Clash"}}}, "gs1.culture.p1"),
+        ({"gs1.culture.p1": {"topic": {"a": "A"}}}, "topic"),
+        ({"gs1.culture.p1": {"microtheme": {"a": " "}}}, "gs1.culture.p1.a"),
+    ],
+)
+def test_bad_drafts_are_refused_by_name(drafts, named):
+    with pytest.raises(ValueError, match=named):
+        add_drafts(build_ontology(MD.read_text(encoding="utf-8")), {"version": 1, "drafts": drafts})

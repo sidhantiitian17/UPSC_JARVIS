@@ -1,0 +1,389 @@
+"""Make a scanned book searchable: background job, marking, owner corrections, restart."""
+
+import hashlib
+import json
+import shutil
+import threading
+import time
+from pathlib import Path
+
+import pypdfium2 as pdfium
+import pytest
+from fastapi.testclient import TestClient
+
+from jarvis.app import create_app
+from jarvis.library import ocr_jobs
+from jarvis.mains import ocr, ocr_engine
+from tests.pdfgen import make_pdf
+
+AUTH = {"Authorization": "Bearer " + "x" * 32}
+TESSERACT = shutil.which("tesseract")
+real_engine = pytest.mark.skipif(TESSERACT is None, reason="Tesseract is not installed here")
+
+PAGES = [
+    "Article 14 of the Constitution guarantees equality before the law to every person. "
+    "Parliament passed the amendment in 1978 after a long debate.",
+    "The Finance Commission is constituted every five years under Article 280. "
+    "It recommends how taxes are shared between the Union and the States.",
+    "The Election Commission of India supervises elections under Article 324. "
+    "The President appoints the Chief Election Commissioner.",
+]
+
+
+def image_pdf(pages: list[str], dest: Path) -> None:
+    """A real scan: every page is only a picture of the text."""
+    with pdfium.PdfDocument(make_pdf(pages)) as source, pdfium.PdfDocument.new() as out:
+        for index in range(len(source)):
+            bitmap = source[index].render(scale=3)
+            page = out.new_page(612, 792)
+            image = pdfium.PdfImage.new(out)
+            image.set_bitmap(bitmap)
+            image.set_matrix(pdfium.PdfMatrix().scale(612, 792))
+            page.insert_obj(image)
+            page.gen_content()
+        out.save(str(dest))
+
+
+def ocr_page(text: str, page: int, confidence: float = 91.0) -> ocr.OcrPage:
+    words, at = [], 0
+    for token in text.split(" "):
+        words.append(
+            ocr.OcrWord(text=token, start=at, end=at + len(token), confidence=confidence, box=(1, 2, 3, 4))
+        )
+        at += len(token) + 1
+    return ocr.OcrPage(
+        page=page, text=text, confidence=confidence if text else None, width=100, height=100, words=words
+    )
+
+
+@pytest.fixture
+def engine(monkeypatch):
+    found = ocr_engine.Engine(
+        path=Path("/fake/tesseract"), version="5.3.4", languages=("eng", "hin"), source="standard"
+    )
+    monkeypatch.setattr(ocr_engine, "find_engine", lambda **_: found)
+    return found
+
+
+class Reader:
+    """Fake OCR: gives fixed text and can hold a page open or fail it."""
+
+    def __init__(self, pages: list[str]) -> None:
+        self.pages = pages
+        self.calls: list[int] = []
+        self.failing: set[int] = set()
+        self.hold: threading.Event | None = None
+
+    def __call__(self, source, *, page, languages, stop, **_):
+        self.calls.append(page)
+        while self.hold is not None and not self.hold.is_set():
+            if stop():
+                raise ocr.OcrStopped
+            time.sleep(0.005)
+        if page in self.failing:
+            raise ValueError("unreadable")
+        return ocr_page(self.pages[page - 1], page)
+
+
+@pytest.fixture
+def reader(monkeypatch, engine):
+    fake = Reader(PAGES)
+    monkeypatch.setattr(ocr, "recognise", fake)
+    return fake
+
+
+def open_app(tmp_path):
+    return create_app("x" * 32, data_dir=tmp_path / "profile", provider_builder=lambda *_: {})
+
+
+def scanned(tmp_path, client, pages=3):
+    pdf = tmp_path / "scan.pdf"
+    pdf.write_bytes(make_pdf([""] * pages))
+    added = client.post("/library/documents", json={"path": str(pdf)}).json()
+    assert added["scanned"] and "make it searchable" in added["warning"]
+    return pdf, added["id"]
+
+
+def act(client, doc, action, **extra):
+    return client.post(f"/library/documents/{doc}/ocr", json={"action": action, "confirmed": True, **extra})
+
+
+def wait(client, doc, *states, seconds=20):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        found = client.get(f"/library/documents/{doc}/ocr").json()
+        if found["status"] in states:
+            return found
+        time.sleep(0.01)
+    raise AssertionError(found)
+
+
+def test_nothing_is_read_until_the_owner_starts(tmp_path, reader):
+    client = TestClient(open_app(tmp_path), headers=AUTH)
+    _, doc = scanned(tmp_path, client)
+    state = client.get(f"/library/documents/{doc}/ocr").json()
+    assert state["status"] == "none" and state["pages_done"] == 0 and state["page_count"] == 3
+    url = f"/library/documents/{doc}/ocr"
+    assert client.post(url, json={"action": "start", "confirmed": False}).status_code == 422
+    assert client.post(url, json={"action": "start", "confirmed": True, "x": 1}).status_code == 422
+    assert act(client, doc, "start", languages="fra").status_code == 422
+    assert act(client, 999, "start").status_code == 404
+    assert act(client, doc, "pause").status_code == 409
+    assert reader.calls == []
+
+
+def test_ocr_paragraphs_are_searchable_marked_and_studyable(tmp_path, reader):
+    app = open_app(tmp_path)
+    client = TestClient(app, headers=AUTH)
+    pdf, doc = scanned(tmp_path, client)
+    before = pdf.read_bytes()
+    assert act(client, doc, "start").status_code == 200
+    done = wait(client, doc, "done")
+    assert (done["pages_done"], done["pages_failed"], done["confidence"]) == (3, 0, 91.0)
+    assert pdf.read_bytes() == before
+    book = client.get(f"/library/documents/{doc}").json()
+    assert book["scanned"] is True and book["chunks"] == 3
+
+    hit = client.get("/library/search", params={"q": "Finance Commission"}).json()[0]
+    assert (hit["page"], hit["text_source"], hit["confidence"]) == (2, "ocr", 91.0)
+    first = client.get(f"/library/documents/{doc}/pages/1/chunks").json()
+    last = client.get(f"/library/documents/{doc}/pages/3/chunks").json()
+    assert first[0]["text_source"] == "ocr" and first[0]["text"] == PAGES[0]
+    page = client.get(f"/library/documents/{doc}/pages/1/ocr").json()
+    assert page["source"] == "ocr" and page["text"] == PAGES[0] and page["low_words"] == []
+
+    session = client.post("/sessions", json={"document_id": doc, "start_chunk_id": first[0]["id"]}).json()
+    ended = client.post(
+        f"/sessions/{session['id']}/end",
+        json={"end_chunk_id": last[0]["id"], "focused_seconds": 600},
+    )
+    assert ended.status_code == 200, ended.text
+    assert ended.json()["tags"] or ended.json()["needs_tagging"]
+    gate = client.post(f"/sessions/{session['id']}/gate")
+    assert gate.status_code == 200, gate.text
+    assert gate.json()["questions"]
+
+    refused = act(client, doc, "cancel")
+    assert refused.status_code == 409 and "study session" in refused.json()["detail"]
+
+
+def test_native_paragraphs_are_not_marked(tmp_path, reader):
+    client = TestClient(open_app(tmp_path), headers=AUTH)
+    pdf = tmp_path / "text.pdf"
+    pdf.write_bytes(make_pdf(PAGES))
+    doc = client.post("/library/documents", json={"path": str(pdf)}).json()["id"]
+    chunk = client.get(f"/library/documents/{doc}/pages/1/chunks").json()[0]
+    assert "text_source" not in chunk and "confidence" not in chunk
+    assert act(client, doc, "start").status_code == 409
+
+
+def test_pause_resume_and_cancel(tmp_path, reader):
+    app = open_app(tmp_path)
+    client = TestClient(app, headers=AUTH)
+    _, doc = scanned(tmp_path, client)
+    reader.hold = threading.Event()
+    act(client, doc, "start")
+    while not reader.calls:
+        time.sleep(0.005)
+    # The app lock is free while a page is being read.
+    assert app.state.jarvis.lock.acquire(timeout=1)
+    app.state.jarvis.lock.release()
+    assert act(client, doc, "pause").json()["status"] == "paused"
+    ocr_jobs.runner(app.state.jarvis).join(5)
+    assert client.get(f"/library/documents/{doc}").json()["chunks"] == 0
+    reader.hold = None
+    assert act(client, doc, "resume").json()["status"] == "running"
+    wait(client, doc, "done")
+    assert reader.calls == [1, 1, 2, 3]
+    removed = act(client, doc, "cancel").json()
+    assert removed["status"] == "none" and removed["pages_done"] == 0
+    assert client.get("/library/search", params={"q": "Finance"}).json() == []
+    left = app.state.jarvis.conn.execute("select count(*) from setting where key like 'library_ocr_%'")
+    assert left.fetchone()[0] == 0
+
+
+def test_resume_after_restart_keeps_finished_pages(tmp_path, reader, monkeypatch):
+    monkeypatch.setattr(ocr_jobs, "RESTART_DELAY", 0)
+    app = open_app(tmp_path)
+    client = TestClient(app, headers=AUTH)
+    _, doc = scanned(tmp_path, client)
+    act(client, doc, "start")
+    wait(client, doc, "done")
+    # As if the app had been killed while page 2 was open.
+    conn = app.state.jarvis.conn
+    from jarvis.library import ocr_book
+
+    record = client.get(f"/library/documents/{doc}").json()
+    sha = conn.execute("select sha256 from document").fetchone()[0]
+    ocr_book.drop_page(conn, doc, sha, 2)
+    ocr_book.put_job(conn, sha, ocr_book.Job(status="running", languages="eng"))
+    conn.close()
+    reader.calls.clear()
+    again = TestClient(open_app(tmp_path), headers=AUTH)
+    assert wait(again, record["id"], "done")["pages_done"] == 3
+    assert reader.calls == [2]
+
+
+def test_failed_page_is_skipped_and_can_be_retried(tmp_path, reader):
+    client = TestClient(open_app(tmp_path), headers=AUTH)
+    _, doc = scanned(tmp_path, client)
+    reader.failing = {2}
+    act(client, doc, "start")
+    state = wait(client, doc, "done")
+    assert (state["pages_done"], state["pages_failed"]) == (2, 1)
+    reader.failing = set()
+    act(client, doc, "resume")
+    state = wait(client, doc, "done")
+    assert (state["pages_done"], state["pages_failed"]) == (3, 0)
+    assert reader.calls == [1, 2, 3, 2]
+
+
+def test_changed_pdf_or_lost_engine_pauses_with_a_reason(tmp_path, reader, monkeypatch):
+    client = TestClient(open_app(tmp_path), headers=AUTH)
+    pdf, doc = scanned(tmp_path, client)
+    raw = pdf.read_bytes()
+    pdf.write_bytes(raw + b" ")
+    act(client, doc, "start")
+    state = wait(client, doc, "paused")
+    assert "changed" in state["message"] and reader.calls == []
+    pdf.write_bytes(raw)
+    monkeypatch.setattr(ocr_engine, "find_engine", lambda **_: None)
+    refused = act(client, doc, "resume")
+    assert refused.status_code == 503 and "Tesseract" in refused.json()["detail"]
+
+
+def test_missing_language_is_refused(tmp_path, reader, monkeypatch):
+    only = ocr_engine.Engine(path=Path("/fake"), version="5", languages=("eng",), source="standard")
+    monkeypatch.setattr(ocr_engine, "find_engine", lambda **_: only)
+    client = TestClient(open_app(tmp_path), headers=AUTH)
+    _, doc = scanned(tmp_path, client)
+    refused = act(client, doc, "start", languages="eng+hin")
+    assert refused.status_code == 409 and "Hindi" in refused.json()["detail"]
+
+
+def test_owner_transcript_wins_before_and_after_ocr(tmp_path, reader):
+    client = TestClient(open_app(tmp_path), headers=AUTH)
+    pdf, doc = scanned(tmp_path, client)
+    sha = hashlib.sha256(pdf.read_bytes()).hexdigest()
+
+    def save(page, text):
+        key = {"document_id": doc, "page": page}
+        revision = client.post("/library/transcripts/status", json=key).json()["revision"]
+        body = {**key, "book_sha256": sha, "confirmed": True, "expected_revision": revision, "text": text}
+        return client.put("/library/transcripts", json=body)
+
+    assert save(1, "Owner corrected zebra page").status_code == 200
+    act(client, doc, "start")
+    wait(client, doc, "done")
+    assert reader.calls == [2, 3]
+    chunk = client.get(f"/library/documents/{doc}/pages/1/chunks").json()[0]
+    assert chunk["text"] == "Owner corrected zebra page" and chunk["text_source"] == "owner"
+    assert "confidence" not in chunk
+
+    old = client.get(f"/library/documents/{doc}/pages/2/chunks").json()[0]["id"]
+    assert save(2, "Owner corrected giraffe page").status_code == 200
+    changed = client.get(f"/library/documents/{doc}/pages/2/chunks").json()
+    # The same paragraph row is kept, so a bookmark on it still points somewhere.
+    assert [(c["id"], c["text"]) for c in changed] == [(old, "Owner corrected giraffe page")]
+    assert client.get("/library/search", params={"q": "giraffe"}).json()[0]["page"] == 2
+
+    def remove(page):
+        key = {"document_id": doc, "page": page}
+        revision = client.post("/library/transcripts/status", json=key).json()["revision"]
+        body = {**key, "confirmed": True, "expected_revision": revision}
+        assert client.request("DELETE", "/library/transcripts", json=body).status_code == 204
+
+    remove(2)
+    assert client.get(f"/library/documents/{doc}/pages/2/chunks").json()[0]["text"] == PAGES[1]
+    # Page 1 never had a machine reading, so it is waiting to be read.
+    remove(1)
+    state = client.get(f"/library/documents/{doc}/ocr").json()
+    assert (state["status"], state["pages_done"]) == ("paused", 2)
+
+
+def test_clearing_library_removes_ocr_data(tmp_path, reader):
+    from jarvis.privacy.service import delete_category
+
+    app = open_app(tmp_path)
+    client = TestClient(app, headers=AUTH)
+    pdf, doc = scanned(tmp_path, client)
+    act(client, doc, "start")
+    wait(client, doc, "done")
+    conn = app.state.jarvis.conn
+    delete_category(conn, "library")
+    assert conn.execute("select count(*) from setting where key like 'library_ocr_%'").fetchone()[0] == 0
+    assert conn.execute("select count(*) from chunk").fetchone()[0] == 0
+    assert pdf.exists()
+
+
+def test_backup_keeps_ocr_text_and_progress(tmp_path, reader):
+    import sqlite3
+    from contextlib import closing
+
+    from jarvis.study_backup import create_backup, restore_backup
+
+    app = open_app(tmp_path)
+    client = TestClient(app, headers=AUTH)
+    _, doc = scanned(tmp_path, client)
+    act(client, doc, "start")
+    wait(client, doc, "done")
+    archive, restored = tmp_path / "b.zip", tmp_path / "r.db"
+    create_backup(app.state.jarvis.data_dir / "jarvis.db", archive)
+    restore_backup(archive, restored)
+    with closing(sqlite3.connect(restored)) as db:
+        assert db.execute("select count(*) from setting where key like 'library_ocr_%'").fetchone()[0] == 4
+        assert db.execute("select count(*) from chunk").fetchone()[0] == 3
+
+
+def test_owner_engine_choice_is_checked_and_kept(tmp_path, monkeypatch):
+    client = TestClient(open_app(tmp_path), headers=AUTH)
+    for bad in ("tesseract", "\\\\server\\share\\tesseract.exe", str(tmp_path / "tesseract"), "/bin/sh"):
+        refused = client.put("/library/ocr/engine", json={"path": bad, "confirmed": True})
+        assert refused.status_code == 422, bad
+    fake = tmp_path / "tesseract.exe"
+    fake.write_text("x")
+    monkeypatch.setattr(
+        ocr_engine,
+        "_run",
+        lambda path, flag: "tesseract v5.4.0" if flag == "--version" else "List\neng\nosd\n",
+    )
+    assert client.put("/library/ocr/engine", json={"path": str(fake), "confirmed": False}).status_code == 422
+    chosen = client.put("/library/ocr/engine", json={"path": str(fake), "confirmed": True}).json()
+    assert chosen["available"] and chosen["source"] == "owner" and chosen["languages"] == ["eng"]
+    again = TestClient(open_app(tmp_path), headers=AUTH).get("/library/ocr/engine").json()
+    assert again["path"] == str(fake)
+    cleared = client.put("/library/ocr/engine", json={"path": None, "confirmed": True}).json()
+    assert cleared["path"] != str(fake)
+
+
+@real_engine
+def test_real_scan_end_to_end(tmp_path):
+    client = TestClient(open_app(tmp_path), headers=AUTH)
+    picked = client.put("/library/ocr/engine", json={"path": TESSERACT, "confirmed": True})
+    assert picked.status_code == 200, picked.text
+    pdf = tmp_path / "book.pdf"
+    image_pdf([p.replace(". ", ".\n") for p in PAGES[:2]], pdf)
+    doc = client.post("/library/documents", json={"path": str(pdf)}).json()
+    assert doc["scanned"] is True
+    act(client, doc["id"], "start")
+    state = wait(client, doc["id"], "done", seconds=90)
+    assert state["pages_done"] == 2 and state["confidence"] > 70
+    hits = client.get("/library/search", params={"q": "Finance Commission"}).json()
+    assert hits and hits[0]["page"] == 2
+
+
+@real_engine
+def test_real_words_carry_confidence_and_place(tmp_path):
+    ocr_engine.use_owner_path(Path(TESSERACT))
+    try:
+        pdf = tmp_path / "p.pdf"
+        image_pdf(["", "EQUALITY BEFORE LAW"], pdf)
+        page = ocr.recognise(pdf, page=2)
+        assert "EQUALITY" in page.text and page.confidence > 50
+        for word in page.words:
+            assert page.text[word.start : word.end] == word.text
+            left, top, width, height = word.box
+            assert 0 <= left and left + width <= page.width and top + height <= page.height
+        assert json.loads(page.model_dump_json())["words"]
+    finally:
+        ocr_engine.use_owner_path(None)

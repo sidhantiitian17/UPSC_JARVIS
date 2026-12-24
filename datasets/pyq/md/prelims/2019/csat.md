@@ -12,7 +12,7 @@ source_sha256: 9a7e2a77a8eaf4a4ea380af166b0adf9e5b866f6eb422e10fdbd9494533bc5ec
 retrieved_at: '2026-11-01T10:27:07Z'
 page_count: 48
 parser: pyq-tools 0.1.0
-question_count: 19
+question_count: 13
 expected_question_count: 80
 verified_count: 0
 ---
@@ -46,29 +46,7 @@ reason
 existence of inequality in a society. oa
 the world. the
 7
-```
 
-## Q2
-```yaml
-id: PRE-2019-CSAT-002
-phase: prelims
-year: 2019
-paper: csat
-number: 2
-page: 5
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 2. Inequality of different kinds, income,
 Soil erosion is mainly anthropogenic. |
 | wealth, etc. reinforces power.
@@ -144,7 +122,29 @@ farmlands may benefit from warming, but. others .
 won’t. Climate alone does not dictate yields;
 political shifts, global demand, and agricultural
 "practices will influence how farms fare in the
+```
 
+## Q6
+```yaml
+id: PRE-2019-CSAT-006
+phase: prelims
+year: 2019
+paper: csat
+number: 6
+page: 5
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 6. Which one of the following is the most logical
 |
 and rational inference that can be made
@@ -215,29 +215,7 @@ Which of the assumptions given above are
 |
 (c) land3
 (d) 4 |
-```
 
-## Q9
-```yaml
-id: PRE-2019-CSAT-009
-phase: prelims
-year: 2019
-paper: csat
-number: 9
-page: 9
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 9. The number of times the digit 5 will appear
 while writing the integers from 1 to 1000 is |
 
@@ -246,29 +224,7 @@ while writing the integers from 1 to 1000 is |
 271
 
 (d) 302
-```
 
-## Q10
-```yaml
-id: PRE-2019-CSAT-010
-phase: prelims
-year: 2019
-paper: csat
-number: 10
-page: 9
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 10. A solid cube is painted yellow, blue and black
 that opposite faces are of same colour, =
 The cube is then cut into 36 cubes of two
@@ -283,29 +239,7 @@ fay 4 7
 6
 
 @ 1
-```
 
-## Q11
-```yaml
-id: PRE-2019-CSAT-011
-phase: prelims
-year: 2019
-paper: csat
-number: 11
-page: 9
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 11. A and B are two heavy steel blocks. If Bis
 on the top of A, the weight increases by
 60%. How miuch weight will. reduce with :
@@ -318,29 +252,7 @@ removed from the top of A
 
 Ina school every student is assigned a unique
 ‘three children. The birthday of the|15. number. A student is a football ~
-```
 
-## Q12
-```yaml
-id: PRE-2019-CSAT-012
-phase: prelims
-year: 2019
-paper: csat
-number: 12
-page: 11
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 12. has identification
 child falls on the 5th Monday of April, if and only if the identification number
 > “that of the second one falls on the player divisible by 4, whereas student is a
@@ -354,7 +266,8 @@ Monday | :
 Thursday {a) 4 7
 (b) |
 . |
-(c) Saturday (b) 8 |
+(c) Saturday
+(b) 8 |
 
 (d) Sunday
 
@@ -401,7 +314,8 @@ handset and he will have = 500
 |
 . 24 (d) Raju has enough amount to buy the |
 | : handset and he will have = 1000 with =
-| (c) 82 him after buying the handset. |
+|
+(c) 82 him after buying the handset. |
 
 (@)°86 5 |
 :
@@ -509,7 +423,8 @@ foreign trade.
 , _ + implied ge by the above passage? inIndia’
 Big Data_ is the key resource in the 2. India will have to strengthen its disaster
 7 digital space. a management capabilities.
-| (b) Big economies create Big Which of the above assumptions is/are valid |
+|
+(b) Big economies create Big Which of the above assumptions is/are valid |
 (c) Aecess to Big Data is the prerogative of |. (a). lonly
 developed (b) Zonly ©. | |
 | (d) Access to and possession of Big Data is a]. {c) Bothland2.
@@ -625,6 +540,29 @@ only one colour is.used to paint a floor.
 Consider the following statements
 1. The middle three floors are painted
 different colours. =
+```
+
+## Q9
+```yaml
+id: PRE-2019-CSAT-009
+phase: prelims
+year: 2019
+paper: csat
+number: 9
+page: 11
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 9. ~The second (II) and the fourth (IV) floors
 _ are painted in different colours. 7
 3. ‘The first (D and the fifth (V) floors are
@@ -654,33 +592,6 @@ i. All members of a club went to Mumbai and
 stayed in a hotel. On the first day, 80% went
 for shopping and 50% went
 whereas 10% took rest in the hotel. Which of
-```
-
-## Q13
-```yaml
-id: PRE-2019-CSAT-013
-phase: prelims
-year: 2019
-paper: csat
-number: 13
-page: 19
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
-i. All members of a club went to Mumbai and
-stayed in a hotel. On the first day, 80% went
-for shopping and 50% went
-whereas 10% took rest in the hotel. Which of
 the following conclusion(s) can be drawn from
 the above data ?
 ‘1. | 40% members went for shopping as well |
@@ -693,29 +604,7 @@ below :
 (b)
 (c) Both land 2.
 (d) Neitherlnor2
-```
 
-## Q14
-```yaml
-id: PRE-2019-CSAT-014
-phase: prelims
-year: 2019
-paper: csat
-number: 14
-page: 20
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 | 32. ‘In a school, 60% students play cricket.
 who does not play cricket, plays| —
 football. Every. football player has got a
@@ -785,29 +674,7 @@ is always correct ? 7
 (c) (¥ — x) is less than or equaltol5
 
 (d) (x+y) is greater than or equal
-```
 
-## Q15
-```yaml
-id: PRE-2019-CSAT-015
-phase: prelims
-year: 2019
-paper: csat
-number: 15
-page: 22
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 38. Ena was born 4 after her parents’ Directions for the following 7 (seven) items:
 marriage. Her mother is three years >
 Read the following six passages and answer the
@@ -885,7 +752,29 @@ Present Indian circumstances do not
 | favour the cultivation of genetically
 _
 _ modified crops. i
+```
 
+## Q42
+```yaml
+id: PRE-2019-CSAT-042
+phase: prelims
+year: 2019
+paper: csat
+number: 42
+page: 22
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 42. On the basis of the above passage, the
 following assumptions have been made :
 1. The issue of effects of natural calamities
@@ -903,29 +792,7 @@ Which of the above assumptions is/are valid ?
 (b) 2only
 (c) Both 1 and 2 |
 (d) Neither 1 nor 2
-```
 
-## Q16
-```yaml
-id: PRE-2019-CSAT-016
-phase: prelims
-year: 2019
-paper: csat
-number: 16
-page: 25
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 | Passage-2 |
 Most invasive species are neither terrthly
 successful nor very harmful. Britain’s.
@@ -945,7 +812,29 @@ _
 wasteland, where little else lives. They are
 |
 | nature’s opportunists,
+```
 
+## Q43
+```yaml
+id: PRE-2019-CSAT-043
+phase: prelims
+year: 2019
+paper: csat
+number: 43
+page: 25
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 43. Which one of the following is the most logical |
 and rational inference that can be made
 from the above
@@ -1086,24 +975,16 @@ resulting fraction is
 . definitely
 
 |
-51. What is X in the sequence
-4, 196, 16, 144, 36, 100, ? :
-| |
-(a) 48
-(b) 64
-_ |
-| (c) 125 | |
-(d) 256
 ```
 
-## Q17
+## Q51
 ```yaml
-id: PRE-2019-CSAT-017
+id: PRE-2019-CSAT-051
 phase: prelims
 year: 2019
 paper: csat
-number: 17
-page: 31
+number: 51
+page: 25
 marks: null
 negative_marks: null
 answer: null
@@ -1117,6 +998,16 @@ tags: []
 
 **Raw text (unparsed):**
 ```text
+51. What is X in the sequence
+4, 196, 16, 144, 36, 100, ? :
+| |
+(a) 48
+(b) 64
+_ |
+|
+(c) 125 | |
+(d) 256
+
 . In a group of 15 people; 7 can read French,
 8 can read English while 3 of them can read
 |
@@ -1213,29 +1104,7 @@ Which year has the same calendar as that of |
 (a) 2018
 oe
 2017
-```
 
-## Q18
-```yaml
-id: PRE-2019-CSAT-018
-phase: prelims
-year: 2019
-paper: csat
-number: 18
-page: 33
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 |
 (d) 2015
 
@@ -1282,7 +1151,29 @@ viewed as “weapons” that seek
 cost-justified social and environmental
 benefits while improving the economic
 well-being of most citizens.
+```
 
+## Q61
+```yaml
+id: PRE-2019-CSAT-061
+phase: prelims
+year: 2019
+paper: csat
+number: 61
+page: 33
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 61. Which one of. the following is the most
 logical, rational and crucial inference
 that can be derived from the above passage ? | .
@@ -1301,13 +1192,13 @@ should be dominant considerations in.
 developing India’s regulatory system.
 ```
 
-## Q19
+## Q62
 ```yaml
-id: PRE-2019-CSAT-019
+id: PRE-2019-CSAT-062
 phase: prelims
 year: 2019
 paper: csat
-number: 19
+number: 62
 page: 35
 marks: null
 negative_marks: null
@@ -1371,6 +1262,29 @@ That in turn, leads to malnourished babies. diversity among benthos in the coast
 the Antarctic Peninsula, impacting. an entire
 : seafloor ecosystem.. They believe increased levels |
 ° water to be of
+```
+
+## Q63
+```yaml
+id: PRE-2019-CSAT-063
+phase: prelims
+year: 2019
+paper: csat
+number: 63
+page: 35
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 63. Which one of the following is the most| Suspended sediment in the cause |
 logical, rational and crucial inference the dwindling biodiversity in the coastal region.
 |
@@ -1504,29 +1418,7 @@ immediately preceded by 3 but are
 immediately followed by 7 ?
 (a) 1
 .
-```
 
-## Q20
-```yaml
-id: PRE-2019-CSAT-020
-phase: prelims
-year: 2019
-paper: csat
-number: 20
-page: 41
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 (b) 2 |
 (c) 3
 |
@@ -1569,7 +1461,8 @@ If $ means ‘divided by’; @ means ‘multiplied |77
 by; # means ‘minus’, then the value’ of
 10#5@1$5 is
 (a) 0
-| (b) 1
+|
+(b) 1
 |
 tc) 2
 . - 178
@@ -1603,6 +1496,29 @@ D scores higher than A, but they are close
 higher than A.
 
 7 80.
+```
+
+## Q76
+```yaml
+id: PRE-2019-CSAT-076
+phase: prelims
+year: 2019
+paper: csat
+number: 76
+page: 41
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 76. If F stands second in the ranking, then the
 positionof
 (a) Third
@@ -1619,29 +1535,7 @@ positionof
 {c) Fourth
 |
 (d) Second or third
-```
 
-## Q21
-```yaml
-id: PRE-2019-CSAT-021
-phase: prelims
-year: 2019
-paper: csat
-number: 21
-page: 43
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 3, If E is ranked third, then which one of the
 following is correct ? :
 (a) E gets more marks than C |
@@ -1668,29 +1562,7 @@ _
 (c) Weight of Rohan is greatest 7
 {d) ‘Whose weight is greatest’ cannot be
 determined
-```
 
-## Q22
-```yaml
-id: PRE-2019-CSAT-022
-phase: prelims
-year: 2019
-paper: csat
-number: 22
-page: 43
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 . Which one of the following statements. is
 correct ?
 (a) Weight of Mohan is least

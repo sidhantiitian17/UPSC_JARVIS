@@ -875,6 +875,368 @@
         "title": "AnswerIn",
         "type": "object"
       },
+      "AnswerKeyAppliedOut": {
+        "properties": {
+          "answers": {
+            "title": "Answers",
+            "type": "integer"
+          },
+          "applied_at": {
+            "title": "Applied At",
+            "type": "string"
+          },
+          "paper": {
+            "title": "Paper",
+            "type": "string"
+          },
+          "series": {
+            "title": "Series",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "paper",
+          "series",
+          "url",
+          "sha256",
+          "answers",
+          "applied_at"
+        ],
+        "title": "AnswerKeyAppliedOut",
+        "type": "object"
+      },
+      "AnswerKeyApplyIn": {
+        "additionalProperties": false,
+        "properties": {
+          "csv_text": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csv Text"
+          },
+          "order_ok": {
+            "title": "Order Ok",
+            "type": "boolean"
+          },
+          "paper": {
+            "enum": [
+              "gs-paper-1",
+              "csat"
+            ],
+            "title": "Paper",
+            "type": "string"
+          },
+          "pdf_base64": {
+            "anyOf": [
+              {
+                "maxLength": 14000000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pdf Base64"
+          },
+          "series": {
+            "enum": [
+              "A",
+              "B",
+              "C",
+              "D"
+            ],
+            "title": "Series",
+            "type": "string"
+          },
+          "series_ok": {
+            "title": "Series Ok",
+            "type": "boolean"
+          },
+          "token": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Token",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "year": {
+            "maximum": 2100.0,
+            "minimum": 2000.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "paper",
+          "series",
+          "token",
+          "series_ok",
+          "order_ok"
+        ],
+        "title": "AnswerKeyApplyIn",
+        "type": "object"
+      },
+      "AnswerKeyChangeOut": {
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "changed"
+        ],
+        "title": "AnswerKeyChangeOut",
+        "type": "object"
+      },
+      "AnswerKeyIn": {
+        "additionalProperties": false,
+        "description": "No file means the key that ships with the app.",
+        "properties": {
+          "csv_text": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csv Text"
+          },
+          "paper": {
+            "enum": [
+              "gs-paper-1",
+              "csat"
+            ],
+            "title": "Paper",
+            "type": "string"
+          },
+          "pdf_base64": {
+            "anyOf": [
+              {
+                "maxLength": 14000000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pdf Base64"
+          },
+          "series": {
+            "enum": [
+              "A",
+              "B",
+              "C",
+              "D"
+            ],
+            "title": "Series",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "year": {
+            "maximum": 2100.0,
+            "minimum": 2000.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "paper",
+          "series"
+        ],
+        "title": "AnswerKeyIn",
+        "type": "object"
+      },
+      "AnswerKeyPreviewOut": {
+        "properties": {
+          "already": {
+            "title": "Already",
+            "type": "integer"
+          },
+          "booklet_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Booklet Url"
+          },
+          "dropped": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Dropped",
+            "type": "array"
+          },
+          "matched": {
+            "title": "Matched",
+            "type": "integer"
+          },
+          "paper": {
+            "title": "Paper",
+            "type": "string"
+          },
+          "samples": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerKeySample"
+            },
+            "title": "Samples",
+            "type": "array"
+          },
+          "series": {
+            "title": "Series",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerKeySkip"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "token",
+          "year",
+          "paper",
+          "series",
+          "url",
+          "sha256",
+          "booklet_url",
+          "matched",
+          "already",
+          "dropped",
+          "skipped",
+          "samples"
+        ],
+        "title": "AnswerKeyPreviewOut",
+        "type": "object"
+      },
+      "AnswerKeySample": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "stem": {
+            "title": "Stem",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "page",
+          "stem",
+          "options",
+          "answer"
+        ],
+        "title": "AnswerKeySample",
+        "type": "object"
+      },
+      "AnswerKeySkip": {
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "reason"
+        ],
+        "title": "AnswerKeySkip",
+        "type": "object"
+      },
       "AnswerOut": {
         "properties": {
           "answer_index": {
@@ -1201,6 +1563,44 @@
         "title": "BackupRestoreOut",
         "type": "object"
       },
+      "BackwardPlanView": {
+        "properties": {
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SavedPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "none",
+              "current",
+              "needs_revision",
+              "ended"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "today": {
+            "items": {
+              "$ref": "#/components/schemas/TodayTopic"
+            },
+            "title": "Today",
+            "type": "array"
+          }
+        },
+        "required": [
+          "state",
+          "plan",
+          "today"
+        ],
+        "title": "BackwardPlanView",
+        "type": "object"
+      },
       "BadDayIn": {
         "properties": {
           "active": {
@@ -1458,6 +1858,17 @@
       },
       "Block": {
         "properties": {
+          "ends": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends"
+          },
           "kind": {
             "title": "Kind",
             "type": "string"
@@ -1466,9 +1877,31 @@
             "title": "Minutes",
             "type": "integer"
           },
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Id"
+          },
           "reason": {
             "title": "Reason",
             "type": "string"
+          },
+          "starts": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts"
           },
           "subject": {
             "anyOf": [
@@ -1491,6 +1924,17 @@
               }
             ],
             "title": "Subject Id"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
           }
         },
         "required": [
@@ -1548,6 +1992,125 @@
           "status"
         ],
         "title": "BookCandidate",
+        "type": "object"
+      },
+      "BookOcr": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Average machine confidence, 0 to 100",
+            "title": "Confidence"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "languages": {
+            "anyOf": [
+              {
+                "enum": [
+                  "eng",
+                  "hin",
+                  "eng+hin"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Languages"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "page_count": {
+            "title": "Page Count",
+            "type": "integer"
+          },
+          "pages_done": {
+            "title": "Pages Done",
+            "type": "integer"
+          },
+          "pages_failed": {
+            "title": "Pages Failed",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "none",
+              "running",
+              "paused",
+              "done"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "status",
+          "page_count",
+          "pages_done",
+          "pages_failed"
+        ],
+        "title": "BookOcr",
+        "type": "object"
+      },
+      "BookOcrIn": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "start",
+              "pause",
+              "resume",
+              "cancel"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "languages": {
+            "anyOf": [
+              {
+                "enum": [
+                  "eng",
+                  "hin",
+                  "eng+hin"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Languages"
+          }
+        },
+        "required": [
+          "action",
+          "confirmed"
+        ],
+        "title": "BookOcrIn",
         "type": "object"
       },
       "BookletOut": {
@@ -1634,6 +2197,88 @@
           "current"
         ],
         "title": "BouncerOut",
+        "type": "object"
+      },
+      "BranchNode": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "reviewed": {
+            "title": "Reviewed",
+            "type": "boolean"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "target_pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Pages"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "parent_id",
+          "title",
+          "kind",
+          "reviewed",
+          "source",
+          "target_pages"
+        ],
+        "title": "BranchNode",
+        "type": "object"
+      },
+      "BranchOut": {
+        "properties": {
+          "impact": {
+            "$ref": "#/components/schemas/ReviewImpact"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/BranchNode"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "roster_sha256": {
+            "title": "Roster Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "roster_sha256",
+          "nodes",
+          "impact"
+        ],
+        "title": "BranchOut",
         "type": "object"
       },
       "BreakReminders": {
@@ -2538,6 +3183,85 @@
         "title": "Catalogue",
         "type": "object"
       },
+      "CatchUpOut": {
+        "properties": {
+          "done_count": {
+            "default": 0,
+            "title": "Done Count",
+            "type": "integer"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "missed_day": {
+            "format": "date",
+            "title": "Missed Day",
+            "type": "string"
+          },
+          "needed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needed"
+          },
+          "route": {
+            "anyOf": [
+              {
+                "enum": [
+                  "review",
+                  "reading"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "enum": [
+              "due",
+              "started",
+              "done"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "missed_day",
+          "status"
+        ],
+        "title": "CatchUpOut",
+        "type": "object"
+      },
       "CategoryOut": {
         "properties": {
           "count": {
@@ -2600,6 +3324,29 @@
         "title": "ChatIn",
         "type": "object"
       },
+      "CheckResult": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "output": {
+            "default": "",
+            "title": "Output",
+            "type": "string"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "passed"
+        ],
+        "title": "CheckResult",
+        "type": "object"
+      },
       "ChunkOut": {
         "properties": {
           "char_end": {
@@ -2609,6 +3356,17 @@
           "char_start": {
             "title": "Char Start",
             "type": "integer"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
           },
           "id": {
             "title": "Id",
@@ -2625,6 +3383,21 @@
           "text": {
             "title": "Text",
             "type": "string"
+          },
+          "text_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ocr",
+                  "owner"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Source"
           }
         },
         "required": [
@@ -2911,6 +3684,18 @@
       "CommitIn": {
         "additionalProperties": false,
         "properties": {
+          "clock_from": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clock From"
+          },
           "free_hours": {
             "maximum": 16.0,
             "minimum": 1.0,
@@ -2948,6 +3733,15 @@
           "free_minutes": {
             "title": "Free Minutes",
             "type": "integer"
+          },
+          "source": {
+            "default": "daily",
+            "enum": [
+              "daily",
+              "topic_calendar"
+            ],
+            "title": "Source",
+            "type": "string"
           },
           "study_minutes": {
             "title": "Study Minutes",
@@ -3246,6 +4040,30 @@
           "history_days"
         ],
         "title": "CompletionRangeRequest",
+        "type": "object"
+      },
+      "Config": {
+        "additionalProperties": false,
+        "properties": {
+          "developer_mode": {
+            "default": false,
+            "title": "Developer Mode",
+            "type": "boolean"
+          },
+          "engine": {
+            "default": "off",
+            "enum": [
+              "off",
+              "local",
+              "router",
+              "omniroute",
+              "gemini"
+            ],
+            "title": "Engine",
+            "type": "string"
+          }
+        },
+        "title": "Config",
         "type": "object"
       },
       "ConfirmAction": {
@@ -4136,9 +4954,23 @@
             "title": "Catch Up",
             "type": "boolean"
           },
+          "clock_from": {
+            "format": "date-time",
+            "title": "Clock From",
+            "type": "string"
+          },
           "free_minutes": {
             "title": "Free Minutes",
             "type": "integer"
+          },
+          "mode": {
+            "default": "normal",
+            "enum": [
+              "normal",
+              "last_60"
+            ],
+            "title": "Mode",
+            "type": "string"
           },
           "notes": {
             "items": {
@@ -4168,7 +5000,8 @@
           "catch_up",
           "notes",
           "preview_date",
-          "preview_digest"
+          "preview_digest",
+          "clock_from"
         ],
         "title": "DailyPreview",
         "type": "object"
@@ -5589,6 +6422,93 @@
         "title": "EssayPreviewOut",
         "type": "object"
       },
+      "Estimate": {
+        "properties": {
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "remaining_pages": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Pages"
+          },
+          "target_pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Pages"
+          }
+        },
+        "required": [
+          "node_id",
+          "target_pages",
+          "remaining_pages",
+          "minutes"
+        ],
+        "title": "Estimate",
+        "type": "object"
+      },
+      "Estimates": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Estimate"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "minutes_per_page": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes Per Page"
+          },
+          "pages": {
+            "title": "Pages",
+            "type": "integer"
+          },
+          "sessions": {
+            "title": "Sessions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "minutes_per_page",
+          "sessions",
+          "pages",
+          "items"
+        ],
+        "title": "Estimates",
+        "type": "object"
+      },
       "Event": {
         "properties": {
           "date": {
@@ -6895,6 +7815,10 @@
             "title": "Questions",
             "type": "integer"
           },
+          "removed_failed": {
+            "title": "Removed Failed",
+            "type": "integer"
+          },
           "updated": {
             "title": "Updated",
             "type": "integer"
@@ -6906,7 +7830,8 @@
           "inserted",
           "updated",
           "kept_owner_edits",
-          "edition_conflicts"
+          "edition_conflicts",
+          "removed_failed"
         ],
         "title": "ImportOut",
         "type": "object"
@@ -7202,6 +8127,144 @@
         "title": "InterviewTopic",
         "type": "object"
       },
+      "JobView": {
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CheckResult"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination"
+          },
+          "diff_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diff Digest"
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "mod",
+              "source"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "mod_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mod Id"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "refused": {
+            "title": "Refused",
+            "type": "integer"
+          },
+          "requirement": {
+            "title": "Requirement",
+            "type": "string"
+          },
+          "result_mod": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Mod"
+          },
+          "startable": {
+            "title": "Startable",
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "draft",
+              "running",
+              "ready",
+              "review",
+              "checking",
+              "checked",
+              "checks_failed",
+              "applied",
+              "rolled_back",
+              "failed",
+              "cancelled"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "steps": {
+            "title": "Steps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "requirement",
+          "mod_id",
+          "state",
+          "message",
+          "created_at",
+          "destination",
+          "steps",
+          "refused",
+          "result_mod",
+          "files",
+          "diff_digest",
+          "checks",
+          "startable",
+          "plan"
+        ],
+        "title": "JobView",
+        "type": "object"
+      },
       "JsonValue": {},
       "LabAttempt": {
         "additionalProperties": false,
@@ -7371,6 +8434,110 @@
           "version"
         ],
         "title": "LabVersionOut",
+        "type": "object"
+      },
+      "LapsedChoice": {
+        "properties": {
+          "current_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Title"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "title-changed",
+              "node-removed"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "saved_title": {
+            "title": "Saved Title",
+            "type": "string"
+          },
+          "target_pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Pages"
+          },
+          "was_reviewed": {
+            "title": "Was Reviewed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "saved_title",
+          "current_title",
+          "reason",
+          "was_reviewed",
+          "target_pages"
+        ],
+        "title": "LapsedChoice",
+        "type": "object"
+      },
+      "LastSixtyOut": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "days_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Left"
+          },
+          "exam_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Date"
+          },
+          "in_last_60": {
+            "title": "In Last 60",
+            "type": "boolean"
+          },
+          "overridden_today": {
+            "title": "Overridden Today",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "exam_date",
+          "days_left",
+          "in_last_60",
+          "overridden_today",
+          "active"
+        ],
+        "title": "LastSixtyOut",
         "type": "object"
       },
       "LectureHit": {
@@ -7875,6 +9042,29 @@
           "review_reserve_minutes"
         ],
         "title": "LongRangeRequest",
+        "type": "object"
+      },
+      "LowWord": {
+        "properties": {
+          "confidence": {
+            "title": "Confidence",
+            "type": "number"
+          },
+          "end": {
+            "title": "End",
+            "type": "integer"
+          },
+          "start": {
+            "title": "Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "confidence"
+        ],
+        "title": "LowWord",
         "type": "object"
       },
       "MainsAnswerEdit": {
@@ -10999,6 +12189,94 @@
         "title": "Observation",
         "type": "object"
       },
+      "OcrEngineIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          }
+        },
+        "required": [
+          "path",
+          "confirmed"
+        ],
+        "title": "OcrEngineIn",
+        "type": "object"
+      },
+      "OcrEngineOut": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "standard",
+                  "owner"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "available",
+          "path",
+          "version",
+          "languages",
+          "source"
+        ],
+        "title": "OcrEngineOut",
+        "type": "object"
+      },
       "OcrPreview": {
         "properties": {
           "engine": {
@@ -11151,6 +12429,89 @@
           "harms"
         ],
         "title": "Option",
+        "type": "object"
+      },
+      "OptionalStatusOut": {
+        "properties": {
+          "active": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active"
+          },
+          "active_damaged": {
+            "title": "Active Damaged",
+            "type": "boolean"
+          },
+          "can_roll_back": {
+            "title": "Can Roll Back",
+            "type": "boolean"
+          },
+          "damaged": {
+            "title": "Damaged",
+            "type": "integer"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/VersionOut"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "active",
+          "active_damaged",
+          "previous",
+          "can_roll_back",
+          "versions",
+          "damaged"
+        ],
+        "title": "OptionalStatusOut",
+        "type": "object"
+      },
+      "OptionalSwitchIn": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_roster_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Expected Roster Sha256",
+            "type": "string"
+          },
+          "overlay_digest": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overlay Digest"
+          }
+        },
+        "required": [
+          "overlay_digest",
+          "expected_roster_sha256"
+        ],
+        "title": "OptionalSwitchIn",
         "type": "object"
       },
       "OutlineDelete": {
@@ -11333,6 +12694,74 @@
         "title": "OutlineView",
         "type": "object"
       },
+      "OverrideIn": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "normal_plan": {
+            "title": "Normal Plan",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "day",
+          "normal_plan"
+        ],
+        "title": "OverrideIn",
+        "type": "object"
+      },
+      "OwnerStatus": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "damaged": {
+            "title": "Damaged",
+            "type": "integer"
+          },
+          "lapsed": {
+            "items": {
+              "$ref": "#/components/schemas/LapsedChoice"
+            },
+            "title": "Lapsed",
+            "type": "array"
+          },
+          "reviewed_nodes": {
+            "title": "Reviewed Nodes",
+            "type": "integer"
+          },
+          "roster_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roster Sha256"
+          },
+          "total_nodes": {
+            "title": "Total Nodes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "available",
+          "roster_sha256",
+          "total_nodes",
+          "reviewed_nodes",
+          "lapsed",
+          "damaged"
+        ],
+        "title": "OwnerStatus",
+        "type": "object"
+      },
       "PageSuggestion": {
         "additionalProperties": false,
         "properties": {
@@ -11353,6 +12782,57 @@
           "text"
         ],
         "title": "PageSuggestion",
+        "type": "object"
+      },
+      "PageText": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "low_words": {
+            "items": {
+              "$ref": "#/components/schemas/LowWord"
+            },
+            "title": "Low Words",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "source": {
+            "enum": [
+              "ocr",
+              "owner"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "page",
+          "source",
+          "text",
+          "low_words"
+        ],
+        "title": "PageText",
         "type": "object"
       },
       "PairIn": {
@@ -12248,6 +13728,36 @@
         "title": "PlacesOut",
         "type": "object"
       },
+      "Plan": {
+        "properties": {
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "digest",
+          "problem"
+        ],
+        "title": "Plan",
+        "type": "object"
+      },
       "PlanIn": {
         "properties": {
           "free_hours": {
@@ -12279,6 +13789,15 @@
           "free_minutes": {
             "title": "Free Minutes",
             "type": "integer"
+          },
+          "mode": {
+            "default": "normal",
+            "enum": [
+              "normal",
+              "last_60"
+            ],
+            "title": "Mode",
+            "type": "string"
           },
           "notes": {
             "items": {
@@ -13719,6 +15238,14 @@
             ],
             "title": "Raw Text"
           },
+          "review_flags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Review Flags",
+            "type": "array"
+          },
           "source_sha256": {
             "anyOf": [
               {
@@ -15089,6 +16616,95 @@
         "title": "RemoveRef",
         "type": "object"
       },
+      "RepairCounts": {
+        "properties": {
+          "compare": {
+            "title": "Compare",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "minor": {
+            "title": "Minor",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "compare",
+          "failed",
+          "minor"
+        ],
+        "title": "RepairCounts",
+        "type": "object"
+      },
+      "RepairQueueOut": {
+        "properties": {
+          "booklet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Booklet"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/RepairCounts"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PyqOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "counts",
+          "question",
+          "booklet"
+        ],
+        "title": "RepairQueueOut",
+        "type": "object"
+      },
+      "RepairSaveIn": {
+        "additionalProperties": false,
+        "properties": {
+          "compared": {
+            "const": true,
+            "title": "Compared",
+            "type": "boolean"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "title": "Options",
+            "type": "array"
+          },
+          "stem": {
+            "maxLength": 20000,
+            "title": "Stem",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stem",
+          "options",
+          "compared"
+        ],
+        "title": "RepairSaveIn",
+        "type": "object"
+      },
       "ReplayOut": {
         "properties": {
           "done": {
@@ -15149,6 +16765,49 @@
           "status"
         ],
         "title": "ReportOut",
+        "type": "object"
+      },
+      "RereadIn": {
+        "additionalProperties": false,
+        "properties": {
+          "paper": {
+            "enum": [
+              "gs-paper-1",
+              "csat"
+            ],
+            "title": "Paper",
+            "type": "string"
+          },
+          "year": {
+            "maximum": 2100.0,
+            "minimum": 2000.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "paper"
+        ],
+        "title": "RereadIn",
+        "type": "object"
+      },
+      "RereadOut": {
+        "properties": {
+          "filled": {
+            "title": "Filled",
+            "type": "integer"
+          },
+          "still_failed": {
+            "title": "Still Failed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "filled",
+          "still_failed"
+        ],
+        "title": "RereadOut",
         "type": "object"
       },
       "ResolvedMove": {
@@ -15609,6 +17268,61 @@
           "options"
         ],
         "title": "ReviewCard",
+        "type": "object"
+      },
+      "ReviewImpact": {
+        "description": "Saved records tied to the current syllabus version; any review change asks for them again.",
+        "properties": {
+          "current_affairs_approvals": {
+            "title": "Current Affairs Approvals",
+            "type": "integer"
+          },
+          "source_references": {
+            "title": "Source References",
+            "type": "integer"
+          },
+          "topic_schedules": {
+            "title": "Topic Schedules",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "current_affairs_approvals",
+          "source_references",
+          "topic_schedules"
+        ],
+        "title": "ReviewImpact",
+        "type": "object"
+      },
+      "ReviewIn": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_roster_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Expected Roster Sha256",
+            "type": "string"
+          },
+          "node_ids": {
+            "items": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Node Ids",
+            "type": "array"
+          },
+          "reviewed": {
+            "title": "Reviewed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "node_ids",
+          "reviewed",
+          "expected_roster_sha256"
+        ],
+        "title": "ReviewIn",
         "type": "object"
       },
       "ReviewPreviewOut": {
@@ -16124,6 +17838,34 @@
         "title": "RiskOut",
         "type": "object"
       },
+      "RollbackIn": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_active": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Active"
+          },
+          "expected_roster_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Expected Roster Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_active",
+          "expected_roster_sha256"
+        ],
+        "title": "RollbackIn",
+        "type": "object"
+      },
       "Route": {
         "properties": {
           "endpoint": {
@@ -16465,6 +18207,43 @@
         "title": "Save",
         "type": "object"
       },
+      "SaveBackwardPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "expected_revision": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Revision"
+          },
+          "preview_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Preview Digest",
+            "type": "string"
+          },
+          "request": {
+            "$ref": "#/components/schemas/LongRangeRequest"
+          }
+        },
+        "required": [
+          "request",
+          "preview_digest",
+          "expected_revision",
+          "confirmed"
+        ],
+        "title": "SaveBackwardPlan",
+        "type": "object"
+      },
       "SaveCompilation": {
         "additionalProperties": false,
         "properties": {
@@ -16743,6 +18522,66 @@
         "title": "SavedCompilation",
         "type": "object"
       },
+      "SavedPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/Allocation"
+              },
+              "type": "array"
+            },
+            "maxProperties": 730,
+            "title": "Days",
+            "type": "object"
+          },
+          "request": {
+            "$ref": "#/components/schemas/LongRangeRequest"
+          },
+          "revision": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Revision",
+            "type": "string"
+          },
+          "saved_at": {
+            "format": "date-time",
+            "title": "Saved At",
+            "type": "string"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/TargetResult"
+            },
+            "title": "Targets",
+            "type": "array"
+          },
+          "total_allocated_minutes": {
+            "title": "Total Allocated Minutes",
+            "type": "integer"
+          },
+          "total_requested_minutes": {
+            "title": "Total Requested Minutes",
+            "type": "integer"
+          },
+          "total_shortfall_minutes": {
+            "title": "Total Shortfall Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "saved_at",
+          "request",
+          "targets",
+          "days",
+          "total_requested_minutes",
+          "total_allocated_minutes",
+          "total_shortfall_minutes"
+        ],
+        "title": "SavedPlan",
+        "type": "object"
+      },
       "SavedSources": {
         "properties": {
           "ca_source": {
@@ -16964,6 +18803,17 @@
             "title": "Char Start",
             "type": "integer"
           },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
           "document_id": {
             "title": "Document Id",
             "type": "integer"
@@ -16979,6 +18829,21 @@
           "text": {
             "title": "Text",
             "type": "string"
+          },
+          "text_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ocr",
+                  "owner"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Source"
           }
         },
         "required": [
@@ -17451,6 +19316,28 @@
           "eligible"
         ],
         "title": "SectionalTopicOut",
+        "type": "object"
+      },
+      "SeenIn": {
+        "additionalProperties": false,
+        "description": "The owner's tap, bound to the exact plan or diff that was on the screen.",
+        "properties": {
+          "confirmed": {
+            "const": true,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "digest",
+          "confirmed"
+        ],
+        "title": "SeenIn",
         "type": "object"
       },
       "SessionCandidate": {
@@ -18812,6 +20699,16 @@
       },
       "StatusOut": {
         "properties": {
+          "catch_up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CatchUpOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "catch_up_due": {
             "title": "Catch Up Due",
             "type": "boolean"
@@ -18820,6 +20717,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Committed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_60": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastSixtyOut"
               },
               {
                 "type": "null"
@@ -19664,6 +21571,17 @@
             "title": "Source",
             "type": "string"
           },
+          "target_pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Pages"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -19677,6 +21595,7 @@
           "paper",
           "reviewed",
           "source",
+          "target_pages",
           "children"
         ],
         "title": "SyllabusNodeOut",
@@ -19744,6 +21663,35 @@
           "lineage_sha256"
         ],
         "title": "Target",
+        "type": "object"
+      },
+      "TargetIn": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_roster_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Expected Roster Sha256",
+            "type": "string"
+          },
+          "target_pages": {
+            "anyOf": [
+              {
+                "maximum": 5000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Pages"
+          }
+        },
+        "required": [
+          "target_pages",
+          "expected_roster_sha256"
+        ],
+        "title": "TargetIn",
         "type": "object"
       },
       "TargetResult": {
@@ -20491,6 +22439,53 @@
           "review_eligible_today"
         ],
         "title": "TodayOut",
+        "type": "object"
+      },
+      "TodayTopic": {
+        "properties": {
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "subject_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "title",
+          "subject_id",
+          "subject",
+          "minutes"
+        ],
+        "title": "TodayTopic",
         "type": "object"
       },
       "ToolArguments": {
@@ -21508,6 +23503,147 @@
         "title": "UndoIn",
         "type": "object"
       },
+      "UpgradeDiffOut": {
+        "properties": {
+          "diff": {
+            "title": "Diff",
+            "type": "string"
+          }
+        },
+        "required": [
+          "diff"
+        ],
+        "title": "UpgradeDiffOut",
+        "type": "object"
+      },
+      "UpgradeRequestIn": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "default": "mod",
+            "enum": [
+              "mod",
+              "source"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "mod_id": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 2,
+                "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mod Id"
+          },
+          "requirement": {
+            "maxLength": 2000,
+            "minLength": 5,
+            "title": "Requirement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requirement"
+        ],
+        "title": "UpgradeRequestIn",
+        "type": "object"
+      },
+      "UpgradesView": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "busy": {
+            "title": "Busy",
+            "type": "boolean"
+          },
+          "config": {
+            "$ref": "#/components/schemas/Config"
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination"
+          },
+          "engine_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine Problem"
+          },
+          "install_hint": {
+            "title": "Install Hint",
+            "type": "string"
+          },
+          "installed": {
+            "title": "Installed",
+            "type": "boolean"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/JobView"
+            },
+            "title": "Jobs",
+            "type": "array"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          },
+          "source_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why source changes are not possible here, if so",
+            "title": "Source Problem"
+          }
+        },
+        "required": [
+          "available",
+          "installed",
+          "program",
+          "install_hint",
+          "config",
+          "engine_problem",
+          "destination",
+          "source_problem",
+          "busy",
+          "jobs"
+        ],
+        "title": "UpgradesView",
+        "type": "object"
+      },
       "UpscNoticeImportOut": {
         "additionalProperties": false,
         "properties": {
@@ -21654,6 +23790,42 @@
           "truncated"
         ],
         "title": "VerifiedLocalPassage",
+        "type": "object"
+      },
+      "VersionOut": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "node_count": {
+            "title": "Node Count",
+            "type": "integer"
+          },
+          "overlay_digest": {
+            "title": "Overlay Digest",
+            "type": "string"
+          },
+          "saved_at": {
+            "title": "Saved At",
+            "type": "string"
+          },
+          "titles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Titles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "overlay_digest",
+          "saved_at",
+          "titles",
+          "node_count",
+          "active"
+        ],
+        "title": "VersionOut",
         "type": "object"
       },
       "Wake": {
@@ -21839,6 +24011,78 @@
           "by_source"
         ],
         "title": "WeeklyReviewQueue",
+        "type": "object"
+      },
+      "Window": {
+        "additionalProperties": false,
+        "description": "A same-day window. An end of 00:00 means midnight; a later night needs a second window.",
+        "properties": {
+          "end": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Start",
+            "type": "string"
+          },
+          "weekdays": {
+            "items": {
+              "maximum": 7.0,
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Weekdays",
+            "type": "array"
+          }
+        },
+        "required": [
+          "weekdays",
+          "start",
+          "end"
+        ],
+        "title": "Window",
+        "type": "object"
+      },
+      "Windows": {
+        "additionalProperties": false,
+        "properties": {
+          "windows": {
+            "items": {
+              "$ref": "#/components/schemas/Window"
+            },
+            "maxItems": 21,
+            "title": "Windows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "windows"
+        ],
+        "title": "Windows",
+        "type": "object"
+      },
+      "WithdrawBackwardPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "expected_revision": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Expected Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "confirmed"
+        ],
+        "title": "WithdrawBackwardPlan",
         "type": "object"
       },
       "Withdrawn": {
@@ -23874,8 +26118,6 @@
             "type": "string"
           },
           "removed_count": {
-            "const": 0,
-            "default": 0,
             "title": "Removed Count",
             "type": "integer"
           },
@@ -23896,6 +26138,7 @@
           "overlay_digest",
           "added",
           "added_count",
+          "removed_count",
           "unchanged_count",
           "impact",
           "canonical_artifact"
@@ -29206,6 +31449,98 @@
         ]
       }
     },
+    "/library/documents/{doc_id}/ocr": {
+      "get": {
+        "operationId": "book_ocr_status_library_documents__doc_id__ocr_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookOcr"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Book Ocr Status",
+        "tags": [
+          "library"
+        ]
+      },
+      "post": {
+        "operationId": "book_ocr_action_library_documents__doc_id__ocr_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookOcrIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookOcr"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Book Ocr Action",
+        "tags": [
+          "library"
+        ]
+      }
+    },
     "/library/documents/{doc_id}/pages/{page}/chunks": {
       "get": {
         "operationId": "chunks_of_page_library_documents__doc_id__pages__page__chunks_get",
@@ -29256,6 +31591,57 @@
           }
         },
         "summary": "Chunks Of Page",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/documents/{doc_id}/pages/{page}/ocr": {
+      "get": {
+        "operationId": "book_ocr_page_library_documents__doc_id__pages__page__ocr_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "title": "Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageText"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Book Ocr Page",
         "tags": [
           "library"
         ]
@@ -29386,6 +31772,66 @@
           }
         },
         "summary": "Position",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/ocr/engine": {
+      "get": {
+        "operationId": "ocr_engine_status_library_ocr_engine_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OcrEngineOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ocr Engine Status",
+        "tags": [
+          "library"
+        ]
+      },
+      "put": {
+        "operationId": "choose_ocr_engine_library_ocr_engine_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OcrEngineIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OcrEngineOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose Ocr Engine",
         "tags": [
           "library"
         ]
@@ -34951,6 +37397,172 @@
         ]
       }
     },
+    "/planner/backward-plan": {
+      "get": {
+        "operationId": "get_backward_plan_planner_backward_plan_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackwardPlanView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Backward Plan",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
+    "/planner/backward-plan/estimates": {
+      "get": {
+        "operationId": "backward_estimates_planner_backward_plan_estimates_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Estimates"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Backward Estimates",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
+    "/planner/backward-plan/save": {
+      "post": {
+        "operationId": "save_backward_plan_planner_backward_plan_save_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveBackwardPlan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackwardPlanView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Backward Plan",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
+    "/planner/backward-plan/withdraw": {
+      "post": {
+        "operationId": "withdraw_backward_plan_planner_backward_plan_withdraw_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawBackwardPlan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackwardPlanView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Withdraw Backward Plan",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
+    "/planner/catch-up/check": {
+      "post": {
+        "operationId": "check_catch_up_planner_catch_up_check_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatchUpOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Check Catch Up",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
+    "/planner/catch-up/start": {
+      "post": {
+        "operationId": "start_catch_up_planner_catch_up_start_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatchUpOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Start Catch Up",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
     "/planner/commit": {
       "post": {
         "operationId": "commit_planner_commit_post",
@@ -35170,6 +37782,47 @@
           }
         },
         "summary": "Clear Intention",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
+    "/planner/last-60": {
+      "put": {
+        "operationId": "put_last_60_planner_last_60_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OverrideIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LastSixtyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Last 60",
         "tags": [
           "planner"
         ]
@@ -36067,6 +38720,66 @@
         ]
       }
     },
+    "/planner/windows": {
+      "get": {
+        "operationId": "get_windows_planner_windows_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Windows"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Windows",
+        "tags": [
+          "planner"
+        ]
+      },
+      "put": {
+        "operationId": "put_windows_planner_windows_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Windows"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Windows"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Windows",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
     "/privacy/backup": {
       "post": {
         "operationId": "export_backup_privacy_backup_post",
@@ -36314,6 +39027,168 @@
         "summary": "Delete",
         "tags": [
           "privacy"
+        ]
+      }
+    },
+    "/pyq/answer-keys": {
+      "get": {
+        "operationId": "list_answer_keys_pyq_answer_keys_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AnswerKeyAppliedOut"
+                  },
+                  "title": "Response List Answer Keys Pyq Answer Keys Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Answer Keys",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/answer-keys/apply": {
+      "post": {
+        "operationId": "apply_answer_key_pyq_answer_keys_apply_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerKeyApplyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerKeyChangeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply Answer Key",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/answer-keys/preview": {
+      "post": {
+        "operationId": "preview_answer_key_pyq_answer_keys_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerKeyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerKeyPreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Answer Key",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/answer-keys/{year}/{paper}": {
+      "delete": {
+        "operationId": "remove_answer_key_pyq_answer_keys__year___paper__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "paper",
+            "required": true,
+            "schema": {
+              "enum": [
+                "gs-paper-1",
+                "csat"
+              ],
+              "title": "Paper",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerKeyChangeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Answer Key",
+        "tags": [
+          "pyq"
         ]
       }
     },
@@ -38611,6 +41486,163 @@
           }
         },
         "summary": "Verify",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/repair-queue": {
+      "get": {
+        "operationId": "repair_queue_pyq_repair_queue_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "compare",
+              "enum": [
+                "compare",
+                "failed",
+                "minor"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairQueueOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Repair Queue",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/repair-queue/{qid}": {
+      "put": {
+        "operationId": "save_repair_pyq_repair_queue__qid__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "qid",
+            "required": true,
+            "schema": {
+              "title": "Qid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepairSaveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PyqOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Repair",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/repair/booklet": {
+      "post": {
+        "operationId": "reread_booklet_pyq_repair_booklet_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RereadIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RereadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reread Booklet",
         "tags": [
           "pyq"
         ]
@@ -41252,6 +44284,68 @@
         ]
       }
     },
+    "/syllabus/custom-optional": {
+      "get": {
+        "operationId": "optional_status_syllabus_custom_optional_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionalStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Optional Status",
+        "tags": [
+          "syllabus"
+        ]
+      }
+    },
+    "/syllabus/custom-optional/active": {
+      "put": {
+        "operationId": "optional_switch_syllabus_custom_optional_active_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptionalSwitchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionalStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Optional Switch",
+        "tags": [
+          "syllabus"
+        ]
+      }
+    },
     "/syllabus/custom-optional/preview": {
       "post": {
         "operationId": "preview_custom_optional_syllabus_custom_optional_preview_post",
@@ -41300,6 +44394,344 @@
           }
         },
         "summary": "Preview Custom Optional",
+        "tags": [
+          "syllabus"
+        ]
+      }
+    },
+    "/syllabus/custom-optional/rollback": {
+      "post": {
+        "operationId": "optional_rollback_syllabus_custom_optional_rollback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RollbackIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionalStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Optional Rollback",
+        "tags": [
+          "syllabus"
+        ]
+      }
+    },
+    "/syllabus/custom-optional/versions": {
+      "post": {
+        "operationId": "optional_save_syllabus_custom_optional_versions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "expected_overlay_digest": {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "title": "Expected Overlay Digest",
+                    "type": "string"
+                  },
+                  "format": {
+                    "enum": [
+                      "json",
+                      "yaml"
+                    ],
+                    "title": "Format",
+                    "type": "string"
+                  },
+                  "text": {
+                    "maxLength": 65536,
+                    "minLength": 1,
+                    "title": "Text",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "format",
+                  "text",
+                  "expected_overlay_digest"
+                ],
+                "title": "SaveIn",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionalStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Optional Save",
+        "tags": [
+          "syllabus"
+        ]
+      }
+    },
+    "/syllabus/custom-optional/versions/{overlay_digest}": {
+      "delete": {
+        "operationId": "optional_remove_syllabus_custom_optional_versions__overlay_digest__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "overlay_digest",
+            "required": true,
+            "schema": {
+              "title": "Overlay Digest",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionalStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Optional Remove",
+        "tags": [
+          "syllabus"
+        ]
+      }
+    },
+    "/syllabus/owner-review": {
+      "get": {
+        "operationId": "review_status_syllabus_owner_review_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Review Status",
+        "tags": [
+          "syllabus"
+        ]
+      },
+      "post": {
+        "operationId": "review_syllabus_owner_review_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review",
+        "tags": [
+          "syllabus"
+        ]
+      }
+    },
+    "/syllabus/owner-review/branch/{node_id}": {
+      "get": {
+        "operationId": "review_branch_syllabus_owner_review_branch__node_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "title": "Node Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BranchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review Branch",
+        "tags": [
+          "syllabus"
+        ]
+      }
+    },
+    "/syllabus/owner-review/lapsed/{node_id}": {
+      "delete": {
+        "operationId": "forget_syllabus_owner_review_lapsed__node_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "title": "Node Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Forget",
+        "tags": [
+          "syllabus"
+        ]
+      }
+    },
+    "/syllabus/owner-review/targets/{node_id}": {
+      "put": {
+        "operationId": "target_syllabus_owner_review_targets__node_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "title": "Node Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TargetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Target",
         "tags": [
           "syllabus"
         ]
@@ -41533,6 +44965,458 @@
         "summary": "Tree",
         "tags": [
           "syllabus"
+        ]
+      }
+    },
+    "/upgrades": {
+      "get": {
+        "operationId": "list_upgrades_upgrades_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Upgrades",
+        "tags": [
+          "upgrades"
+        ]
+      },
+      "post": {
+        "operationId": "request_upgrade_upgrades_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpgradeRequestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Upgrade",
+        "tags": [
+          "upgrades"
+        ]
+      }
+    },
+    "/upgrades/config": {
+      "put": {
+        "operationId": "configure_upgrades_upgrades_config_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Config"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Configure Upgrades",
+        "tags": [
+          "upgrades"
+        ]
+      }
+    },
+    "/upgrades/{job_id}": {
+      "delete": {
+        "operationId": "forget_upgrade_upgrades__job_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keep_applied",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Keep Applied",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Forget Upgrade",
+        "tags": [
+          "upgrades"
+        ]
+      }
+    },
+    "/upgrades/{job_id}/apply": {
+      "post": {
+        "operationId": "apply_upgrade_upgrades__job_id__apply_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply Upgrade",
+        "tags": [
+          "upgrades"
+        ]
+      }
+    },
+    "/upgrades/{job_id}/cancel": {
+      "post": {
+        "operationId": "cancel_upgrade_upgrades__job_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Upgrade",
+        "tags": [
+          "upgrades"
+        ]
+      }
+    },
+    "/upgrades/{job_id}/checks": {
+      "post": {
+        "operationId": "check_upgrade_upgrades__job_id__checks_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Upgrade",
+        "tags": [
+          "upgrades"
+        ]
+      }
+    },
+    "/upgrades/{job_id}/diff": {
+      "get": {
+        "operationId": "upgrade_diff_upgrades__job_id__diff_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradeDiffOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upgrade Diff",
+        "tags": [
+          "upgrades"
+        ]
+      }
+    },
+    "/upgrades/{job_id}/rollback": {
+      "post": {
+        "operationId": "roll_back_upgrade_upgrades__job_id__rollback_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Roll Back Upgrade",
+        "tags": [
+          "upgrades"
+        ]
+      }
+    },
+    "/upgrades/{job_id}/start": {
+      "post": {
+        "operationId": "start_upgrade_upgrades__job_id__start_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Upgrade",
+        "tags": [
+          "upgrades"
         ]
       }
     },

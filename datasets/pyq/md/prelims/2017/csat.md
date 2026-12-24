@@ -386,14 +386,27 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** The sur of itivutie of A aud Bis
+than that of C and D taken together.
+The sum of income of A and C is the
+same as that of Band D taken together.
+Moreover, A earns half as much as the
+sum of the income of B and D. Whose
+income is the highest?
+
+- (a) A 5
+- (b) B 1
+- (c) C
+- (d) D
 
 **Raw text (unparsed):**
 ```text
+9 [ P.T.O.
+
 14. The sur of itivutie of A aud Bis
 than that of C and D taken together.
 The sum of income of A and C is the
@@ -411,8 +424,6 @@ c (b) B
 (c) C
 
 (a) D
-
-9 [ P.T.O.
 ```
 
 ## Q15
@@ -641,7 +652,8 @@ achieve
 (b) equal privileges, fulfilment of
 destiny and political tolerance
 
-, (c) spirit of adventure and economic
+,
+(c) spirit of adventure and economic
 parity
 
 hard work, brotherhood and
@@ -1516,7 +1528,79 @@ of people in the future.
 2 (da) Relation between climate change
 and migration is not yet properly
 understood.
+```
 
+## Q47
+```yaml
+id: PRE-2017-CSAT-047
+phase: prelims
+year: 2017
+paper: csat
+number: 47
+page: 29
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+```
+
+**Question.** Passage—7
+Many farmers use synthetic pesticides to kill
+infesting insects. The consumption of pesticides
+in some of the developed countries is touching
+, 3UUU grams/hectare. Unfortunately, there are
+reports that these compounds possess inherent
+toxicities that endanger the health of the farm
+operators, consumers and the environment.
+Synthetic pesticides are generally persistent in
+environment. Entering in food chain they
+destroy the microbial diversity and cause
+ecological imbalance. Their indiscriminate use
+] has resulted in : development of resistance :
+! among insects to insecticides, upsetting of
+balance in nature and resurgence of treated
+3 populations. Natural pest control using the
+botanical pesticides is safer to the user and the
+1 environment because they break down into
+3 harmless compounds within hours or days in
+the presence of sunlight. Plants with pesticidal
+B) properties have been in nature for millions of
+2 years without any ill or adverse effects on the
+ecosystem. They are easily decomposed by
+
+27 [ P.T.0.
+
+many microbes common in most soils. They
+help in the maintenance of biological diversity
+of predators and the reduction of environmental
+contamination and human health hazards.
+Botanical pesticides formulated from plants are
+biodegradable and their use in crop protection
+is a practical sustainable alternative.
+
+On the basis of the above passage, the
+following assumptions have been made :
+1. Synthetic pesticides should never
+be used in modern agriculture.
+2. One of the aims of sustainable
+agriculture is to ensure minimal
+ecological imbalance.
+‘ 3. Botanical pesticides are more
+effective as compared to synthetic
+pesticides.
+Which of the assumptions given above
+is/are correct?
+
+- (a) 1 and 2 only
+- (b) 2 only
+- (c) 1 and 3 only
+- (d) 1, 2 and 3
+
+**Raw text (unparsed):**
+```text
 Passage—7
 Many farmers use synthetic pesticides to kill
 infesting insects. The consumption of pesticides
@@ -1550,29 +1634,7 @@ contamination and human health hazards.
 Botanical pesticides formulated from plants are
 biodegradable and their use in crop protection
 is a practical sustainable alternative.
-```
 
-## Q47
-```yaml
-id: PRE-2017-CSAT-047
-phase: prelims
-year: 2017
-paper: csat
-number: 47
-page: 29
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 47. On the basis of the above passage, the
 following assumptions have been made :
 1. Synthetic pesticides should never
@@ -1753,11 +1815,21 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** The age of Mr. X last year was the square
+of a number and it would be the cube ol
+a number next year. What is the least
+number of years he must wait for his
+age to become the cube of a number
+again?
+
+- (a) 42
+- (b) 38
+- (c) 25
+- (d) 16 | P works thrice as fast as O, whereas ; P and Q together can work four times as fast as R. If P, Qand R together work on
 
 **Raw text (unparsed):**
 ```text
@@ -1865,11 +1937,19 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** If 2 boys and 2 girls are to be arranged
+in a row so that the girls are not next
+to each other, how many possible
+arrangements are there?
+
+- (a) 3
+- (b) 6
+- (c) 12
+- (d) 24
 
 **Raw text (unparsed):**
 ```text
@@ -2249,14 +2329,32 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Which one of the following views
+|
+corroborates the above statement?
+
+- (a) A strong Centre and strong States make the federation strong. f
+- (b) A strong Centre is a binding force for national integrity.
+- (c) A strong Centre is a hindrance to State autonomy.
+- (d) State autonomy is a prerequisite for a federation.
 
 **Raw text (unparsed):**
 ```text
+Passage—7
+) Really I think that the poorest he that is in
+F England has a life to live, as the greatest he,
+and therefore truly, I think it is clear that every
+man that is to Hve undét a government ought
+first by his own consent to put himself under
+1 the government, and I do think that the poorest
+man in England is not at all bound in a strict
+1 sense to that government that he has not had a
+voice to put himself under.
+
 66. Which one of the following views
 |
 corroborates the above statement?
@@ -2272,17 +2370,6 @@ State autonomy.
 
 , (a) State autonomy is a prerequisite for
 a federation.
-
-Passage—7
-) Really I think that the poorest he that is in
-F England has a life to live, as the greatest he,
-and therefore truly, I think it is clear that every
-man that is to Hve undét a government ought
-first by his own consent to put himself under
-1 the government, and I do think that the poorest
-man in England is not at all bound in a strict
-1 sense to that government that he has not had a
-voice to put himself under.
 ```
 
 ## Q67
@@ -2403,11 +2490,24 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
+review_flags:
+- number-unconfirmed
 ```
 
-**Question.** 
+**Question.** In a school, there are five teachers A, B,
+C, E. A-and B teach Hindi and
+English. C and B teach English and
+Geography. D and A teach Mathematics
+and Hindi. E and B teach History and
+French. Who teaches maximum number
+of subjects?
+
+- (a) A
+- (b) B
+- (c) D Lf
+- (d) E .
 
 **Raw text (unparsed):**
 ```text

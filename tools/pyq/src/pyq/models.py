@@ -42,6 +42,7 @@ class Question:
     status: str = "parsed"
     tags: list[str] = field(default_factory=list)
     raw_text: str = ""
+    review_flags: list[str] = field(default_factory=list)
 
 
 @dataclass

@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from jarvis.gate.evidence import SOURCE_TEXT_RESULT
 from jarvis.planner import mock_calendar, topic_day
-from jarvis.planner.service import MIN_STUDY_BLOCK
+from jarvis.planner.service import MIN_STUDY_BLOCK, STUDY_KINDS
 
 MAX_SESSIONS = 10_000
 
@@ -116,13 +116,13 @@ def _commitment(conn: sqlite3.Connection, schedule: topic_day.TopicSchedule, day
                 or not all(
                     isinstance(b, dict)
                     and _whole(b.get("minutes"))
-                    and b.get("kind") in ("study", "break", "review", "catch_up")
+                    and b.get("kind") in (*STUDY_KINDS, "break", "review", "catch_up", "test")
                     for b in blocks
                 )
             ):
                 raise ValueError
             total = sum(b["minutes"] for b in blocks)
-            study = sum(b["minutes"] for b in blocks if b["kind"] == "study")
+            study = sum(b["minutes"] for b in blocks if b["kind"] in STUDY_KINDS)
             if (
                 not _whole(p["free_minutes"])
                 or total > p["free_minutes"]

@@ -431,15 +431,20 @@ def clear(conn: sqlite3.Connection, request: ClearTopicDay) -> TopicScheduleView
 
 
 def privacy_count(conn: sqlite3.Connection) -> int:
+    from jarvis.planner import backward_plan  # the saved exam plan is owner planning data like this one
+
     try:
-        return len(_schedule(conn).plans)
+        return len(_schedule(conn).plans) + backward_plan.privacy_count(conn)
     except Conflict:
-        return 1
+        return 1 + backward_plan.privacy_count(conn)
 
 
 def privacy_clear(conn: sqlite3.Connection) -> None:
+    from jarvis.planner import backward_plan
+
     # Rotate even an empty schedule so old approvals cannot resurrect cleared plans.
     _store(conn, {})
+    backward_plan.privacy_clear(conn)
 
 
 def _mock_minutes(conn: sqlite3.Connection, day: date) -> int:

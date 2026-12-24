@@ -12,7 +12,7 @@ source_sha256: 8f99a3920f292a2b5d496c3b1009ccc9f042427a2a5bf04b4f0dfe1de0e25f4c
 retrieved_at: '2026-11-01T10:26:48Z'
 page_count: 48
 parser: pyq-tools 0.1.0
-question_count: 67
+question_count: 62
 expected_question_count: 100
 verified_count: 0
 ---
@@ -168,24 +168,36 @@ tags: []
 (d) the conventional practice
 ```
 
-## Q5
+## Q6
 ```yaml
-id: PRE-2020-GS1-005
+id: PRE-2020-GS1-006
 phase: prelims
 year: 2020
 paper: gs-paper-1
-number: 5
+number: 6
 page: 4
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
+review_flags:
+- number-unconfirmed
 ```
 
-**Question.** 
+**Question.** Along with the Budget, the Finance Minister |
+also places other documents before the |
+_ Parliament which include “The Macro
+Economic Framework Statement’. The
+aforesaid document is presented because this
+is mandated by
+
+- (a) Long standing parliamentary convention
+- (b) Article 112 and Article 110(1) of the | Constitution of India
+- (c) Article 118 of the Constitution of India
+- (d) Provisions of the Fiscal Responsibility and Budget Management Act, 2003
 
 **Raw text (unparsed):**
 ```text
@@ -479,29 +491,7 @@ tio legal effect either
 same legal effect as any other part |
 (d) a part of the Constitution but has no
 legal effect independently of other parts
-```
 
-## Q17
-```yaml
-id: PRE-2020-GS1-017
-phase: prelims
-year: 2020
-paper: gs-paper-1
-number: 17
-page: 9
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 17. “Gold Tranche” (Reserve Tranche) refers to
 |
 oa)
@@ -651,29 +641,7 @@ matched ?
 |
 (c)
 1,2and3
-```
 
-## Q22
-```yaml
-id: PRE-2020-GS1-022
-phase: prelims
-year: 2020
-paper: gs-paper-1
-number: 22
-page: 11
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 22. With reference to the religious history of
 India, consider the following statements :
 1. Sthaviravadins belong to “Mahayana
@@ -960,7 +928,29 @@ Perfections whose attainment led to the
 Bodhisattva path
 (d) Powerful merchant guilds of early
 medieval South India
+```
 
+## Q32
+```yaml
+id: PRE-2020-GS1-032
+phase: prelims
+year: 2020
+paper: gs-paper-1
+number: 32
+page: 13
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 32. In the eontext of Indian history, the
 Rakhmabai case of 1884 revolved around |
 | 1. women’s right to gain education
@@ -975,61 +965,18 @@ below :
 (c) 1 and 8 only
 |
 (dq) 1,2and3
-```
 
-## Q31
-```yaml
-id: PRE-2020-GS1-031
-phase: prelims
-year: 2020
-paper: gs-paper-1
-number: 31
-page: 15
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 | 83. Indigo cultivation in India declined by the
 beginning of the 20" century because of “ips,
 (a) peasant resistance to the
 conduct of planters
 (b) its unprofitability in the world market
 because of new inventions
-| (c) national leaders’ opposition to the
+|
+(c) national leaders’ opposition to the
 cultivation of indigo
 ae (d) Government control over the planters
-```
 
-## Q32
-```yaml
-id: PRE-2020-GS1-032
-phase: prelims
-year: 2020
-paper: gs-paper-1
-number: 32
-page: 15
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 34. Wellesley established the Fort William
 College at Calcutta because *
 (a) he was asked by the Board of Directors
@@ -1040,6 +987,29 @@ he wanted to provide William Carey and
 his associates with employment
 he wanted to train British civilians for
 administrative purpose in India 5 |
+```
+
+## Q35
+```yaml
+id: PRE-2020-GS1-035
+phase: prelims
+year: 2020
+paper: gs-paper-1
+number: 35
+page: 15
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 35. With reference to the history of India,
 “Ulgulan” or the Great Tumult is the
 description of which of the following events ?
@@ -1051,29 +1021,7 @@ description of which of the following events ?
 ‘6. With reference to the scholars/litterateurs of
 ancient India, consider the following
 statements : |
-```
 
-## Q33
-```yaml
-id: PRE-2020-GS1-033
-phase: prelims
-year: 2020
-paper: gs-paper-1
-number: 33
-page: 15
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 1. Panini is associated with Pushyamitra
 Shunga.
 ye Amarasimha is associated with
@@ -1372,29 +1320,7 @@ _
 (b) 2and 8 only
 (c)- 2only .
 (d) 1,2and3
-```
 
-## Q45
-```yaml
-id: PRE-2020-GS1-045
-phase: prelims
-year: 2020
-paper: gs-paper-1
-number: 45
-page: 19
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 5. What is the importance of using
 Pneumococcal Conjugate Vaccines in India? _
 1. These vaccines are effective against
@@ -1483,7 +1409,8 @@ Bt
 |
 | (a) land 2 only
 
-| (b) 2and3only
+|
+(b) 2and3only
 | (c)
 |
 | 1,2and3
@@ -1595,29 +1522,7 @@ below :
 (b) 2and 4 only
 (c) Sonly
 (d) 1,3 and 4 only
-```
 
-## Q53
-```yaml
-id: PRE-2020-GS1-053
-phase: prelims
-year: 2020
-paper: gs-paper-1
-number: 53
-page: 23
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 58. The term ‘West Texas Intermediate’,
 sometimes found in news, refers to a grade of
 (a) Crude oil
@@ -2058,6 +1963,29 @@ tags: []
 **Raw text (unparsed):**
 ```text
 7
+```
+
+## Q69
+```yaml
+id: PRE-2020-GS1-069
+phase: prelims
+year: 2020
+paper: gs-paper-1
+number: 69
+page: 30
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 69. Consider the following statements :
 |
 In the case of all cereals, pulses and
@@ -2075,6 +2003,29 @@ correct
 (c) Bothiand2
 ‘(d) Neither 1 nor 2
 + :
+```
+
+## Q70
+```yaml
+id: PRE-2020-GS1-070
+phase: prelims
+year: 2020
+paper: gs-paper-1
+number: 70
+page: 30
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 70. With reference to the Indian economy,
 consider the following statements :
 1. ‘Commercial Paper’ is a_ short-term
@@ -2102,29 +2053,7 @@ correct ?
 (d)
 |
 | HGY-P-JHKI (31-2
-```
 
-## Q64
-```yaml
-id: PRE-2020-GS1-064
-phase: prelims
-year: 2020
-paper: gs-paper-1
-number: 64
-page: 31
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 1. With reference to the cultural history of India,
 consider the following pairs :
 1, Parivrajaka — Renunciant and
@@ -2140,29 +2069,7 @@ matched ?
 (b) land 3 only |
 (c)
 (d) 1,2and3
-```
 
-## Q65
-```yaml
-id: PRE-2020-GS1-065
-phase: prelims
-year: 2020
-paper: gs-paper-1
-number: 65
-page: 31
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 2, With reference to Indian elephants, consider -
 the following statements : :
 1. The leader of an elephant group is a
@@ -2179,29 +2086,7 @@ correct ? :
 (b) 2and 4 only
 (c) Sonly
 (d)
-```
 
-## Q66
-```yaml
-id: PRE-2020-GS1-066
-phase: prelims
-year: 2020
-paper: gs-paper-1
-number: 66
-page: 31
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 3. Which of the following Protected Areas are .
 located in Cauvery basin?
 1. Nagarhole National Park
@@ -2219,7 +2104,39 @@ below :
 |
 \)
 |
+```
 
+## Q74
+```yaml
+id: PRE-2020-GS1-074
+phase: prelims
+year: 2020
+paper: gs-paper-1
+number: 74
+page: 31
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+review_flags:
+- number-unconfirmed
+```
+
+**Question.** With reference to India’s biodiversity, | 77
+Ceylon frogmouth, Coppersmith
+Gray-chinned minivet and White-throated
+redstart are
+
+- (a) Birds
+- (b) Primates
+- (c) Reptiles
+- (d) Amphibians
+
+**Raw text (unparsed):**
+```text
 74. With reference to India’s biodiversity, | 77
 Ceylon frogmouth, Coppersmith
 Gray-chinned minivet and White-throated
@@ -2230,13 +2147,13 @@ redstart are
 (d) Amphibians
 ```
 
-## Q67
+## Q75
 ```yaml
-id: PRE-2020-GS1-067
+id: PRE-2020-GS1-075
 phase: prelims
 year: 2020
 paper: gs-paper-1
-number: 67
+number: 75
 page: 33
 marks: null
 negative_marks: null
@@ -2260,28 +2177,15 @@ and is exclusively graminivorous ?
 (b) Manas National Park
 Mudumalai Wildlife Sanctuary
 (a) Tal Chhapar Wildlife Sanctuary
-
-76. Steel slag can be the material for which of the
-following ?
-1. Construction of base road
-9. Improvement of agricultural soil
-3. Production ofcement
-Select the correct answer using the code given
-below :
-(a) land 2 only a3
-(b) 2and3 only |
-(e). Land 3 only
-(d) 1,2and3
-(33:
 ```
 
-## Q68
+## Q76
 ```yaml
-id: PRE-2020-GS1-068
+id: PRE-2020-GS1-076
 phase: prelims
 year: 2020
 paper: gs-paper-1
-number: 68
+number: 76
 page: 33
 marks: null
 negative_marks: null
@@ -2296,6 +2200,19 @@ tags: []
 
 **Raw text (unparsed):**
 ```text
+76. Steel slag can be the material for which of the
+following ?
+1. Construction of base road
+9. Improvement of agricultural soil
+3. Production ofcement
+Select the correct answer using the code given
+below :
+(a) land 2 only a3
+(b) 2and3 only |
+(e). Land 3 only
+(d) 1,2and3
+(33:
+
 7, Which of the following are the most likely
 |
 places to find the musk deer in its natural
@@ -2319,29 +2236,7 @@ below :
 (c) 3and4 only 2
 |
 (d)
-```
 
-## Q69
-```yaml
-id: PRE-2020-GS1-069
-phase: prelims
-year: 2020
-paper: gs-paper-1
-number: 69
-page: 33
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 |
 Inrural road construction, the use of which of
 78,
@@ -2438,29 +2333,7 @@ Kadura and Chaul were well known as
 (c) places of exquisite stone art and
 architecture
 (d) important Buddhist pilgrimage centres .
-```
 
-## Q70
-```yaml
-id: PRE-2020-GS1-070
-phase: prelims
-year: 2020
-paper: gs-paper-1
-number: 70
-page: 35
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 3. What is/are the advantage/advantages of
 _ tillage in agriculture ?
 1. Sowing of wheat is possible without
@@ -2482,13 +2355,13 @@ below : :
 .
 ```
 
-## Q71
+## Q84
 ```yaml
-id: PRE-2020-GS1-071
+id: PRE-2020-GS1-084
 phase: prelims
 year: 2020
 paper: gs-paper-1
-number: 71
+number: 84
 page: 36
 marks: null
 negative_marks: null
@@ -2528,15 +2401,27 @@ i below :
 (c) 2only
 
 i (a) 1,2,5and6 only (d) 1, 2and3
+
+(b) 1,3,4and6 87. “The
+ti crop is subtropical in nature. A
+a ie tc) frost is injurious to it. It requires at least |
+| 2,3, 4 and 5 onl 210 frost-free days and 50 to 100
+centimeters
+of rainfall for its : growth. A light well-drained
+dd)
+é | soil capable of retaining moisture
+suited for the cultivation of the is ideally ae
+crop.” Which
+one of the following is that crop ?
 ```
 
-## Q72
+## Q85
 ```yaml
-id: PRE-2020-GS1-072
+id: PRE-2020-GS1-085
 phase: prelims
 year: 2020
 paper: gs-paper-1
-number: 72
+number: 85
 page: 37
 marks: null
 negative_marks: null
@@ -2551,18 +2436,6 @@ tags: []
 
 **Raw text (unparsed):**
 ```text
-(b) 1,3,4and6 87. “The
-ti crop is subtropical in nature. A
-a ie tc) frost is injurious to it. It requires at least |
-| 2,3, 4 and 5 onl 210 frost-free days and 50 to 100
-centimeters
-of rainfall for its : growth. A light well-drained
-dd)
-é | soil capable of retaining moisture
-suited for the cultivation of the is ideally ae
-crop.” Which
-one of the following is that crop ?
-
 _ 85. Which one of the following - Cotton
 statements best | * > thy Sede
 _ describes the term ‘Social Cost of Carbon’ ?
@@ -2590,15 +2463,20 @@ adapt to live in a new place. 7
 an individual person to 7
 | the carbon (b) 2only
 footprint on the planet
+
+(c) Both1and2
+Earth,
+. (dq) Neitherinor2 ©
+He |
 ```
 
-## Q73
+## Q89
 ```yaml
-id: PRE-2020-GS1-073
+id: PRE-2020-GS1-089
 phase: prelims
 year: 2020
 paper: gs-paper-1
-number: 73
+number: 89
 page: 37
 marks: null
 negative_marks: null
@@ -2613,11 +2491,6 @@ tags: []
 
 **Raw text (unparsed):**
 ```text
-(c) Both1and2
-Earth,
-. (dq) Neitherinor2 ©
-He |
-
 89. With reference to the current trends in the
 cultivation of sugarcane in India, consider the
 following statements :
@@ -2639,10 +2512,33 @@ _
 Which of the statements given above is/are
 
 (a) land2 only
-| (b) 3 only
+|
+(b) 3 only
 (c) Land 4 only |
 (@)
+```
 
+## Q90
+```yaml
+id: PRE-2020-GS1-090
+phase: prelims
+year: 2020
+paper: gs-paper-1
+number: 90
+page: 37
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 : 90. In the context of India, which of the following
 |
 is/are considered to be- practice(s) of
@@ -2658,7 +2554,49 @@ Select the correct answer using the code given
 i (c) 4only
 .
 1,2,3and4
+```
 
+## Q91
+```yaml
+id: PRE-2020-GS1-091
+phase: prelims
+year: 2020
+paper: gs-paper-1
+number: 91
+page: 37
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+review_flags:
+- number-unconfirmed
+```
+
+**Question.** What are the advantages of fertigation in
+agriculture ? |
+1, Controlling the alkalinity of irrigation
+is possible.
+2. Efficient application of Rock Phosphate
+and all other phosphatic fertilizers is
+possible.
+3. Increased availability of nutrients to
+is possible. |
+4. Reduction in the leaching of chemical
+nutrients is possible.
+F|
+Select the correct answer using the code given
+below : ©
+
+- (a) 1,2and3 only
+- (b) 1,2 and 4 only
+- (c) 1,3 and 4 only
+- (d) 2,3 and 4 only
+
+**Raw text (unparsed):**
+```text
 91. What are the advantages of fertigation in
 agriculture ? |
 1, Controlling the alkalinity of irrigation
@@ -2679,7 +2617,29 @@ below : ©
 (ce) 1,3 and 4 only
 |
 (d) 2,3 and 4 only
+```
 
+## Q92
+```yaml
+id: PRE-2020-GS1-092
+phase: prelims
+year: 2020
+paper: gs-paper-1
+number: 92
+page: 37
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 12. Consider the following minerals :
 Bentonite
 2. Chromite |
@@ -2694,29 +2654,7 @@ designated as major minerals ?
 |
 (c) land 8 only
 (dq) 2,3 and 4 only
-```
 
-## Q74
-```yaml
-id: PRE-2020-GS1-074
-phase: prelims
-year: 2020
-paper: gs-paper-1
-number: 74
-page: 40
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 93. With reference to Ocean Mean Temperature | 9
 (OMT), which of the following statements
 is/are correct ?
@@ -2785,13 +2723,13 @@ below :
 (d) North of Nubra Valley
 ```
 
-## Q75
+## Q97
 ```yaml
-id: PRE-2020-GS1-075
+id: PRE-2020-GS1-097
 phase: prelims
 year: 2020
 paper: gs-paper-1
-number: 75
+number: 97
 page: 42
 marks: null
 negative_marks: null
@@ -2823,24 +2761,42 @@ _ (a) land 8 only
 (d) 2and4 only :
 ```
 
-## Q76
+## Q98
 ```yaml
-id: PRE-2020-GS1-076
+id: PRE-2020-GS1-098
 phase: prelims
 year: 2020
 paper: gs-paper-1
-number: 76
+number: 98
 page: 43
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following statements :
+1. 36% of India’s districts are classified
+as
+“overexploited” or - “critical” by the
+Central Ground Water Authority
+
+2. CGWA formed ‘under
+_ the
+Environment (Protection) Act.
+3. India has the largest 101
+area under
+. groundwater irrigation in the world.
+Which of the statements given above is/are
+correct ?
+
+- (a) lonly
+- (b) 3 only
+- (c) 2only
+- (d) land3 only
 
 **Raw text (unparsed):**
 ```text
@@ -2864,13 +2820,13 @@ correct ?
 (d) land3 only
 ```
 
-## Q77
+## Q99
 ```yaml
-id: PRE-2020-GS1-077
+id: PRE-2020-GS1-099
 phase: prelims
 year: 2020
 paper: gs-paper-1
-number: 77
+number: 99
 page: 43
 marks: null
 negative_marks: null
@@ -2903,24 +2859,33 @@ correct ?
 (dq) land 8 only
 ```
 
-## Q78
+## Q100
 ```yaml
-id: PRE-2020-GS1-078
+id: PRE-2020-GS1-100
 phase: prelims
 year: 2020
 paper: gs-paper-1
-number: 78
+number: 100
 page: 43
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
+review_flags:
+- number-from-position
 ```
 
-**Question.** 
+**Question.** Among the following Tiger Reserves, which —
+one has the largest area under “Critical Tiger
+Habitat” ? |
+
+- (a) Corbett oe,
+- (b) Ranthambore |
+- (c) Nagarjunsagar-Srisailam
+- (d) Sunderbans . SPACE FOR ROUGH WORK | rel lA & feu we
 
 **Raw text (unparsed):**
 ```text

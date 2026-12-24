@@ -221,6 +221,8 @@ class AgentService:
             store.set_running(self.state.conn, False)
             self._pending.clear()
             self._history.clear()
+            if self.state.upgrades is not None:
+                self.state.upgrades.cancel_running("The agent was stopped.")
 
     def reset_chat(self) -> None:
         with self.state.lock:

@@ -9,7 +9,9 @@ from typing import Literal
 from pydantic import Field, field_validator, model_validator
 
 from jarvis.brain.agent.registry import Action, ActionError, Closed, Context, Outcome, Registry, Risk
+from jarvis.brain.upgrades import service as upgrades
 from jarvis.db.migrate import transaction
+from jarvis.mods.packages import ModId
 from jarvis.privacy.service import summary as privacy_summary
 
 Clock = r"^([01]\d|2[0-3]):[0-5]\d$"
@@ -60,6 +62,14 @@ class Delete(Closed):
 
 class ChangeRequest(Closed):
     requirement: str = Field(min_length=5, max_length=2000)
+    kind: Literal["mod", "source"] = Field(
+        default="mod", description="mod unless the owner asks to change the app's source code"
+    )
+    mod_id: ModId | None = Field(default=None, description="id of an existing mod to change")
+
+
+class Nothing(Closed):
+    pass
 
 
 def _raw(ctx: Context, key: str) -> str | None:
@@ -111,15 +121,30 @@ def _delete(ctx: Context, args: Delete) -> Outcome:
     return Outcome(f"Deleted the {args.category.replace('_', ' ')} category")
 
 
-def _describe_change(_: Context, args: ChangeRequest) -> str:
-    return f"Save this request to change the app's own code: “{args.requirement}”"
+def _describe_change(ctx: Context, args: ChangeRequest) -> str:
+    plan = upgrades.of(ctx.state).plan(args.kind, args.requirement, args.mod_id)
+    if plan.problem:
+        return (
+            f"Save this request to change the app: “{args.requirement}”. Nothing is built yet: {plan.problem}"
+        )
+    return plan.text
 
 
-def _request_change(_: Context, args: ChangeRequest) -> Outcome:
-    # The coding agent integration replaces this handler. Until then nothing may claim that code changed.
-    return Outcome(
-        "Request noted. No coding tool is connected yet, so the app was not changed.", [args.requirement]
-    )
+def _request_change(ctx: Context, args: ChangeRequest) -> Outcome:
+    """Runs only from the owner's tap on the card, which showed the exact plan."""
+    service = upgrades.of(ctx.state)
+    job = service.draft(args.kind, args.requirement, args.mod_id)
+    where = "It is under App upgrades on the Agent screen."
+    if job.plan.problem:
+        return Outcome(f"Request saved; the app was not changed. {job.plan.problem} {where}")
+    service.start(job.id, job.plan.digest)
+    return Outcome(f"OpenCode started; the app has not changed yet. {where}", [args.requirement])
+
+
+def _list_changes(ctx: Context, _: Nothing) -> Outcome:
+    jobs = upgrades.of(ctx.state).view().jobs
+    lines = [f"{j.requirement[:80]}: {j.state.replace('_', ' ')}. {j.message}" for j in jobs[:5]]
+    return Outcome(f"{len(jobs)} app change request(s)", lines)
 
 
 def register(registry: Registry) -> None:
@@ -145,11 +170,19 @@ def register(registry: Registry) -> None:
         Action(
             "app.request_change",
             "Request an app change",
-            "Ask for a new feature or a change in the app's code.",
+            "Have OpenCode build a new feature or change a mod. The owner starts it and applies it.",
             Risk.CONFIRM,
             ChangeRequest,
             _request_change,
             describe=_describe_change,
+        ),
+        Action(
+            "app.change_status",
+            "Look at app change requests",
+            "State of the features OpenCode was asked to build.",
+            Risk.READ,
+            Nothing,
+            _list_changes,
         ),
     ):
         registry.add(action)

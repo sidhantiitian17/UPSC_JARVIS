@@ -10,7 +10,9 @@ from pathlib import Path
 
 import yaml
 
-from jarvis.pyq.service import PyqError
+from jarvis.pyq.repair import save_number_flags
+from jarvis.pyq.segment import NUMBER_FLAGS
+from jarvis.pyq.service import PyqError, number_flags
 
 _Q_SPLIT = re.compile(r"^## Q\d+\s*$", re.MULTILINE)
 _YAML_BLOCK = re.compile(r"```yaml\n(.*?)\n```", re.DOTALL)
@@ -89,17 +91,53 @@ def _values(q: dict, meta: dict, now: str) -> dict:
     }
 
 
+def _remove_stale(conn: sqlite3.Connection, meta: dict, current: set[str]) -> int:
+    """Drop failed records that the repaired file replaced with correctly numbered ones. A record that the
+    owner used in any way stays, and so does one from another edition of the booklet."""
+    if not current or not all(meta.get(k) for k in ("phase", "year", "paper", "source_sha256")):
+        return 0
+    tables = [
+        t["name"]
+        for t in conn.execute("select name from sqlite_master where type='table'").fetchall()
+        if any(c["name"] == "pyq_id" for c in conn.execute(f'pragma table_info("{t["name"]}")'))
+    ]
+    removed = 0
+    for row in conn.execute(
+        "select id from pyq where phase=? and year=? and paper=? and source_sha256=? and status='failed' "
+        "and answer_source='none' and stem=''",
+        (meta["phase"], meta["year"], meta["paper"], meta["source_sha256"]),
+    ).fetchall():
+        qid = row["id"]
+        used = any(
+            conn.execute(f'select 1 from "{t}" where pyq_id=? limit 1', (qid,)).fetchone() for t in tables
+        )
+        linked = conn.execute(
+            "select 1 from link where (src_type='pyq' and src_id=?) or (dst_type='pyq' and dst_id=?) limit 1",
+            (qid, qid),
+        ).fetchone()
+        if qid not in current and not used and not linked:
+            conn.execute("delete from pyq where id=?", (qid,))
+            removed += 1
+    return removed
+
+
 def import_dataset(conn: sqlite3.Connection, root: Path) -> dict[str, int]:
     root = Path(root)
     if not root.is_dir():
         raise PyqError("The dataset folder does not exist.")
     stats = {
-        "files": 0, "questions": 0, "inserted": 0, "updated": 0, "kept_owner_edits": 0,
+        "files": 0,
+        "questions": 0,
+        "inserted": 0,
+        "updated": 0,
+        "kept_owner_edits": 0,
         "edition_conflicts": 0,
+        "removed_failed": 0,
     }
     now = datetime.now(UTC).isoformat()
     conn.execute("begin")
     try:
+        held = number_flags(conn)
         for path in sorted(root.rglob("*.md")):
             meta, questions = parse_paper(path.read_text(encoding="utf-8"))
             stats["files"] += 1
@@ -107,6 +145,16 @@ def import_dataset(conn: sqlite3.Connection, root: Path) -> dict[str, int]:
                 stats["questions"] += 1
                 v = _values(q, meta, now)
                 row = conn.execute("select * from pyq where id = :id", v).fetchone()
+                if (
+                    row is not None
+                    and v["status"] == "failed"
+                    and row["status"] == "parsed"
+                    and row["source_sha256"] == v["source_sha256"]
+                ):
+                    continue  # read again from the same booklet inside the app; never go back to failed
+                held.pop(q["id"], None)
+                if flags := sorted(NUMBER_FLAGS & set(q.get("review_flags") or [])):
+                    held[q["id"]] = flags
                 if row is None:
                     conn.execute(
                         "insert into pyq(id,phase,year,paper,number,page,marks,negative_marks,source_url,"
@@ -133,6 +181,8 @@ def import_dataset(conn: sqlite3.Connection, root: Path) -> dict[str, int]:
                         v,
                     )
                     stats["updated"] += 1
+            stats["removed_failed"] += _remove_stale(conn, meta, {q["id"] for q in questions})
+        save_number_flags(conn, held)
         conn.execute("commit")
     except Exception:
         conn.execute("rollback")

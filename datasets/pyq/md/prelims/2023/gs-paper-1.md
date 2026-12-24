@@ -806,11 +806,18 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Which one of the following best describes
+the concept of 'Small Farmer Large
+Field'?
+
+- (a) Resettlement of a large number of people, uprooted from their countries due to war, by giving them a large cultivable land which they cultivate collectively and share the produce
+- (b) Many marginal farmers in an area organize themselves into groups · and synchronize and harmonize selected agricultural operations
+- (c) Many marginal farmers in an area together . make a contract with a corporate body and surrender their land to· the corporate body for a fixed term for which the corporate body makes. a payment of agreed amount to the farmers
+- (d) A company extends loans, technical knowledge and material inputs to a number of small farmers in an area so that they produce the agricultural commodity required
 
 **Raw text (unparsed):**
 ```text
@@ -893,11 +900,23 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the investments in the following
+assets :
+1. Brand recognition
+2. Inventory
+3. Intellectual property
+4. Mailing list of clients
+How many of the above are considered
+intangible investments?
+
+- (a) Only one
+- (b) Only two
+- (c) · Only three
+- (d) All four
 
 **Raw text (unparsed):**
 ```text
@@ -1375,11 +1394,26 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** With reference to ancient India, consider
+the folloWing statements :
+1. The concept of Stupa is Buddhist
+in origin.
+2. Stupa was generally a repository
+of relics.
+3. Stupa was a votive and
+commemorative structure in
+Buddhist tradition.
+How many of the statements given
+above are correct?
+
+- (a) Only one
+- (b) Only two ·
+- (c) All three
+- (d) None
 
 **Raw text (unparsed):**
 ```text
@@ -1396,7 +1430,8 @@ How many of the statements given
 above are correct?
 (a) Only one
 (b) Only two
-· (c) All three
+·
+(c) All three
 (d) None
 ```
 

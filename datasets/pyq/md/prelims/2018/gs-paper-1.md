@@ -12,7 +12,7 @@ source_sha256: 12e00bec99fb1af6ae821be931413d296931f615d391aa62fbfbc7cf0abfdb30
 retrieved_at: '2026-11-01T10:27:23Z'
 page_count: 48
 parser: pyq-tools 0.1.0
-question_count: 94
+question_count: 80
 expected_question_count: 100
 verified_count: 0
 ---
@@ -432,29 +432,7 @@ Central Assembly. He was
 (b) Bipin Chandra Pal
 (c) Lala Lajpat Rai
 (d) Motilal Nehru
-```
 
-## Q12
-```yaml
-id: PRE-2018-GS1-012
-phase: prelims
-year: 2018
-paper: gs-paper-1
-number: 12
-page: 7
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 2. Consider the following statements :
 Aadhaar card can be used as a proof of
 citizenship or domicile.
@@ -725,29 +703,7 @@ correct ?
 (b) 2only =
 (c) land3
 (d) 3only
-```
 
-## Q23
-```yaml
-id: PRE-2018-GS1-023
-phase: prelims
-year: 2018
-paper: gs-paper-1
-number: 23
-page: 13
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 23. Consider the following statements :
 1. The Food Safety and Standards Act,
 2006 replaced the Prevention of Food
@@ -1132,29 +1088,7 @@ below :
 (b) 2only
 (c) 2and3 only
 (d) 1,2and3
-```
 
-## Q36
-```yaml
-id: PRE-2018-GS1-036
-phase: prelims
-year: 2018
-paper: gs-paper-1
-number: 36
-page: 17
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 6. Which of the following is/are the aim/aims of
 ‘Digital India” Plan of the Government of
 India ?
@@ -1304,29 +1238,7 @@ liberty.
 by the people.
 (d) If laws are changed too often, liberty is
 in danger.
-```
 
-## Q41
-```yaml
-id: PRE-2018-GS1-041
-phase: prelims
-year: 2018
-paper: gs-paper-1
-number: 41
-page: 19
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 1. Consider the following statements :
 1. No criminal proceedings shall _ be
 instituted against the Governor of a State
@@ -1340,58 +1252,14 @@ correct ?
 (b) 2 only
 (c) Both 1 and 2
 (d) Neither 1 nor 2
-```
 
-## Q42
-```yaml
-id: PRE-2018-GS1-042
-phase: prelims
-year: 2018
-paper: gs-paper-1
-number: 42
-page: 19
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 2. The well-known painting “Bani Thani”
 belongs to the
 (a) Bundi school
 (b) Jaipur school
 (c) Kangra school
 (d) Kishangarh school
-```
 
-## Q43
-```yaml
-id: PRE-2018-GS1-043
-phase: prelims
-year: 2018
-paper: gs-paper-1
-number: 43
-page: 19
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 3. What is “Terminal High Altitude Area
 Defense (THAAD)”, sometimes seen in the
 news?
@@ -1507,29 +1375,7 @@ his claims
 drafts, bills of exchange, etc.
 (d) The metallic money in circulation in a
 country
-```
 
-## Q47
-```yaml
-id: PRE-2018-GS1-047
-phase: prelims
-year: 2018
-paper: gs-paper-1
-number: 47
-page: 21
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 7. If a commodity is provided free to the public
 by the Government, then
 (a) the opportunity cost is zero.
@@ -1540,29 +1386,7 @@ tax-paying public.
 (d) the opportunity cost is transferred from
 the consumers of the product to the
 Government.
-```
 
-## Q48
-```yaml
-id: PRE-2018-GS1-048
-phase: prelims
-year: 2018
-paper: gs-paper-1
-number: 48
-page: 21
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 8. Increase in absolute and per capita real GNP
 do not connote a higher level of economic
 development, if
@@ -1697,29 +1521,7 @@ handicrafts
 factories
 (ec) commercialization of Indian agriculture
 (d) rapid increase in the urban population
-```
 
-## Q53
-```yaml
-id: PRE-2018-GS1-053
-phase: prelims
-year: 2018
-paper: gs-paper-1
-number: 53
-page: 23
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 3. If the President of India exercises his power
 as provided under Article 356 of the
 Constitution in respect of a particular State,
@@ -1732,29 +1534,7 @@ the authority of the Parliament.
 (c) Article 19 is suspended in that State.
 (d) the President can make laws relating to
 that State.
-```
 
-## Q54
-```yaml
-id: PRE-2018-GS1-054
-phase: prelims
-year: 2018
-paper: gs-paper-1
-number: 54
-page: 23
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 4, Consider the following pairs :
 Craft Heritage of
 — Tamil Nadu
@@ -1835,29 +1615,7 @@ correct ?
 (b) 3only
 (c)
 (d) 1,2and3
-```
 
-## Q57
-```yaml
-id: PRE-2018-GS1-057
-phase: prelims
-year: 2018
-paper: gs-paper-1
-number: 57
-page: 25
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 57. Consider the following statements :
 The Earth’s magnetic field has reversed
 every few hundred thousand years.
@@ -2008,29 +1766,7 @@ correct ?
 (b) land 2 only
 (c) 2and 3 only 3
 (d) None
-```
 
-## Q62
-```yaml
-id: PRE-2018-GS1-062
-phase: prelims
-year: 2018
-paper: gs-paper-1
-number: 62
-page: 27
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 2. Consider the following phenomena :
 L. Light is affected by gravity.
 2. The Universe is constantly expanding.
@@ -2316,58 +2052,14 @@ Upadhyay and M.N. Roy
 Veeresalingam Pantulu
 (d) Ashok Mehta, T.S. Ramanujam and
 G.G. Mehta
-```
 
-## Q71
-```yaml
-id: PRE-2018-GS1-071
-phase: prelims
-year: 2018
-paper: gs-paper-1
-number: 71
-page: 31
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 1, With reference to the religious practices in
 India, the “Sthanakvasi” sect belongs to
 (a) Buddhism
 (b) Jainism
 (c) Vaishnavism
 (d) Shaivism
-```
 
-## Q72
-```yaml
-id: PRE-2018-GS1-072
-phase: prelims
-year: 2018
-paper: gs-paper-1
-number: 72
-page: 31
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 2. With reference to the cultural history of India,
 consider the following statements :
 White marble was used in making
@@ -2645,7 +2337,8 @@ agricultural lands.
 Which of the statements given above is/are
 correct ?
 (a) land 2 only
-| (b) 3only
+|
+(b) 3only
 (c)
 (dq) 1,2and3
 ```
