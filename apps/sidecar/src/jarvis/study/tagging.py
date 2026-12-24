@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 
 from jarvis.llm.client import AllProvidersFailed, LLMClient
@@ -64,13 +65,29 @@ def _clip(passage: str) -> str:
     return passage[:half] + "\n[...]\n" + passage[-half:]
 
 
-def tag_passage(llm: LLMClient, conn: sqlite3.Connection, passage: str) -> list[str]:
-    return tag_passage_detailed(llm, conn, passage)[0]
+def tag_passage(
+    llm: LLMClient,
+    conn: sqlite3.Connection,
+    passage: str,
+    *,
+    lock: AbstractContextManager | None = None,
+) -> list[str]:
+    return tag_passage_detailed(llm, conn, passage, lock=lock)[0]
 
 
-def tag_passage_detailed(llm: LLMClient, conn: sqlite3.Connection, passage: str) -> tuple[list[str], str]:
-    """(node ids, source) where source is 'llm', 'keyword' or 'none'."""
-    cands = candidate_nodes(conn, passage)
+def tag_passage_detailed(
+    llm: LLMClient,
+    conn: sqlite3.Connection,
+    passage: str,
+    *,
+    lock: AbstractContextManager | None = None,
+) -> tuple[list[str], str]:
+    """(node ids, source) where source is 'llm', 'keyword' or 'none'.
+
+    `lock` guards the database read only. It is not held while the model runs.
+    """
+    with lock or nullcontext():
+        cands = candidate_nodes(conn, passage)
     if not cands:
         return [], "none"
     valid = {c.id for c in cands}

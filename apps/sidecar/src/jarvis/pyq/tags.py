@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
 from datetime import UTC, datetime
 
+from jarvis.db.migrate import transaction
 from jarvis.llm.client import LLMClient
 from jarvis.pyq.service import PyqError, get_question
 from jarvis.study.tagging import tag_passage_detailed
@@ -45,25 +48,48 @@ def _unlink(conn: sqlite3.Connection, qid: str, node_id: str) -> None:
     )
 
 
-def suggest_tags(conn: sqlite3.Connection, llm: LLMClient, qid: str) -> list[dict]:
-    q = get_question(conn, qid)
+def suggest_tags(
+    conn: sqlite3.Connection,
+    llm: LLMClient,
+    qid: str,
+    *,
+    lock: AbstractContextManager | None = None,
+) -> list[dict]:
+    lock = lock or nullcontext()
+    _suggest(conn, llm, qid, lock)
+    with lock:
+        return tags_for(conn, qid)
+
+
+def _suggest(conn: sqlite3.Connection, llm: LLMClient, qid: str, lock: AbstractContextManager) -> bool:
+    """Ask for suggestions with `lock` released. False if the question changed meanwhile."""
+    with lock:
+        q = get_question(conn, qid)
     if not q["stem"].strip():
         raise PyqError("This question has no text yet. Fix its text first, then ask for tags.")
-    ids, source = tag_passage_detailed(llm, conn, _passage(q))
-    decided = {
-        r["node_id"]
-        for r in conn.execute(
-            "select node_id from pyq_tag where pyq_id = ? and status != 'suggested'", (qid,)
-        )
-    }
-    conn.execute("delete from pyq_tag where pyq_id = ? and status = 'suggested'", (qid,))
-    for node_id in ids:
-        if node_id not in decided and source in ("llm", "keyword"):
-            conn.execute(
-                "insert into pyq_tag(pyq_id,node_id,status,source,created_at) values (?,?,'suggested',?,?)",
-                (qid, node_id, source, _now()),
+    passage = _passage(q)
+    ids, source = tag_passage_detailed(llm, conn, passage, lock=lock)
+    with lock, transaction(conn):
+        if not conn.execute("select 1 from pyq where id = ?", (qid,)).fetchone():
+            return False
+        if _passage(get_question(conn, qid)) != passage:
+            return False
+        decided = {
+            r["node_id"]
+            for r in conn.execute(
+                "select node_id from pyq_tag where pyq_id = ? and status != 'suggested'", (qid,)
             )
-    return tags_for(conn, qid)
+        }
+        known = {r["id"] for r in conn.execute("select id from syllabus_node")}
+        conn.execute("delete from pyq_tag where pyq_id = ? and status = 'suggested'", (qid,))
+        for node_id in ids:
+            if node_id in known and node_id not in decided and source in ("llm", "keyword"):
+                conn.execute(
+                    "insert into pyq_tag(pyq_id,node_id,status,source,created_at) "
+                    "values (?,?,'suggested',?,?)",
+                    (qid, node_id, source, _now()),
+                )
+    return True
 
 
 def decide(conn: sqlite3.Connection, qid: str, node_id: str, decision: str) -> list[dict]:
@@ -99,28 +125,43 @@ def add_manual(conn: sqlite3.Connection, qid: str, node_id: str) -> list[dict]:
     return tags_for(conn, qid)
 
 
-def suggest_batch(conn: sqlite3.Connection, llm: LLMClient, limit: int) -> dict[str, int]:
+def suggest_batch(
+    conn: sqlite3.Connection,
+    llm: Callable[[], LLMClient],
+    limit: int,
+    *,
+    lock: AbstractContextManager | None = None,
+) -> dict[str, int]:
+    """`llm` is read before each question, so a revoked model stops being used mid-batch."""
+    lock = lock or nullcontext()
     marks = ",".join("?" * len(TEXT_STATUSES))
-    no_text = conn.execute("select count(*) from pyq where trim(stem) = ''").fetchone()[0]
-    tagged = conn.execute(
-        f"select count(*) from pyq where trim(stem) != '' and status in ({marks}) "
-        "and id in (select pyq_id from pyq_tag)",
-        TEXT_STATUSES,
-    ).fetchone()[0]
-    todo = [
-        r["id"]
-        for r in conn.execute(
-            f"select id from pyq where trim(stem) != '' and status in ({marks}) "
-            "and id not in (select pyq_id from pyq_tag) order by phase, year, paper, number",
+    with lock:
+        no_text = conn.execute("select count(*) from pyq where trim(stem) = ''").fetchone()[0]
+        tagged = conn.execute(
+            f"select count(*) from pyq where trim(stem) != '' and status in ({marks}) "
+            "and id in (select pyq_id from pyq_tag)",
             TEXT_STATUSES,
-        )
-    ]
-    for qid in todo[:limit]:
-        suggest_tags(conn, llm, qid)
-    done = min(limit, len(todo))
+        ).fetchone()[0]
+        todo = [
+            r["id"]
+            for r in conn.execute(
+                f"select id from pyq where trim(stem) != '' and status in ({marks}) "
+                "and id not in (select pyq_id from pyq_tag) order by phase, year, paper, number",
+                TEXT_STATUSES,
+            )
+        ]
+    batch = todo[:limit]
+    done = 0
+    for qid in batch:
+        with lock:
+            still_there = conn.execute(
+                "select 1 from pyq where id = ? and trim(stem) != ''", (qid,)
+            ).fetchone()
+        if still_there:
+            done += _suggest(conn, llm(), qid, lock)
     return {
         "tagged": done,
         "skipped_no_text": no_text,
         "already_tagged": tagged,
-        "remaining": len(todo) - done,
+        "remaining": len(todo) - len(batch),
     }

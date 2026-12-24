@@ -636,16 +636,22 @@ class NotebookDeleteOut(BaseModel):
 def build_router(state: AppState) -> APIRouter:
     router = APIRouter(prefix="/pyq", tags=["pyq"])
 
-    def guarded(fn):  # maps service errors onto HTTP statuses
+    def mapped(fn):  # maps service errors onto HTTP statuses
         try:
-            with state.lock:
-                return fn()
+            return fn()
         except KeyError as e:
             raise HTTPException(status_code=404, detail="question not found") from e
         except (sectional.SectionalConflict, distractors.NoteConflict, notebook.NotebookConflict) as e:
             raise HTTPException(status_code=409, detail=str(e)) from e
         except PyqError as e:
             raise HTTPException(status_code=422, detail=str(e)) from e
+
+    def guarded(fn):
+        def locked():
+            with state.lock:
+                return fn()
+
+        return mapped(locked)
 
     def candidate_read(fn):  # noqa: ANN001, ANN202
         # One whole-roster validation in a coherent read snapshot. Observed
@@ -943,7 +949,7 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.post("/questions/{qid}/suggest-tags", response_model=list[PyqTagOut])
     def suggest(qid: str) -> list[dict]:
-        return guarded(lambda: suggest_tags(state.conn, state.llm, qid))
+        return mapped(lambda: suggest_tags(state.conn, state.llm, qid, lock=state.lock))
 
     @router.put("/questions/{qid}/tags/{node_id}", response_model=list[PyqTagOut])
     def decide_tag(qid: str, node_id: str, body: DecisionIn) -> list[dict]:
@@ -955,6 +961,6 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.post("/suggest-tags", response_model=BatchOut)
     def batch(body: BatchIn) -> dict:
-        return guarded(lambda: suggest_batch(state.conn, state.llm, body.limit))
+        return mapped(lambda: suggest_batch(state.conn, lambda: state.llm, body.limit, lock=state.lock))
 
     return router

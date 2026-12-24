@@ -30,3 +30,10 @@ Feature: Tagging PYQs to syllabus nodes
     When the owner requests tag suggestions
     Then the keyword fallback may suggest local tags
     And no online model receives the question or its options
+
+  Scenario: Suggesting tags does not stall the app
+    Given a local model that is slow to answer
+    When tags are suggested for one question or a batch
+    Then the rest of the app keeps responding
+    And a tag the owner adds meanwhile is kept
+    And a suggestion for text that changed meanwhile is discarded

@@ -97,10 +97,9 @@ async def _strict_flashcard_save(request: Request) -> session_flashcards.SaveSes
 def build_router(state: AppState) -> APIRouter:
     router = APIRouter(prefix="/sessions", tags=["sessions"])
 
-    def guarded(fn):  # maps service errors onto HTTP statuses
+    def mapped(fn):  # maps service errors onto HTTP statuses
         try:
-            with state.lock:
-                return fn()
+            return fn()
         except KeyError as e:
             raise HTTPException(status_code=404, detail="session not found") from e
         except SessionConflict as e:
@@ -109,6 +108,13 @@ def build_router(state: AppState) -> APIRouter:
             ) from e
         except SessionError as e:
             raise HTTPException(status_code=422, detail=str(e)) from e
+
+    def guarded(fn):
+        def locked():
+            with state.lock:
+                return fn()
+
+        return mapped(locked)
 
     @router.get("/active", response_model=SessionOut | None)
     def active() -> dict | None:
@@ -128,8 +134,16 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.post("/{session_id}/end", response_model=SessionOut)
     def end(session_id: int, body: EndIn) -> dict:
-        return guarded(
-            lambda: end_session(state.conn, state.llm, session_id, body.end_chunk_id, body.focused_seconds)
+        # end_session takes the lock itself, so a slow tagging model does not stall other requests.
+        return mapped(
+            lambda: end_session(
+                state.conn,
+                state.llm,
+                session_id,
+                body.end_chunk_id,
+                body.focused_seconds,
+                lock=state.lock,
+            )
         )
 
     @router.get("/{session_id}/flashcards", response_model=session_flashcards.SessionFlashcards)

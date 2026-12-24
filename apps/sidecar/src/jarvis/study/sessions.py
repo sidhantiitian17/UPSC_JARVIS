@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from contextlib import AbstractContextManager, nullcontext
 from datetime import UTC, datetime
 
 from jarvis.db.migrate import transaction
@@ -142,30 +143,49 @@ def end_session(
     session_id: int,
     end_chunk_id: int,
     focused_seconds: int | None,
+    *,
+    lock: AbstractContextManager | None = None,
 ) -> dict:
-    row = conn.execute("select * from study_session where id = ?", (session_id,)).fetchone()
-    if row is None:
-        raise KeyError(session_id)
-    if row["status"] != "running":
-        raise SessionConflict(session_id, "This session has already ended.")
-    start, end = _chunk(conn, row["start_chunk_id"]), _chunk(conn, end_chunk_id)
-    if end is None or end["document_id"] != row["document_id"]:
-        raise SessionError("The end bookmark must be in the same document as the start.")
-    if start is None or _pos(end) < _pos(start):
-        raise SessionError("The end bookmark cannot be before the start bookmark.")
-    focused_seconds = credited_focus_seconds(focused_seconds, row["started_at"], datetime.now(UTC))
-    with transaction(conn):
-        changed = conn.execute(
-            "update study_session set end_chunk_id=?, ended_at=?, focused_seconds=?, status='gate' "
-            "where id=? and status='running' and start_chunk_id=?",
-            (end_chunk_id, _now(), focused_seconds, session_id, row["start_chunk_id"]),
-        )
-        if changed.rowcount != 1:
-            raise SessionConflict(session_id, "This session's bookmarks changed. Reload the session.")
-        capture_end(conn, session_id)
-    passage = _range_text(conn, row["document_id"], start, end)
-    _set_tags(conn, session_id, tag_passage(llm, conn, passage))
-    return session_view(conn, session_id)
+    """Save the end bookmark, then tag the range. `lock` is released while the model runs."""
+    lock = lock or nullcontext()
+    with lock:
+        row = conn.execute("select * from study_session where id = ?", (session_id,)).fetchone()
+        if row is None:
+            raise KeyError(session_id)
+        if row["status"] != "running":
+            raise SessionConflict(session_id, "This session has already ended.")
+        start, end = _chunk(conn, row["start_chunk_id"]), _chunk(conn, end_chunk_id)
+        if end is None or end["document_id"] != row["document_id"]:
+            raise SessionError("The end bookmark must be in the same document as the start.")
+        if start is None or _pos(end) < _pos(start):
+            raise SessionError("The end bookmark cannot be before the start bookmark.")
+        focused_seconds = credited_focus_seconds(focused_seconds, row["started_at"], datetime.now(UTC))
+        with transaction(conn):
+            changed = conn.execute(
+                "update study_session set end_chunk_id=?, ended_at=?, focused_seconds=?, status='gate' "
+                "where id=? and status='running' and start_chunk_id=?",
+                (end_chunk_id, _now(), focused_seconds, session_id, row["start_chunk_id"]),
+            )
+            if changed.rowcount != 1:
+                raise SessionConflict(session_id, "This session's bookmarks changed. Reload the session.")
+            capture_end(conn, session_id)
+        passage = _range_text(conn, row["document_id"], start, end)
+        tags_before = _tags(conn, session_id)
+
+    node_ids = tag_passage(llm, conn, passage, lock=lock)
+
+    with lock:
+        with transaction(conn):
+            # The history may have been deleted while the model ran.
+            if not conn.execute(
+                "select 1 from study_session where id=? and started_at=? and end_chunk_id=?",
+                (session_id, row["started_at"], end_chunk_id),
+            ).fetchone():
+                raise KeyError(session_id)
+            if _tags(conn, session_id) == tags_before:  # else the owner tagged it meanwhile
+                known = {r["id"] for r in conn.execute("select id from syllabus_node")}
+                _set_tags(conn, session_id, [n for n in node_ids if n in known])
+        return session_view(conn, session_id)
 
 
 def set_manual_tags(conn: sqlite3.Connection, session_id: int, node_ids: list[str]) -> dict:
