@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sqlite3
 from pathlib import Path
 from typing import Literal
 
@@ -40,7 +41,8 @@ from jarvis.routers import ui_mods as ui_mods_router
 from jarvis.routers import vault_dashboard as vault_dashboard_router
 from jarvis.security import MIN_TOKEN_LENGTH, make_token_dependency
 from jarvis.state import DEFAULT_SYLLABUS, AppState, ProviderBuilder
-from jarvis.syllabus.ontology import PACKAGED_SYLLABUS_FILES, OntologyError, load_ontology, sync_ontology
+from jarvis.syllabus.ontology import PACKAGED_SYLLABUS_FILES, OntologyError, load_ontology
+from jarvis.syllabus.strict_authority import note_failed_preflight
 
 __all__ = ["MIN_TOKEN_LENGTH", "Health", "create_app"]
 
@@ -63,10 +65,15 @@ def create_app(
 ) -> FastAPI:
     require_token = make_token_dependency(token)
     if strict_config:
-        assert syllabus_dir is not None
-        packaged_nodes = load_ontology(syllabus_dir, required_files=PACKAGED_SYLLABUS_FILES)
-        if not packaged_nodes:
-            raise ValueError("Packaged syllabus contains no nodes")
+        try:
+            if syllabus_dir is None:
+                raise ValueError("Strict config requires a syllabus directory.")
+            packaged_nodes = load_ontology(syllabus_dir, required_files=PACKAGED_SYLLABUS_FILES)
+            if not packaged_nodes:
+                raise ValueError("Packaged syllabus contains no nodes")
+        except (OntologyError, ValueError) as error:
+            note_failed_preflight(data_dir, error)
+            raise
     state = AppState.create(data_dir, routing_path, provider_builder)
 
     # No /docs, /redoc or /openapi.json: nothing is reachable without the token.
@@ -113,8 +120,9 @@ def create_app(
     env_dir = os.environ.get("JARVIS_SYLLABUS_DIR")
     syl_dir = syllabus_dir or (Path(env_dir) if env_dir else DEFAULT_SYLLABUS)
     try:  # a broken ontology must not stop the app; POST /syllabus/reload reports the error
-        sync_ontology(state.conn, packaged_nodes if strict_config else load_ontology(syl_dir))
-    except OntologyError:
+        state.apply_ontology(packaged_nodes if strict_config else load_ontology(syl_dir))
+    except (OntologyError, sqlite3.Error, ValueError, RuntimeError):
+        state.invalidate_ontology()
         if strict_config:
             raise
     app.include_router(

@@ -11,6 +11,7 @@ import uvicorn
 
 from jarvis.app import MIN_TOKEN_LENGTH, create_app
 from jarvis.syllabus.ontology import PACKAGED_SYLLABUS_FILES
+from jarvis.syllabus.strict_authority import note_failed_preflight
 
 LOOPBACK = "127.0.0.1"
 
@@ -38,15 +39,18 @@ def build_uvicorn_config(port: int, token: str, env: Mapping[str, str] | None = 
     if packaged:
         for label, path in (("routing.yaml", routing), ("syllabus", syllabus), ("sources.yaml", sources)):
             if path is None or not path.is_absolute():
-                raise ValueError(f"Missing absolute packaged config path: {label}")
+                error = ValueError(f"Missing absolute packaged config path: {label}")
+                if label == "syllabus" and len(token) >= MIN_TOKEN_LENGTH:
+                    note_failed_preflight(data_dir, error)
+                raise error
         assert syllabus is not None
-        for path in (
-            routing,
-            sources,
-            *(syllabus / name for name in PACKAGED_SYLLABUS_FILES),
-        ):
+        syllabus_files = tuple(syllabus / name for name in PACKAGED_SYLLABUS_FILES)
+        for path in (routing, sources, *syllabus_files):
             if path is None or not path.is_file():
-                raise ValueError(f"Missing packaged config file: {path}")
+                error = ValueError(f"Missing packaged config file: {path}")
+                if path in syllabus_files and len(token) >= MIN_TOKEN_LENGTH:
+                    note_failed_preflight(data_dir, error)
+                raise error
     app = create_app(
         token,
         data_dir=data_dir,

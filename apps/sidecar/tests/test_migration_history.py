@@ -125,6 +125,105 @@ def test_version_22_review_evidence_upgrades_without_invented_cycle_binding(tmp_
     conn.close()
 
 
+def test_version_23_history_upgrades_without_inventing_edition_authority(tmp_path):
+    path = tmp_path / "study.db"
+    conn = connect(path)
+    migrate(conn, target=23)
+    conn.execute("insert into syllabus_node(id,title,kind) values ('polity','Polity','subject')")
+    conn.execute("insert into question(kind,source,stem,created_at) values ('mcq','generated','q','t')")
+    conn.execute("insert into card(question_id,due,state_json,created_at) values (1,'t','{}','t')")
+    conn.execute("insert into review_log(card_id,rating,reviewed_at) values (1,4,'t')")
+    conn.execute("insert into review_objective_evidence values (1,'t',1,5)")
+    conn.execute("insert into review_generation_exposure values (1,?)", ("a" * 64,))
+    conn.execute("insert into review_cycle_binding values (1,'polity',?)", ("b" * 64,))
+    conn.execute(
+        "insert into current_affairs_entry values ('fixture','headline','https://example.invalid','Title','t')"
+    )
+    link = "insert into link(src_type,src_id,dst_type,dst_id,kind) values (?,?,?,?,?)"
+    identity = ("current_affairs", "fixture:headline", "node", "polity", "owner-related")
+    conn.execute(link, identity)
+    tables = (
+        "syllabus_node", "question", "card", "review_log", "review_objective_evidence",
+        "review_generation_exposure", "review_cycle_binding", "current_affairs_entry", "link",
+    )
+    before = {table: [tuple(row) for row in conn.execute(f"select * from {table}")] for table in tables}
+    conn.close()
+
+    conn = connect(path)
+    assert migrate(conn, target=24) == 24
+    after = {table: [tuple(row) for row in conn.execute(f"select * from {table}")] for table in tables}
+    assert after == before
+    for table in ("ontology_loaded_state", "ontology_loaded_node", "ca_edition_binding"):
+        assert conn.execute(f"select count(*) from {table}").fetchone()[0] == 0
+
+    roster = "insert into ontology_loaded_state values (?,?,?)"
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(roster, (2, "c" * 64, "d" * 64))
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(roster, (1, "G" * 64, "d" * 64))
+    conn.execute(roster, (1, "c" * 64, "d" * 64))
+    node = "insert into ontology_loaded_node values (?,?,?)"
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(node, ("missing", "c" * 64, "e" * 64))
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(node, ("polity", "f" * 64, "e" * 64))
+    conn.execute(node, ("polity", "c" * 64, "e" * 64))
+
+    # Old link remains non-authorizing; a real identity transition creates an epoch only.
+    binding = (
+        "insert into ca_edition_binding(source_id,url_key,node_id,link_generation,approval_revision) "
+        "values (?,?,?,?,?)"
+    )
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(binding, ("missing", "headline", "polity", "a" * 64, "b" * 64))
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(binding, ("fixture", "headline", "missing", "a" * 64, "b" * 64))
+    conn.execute("delete from link where src_id='fixture:headline'")
+    conn.execute(link, identity)
+    initial = conn.execute("select * from ca_edition_binding").fetchone()
+    assert initial["approved_link_generation"] is None
+    assert initial["proposal_token"] is None
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("update ca_edition_binding set proposal_token=?", ("a" * 64,))
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(
+            "update ca_edition_binding set approved_link_generation=?", (initial["link_generation"],)
+        )
+    conn.execute(
+        "update ca_edition_binding set proposal_token=?,proposal_digest=?,proposal_expires_at='t'",
+        ("a" * 64, "b" * 64),
+    )
+    conn.execute(
+        "update ca_edition_binding set approved_link_generation=?,approved_headline_sha256=?,"
+        "approved_ontology_generation=?,approved_lineage_sha256=?,approved_at='t'",
+        (initial["link_generation"], "f" * 64, "c" * 64, "e" * 64),
+    )
+    approved = tuple(conn.execute("select * from ca_edition_binding").fetchone())
+    conn.execute("update link set dst_id=dst_id where src_id='fixture:headline'")
+    assert tuple(conn.execute("select * from ca_edition_binding").fetchone()) == approved
+    conn.execute("delete from link where src_id='fixture:headline'")
+    revoked = conn.execute("select * from ca_edition_binding").fetchone()
+    assert revoked["link_generation"] != initial["link_generation"]
+    assert revoked["approval_revision"] != initial["approval_revision"]
+    assert all(revoked[key] is None for key in (
+        "proposal_token", "proposal_digest", "proposal_expires_at", "approved_link_generation",
+        "approved_headline_sha256", "approved_ontology_generation", "approved_lineage_sha256", "approved_at",
+    ))
+    conn.execute("delete from ontology_loaded_state")
+    assert conn.execute("select count(*) from ontology_loaded_node").fetchone()[0] == 0
+    conn.execute("delete from current_affairs_entry")
+    assert conn.execute("select count(*) from ca_edition_binding").fetchone()[0] == 0
+    conn.execute(
+        "insert into current_affairs_entry values ('fixture','headline','https://example.invalid','Title','t')"
+    )
+    conn.execute(link, identity)
+    assert conn.execute("select count(*) from ca_edition_binding").fetchone()[0] == 1
+    conn.execute("delete from syllabus_node where id='polity'")
+    assert conn.execute("select count(*) from ca_edition_binding").fetchone()[0] == 0
+    assert conn.execute("pragma foreign_key_check").fetchall() == []
+    conn.close()
+
+
 @pytest.mark.parametrize("corruption", ["newer", "different_name", "missing", "zero"])
 def test_incompatible_migration_history_refuses_before_mutation(tmp_path, corruption):
     conn = populated(tmp_path / "study.db")

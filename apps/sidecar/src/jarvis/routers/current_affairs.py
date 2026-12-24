@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import sqlite3
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
@@ -12,11 +13,12 @@ from typing import Literal, TypeVar
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, HttpUrl
 
-from jarvis.current_affairs import brief, monthly, passage, places, reading, revision, tracker
+from jarvis.current_affairs import brief, edition, monthly, passage, places, reading, revision, tracker
 from jarvis.current_affairs import related as study_links
 from jarvis.current_affairs.feeds import MAX_FEED_BYTES, FeedError, load_sources, parse_snapshot
 from jarvis.current_affairs.service import list_entries, practice_queue, save_entries, syllabus_headlines
 from jarvis.state import AppState
+from jarvis.syllabus.active_ontology import authority_write
 
 T = TypeVar("T")
 
@@ -175,6 +177,52 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
         with state.lock:
             return {"day": day, "items": list_entries(state.conn, sources, day, limit)}
 
+    @router.post("/edition/preview", response_model=edition.EditionPreviewOut)
+    def preview_edition(body: edition.EditionRef) -> edition.EditionPreviewOut:
+        try:
+            with state.lock, authority_write(state.conn):
+                return edition.preview(state.conn, sources, body, available=state.ontology_available)
+        except edition.OntologyIntegrityConflict as exc:
+            state.invalidate_ontology()
+            raise HTTPException(409, str(exc)) from exc
+        except edition.EditionConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except (sqlite3.Error, RuntimeError) as exc:
+            if state.conn.in_transaction:
+                state.invalidate_ontology()
+            raise HTTPException(503, "Edition preview unavailable; try again.") from exc
+
+    @router.post("/edition/confirm", response_model=edition.EditionStatus)
+    def confirm_edition(body: edition.EditionConfirmIn) -> edition.EditionStatus:
+        try:
+            with state.lock, authority_write(state.conn):
+                return edition.confirm(state.conn, sources, body, available=state.ontology_available)
+        except edition.OntologyIntegrityConflict as exc:
+            state.invalidate_ontology()
+            raise HTTPException(409, str(exc)) from exc
+        except edition.EditionConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except (sqlite3.Error, RuntimeError) as exc:
+            if state.conn.in_transaction:
+                state.invalidate_ontology()
+            raise HTTPException(503, "Edition confirmation unavailable; try again.") from exc
+
+    @router.post("/edition/revoke", response_model=edition.EditionStatus)
+    def revoke_edition(body: edition.EditionRevokeIn) -> edition.EditionStatus:
+        try:
+            with state.lock, authority_write(state.conn):
+                return edition.revoke(state.conn, sources, body)
+        except edition.EditionConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except (sqlite3.Error, RuntimeError) as exc:
+            if state.conn.in_transaction:
+                state.invalidate_ontology()
+            raise HTTPException(503, "Edition revocation unavailable; try again.") from exc
+
     @router.get("/study-brief", response_model=brief.StudyBriefOut)
     def daily_study_brief(
         day: date,
@@ -184,7 +232,19 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
         if not 2 <= day.year <= 9998:
             raise HTTPException(422, "date is outside the supported range")
         with state.lock:
-            return brief.study_brief(state.conn, sources, day, page, limit)
+            try:
+                return brief.study_brief(
+                    state.conn,
+                    sources,
+                    day,
+                    page,
+                    limit,
+                    available=state.ontology_available,
+                    invalidate_roster=state.invalidate_ontology,
+                )
+            except (sqlite3.Error, RuntimeError) as exc:
+                state.invalidate_ontology()
+                raise HTTPException(503, "Study brief unavailable; reload the local engine.") from exc
 
     @router.get("/practice-queue", response_model=PracticeQueueOut)
     def daily_practice_queue(

@@ -229,11 +229,11 @@ describe('restore service capability', () => {
   })
 })
 
-it('explicitly names the v21 to v23 sequential upgrade and binds authorization to only that preview', async () => {
+it('explicitly names the v21 to v24 sequential upgrade and binds authorization to only that preview', async () => {
   const previous = { ...preview, schema_version: 21 }
   const confirm = restoreConfirmation(ARCHIVE, OUTPUT, previous)
   expect(confirm.message).toContain('schema 21')
-  expect(confirm.message).toContain('schema 23')
+  expect(confirm.message).toContain('schema 24')
   expect(confirm.detail).toContain(
     'objective answer evidence, generation exposure and cycle binding start empty'
   )
@@ -248,15 +248,15 @@ it('explicitly names the v21 to v23 sequential upgrade and binds authorization t
     archive: ARCHIVE,
     output: OUTPUT,
     preview: previous,
-    upgrade_schema_21_to_23: true
+    upgrade_schema_21_to_24: true
   })
 })
 
-it('explicitly authorizes only the v22 to v23 upgrade and preserves evidence wording', async () => {
+it('explicitly authorizes only the v22 to v24 upgrade and preserves evidence wording', async () => {
   const previous = { ...preview, schema_version: 22 }
   const confirm = restoreConfirmation(ARCHIVE, OUTPUT, previous)
   expect(confirm.message).toContain('schema 22')
-  expect(confirm.message).toContain('schema 23')
+  expect(confirm.message).toContain('schema 24')
   expect(confirm.detail).toContain(
     'Existing objective answer evidence and generation exposure are preserved'
   )
@@ -270,6 +270,28 @@ it('explicitly authorizes only the v22 to v23 upgrade and preserves evidence wor
     archive: ARCHIVE,
     output: OUTPUT,
     preview: previous,
-    upgrade_schema_22_to_23: true
+    upgrade_schema_22_to_24: true
+  })
+})
+
+
+it('explicitly authorizes v23 to v24 with no inferred current edition approval', async () => {
+  const previous = { ...preview, schema_version: 23 }
+  const confirm = restoreConfirmation(ARCHIVE, OUTPUT, previous)
+  expect(confirm.message).toContain('schema 23')
+  expect(confirm.message).toContain('schema 24')
+  expect(confirm.detail).toContain('cycle bindings are preserved')
+  expect(confirm.detail).toContain('active ontology authority start empty')
+  expect(confirm.defaultId).toBe(0)
+  const fetchImpl = vi
+    .fn<typeof fetch>()
+    .mockResolvedValue(new Response(JSON.stringify({ restored: true })))
+  const client = createRestoreClient({ ...options, fetchImpl })
+  expect(await client.restore(ARCHIVE, OUTPUT, previous)).toBe('restored')
+  expect(JSON.parse(String(fetchImpl.mock.calls[0][1]?.body))).toEqual({
+    archive: ARCHIVE,
+    output: OUTPUT,
+    preview: previous,
+    upgrade_schema_23_to_24: true
   })
 })

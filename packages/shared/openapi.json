@@ -794,14 +794,19 @@
           "preview": {
             "$ref": "#/components/schemas/BackupPreview"
           },
-          "upgrade_schema_21_to_23": {
+          "upgrade_schema_21_to_24": {
             "default": false,
-            "title": "Upgrade Schema 21 To 23",
+            "title": "Upgrade Schema 21 To 24",
             "type": "boolean"
           },
-          "upgrade_schema_22_to_23": {
+          "upgrade_schema_22_to_24": {
             "default": false,
-            "title": "Upgrade Schema 22 To 23",
+            "title": "Upgrade Schema 22 To 24",
+            "type": "boolean"
+          },
+          "upgrade_schema_23_to_24": {
+            "default": false,
+            "title": "Upgrade Schema 23 To 24",
             "type": "boolean"
           }
         },
@@ -1103,6 +1108,8 @@
           },
           "edition_status": {
             "enum": [
+              "owner_reconfirmed_current_loaded_edition",
+              "partial_reconfirmation",
               "pending_reconfirmation",
               "no_stored_microtheme",
               "blocked_source"
@@ -1111,7 +1118,6 @@
             "type": "string"
           },
           "edition_verified": {
-            "const": false,
             "default": false,
             "title": "Edition Verified",
             "type": "boolean"
@@ -1243,7 +1249,6 @@
             "type": "string"
           },
           "edition_verified": {
-            "const": false,
             "default": false,
             "title": "Edition Verified",
             "type": "boolean"
@@ -1282,6 +1287,9 @@
       },
       "BriefMicrotheme": {
         "properties": {
+          "edition": {
+            "$ref": "#/components/schemas/EditionStatus"
+          },
           "node_id": {
             "title": "Node Id",
             "type": "string"
@@ -1293,7 +1301,8 @@
         },
         "required": [
           "node_id",
-          "title"
+          "title",
+          "edition"
         ],
         "title": "BriefMicrotheme",
         "type": "object"
@@ -3454,6 +3463,298 @@
           }
         },
         "title": "EditIn",
+        "type": "object"
+      },
+      "EditionConfirmIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "title": "Confirm",
+            "type": "boolean"
+          },
+          "node_id": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+            "title": "Node Id",
+            "type": "string"
+          },
+          "preview_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Preview Digest",
+            "type": "string"
+          },
+          "proposal_token": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Proposal Token",
+            "type": "string"
+          },
+          "source_id": {
+            "pattern": "^[a-z][a-z0-9-]{0,63}$",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "url",
+          "node_id",
+          "proposal_token",
+          "preview_digest",
+          "confirm"
+        ],
+        "title": "EditionConfirmIn",
+        "type": "object"
+      },
+      "EditionHeadline": {
+        "properties": {
+          "provenance": {
+            "const": "owner_supplied_snapshot",
+            "default": "owner_supplied_snapshot",
+            "title": "Provenance",
+            "type": "string"
+          },
+          "published_at": {
+            "title": "Published At",
+            "type": "string"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "source_name",
+          "url",
+          "title",
+          "published_at"
+        ],
+        "title": "EditionHeadline",
+        "type": "object"
+      },
+      "EditionPathNode": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "title",
+          "kind"
+        ],
+        "title": "EditionPathNode",
+        "type": "object"
+      },
+      "EditionPreviewOut": {
+        "properties": {
+          "approval_revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Approval Revision",
+            "type": "string"
+          },
+          "expires_at": {
+            "title": "Expires At",
+            "type": "string"
+          },
+          "headline": {
+            "$ref": "#/components/schemas/EditionHeadline"
+          },
+          "lineage_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Lineage Sha256",
+            "type": "string"
+          },
+          "node_path": {
+            "items": {
+              "$ref": "#/components/schemas/EditionPathNode"
+            },
+            "title": "Node Path",
+            "type": "array"
+          },
+          "ontology_generation": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Ontology Generation",
+            "type": "string"
+          },
+          "preview_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Preview Digest",
+            "type": "string"
+          },
+          "proposal_token": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Proposal Token",
+            "type": "string"
+          },
+          "roster_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Roster Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "proposal_token",
+          "preview_digest",
+          "expires_at",
+          "headline",
+          "node_path",
+          "ontology_generation",
+          "roster_sha256",
+          "lineage_sha256",
+          "approval_revision"
+        ],
+        "title": "EditionPreviewOut",
+        "type": "object"
+      },
+      "EditionRef": {
+        "additionalProperties": false,
+        "properties": {
+          "node_id": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+            "title": "Node Id",
+            "type": "string"
+          },
+          "source_id": {
+            "pattern": "^[a-z][a-z0-9-]{0,63}$",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "url",
+          "node_id"
+        ],
+        "title": "EditionRef",
+        "type": "object"
+      },
+      "EditionRevokeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "title": "Confirm",
+            "type": "boolean"
+          },
+          "expected_approval_revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Expected Approval Revision",
+            "type": "string"
+          },
+          "node_id": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+            "title": "Node Id",
+            "type": "string"
+          },
+          "source_id": {
+            "pattern": "^[a-z][a-z0-9-]{0,63}$",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "url",
+          "node_id",
+          "expected_approval_revision",
+          "confirm"
+        ],
+        "title": "EditionRevokeIn",
+        "type": "object"
+      },
+      "EditionStatus": {
+        "properties": {
+          "approval_revision": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Revision"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "edition_verified": {
+            "title": "Edition Verified",
+            "type": "boolean"
+          },
+          "reason": {
+            "enum": [
+              "confirmed",
+              "ontology_unavailable",
+              "node_not_current",
+              "source_or_link_changed",
+              "approval_missing_or_stale"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "owner_reconfirmed_current_loaded_edition",
+              "pending_reconfirmation"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "edition_verified",
+          "reason"
+        ],
+        "title": "EditionStatus",
         "type": "object"
       },
       "EndIn": {
@@ -12925,7 +13226,6 @@
             "type": "string"
           },
           "edition_verified_count": {
-            "const": 0,
             "default": 0,
             "title": "Edition Verified Count",
             "type": "integer"
@@ -15511,6 +15811,129 @@
           }
         },
         "summary": "Digest",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
+    "/current-affairs/edition/confirm": {
+      "post": {
+        "operationId": "confirm_edition_current_affairs_edition_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditionConfirmIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Edition",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
+    "/current-affairs/edition/preview": {
+      "post": {
+        "operationId": "preview_edition_current_affairs_edition_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditionRef"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionPreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Edition",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
+    "/current-affairs/edition/revoke": {
+      "post": {
+        "operationId": "revoke_edition_current_affairs_edition_revoke_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditionRevokeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Edition",
         "tags": [
           "current-affairs"
         ]

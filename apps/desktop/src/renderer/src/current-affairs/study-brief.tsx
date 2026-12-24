@@ -4,6 +4,7 @@ import { api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { StudyLinks } from './study-links'
+import { EditionConfirmation } from './edition-confirmation'
 
 type Brief = components['schemas']['StudyBriefOut']
 type Entry = components['schemas']['BriefEntry']
@@ -41,6 +42,7 @@ export function StudyBrief({
   const [chosen, setChosen] = useState<Entry | null>(null)
   const [errorKey, setErrorKey] = useState<string | null>(null)
   const [busyKey, setBusyKey] = useState<string | null>(null)
+  const [editionRefresh, setEditionRefresh] = useState(false)
   const seq = useRef(0)
   const result = loaded?.key === key ? loaded.data : null
   const busy = busyKey === key
@@ -57,6 +59,7 @@ export function StudyBrief({
     if (!day || busy) return
     const generation = ++seq.current
     setBusyKey(key)
+    setEditionRefresh(false)
     setErrorKey(null)
     setLoaded(null)
     setChosen(null)
@@ -76,14 +79,23 @@ export function StudyBrief({
     }
   }
 
+  const refreshEdition = (): void => {
+    seq.current += 1
+    setLoaded(null)
+    setChosen(null)
+    setBusyKey(null)
+    setEditionRefresh(true)
+    onLinksChanged?.()
+  }
   return (
     <Card role="region" aria-label="Daily microtheme study brief" className="space-y-3">
       <div>
         <h2 className="text-lg font-semibold">Daily microtheme study brief</h2>
         <p className="text-sm text-muted">
-          Organize saved headlines by owner-linked stored microtheme IDs. Current ontology editions
-          are not reverified; stored node labels can change. This is local triage, not topic
-          coverage, a news summary, relevance score or verified article account.
+          Organize saved headlines by owner-linked stored microtheme IDs. Each link can be
+          explicitly reconfirmed against the current loaded local ontology; stored labels can
+          change. This is local triage, not topic coverage, a news summary, relevance score or
+          verified article account.
         </p>
       </div>
       <form
@@ -108,6 +120,7 @@ export function StudyBrief({
               setLoaded(null)
               setChosen(null)
               setErrorKey(null)
+              setEditionRefresh(false)
               setBusyKey(null)
             }}
           />
@@ -118,6 +131,12 @@ export function StudyBrief({
       </form>
       {busy && <p role="status">Reading saved headline metadata…</p>}
       {error && <p role="alert">Could not load this study brief. Try again.</p>}
+      {editionRefresh && (
+        <p role="status">
+          Edition review changed or could not be verified. Load the study brief again before relying
+          on any confirmation.
+        </p>
+      )}
       {loaded && !result && (
         <p role="status">
           Saved links or imports changed. Load the brief again to see current groups.
@@ -135,8 +154,9 @@ export function StudyBrief({
               bounded stored group · {result.page_counts.blocked} blocked.
             </p>
             <p className="text-muted">
-              {result.edition_verified_count} current ontology editions verified. Existing ID links
-              are pending edition reconfirmation and do not establish coverage or study credit.
+              {result.edition_verified_count} current ontology editions verified (headline records
+              on this page with every bounded stored microtheme link reconfirmed). Edition
+              reconfirmation does not establish coverage or study credit.
             </p>
           </div>
           {!result.groups.length && (
@@ -151,6 +171,7 @@ export function StudyBrief({
               <ul className="space-y-3">
                 {group.items.map((entry) => {
                   const href = safeLink(entry.url)
+                  const publishedAt = entry.published_at
                   return (
                     <li key={entry.entry_id} className="border-b border-line pb-3 last:border-0">
                       {href && entry.classification !== 'blocked' ? (
@@ -187,12 +208,23 @@ export function StudyBrief({
                         </p>
                       ) : (
                         <>
-                          {entry.microthemes.length > 1 && (
-                            <p className="text-sm">
-                              Stored microtheme labels (edition unverified):{' '}
-                              {entry.microthemes.map((tag) => tag.title).join(' · ')}
-                            </p>
-                          )}
+                          {href &&
+                            publishedAt &&
+                            entry.microthemes.map((tag) => (
+                              <EditionConfirmation
+                                key={`${key}:${entry.entry_id}:${tag.node_id}`}
+                                tag={tag}
+                                headline={{
+                                  source_id: entry.source_id,
+                                  source_name: entry.source_name,
+                                  url: href,
+                                  title: entry.title,
+                                  published_at: publishedAt,
+                                  provenance: entry.provenance
+                                }}
+                                onRefresh={refreshEdition}
+                              />
+                            ))}
                           {entry.classification === 'pending' && (
                             <p className="text-sm text-muted">
                               No bounded reviewed stored microtheme group. Review your local links;
@@ -212,11 +244,7 @@ export function StudyBrief({
                                 exceed the bounded list. No subset was assumed.
                               </p>
                             )}
-                          {entry.edition_status === 'pending_reconfirmation' && (
-                            <p className="text-xs text-muted">
-                              Owner-linked stored ID; current ontology edition not reverified.
-                            </p>
-                          )}
+
                           <p className="text-xs text-muted">
                             {entry.indexed_links} indexed links · {entry.unresolved_links}{' '}
                             unresolved passage links (file not yet checked)

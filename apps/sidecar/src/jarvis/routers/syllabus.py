@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sqlite3
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Response
@@ -12,7 +13,6 @@ from jarvis.syllabus.ontology import (
     OntologyError,
     build_tree,
     load_ontology,
-    sync_ontology,
 )
 
 
@@ -64,15 +64,19 @@ def build_router(state: AppState, syllabus_dir: Path, *, strict_config: bool = F
 
     @router.post("/reload", response_model=ReloadOut)
     def reload() -> dict[str, int]:
-        try:
-            nodes = load_ontology(
-                syllabus_dir, required_files=PACKAGED_SYLLABUS_FILES if strict_config else ()
-            )
-        except OntologyError as e:
-            raise HTTPException(status_code=422, detail=str(e)) from e
         with state.lock:
-            stats = sync_ontology(state.conn, nodes)
-            state.conn.commit()
-        return stats
+            try:
+                nodes = load_ontology(
+                    syllabus_dir, required_files=PACKAGED_SYLLABUS_FILES if strict_config else ()
+                )
+                return state.apply_ontology(nodes)
+            except OntologyError as e:
+                state.invalidate_ontology()
+                raise HTTPException(status_code=422, detail=str(e)) from e
+            except (sqlite3.Error, ValueError, RuntimeError) as e:
+                state.invalidate_ontology()
+                raise HTTPException(
+                    status_code=503, detail="Active ontology unavailable; reload later."
+                ) from e
 
     return router

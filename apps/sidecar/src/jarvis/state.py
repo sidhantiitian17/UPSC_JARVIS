@@ -23,6 +23,8 @@ from jarvis.llm.local_setup import (
 from jarvis.llm.providers import build_providers
 from jarvis.llm.secrets import SecretStore
 from jarvis.llm.types import Provider
+from jarvis.syllabus.active_ontology import authority_write, invalidate_loaded
+from jarvis.syllabus.ontology import FlatNode, sync_ontology
 
 ProviderBuilder = Callable[[RoutingConfig, SecretStore], Mapping[str, Provider]]
 DEFAULT_ROUTING = Path(__file__).resolve().parents[4] / "config" / "routing.yaml"
@@ -39,6 +41,8 @@ class AppState:
         self.conn = conn
         self.data_dir: Path | None = None  # set by create(); None for in-memory databases
         self.lock = threading.RLock()
+        self.ontology_available = False
+        self._rotate_ontology_on_recovery = False
         self.intention_actions = IntentionActionBroker()
         self.mods = ModBroker()
         self.base_routing = routing
@@ -47,6 +51,30 @@ class AppState:
         self.secrets = SecretStore()
         self._builder = provider_builder
         self._llm = self._make_llm()
+
+    def invalidate_ontology(self) -> None:
+        # Process latch takes precedence even if SQLite itself cannot record invalidation.
+        with self.lock:
+            self.ontology_available = False
+            self._rotate_ontology_on_recovery = True
+            try:
+                with authority_write(self.conn):
+                    invalidate_loaded(self.conn)
+            except (sqlite3.Error, RuntimeError):
+                pass
+
+    def apply_ontology(self, nodes: list[FlatNode]) -> dict[str, int]:
+        with self.lock:
+            try:
+                if self.conn.in_transaction:
+                    raise RuntimeError("Unexpected pending transaction; reopen the local database.")
+                stats = sync_ontology(self.conn, nodes, force_generation=self._rotate_ontology_on_recovery)
+            except (ValueError, sqlite3.Error, RuntimeError):
+                self.invalidate_ontology()
+                raise
+            self.ontology_available = True
+            self._rotate_ontology_on_recovery = False
+            return stats
 
     def _make_llm(self) -> LLMClient:
         return LLMClient(self.conn, self._routing, dict(self._builder(self._routing, self.secrets)))

@@ -18,6 +18,7 @@ import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
 import { createHash } from 'node:crypto'
 import { citationHighlightSmoke } from './citation-highlight-smoke.mjs'
+import { caEditionSmoke, prepareCaEditionFixture } from './ca-edition-smoke.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const electronPath = createRequire(import.meta.url)('electron')
@@ -36,6 +37,7 @@ const SCREENS = [
 
 // Throwaway profile so every run starts with an empty database and never touches the owner's data.
 const userData = mkdtempSync(path.join(tmpdir(), 'jarvis-e2e-'))
+const syntheticSyllabus = prepareCaEditionFixture(root, userData)
 
 /** Minimal text PDF (no dependencies) so the real library pipeline can be exercised. */
 function tinyPdf(lines, secondPage = []) {
@@ -75,7 +77,8 @@ const app = await electron.launch({
     `--user-data-dir=${userData}`,
     ...(process.platform === 'linux' ? ['--no-sandbox'] : [])
   ],
-  cwd: root
+  cwd: root,
+  env: { ...process.env, JARVIS_SYLLABUS_DIR: syntheticSyllabus }
 })
 let failed = false
 const check = (name, ok, detail = '') => {
@@ -1033,6 +1036,7 @@ try {
       passageBefore.progressStatus === 200 &&
       JSON.stringify(passageBefore) === JSON.stringify(passageAfter)
   )
+  await caEditionSmoke(win, localLinks, check)
   await win.click('nav[aria-label="Main"] a[href="#/mains"]')
   check(
     'Mains screen shows the saved fictional prompt',
@@ -1407,9 +1411,9 @@ try {
     await restoreBtn.click()
     await win.getByText('New database restored').waitFor({ state: 'visible' })
     check(
-      'actual private backup and restore declares current schema 23',
+      'actual private backup and restore declares current schema 24',
       (await app.evaluate(({ dialog }) => dialog._smokeRestoreDetail))?.includes(
-        'format 1, schema 23,'
+        'format 1, schema 24,'
       ) === true
     )
 

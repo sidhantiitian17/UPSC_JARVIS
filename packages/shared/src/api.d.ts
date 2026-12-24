@@ -193,6 +193,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/current-affairs/edition/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Edition */
+        post: operations["confirm_edition_current_affairs_edition_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-affairs/edition/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Edition */
+        post: operations["preview_edition_current_affairs_edition_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-affairs/edition/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke Edition */
+        post: operations["revoke_edition_current_affairs_edition_revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/current-affairs/import/{source_id}": {
         parameters: {
             query?: never;
@@ -3703,15 +3754,20 @@ export interface components {
             output: string;
             preview: components["schemas"]["BackupPreview"];
             /**
-             * Upgrade Schema 21 To 23
+             * Upgrade Schema 21 To 24
              * @default false
              */
-            upgrade_schema_21_to_23: boolean;
+            upgrade_schema_21_to_24: boolean;
             /**
-             * Upgrade Schema 22 To 23
+             * Upgrade Schema 22 To 24
              * @default false
              */
-            upgrade_schema_22_to_23: boolean;
+            upgrade_schema_22_to_24: boolean;
+            /**
+             * Upgrade Schema 23 To 24
+             * @default false
+             */
+            upgrade_schema_23_to_24: boolean;
         };
         /** BackupRestoreOut */
         BackupRestoreOut: {
@@ -3824,13 +3880,12 @@ export interface components {
              * Edition Status
              * @enum {string}
              */
-            edition_status: "pending_reconfirmation" | "no_stored_microtheme" | "blocked_source";
+            edition_status: "owner_reconfirmed_current_loaded_edition" | "partial_reconfirmation" | "pending_reconfirmation" | "no_stored_microtheme" | "blocked_source";
             /**
              * Edition Verified
              * @default false
-             * @constant
              */
-            edition_verified: false;
+            edition_verified: boolean;
             /** Entry Id */
             entry_id: string;
             /** Indexed Links */
@@ -3870,9 +3925,8 @@ export interface components {
             /**
              * Edition Verified
              * @default false
-             * @constant
              */
-            edition_verified: false;
+            edition_verified: boolean;
             /** Items */
             items: components["schemas"]["BriefEntry"][];
             /** Node Id */
@@ -3882,6 +3936,7 @@ export interface components {
         };
         /** BriefMicrotheme */
         BriefMicrotheme: {
+            edition: components["schemas"]["EditionStatus"];
             /** Node Id */
             node_id: string;
             /** Title */
@@ -4694,6 +4749,110 @@ export interface components {
             options?: string[] | null;
             /** Stem */
             stem?: string | null;
+        };
+        /** EditionConfirmIn */
+        EditionConfirmIn: {
+            /** Confirm */
+            confirm: boolean;
+            /** Node Id */
+            node_id: string;
+            /** Preview Digest */
+            preview_digest: string;
+            /** Proposal Token */
+            proposal_token: string;
+            /** Source Id */
+            source_id: string;
+            /** Url */
+            url: string;
+        };
+        /** EditionHeadline */
+        EditionHeadline: {
+            /**
+             * Provenance
+             * @default owner_supplied_snapshot
+             * @constant
+             */
+            provenance: "owner_supplied_snapshot";
+            /** Published At */
+            published_at: string;
+            /** Source Id */
+            source_id: string;
+            /** Source Name */
+            source_name: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
+        /** EditionPathNode */
+        EditionPathNode: {
+            /** Kind */
+            kind: string;
+            /** Node Id */
+            node_id: string;
+            /** Title */
+            title: string;
+        };
+        /** EditionPreviewOut */
+        EditionPreviewOut: {
+            /** Approval Revision */
+            approval_revision: string;
+            /** Expires At */
+            expires_at: string;
+            headline: components["schemas"]["EditionHeadline"];
+            /** Lineage Sha256 */
+            lineage_sha256: string;
+            /** Node Path */
+            node_path: components["schemas"]["EditionPathNode"][];
+            /** Ontology Generation */
+            ontology_generation: string;
+            /** Preview Digest */
+            preview_digest: string;
+            /** Proposal Token */
+            proposal_token: string;
+            /** Roster Sha256 */
+            roster_sha256: string;
+        };
+        /** EditionRef */
+        EditionRef: {
+            /** Node Id */
+            node_id: string;
+            /** Source Id */
+            source_id: string;
+            /** Url */
+            url: string;
+        };
+        /** EditionRevokeIn */
+        EditionRevokeIn: {
+            /** Confirm */
+            confirm: boolean;
+            /** Expected Approval Revision */
+            expected_approval_revision: string;
+            /** Node Id */
+            node_id: string;
+            /** Source Id */
+            source_id: string;
+            /** Url */
+            url: string;
+        };
+        /** EditionStatus */
+        EditionStatus: {
+            /** Approval Revision */
+            approval_revision?: string | null;
+            /** Confirmed At */
+            confirmed_at?: string | null;
+            /** Edition Verified */
+            edition_verified: boolean;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "confirmed" | "ontology_unavailable" | "node_not_current" | "source_or_link_changed" | "approval_missing_or_stale";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "owner_reconfirmed_current_loaded_edition" | "pending_reconfirmation";
         };
         /** EndIn */
         EndIn: {
@@ -7911,9 +8070,8 @@ export interface components {
             /**
              * Edition Verified Count
              * @default 0
-             * @constant
              */
-            edition_verified_count: 0;
+            edition_verified_count: number;
             /** Groups */
             groups: components["schemas"]["BriefGroup"][];
             /** Has More */
@@ -8986,6 +9144,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CurrentAffairsDigestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_edition_current_affairs_edition_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditionConfirmIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_edition_current_affairs_edition_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditionRef"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_edition_current_affairs_edition_revoke_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditionRevokeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionStatus"];
                 };
             };
             /** @description Validation Error */

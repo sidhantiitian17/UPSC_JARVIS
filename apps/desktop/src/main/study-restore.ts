@@ -29,12 +29,12 @@ export function restoreConfirmation(
   output: string,
   preview: Preview
 ): MessageBoxOptions {
-  const upgrade = preview.schema_version === 21 || preview.schema_version === 22
+  const upgrade = [21, 22, 23].includes(preview.schema_version)
   return {
     type: 'warning',
     title: 'Restore private study database',
     message: upgrade
-      ? `Restore schema ${preview.schema_version} and explicitly upgrade the new copy to schema 23?`
+      ? `Restore schema ${preview.schema_version} and explicitly upgrade the new copy to schema 24?`
       : 'Restore to the selected new database?',
     detail: [
       `Archive: ${archive}\nNew database: ${output}`,
@@ -42,10 +42,14 @@ export function restoreConfirmation(
       ...(upgrade
         ? [
             preview.schema_version === 21
-              ? 'Only an exact schema 21 backup is accepted for this sequential upgrade through schema 22. Legacy reviews are preserved, but objective answer evidence, generation exposure and cycle binding start empty. The original ZIP remains unchanged.'
-              : 'Only an exact schema 22 backup is accepted. Existing objective answer evidence and generation exposure are preserved; cycle bindings start empty. The original ZIP remains unchanged.'
+              ? 'Only an exact schema 21 backup is accepted for this sequential upgrade through schema 22 and 23. Legacy reviews are preserved, but objective answer evidence, generation exposure and cycle binding start empty. The original ZIP remains unchanged.'
+              : preview.schema_version === 22
+                ? 'Only an exact schema 22 backup is accepted. Existing objective answer evidence and generation exposure are preserved; cycle bindings start empty. The original ZIP remains unchanged.'
+                : 'Only an exact schema 23 backup is accepted. Existing objective answer evidence, generation exposure and cycle bindings are preserved. The original ZIP remains unchanged.',
+            'New current-affairs edition bindings and active ontology authority start empty. No historical review is upgraded into a new approval.'
           ]
         : []),
+      'Current-affairs approval receipts may remain historical; active ontology authority and pending edition proposals are not restored.',
       'The snapshot is not yet validated. Full digest, SQLite schema and integrity checks run before publication. A changed or incompatible archive is refused.',
       'The unencrypted database contains private study records, excerpts, answers and paths. Choose a private local folder, not a synced or shared location.',
       'Your active profile will not change. This operation never overwrites a file or switches to the restored database.'
@@ -159,8 +163,9 @@ export function createRestoreClient({
           archive,
           output,
           preview,
-          ...(preview.schema_version === 21 ? { upgrade_schema_21_to_23: true } : {}),
-          ...(preview.schema_version === 22 ? { upgrade_schema_22_to_23: true } : {})
+          ...(preview.schema_version === 21 ? { upgrade_schema_21_to_24: true } : {}),
+          ...(preview.schema_version === 22 ? { upgrade_schema_22_to_24: true } : {}),
+          ...(preview.schema_version === 23 ? { upgrade_schema_23_to_24: true } : {})
         })
         if (res.redirected) return 'error'
         if (res.status === 409) return 'exists'

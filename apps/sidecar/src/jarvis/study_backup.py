@@ -24,17 +24,19 @@ from jarvis.db.migrate import load_migrations, migrate
 DATABASE = "jarvis.db"
 MANIFEST = "manifest.json"
 FORMAT_VERSION = 1
-UPGRADE_SCHEMA = 23
+UPGRADE_SCHEMA = 24
 # Exact parsed migration rosters independently pinned from v21, 539f6e0 (v22)
-# and reserved 9f006047 migration23, not inferred from input archive.
+# reserved 9f006047 migration23 and revised exact 5eadb7e migration24, not inferred from input archive.
 ROSTERS = {
     21: "efe1c826b6114a3daa2ba7a9637624b9e9e9c1854828a0ad97afbdd601ddc12d",
     22: "10657ad57cefdad68d9375a66d7f507f68dd63f5c9701904dccf4667fa8617b7",
     23: "bc757a9aef6c6df2767aa21695df9e1e0f728be1914b9f3ea85164e10916a9ad",
+    24: "d67bf857df940fbb31d189e89204ddde848a3c777bcce50370da328784efac3f",
 }
 NEW_TABLES = {
     22: {"review_objective_evidence", "review_generation_exposure"},
     23: {"review_cycle_binding"},
+    24: {"ontology_loaded_state", "ontology_loaded_node", "ca_edition_binding"},
 }
 
 MAX_DATABASE = 512 << 20
@@ -97,7 +99,7 @@ def _schema(conn: sqlite3.Connection) -> list[tuple]:
 
 def _legacy_upgrade_available(version: int) -> bool:
     migrations = load_migrations()
-    if len(migrations) != UPGRADE_SCHEMA or version not in (21, 22):
+    if len(migrations) != UPGRADE_SCHEMA or version not in (21, 22, 23):
         return False
     for count, expected in ROSTERS.items():
         prefix = [(m.version, m.name, m.up, m.down) for m in migrations[:count]]
@@ -142,6 +144,19 @@ def _validate_snapshot(path: Path, *, scrubbed: bool, schema_version: int | None
             ).fetchone()
         ):
             raise BackupError("The backup contains excluded local state.")
+        if (
+            scrubbed
+            and version >= 24
+            and (
+                db.execute("select 1 from ontology_loaded_state limit 1").fetchone()
+                or db.execute("select 1 from ontology_loaded_node limit 1").fetchone()
+                or db.execute(
+                    "select 1 from ca_edition_binding where proposal_token is not null "
+                    "or proposal_digest is not null or proposal_expires_at is not null limit 1"
+                ).fetchone()
+            )
+        ):
+            raise BackupError("The backup contains excluded live ontology or review authority.")
 
 
 def _snapshot(source: Path, destination: Path) -> None:
@@ -177,6 +192,14 @@ def _snapshot(source: Path, destination: Path) -> None:
             f"delete from setting where key in ({LOCAL_KEY_PLACEHOLDERS}) or key glob ?",
             (*LOCAL_PATH_KEYS, PENDING_REVIEW_PATTERN),
         )
+        # Active ontology generations and pending approval tokens are device-local
+        # authority, not portable study history. Keep the reviewed receipt fields,
+        # but force a fresh active generation when a restored profile opens.
+        copy.execute(
+            "update ca_edition_binding set proposal_token=null,proposal_digest=null,proposal_expires_at=null"
+        )
+        copy.execute("delete from ontology_loaded_node")
+        copy.execute("delete from ontology_loaded_state")
         copy.execute("vacuum")
     _validate_snapshot(destination, scrubbed=True)
 
@@ -311,8 +334,9 @@ def restore_backup(
     output: Path,
     *,
     preview: dict | None = None,
-    upgrade_v21_to_v23: bool = False,
-    upgrade_v22_to_v23: bool = False,
+    upgrade_v21_to_v24: bool = False,
+    upgrade_v22_to_v24: bool = False,
+    upgrade_v23_to_v24: bool = False,
 ) -> None:
     _absent(output, database=True)
     if not archive.is_file():
@@ -326,10 +350,14 @@ def restore_backup(
             with ZipFile(file) as z:
                 manifest = _manifest(z)
                 version = manifest["schema_version"]
-                approved = {21: upgrade_v21_to_v23 is True, 22: upgrade_v22_to_v23 is True}
+                approved = {
+                    21: upgrade_v21_to_v24 is True,
+                    22: upgrade_v22_to_v24 is True,
+                    23: upgrade_v23_to_v24 is True,
+                }
                 if version in approved and not approved[version]:
                     raise BackupError(
-                        f"Schema {version} needs explicit permission to upgrade the isolated restore to 23."
+                        f"Schema {version} needs explicit permission to upgrade the isolated restore to 24."
                     )
                 if any(flag and source_version != version for source_version, flag in approved.items()):
                     raise BackupError("Upgrade approval does not match the backup source version.")
@@ -352,7 +380,7 @@ def restore_backup(
             raise BackupError("The study database does not match the backup manifest.")
         version = manifest["schema_version"]
         _validate_snapshot(snapshot, scrubbed=True, schema_version=version)
-        if version in (21, 22):
+        if version in (21, 22, 23):
             _upgrade_previous_snapshot(snapshot, version)
         _publish(snapshot, output, database=True)
 
@@ -381,7 +409,7 @@ def _upgrade_previous_snapshot(snapshot: Path, version: int) -> None:
                 raise BackupError("Upgraded database is larger than this backup format permits.")
             _validate_snapshot(snapshot, scrubbed=True, schema_version=target)
     except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
-        raise BackupError(f"The isolated schema {version} to 23 upgrade failed.") from exc
+        raise BackupError(f"The isolated schema {version} to 24 upgrade failed.") from exc
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -399,14 +427,19 @@ def main(argv: list[str] | None = None) -> int:
     restore.add_argument("--archive", type=Path, required=True)
     restore.add_argument("--output", type=Path, required=True)
     restore.add_argument(
-        "--upgrade-v21-to-v23",
+        "--upgrade-v21-to-v24",
         action="store_true",
-        help="Explicitly authorize upgrading a verified schema 21 archive through 22 to 23 in the new copy.",
+        help="Authorize upgrading an exact schema 21 archive through 22 and 23 to 24 in the new copy.",
     )
     restore.add_argument(
-        "--upgrade-v22-to-v23",
+        "--upgrade-v22-to-v24",
         action="store_true",
-        help="Explicitly authorize upgrading a verified schema 22 archive to schema 23 in the new copy.",
+        help="Authorize upgrading an exact schema 22 archive through 23 to 24 in the new copy.",
+    )
+    restore.add_argument(
+        "--upgrade-v23-to-v24",
+        action="store_true",
+        help="Explicitly authorize upgrading a verified schema 23 archive to schema 24 in the new copy.",
     )
     args = parser.parse_args(argv)
 
@@ -418,8 +451,9 @@ def main(argv: list[str] | None = None) -> int:
             restore_backup(
                 args.archive,
                 args.output,
-                upgrade_v21_to_v23=args.upgrade_v21_to_v23,
-                upgrade_v22_to_v23=args.upgrade_v22_to_v23,
+                upgrade_v21_to_v24=args.upgrade_v21_to_v24,
+                upgrade_v22_to_v24=args.upgrade_v22_to_v24,
+                upgrade_v23_to_v24=args.upgrade_v23_to_v24,
             )
             print("Study database restored to a new path. Your live profile was not changed.")
     except BackupError as error:

@@ -85,7 +85,9 @@ def test_exact_grouping_page_counts_and_no_private_data_or_writes(tmp_path, monk
         assert len(rows) == len({r["entry_id"] for r in rows}) == 5
         assert {r["title"] for r in rows} == {f"Headline {i}" for i in range(5)}
         by_title = {r["title"]: r for r in rows}
-        assert by_title["Headline 0"]["microthemes"] == [{"node_id": "a", "title": "Reviewed A"}]
+        assert [(m["node_id"], m["title"]) for m in by_title["Headline 0"]["microthemes"]] == [
+            ("a", "Reviewed A")
+        ]
         assert by_title["Headline 0"]["indexed_links"] == by_title["Headline 0"]["unresolved_links"] == 1
         assert by_title["Headline 1"]["classification"] == "multiple"
         assert (
@@ -164,7 +166,7 @@ def test_ontology_reload_retained_and_redefined_ids_stay_edition_pending(tmp_pat
             result = brief(client)
             group = result["groups"][0]
             entry = group["items"][0]
-            assert entry["microthemes"] == [{"node_id": "old", "title": title}]
+            assert [(m["node_id"], m["title"]) for m in entry["microthemes"]] == [("old", title)]
             assert entry["edition_verified"] is False
             assert entry["edition_status"] == "pending_reconfirmation"
             assert "Stored owner link" in group["title"]
