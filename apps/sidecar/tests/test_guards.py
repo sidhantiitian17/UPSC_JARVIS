@@ -150,3 +150,37 @@ def test_guard_messages_are_supportive(client):
 
     banned = ("lazy", "fail", "shame", "behind", "weak", "pathetic")
     assert SUPPORTIVE_TEXTS and not any(w in t.lower() for t in SUPPORTIVE_TEXTS for w in banned)
+
+
+def test_break_reminders_are_off_until_the_owner_switches_them_on(client):
+    assert client.get("/guard/breaks", headers=H).json() == {"eye": False, "stretch": False, "water": False}
+    body = {"eye": True, "stretch": False, "water": True}
+    assert client.put("/guard/breaks", headers=H, json=body).json() == body
+    assert client.get("/guard/breaks", headers=H).json() == body
+    assert client.put("/guard/breaks", headers=H, json={"eye": "yes"}).status_code == 422
+
+
+def test_a_bad_day_needs_ten_cards_or_all_due_ones(client):
+    from tests.test_review import NOW, seed_cards
+
+    from jarvis.guards.service import set_bad_day, status
+    from jarvis.review.fsrs_service import rate_card
+
+    conn = client.app.state.jarvis.conn
+    ids = seed_cards(conn, 12)
+    at = NOW.astimezone()
+    assert set_bad_day(conn, True, at)["bad_day"]["cards_required"] == 10
+    for cid in ids[:3]:
+        rate_card(conn, cid, 3, NOW)
+    assert status(conn, at)["bad_day"]["cards_done"] == 3
+    assert set_bad_day(conn, True, at)["bad_day"]["cards_required"] == 10  # switching again keeps the bar
+
+
+def test_a_bad_day_with_few_due_cards_needs_all_of_them(client):
+    from tests.test_review import NOW, seed_cards
+
+    from jarvis.guards.service import set_bad_day
+
+    conn = client.app.state.jarvis.conn
+    seed_cards(conn, 4)
+    assert set_bad_day(conn, True, NOW.astimezone())["bad_day"]["cards_required"] == 4

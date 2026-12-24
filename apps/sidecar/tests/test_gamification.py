@@ -124,3 +124,11 @@ def test_api_progress_defaults_and_goal_settings(client):
     assert (out["daily_goal_minutes"], out["bad_day_goal_minutes"]) == (45, 15)
     assert client.put("/settings", headers=H, json={"daily_goal_minutes": 5}).status_code == 422
     assert client.get("/gamification/progress", headers=H).json()["daily_goal_minutes"] == 45
+
+
+def test_a_bad_day_with_unmet_cards_does_not_keep_the_streak():
+    out = compute_progress(
+        days({0: (30, 1), 1: (30, 1), 2: (12, 1)}), D0 + timedelta(days=3), 30,
+        {D0 + timedelta(days=2)}, 10, unmet_bad_days={D0 + timedelta(days=2)}
+    )
+    assert out["streak"] == 0 and any(e["kind"] == "streak_paused" for e in out["events"])
