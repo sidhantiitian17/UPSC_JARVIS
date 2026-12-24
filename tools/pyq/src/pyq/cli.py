@@ -11,6 +11,7 @@ from pyq.extract import extract_pdf
 from pyq.fetch import DEFAULT_UA, Fetcher, HttpxClient, Throttle
 from pyq.keys import KeyError_, review_key_binding
 from pyq.render import load_md
+from pyq.repair import repair_all
 from pyq.review import verify_questions
 from pyq.syllabus import syllabus_to_md
 
@@ -39,6 +40,14 @@ def cmd_extract(a) -> int:
 def cmd_parse(a) -> int:
     for n in pipeline.parse_all(a.out):
         print("note:", n)
+    return 0
+
+
+def cmd_repair(a) -> int:
+    counts = repair_all(a.out)
+    before, after = counts["before"], counts["after"]
+    print(f"repair: parsed {before['parsed']} -> {after['parsed']}, failed {before['failed']} -> {after['failed']}; "
+          f"report: {a.out / 'reports' / 'repair.md'}")
     return 0
 
 
@@ -99,7 +108,7 @@ def cmd_ingest_syllabus(a) -> int:
 
 
 def cmd_run(a) -> int:
-    for step in (cmd_fetch, cmd_extract, cmd_parse):
+    for step in (cmd_fetch, cmd_extract, cmd_parse, cmd_repair):
         step(a)
     rc = cmd_validate(a)
     cmd_review(a)
@@ -130,7 +139,7 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="pyq", description="Official UPSC PYQ dataset pipeline")
     p.add_argument("--out", type=Path, default=DEFAULT_OUT)
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name, fn in (("fetch", cmd_fetch), ("extract", cmd_extract), ("parse", cmd_parse),
+    for name, fn in (("fetch", cmd_fetch), ("extract", cmd_extract), ("parse", cmd_parse), ("repair", cmd_repair),
                      ("validate", cmd_validate), ("review", cmd_review), ("run", cmd_run)):
         sp = sub.add_parser(name)
         sp.add_argument("--delay", type=float, default=2.0, help="seconds between requests (min 2.0 recommended)")

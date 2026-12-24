@@ -62,7 +62,8 @@ def validate_doc(doc: PaperDoc, pages: list[PageText] | None) -> list[Issue]:
         for q in qs:
             if q.status == "failed":
                 continue
-            texts = [q.stem, *q.options.values(), *(p["text"] for p in q.parts)]
+            # A recovered stem is a passage and a question with the number line cut out: check each block.
+            texts = [*(q.stem.split("\n\n") if q.raw_text else [q.stem]), *q.options.values(), *(p["text"] for p in q.parts)]
             if any(t and normalize_ws(t) not in source for t in texts):
                 issues.append(Issue("error", "not-in-source", "parsed text not found in extracted source text", q.id))
     return issues
