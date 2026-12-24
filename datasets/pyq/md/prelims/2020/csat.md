@@ -12,7 +12,7 @@ source_sha256: 81fd97b06e01dae24c6f376bb9ca5593fd4347c0c5ddafedaef1aae91a572840
 retrieved_at: '2026-11-01T10:26:50Z'
 page_count: 48
 parser: pyq-tools 0.1.0
-question_count: 69
+question_count: 66
 expected_question_count: 80
 verified_count: 0
 ---
@@ -237,9 +237,11 @@ tags: []
 the following product?
 1x5x10x15x20x25~x 30
 l x x 50 x 55 x 60
-(a) 10 (b) 12
+(a) 10
+(b) 12
 |
-(c) 14 (dq) 15
+(c) 14
+(dq) 15
 ```
 
 ## Q8
@@ -255,19 +257,28 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Let XYZ be a three-digit number, where
+(X+Y+2Z) is not a multiple of 3. Then
+(XYZ + YZX + ZXY) is not divisible by
+
+- (a) 3
+- (b) 9
+- (c) 37
+- (d) (X+Y+Z)
 
 **Raw text (unparsed):**
 ```text
 8. Let XYZ be a three-digit number, where
 (X+Y+2Z) is not a multiple of 3. Then
 (XYZ + YZX + ZXY) is not divisible by
-| (a) 3 (b) 9
-(c) 37 (d) (X+Y+Z)
+| (a) 3
+(b) 9
+(c) 37
+(d) (X+Y+Z)
 ```
 
 ## Q9
@@ -283,11 +294,20 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Let and s be natural numbers
+such that
+p-2016=q+2017=r-2018=s+2019
+Which one of the following is the largest
+natural number?
+
+- (a) p
+- (b) q
+- (c) r
+- (d) s
 
 **Raw text (unparsed):**
 ```text
@@ -296,8 +316,10 @@ such that
 p-2016=q+2017=r-2018=s+2019
 Which one of the following is the largest
 natural number?
-(a) p (b) q
-(c) r (d) s
+(a) p
+(b) q
+(c) r
+(d) s
 ```
 
 ## Q10
@@ -324,8 +346,10 @@ tags: []
 10. How many five-digit prime numbers can
 be obtained by using all the digits 1, 2,
 «3, 4 and 5 without repetition of digits?
-(a) Zero (b) One
-(c) Nine (d) Ten
+(a) Zero
+(b) One
+(c) Nine
+(d) Ten
 
 7 [
 ```
@@ -765,11 +789,24 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** With reference to the above passage, the
+following assumptions have been made :
+1. Rich cities only can _ ensure
+sustainable delivery of water.
+2. Sustainable delivery of water in
+cities means much more than
+supplying water to households.
+Which of the above assumptions is/are
+valid?
+
+- (a) 1 only
+- (b) 2 only
+- (c) Both 1 and 2 :
+- (d) Neither 1 nor 2
 
 **Raw text (unparsed):**
 ```text
@@ -786,6 +823,79 @@ valid?
 (b) 2 only
 (c) Both 1 and 2 :
 (ad) Neither 1 nor 2
+```
+
+## Q26
+```yaml
+id: PRE-2020-CSAT-026
+phase: prelims
+year: 2020
+paper: csat
+number: 26
+page: 17
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+```
+
+**Question.** Passage—5
+In India, agriculture still engages about half ol
+its workforce, and about 85 per cent ofits farms
+are smal! and marginal. Compared to China
+and Vietnam, which have experienced fast
+structural and rural transformation, India’s
+
+3 story is of slow transformation. As a result,
+poverty reduction in India was at a much slower
+pace during 1988-2014, compared to China
+Vietnam. India’s poverty reduction. was
+i slow during 1988-2005, but during 2005-2012,
+it accelerated dramatically—almost three times
+faster than during the earlier period. What did
+India do during this period? Research reveals
+that the relative price scenario changed
+significantly (by more than 50%) in favour of
+agriculture in the wake of rising global prices.
+This boosted private investments in agriculture
+L by more than 50%. As a result, agri-GDP
+: growth touched 41% during 2007-2012 as
+against 2:-4% during 2002-2007. The net
+surplus. of agri-trade touched $25 billion in
+2013-2014; real farm wages rose by 7% per
+y
+annum. All this led to unprecedented fall in
+F
+f poverty.
+
+With,reference to the above passage, the
+following assumptions have been made :
+1. Structural and rural transforma-
+tion is impossible when farms are
+mainly small and marginal.
+2. A good price incentive can trigger
+.
+investments in agriculture.
+3. India needs to build value chains
+for high-value agri-products like
+livestock and horticulture.
+4. Higher global prices of agricultural
+commodities are essential for
+India’s poverty reduction.
+Which of the above assumptions are
+valid?
+
+- (a) 1 and 3 f
+- (b) 2 and 4
+- (c) 2 and 3
+- (d) 3 and 4
+
+**Raw text (unparsed):**
+```text
+17 (PTs.
 
 Passage—5
 In India, agriculture still engages about half ol
@@ -815,29 +925,7 @@ y
 annum. All this led to unprecedented fall in
 F
 f poverty.
-```
 
-## Q26
-```yaml
-id: PRE-2020-CSAT-026
-phase: prelims
-year: 2020
-paper: csat
-number: 26
-page: 17
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 26. With,reference to the above passage, the
 following assumptions have been made :
 1. Structural and rural transforma-
@@ -861,8 +949,6 @@ f
 (c) 2 and 3
 
 S (d) 3 and 4
-
-17 (PTs.
 ```
 
 ## Q27
@@ -1107,29 +1193,7 @@ the odd number in the above sequence?
 ‘(d) 8
 
 21 (
-```
 
-## Q35
-```yaml
-id: PRE-2020-CSAT-035
-phase: prelims
-year: 2020
-paper: csat
-number: 35
-page: 23
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 35. Ais 16th from the left end in a row ol
 boys and V is 18th from the right end.
 Gis 11th from A towards the right and
@@ -1140,29 +1204,7 @@ many boys are there in the row?
 42
 (dq) Cannot be determined due to
 insufficient data
-```
 
-## Q36
-```yaml
-id: PRE-2020-CSAT-036
-phase: prelims
-year: 2020
-paper: csat
-number: 36
-page: 23
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 36. Three Statements S1; S2 and S3 are
 given below followed by a Question :
 $1: Cis younger than D, but older than
@@ -1225,11 +1267,21 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Let x, y be the volumes; m, n be the
+. masses of two metallic cubes P and O
+1 respectively. Each side of Q is two times
+v that of P and mass of Ois two times that
+of P. Let u=m/x and v=n/y. Which
+one of the following is correct?
+
+- (a) u=4v
+- (b) u=2v
+- (c) v=u
+- (d) v=4u
 
 **Raw text (unparsed):**
 ```text
@@ -1242,7 +1294,8 @@ one of the following is correct?
 
 (a) u=4v
 
-) (b) u=2v
+)
+(b) u=2v
 
 (c) v=u
 
@@ -1795,6 +1848,8 @@ remainder 2 in each case?
 (b) 1022
 1122
 1222
+
+33 [ P.F.O,
 ```
 
 ## Q55
@@ -1810,11 +1865,24 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
+review_flags:
+- number-unconfirmed
 ```
 
-**Question.** 
+**Question.** In adult population of a city, 40% men
+| and 30% women are married. What
+is the percentage of married adult
+population man marries more than
+one woman and no woman marries
+more than one man; and there are no
+widows and widowers?
+
+- (a) 334%
+- (b) 34%
+- (c) 342%
+- (d) 35% :
 
 **Raw text (unparsed):**
 ```text
@@ -1829,8 +1897,6 @@ widows and widowers?
 (b) 34%
 (c) 342%
 (ad) 35% :
-
-33 [ P.F.O,
 ```
 
 ## Q56
@@ -1931,11 +1997,21 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** In a class, there are three groups A, B
+and C. If one student from group A and
+two students from group B are shifted
+to group C, then what happens to the
+average weight of the students of the
+class?
+
+- (a) It increases.
+- (b) It decreases. z :
+- (c) It remains the same. 1
+- (d) No conclusion can be drawn due to | insufficient data.
 
 **Raw text (unparsed):**
 ```text
@@ -2066,29 +2142,7 @@ market too soon may be costly.
 
 | (dq) India should put in more efforts in
 the exploration of natural gas.
-```
 
-## Q63
-```yaml
-id: PRE-2020-CSAT-063
-phase: prelims
-year: 2020
-paper: csat
-number: 63
-page: 37
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 63. With reference to the above passage, the
 | following assumptions have been made :
 1. Governments often provide
@@ -2176,11 +2230,18 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** In the context of India, which one of the
+following statements best reflects the
+critical message of the passage?
+
+- (a) In India, the drainage networks L are not separate for sewerage and l storm water.
+- (b) Urban local bodies do not have enough resources and legislative authority to deal with the problems of waste management.
+- (c) Solid waste management should be integrated with the maintenance of drainage and sewerage networks.
+- (d) Bad management of solid waste and sewerage systems by our municipalities is the reason for | drinking water shortages in our
 
 **Raw text (unparsed):**
 ```text
@@ -2218,11 +2279,17 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** What is the most logical inference from
+the above passage?
+
+- (a) State shall not interfere with the religious affairs of the citizens.
+- (b) Religious freedom under the Constitution is open to State intervention. &
+- (c) Religious freedom of the citizens is not covered under fundamental rights.
+- (d) Religious practices of any community are immune to State laws.
 
 **Raw text (unparsed):**
 ```text
@@ -2388,11 +2455,21 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** A person X can complete 20% of work
+in 8 days and another person Y can
+complete 25% of the same work in
+6 days. If they work together, in how
+many days will 40% of the work be
+completed?
+
+- (a) 6
+- (b) 8
+- (c) 10
+- (d) 12
 
 **Raw text (unparsed):**
 ```text
@@ -2402,8 +2479,10 @@ complete 25% of the same work in
 6 days. If they work together, in how
 many days will 40% of the work be
 completed?
-(a) 6 (b) 8
-(c) 10 (d) 12
+(a) 6
+(b) 8
+(c) 10
+(d) 12
 ```
 
 ## Q72

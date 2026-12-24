@@ -12,7 +12,7 @@ source_sha256: a7dd07c3e8cf3a05b5a739c1adc60df95270dba27dcb7f4190e4deb0d9aec505
 retrieved_at: '2026-11-01T10:25:32Z'
 page_count: 48
 parser: pyq-tools 0.1.0
-question_count: 99
+question_count: 98
 expected_question_count: 100
 verified_count: 0
 ---
@@ -32,11 +32,30 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
+review_flags:
+- number-from-position
 ```
 
-**Question.** 
+**Question.** Consider the following statements :
+
+Statement-I :
+The atmosphere is heated more by incoming
+solar radiation than by terrestrial radiation.
+
+Statement-II :
+Carbon dioxide and other greenhouse gases in
+the atmosphere are good absorbers of long
+wave radiation.
+
+Which one of the following is correct in
+respect of the above statements ?
+
+- (a) Both Statement-I and Statement-II are correct and Statement-II explains Statement-I
+- (b) Both Statement-I and Statement-II are correct, but does not explain Statement-I
+- (c) Statement-I is correct, but Statement-II is incorrect
+- (d) Statement-I is incorrect, but Statement-II is correct
 
 **Raw text (unparsed):**
 ```text
@@ -844,11 +863,17 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Which one of the following is the correct | ‘
+description of “100 Million Farmers” ?
+
+- (a) It is a platform for accelerating the transition towards food and water systems that are net-zero (carbon), nature-positive and that aims to increase farmer resilience.
+- (b) It is an international alliance and a network of individuals and farming organisations interested in supporting and strengthening the development of the organic animal husbandry.
+- (c) It is a digital platform fully integrated with service providers and built on blockchain that lets buyers, sellers and third parties trade fertilizers quickly and securely.
+- (d) It is a platform with the mission of encouraging the farmers to form Farmer Product Organisations or Agribusiness Consortiums, thus facilitating the access to global open markets to sell
 
 **Raw text (unparsed):**
 ```text
@@ -889,11 +914,23 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following :
+1. Battery storage
+2. Biomass generators
+3. Fuel cells
+4. solar photovoltaic units
+
+How many of the above are considered
+“Distributed Energy Resources” ?
+
+- (a) Only one
+- (b) Only two
+- (c) Only three
+- (d) All four
 
 **Raw text (unparsed):**
 ```text
@@ -3022,29 +3059,7 @@ correct ?
 (b) land 2 only
 (c)
 (d) 1,2and3
-```
 
-## Q94
-```yaml
-id: PRE-2024-GS1-094
-phase: prelims
-year: 2024
-paper: gs-paper-1
-number: 94
-page: 41
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 94. With reference to the Indian Parliament,
 consider the following statements :
 1. A bill pending in the Lok Sabha lapses

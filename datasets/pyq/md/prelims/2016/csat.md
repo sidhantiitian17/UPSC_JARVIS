@@ -12,7 +12,7 @@ source_sha256: ff128d16338395a45ac0337e42ebce7511866fad243a1c7973ef74592da2af4a
 retrieved_at: '2026-11-01T10:28:01Z'
 page_count: 40
 parser: pyq-tools 0.1.0
-question_count: 52
+question_count: 50
 expected_question_count: 80
 verified_count: 0
 ---
@@ -42,29 +42,7 @@ tags: []
 ```text
 1. Human relationships are derived from (a) Our duties to one another derive from
 their religious traditions our religious traditions
-```
 
-## Q2
-```yaml
-id: PRE-2016-CSAT-002
-phase: prelims
-year: 2016
-paper: csat
-number: 2
-page: 4
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 2. Human beings can be duty bound only (b} Having relationship to the divine
 if they believe in god principle is a great virtue
 ```
@@ -118,28 +96,16 @@ tags: []
 **Raw text (unparsed):**
 ```text
 4 (Contd.)
-
-7. grapes and pineapple; B ate grapes
-and oranges; C ate oranges, pineapple and
-apple; D ate grapes, apple and pineapple.
-After taking fruits, B and C fell sick.
-In the light of the above facts, it can be
-said that the cause of sickness was :
-(a) Apple
-(b) Pineapple
-(c) Grapes
-(d) Oranges
-&. Consider the following statements :
 ```
 
-## Q5
+## Q7
 ```yaml
-id: PRE-2016-CSAT-005
+id: PRE-2016-CSAT-007
 phase: prelims
 year: 2016
 paper: csat
-number: 5
-page: 6
+number: 7
+page: 4
 marks: null
 negative_marks: null
 answer: null
@@ -153,6 +119,18 @@ tags: []
 
 **Raw text (unparsed):**
 ```text
+7. grapes and pineapple; B ate grapes
+and oranges; C ate oranges, pineapple and
+apple; D ate grapes, apple and pineapple.
+After taking fruits, B and C fell sick.
+In the light of the above facts, it can be
+said that the cause of sickness was :
+(a) Apple
+(b) Pineapple
+(c) Grapes
+(d) Oranges
+&. Consider the following statements :
+
 |. The rate of population growth is
 in the country
 2, The death rate is declining faster in
@@ -179,13 +157,13 @@ increasing due to faster decline in
 death rate than in birth rate
 ```
 
-## Q6
+## Q9
 ```yaml
-id: PRE-2016-CSAT-006
+id: PRE-2016-CSAT-009
 phase: prelims
 year: 2016
 paper: csat
-number: 6
+number: 9
 page: 6
 marks: null
 negative_marks: null
@@ -215,29 +193,7 @@ the same route is not repeated 7?
 (d) 3 km south, then | km north
 5 10. Consider the following statement :
 1 “We shall go either for a picnic or for
-```
 
-## Q7
-```yaml
-id: PRE-2016-CSAT-007
-phase: prelims
-year: 2016
-paper: csat
-number: 7
-page: 6
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 Which of the following, if true, would
 : falsify this claim 7.
 (a) We go fora picnic but not for trekking
@@ -261,11 +217,23 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** There were 50 faculty members comprising
+1 30 males and the rest females. No male
+faculty member knew music, but many of
+1 the female faculty members did. The Head
+of the institution invited six faculty members
+to a tea party by draw of lots, At the party it
+was discovered that no member knew
+3 music. The conclusion is that :
+
+- (a) the party comprised male faculty members only
+- (b) the party comprised only those female l faculty members who could not give renderings in music
+- (c) the party comprised both male and I female faculty members
+- (d) nothing can be said about the gender composition of the party
 
 **Raw text (unparsed):**
 ```text
@@ -282,7 +250,8 @@ members only
 5 (b) the party comprised only those female
 l faculty members who could not give
 renderings in music
-. (c) the party comprised both male and
+.
+(c) the party comprised both male and
 I female faculty members
 (d) nothing can be said about the gender
 composition of the party
@@ -559,7 +528,8 @@ eat ST A
 aaa
 | 1 he WUT HC Tel Tat 5g
 (a) aaa 1 a2
-| (c) 13
+|
+(c) 13
 (b)
 (c) Far 3 (d} TH 1,4 82
 (d) 3
@@ -922,24 +892,38 @@ inclusion are needed at present
 18 (Contd.)
 ```
 
-## Q37
+## Q42
 ```yaml
-id: PRE-2016-CSAT-037
+id: PRE-2016-CSAT-042
 phase: prelims
 year: 2016
 paper: csat
-number: 37
+number: 42
 page: 19
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Passage-Z
+Climate adaptation may be rendered ineffective if policies are not designed in the context
+of other development concerns, For instance, a comprehensive strategy that seeks to improve
+food security in the context of climate change may include a set of coordinated measures related
+to agricultural extension, crop diversification, integrated water and pest management and agricultural
+information services. Some of these measures may have to do with climate changes and others
+with economic development.
+
+What is the most logical and rational inference that can be made from the above
+passage
+
+- (a) It is difficult to pursue climate adaptation in the developing countries
+- (b) Improving food security is a far more complex issue than climate adaptation
+- (c) Every developmental activity is directly or indirectly linked to climate adaptation
+- (d) Climate adaptation should be examined in tandem with other economic development options
 
 **Raw text (unparsed):**
 ```text
@@ -950,6 +934,7 @@ food security in the context of climate change may include a set of coordinated 
 to agricultural extension, crop diversification, integrated water and pest management and agricultural
 information services. Some of these measures may have to do with climate changes and others
 with economic development.
+
 42. What is the most logical and rational inference that can be made from the above
 passage
 (a) It is difficult to pursue climate adaptation in the developing countries
@@ -957,33 +942,44 @@ passage
 (c) Every developmental activity is directly or indirectly linked to climate adaptation
 (d) Climate adaptation should be examined in tandem with other economic development
 options
-Passage-3
-Understanding of the role of biodiversity in the hydrological cycle enables better policy-
-making. The term biodiversity refers to the variety of plants, animals, microorganisms, and the
 ```
 
-## Q38
+## Q43
 ```yaml
-id: PRE-2016-CSAT-038
+id: PRE-2016-CSAT-043
 phase: prelims
 year: 2016
 paper: csat
-number: 38
+number: 43
 page: 20
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Passage-3
+Understanding of the role of biodiversity in the hydrological cycle enables better policy-
+making. The term biodiversity refers to the variety of plants, animals, microorganisms, and the
+ecosystems in which they occur, Water and biodiversity are interdependent. In reality, the hydrological |
+cycle decides how biodiversity functions. In tum, vegetation and soil drive the movement of
+water. Every glass of water we drink has, at least in part, passed through fish, trees, bacteria, soil
+and other organisms. Passing through these ecosystems, it is cleansed and made fit for consumption.
+The supply of water is a critical service that the environment provides.
+
+Which among the following is the most critical inference that can be made from the above
+passage 7
+
+- (a) Biodiversity sustains the ability of nature to recycle water
+- (b) We cannot get potable water without the existence of living organisms
+- (c) Plants, animals and microorganisms continuously interact among themselves
+- (d) Living organisms could not have come into existence without hydrological cycle
 
 **Raw text (unparsed):**
 ```text
-options
 Passage-3
 Understanding of the role of biodiversity in the hydrological cycle enables better policy-
 making. The term biodiversity refers to the variety of plants, animals, microorganisms, and the
@@ -992,36 +988,48 @@ cycle decides how biodiversity functions. In tum, vegetation and soil drive the 
 water. Every glass of water we drink has, at least in part, passed through fish, trees, bacteria, soil
 and other organisms. Passing through these ecosystems, it is cleansed and made fit for consumption.
 The supply of water is a critical service that the environment provides.
+
 43, Which among the following is the most critical inference that can be made from the above
 passage 7
 (a) Biodiversity sustains the ability of nature to recycle water
 (b) We cannot get potable water without the existence of living organisms
 (c) Plants, animals and microorganisms continuously interact among themselves
 (d) Living organisms could not have come into existence without hydrological cycle
-Passage-d
-In the last decade, the banking sector has been restructured with a high degree of automation
-and products that mainly serve middle-class and upper middle-class society. Today there is a
-need for a new agenda for the banking and non-banking financial services that does not exclude
 ```
 
-## Q39
+## Q44
 ```yaml
-id: PRE-2016-CSAT-039
+id: PRE-2016-CSAT-044
 phase: prelims
 year: 2016
 paper: csat
-number: 39
+number: 44
 page: 20
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
+review_flags:
+- page-unconfirmed
 ```
 
-**Question.** 
+**Question.** Passage-d
+In the last decade, the banking sector has been restructured with a high degree of automation
+and products that mainly serve middle-class and upper middle-class society. Today there is a
+need for a new agenda for the banking and non-banking financial services that does not exclude
+|
+the common man.
+
+Which one of the following is the message that is essentially implied in the above
+passage 7
+
+- (a) Need for more automation and more products of banks
+- (b) Need for a radical restructuring of our entire public finance system
+- (c) Need to integrate banking and non-banking institutions
+- (d) Need to promote financial inclusion. 20 (Contd,)
 
 **Raw text (unparsed):**
 ```text
@@ -1040,13 +1048,13 @@ passage 7
 20 (Contd,)
 ```
 
-## Q40
+## Q45
 ```yaml
-id: PRE-2016-CSAT-040
+id: PRE-2016-CSAT-045
 phase: prelims
 year: 2016
 paper: csat
-number: 40
+number: 45
 page: 21
 marks: null
 negative_marks: null
@@ -1061,14 +1069,6 @@ tags: []
 
 **Raw text (unparsed):**
 ```text
-Passage-5
-Safe and sustainable sanitation in slums has immeasurable benefits to women and girls in
-terms of their health, safety, privacy and dignity, However, women do not feature in most of the
-schemes and policies on urban sanitation. The fact thal even now the manual scavenging exists,
-only goes to show that not enough has been done to promote pour-flush toilets and discontinue
-the use of dry latrines. A more sustained and rigorous campaign needs to be launched towards
-the right to sanitation on a very large scale. This should primarily focus on the abolition of
-manual scavenging.
 45, With reference to the above passage, consider the following statements :
 |. Urban sanitation problems can be fully solved by the abolition of manual scavenging
 only
@@ -1085,80 +1085,6 @@ attend to his character. As nature created him for social life, she fitted him f
 intended. In all cases she made his natural wants greater than his individual powers. No one man
 is capable, without the aid of society, of supplying his own wants; and those wants, acting upon
 every individual, impel the whole of them into soctety,
-46. Which among the following is the logical and rational inference that can be made
-from the above passage 7?
-|
-(a) Nature has created a great diversity in human society
-(b} Any given human society is always short of its wants
-(c) Social life is a specific characteristic of man
-(d) Diverse natural wants forced man towards social system
-Passage-7
-_
-The nature of the legal imperatives in any given state corresponds to the effective demands
-that state encounters, and that these, in their turn, depend, in a general way, upon the manner in
-```
-
-## Q41
-```yaml
-id: PRE-2016-CSAT-041
-phase: prelims
-year: 2016
-paper: csat
-number: 41
-page: 22
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
-Passage-7
-_
-The nature of the legal imperatives in any given state corresponds to the effective demands
-that state encounters, and that these, in their turn, depend, in a general way, upon the manner in
-which economic power is distributed in the society which the state controls,
-47, The statement refers:to :
-(a) the antithesis of Politics and Economics
-(b) the interrelationship of Politics and Economics .
-(c) the predominance of Economics over Politics
-(d) the predominance of Politics over Economics
-22 (Contd,),
-afer A car ste ashe at gah cree,
-are 4 wider shit) we aa f fer aA at gm et F ae
-```
-
-## Q45
-```yaml
-id: PRE-2016-CSAT-045
-phase: prelims
-year: 2016
-paper: csat
-number: 45
-page: 23
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
-45. Tape wei we Prac afc
-2. wet eat weer a dea 2)
-(b)
-(d) #2 f
 ```
 
 ## Q46
@@ -1168,7 +1094,7 @@ phase: prelims
 year: 2016
 paper: csat
 number: 46
-page: 23
+page: 21
 marks: null
 negative_marks: null
 answer: null
@@ -1182,11 +1108,13 @@ tags: []
 
 **Raw text (unparsed):**
 ```text
-46, etre, sudan at whe asta Peet
-
-(ce) ae ea ore fafiee ae 2
-(d) 3 are st gone are fare 2
-feat tea Hartt at sa ahi ert fra
+46. Which among the following is the logical and rational inference that can be made
+from the above passage 7?
+|
+(a) Nature has created a great diversity in human society
+(b} Any given human society is always short of its wants
+(c) Social life is a specific characteristic of man
+(d) Diverse natural wants forced man towards social system
 ```
 
 ## Q47
@@ -1196,20 +1124,44 @@ phase: prelims
 year: 2016
 paper: csat
 number: 47
-page: 23
+page: 22
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
+review_flags:
+- page-unconfirmed
 ```
 
-**Question.** 
+**Question.** Passage-7
+_
+The nature of the legal imperatives in any given state corresponds to the effective demands
+that state encounters, and that these, in their turn, depend, in a general way, upon the manner in
+which economic power is distributed in the society which the state controls,
+
+The statement refers:to :
+
+- (a) the antithesis of Politics and Economics
+- (b) the interrelationship of Politics and Economics .
+- (c) the predominance of Economics over Politics
+- (d) the predominance of Politics over Economics 22 (Contd,), afer A car ste ashe at gah cree, are 4 wider shit) we aa f fer aA at gm et F ae
 
 **Raw text (unparsed):**
 ```text
+45. Tape wei we Prac afc
+2. wet eat weer a dea 2)
+(b)
+(d) #2 f
+
+46, etre, sudan at whe asta Peet
+
+(ce) ae ea ore fafiee ae 2
+(d) 3 are st gone are fare 2
+feat tea Hartt at sa ahi ert fra
+
 47, ue wert feast wae ?
 (a) ae acta =
 (c) wt at ger a
@@ -1224,6 +1176,29 @@ change account for another 17 per cent of greenhouse gas emissions each year, th
 which come from tropical deforestation, The remainder is largely from draining and burning
 tropical peatland. About the same amount of carbon is stored in the world’s peatlands as is stored
 in the Amazon rainforest.
+
+Passage-5
+Safe and sustainable sanitation in slums has immeasurable benefits to women and girls in
+terms of their health, safety, privacy and dignity, However, women do not feature in most of the
+schemes and policies on urban sanitation. The fact thal even now the manual scavenging exists,
+only goes to show that not enough has been done to promote pour-flush toilets and discontinue
+the use of dry latrines. A more sustained and rigorous campaign needs to be launched towards
+the right to sanitation on a very large scale. This should primarily focus on the abolition of
+manual scavenging.
+
+Passage-7
+_
+The nature of the legal imperatives in any given state corresponds to the effective demands
+that state encounters, and that these, in their turn, depend, in a general way, upon the manner in
+which economic power is distributed in the society which the state controls,
+47, The statement refers:to :
+(a) the antithesis of Politics and Economics
+(b) the interrelationship of Politics and Economics .
+(c) the predominance of Economics over Politics
+(d) the predominance of Politics over Economics
+22 (Contd,),
+afer A car ste ashe at gah cree,
+are 4 wider shit) we aa f fer aA at gm et F ae
 ```
 
 ## Q48
@@ -1353,31 +1328,10 @@ $4. What is C’s surname ?
 (a) Ribeiro
 (b) Kumar ar A
 _
-(c) Singh 2 (b) B
+(c) Singh 2
+(b) B
 (d) Cannot be determined
-```
 
-## Q52
-```yaml
-id: PRE-2016-CSAT-052
-phase: prelims
-year: 2016
-paper: csat
-number: 52
-page: 26
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 (c) C
 55. What is the colour of the tie ?
 (d) Cannot Sa be determined
@@ -1385,29 +1339,7 @@ tags: []
 (b) Blue
 (c) White
 (d) Cannot be determined,
-```
 
-## Q53
-```yaml
-id: PRE-2016-CSAT-053
-phase: prelims
-year: 2016
-paper: csat
-number: 53
-page: 26
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 57, AB is a vertical trunk of a huge tree with 58. A person walks 12 km due north, then
 A being the point where the base of the 15 km due east, after that 19 km due west
 |
@@ -1438,33 +1370,13 @@ or eight more days to complete the job. mer
 am Rack te seis
 How wild
 the entire job alone ? (b) K+ 8 is divisible by 10
-(a) (c) RK § is divisible by 25
-(b) 8 days (d) R?+ S? is divisible by 5
+(a)
+(c) RK § is divisible by 25
+(b) 8 days
+(d) R?+ S? is divisible by 5
 (c) 10 days 63. How many. there between
 (d) 11 days 100 and 300 which either begin with or
-```
 
-## Q54
-```yaml
-id: PRE-2016-CSAT-054
-phase: prelims
-year: 2016
-paper: csat
-number: 54
-page: 28
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 61. A military code writes SYSTEM as end with 2 ?..
 SYSMET and NEARER as AENRER, (a) 110
 Using the same code, FRACTION can be (b) 111
@@ -1486,23 +1398,15 @@ which diet is best has taken on new urgency. The foods we choose to eat in the c
 will have dramatic ramifications for the planet. Simply put, a diet that revolves around meat and
 dairy, a way of eating that is on the rise throughout the developing world, will take a greater toll
 on the world’s resources than one that revolves around unrefined grains, nuts, fruits and vegetables.
-64. What is the critical message conveyed by the above passage ?
-(a) Our increasing demand for foods sourced from animals puts a greater burden on our
-—-- resources
-(b) Diets based on grains, nuts, fruits and vegetables are best suited for health in developing
-countries
-(¢) Human beings change their food habits from time to time irrespective of the health
-concems .
-(dq) From a global perspective, we still do not know which type of diet is best for us
 ```
 
-## Q55
+## Q64
 ```yaml
-id: PRE-2016-CSAT-055
+id: PRE-2016-CSAT-064
 phase: prelims
 year: 2016
 paper: csat
-number: 55
+number: 64
 page: 28
 marks: null
 negative_marks: null
@@ -1517,6 +1421,15 @@ tags: []
 
 **Raw text (unparsed):**
 ```text
+64. What is the critical message conveyed by the above passage ?
+(a) Our increasing demand for foods sourced from animals puts a greater burden on our
+—-- resources
+(b) Diets based on grains, nuts, fruits and vegetables are best suited for health in developing
+countries
+(¢) Human beings change their food habits from time to time irrespective of the health
+concems .
+(dq) From a global perspective, we still do not know which type of diet is best for us
+
 ae. (Contd.)
 
 eee
@@ -1527,6 +1440,29 @@ stopped making the enzyme lactase, which breaks down the sugar lactose into simp
 After humans began herding cattle, it became tremendously advantageous to digest milk, and
 lactose tolerance evolved independently among cattle herders in Europe, the middle East and
 Africa. Groups not dependant on cattle, such as the Chinese and Thai, remain lactose intolerant.
+```
+
+## Q65
+```yaml
+id: PRE-2016-CSAT-065
+phase: prelims
+year: 2016
+paper: csat
+number: 65
+page: 28
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 65. Which among the following is the mest fogical assumption that can be made from the
 |
 above passage 7
@@ -1540,6 +1476,29 @@ Passage-3
 “The conceptual difficulties in National Income comparisons between underdeveloped and
 industrialised countries are particularly serious because a part of the national output in various
 underdeveloped countries is produced without passing through the commercial channels.”
+```
+
+## Q66
+```yaml
+id: PRE-2016-CSAT-066
+phase: prelims
+year: 2016
+paper: csat
+number: 66
+page: 28
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 66. In the above statement, the author implies that : ;
 (a) the entire national output produced and consumed in industrialized countries passes
 through commercial channels
@@ -1549,15 +1508,28 @@ through commercial channels
 commercial channels
 (d) a part of the national output being produced and consumed without passirig through
 commercial channels is a sign of
+
+30 (Contd.)
+
+Passage-4
+An increase in human-made carbon dioxide in the atmosphere could initiate a chain reaction
+between plants and microorganisms that would unsettle one of the largest carbon reservoirs on
+the planet — soil. In a study, it was found that the soil, which contains twice.the amount of carbon
+present in all plants and Earth’s atmosphere combined, could become increasingly volatile as
+people add more carbon dioxide to the atmosphere. This is largely because of increased plant
+growth, Although a greenhouse gas and a pollutant, carbon dioxide also supports plant growth.
+As trees and other vegetation flourish in a carbon dioxide-rich future, their roots could stimulate
+microbial activity in soil that may in tum accelerate the decomposition of soil carbon and its
+release into the atmosphere as carbon dioxide,
 ```
 
-## Q56
+## Q67
 ```yaml
-id: PRE-2016-CSAT-056
+id: PRE-2016-CSAT-067
 phase: prelims
 year: 2016
 paper: csat
-number: 56
+number: 67
 page: 30
 marks: null
 negative_marks: null
@@ -1572,18 +1544,6 @@ tags: []
 
 **Raw text (unparsed):**
 ```text
-30 (Contd.)
-
-Passage-4
-An increase in human-made carbon dioxide in the atmosphere could initiate a chain reaction
-between plants and microorganisms that would unsettle one of the largest carbon reservoirs on
-the planet — soil. In a study, it was found that the soil, which contains twice.the amount of carbon
-present in all plants and Earth’s atmosphere combined, could become increasingly volatile as
-people add more carbon dioxide to the atmosphere. This is largely because of increased plant
-growth, Although a greenhouse gas and a pollutant, carbon dioxide also supports plant growth.
-As trees and other vegetation flourish in a carbon dioxide-rich future, their roots could stimulate
-microbial activity in soil that may in tum accelerate the decomposition of soil carbon and its
-release into the atmosphere as carbon dioxide,
 67. Which among the following is the most logical corollary to the above passage 7
 (a) Carbon dioxide is essential for the survival of microorganisms and plants
 (b) Humans are solely responsible for the release of carbon dioxide into the atmosphere
@@ -1609,6 +1569,29 @@ changes, and because, in recent years, the capabilities of individual countries 
 chain of food supplies have come under strain. Food production, marketing and prices, especially
 price-affordability by the poor in the developing world, have become global issues that need
 global thinking and global solutions,
+```
+
+## Q68
+```yaml
+id: PRE-2016-CSAT-068
+phase: prelims
+year: 2016
+paper: csat
+number: 68
+page: 30
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 68. According to the above passage, which of the following are the fundamental solutions for
 the world food security problem 7?
 1. Setting up more agro-based industries
@@ -1623,24 +1606,30 @@ Select the correct answer using the code given below:
 32 (Contd.)
 ```
 
-## Q57
+## Q69
 ```yaml
-id: PRE-2016-CSAT-057
+id: PRE-2016-CSAT-069
 phase: prelims
 year: 2016
 paper: csat
-number: 57
+number: 69
 page: 33
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** According to the above passage, the biggest
+challenge to world agriculture is :
+
+- (a) to find sufficient land for agriculture and to expand food processing industries
+- (b) to eradicate hunger in underdeveloped countries
+- (c) to achieve a balance between the production of food and non-food items
+- (d) to achieve a balance between demand for and supply of food
 
 **Raw text (unparsed):**
 ```text
@@ -1657,13 +1646,13 @@ production of food and non-food items
 for and supply of food
 ```
 
-## Q58
+## Q70
 ```yaml
-id: PRE-2016-CSAT-058
+id: PRE-2016-CSAT-070
 phase: prelims
 year: 2016
 paper: csat
-number: 58
+number: 70
 page: 34
 marks: null
 negative_marks: null
@@ -1697,13 +1686,13 @@ given below :
 {d} 1, 2,.3 and 4
 ```
 
-## Q59
+## Q71
 ```yaml
-id: PRE-2016-CSAT-059
+id: PRE-2016-CSAT-071
 phase: prelims
 year: 2016
 paper: csat
-number: 59
+number: 71
 page: 34
 marks: null
 negative_marks: null
@@ -1734,13 +1723,13 @@ given below ;
 (d) 1,2 and 3
 ```
 
-## Q60
+## Q72
 ```yaml
-id: PRE-2016-CSAT-060
+id: PRE-2016-CSAT-072
 phase: prelims
 year: 2016
 paper: csat
-number: 60
+number: 72
 page: 34
 marks: null
 negative_marks: null
@@ -1770,32 +1759,11 @@ each other
 Los How many different numbers can be
 
 (a), 6 !
-| (b) 8
+|
+(b) 8
 (c) 9
 (d) None of the above
-```
 
-## Q61
-```yaml
-id: PRE-2016-CSAT-061
-phase: prelims
-year: 2016
-paper: csat
-number: 61
-page: 34
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 793. A evlindrical overhead tank of radius 2 m
 and height 7 m is to be filled from an
 underground tank of size 5.5 m= 4m
@@ -1808,24 +1776,33 @@ overhead tank completely ?
 (d) 1/6
 ```
 
-## Q62
+## Q74
 ```yaml
-id: PRE-2016-CSAT-062
+id: PRE-2016-CSAT-074
 phase: prelims
 year: 2016
 paper: csat
-number: 62
+number: 74
 page: 34
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Inaclass of 60 students, where the number
+| ____of girls is twice that of boys, Kamal, a_.
+ranked seventeenth from the top. If
+there are 9 girls ahead the
+number of boys in rank after him is :
+
+- (a) 13 .
+- (b) 12
+- (c) 7
+- (d) 3 34 (Contd.)
 
 **Raw text (unparsed):**
 ```text
@@ -1841,24 +1818,36 @@ number of boys in rank after him is :
 34 (Contd.)
 ```
 
-## Q63
+## Q75
 ```yaml
-id: PRE-2016-CSAT-063
+id: PRE-2016-CSAT-075
 phase: prelims
 year: 2016
 paper: csat
-number: 63
+number: 75
 page: 35
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Aand B walk around a circular park. They
+start at 8 a.m. from the samie point in the
+opposite directions. A and B walk at a speed
+of 2 rounds per hour and 3 rounds per hour
+3
+respectively. How many times shall they
+cross each other after §.00 a.m. and before
+9.30. a.m. 7
+
+- (a) 7
+- (b) 6
+- (c) 5
+- (d) 8
 
 **Raw text (unparsed):**
 ```text
@@ -1874,6 +1863,29 @@ cross each other after §.00 a.m. and before
 (b) 6
 (c) 5
 (@ 8
+```
+
+## Q76
+```yaml
+id: PRE-2016-CSAT-076
+phase: prelims
+year: 2016
+paper: csat
+number: 76
+page: 35
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 76, W can do 25% of a work in 30 days, X
 can do 1/4 of the work in 10 days, Y can
 do 40% of the work in 40 days and Z can
@@ -1883,6 +1895,39 @@ do 1/3 of the work in 13 days, Who will
 (b) X
 (c) ¥
 (d) Z
+```
+
+## Q77
+```yaml
+id: PRE-2016-CSAT-077
+phase: prelims
+year: 2016
+paper: csat
+number: 77
+page: 35
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+review_flags:
+- page-unconfirmed
+```
+
+**Question.** The average monthly income of a person in
+a certain family of 5 is Rs. 10,000, What
+will be the average monthly income of a
+person in the same family if the income ol
+
+- (a) Rs.
+- (b) Rs. 16,000
+- (c) Rs. 20,000
+- (d) Rs. 34,000
+
+**Raw text (unparsed):**
+```text
 77. The average monthly income of a person in
 a certain family of 5 is Rs. 10,000, What
 will be the average monthly income of a
@@ -1895,24 +1940,40 @@ person in the same family if the income ol
 (d) Rs. 34,000
 ```
 
-## Q64
+## Q78
 ```yaml
-id: PRE-2016-CSAT-064
+id: PRE-2016-CSAT-078
 phase: prelims
 year: 2016
 paper: csat
-number: 64
+number: 78
 page: 36
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** In a race, a competitor has to collect 6
+a apples which are kept in a straight line
+on a track and a bucket is placed at the -
+| beginning of the track which is a starting
+point. The condition is that the competitor
+can pick only one apple at a time, run
+back with it and drop it in the bucket. If
+he has to drop ail the apples in the bucket,
+how much total distance he has to run if
+the bucket is 5 meters from the first apple
+and all other apples are placed 3 meters
+apart ?
+
+- (a) 40 m
+- (b) 50 m
+- (c) 73m
+- (d) 150 m
 
 **Raw text (unparsed):**
 ```text
@@ -1934,24 +1995,40 @@ fa) 40 m
 (d) 150 m
 ```
 
-## Q65
+## Q79
 ```yaml
-id: PRE-2016-CSAT-065
+id: PRE-2016-CSAT-079
 phase: prelims
 year: 2016
 paper: csat
-number: 65
+number: 79
 page: 36
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Around archery target of diameter 1 m is
+_
+marked with four scoring regions from
+|
+the centre outwards as red, blue, yellow
+and white. The radius of the red band is
+,
+0.20 m. The width of all the remaining
+bands is equal. If archers throw arrows
+towards the target, what is the probability
+that the arrows fall in the red region of =
+the archery target ?
+
+- (a) 0.40
+- (b) 0.20
+- (c) O16
+- (d) 0.04
 
 **Raw text (unparsed):**
 ```text
@@ -1971,6 +2048,40 @@ the archery target ?
 (b) 0.20
 t (c) O16
 4 (d) 0.04
+```
+
+## Q80
+```yaml
+id: PRE-2016-CSAT-080
+phase: prelims
+year: 2016
+paper: csat
+number: 80
+page: 36
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+review_flags:
+- page-unconfirmed
+```
+
+**Question.** A person allows a 10% discount for cash
+payment from the marked price of a toy
+and still he makes a 10% gain. What ts
+~ —— the cost price of the toy whith is marked”
+Rs. 770-7
+
+- (a) Rs. 610
+- (b) Rs. 620
+- (c) Rs, 630
+- (d) Rs. 640
+
+**Raw text (unparsed):**
+```text
 f 80. A person allows a 10% discount for cash
 payment from the marked price of a toy
 and still he makes a 10% gain. What ts

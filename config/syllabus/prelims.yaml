@@ -12,21 +12,234 @@ nodes:
   - id: pre.current
     title: Current events of national and international importance
     kind: subject
+    children:
+    - id: pre.current.national
+      title: National events, government schemes and reports
+      kind: microtheme
+    - id: pre.current.international
+      title: International events, organisations and summits
+      kind: microtheme
+    - id: pre.current.places
+      title: Places in news and maps
+      kind: microtheme
+    - id: pre.current.awards-sport
+      title: Awards, sport and persons in news
+      kind: microtheme
   - id: pre.history
     title: History of India and the Indian National Movement
     kind: subject
+    children:
+    - id: pre.history.ancient
+      title: Ancient India - prehistory to the Guptas
+      kind: microtheme
+    - id: pre.history.medieval
+      title: Medieval India - Sultanate, Mughals and regional kingdoms
+      kind: microtheme
+    - id: pre.history.art-culture
+      title: Art, architecture, literature and religious movements
+      kind: microtheme
+    - id: pre.history.modern
+      title: British expansion, administration and economic impact
+      kind: microtheme
+    - id: pre.history.reform
+      title: Social and religious reform movements
+      kind: microtheme
+    - id: pre.history.national-movement
+      title: National movement, 1885 to 1947
+      kind: microtheme
   - id: pre.geography
     title: 'Indian and World Geography: physical, social, economic'
     kind: subject
+    children:
+    - id: pre.geography.physical
+      title: Physical geography - landforms, climate and oceans
+      kind: microtheme
+    - id: pre.geography.india-physical
+      title: India - physiography, rivers, soils and monsoon
+      kind: microtheme
+    - id: pre.geography.india-economic
+      title: India - agriculture, minerals, industry and transport
+      kind: microtheme
+    - id: pre.geography.world
+      title: World geography - regions, resources and location of places
+      kind: microtheme
+    - id: pre.geography.social
+      title: Social geography - population, migration and settlements
+      kind: microtheme
   - id: pre.polity
-    title: 'Indian Polity and Governance: Constitution, political system, Panchayati Raj, public policy, rights issues'
+    title: 'Indian Polity and Governance: Constitution, political system, Panchayati Raj, public policy, rights
+      issues'
     kind: subject
+    children:
+    - id: pre.polity.constitution
+      title: Constitution - making, preamble and features
+      kind: microtheme
+    - id: pre.polity.rights-duties
+      title: Fundamental Rights, Directive Principles and Duties
+      kind: microtheme
+    - id: pre.polity.union-state
+      title: Union and State executive and legislature
+      kind: microtheme
+    - id: pre.polity.judiciary
+      title: Judiciary and judicial review
+      kind: microtheme
+    - id: pre.polity.local
+      title: Panchayati Raj and urban local bodies
+      kind: microtheme
+    - id: pre.polity.bodies
+      title: Constitutional, statutory and regulatory bodies
+      kind: microtheme
+    - id: pre.polity.policy-rights
+      title: Public policy, rights issues and governance
+      kind: microtheme
   - id: pre.economy
-    title: 'Economic and Social Development: sustainable development, poverty, inclusion, demographics, social sector initiatives'
+    title: 'Economic and Social Development: sustainable development, poverty, inclusion, demographics, social sector
+      initiatives'
     kind: subject
+    children:
+    - id: pre.economy.national-income
+      title: National income, growth and inflation
+      kind: microtheme
+    - id: pre.economy.money-banking
+      title: Money, banking and financial markets
+      kind: microtheme
+    - id: pre.economy.fiscal
+      title: Budget, taxation and public finance
+      kind: microtheme
+    - id: pre.economy.external
+      title: External sector, trade and institutions
+      kind: microtheme
+    - id: pre.economy.agriculture-industry
+      title: Agriculture, industry and infrastructure
+      kind: microtheme
+    - id: pre.economy.social
+      title: Poverty, inclusion, demographics and social sector initiatives
+      kind: microtheme
+    - id: pre.economy.sustainable
+      title: Sustainable development
+      kind: microtheme
   - id: pre.environment
     title: Environmental ecology, bio-diversity and climate change
     kind: subject
+    children:
+    - id: pre.environment.ecology
+      title: Ecosystems, food chains and nutrient cycles
+      kind: microtheme
+    - id: pre.environment.biodiversity
+      title: Biodiversity, species and conservation status
+      kind: microtheme
+    - id: pre.environment.protected
+      title: Protected areas and conservation programmes
+      kind: microtheme
+    - id: pre.environment.climate
+      title: Climate change, causes, effects and agreements
+      kind: microtheme
+    - id: pre.environment.pollution
+      title: Pollution and waste
+      kind: microtheme
   - id: pre.science
     title: General Science
     kind: subject
+    children:
+    - id: pre.science.physics
+      title: Everyday physics
+      kind: microtheme
+    - id: pre.science.chemistry
+      title: Everyday chemistry and materials
+      kind: microtheme
+    - id: pre.science.biology
+      title: Biology, health, disease and nutrition
+      kind: microtheme
+    - id: pre.science.space-defence
+      title: Space and defence technology
+      kind: microtheme
+    - id: pre.science.biotech
+      title: Biotechnology
+      kind: microtheme
+    - id: pre.science.digital
+      title: Computing and communication technology
+      kind: microtheme
+- id: csat
+  title: Prelims Paper II (CSAT)
+  kind: paper
+  paper: PRE-CSAT
+  children:
+  - id: csat.comprehension
+    title: Comprehension
+    kind: subject
+    children:
+    - id: csat.comprehension.inference
+      title: Inference, assumption and central idea
+      kind: microtheme
+    - id: csat.comprehension.detail
+      title: Detail and tone of a passage
+      kind: microtheme
+  - id: csat.communication
+    title: Interpersonal skills including communication skills
+    kind: subject
+    children:
+    - id: csat.communication.situations
+      title: Workplace communication situations
+      kind: microtheme
+  - id: csat.reasoning
+    title: Logical reasoning and analytical ability
+    kind: subject
+    children:
+    - id: csat.reasoning.syllogism
+      title: Syllogisms and statements
+      kind: microtheme
+    - id: csat.reasoning.arrangement
+      title: Seating, ordering and scheduling
+      kind: microtheme
+    - id: csat.reasoning.series
+      title: Series, coding and patterns
+      kind: microtheme
+    - id: csat.reasoning.directions
+      title: Directions, blood relations and clocks
+      kind: microtheme
+  - id: csat.decision
+    title: Decision making and problem solving
+    kind: subject
+    children:
+    - id: csat.decision.administrative
+      title: Administrative choices and priorities
+      kind: microtheme
+  - id: csat.mental
+    title: General mental ability
+    kind: subject
+    children:
+    - id: csat.mental.visual
+      title: Cubes, figures and visual reasoning
+      kind: microtheme
+    - id: csat.mental.puzzles
+      title: Puzzles and logical games
+      kind: microtheme
+  - id: csat.numeracy
+    title: Basic numeracy - numbers and their relations, orders of magnitude (Class X level)
+    kind: subject
+    children:
+    - id: csat.numeracy.numbers
+      title: Number system, divisibility and remainders
+      kind: microtheme
+    - id: csat.numeracy.ratio-percent
+      title: Ratio, percentage, averages and mixtures
+      kind: microtheme
+    - id: csat.numeracy.time-work
+      title: Time, work, speed and distance
+      kind: microtheme
+    - id: csat.numeracy.counting
+      title: Permutation, combination and probability
+      kind: microtheme
+    - id: csat.numeracy.geometry
+      title: Mensuration and simple geometry
+      kind: microtheme
+  - id: csat.data
+    title: Data interpretation - charts, graphs, tables and data sufficiency (Class X level)
+    kind: subject
+    children:
+    - id: csat.data.charts
+      title: Charts, graphs and tables
+      kind: microtheme
+    - id: csat.data.sufficiency
+      title: Data sufficiency
+      kind: microtheme

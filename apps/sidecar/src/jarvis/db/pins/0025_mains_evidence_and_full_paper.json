@@ -1,0 +1,8 @@
+{
+  "sha256": "eb3a7fb671ffe50b8df10fbbd0f343225183b5f061b875129dd2cea79b90993e",
+  "tables": [
+    "mains_full_paper",
+    "mains_full_paper_slot",
+    "mains_value_addition"
+  ]
+}

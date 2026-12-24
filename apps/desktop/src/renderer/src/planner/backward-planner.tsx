@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
+import type { components } from '@jarvis/shared'
 import { ApiError, api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { localStudyDay } from '../today/daily-coach'
 
+type SavedView = components['schemas']['BackwardPlanView']
+type Estimates = components['schemas']['Estimates']
+const SAVED = '/planner/backward-plan'
 const PATH = '/planner/long-range'
 const DAY = 86_400_000
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -522,7 +526,7 @@ function Result({ plan }: { plan: Plan }): React.JSX.Element {
         </p>
       ))}
       <p className="text-xs text-muted">
-        No changes to saved plans, coverage, review counts or study credit.
+        This preview changes no saved plan, coverage, review count or study credit.
       </p>
     </section>
   )
@@ -540,6 +544,10 @@ export function BackwardPlanner(): React.JSX.Element {
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<{ node: Node; minutes: string }[]>([])
   const [result, setResult] = useState<Plan | null>(null)
+  const [requested, setRequested] = useState<Request | null>(null)
+  const [saved, setSaved] = useState<SavedView | null>(null)
+  const [replacing, setReplacing] = useState(false)
+  const [notice, setNotice] = useState('')
   const [range, setRange] = useState<CompletionRange | null>(null)
   const [percent, setPercent] = useState('60')
   const [history, setHistory] = useState('14')
@@ -567,6 +575,8 @@ export function BackwardPlanner(): React.JSX.Element {
     setResult(null)
     setRange(null)
     setError('')
+    setNotice('')
+    setReplacing(false)
   }
   const run = async (work: (current: () => boolean) => Promise<void>): Promise<void> => {
     if (lock.current) return
@@ -604,6 +614,134 @@ export function BackwardPlanner(): React.JSX.Element {
       if (!validEligible(roster)) throw Error('invalid eligible roster')
       setEligible(roster)
     })
+  }
+  /** Saved-plan steps keep the visible preview, so they do not go through run(). */
+  const savedStep = async (work: () => Promise<void>, changed: string): Promise<void> => {
+    if (lock.current) return
+    lock.current = true
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      await work()
+    } catch (err) {
+      setReplacing(false)
+      setError(
+        err instanceof ApiError && err.status === 409
+          ? changed
+          : 'The local service did not answer as expected. Try again.'
+      )
+    } finally {
+      lock.current = false
+      setBusy(false)
+    }
+  }
+  const savePlan = (replace: boolean): void => {
+    if (!result || !requested) return
+    const digestShown = result.preview_digest
+    void savedStep(async () => {
+      const existing = replace ? saved : await api<SavedView>('GET', SAVED)
+      setSaved(existing)
+      if (existing?.plan && !replace) {
+        setReplacing(true)
+        return
+      }
+      setSaved(
+        await api<SavedView>('POST', `${SAVED}/save`, {
+          request: requested,
+          preview_digest: digestShown,
+          expected_revision: existing?.plan?.revision ?? null,
+          confirmed: true
+        })
+      )
+      setReplacing(false)
+      setNotice('Exam plan saved. Your daily plan now starts with its topics for the day.')
+    }, 'This preview or your saved plan changed. Preview again, then save.')
+  }
+  const withdrawPlan = (): void => {
+    const revision = saved?.plan?.revision
+    if (!revision) return
+    void savedStep(async () => {
+      setSaved(
+        await api<SavedView>('POST', `${SAVED}/withdraw`, {
+          expected_revision: revision,
+          confirmed: true
+        })
+      )
+      setReplacing(false)
+      setNotice('Exam plan removed. Daily plans you already committed stay as they are.')
+    }, 'Your saved plan changed. Open it again before removing it.')
+  }
+  const openSaved = (): void => {
+    void savedStep(async () => {
+      const view = await api<SavedView>('GET', SAVED)
+      setSaved(view)
+      if (!view.plan) {
+        setNotice('No exam plan is saved yet. Preview one below, then save it.')
+        return
+      }
+      const roster = await api<Eligible>('GET', `${PATH}/eligible`)
+      if (!validEligible(roster)) throw Error('invalid eligible roster')
+      const r = view.plan.request
+      const today = localStudyDay(new Date())
+      const from = r.start_day > today ? r.start_day : today
+      const kept = r.targets.flatMap((target) => {
+        const node = roster.nodes.find(
+          (n) => n.node_id === target.node_id && n.lineage_sha256 === target.lineage_sha256
+        )
+        return node ? [{ node, minutes: String(target.remaining_minutes) }] : []
+      })
+      setEligible(roster)
+      setStart(from)
+      setExam(r.deadline_day)
+      setWeekday(r.weekday_capacity.map((value) => (value === null ? '' : String(value))))
+      setOverrides(
+        r.day_overrides
+          .filter((item) => item.day >= from)
+          .map((item) => ({
+            day: item.day,
+            minutes: item.capacity_minutes === null ? '' : String(item.capacity_minutes)
+          }))
+      )
+      setBuffer(String(r.revision_buffer_days))
+      setReview(String(r.review_reserve_minutes))
+      setSelected(kept)
+      setResult(null)
+      setRange(null)
+      setReplacing(false)
+      const dropped = r.targets.length - kept.length
+      setNotice(
+        `Saved plan loaded. Update the minutes still left, preview, then save.${
+          dropped ? ` ${dropped} changed topics were left out; select them again.` : ''
+        }`
+      )
+    }, 'Your saved plan or the syllabus list could not be read. Reload and try again.')
+  }
+  const suggestMinutes = (): void => {
+    void savedStep(async () => {
+      const got = await api<Estimates>('GET', `${SAVED}/estimates`)
+      if (got.minutes_per_page === null) {
+        setNotice(
+          `Not enough reading evidence yet: ${got.sessions} source-checked sessions over ${got.pages} pages. It needs 3 sessions and 10 pages.`
+        )
+        return
+      }
+      const minutes = new Map(got.items.map((item) => [item.node_id, item.minutes]))
+      const fills = selected.filter((item) => item.minutes === '' && minutes.get(item.node.node_id))
+      setSelected((previous) =>
+        previous.map((item) => {
+          const value = minutes.get(item.node.node_id)
+          return item.minutes === '' && value ? { ...item, minutes: String(value) } : item
+        })
+      )
+      if (fills.length) {
+        setResult(null)
+        setRange(null)
+      }
+      setNotice(
+        `${fills.length} of ${selected.length} topics filled at your measured ${got.minutes_per_page} min per page. Topics you filled in, or without pages left to a target, were not changed.`
+      )
+    }, 'The syllabus list changed. Reload eligible microthemes and try again.')
   }
   const startMs = instant(start),
     examMs = instant(exam)
@@ -668,6 +806,7 @@ export function BackwardPlanner(): React.JSX.Element {
       const plan = await api<Plan>('POST', PATH, request)
       if (!current()) return
       if (!validPlan(plan, request, roster)) throw Error('invalid plan')
+      setRequested(request)
       setResult(plan)
     })
   }
@@ -698,10 +837,38 @@ export function BackwardPlanner(): React.JSX.Element {
       {open && (
         <>
           <p className="text-sm text-muted">
-            Allocate your manually estimated remaining minutes to active, reviewed microthemes
-            before an exam date. This local preview reserves commitments, mocks, recorded study,
-            review time and final revision buffer; no schedule is committed automatically.
+            Allocate your remaining minutes to active, reviewed microthemes before an exam date. The
+            preview reserves commitments, mocks, recorded study, review time and final revision
+            buffer. Nothing changes until you save it as your exam plan.
           </p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" disabled={busy} onClick={openSaved}>
+              Open my exam plan
+            </Button>
+            {saved?.plan && (
+              <Button type="button" variant="danger" disabled={busy} onClick={withdrawPlan}>
+                Remove my exam plan
+              </Button>
+            )}
+          </div>
+          {saved?.plan && (
+            <div className="text-sm">
+              <p>
+                Saved exam plan up to {saved.plan.request.deadline_day}:{' '}
+                {saved.plan.total_allocated_minutes} min on {saved.plan.targets.length} topics.
+                {saved.state === 'needs_revision' &&
+                  ' Some topics changed in the syllabus, so revise it.'}
+                {saved.state === 'ended' && ' Its exam date has passed.'}
+              </p>
+              <p className="text-muted">
+                Today:{' '}
+                {saved.today.length
+                  ? saved.today.map((t) => `${t.title} (${t.minutes} min)`).join(', ')
+                  : 'no minutes set for today; work is placed as close to the exam as your hours allow'}
+                .
+              </p>
+            </div>
+          )}
           <div className="grid gap-2 sm:grid-cols-2">
             <label className="text-sm">
               Study start date
@@ -875,8 +1042,8 @@ export function BackwardPlanner(): React.JSX.Element {
                   />
                 </label>
                 <p className="text-xs text-muted">
-                  {eligible.nodes.length} locally reviewed active microthemes. Select up to 64; no
-                  estimated minutes will be inferred.
+                  {eligible.nodes.length} locally reviewed active microthemes. Select up to 64.
+                  Minutes stay blank until you enter them or ask for a suggestion.
                 </p>
                 <div className="max-h-48 overflow-auto border border-line rounded p-2 space-y-1">
                   {visible.slice(0, 100).map((node) => (
@@ -906,6 +1073,11 @@ export function BackwardPlanner(): React.JSX.Element {
                   )}
                 </div>
               </>
+            )}
+            {selected.length > 0 && (
+              <Button type="button" disabled={busy} onClick={suggestMinutes}>
+                Suggest minutes from my reading speed
+              </Button>
             )}
             {selected.length > 0 && (
               <ol className="space-y-2" aria-label="Owner estimated remaining workload">
@@ -1032,7 +1204,33 @@ export function BackwardPlanner(): React.JSX.Element {
               {error}
             </p>
           )}
+          {notice && (
+            <p role="status" className="text-sm">
+              {notice}
+            </p>
+          )}
           {result && <Result key={result.preview_digest} plan={result} />}
+          {result && !replacing && (
+            <Button type="button" variant="primary" disabled={busy} onClick={() => savePlan(false)}>
+              Save this exam plan
+            </Button>
+          )}
+          {result && replacing && (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <p>You already have a saved exam plan. Replace it with this one?</p>
+              <Button type="button" disabled={busy} onClick={() => savePlan(true)}>
+                Replace saved plan
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => setReplacing(false)}
+              >
+                Keep the old one
+              </Button>
+            </div>
+          )}
         </>
       )}
     </section>

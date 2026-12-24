@@ -10,7 +10,14 @@ from uuid import uuid4
 
 from jarvis.db.migrate import transaction
 from jarvis.pyq import traps
-from jarvis.pyq.provenance import CHOICES, PROMPT_FIELDS, owner_answer, question_revision, review_note
+from jarvis.pyq.provenance import (
+    CHOICES,
+    PRACTICE_PAPERS,
+    PROMPT_FIELDS,
+    owner_answer,
+    question_revision,
+    review_note,
+)
 from jarvis.pyq.review_binding import bound_source
 from jarvis.pyq.service import PyqError, get_question, has_official_paper, retire_practice_review
 from jarvis.pyq.trends import subject_of_node
@@ -47,13 +54,13 @@ def _start_locked(conn: sqlite3.Connection, qid: str, *, at: datetime | None = N
     q = get_question(conn, qid)
     if (
         q["phase"] != "prelims"
-        or q["paper"] != "gs-paper-1"
+        or q["paper"] not in PRACTICE_PAPERS
         or q["status"] == "failed"
         or not q["stem"].strip()
         or len(q["options"]) != 4
         or not all(isinstance(o, str) and o.strip() for o in q["options"])
     ):
-        raise PyqError("Practice needs a readable Prelims GS-I question with four options.")
+        raise PyqError("Practice needs a readable Prelims question with four options.")
     at = at or datetime.now(UTC)
     expires = (at + DURATION).isoformat()
     aid = str(uuid4())

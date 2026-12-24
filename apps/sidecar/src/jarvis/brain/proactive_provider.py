@@ -1,4 +1,4 @@
-"""Durable at-most-once opt-in scheduler seam. Does not start or call any provider."""
+"""Durable at-most-once opt-in reservation. The in-app agent (brain/agent) makes the actual request."""
 
 from __future__ import annotations
 
@@ -227,10 +227,13 @@ class ConsentView(BaseModel):
     revision: str | None
     last_day: date | None
     last_result: Result | None
-    worker_connected: Literal[False] = False
+    worker_connected: bool = False
     max_requests_per_day: Literal[1] = MAX_REQUESTS_PER_DAY
     max_output_chars: Literal[1200] = MAX_OUTPUT_CHARS
 
 
-def consent_view(state: State) -> ConsentView:
-    return ConsentView(**state.model_dump(exclude={"attempt_id", "cooldown_until", "facts_digest"}))
+def consent_view(state: State, *, freellmapi_ready: bool = False) -> ConsentView:
+    return ConsentView(
+        **state.model_dump(exclude={"attempt_id", "cooldown_until", "facts_digest"}),
+        worker_connected=freellmapi_ready and state.provider == "freellmapi",
+    )

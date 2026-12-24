@@ -78,6 +78,11 @@ def _roster(nodes: list[FlatNode]) -> tuple[str, dict[str, str]]:
     return _hash_roster(rows)
 
 
+def roster_digest(nodes: list[FlatNode]) -> str:
+    """The digest these nodes would have as the active roster."""
+    return _roster(nodes)[0]
+
+
 @dataclass(frozen=True)
 class CheckedRoster:
     generation: str

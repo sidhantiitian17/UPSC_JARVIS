@@ -5,6 +5,7 @@ from contextlib import closing
 
 import pytest
 
+from jarvis.db.migrate import latest_version
 from jarvis.study_backup import BackupError, inspect_backup, main, restore_backup
 from tests.test_backup_v24_upgrade import pack_raw, populate_source
 from tests.test_backup_v25_upgrade import clear_authority, seed_paper
@@ -26,10 +27,10 @@ def test_exact_v25_requires_new_target_and_preserves_gs_history(tmp_path):
         main([*args, "--upgrade-v24-to-v25"])
     assert not output.exists()
     with pytest.raises(BackupError, match="approval"):
-        restore_backup(archive, output, upgrade_v24_to_v27=True, upgrade_v25_to_v27=True)
-    restore_backup(archive, output, preview=preview, upgrade_v25_to_v27=True)
+        restore_backup(archive, output, upgrade=(24, latest_version()))
+    restore_backup(archive, output, preview=preview, upgrade=(25, latest_version()))
     with closing(sqlite3.connect(source)) as old, closing(sqlite3.connect(output)) as new:
-        assert new.execute("select max(version) from schema_migrations").fetchone() == (27,)
+        assert new.execute("select max(version) from schema_migrations").fetchone() == (latest_version(),)
         for table in (
             "mains_full_paper",
             "mains_full_paper_slot",
@@ -101,7 +102,7 @@ def test_non_gs_snapshot_normalizes_only_live_timing(tmp_path):
     from jarvis.study_backup import create_backup
 
     source, archive, output = [tmp_path / name for name in ("current.db", "backup.zip", "new.db")]
-    populate_source(source, 27)
+    populate_source(source, latest_version())
     with closing(sqlite3.connect(source, isolation_level=None)) as conn:
         seed_non_gs(conn)
         seed_non_gs(conn, "b" * 32, status="finished")
@@ -141,7 +142,7 @@ def test_non_gs_backup_and_restore_refuse_invalid_authority(tmp_path, fault):
     from jarvis.study_backup import create_backup
 
     source, archive, output = [tmp_path / name for name in ("current.db", "backup.zip", "new.db")]
-    populate_source(source, 27)
+    populate_source(source, latest_version())
     with closing(sqlite3.connect(source, isolation_level=None)) as conn:
         clear_authority(conn)
         seed_non_gs(conn)
@@ -161,7 +162,7 @@ def test_non_gs_backup_and_restore_refuse_invalid_authority(tmp_path, fault):
             conn.execute("insert into setting values('mains_timed_set_v1','{}')")
         elif fault == "overflow":
             conn.execute("update mains_non_gs_paper set revision=9223372036854775806")
-    pack_raw(source, archive, 27)
+    pack_raw(source, archive, latest_version())
     with pytest.raises(BackupError):
         restore_backup(archive, output)
     assert not output.exists()

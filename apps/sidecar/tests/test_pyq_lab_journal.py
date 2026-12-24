@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from jarvis.app import create_app
+from jarvis.db.migrate import latest_version
 from jarvis.privacy.service import delete_category, summary
 from jarvis.pyq import lab_journal
 from jarvis.study_backup import BackupError, create_backup, inspect_backup, restore_backup
@@ -92,7 +93,7 @@ def journal_row(path):
 
 def test_backup_restores_lab_history_and_refuses_damage(tmp_path):
     source, archive, output = [tmp_path / name for name in ("v27.db", "backup.zip", "new.db")]
-    populate_source(source, 27)
+    populate_source(source, latest_version())
     with closing(sqlite3.connect(source, isolation_level=None)) as conn:
         journal = lab_journal.EMPTY.model_copy(update={"notes": {"q1": "Private note"}})
         assert lab_journal.save(conn, journal) == 1
@@ -119,13 +120,37 @@ def test_exact_v26_backup_upgrades_with_an_empty_lab(tmp_path):
     with pytest.raises(BackupError, match="explicit"):
         restore_backup(archive, output)
     with pytest.raises(BackupError, match="approval"):
-        restore_backup(archive, output, upgrade_v25_to_v27=True, upgrade_v26_to_v27=True)
-    restore_backup(archive, output, preview=preview, upgrade_v26_to_v27=True)
+        restore_backup(archive, output, upgrade=(25, latest_version()))
+    restore_backup(archive, output, preview=preview, upgrade=(26, latest_version()))
     assert journal_row(output) == []
     with closing(sqlite3.connect(source)) as old, closing(sqlite3.connect(output)) as new:
-        assert new.execute("select max(version) from schema_migrations").fetchone() == (27,)
+        assert new.execute("select max(version) from schema_migrations").fetchone() == (latest_version(),)
         for table in ("mains_non_gs_paper", "mains_non_gs_paper_slot", "mains_full_paper", "review_log"):
             assert (
                 new.execute(f"select * from {table}").fetchall()
                 == old.execute(f"select * from {table}").fetchall()
             )
+
+
+def test_full_mock_result_is_stored_and_old_attempts_stay_unchanged(client):
+    mock = {"paper": "gs", "penalty": 1 / 3, "seconds": 5400}
+    state = filled(client) | {"history": [{**ATTEMPT, "mock": mock}, {**ATTEMPT, "at": 2}]}
+    assert client.put(PATH, json=state).status_code == 200
+    history = client.get(PATH).json()["history"]
+    assert history[0]["mock"] == mock
+    assert "mock" not in history[1]
+
+
+@pytest.mark.parametrize(
+    "mock",
+    [
+        {"paper": "essay", "penalty": 0, "seconds": 1},
+        {"paper": "gs", "penalty": 1.5, "seconds": 1},
+        {"paper": "gs", "penalty": -0.1, "seconds": 1},
+        {"paper": "gs", "penalty": 0, "seconds": -1},
+        {"paper": "gs", "penalty": 0, "seconds": 1, "score": 200},
+    ],
+)
+def test_malformed_mock_result_is_refused(client, mock):
+    state = filled(client) | {"history": [{**ATTEMPT, "mock": mock}]}
+    assert client.put(PATH, json=state).status_code == 422

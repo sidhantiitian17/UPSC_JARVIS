@@ -46,6 +46,8 @@ const SCREENS = [
   'interview',
   'browser',
   'insights',
+  'mods',
+  'agent',
   'settings'
 ]
 
@@ -106,7 +108,7 @@ try {
   const hrefs = await win.$$eval('nav[aria-label="Main"] a', (as) =>
     as.map((a) => a.getAttribute('href'))
   )
-  check('ten sidebar links', JSON.stringify(hrefs) === JSON.stringify(SCREENS.map((s) => `#/${s}`)))
+  check('twelve sidebar links', JSON.stringify(hrefs) === JSON.stringify(SCREENS.map((s) => `#/${s}`)))
   // Compact navigation controls use the real native window; keep this
   // in the full owned-app smoke to exercise its proven shutdown path.
   const nativeNav = win.getByRole('navigation', { name: 'Main' })
@@ -122,8 +124,8 @@ try {
     })
   )
   check(
-    'compact rail retains ten >=44px hit areas and 18px icons',
-    bounds.length === 10 &&
+    'compact rail retains twelve >=44px hit areas and 18px icons',
+    bounds.length === 12 &&
       bounds.every(({ w, h, iw, ih }) => w >= 44 && h >= 44 && iw === 18 && ih === 18)
   )
   const compactLabel = caLink.locator('.shell-nav-label')
@@ -655,6 +657,14 @@ try {
         minutes: progress.body.today_minutes
       }
     })
+  // A break starts when the recall gate closes; the warm-up needs an idle timer.
+  const skipBreak = win.getByRole('button', { name: 'Skip break' })
+  const breakStarted = await skipBreak
+    .waitFor({ timeout: 10000 })
+    .then(() => true)
+    .catch(() => false)
+  check('a break starts after the recall gate', breakStarted)
+  if (breakStarted) await skipBreak.click()
   const warmupBefore = await warmupReceipts()
   const warmup = win.getByRole('region', { name: 'Two-minute start ritual' })
   await warmup.getByRole('button', { name: 'Start 2-minute warm-up' }).click()
@@ -709,10 +719,10 @@ try {
     window.jarvis.api({ method: 'GET', path: '/pyq/papers' })
   )
   check(
-    'all 22 papers and 1587 questions are in SQLite',
+    'all 22 papers and 1612 questions are in SQLite',
     pyqPapers.status === 200 &&
       pyqPapers.body.length === 22 &&
-      pyqPapers.body.reduce((n, p) => n + p.total, 0) === 1587
+      pyqPapers.body.reduce((n, p) => n + p.total, 0) === 1612
   )
   await win.getByRole('button', { name: 'Attempt strategy' }).click()
   await win.getByRole('radio', { name: 'Expected value' }).check()

@@ -13,6 +13,8 @@ const en = {
   navInterview: 'Interview',
   navBrowser: 'Focus Browser',
   navInsights: 'Insights',
+  navMods: 'Mods',
+  navAgent: 'Agent',
   navSettings: 'Settings',
   mainNavigation: 'Main',
   skipContent: 'Skip to content',
@@ -81,6 +83,8 @@ const hi: Record<Message, string> = {
   navInterview: 'साक्षात्कार',
   navBrowser: 'अध्ययन ब्राउज़र',
   navInsights: 'प्रगति विश्लेषण',
+  navMods: 'मॉड',
+  navAgent: 'एजेंट',
   navSettings: 'सेटिंग्स',
   mainNavigation: 'मुख्य नेविगेशन',
   skipContent: 'मुख्य सामग्री पर जाएँ',
@@ -147,6 +151,8 @@ export const NAV_MESSAGES: Record<ScreenId, Message> = {
   interview: 'navInterview',
   browser: 'navBrowser',
   insights: 'navInsights',
+  mods: 'navMods',
+  agent: 'navAgent',
   settings: 'navSettings'
 }
 

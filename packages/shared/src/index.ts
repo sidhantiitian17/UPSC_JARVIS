@@ -11,6 +11,8 @@ export const SCREENS = [
   'interview',
   'browser',
   'insights',
+  'mods',
+  'agent',
   'settings'
 ] as const
 export type ScreenId = (typeof SCREENS)[number]
@@ -35,5 +37,6 @@ export type {
 } from './ipc'
 export type { components, paths } from './api'
 
+export { extChannel, extFeature, type IpcExtensions } from './ipc-ext/index'
 export * from './pet'
 export * from './focus'

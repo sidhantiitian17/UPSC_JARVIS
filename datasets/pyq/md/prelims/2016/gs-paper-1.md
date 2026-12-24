@@ -12,7 +12,7 @@ source_sha256: 9ecc3d665b9a3df9bd6b46b7f5730bbd989574439474a86f75cd072bc07781f3
 retrieved_at: '2026-11-01T10:27:59Z'
 page_count: 40
 parser: pyq-tools 0.1.0
-question_count: 58
+question_count: 72
 expected_question_count: 100
 verified_count: 0
 ---
@@ -114,29 +114,7 @@ the deficit?
 1. Reducing revenue expenditure
 9, Introducing new welfare schemes
 3. Rationalizing subsidies
-```
 
-## Q4
-```yaml
-id: PRE-2016-GS1-004
-phase: prelims
-year: 2016
-paper: gs-paper-1
-number: 4
-page: 3
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 4. Reducing import duty
 
 Select the correct answer using the code
@@ -1213,7 +1191,8 @@ tags: []
 35. ‘Project Loon’, sometimes seen in the
 news, is related to
 (a) waste Management technology
-: (b) wireless communication technology
+:
+(b) wireless communication technology
 fe) solar power production technology
 (@) water conservation technology
 ```
@@ -1243,7 +1222,8 @@ tags: []
 | news in the context of promoting the
 (a) production and use of solar energy
 by the houschelds/consumers .
-: (b) use of piped natural gas in the
+:
+(b) use of piped natural gas in the
 F kitchens of households
 (c) installation of CNG kits in motor-
 cars
@@ -1252,63 +1232,15 @@ urban households
 India’s ranking in the ‘Ease of Doing
 Business Index’ is sometimes seen in
 the news, Which of the following has
-```
-
-## Q37
-```yaml
-id: PRE-2016-GS1-037
-phase: prelims
-year: 2016
-paper: gs-paper-1
-number: 37
-page: 15
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
-urban households
-India’s ranking in the ‘Ease of Doing
-Business Index’ is sometimes seen in
-the news, Which of the following has
 declared that ranking?
 : fa) Organization for Economic
 Cooperation and Development
 ) (OECD)
-| (b) World Economic Forum
+|
+(b) World Economic Forum
 (c) World Bank
 (dq) World Trade Organization (WTO)
-```
 
-## Q38
-```yaml
-id: PRE-2016-GS1-038
-phase: prelims
-year: 2016
-paper: gs-paper-1
-number: 38
-page: 15
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 38. Banjaras during the medieval period of
 Indian history were generaliy
 fa) apricultunsts
@@ -1567,29 +1499,7 @@ fa) 1 only
 h
 (dq) 1,2 and 3
 |
-```
 
-## Q42
-```yaml
-id: PRE-2016-GS1-042
-phase: prelims
-year: 2016
-paper: gs-paper-1
-number: 42
-page: 19
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 18
 
 $1. ‘Doctors Without Borders [Medecins Sans
@@ -1623,7 +1533,29 @@ fa) 1 and 2 only
 (b) 3 only
 fel 2 and 3 only
 fq} 1, 2 and 3
+```
 
+## Q53
+```yaml
+id: PRE-2016-GS1-053
+phase: prelims
+year: 2016
+paper: gs-paper-1
+number: 53
+page: 19
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 53. With reference to ‘Red Sanders’,
 somctimes secn in the news, consider
 the following statements :
@@ -1642,6 +1574,29 @@ Neither 1 nor 2
 
 
 =
+```
+
+## Q54
+```yaml
+id: PRE-2016-GS1-054
+phase: prelims
+year: 2016
+paper: gs-paper-1
+number: 54
+page: 19
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 54. Which of the following is/are |
 correct?
 1 Proper design and effective implemen-
@@ -1659,13 +1614,13 @@ fc} 2 and 3 only
 (dq) 1,2 and 3
 ```
 
-## Q43
+## Q55
 ```yaml
-id: PRE-2016-GS1-043
+id: PRE-2016-GS1-055
 phase: prelims
 year: 2016
 paper: gs-paper-1
-number: 43
+number: 55
 page: 21
 marks: null
 negative_marks: null
@@ -1699,6 +1654,29 @@ emissions to specified levels by the
 year 2022
 fd) It is one of the multilateral REDD+
 hosted by the World Bank
+```
+
+## Q56
+```yaml
+id: PRE-2016-GS1-056
+phase: prelims
+year: 2016
+paper: gs-paper-1
+number: 56
+page: 21
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 56. With reference to ‘Financial Stability
 and Development Council’, consider the ~
 following statements : ey
@@ -1718,7 +1696,29 @@ fa) 1 and 2 only
 20
 
 :
+```
 
+## Q57
+```yaml
+id: PRE-2016-GS1-057
+phase: prelims
+year: 2016
+paper: gs-paper-1
+number: 57
+page: 21
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 57. With reference to ‘Agenda 21’, sometimes
 scen in the news, consider the following
 statements
@@ -1813,6 +1813,37 @@ entrepreneurs
 health of adolescent girls
 providing affordable and quality
 education to the citizens for free
+```
+
+## Q64
+```yaml
+id: PRE-2016-GS1-064
+phase: prelims
+year: 2016
+paper: gs-paper-1
+number: 64
+page: 21
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+review_flags:
+- number-unconfirmed
+```
+
+**Question.** The Montague-Chelmsford Proposals
+were related to
+
+- (a) social reforms
+- (b) educational reforms
+- (c) reforms in police administration
+- (d) reforms
+
+**Raw text (unparsed):**
+```text
 64. The Montague-Chelmsford Proposals
 were related to
 fa) social reforms
@@ -1821,13 +1852,13 @@ fa) social reforms
 jd) reforms
 ```
 
-## Q44
+## Q65
 ```yaml
-id: PRE-2016-GS1-044
+id: PRE-2016-GS1-065
 phase: prelims
 year: 2016
 paper: gs-paper-1
-number: 44
+number: 65
 page: 25
 marks: null
 negative_marks: null
@@ -1856,6 +1887,29 @@ fa) 1 and 2 only
 fc} 1 and 3 only
 None of the statements given above
 is correct
+```
+
+## Q66
+```yaml
+id: PRE-2016-GS1-066
+phase: prelims
+year: 2016
+paper: gs-paper-1
+number: 66
+page: 25
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 66. With reference to ‘Bitcoins’, sometimes
 seen in the news, Which of the following
 statements is/are correct?
@@ -1876,7 +1930,29 @@ given below.
 (a) 1 and 2 only
 (b) 2 and 3 only
 fc} 3 only
+```
 
+## Q67
+```yaml
+id: PRE-2016-GS1-067
+phase: prelims
+year: 2016
+paper: gs-paper-1
+number: 67
+page: 25
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 67. Consider the following statements :
 1. New Development Bank has been
 set up by APEC.
@@ -1888,6 +1964,29 @@ is/are correct?
 (5) 2 only
 | fc} Both 1 and 2
 (dj) Neither 1 nor 2
+```
+
+## Q68
+```yaml
+id: PRE-2016-GS1-068
+phase: prelims
+year: 2016
+paper: gs-paper-1
+number: 68
+page: 25
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 68. ‘Gadgil Committee Report’ and
 ‘Kasturirangan Commitice Report’,
 ‘gometimes seen in the news, are
@@ -1896,6 +1995,29 @@ ja) constitutional reforms
 (b) Ganga Action Plan
 fc) linking of rivers
 protection of Western Ghats
+```
+
+## Q69
+```yaml
+id: PRE-2016-GS1-069
+phase: prelims
+year: 2016
+paper: gs-paper-1
+number: 69
+page: 25
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 69. Consider the following :
 1. Calcutta Unitarian Committee
 5 2, “Tabernacle of New Dispensation
@@ -1909,13 +2031,58 @@ i fa} 1 and 3 only
 fd) 1, 2 and 3
 
 24
+```
 
+## Q70
+```yaml
+id: PRE-2016-GS1-070
+phase: prelims
+year: 2016
+paper: gs-paper-1
+number: 70
+page: 25
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 70. Which of the following is not a member of
 ‘Gulf Cooperation Council’?
 
 (b) Saudi Arabia
 jc} Oman
 (dq) Kuwait
+```
+
+## Q71
+```yaml
+id: PRE-2016-GS1-071
+phase: prelims
+year: 2016
+paper: gs-paper-1
+number: 71
+page: 25
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 71. What is/are the purpose/purposes of
 Government's ‘Sovereign Gold Bond
 Scheme’ and ‘Gold Monetization
@@ -1935,13 +2102,13 @@ fe} 1 and 3 only
 fd) 1, 2 and 3
 ```
 
-## Q45
+## Q72
 ```yaml
-id: PRE-2016-GS1-045
+id: PRE-2016-GS1-072
 phase: prelims
 year: 2016
 paper: gs-paper-1
-number: 45
+number: 72
 page: 27
 marks: null
 negative_marks: null
@@ -1966,7 +2133,29 @@ ja) African Union
 
 _ B-APM-P-CKB/65A
 q
+```
 
+## Q73
+```yaml
+id: PRE-2016-GS1-073
+phase: prelims
+year: 2016
+paper: gs-paper-1
+number: 73
+page: 27
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 73, Pradhan Mantri MUDRA Yojana is aimed
 at
 fa) bringing the small entrepreneurs
@@ -1980,6 +2169,41 @@ f funding the voluntary organizations
 skill development and employment
 +
 L
+```
+
+## Q74
+```yaml
+id: PRE-2016-GS1-074
+phase: prelims
+year: 2016
+paper: gs-paper-1
+number: 74
+page: 27
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+```
+
+**Question.** In which of the following regions of India
+are shale gas resources found?
+I 1. Cambay Basin
+2. Cauvery Basin
+3. Krishna-Godavari Basin
+Select the correct answer using the code
+7
+given below.
+
+- (a) 1 and 2 only
+- (b) 3 only
+- (c) 2 and 3 only
+- (d) 1, 2 and 3
+
+**Raw text (unparsed):**
+```text
 74, In which of the following regions of India
 are shale gas resources found?
 I 1. Cambay Basin
@@ -1994,13 +2218,13 @@ fc) 2 and 3 only
 (dq) 1, 2 and 3
 ```
 
-## Q46
+## Q75
 ```yaml
-id: PRE-2016-GS1-046
+id: PRE-2016-GS1-075
 phase: prelims
 year: 2016
 paper: gs-paper-1
-number: 46
+number: 75
 page: 27
 marks: null
 negative_marks: null
@@ -2024,7 +2248,29 @@ jc) International Bank for
 Reconstruction and Development
 Organization for Economic
 Cooperation and Development
+```
 
+## Q76
+```yaml
+id: PRE-2016-GS1-076
+phase: prelims
+year: 2016
+paper: gs-paper-1
+number: 76
+page: 27
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 76. ‘Atal Pension Yojana’, which of
 the following statements is/are correct?
 1, It is a guaranteed
@@ -2043,13 +2289,13 @@ fc} 1 and 3 only
 fd) 1, 2 and 3
 ```
 
-## Q47
+## Q77
 ```yaml
-id: PRE-2016-GS1-047
+id: PRE-2016-GS1-077
 phase: prelims
 year: 2016
 paper: gs-paper-1
-number: 47
+number: 77
 page: 29
 marks: null
 negative_marks: null
@@ -2089,18 +2335,15 @@ fa} 1 and 2 only
 fc} 2 and 3 only
 fd) 1, 2 and 3
 |
-; 79. India is an important member of
-the International Thermonuclear
-Experimental Reactor’. If this
 ```
 
-## Q48
+## Q79
 ```yaml
-id: PRE-2016-GS1-048
+id: PRE-2016-GS1-079
 phase: prelims
 year: 2016
 paper: gs-paper-1
-number: 48
+number: 79
 page: 29
 marks: null
 negative_marks: null
@@ -2115,7 +2358,6 @@ tags: []
 
 **Raw text (unparsed):**
 ```text
-|
 ; 79. India is an important member of
 the International Thermonuclear
 Experimental Reactor’. If this
@@ -2133,29 +2375,7 @@ power generation
 3 BO. In the context of the history of India, -
 3 consider the following pairs :
 Term Descnption
-```
 
-## Q49
-```yaml
-id: PRE-2016-GS1-049
-phase: prelims
-year: 2016
-paper: gs-paper-1
-number: 49
-page: 29
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 1. Eripatti ; Land, revenue from which
 was set apart for the main-
 tenance of the village tank
@@ -2171,15 +2391,17 @@ fa} 1 and 2
 (b} 3 only
 fc) 2 and 3
 fd) 1 and 3
+
+28
 ```
 
-## Q50
+## Q81
 ```yaml
-id: PRE-2016-GS1-050
+id: PRE-2016-GS1-081
 phase: prelims
 year: 2016
 paper: gs-paper-1
-number: 50
+number: 81
 page: 29
 marks: null
 negative_marks: null
@@ -2194,8 +2416,6 @@ tags: []
 
 **Raw text (unparsed):**
 ```text
-28
-
 81. Consider the following statements :
 1. The International Solar Alliance
 was launched at the United
@@ -2222,15 +2442,26 @@ sometimes seen in the news, is an
 (a) agency created by EU to deal with
 | the impact of millions of refugees
 arriving fram Middle East
+
+(b) agency of EU that = provides
+financial assistance to eurozone
+countries
+
+agency of EU te deal with all
+the bilateral and multilateral
+apreements on trade
+jd) agency of EU to deal with the
+conflicts arising among the member
+.
 ```
 
-## Q51
+## Q83
 ```yaml
-id: PRE-2016-GS1-051
+id: PRE-2016-GS1-083
 phase: prelims
 year: 2016
 paper: gs-paper-1
-number: 51
+number: 83
 page: 31
 marks: null
 negative_marks: null
@@ -2245,17 +2476,6 @@ tags: []
 
 **Raw text (unparsed):**
 ```text
-(b) agency of EU that = provides
-financial assistance to eurozone
-countries
-
-agency of EU te deal with all
-the bilateral and multilateral
-apreements on trade
-jd) agency of EU to deal with the
-conflicts arising among the member
-.
-
 83. Which of the following is/are the
 of practising
 drip irrigation?
@@ -2273,6 +2493,29 @@ given below.
 (dj None of the above is an advantage
 ! of practising drip irrigation
 he
+```
+
+## Q84
+```yaml
+id: PRE-2016-GS1-084
+phase: prelims
+year: 2016
+paper: gs-paper-1
+number: 84
+page: 31
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 84. Regarding ‘DigiLocker’, sometimes seen
 in the news, which of the following
 statements is/are correct?
@@ -2293,6 +2536,29 @@ l
 (dj) Neither 1 nor 2
 
 r bs | |
+```
+
+## Q85
+```yaml
+id: PRE-2016-GS1-085
+phase: prelims
+year: 2016
+paper: gs-paper-1
+number: 85
+page: 31
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 85. Recently, linking of which of the following
 i
 rivers was undertaken? :
@@ -2303,13 +2569,13 @@ fc) Mahanadi and Sone
 fq} Narmada and Taph
 ```
 
-## Q52
+## Q86
 ```yaml
-id: PRE-2016-GS1-052
+id: PRE-2016-GS1-086
 phase: prelims
 year: 2016
 paper: gs-paper-1
-number: 52
+number: 86
 page: 32
 marks: null
 negative_marks: null
@@ -2341,13 +2607,13 @@ fc) 1, 4 and 5 only
 fd) 4 and 5
 ```
 
-## Q53
+## Q87
 ```yaml
-id: PRE-2016-GS1-053
+id: PRE-2016-GS1-087
 phase: prelims
 year: 2016
 paper: gs-paper-1
-number: 53
+number: 87
 page: 33
 marks: null
 negative_marks: null
@@ -2388,15 +2654,24 @@ medieval India, the term ‘Araghatta’
 refers to
 
 fa) bonded labour
+
+land grants made to military
+officers
+
+fc} waterwheel used in the inmmgation
+of land
+
+wasteland converted to cultivated
+land
 ```
 
-## Q54
+## Q89
 ```yaml
-id: PRE-2016-GS1-054
+id: PRE-2016-GS1-089
 phase: prelims
 year: 2016
 paper: gs-paper-1
-number: 54
+number: 89
 page: 33
 marks: null
 negative_marks: null
@@ -2411,15 +2686,6 @@ tags: []
 
 **Raw text (unparsed):**
 ```text
-land grants made to military
-officers
-
-fc} waterwheel used in the inmmgation
-of land
-
-wasteland converted to cultivated
-land
-
 89. With reference to the cultural history
 of India, the memorizing of chronicles,
 dynastic histories and epic tales was the
@@ -2434,13 +2700,13 @@ l
 fd) Maagadha
 ```
 
-## Q55
+## Q90
 ```yaml
-id: PRE-2016-GS1-055
+id: PRE-2016-GS1-090
 phase: prelims
 year: 2016
 paper: gs-paper-1
-number: 55
+number: 90
 page: 33
 marks: null
 negative_marks: null
@@ -2469,7 +2735,48 @@ TF Pradesh-
 (dq) Maharashtra
 
 32
+```
 
+## Q91
+```yaml
+id: PRE-2016-GS1-091
+phase: prelims
+year: 2016
+paper: gs-paper-1
+number: 91
+page: 33
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+review_flags:
+- number-unconfirmed
+```
+
+**Question.** Consider the following statements :
+The Mangalyaan launched by ISRO
+1. is also called the Mars Orbiter
+Mission
+2. made India the second country to
+7 have a spacecraft orbit the
+Mars alter USA
+3. made India the only country to be
+successful in making its
+orbit the Mars in its very first
+‘ attempt
+Which of the statements given above
+is/are correct?
+
+- (a) 1 only
+- (b) 2 and 3 only
+- (c) 1 and 3 only
+- (d) 1, 2 and 3
+
+**Raw text (unparsed):**
+```text
 91. Consider the following statements :
 The Mangalyaan launched by ISRO
 1. is also called the Mars Orbiter
@@ -2489,13 +2796,13 @@ jc) 1 and 3 only
 fd) 1, 2 and 3
 ```
 
-## Q56
+## Q92
 ```yaml
-id: PRE-2016-GS1-056
+id: PRE-2016-GS1-092
 phase: prelims
 year: 2016
 paper: gs-paper-1
-number: 56
+number: 92
 page: 35
 marks: null
 negative_marks: null
@@ -2523,7 +2830,35 @@ fc} Foundation of Muslim League
 Aurobindo Ghosh’s inability to be
 elected as the President of the
 : Indian National Congress
+```
 
+## Q93
+```yaml
+id: PRE-2016-GS1-093
+phase: prelims
+year: 2016
+paper: gs-paper-1
+number: 93
+page: 35
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+```
+
+**Question.** The plan of Sir Stafford Cripps envisaged
+that after the Second World War
+
+- (a) India should be granted complete oe de pendence _
+- (b) India should be partitioned into two before granting independence
+- (c) India should be made a republic : with the condition that she will join the Commonwealth
+- (d) India should be given Dominion status
+
+**Raw text (unparsed):**
+```text
 93. The plan of Sir Stafford Cripps envisaged
 that after the Second World War
 fa) India should be granted complete
@@ -2537,30 +2872,51 @@ fd} India should be given Dominion
 status
 ```
 
-## Q57
+## Q94
 ```yaml
-id: PRE-2016-GS1-057
+id: PRE-2016-GS1-094
 phase: prelims
 year: 2016
 paper: gs-paper-1
-number: 57
+number: 94
 page: 35
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following pairs :
+Famous place Region
+
+1. Bodhgaya Baghelkhand
+
+2. Khajuraho >: Bundelkhand
+
+3. Shirdi Vidarbha
+
+! 4. Nasik (Nashik): Malwa
+
+5. Tirupati- : Rayalaseema
+i 4
+
+Which of the pairs given above are
+correctly matched?
+
+- (a) 1, 2 and 4
+- (b) 2, 3, 4 and 5
+- (c) 2 and 5 only | j
+- (d) 1, 3, 4 and 5 | L
 
 **Raw text (unparsed):**
 ```text
 - Oe
 
 *
+
 94. Consider the following pairs :
 Famous place Region
 
@@ -2591,13 +2947,13 @@ fd) 1, 3, 4 and 5
 L
 ```
 
-## Q58
+## Q95
 ```yaml
-id: PRE-2016-GS1-058
+id: PRE-2016-GS1-095
 phase: prelims
 year: 2016
 paper: gs-paper-1
-number: 58
+number: 95
 page: 35
 marks: null
 negative_marks: null
@@ -2703,13 +3059,13 @@ a
 fd) Neither 1 nor 2
 ```
 
-## Q59
+## Q99
 ```yaml
-id: PRE-2016-GS1-059
+id: PRE-2016-GS1-099
 phase: prelims
 year: 2016
 paper: gs-paper-1
-number: 59
+number: 99
 page: 37
 marks: null
 negative_marks: null
@@ -2730,6 +3086,29 @@ ja) Ramanujan |
 } {b) S&S. Chandrasekhar
 jc} S. N. Bose
 jd) C. V. Raman
+```
+
+## Q100
+```yaml
+id: PRE-2016-GS1-100
+phase: prelims
+year: 2016
+paper: gs-paper-1
+number: 100
+page: 37
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 100. Consider the following statements :
 1 1, The minimum age prescribed for
 ; any person to be a member of

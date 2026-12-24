@@ -5,10 +5,11 @@ Migration files live in `migrations/NNNN_name.sql` and contain a `-- up` section
 
 from __future__ import annotations
 
+import os
 import re
 import sqlite3
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -122,14 +123,48 @@ def _validate_history(conn: sqlite3.Connection, migrations: list[Migration]) -> 
     return len(applied)
 
 
+def _copy_before_migration(conn: sqlite3.Connection, version: int) -> Path | None:
+    """Keep the untouched database beside the live one, once per schema version it is upgraded from.
+
+    A copy that already exists is from an earlier attempt at the same upgrade and is the one worth keeping.
+    """
+    file = next((row[2] for row in conn.execute("pragma database_list") if row[1] == "main"), "")
+    if not file:
+        return None
+    live = Path(file)
+    copy = live.with_name(f"{live.stem}.pre-migration-v{version}{live.suffix}")
+    if copy.exists():
+        return copy
+    partial = copy.with_name(copy.name + ".partial")
+    partial.unlink(missing_ok=True)
+    try:
+        with closing(sqlite3.connect(partial, isolation_level=None)) as target:
+            partial.chmod(0o600)
+            conn.backup(target)
+            target.execute("pragma journal_mode = delete")
+        with partial.open("r+b") as saved:
+            os.fsync(saved.fileno())
+        partial.replace(copy)
+    except BaseException:
+        partial.unlink(missing_ok=True)
+        raise
+    return copy
+
+
 def migrate(conn: sqlite3.Connection, target: int | None = None) -> int:
-    """Move the database to `target` (default: latest). Each step is atomic. Returns the new version."""
+    """Move the database to `target` (default: latest). Each step is atomic. Returns the new version.
+
+    Without an explicit target this is the live upgrade: an older file database is copied beside itself first.
+    """
     migrations = load_migrations()
     latest = len(migrations)
+    live_upgrade = target is None
     target = latest if target is None else target
     if not 0 <= target <= latest:
         raise ValueError(f"unknown target version {target} (latest is {latest})")
     cur = _validate_history(conn, migrations)
+    if live_upgrade and 0 < cur < target:
+        _copy_before_migration(conn, cur)
     if target > cur:
         steps = [(m, m.up, True) for m in migrations if cur < m.version <= target]
     else:

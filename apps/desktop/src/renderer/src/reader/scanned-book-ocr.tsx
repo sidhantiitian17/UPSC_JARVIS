@@ -1,0 +1,258 @@
+import { useEffect, useRef, useState } from 'react'
+import type { components } from '@jarvis/shared'
+import type {} from '@jarvis/shared/src/ipc-ext/ocr-engine'
+import { ApiError, api, type LibraryDocument } from '../api/client'
+import { Button } from '../components/ui/button'
+
+type BookOcr = components['schemas']['BookOcr']
+type Engine = components['schemas']['OcrEngineOut']
+type Languages = 'eng' | 'hin' | 'eng+hin'
+
+const POLL_MS = 1500
+const LANGUAGES: [Languages, string][] = [
+  ['eng', 'English'],
+  ['hin', 'Hindi'],
+  ['eng+hin', 'English and Hindi']
+]
+
+function reason(e: unknown): string {
+  const detail = e instanceof ApiError ? (e.body as { detail?: unknown } | null)?.detail : null
+  return typeof detail === 'string' ? detail : 'That did not work. Is the local service running?'
+}
+
+/** "Make searchable" for one scanned book: start, progress, pause, resume and remove. */
+export function ScannedBookOcr({
+  document,
+  onChanged
+}: {
+  document: Pick<LibraryDocument, 'id' | 'title'>
+  /** the book's paragraphs changed, so its counts should be loaded again */
+  onChanged: () => void
+}): React.JSX.Element | null {
+  const { id, title } = document
+  const [state, setState] = useState<BookOcr | null>(null)
+  const [engine, setEngine] = useState<Engine | null>(null)
+  const [setup, setSetup] = useState(false)
+  const [removing, setRemoving] = useState(false)
+  const [languages, setLanguages] = useState<Languages | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [polls, setPolls] = useState(0)
+  const changed = useRef(onChanged)
+  useEffect(() => {
+    changed.current = onChanged
+  })
+
+  const running = state?.status === 'running'
+  useEffect(() => {
+    let alive = true
+    const timer = setTimeout(
+      () => {
+        api<BookOcr>('GET', `/library/documents/${id}/ocr`)
+          .then((next) => {
+            if (!alive) return
+            setState(next)
+            if (running && next.status !== 'running') changed.current()
+          })
+          .catch(() => undefined) // a missed poll is not an error; the next one tries again
+          .finally(() => alive && running && setPolls((n) => n + 1))
+      },
+      running ? POLL_MS : 0
+    )
+    return () => {
+      alive = false
+      clearTimeout(timer)
+    }
+  }, [id, running, polls])
+
+  async function run(work: () => Promise<void>): Promise<void> {
+    setBusy(true)
+    setError(null)
+    try {
+      await work()
+    } catch (e) {
+      setError(reason(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const act = (action: 'start' | 'pause' | 'resume' | 'cancel', chosen?: Languages): void =>
+    void run(async () => {
+      setState(
+        await api<BookOcr>('POST', `/library/documents/${id}/ocr`, {
+          action,
+          confirmed: true,
+          ...(chosen ? { languages: chosen } : {})
+        })
+      )
+      setSetup(false)
+      setRemoving(false)
+      if (action === 'pause' || action === 'cancel') onChanged()
+    })
+
+  const check = (): void =>
+    void run(async () => {
+      setSetup(true)
+      setEngine(await api<Engine>('GET', '/library/ocr/engine'))
+    })
+
+  const pickEngine = (): void =>
+    void run(async () => {
+      const path = await window.jarvis.ext?.['ocr-engine']?.pick()
+      if (path)
+        setEngine(await api<Engine>('PUT', '/library/ocr/engine', { path, confirmed: true }))
+    })
+
+  if (!state) return null
+  const offered = LANGUAGES.filter(([code]) =>
+    code.split('+').every((part) => engine?.languages.includes(part))
+  )
+  const chosen = languages ?? offered[0]?.[0]
+  const confidence =
+    state.confidence == null ? '' : ` · average confidence ${Math.round(state.confidence)}%`
+  const failed = state.pages_failed > 0 ? ` · ${state.pages_failed} could not be read` : ''
+
+  return (
+    <section
+      aria-label={`Make ${title} searchable`}
+      className="flex w-full flex-col gap-2 text-sm text-muted"
+    >
+      {state.status !== 'none' && (
+        <>
+          <p>
+            {running && 'Reading page images on this computer: '}
+            {state.status === 'paused' && 'Paused: '}
+            {state.status === 'done' && 'Searchable: '}
+            {state.pages_done} of {state.page_count} pages{failed}
+            {confidence}
+          </p>
+          {state.status !== 'done' && (
+            <progress
+              aria-label={`Pages of ${title} read`}
+              max={state.page_count}
+              value={state.pages_done + state.pages_failed}
+              className="h-2 w-full accent-accent"
+            />
+          )}
+          {state.status === 'done' && (
+            <p className="text-xs">
+              This is OCR text, a machine reading. Confidence is Tesseract’s own figure, not proven
+              accuracy. Check names, dates and numbers against the page.
+            </p>
+          )}
+        </>
+      )}
+      {state.message && <p className="text-warning">{state.message}</p>}
+      {error && (
+        <p role="alert" className="text-danger">
+          {error}
+        </p>
+      )}
+
+      {removing ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span>Remove the OCR text of this book? The PDF stays as it is.</span>
+          <Button variant="danger" disabled={busy} onClick={() => act('cancel')}>
+            Remove OCR text
+          </Button>
+          <Button disabled={busy} onClick={() => setRemoving(false)}>
+            Keep it
+          </Button>
+        </div>
+      ) : (
+        !setup && (
+          <div className="flex flex-wrap gap-2">
+            {state.status === 'none' && (
+              <Button disabled={busy} aria-label={`Make searchable: ${title}`} onClick={check}>
+                Make searchable
+              </Button>
+            )}
+            {running && (
+              <Button disabled={busy} onClick={() => act('pause')}>
+                Pause reading
+              </Button>
+            )}
+            {state.status === 'paused' && (
+              <>
+                <Button disabled={busy} onClick={() => act('resume')}>
+                  Resume reading
+                </Button>
+                <Button variant="ghost" disabled={busy} onClick={check}>
+                  Tesseract and language
+                </Button>
+              </>
+            )}
+            {state.status === 'done' && state.pages_failed > 0 && (
+              <Button disabled={busy} onClick={() => act('resume')}>
+                Retry failed pages
+              </Button>
+            )}
+            {state.status !== 'none' && (
+              <Button variant="ghost" disabled={busy} onClick={() => setRemoving(true)}>
+                {state.status === 'done' ? 'Remove OCR text…' : 'Cancel reading…'}
+              </Button>
+            )}
+          </div>
+        )
+      )}
+
+      {setup && (
+        <div className="flex flex-col gap-2 rounded-lg border border-line p-3">
+          {!engine && busy && <p>Looking for Tesseract…</p>}
+          {engine && !engine.available && (
+            <p>
+              Tesseract OCR was not found on this computer. It is a free program. Install it, then
+              check again, or pick where it is.
+            </p>
+          )}
+          {engine?.available && (
+            <p>
+              Tesseract {engine.version} found. Pages are read on this computer and nothing is
+              uploaded. It can take a while; you can pause or keep using the app.
+            </p>
+          )}
+          {engine?.available && offered.length === 0 && (
+            <p>It has no English or Hindi data. Install one of them, then check again.</p>
+          )}
+          {offered.length > 0 && (
+            <label className="flex items-center gap-2">
+              Language of the book
+              <select
+                value={chosen}
+                onChange={(e) => setLanguages(e.target.value as Languages)}
+                className="min-h-10 rounded-lg border border-line bg-app-bg px-2"
+              >
+                {offered.map(([code, name]) => (
+                  <option key={code} value={code}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {offered.length > 0 && (
+              <Button disabled={busy} onClick={() => act('start', chosen)}>
+                Start reading pages
+              </Button>
+            )}
+            {engine && offered.length === 0 && (
+              <Button disabled={busy} onClick={check}>
+                Check again
+              </Button>
+            )}
+            {engine && (
+              <Button variant="ghost" disabled={busy} onClick={pickEngine}>
+                Pick the Tesseract program…
+              </Button>
+            )}
+            <Button variant="ghost" disabled={busy} onClick={() => setSetup(false)}>
+              Close
+            </Button>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}

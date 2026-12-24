@@ -27,6 +27,8 @@ def question_dict(q: Question) -> dict:
         d["parts"] = q.parts
     d.update(answer=q.answer, answer_source=q.answer_source, suggested_answer=q.suggested_answer,
              status=q.status, tags=list(q.tags))
+    if q.review_flags:
+        d["review_flags"] = list(q.review_flags)
     return d
 
 
@@ -52,7 +54,7 @@ def render_md(doc: PaperDoc) -> str:
             body += "\n" + "\n".join(f"- ({p['label']}) {p['text']}" for p in q.parts) + "\n"
         for k, v in q.options.items():
             body += ("\n" if k == "a" else "") + f"- ({k}) {v}\n"
-        if q.status == "failed":
+        if q.status == "failed" or q.raw_text:  # a recovered question keeps the text it was cut from
             body += f"\n**Raw text (unparsed):**\n```text\n{q.raw_text}\n```\n"
         out.append(body)
     return "\n".join(out)
@@ -87,5 +89,6 @@ def load_md(text: str) -> PaperDoc:
             word_limit=d.get("word_limit"), section=d.get("section"), parts=d.get("parts") or [],
             answer=d.get("answer"), answer_source=d.get("answer_source", "none"),
             suggested_answer=d.get("suggested_answer"), status=d.get("status", "parsed"),
-            tags=d.get("tags") or [], raw_text=raw))
+            tags=d.get("tags") or [], raw_text=raw,
+            review_flags=d.get("review_flags") or []))
     return PaperDoc(meta, questions)

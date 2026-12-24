@@ -1,0 +1,7 @@
+{
+  "sha256": "07ccc2e0f25a6a44f81f9ff2f871d550ff9dcc651e326dbe682268a57fd5a6f0",
+  "tables": [
+    "gate_question",
+    "question_report"
+  ]
+}

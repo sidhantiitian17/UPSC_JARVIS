@@ -12,7 +12,7 @@ source_sha256: 35964642f9b81b8e840f1bb828c4990564bb3e67925a80e9402def69205f2fba
 retrieved_at: '2026-11-01T10:25:35Z'
 page_count: 48
 parser: pyq-tools 0.1.0
-question_count: 50
+question_count: 71
 expected_question_count: 80
 verified_count: 0
 ---
@@ -66,7 +66,8 @@ code given below.
 
 fay
 7
-) (b) 2 and 3 only
+)
+(b) 2 and 3 only
 5
 (c) 1,3 and 4
 1
@@ -283,11 +284,24 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** X, Y and Z can complete a piece of work
+individually in 6 hours, 8 hours and
+8 hours respectively. However, only one
+person at a time can work in each hour
+and nobody can work for _ two
+consecutive hours. All are engaged to
+finish the work. What is the minimum
+amount of time that they will take to
+finish the work?
+
+- (a) 6 hours 15 minutes
+- (b) 6 hours 30 minutes
+- (c) © hours 45 minutes
+- (d) 7 hours
 
 **Raw text (unparsed):**
 ```text
@@ -521,7 +535,8 @@ tags: []
 16. What percent of water must be mixed
 r with honey so as to gain 20% by selling
 the mixture at the cost price of honey?
-(a) 20% (b) 10%
+(a) 20%
+(b) 10%
 3 (c) 5% 4%
 ```
 
@@ -548,7 +563,8 @@ tags: []
 ```text
 17. What is the rightmost digit preceding
 the zeros in the value of
-(a) 1 (b) 3
+(a) 1
+(b) 3
 (c) 7 (a) 9
 ```
 
@@ -615,11 +631,27 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Based on the above passage, the
+following assumptions have been made:
+1. For effective school education,
+parents have greater role than the
+governments.
+2. School curriculum that conforms
+to today’s requirements and is
+uniform for the entire country may
+address the issues brought out.
+
+Which of the assumptions given above
+is/are valid?
+
+- (a) 1 only
+- (b) 2 only
+- (c) Both 1 and 2
+- (d) Neither 1 nor 2
 
 **Raw text (unparsed):**
 ```text
@@ -654,14 +686,40 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Which one of the following statements
+best reflects the central idea conveyed
+by the passage?
+
+- (a) Total eradication of poverty in the country will resolve the issue of under-performance of our school- children. I
+- (b) Monetary incentives to parents and teachers is a_ strategy to ‘ improve the children’s academic 1 performance.
+- (c) Public policy should ensure that competencies and achievements of p young people are aligned with their expectations.
+- (d) India is not going to take advantage of the demographic dividend unless some school pass-outs go back to E agriculture. L
 
 **Raw text (unparsed):**
 ```text
+Passage—2
+
+We take it for granted now that science has
+a social responsibility. The idea would not
+have occurred to Newton or Galileo. They
+thought of science as an account of the world
+as it is, and the only responsibility that they
+; acknowledged was to tell the truth. The idea
+; that science is a social enterprise is modern,
+r and it begins at the industrial revolution.
+We are surprised that we cannot trace a social
+
+13 [ P.T.O.
+
+sense further back, because we nurse the
+illusion that the industrial revolution ended
+| a golden age.
+|
+
 f 22. Which one of the following statements
 best reflects the central idea conveyed
 by the passage?
@@ -684,25 +742,6 @@ some school pass-outs go back to
 E
 agriculture.
 L
-
-Passage—2
-
-We take it for granted now that science has
-a social responsibility. The idea would not
-have occurred to Newton or Galileo. They
-thought of science as an account of the world
-as it is, and the only responsibility that they
-; acknowledged was to tell the truth. The idea
-; that science is a social enterprise is modern,
-r and it begins at the industrial revolution.
-We are surprised that we cannot trace a social
-
-13 [ P.T.O.
-
-sense further back, because we nurse the
-illusion that the industrial revolution ended
-| a golden age.
-|
 ```
 
 ## Q23
@@ -795,15 +834,122 @@ the capital contributed by P?
 (b)
 (c)
 (da)
+
+5 26. P’s salary is 20% lower than Q’s salary
+1 which is 20% lower than R’s salary. By
+how much percent is R’s salary more
+than P’s salary?
+|
+8 (a) (b) 56:25%
+(c) 60:50%
+(d) 62:25%
+. 27. A number is mistakenly divided by 4
+instead of multiplying by 4. What is
+the percentage change in the result
+1 due to this mistake?
+F (a) 25% (b) 50%
+F
+(c) 72:75%
+(d) 93°75%
 ```
 
-## Q26
+## Q28
 ```yaml
-id: PRE-2024-CSAT-026
+id: PRE-2024-CSAT-028
 phase: prelims
 year: 2024
 paper: csat
-number: 26
+number: 28
+page: 15
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+review_flags:
+- page-unconfirmed
+```
+
+**Question.** In an examination, 80% of students
+passed in English, 70% of students
+i
+passed in Hindi and 15% failed in both
+the subjects. What is the percentage of
+° students who failed in only one subject?
+
+- (a) 15%
+- (b) 20% |
+- (c) 25%
+- (d) 35%
+
+**Raw text (unparsed):**
+```text
+28. In an examination, 80% of students
+passed in English, 70% of students
+i
+passed in Hindi and 15% failed in both
+the subjects. What is the percentage of
+° students who failed in only one subject?
+(a) 15%
+(b) 20% |
+(c) 25%
+(d) 35%
+```
+
+## Q29
+```yaml
+id: PRE-2024-CSAT-029
+phase: prelims
+year: 2024
+paper: csat
+number: 29
+page: 15
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+review_flags:
+- page-unconfirmed
+```
+
+**Question.** A father said to his son, “n years back
+I was as old as you are now. My present
+age is four times your age n years back”.
+; If the sum of the present ages of the
+father and the son is 130 years, what
+is the difference of their ages?
+
+- (a) 30 years
+- (b) 32 years
+- (c) 34 years
+- (d) 36 years
+
+**Raw text (unparsed):**
+```text
+29. A father said to his son, “n years back
+I was as old as you are now. My present
+age is four times your age n years back”.
+; If the sum of the present ages of the
+father and the son is 130 years, what
+is the difference of their ages?
+(a) 30 years
+(b) 32 years
+(c) 34 years
+(ad) 36 years
+```
+
+## Q30
+```yaml
+id: PRE-2024-CSAT-030
+phase: prelims
+year: 2024
+paper: csat
+number: 30
 page: 15
 marks: null
 negative_marks: null
@@ -818,38 +964,6 @@ tags: []
 
 **Raw text (unparsed):**
 ```text
-5 26. P’s salary is 20% lower than Q’s salary
-1 which is 20% lower than R’s salary. By
-how much percent is R’s salary more
-than P’s salary?
-|
-8 (a) (b) 56:25%
-(c) 60:50% (d) 62:25%
-. 27. A number is mistakenly divided by 4
-instead of multiplying by 4. What is
-the percentage change in the result
-1 due to this mistake?
-F (a) 25% (b) 50%
-F
-(c) 72:75% (d) 93°75%
-28. In an examination, 80% of students
-passed in English, 70% of students
-i
-passed in Hindi and 15% failed in both
-the subjects. What is the percentage of
-° students who failed in only one subject?
-(a) 15% (b) 20% |
-(c) 25% (d) 35%
-29. A father said to his son, “n years back
-I was as old as you are now. My present
-age is four times your age n years back”.
-; If the sum of the present ages of the
-father and the son is 130 years, what
-is the difference of their ages?
-(a) 30 years
-(b) 32 years
-(c) 34 years
-(ad) 36 years
 : 30. Consider the following :
 ; 1. 1000 litres = 1m°
 2. 1 metric ton = 1000 kg
@@ -890,7 +1004,29 @@ period of civilization have been dominated by
 international conflict. Is this the inevitable
 result of the progress of science or does the
 fault lie elsewhere?
+```
 
+## Q31
+```yaml
+id: PRE-2024-CSAT-031
+phase: prelims
+year: 2024
+paper: csat
+number: 31
+page: 15
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 31. Which of the following is/are
 emphatically conveyed by the author of
 the passage?
@@ -907,24 +1043,38 @@ code given below.
 (d) Neither 1 nor 2
 ```
 
-## Q27
+## Q32
 ```yaml
-id: PRE-2024-CSAT-027
+id: PRE-2024-CSAT-032
 phase: prelims
 year: 2024
 paper: csat
-number: 27
+number: 32
 page: 17
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Based on the above passage, the
+following assumptions have been made :
+1. The horrors of modern life are
+the inevitable result of the progress
+of science.
+2. The aspect of truth likely to be
+overlooked is that science is what
+man has made it.
+Which of the assumptions given above
+| is/are correct?
+
+- (a) 1 only
+- (b) 2 only
+- (c) Both 1 and 2 L
+- (d) Neither 1 nor 2 [
 
 **Raw text (unparsed):**
 ```text
@@ -946,24 +1096,49 @@ L
 [
 ```
 
-## Q28
+## Q33
 ```yaml
-id: PRE-2024-CSAT-028
+id: PRE-2024-CSAT-033
 phase: prelims
 year: 2024
 paper: csat
-number: 28
+number: 33
 page: 17
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** L
+, Passage—2
+N
+f Only with long experience and opening of
+t his wares on many a beach where his language
+is not spoken, will the merchant come to know
+the worth of what he carries, and what is
+parochial and what is universal in his choice.
+Such delicate goods as justice, love and honour,
+courtesy, and indeed all the things we care for,
+f are valid everywhere but they are variously
+moulded and often differently handled, and
+sometimes nearly unrecognizable if you meet
+1 them in a foreign land, and the art of learning
+1 fundamental common values is perhaps the
+greatest gain of travel to those who wish to
+live at ease among their fellows.
+y
+
+When we meet other people while we
+travel, we learn to differentiate between
+
+- (a) imagination and understanding
+- (b) communities and nationalities
+- (c) local values and universal values
+- (d) friends and foes
 
 **Raw text (unparsed):**
 ```text
@@ -993,24 +1168,41 @@ travel, we learn to differentiate between
 (d) friends and foes
 ```
 
-## Q29
+## Q34
 ```yaml
-id: PRE-2024-CSAT-029
+id: PRE-2024-CSAT-034
 phase: prelims
 year: 2024
 paper: csat
-number: 29
+number: 34
 page: 17
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
+review_flags:
+- page-unconfirmed
 ```
 
-**Question.** 
+**Question.** With reference to the above passage, the
+following assumptions have been made :
+1. Travel leads to an understanding
+of humans.
+2. Travel helps those who wish to
+learn fundamental common values.
+3. A person with long experience
+in travel can resolve differences
+amongst people.
+Which of the assumptions given above
+are valid?
+
+- (a) 1 and 2 only
+- (b) 2 and 3 only
+- (c) 1 and 3 only
+- (d) 1, 2 and 3
 
 **Raw text (unparsed):**
 ```text
@@ -1034,24 +1226,34 @@ are valid?
 (da) 1, 2 and 3
 ```
 
-## Q30
+## Q35
 ```yaml
-id: PRE-2024-CSAT-030
+id: PRE-2024-CSAT-035
 phase: prelims
 year: 2024
 paper: csat
-number: 30
+number: 35
 page: 19
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Let X be a two-digit number and Y be
+another two-digit number formed by
+interchanging the digits of X. If (X+Y)
+is the greatest two-digit number,
+then what is the number of possible
+values of X?
+
+- (a) 2
+- (b) 4
+- (c) 6
+- (d) 8
 
 **Raw text (unparsed):**
 ```text
@@ -1067,24 +1269,34 @@ values of X?
 (a) 8
 ```
 
-## Q31
+## Q36
 ```yaml
-id: PRE-2024-CSAT-031
+id: PRE-2024-CSAT-036
 phase: prelims
 year: 2024
 paper: csat
-number: 31
+number: 36
 page: 19
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following :
+Weight of 6 boys = Weight of 7 girl:
+= Weight of 3 men = Weight of 4 women
+If the average weight of the women i:
+63 kg, then what is the average weigh
+of the boys?
+
+- (a) 40 kg
+- (b) 42 kg
+- (c) 45 kg
+- (d) 63 kg
 
 **Raw text (unparsed):**
 ```text
@@ -1100,24 +1312,31 @@ of the boys?
 (d) 63 kg
 ```
 
-## Q32
+## Q37
 ```yaml
-id: PRE-2024-CSAT-032
+id: PRE-2024-CSAT-037
 phase: prelims
 year: 2024
 paper: csat
-number: 32
+number: 37
 page: 19
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** How many times the hour hand and the
+minute hand coincide in a clock between
+10:00 a.m. and 2:00 p.m. (same day)?
+
+- (a) 3 times
+- (b) 4 times
+- (c) 5S times
+- (d) 6 times
 
 **Raw text (unparsed):**
 ```text
@@ -1130,24 +1349,29 @@ minute hand coincide in a clock between
 (d) 6 times
 ```
 
-## Q33
+## Q38
 ```yaml
-id: PRE-2024-CSAT-033
+id: PRE-2024-CSAT-038
 phase: prelims
 year: 2024
 paper: csat
-number: 33
+number: 38
 page: 19
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** The calendar for the year 2025 is same for
+
+- (a) 2029
+- (b) 2030
+- (c) 2031
+- (d) 2033
 
 **Raw text (unparsed):**
 ```text
@@ -1159,13 +1383,13 @@ tags: []
 (da) 2033
 ```
 
-## Q34
+## Q39
 ```yaml
-id: PRE-2024-CSAT-034
+id: PRE-2024-CSAT-039
 phase: prelims
 year: 2024
 paper: csat
-number: 34
+number: 39
 page: 19
 marks: null
 negative_marks: null
@@ -1194,13 +1418,13 @@ are correct?
 (d) 1, 2 and 3
 ```
 
-## Q35
+## Q40
 ```yaml
-id: PRE-2024-CSAT-035
+id: PRE-2024-CSAT-040
 phase: prelims
 year: 2024
 paper: csat
-number: 35
+number: 40
 page: 19
 marks: null
 negative_marks: null
@@ -1250,7 +1474,29 @@ in our graduates after a decade and half
 of formal education. Repeating the same
 ineffectual script in the realm of skill education
 will not produce different results.
+```
 
+## Q41
+```yaml
+id: PRE-2024-CSAT-041
+phase: prelims
+year: 2024
+paper: csat
+number: 41
+page: 19
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 41. Which of the following statements best
 reflects/reflect the most logical and
 rational inference/inferences that can
@@ -1271,7 +1517,50 @@ code given below.
 (b) 2 only
 (c) Both 1 and 2
 (ad) Neither 1 nor 2
+```
 
+## Q42
+```yaml
+id: PRE-2024-CSAT-042
+phase: prelims
+year: 2024
+paper: csat
+number: 42
+page: 19
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+review_flags:
+- page-unconfirmed
+```
+
+**Question.** Based on the above passage, the
+following assumptions have been made :
+1. As a large number of workers in
+our country are employed in
+unorganized sector, India does not
+need to change present
+conventional classroom system of
+education.
+2. Even with its present conventional
+classroom system of education,
+India produces sufficient number of
+skilled workers to fully realize the
+, benefits of demographic dividend.
+Which of the assumptions given above
+; is/are valid?
+
+- (a) 1 only N
+- (b) 2 only
+- (c) Both 1 and 2
+- (d) Neither 1 nor 2
+
+**Raw text (unparsed):**
+```text
 42. Based on the above passage, the
 following assumptions have been made :
 1. As a large number of workers in
@@ -1294,24 +1583,62 @@ N
 (d) Neither 1 nor 2
 ```
 
-## Q36
+## Q43
 ```yaml
-id: PRE-2024-CSAT-036
+id: PRE-2024-CSAT-043
 phase: prelims
 year: 2024
 paper: csat
-number: 36
+number: 43
 page: 21
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
+review_flags:
+- page-unconfirmed
 ```
 
-**Question.** 
+**Question.** 1
+) Passage—2
+
+When a child reaches adolescence, there is apt
+to be a conflict between the parents and the
+child, since the latter considers himself to be
+f
+by now quite capable of managing his own
+f
+affairs, while the former are filled with parental
+solicitude, which is often a disguise for love
+of power. Parents consider, usually, that the
+various moral problems which arise in
+1 adolescence are peculiarly their province.
+The options they express, however, are so
+
+21
+
+dogmatic that the young seldom confide in
+them, and usually go their own way in secret.
+
+Based on the above passage, the following
+assumptions have been made :
+1. The adolescent does not feel
+comfortable with parents
+because they tend to be dominating
+and assertive.
+2. The adolescent of modern times
+does not have much respect for
+parents.
+Which of the assumptions given above
+is/are valid?
+
+- (a) 1 only
+- (b) 2 only
+- (c) Both 1 and 2
+- (d) Neither 1 nor 2
 
 **Raw text (unparsed):**
 ```text
@@ -1352,24 +1679,31 @@ is/are valid?
 (d) Neither 1 nor 2
 ```
 
-## Q37
+## Q44
 ```yaml
-id: PRE-2024-CSAT-037
+id: PRE-2024-CSAT-044
 phase: prelims
 year: 2024
 paper: csat
-number: 37
+number: 44
 page: 23
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Which one of the following statements
+best reflects the central idea of the above
+passage?
+
+- (a) Parents in general may not be of much help when children are on their way to becoming adults.
+- (b) When children reach adolescence, involvement of parents in their lives is unnecessary.
+- (c) Modern-day nuclear families are not capable of bringing up children properly.
+- (d) In modern societies, adolescents tend to be stubborn, disobedient and careless.
 
 **Raw text (unparsed):**
 ```text
@@ -1390,13 +1724,84 @@ tend to be stubborn, disobedient
 and careless.
 ```
 
-## Q38
+## Q45
 ```yaml
-id: PRE-2024-CSAT-038
+id: PRE-2024-CSAT-045
 phase: prelims
 year: 2024
 paper: csat
-number: 38
+number: 45
+page: 23
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+```
+
+**Question.** What is the number of fives used in
+numbering a 260-page book?
+
+- (a) 55
+- (b) 56
+- (c) 57
+- (d) 60
+
+**Raw text (unparsed):**
+```text
+45. What is the number of fives used in
+numbering a 260-page book?
+(a) 55
+(b) 56
+(c) 57
+(ad) 60
+```
+
+## Q46
+```yaml
+id: PRE-2024-CSAT-046
+phase: prelims
+year: 2024
+paper: csat
+number: 46
+page: 23
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+```
+
+**Question.** What is the sum of the first 28 terms
+in the following sequence?
+
+- (a) 83
+- (b) 84
+- (c) 85
+- (d) 86
+
+**Raw text (unparsed):**
+```text
+46. What is the sum of the first 28 terms
+in the following sequence?
+
+(a) 83
+(b) 84
+(c) 85
+(d) 86
+```
+
+## Q47
+```yaml
+id: PRE-2024-CSAT-047
+phase: prelims
+year: 2024
+paper: csat
+number: 47
 page: 23
 marks: null
 negative_marks: null
@@ -1411,21 +1816,12 @@ tags: []
 
 **Raw text (unparsed):**
 ```text
-45. What is the number of fives used in
-numbering a 260-page book?
-(a) 55 (b) 56
-(c) 57 (ad) 60
-46. What is the sum of the first 28 terms
-in the following sequence?
-
-(a) 83 (b) 84
-(c) 85 (d) 86
-
 L 47. A person buys three articles P, Q and R
 for ¥ 3,330. If P costs 25% more than R
 and Rcosts 20% more than Q, then what
 5 is the cost of P?
-(a) (b) ¥1,200
+(a)
+(b) ¥1,200
 (c) (d)
 4 48. If the sum of the two-digit numbers AB
 and CD is the three-digit number 1CE,
@@ -1437,6 +1833,37 @@ of A?
 (c) 7
 (ad) Cannot be determined due to
 insufficient data
+```
+
+## Q49
+```yaml
+id: PRE-2024-CSAT-049
+phase: prelims
+year: 2024
+paper: csat
+number: 49
+page: 23
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+```
+
+**Question.** Three numbers x, y, z are selected from
+3 the set of the first seven natural numbers
+such that x > 2y> 3z. How many such
+distinct triplets (x, y, z) are possible?
+
+- (a) One triplet
+- (b) Two triplets
+- (c) Three triplets
+- (d) Four triplets r
+
+**Raw text (unparsed):**
+```text
 49. Three numbers x, y, z are selected from
 3 the set of the first seven natural numbers
 such that x > 2y> 3z. How many such
@@ -1446,6 +1873,47 @@ f (a) One triplet
 (c) Three triplets
 ’ (ad) Four triplets
 r
+```
+
+## Q50
+```yaml
+id: PRE-2024-CSAT-050
+phase: prelims
+year: 2024
+paper: csat
+number: 50
+page: 23
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+```
+
+**Question.** The total cost of 4 oranges, 6 mangoes
+and 8 apples is equal to twice the total
+1 cost of 1 orange, 2 mangoes and 5 apples.
+Consider the following statements :
+5 1. The total cost of oranges,
+t 5 mangoes and 9 apples is equal
+STL, to the total cost of 4 oranges,
+6 mangoes and 8 apples.
+‘
+2. The total cost of one orange and one
+mango is equal to the cost of one
+apple.
+Which of the statements given above
+5 is/are correct?
+
+- (a) 1 only
+- (b) 2 only
+- (c) Both 1 and 2
+- (d) Neither 1 nor 2
+
+**Raw text (unparsed):**
+```text
 50. The total cost of 4 oranges, 6 mangoes
 and 8 apples is equal to twice the total
 1 cost of 1 orange, 2 mangoes and 5 apples.
@@ -1466,24 +1934,52 @@ Which of the statements given above
 (da) Neither 1 nor 2
 ```
 
-## Q39
+## Q51
 ```yaml
-id: PRE-2024-CSAT-039
+id: PRE-2024-CSAT-051
 phase: prelims
 year: 2024
 paper: csat
-number: 39
+number: 51
 page: 23
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
+review_flags:
+- page-unconfirmed
 ```
 
-**Question.** 
+**Question.** 23
+
+Directions for the following 3 (three) items :
+Read the following three passages and answer
+the items that follow the passages. Your
+answers to these items should be based on
+the passages only.
+
+Passage—1
+
+When an international team of scientists
+pumped a carbon dioxide and water mix into
+underground basalt rocks, basic chemistry took
+over. The acidic mixture dissolved rocks’
+calcium and magnesium and formed limestone.
+Basically carbon dioxide is converted into
+stone, exclaimed the scientists.
+
+Which one of the following statements
+best reflects the most logical, rational
+and practical suggestion implied by the
+passage?
+
+- (a) It is a cheap and practical method to produce limestone at commercial level for building purposes.
+- (b) This can be used as one of the methods of carbon sequestration.
+- (c) Basalt rock can be made a good source of calcium and magnesium minerals by this method.
+- (d) Good rock-dissolving acid can be produced by mixing carbon dioxide and water.
 
 **Raw text (unparsed):**
 ```text
@@ -1526,24 +2022,57 @@ produced by mixing carbon dioxide
 and water.
 ```
 
-## Q40
+## Q52
 ```yaml
-id: PRE-2024-CSAT-040
+id: PRE-2024-CSAT-052
 phase: prelims
 year: 2024
 paper: csat
-number: 40
+number: 52
 page: 25
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Passage—2
+
+Geographers analyzed 175 satellite images
+of ocean colour, which is an indicator of
+phytoplankton productivity at the ocean’s
+surface, and found that giant icebergs are
+responsible for storing up to 20 percent of
+carbon in the Southern Ocean. The researchers
+discovered that melting water from giant
+icebergs which contains iron and _ other
+nutrients, supports hitherto unexpectedly high
+levels of phytoplankton growth.
+
+Based on the above passage, the |
+following assumptions have been made :
+
+1. Giant icebergs have a_ bearing
+;
+1 on primary productivity and food
+chains of the Southern Ocean.
+
+2. Melting of giant icebergs can
+produce climate change effects and
+i
+impact world fisheries.
+1
+
+Which of the assumptions given above
+is/are valid?
+
+- (a) 1 only i a
+- (b) 2 only
+- (c) Both 1 and 2 P e
+- (d) Neither 1 nor 2
 
 **Raw text (unparsed):**
 ```text
@@ -1588,24 +2117,47 @@ e
 (d) Neither 1 nor 2
 ```
 
-## Q41
+## Q53
 ```yaml
-id: PRE-2024-CSAT-041
+id: PRE-2024-CSAT-053
 phase: prelims
 year: 2024
 paper: csat
-number: 41
+number: 53
 page: 25
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
+review_flags:
+- page-unconfirmed
 ```
 
-**Question.** 
+**Question.** 25
+
+Passage—3
+Evolution has endowed caterpillars that feed
+on corn with a unique ability, they can induce
+the plant to turn off its defence against insect
+predators. This helps caterpillars to eat more
+and grow faster. The agent that causes this
+effect is the caterpillar’s faeces or frass. The find
+could throw new light on compounds associated
+with plant response to pathogens like fungi
+or bacteria.
+
+Which one of the following statements
+best reflects the most logical, rational
+and practical message conveyed by the
+passage?
+
+- (a) Farmers can use caterpillars to feed on weeds in their crop fields/ plantations.
+- (b) This finding can help in_ the development of clinically useful antimicrobial compounds.
+- (c) This finding can help in _ the development of organic, ecologically sustainable pesticides.
+- (d) Caterpillars can be_ genetically modified to be predators of the other plant pests.
 
 **Raw text (unparsed):**
 ```text
@@ -1640,13 +2192,13 @@ modified to be predators of the
 other plant pests.
 ```
 
-## Q42
+## Q54
 ```yaml
-id: PRE-2024-CSAT-042
+id: PRE-2024-CSAT-054
 phase: prelims
 year: 2024
 paper: csat
-number: 42
+number: 54
 page: 27
 marks: null
 negative_marks: null
@@ -1662,16 +2214,82 @@ tags: []
 **Raw text (unparsed):**
 ```text
 54. is divisible by
-(a) 3 (b) 7
+(a) 3
+(b) 7
 (c) 10 11
+```
 
+## Q55
+```yaml
+id: PRE-2024-CSAT-055
+phase: prelims
+year: 2024
+paper: csat
+number: 55
+page: 27
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+```
+
+**Question.** Let p and q be positive integers satisfying
+p<qand p+q=k. What is the smallest
+value of k that does not determine
+p and q uniquely?
+
+- (a) 3
+- (b) 4
+- (c) 8S
+- (d) 6
+
+**Raw text (unparsed):**
+```text
 55. Let p and q be positive integers satisfying
 p<qand p+q=k. What is the smallest
 value of k that does not determine
 p and q uniquely?
-(a) 3 (b) 4
-(c) 8S (da) 6
+(a) 3
+(b) 4
+(c) 8S
+(da) 6
+```
 
+## Q56
+```yaml
+id: PRE-2024-CSAT-056
+phase: prelims
+year: 2024
+paper: csat
+number: 56
+page: 27
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+```
+
+**Question.** A person walks 100 m straight from his
+house, turns left and walks 100 m,
+again turns left and walks 300 m, then
+turns right and walks 100 m to reach
+. his office. In which direction does he
+walk initially from his house if his office
+is exactly in the North-East direction?
+
+- (a) North-West
+- (b) West
+- (c) South
+- (d) South-West
+
+**Raw text (unparsed):**
+```text
 56. A person walks 100 m straight from his
 house, turns left and walks 100 m,
 again turns left and walks 300 m, then
@@ -1685,24 +2303,32 @@ is exactly in the North-East direction?
 (d) South-West
 ```
 
-## Q43
+## Q57
 ```yaml
-id: PRE-2024-CSAT-043
+id: PRE-2024-CSAT-057
 phase: prelims
 year: 2024
 paper: csat
-number: 43
+number: 57
 page: 27
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** A person walks 100 m Westward, then
+turns left and walks 100 m. He then
+takes 225° turn clockwise. In which
+direction is he walking now?
+
+- (a) South-West
+- (b) South-East
+- (c) North-West
+- (d) North-East
 
 **Raw text (unparsed):**
 ```text
@@ -1716,13 +2342,13 @@ direction is he walking now?
 (a) North-East
 ```
 
-## Q44
+## Q58
 ```yaml
-id: PRE-2024-CSAT-044
+id: PRE-2024-CSAT-058
 phase: prelims
 year: 2024
 paper: csat
-number: 44
+number: 58
 page: 27
 marks: null
 negative_marks: null
@@ -1758,7 +2384,53 @@ Neither Conclusion-I nor
 Conclusion-II follows
 
 27
+```
 
+## Q59
+```yaml
+id: PRE-2024-CSAT-059
+phase: prelims
+year: 2024
+paper: csat
+number: 59
+page: 27
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+review_flags:
+- page-unconfirmed
+```
+
+**Question.** A Question is given followed by two
+Statements I and II. Consider the
+Question and the Statements.
+
+Question :
+What are the values of m and n,
+where m and n natural
+numbers?
+
+Statement-I :
+m+n>mnand m>n.
+
+Statement-Il :
+The product of m and n is 24.
+
+Which one of the following is correct
+in respect of the above Question and
+the Statements?
+
+- (a) The Question can be answered by using one of the Statements alone, but cannot be answered using the other Statement alone
+- (b) The Question can be answered by using either Statement alone
+- (c) The Question can be answered by using both the Statements together, but cannot be answered using either Statement alone
+- (d) The Question cannot be answered even by using both the Statements together
+
+**Raw text (unparsed):**
+```text
 59. A Question is given followed by two
 Statements I and II. Consider the
 Question and the Statements.
@@ -1797,24 +2469,47 @@ even by using both the Statements
 together
 ```
 
-## Q45
+## Q60
 ```yaml
-id: PRE-2024-CSAT-045
+id: PRE-2024-CSAT-060
 phase: prelims
 year: 2024
 paper: csat
-number: 45
+number: 60
 page: 29
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** A Question is given followed by two
+Statements I and Il. Consider the
+Question and the Statements.
+
+Question :
+What is the time required to
+download the software?
+
+Statement-I :
+The size of the _ software is
+12 megabytes.
+
+Statement-II :
+The transfer rate is 2:4 kilobytes
+per second.
+
+| Which one of the following is correct
+in respect of the above Question and
+the Statements?
+
+- (a) The Question can be answered by using one of the Statements alone, but cannot be answered using the other Statement alone
+- (b) The Question can be answered by using either Statement alone
+- (c) The Question can be answered by 5 using both the Statements 1 together, but cannot be answered using either Statement alone
+- (d) The Question cannot be answered S even by using both the Statements together
 
 **Raw text (unparsed):**
 ```text
@@ -1854,7 +2549,59 @@ using either Statement alone
 1 (a) The Question cannot be answered
 S even by using both the Statements
 together
+```
 
+## Q61
+```yaml
+id: PRE-2024-CSAT-061
+phase: prelims
+year: 2024
+paper: csat
+number: 61
+page: 29
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+review_flags:
+- page-unconfirmed
+```
+
+**Question.** 29
+
+Directions for the following 3 (three) items :
+Read the following three passages and answer
+the items that follow the passages. Your
+answers to these items should be based on
+the passages only.
+
+Passage—1
+In a robust democracy, reality, howsoever
+inconvenient it may be, finds its expression
+both in the speech of political leaders and the
+other social forms of assertion. The existence
+of the real has to be transparent, both through
+its circulation in and by the media as well as
+its argumentative articulation in deliberative
+democracy. A normatively responsible media
+through its communication effect has the
+responsibility to circulate the content of reality
+without distortion.
+
+Which one of the following statements
+best reflects the crux of the above
+passage?
+
+- (a) Responsible media should not distort the real in ideal democracy.
+- (b) Fake news seems inherent in the life of an ideal democracy.
+- (c) There should not be any kind of restrictions on the freedom of expression in an ideal democracy.
+- (d) Irresponsible media and _ political leaders cannot effectively controlled in an ideal democracy.
+
+**Raw text (unparsed):**
+```text
 29
 
 Directions for the following 3 (three) items :
@@ -1892,24 +2639,47 @@ leaders cannot effectively
 controlled in an ideal democracy.
 ```
 
-## Q46
+## Q62
 ```yaml
-id: PRE-2024-CSAT-046
+id: PRE-2024-CSAT-062
 phase: prelims
 year: 2024
 paper: csat
-number: 46
+number: 62
 page: 31
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Passage—2
+Now-a-days there is a growing trend to use
+interconnected home devices. As consumers
+increasingly network their homes, the
+connected home device manufacturers and
+service providers will seek to overcome “thin
+
+profit margins by gathering more of our
+: personal data—with or without our agreement—
+turning the home into a corporate storefront”.
+Corporate marketers will have powerful
+incentives to observe consumer behaviour to
+understand the buying needs and preferences
+of the device owners.
+
+Which one of the following statements
+best reflects the most logical, rational
+and practical message implied by the
+| ‘passage?
+
+- (a) Knowledge of consumer behaviour i leads to more capital expenditure in manufacturing sector.
+- (b) Knowledge of consumer behaviour r stimulates the growth of commerce and trade and thus helps in the overall economic development of 3 the country.
+- (c) Interconnected devices give a lot of comfort to home users and improve the overall quality of life. t
+- (d) Interconnected devices can be at security risk and home users may have privacy risk.
 
 **Raw text (unparsed):**
 ```text
@@ -1940,7 +2710,8 @@ r stimulates the growth of commerce
 and trade and thus helps in the
 overall economic development of
 3 the country.
-; (c) Interconnected devices give a lot of
+;
+(c) Interconnected devices give a lot of
 comfort to home users and improve
 the overall quality of life.
 t
@@ -1949,24 +2720,53 @@ security risk and home users may
 have privacy risk.
 ```
 
-## Q47
+## Q63
 ```yaml
-id: PRE-2024-CSAT-047
+id: PRE-2024-CSAT-063
 phase: prelims
 year: 2024
 paper: csat
-number: 47
+number: 63
 page: 31
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
+review_flags:
+- page-unconfirmed
 ```
 
-**Question.** 
+**Question.** 1 Passage—3
+f
+Green growth involves rethinking growth
+] strategies with regard to the impacts on
+y environmental sustainability and the
+environmental resources available to poor
+and vulnerable groups. In rethinking growth,
+we need to focus on the current reality of
+a resource-constrained world. Resource
+5 intensive and, in particular energy intensive
+processes will need to make way for more
+1 efficient and resource frugal development
+2 strategies if we are to avoid an economic dead
+
+31
+
+end or a world in which only a small elite is
+able to enjoy affluence in the midst of a sea
+of poverty.
+
+Which one of the following statements
+best reflects the crux of the above
+passage?
+
+- (a) Environmental sustainability is inimical to our _ objective of achieving a high rate of GDP growth.
+- (b) Poverty eradication is not possible without a rapid economic growth and the consequent environmental degradation.
+- (c) Maintaining high environmental standards is now a prerequisite for achieving a steady, sufficient and inclusive growth.
+- (d) With large populations, rampant poverty and _ limited resources of today’s world, environmental degradation cannot be prevented and inequalities are inevitable.
 
 **Raw text (unparsed):**
 ```text
@@ -2010,7 +2810,29 @@ poverty and _ limited resources
 of today’s world, environmental
 degradation cannot be prevented
 and inequalities are inevitable.
+```
 
+## Q64
+```yaml
+id: PRE-2024-CSAT-064
+phase: prelims
+year: 2024
+paper: csat
+number: 64
+page: 31
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 64. A Question is given followed by two
 Statements I and II. Consider the
 Question and the Statements.
@@ -2076,7 +2898,52 @@ using either Statement alone
 together
 
 33 th
+```
 
+## Q66
+```yaml
+id: PRE-2024-CSAT-066
+phase: prelims
+year: 2024
+paper: csat
+number: 66
+page: 31
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+review_flags:
+- page-unconfirmed
+```
+
+**Question.** A Question is given followed by two
+Statements I and II. Consider the
+Question and the Statements.
+Question :
+If the average marks in a class
+are 60, then what is the number
+of students in the class?
+Statement-I :
+The highest marks in the class are
+70 and the lowest marks are 50.
+Statement-II :
+| Exclusion of highest and lowest
+marks from the class does not
+change the average.
+Which one of the following is correct
+in respect of the above Question and
+the Statements?
+
+- (a) The Question can be answered by using one of the Statements alone, but cannot be answered using the other Statement alone
+- (b) The Question can be answered by using either Statement alone
+- (c) The Question can be answered by using both the Statements together, but cannot be answered using either Statement alone
+- (d) The Question cannot be answered even by using both the Statements together
+
+**Raw text (unparsed):**
+```text
 66. A Question is given followed by two
 Statements I and II. Consider the
 Question and the Statements.
@@ -2109,24 +2976,41 @@ even by using both the Statements
 together
 ```
 
-## Q48
+## Q67
 ```yaml
-id: PRE-2024-CSAT-048
+id: PRE-2024-CSAT-067
 phase: prelims
 year: 2024
 paper: csat
-number: 48
+number: 67
 page: 35
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** A Question is given followed by two
+Statements I and II. Consider the
+Question and the Statements.
+There are three distinct prime numbers
+whose sum is a prime number.
+Question :
+What are those three numbers?
+Statement-I : Their sum is less than 23.
+Statement-II : One of the numbers is 5.
+
+) Which one of the following is correct
+in respect of the above Question and
+the Statements?
+
+- (a) The Question can be answered by 5 using one of the Statements alone, but cannot be answered using the other Statement alone
+- (b) The Question can be answered by using either Statement alone
+- (c) The Question can be answered by using both the Statements t together, but cannot be answered t using either Statement alone
+- (d) The Question cannot be answered even by using both the Statements l together
 
 **Raw text (unparsed):**
 ```text
@@ -2158,24 +3042,38 @@ even by using both the Statements
 l together
 ```
 
-## Q49
+## Q68
 ```yaml
-id: PRE-2024-CSAT-049
+id: PRE-2024-CSAT-068
 phase: prelims
 year: 2024
 paper: csat
-number: 49
+number: 68
 page: 35
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** A Question is given followed by two
+Statements I and II. Consider the
+Question and the Statements.
+Question : Is (x + y) an integer?
+Statement-I : (2x + y) is an integer.
+Statement-II : (x +2y) is an integer.
+F
+5 Which one of the following is correct
+1 in respect of the above Question and
+the Statements?
+
+- (a) The Question can be answered by using one of the Statements alone, » but cannot be answered using the other Statement alone
+- (b) The Question can be answered by > using either Statement alone
+- (c) The Question can be answered by using both the Statements together, but cannot be answered using either Statement alone
+- (d) The Question cannot be answered even by using both the Statements together
 
 **Raw text (unparsed):**
 ```text
@@ -2194,7 +3092,8 @@ using one of the Statements alone,
 »
 but cannot be answered using the
 other Statement alone
-) (b) The Question can be answered by
+)
+(b) The Question can be answered by
 > using either Statement alone
 (c) The Question can be answered by
 using both the Statements
@@ -2203,7 +3102,57 @@ using either Statement alone
 (da) The Question cannot be answered
 even by using both the Statements
 together
+```
 
+## Q69
+```yaml
+id: PRE-2024-CSAT-069
+phase: prelims
+year: 2024
+paper: csat
+number: 69
+page: 35
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+review_flags:
+- page-unconfirmed
+```
+
+**Question.** A Question is given followed by two
+Statements I and II. Consider the
+Question and the Statements.
+
+A person buys three articles p, q andr
+for ® 50. The price of the article qis ¥ 16
+which is the least.
+
+Question :
+What is the price of the article p?
+
+Statement-I :
+The cost of p is not more than
+that of r.
+
+Statement-II :
+The cost of r is not more than
+that of p.
+
+Which one of the following is correct
+in respect of the above Question and
+the Statements?
+
+- (a) The Question can be answered by using one of the Statements alone, but cannot be answered using the other Statement alone
+- (b) The Question can be answered by using either Statement alone
+- (c) The Question can be answered by using both the Statements together, but cannot be answered using either Statement alone
+- (d) The Question cannot be answered even by using both the Statements together
+
+**Raw text (unparsed):**
+```text
 35 [ P.T.O.
 
 69. A Question is given followed by two
@@ -2247,24 +3196,50 @@ even by using both the Statements
 together
 ```
 
-## Q50
+## Q70
 ```yaml
-id: PRE-2024-CSAT-050
+id: PRE-2024-CSAT-070
 phase: prelims
 year: 2024
 paper: csat
-number: 50
+number: 70
 page: 37
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** A Question is given followed by two
+Statements I and II. Consider the
+Question and the Statements.
+
+i P, Q, R and S appeared in a test.
+’
+Question :
+Has P scored more marks than Q?
+Statement-I :
+‘
+The sum of the marks scored by
+P and Q is equal to the sum of the
+marks scored by R and S.
+L
+Statement-II :
+The sum of the marks scored by
+P and S is more than the sum of
+\ the marks scored by Q and R.
+
+Which one of the following is correct
+t in respect of the above Question and
+l the Statements?
+
+- (a) The Question can be answered by using one of the Statements alone, F but cannot be answered using the other Statement alone
+- (b) The Question can be answered by using either Statement alone
+- (c) The Question can be answered by 5 using both the Statements 1 together, but cannot be answered using either Statement alone
+- (d) The Question cannot be answered 5 even by using both the Statements together
 
 **Raw text (unparsed):**
 ```text
@@ -2307,7 +3282,65 @@ using either Statement alone
 1 (d) The Question cannot be answered
 5 even by using both the Statements
 together
+```
 
+## Q71
+```yaml
+id: PRE-2024-CSAT-071
+phase: prelims
+year: 2024
+paper: csat
+number: 71
+page: 37
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+review_flags:
+- page-unconfirmed
+```
+
+**Question.** 37 PPT:
+
+Directions for the following 2 (two) items :
+Read the following two passages and answer
+the items that follow the passages. Your
+answers to these items should be based on
+the passages only.
+
+Passage—1
+
+Unlike religion and science, poetry does not
+posit or expect any belief in absolute truths.
+Those forces or individuals who claim to have
+absolute truths in their grasp tend to turn
+dictatorial and tyrannical. Truth usually does
+not admit any contradictions or imperfections.
+It is unitarian. It is, therefore, not of much use
+for poetry. Poetry abides by the plurality of
+life and existence. Perhaps poetry follows
+reality which is plural, anachronistic, full of
+contradictions. Against the tyranny of truth,
+poetry remains a partisan of democratic reality.
+Against the arrogance of power, wealth and
+hierarchy, poetry proposes both humility and
+defiance.
+
+Which one of the following statements
+best reflects the most logical and
+rational message conveyed by the above
+passage?
+
+- (a) It is the poetry, not science or religion, which recognizes and accepts imperfections in humans.
+- (b) Truth is revealed through science or religion and poetry is anathema to truth.
+- (c) Poetry is romantic, imaginary and is about feeling whereas science and religion are about truth.
+- (d) In a world of violence, tyranny and | bigotry, poetry is a form of dynamic resistance.
+
+**Raw text (unparsed):**
+```text
 37 PPT:
 
 Directions for the following 2 (two) items :
@@ -2352,13 +3385,13 @@ and religion are about truth.
 resistance.
 ```
 
-## Q51
+## Q72
 ```yaml
-id: PRE-2024-CSAT-051
+id: PRE-2024-CSAT-072
 phase: prelims
 year: 2024
 paper: csat
-number: 51
+number: 72
 page: 39
 marks: null
 negative_marks: null
@@ -2373,20 +3406,6 @@ tags: []
 
 **Raw text (unparsed):**
 ```text
-|
-Passage—2
-
-The flower was not invented to please us. It
-' flaunted its petals and spread its perfume to
-attract an insect. The insect carries the pollen
-from flower to flower so that pollen is not
-carried away by wind and thus not wasted.
-What we call a flower’s beauty is merely
-a by-product and a human invention. The
-perfume is not there to please us, it pleases
-us because it is there and we have been
-conditioned to it.
-
 72. Based on the above passage, the
 :
 following assumptions have been made :
@@ -2414,30 +3433,72 @@ FY
 i
 
 (d) Neither 1 nor 2
+
+39
 ```
 
-## Q52
+## Q73
 ```yaml
-id: PRE-2024-CSAT-052
+id: PRE-2024-CSAT-073
 phase: prelims
 year: 2024
 paper: csat
-number: 52
+number: 73
 page: 39
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
+review_flags:
+- page-unconfirmed
 ```
 
-**Question.** 
+**Question.** A Question is given followed by two
+Statements I and II. Consider the
+Question and the Statements.
+
+Age of each of P and Q is less than
+100 years but more than 10 years.
+If you interchange the digits of the
+age of P, the number represents the
+age of Q.
+
+Question :
+What is the difference of their ages?
+Statement-I :
+The age of P is greater than the
+age of
+Statement-Il :
+The sum of their ages is 11/6 times
+their difference.
+
+Which one of the following is correct
+in respect of the above Question and
+the Statements?
+
+- (a) The Question can be answered by using one of the Statements alone, but cannot be answered using the other Statement alone
+- (b) The Question can be answered by using either Statement alone
+- (c) The Question can be answered by using both the Statements together, but cannot be answered using either Statement alone
+- (d) The Question cannot be answered even by using both the Statements together
 
 **Raw text (unparsed):**
 ```text
-39
+|
+Passage—2
+
+The flower was not invented to please us. It
+' flaunted its petals and spread its perfume to
+attract an insect. The insect carries the pollen
+from flower to flower so that pollen is not
+carried away by wind and thus not wasted.
+What we call a flower’s beauty is merely
+a by-product and a human invention. The
+perfume is not there to please us, it pleases
+us because it is there and we have been
+conditioned to it.
 
 73. A Question is given followed by two
 Statements I and II. Consider the
@@ -2479,24 +3540,44 @@ even by using both the Statements
 together
 ```
 
-## Q53
+## Q74
 ```yaml
-id: PRE-2024-CSAT-053
+id: PRE-2024-CSAT-074
 phase: prelims
 year: 2024
 paper: csat
-number: 53
+number: 74
 page: 41
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** A Main Statement is followed by four
+Statements labelled P, Q, R and S.
+Choose the ordered pair of the
+Statements where the first Statement
+L implies the second, and the two
+Statements are logically consistent with
+the Main Statement.
+Main Statement :
+Pradeep becomes either a Director
+or a Producer.
+Statement P : Pradeep is a Director.
+Statement Q: Pradeep is a Producer.
+Statement R : Pradeep is not a Director.
+Statement S : Pradeep is not a Producer.
+Select the correct answer.
+t
+
+- (a) SP only
+- (b) RQ only
+- (c) Both SP and RO
+- (d) Neither SP nor RQ
 
 **Raw text (unparsed):**
 ```text
@@ -2520,7 +3601,42 @@ i (a) SP only
 (b) RQ only
 (c) Both SP and RO
 2 (d) Neither SP nor RQ
+```
 
+## Q75
+```yaml
+id: PRE-2024-CSAT-075
+phase: prelims
+year: 2024
+paper: csat
+number: 75
+page: 41
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+review_flags:
+- page-unconfirmed
+```
+
+**Question.** If a+b means a-b; a-b means
+axb; axb means a+b; a+b means
+a+b, then what is the value of
+10+ 30-100x50+25? (Operations are
+|
+to be replaced simultaneously)
+5
+
+- (a) 15
+- (b) O
+- (c) -15
+- (d) -25 ;
+
+**Raw text (unparsed):**
+```text
 75. If a+b means a-b; a-b means
 axb; axb means a+b; a+b means
 a+b, then what is the value of
@@ -2532,9 +3648,29 @@ to be replaced simultaneously)
 (b) O
 (c) -15
 (da) -25 ;
+```
 
-41
+## Q76
+```yaml
+id: PRE-2024-CSAT-076
+phase: prelims
+year: 2024
+paper: csat
+number: 76
+page: 41
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
 
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 76. If P means ‘greater than (>)’; Q means
 ‘ess than R means ‘not greater
 than (#)’; S means ‘not less than (¢)’ and
@@ -2551,27 +3687,36 @@ is/are correct?
 (d) Neither 1 nor 2
 ```
 
-## Q54
+## Q77
 ```yaml
-id: PRE-2024-CSAT-054
+id: PRE-2024-CSAT-077
 phase: prelims
 year: 2024
 paper: csat
-number: 54
+number: 77
 page: 43
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** If in a certain code, ‘ABCD’ is written as
+24 and ‘EFGH’ is written as 1680, then
+how is IJKL’ written in that code?
+
+- (a) 11880
+- (b) 11240
+- (c) 7920
+- (d) 5940
 
 **Raw text (unparsed):**
 ```text
+41
+
 77. If in a certain code, ‘ABCD’ is written as
 24 and ‘EFGH’ is written as 1680, then
 how is IJKL’ written in that code?
@@ -2581,24 +3726,32 @@ how is IJKL’ written in that code?
 (d) 5940
 ```
 
-## Q55
+## Q78
 ```yaml
-id: PRE-2024-CSAT-055
+id: PRE-2024-CSAT-078
 phase: prelims
 year: 2024
 paper: csat
-number: 55
+number: 78
 page: 43
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** If in a certain code, ‘POT’ is written as
+r ATOP and ‘TRAP’ is written as APART,
+1 then how is ‘ARENA’ written in that
+r code?
+
+- (a) AARENA 1
+- (b) AANREA
+- (c) AANEAR
+- (d) AANERA i
 
 **Raw text (unparsed):**
 ```text
@@ -2612,13 +3765,79 @@ r code?
 (c) AANEAR
 (ad) AANERA
 i
+```
+
+## Q79
+```yaml
+id: PRE-2024-CSAT-079
+phase: prelims
+year: 2024
+paper: csat
+number: 79
+page: 43
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+review_flags:
+- page-unconfirmed
+```
+
+**Question.** What will come in place of * in the
+sequence 3, 14, 39, 84, *, 258?
+
+- (a) 150
+- (b) 155
+- (c) 160
+- (d) 176
+
+**Raw text (unparsed):**
+```text
 79. What will come in place of * in the
 sequence 3, 14, 39, 84, *, 258?
 (a) 150
 (b) 155
 (c) 160
 (ad) 176
+```
 
+## Q80
+```yaml
+id: PRE-2024-CSAT-080
+phase: prelims
+year: 2024
+paper: csat
+number: 80
+page: 43
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+review_flags:
+- page-unconfirmed
+```
+
+**Question.** In some code, letters P, Q, R, S, T
+represent numbers 4, 5, 10, 12, 15.
+It is not known which letter represents |
+,
+which number. If Q-S=2S and
+T =R+S+3, then what is the value of
+P+R-T?
+
+- (a) 1
+- (b) 2
+- (c) 3
+- (d) Cannot be determined due to insufficient data
+
+**Raw text (unparsed):**
+```text
 80. In some code, letters P, Q, R, S, T
 represent numbers 4, 5, 10, 12, 15.
 It is not known which letter represents |

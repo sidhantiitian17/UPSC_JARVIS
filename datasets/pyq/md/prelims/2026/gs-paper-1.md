@@ -2751,11 +2751,42 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Match List I with List II and select the
+answer using the code given below the Lists :
+|
+List I List IT
+(INTERPOL (Description)
+Notice)
+A. Silver Notice 1. To seek information on
+unidentified bodies
+B. Blue Notice 2. To collect additional
+information about a
+| person’s identity,
+| location, or activities
+in relation to a
+criminal investigation
+| C. Black Notice 3. To provide warning
+|
+about a _ person’s
+criminal activities,
+where the person is
+considered to be a
+possible threat to
+| public safety
+D. Green Notice 4. To identify and trace
+criminal assets
+
+Code:
+A B C D
+
+- (a) 3 1 2 4
+- (b) 3 2 1 4
+- (c) 4 2 1 3
+- (d) 4 1 2 3
 
 **Raw text (unparsed):**
 ```text

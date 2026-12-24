@@ -23,6 +23,14 @@ for (const f of files) {
   if (checkouts !== noPersist) failures.push(`${f}: every checkout needs persist-credentials: false`)
 }
 
+const ci = readFileSync(join(dir, 'ci.yml'), 'utf8')
+for (const smoke of ['navigation-smoke', 'external-mock-import-smoke', 'mods-smoke']) {
+  if (!ci.includes(`e2e/${smoke}.mjs`)) failures.push(`ci.yml: ${smoke} is not run`)
+}
+const verify = readFileSync(join(import.meta.dirname, '..', 'scripts', 'verify.mjs'), 'utf8')
+if (!verify.includes('.node-test.mjs'))
+  failures.push('scripts/verify.mjs: node:test files (*.node-test.mjs) are not run')
+
 if (failures.length) {
   console.error(failures.join('\n'))
   process.exit(1)

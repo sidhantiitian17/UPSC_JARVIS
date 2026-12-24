@@ -12,6 +12,7 @@ UPSC JARVIS: a local-first, zero-cost, gamified desktop study OS for one UPSC as
 
 ## Current Status
 - Default branch: main
+- Branch note: the working and default branch is `claude/gallant-volta-orla5n`; there is no `main` branch. The field above is what the git hooks read.
 - Active phase: none
 - Active Work Unit: none
 - Latest completed unit: none

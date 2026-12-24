@@ -14,9 +14,12 @@ import {
 } from '../api/client'
 import { Button } from '../components/ui/button'
 import { petEvent } from '../lib/pet'
+import { LateNightNotice } from '../timer/late-night-notice'
+import { useTimer } from '../timer/timer-context'
 import { AnnotationPanel } from './annotation-panel'
 import { SourceAnswerPanel } from './source-answer-panel'
 import { StudyCardPanel } from './study-card-panel'
+import { TextOrigin } from './text-origin'
 import { PyqRelevancePanel } from './pyq-relevance-panel'
 
 function messageOf(e: unknown): string {
@@ -39,6 +42,8 @@ type Props = {
   documentId: number
   page: number
   loadedBookSha256?: string
+  /** a scanned book without indexed text: nothing here can be bookmarked or credited */
+  readingOnly?: boolean
   /** focused seconds from the timer, sent with the end bookmark */
   annotationsLocked?: boolean
   focusedSeconds?: number
@@ -56,6 +61,7 @@ export function BookmarkPanel({
   documentId,
   page,
   loadedBookSha256,
+  readingOnly = false,
   focusedSeconds,
   annotationsLocked = false,
   timeUp = false,
@@ -69,6 +75,7 @@ export function BookmarkPanel({
     | { key: string; error: string; chunks?: never }
     | null
   >(null)
+  const { state: timer, stop: stopTimer } = useTimer()
   const [pageReloads, setPageReloads] = useState(0)
   const [saving, setSaving] = useState(false)
   const pendingWrite = useRef(false)
@@ -89,6 +96,8 @@ export function BookmarkPanel({
         if (!alive) return
         setActive(s)
         if (s && s.document_id === documentId) onActive?.(true)
+        // A focus timer restored without its session would keep the reader locked.
+        if (!s && timer.status !== 'idle' && timer.kind === 'focus') stopTimer()
       })
       .catch((e) => alive && setError(messageOf(e)))
     return () => {
@@ -285,6 +294,7 @@ export function BookmarkPanel({
         </section>
       )}
 
+      {!active && <LateNightNotice />}
       <h2 className="text-sm font-semibold">Page {page} paragraphs</h2>
       {!visible && (
         <p aria-live="polite" className="text-sm text-muted">
@@ -300,7 +310,11 @@ export function BookmarkPanel({
         </div>
       )}
       {chunks && chunks.length === 0 && (
-        <p className="text-sm text-muted">No readable text on this page (it may be an image).</p>
+        <p className="text-sm text-muted">
+          {readingOnly
+            ? 'Reading only. This scanned book has no readable text, so bookmarks, study sessions, recall questions and progress credit are not available. Use “Make searchable” in the library to read its pages with OCR.'
+            : 'No readable text on this page (it may be an image).'}
+        </p>
       )}
       {here && fallbackChunks && (
         <div className="rounded-lg border border-line p-2 text-sm">
@@ -324,11 +338,20 @@ export function BookmarkPanel({
           </ul>
         </div>
       )}
+      {chunks?.some((c) => c.text_source) && (
+        <p className="text-xs text-muted">
+          You can set bookmarks and study from this text. Highlights, exact quotations and practice
+          cards need a PDF with its own text.
+        </p>
+      )}
       <ol className="flex flex-col gap-2">
         {chunks?.map((c) => (
           <li key={c.id} className="rounded-lg border border-line p-2 text-sm">
             {!(practice?.key === key && practice.chunkId === c.id) && (
-              <p className="mb-2 text-muted">{snippet(c.text)}</p>
+              <p className="mb-2 text-muted">
+                {snippet(c.text)}
+                <TextOrigin chunk={c} />
+              </p>
             )}
             {here ? (
               <Button
@@ -354,18 +377,20 @@ export function BookmarkPanel({
                 Start here
               </Button>
             )}
-            <Button
-              variant="ghost"
-              aria-label={`Ask from paragraph ${c.ordinal + 1}`}
-              onClick={() => {
-                setPractice(null)
-                setRelated(null)
-                setAsk({ key, chunkId: c.id })
-              }}
-            >
-              Ask from this passage
-            </Button>
-            {!annotationsLocked && (
+            {!c.text_source && (
+              <Button
+                variant="ghost"
+                aria-label={`Ask from paragraph ${c.ordinal + 1}`}
+                onClick={() => {
+                  setPractice(null)
+                  setRelated(null)
+                  setAsk({ key, chunkId: c.id })
+                }}
+              >
+                Ask from this passage
+              </Button>
+            )}
+            {!annotationsLocked && !c.text_source && (
               <Button
                 variant="ghost"
                 aria-label={`Annotate paragraph ${c.ordinal + 1}`}
@@ -378,7 +403,7 @@ export function BookmarkPanel({
                 Annotate paragraph
               </Button>
             )}
-            {!annotationsLocked && (
+            {!annotationsLocked && !c.text_source && (
               <Button
                 variant="ghost"
                 aria-label={`Practice recall from paragraph ${c.ordinal + 1}`}
@@ -392,7 +417,7 @@ export function BookmarkPanel({
                 Practice recall
               </Button>
             )}
-            {!annotationsLocked && loadedBookSha256 && (
+            {!annotationsLocked && loadedBookSha256 && !c.text_source && (
               <Button
                 variant="ghost"
                 aria-label={`Related PYQs from paragraph ${c.ordinal + 1}`}

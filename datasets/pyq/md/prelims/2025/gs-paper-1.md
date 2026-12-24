@@ -46,8 +46,10 @@ I. Bonds Il. Hedge Funds
 III. Stocks IV. Venture Capital
 How many of the above are treated as
 Alternative Investment Funds?
-(a) Only one (b) Only two
-(c) Only three (d) All the four
+(a) Only one
+(b) Only two
+(c) Only three
+(d) All the four
 ```
 
 ## Q2
@@ -130,31 +132,11 @@ and nabbing
 tax evaders
 In how many of the above rows is the
 information correctly matched?
-(a) Only one (b) Only two
-(c) All the three (d) None
-```
+(a) Only one
+(b) Only two
+(c) All the three
+(d) None
 
-## Q4
-```yaml
-id: PRE-2025-GS1-004
-phase: prelims
-year: 2025
-paper: gs-paper-1
-number: 4
-page: 3
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 r 4. Consider the following statements :
 I. The Reserve Bank of India
 mandates all the listed companies
@@ -168,7 +150,8 @@ in nature.
 f Which of the statements given above
 is/are correct?
 t (a) I only (b) II only
-(c) Both I and II (d) Neither I nor II
+(c) Both I and II
+(d) Neither I nor II
 ```
 
 ## Q5
@@ -220,14 +203,35 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following statements :
+I. India has joined the Minerals
+Security Partnership as a member.
+II. India is a resource-rich country in
+all the 30 critical minerals that it
+has identified.
+Ill. The Parliament in 2023 has
+amended the Mines and Minerals
+(Development and Regulation) Act,
+1957 empowering the Central
+Government to exclusively auction
+mining lease and composite license
+for certain critical minerals.
+Which of the statements given above are
+correct?
+
+- (a) I and II only
+- (b) II and III only
+- (c) I and III only
+- (d) I, II and III
 
 **Raw text (unparsed):**
 ```text
+3 [ P.T.O.
+
 6. Consider the following statements :
 I. India has joined the Minerals
 Security Partnership as a member.
@@ -243,10 +247,10 @@ mining lease and composite license
 for certain critical minerals.
 Which of the statements given above are
 correct?
-(a) I and II only (b) II and III only
-(c) I and III only (d) I, II and III
-
-3 [ P.T.O.
+(a) I and II only
+(b) II and III only
+(c) I and III only
+(d) I, II and III
 ```
 
 ## Q7
@@ -435,7 +439,8 @@ of all men and women.
 Which of the statements given above
 is/are correct?
 (a) I only
-‘ (b) I only
+‘
+(b) I only
 (c) Both I and II
 (d) Neither I nor II
 ```
@@ -488,11 +493,18 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** The irrigation device called ‘Araghatta’
+was
+1
+
+- (a) a water bag made of leather pulled over a pulley
+- (b) a large wheel with earthen pots tied f to the outer ends of its spokes 7
+- (c) a larger earthen pot driven by bullocks
+- (d) a large water bucket pulled up by rope directly by hand
 
 **Raw text (unparsed):**
 ```text
@@ -761,8 +773,10 @@ V. Sweden
 VI. North Macedonia
 How many of the above are members of
 the North Atlantic Treaty Organization?
-(a) Only three (b) Only four
-(c) Only five (d) All the six
+(a) Only three
+(b) Only four
+(c) Only five
+(d) All the six
 ```
 
 ## Q22
@@ -792,8 +806,10 @@ Ill. Colombia IV. Ecuador
 " V. Paraguay VI. Venezuela
 Andes mountains pass through how
 many of the above countries?
-(a) Only two (b) Only three
-(c) Only four (d) Only five
+(a) Only two
+(b) Only three
+(c) Only four
+(d) Only five
 ```
 
 ## Q23
@@ -809,11 +825,21 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following water bodies :
+I. Lake Tanganyika
+II. Lake Tonlé Sap
+Ill. Patos Lagoon
+Through how many of them does the
+equator pass?
+
+- (a) Only one
+- (b) Only two
+- (c) All the three
+- (d) None
 
 **Raw text (unparsed):**
 ```text
@@ -823,8 +849,11 @@ II. Lake Tonlé Sap
 Ill. Patos Lagoon
 Through how many of them does the
 equator pass?
-(a) Only one (b) Only two
-‘ (c) All the three (ad) None
+(a) Only one
+(b) Only two
+‘
+(c) All the three
+(ad) None
 ```
 
 ## Q24
@@ -1059,14 +1088,38 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following statements about
+1 the Rashtriya Gokul Mission :
+7
+I. It is important for the upliftment of
+3
+rural poor as majority of low
+producing indigenous animals are
+with small and marginal farmers
+and landless labourers.
+1
+Il. It initiated to promote
+indigenous cattle and _ buffalo
+rearing and conservation in a
+scientific and holistic manner.
+
+, Which of the statements given above
+is/are correct?
+I
+
+- (a) I only
+- (b) II only
+- (c) Both I and Il
+- (d) Neither I nor II
 
 **Raw text (unparsed):**
 ```text
+13 PP
+
 30. Consider the following statements about
 1 the Rashtriya Gokul Mission :
 7
@@ -1089,8 +1142,6 @@ I
 (b) II only
 (c) Both I and Il
 (d) Neither I nor II
-
-13 PP
 ```
 
 ## Q31
@@ -1275,11 +1326,20 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
+review_flags:
+- number-from-position
 ```
 
-**Question.** 
+**Question.** Which one of the following launched the
+‘Nature Solutions Finance Hub for Asia
+and the Pacific’?
+
+- (a) The Asian Development Bank (ADB)
+- (b) The Asian Infrastructure Invest- ment Bank (AIIB)
+- (c) The New Development Bank (NDB)
+- (d) The International Bank for Recon: struction and Development (IBRD)
 
 **Raw text (unparsed):**
 ```text
@@ -1426,11 +1486,27 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following pairs :
+Plant Description
+I. Cassava : Woody shrub
+Il. Ginger : Herb with
+pseudostem
+Ill. Malabar spinach : Herbaceous
+climber
+IV. Mint : Annual shrub
+V. Papaya : Woody shrub
+
+How many of the above pairs are
+correctly matched?
+
+- (a) Only two
+- (b) Only three
+- (c) Only four 5
+- (d) All the five e 2
 
 **Raw text (unparsed):**
 ```text
@@ -1506,11 +1582,21 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following types of vehicles :
+I. Full battery electric vehicles
+Il. Hydrogen fuel cell vehicles
+Ill. Fuel cell-electric hybrid vehicles
+How many of the above are considered
+as alternative powertrain vehicles?
+
+- (a) Only one
+- (b) Only two
+- (c) All the three
+- (d) None
 
 **Raw text (unparsed):**
 ```text
@@ -1520,8 +1606,10 @@ Il. Hydrogen fuel cell vehicles
 Ill. Fuel cell-electric hybrid vehicles
 How many of the above are considered
 as alternative powertrain vehicles?
-(a) Only one (b) Only two
-(c) All the three (da) None
+(a) Only one
+(b) Only two
+(c) All the three
+(da) None
 ```
 
 ## Q42
@@ -1556,8 +1644,10 @@ Ill. All types of UAVs can use battery
 only as a source of power supply.
 How many of the statements giver
 above are correct?
-(a) Only one (b) Only two
-(c) All the three (d) None
+(a) Only one
+(b) Only two
+(c) All the three
+(d) None
 ```
 
 ## Q43
@@ -1589,8 +1679,10 @@ II. Lithium
 IV. Nickel
 How many of the above usually make u)
 battery cathodes?
-(a) Only one (b) Only two
-(c) Only three (d) All the four
+(a) Only one
+(b) Only two
+(c) Only three
+(d) All the four
 ```
 
 ## Q44
@@ -1838,11 +1930,34 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following pairs :
+State Description
+I. Arunachal : The capital is named after
+Pradesh a fort, and the State has
+two National Parks
+Il. Nagaland : The State came into exis-
+tence on the basis of a
+Constitutional Amendment
+Act
+lil. Tripura : Initially a Part ‘C’ State,
+it became a centrally
+administered territory with
+the reorganization of
+States in 1956 and later
+attained the status of
+a full-fledged State
+
+How many of the above pairs ar
+correctly matched?
+
+- (a) Only one
+- (b) Only two
+- (c) All the three
+- (d) None
 
 **Raw text (unparsed):**
 ```text
@@ -1865,8 +1980,10 @@ a full-fledged State
 
 How many of the above pairs ar
 correctly matched?
-(a) Only one (b) Only two
-(c) All the three (ad) None
+(a) Only one
+(b) Only two
+(c) All the three
+(ad) None
 ```
 
 ## Q53
@@ -1901,7 +2018,8 @@ How many of the above’ were
 established as per the provisions of
 the Constitution of India?
 y
-(a) Only one (b) Only two
+(a) Only one
+(b) Only two
 2 (c) All the three None
 ```
 
@@ -1918,11 +2036,30 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following statements :
+t
+I. The Constitution of India explicitly
+mentions that in certain spheres
+e the Governor of a State acts in
+his/her own discretion.
+Il. The President of India can, of
+his/her own, reserve a bill passed
+by a State Legislature for his/her
+consideration without it being
+forwarded by the Governor of the
+State concerned.
+Which of the statements given above
+is/are correct?
+i
+
+- (a) I only
+- (b) II only
+- (c) Both I and II
+- (d) Neither I nor II
 
 **Raw text (unparsed):**
 ```text
@@ -1960,11 +2097,32 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following pairs :
+Provision in the Stated under
+2 Constitution of India
+I. Separation of Judiciary : The Directive
+from the Executive in Principles
+the public services of of the State
+the State Policy
+Il. Valuing and preserving : The Funda-
+of the rich heritage of mental Duties
+our composite culture
+III. Prohibition of employ- : The Funda-
+ment of children below mental Rights
+the age of 14 years in
+factories
+1e
+How many of the above pairs are
+correctly matched?
+
+- (a) Only one
+- (b) Only two
+- (c) All the three
+- (d) None
 
 **Raw text (unparsed):**
 ```text
@@ -1985,10 +2143,10 @@ factories
 1e
 How many of the above pairs are
 correctly matched?
-(a) Only one (b) Only two
-(c) All the three (d) None
-
-25 [ PTO.
+(a) Only one
+(b) Only two
+(c) All the three
+(d) None
 ```
 
 ## Q56
@@ -2069,8 +2227,11 @@ Information Enterprises
 
 How many of the above pairs ar
 correctly matched?
-(a) Only one (b) Only two
-| (c) All the three (d) None
+(a) Only one
+(b) Only two
+|
+(c) All the three
+(d) None
 ```
 
 ## Q58
@@ -2086,14 +2247,34 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following subjects under th
+Constitution of India :
+I. List List, in the Sevent
+Schedule
+Il. Extent of the executive power of
+State
+Ill. Conditions of the Governor’s office
+
+For a constitutional amendment with
+respect to which of the above,
+; ratification by the Legislatures of not
+less than one-half of the States is
+required before presenting the bill to the
+President of India for assent?
+
+- (a) 1 and II only ]
+- (b) Il and III only
+- (c) 1 and III only
+- (d) I, Il and Il
 
 **Raw text (unparsed):**
 ```text
+25 [ PTO.
+
 58. Consider the following subjects under th
 Constitution of India :
 I. List List, in the Sevent
@@ -2109,7 +2290,8 @@ less than one-half of the States is
 required before presenting the bill to the
 President of India for assent?
 (a) 1 and II only
-] (b) Il and III only
+]
+(b) Il and III only
 (c) 1 and III only
 ; (d) I, Il and Il
 ```
@@ -2166,14 +2348,30 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following activities :
+I. Production of crude oil
+Il. Refining, storage and distribution
+of petroleum
+Ill. Marketing and sale of petroleum
+products
+1e IV. Production of natural gas
+th How many of the above activities are
+regulated by the Petroleum and Natural
+Gas Regulatory Board in our country?
+
+- (a) Only one
+- (b) Only two
+- (c) Only three
+- (d) All the four
 
 **Raw text (unparsed):**
 ```text
+27
+
 60. Consider the following activities :
 I. Production of crude oil
 Il. Refining, storage and distribution
@@ -2184,10 +2382,10 @@ products
 th How many of the above activities are
 regulated by the Petroleum and Natural
 Gas Regulatory Board in our country?
-(a) Only one (b) Only two
-(c) Only three (d) All the four
-
-27
+(a) Only one
+(b) Only two
+(c) Only three
+(d) All the four
 ```
 
 ## Q61
@@ -2425,11 +2623,30 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following statements in
+respect of RTGS and NEFT :
+I. In RTGS, the settlement time is
+instantaneous while in case ol
+NEFT, it takes some time to settle
+payments.
+
+Il. In RTGS, the customer is charged
+for inward transactions while that
+! is not the case for NEFT.
+III. Operating hours for RTGS are
+P restricted on certain days while this
+is not true for NEFT.
+Which of the statements given above
+is/are correct?
+
+- (a) I only
+- (b) I and II
+- (c) I and IIl
+- (d) Ill only
 
 **Raw text (unparsed):**
 ```text
@@ -2448,8 +2665,10 @@ P restricted on certain days while this
 is not true for NEFT.
 Which of the statements given above
 is/are correct?
-(a) I only (b) I and II
-(c) I and IIl (d) Ill only
+(a) I only
+(b) I and II
+(c) I and IIl
+(d) Ill only
 ```
 
 ## Q69
@@ -2465,11 +2684,25 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following countries :
+I. United Arab Emirates
+II. France
+Ill. Germany
+IV. Singapore
+V. Bangladesh
+How many countries amongst the above
+are there other than India where
+international merchant payments are
+accepted under UPI?
+
+- (a) Only two
+- (b) Only three
+- (c) Only four
+- (d) All the five
 
 **Raw text (unparsed):**
 ```text
@@ -2483,8 +2716,10 @@ How many countries amongst the above
 are there other than India where
 international merchant payments are
 accepted under UPI?
-(a) Only two (b) Only three
-(c) Only four (da) All the five
+(a) Only two
+(b) Only three
+(c) Only four
+(da) All the five
 ```
 
 ## Q70
@@ -2648,11 +2883,22 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following fruits :
+I. Papaya
+II. Pineapple
+Ill. Guava
+How many of the above were introduced
+in India by the Portuguese in the
+sixteenth and seventeenth centuries?
+
+- (a) Only one
+- (b) Only two
+- (c) All the three
+- (d) None
 
 **Raw text (unparsed):**
 ```text
@@ -2663,8 +2909,10 @@ Ill. Guava
 How many of the above were introduced
 in India by the Portuguese in the
 sixteenth and seventeenth centuries?
-(a) Only one (b) Only two
-(c) All the three (d) None
+(a) Only one
+(b) Only two
+(c) All the three
+(d) None
 ```
 
 ## Q76
@@ -2680,11 +2928,24 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following countries :
+I. United Kingdom
+Il. Denmark
+Ill. New Zealand
+IV. Australia
+d V. Brazil
+How many of the above countries have
+more than four time zones?
+ja
+
+- (a) All the five
+- (b) Only four
+- (c) Only three
+- (d) Only two
 
 **Raw text (unparsed):**
 ```text
@@ -2697,11 +2958,11 @@ d V. Brazil
 How many of the above countries have
 more than four time zones?
 ja
-(a) All the five (b) Only four
+(a) All the five
+(b) Only four
 
-(c) Only three (d) Only two
-
-33
+(c) Only three
+(d) Only two
 ```
 
 ## Q77
@@ -2717,14 +2978,31 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following statements :
+I. Anadyr in Siberia and Nome in
+Alaska are a few kilometers from
+each other, but when people are
+waking up and getting set for
+breakfast in these cities, it would
+be different days.
+II. When it is Monday in Anadyr, it is
+Tuesday in Nome.
+- Which of the statements given above
+is/are correct?
+
+- (a) 1 only
+- (b) II only
+- (c) Both I and Il
+- (d) Neither I nor II
 
 **Raw text (unparsed):**
 ```text
+33
+
 77. Consider the following statements :
 I. Anadyr in Siberia and Nome in
 Alaska are a few kilometers from
@@ -2842,11 +3120,25 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following statements :
+Statement I :
+Some rare earth elements are used
+in the manufacture of flat television
+screens and computer monitors.
+Statement II :
+Some rare earth elements have
+phosphorescent properties.
+Which one of the following is correct in
+respect of the above statements?
+
+- (a) Both Statement I and Statement II are correct and Statement II explains Statement I
+- (b) Both Statement I and Statement II are correct but Statement II does not explain Statement I
+- (c) Statement I correct but Statement II is not correct
+- (d) Statement I is not correct but . Statement II is correct
 
 **Raw text (unparsed):**
 ```text
@@ -2866,7 +3158,8 @@ explains Statement I
 (b) Both Statement I and Statement II
 are correct but Statement II does
 not explain Statement I
-> (c) Statement I correct but
+>
+(c) Statement I correct but
 Statement II is not correct
 (d) Statement I is not correct but
 . Statement II is correct
@@ -2926,11 +3219,22 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following space missions :
+I. Axiom-4
+Il. SpaDeX
+Ill. Gaganyaan
+How many of the space missions giver
+above encourage and support micro
+gravity research?
+
+- (a) Only one
+- (b) Only two
+- (c) All the three
+- (d) None
 
 **Raw text (unparsed):**
 ```text
@@ -2941,8 +3245,10 @@ Ill. Gaganyaan
 How many of the space missions giver
 above encourage and support micro
 gravity research?
-(a) Only one (b) Only two
-(c) All the three (da) None
+(a) Only one
+(b) Only two
+(c) All the three
+(da) None
 ```
 
 ## Q84
@@ -2994,11 +3300,17 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Artificial way of causing rainfall to reduce
+air pollution makes use of
+
+- (a) silver iodide and potassium iodide
+- (b) silver nitrate and potassium iodide
+- (c) silver iodide and potassium nitrate 1
+- (d) silver nitrate and potassium ) chloride 1
 
 **Raw text (unparsed):**
 ```text
@@ -3369,13 +3681,13 @@ is/are correct?
 - (c) I and IV
 - (d) None of the above statements is correct
 
-## Q92
+## Q99
 ```yaml
-id: PRE-2025-GS1-092
+id: PRE-2025-GS1-099
 phase: prelims
 year: 2025
 paper: gs-paper-1
-number: 92
+number: 99
 page: 43
 marks: null
 negative_marks: null
@@ -3411,6 +3723,49 @@ is/are correct?
 
 l
 t
+```
+
+## Q100
+```yaml
+id: PRE-2025-GS1-100
+phase: prelims
+year: 2025
+paper: gs-paper-1
+number: 100
+page: 43
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+review_flags:
+- page-unconfirmed
+```
+
+**Question.** Consider the following statements :
+1 I. In the finals of the 45th Chess
+, Olympiad held in 2024, Gukesh
+Dommaraju became the world’s
+youngest winner after defeating
+c the Russian player Ian
+' Nepomniachtchi.
+1 II. Abhimanyu Mishra, an American
+chess player, holds the record of
+e becoming world’s youngest ever
+t Grandmaster.
+
+Which of the statements given above
+is/are correct?
+
+- (a) I only
+- (b) II only
+- (c) Both I and II S
+- (d) Neither I nor II
+
+**Raw text (unparsed):**
+```text
 f 100. Consider the following statements :
 1 I. In the finals of the 45th Chess
 , Olympiad held in 2024, Gukesh

@@ -85,9 +85,10 @@ export function ScannedPageOcr({
     >
       <h2 className="font-semibold">Scanned page {page} — local OCR preview</h2>
       <p className="mt-1 text-xs text-muted">
-        English machine suggestion only, not a verified PDF quotation or searchable index. Local
-        Linux Tesseract and PDFs up to 8 MiB are supported; no AI upload or study credit. Temporary
-        files are normally cleaned, but a crash may leave residue.
+        English machine suggestion only, not a verified PDF quotation. It reads one page of a PDF up
+        to 8 MiB with Tesseract on this computer; no AI upload or study credit. To search and study
+        the whole book, use “Make searchable” in the library. Temporary files are normally cleaned,
+        but a crash may leave residue.
       </p>
       <div className="mt-2 flex gap-2">
         <Button disabled={busy} onClick={() => void preview()}>

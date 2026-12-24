@@ -12,7 +12,7 @@ source_sha256: b0797b3bfe4f9b89a388fa0a8e51a5c03ffb71aadaa34be9cdedb63c071c9d8d
 retrieved_at: '2026-11-01T10:26:11Z'
 page_count: 48
 parser: pyq-tools 0.1.0
-question_count: 77
+question_count: 76
 expected_question_count: 80
 verified_count: 0
 ---
@@ -297,29 +297,7 @@ and 8! is the smallest?
 (a)
 )
 r
-```
 
-## Q10
-```yaml
-id: PRE-2022-CSAT-010
-phase: prelims
-year: 2022
-paper: csat
-number: 10
-page: 7
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 10. The digits 1 to 9 are arranged in three
 rows in such a way that each row
 3 contains three digits, and the number
@@ -472,7 +450,8 @@ as passing)?
 f
 (a) 2
 t *
-) (b) 3
+)
+(b) 3
 
 () 4
 
@@ -782,11 +761,19 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** The letters A, B, C, D and E are arranged
+in such a way that there are exactly two
+letters between A and E. How many
+such arrangements are possible?
+
+- (a) 12
+- (b) 18
+- (c) 24
+- (d) 36
 
 **Raw text (unparsed):**
 ```text
@@ -794,9 +781,11 @@ tags: []
 in such a way that there are exactly two
 letters between A and E. How many
 such arrangements are possible?
-(a) 12 (b) 18
+(a) 12
+(b) 18
 
-(c) 24 (d) 36
+(c) 24
+(d) 36
 ```
 
 ## Q25
@@ -845,11 +834,19 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** On one side of a 1:01 km long road,
+101 plants are planted at equal distance
+from each other. What is the total
+distance between 5 consecutive plants?
+
+- (a) 40 m
+- (b) 40-4 m
+- (c) 50m
+- (d) 50°5 m
 
 **Raw text (unparsed):**
 ```text
@@ -858,9 +855,11 @@ tags: []
 from each other. What is the total
 distance between 5 consecutive plants?
 
-(a) 40 m (b) 40-4 m
+(a) 40 m
+(b) 40-4 m
 
-(c) 50m (dq) 50°5 m
+(c) 50m
+(dq) 50°5 m
 ```
 
 ## Q27
@@ -891,7 +890,8 @@ and three different roads from A to C.
 In how many different ways can one
 travel from A to C using these roads?
 
-(a) 10 (b) 13
+(a) 10
+(b) 13
 
 (c) 15 (a) 36
 ]
@@ -910,11 +910,25 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
+review_flags:
+- number-unconfirmed
 ```
 
-**Question.** 
+**Question.** A has some coins. He gives half of the
+coins and 2 more to B. B gives half of
+the coins and 2 more to C. Cgives half of
+the coins and 2 more to D. The number
+of coins D has now, is the smallest two-
+digit number. How many coins does A
+have in the beginning?
+t
+
+- (a) 76
+- (b) 68
+- (c) 60
+- (d) 52
 
 **Raw text (unparsed):**
 ```text
@@ -926,9 +940,11 @@ of coins D has now, is the smallest two-
 digit number. How many coins does A
 have in the beginning?
 t
-(a) 76 (b) 68
+(a) 76
+(b) 68
 
-(c) 60 (d) 52
+(c) 60
+(d) 52
 )
 ```
 
@@ -956,7 +972,8 @@ tags: []
 29. In the series AABABCABCDABCDE..,
 , which letter appears at the 100th place?
 
-(a) G (b) H
+(a) G
+(b) H
 
 (c) I (a) J
 
@@ -976,15 +993,11 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
-
-**Raw text (unparsed):**
-```text
-30. Three persons A, B and C are standing
+**Question.** Three persons A, B and C are standing
 in a queue not necessarily in the same
 order. There are 4 persons between
 A and B, and 7 persons between B
@@ -993,10 +1006,13 @@ C and 13 behind A, what could be
 the minimum number of persons in
 the queue?
 
-(a) 22 (b) 28
+- (a) 22
+- (b) 28
+- (c) 32
+- (d) 38
 
-(c) 32 (d) 38
-
+**Raw text (unparsed):**
+```text
 17 P.T.O.
 
 Directions for the following 4 (four) items :
@@ -1044,6 +1060,21 @@ Darwinian laws are acceptable just like the laws
 proposed by Copernicus, Galileo, Newton and
 Einstein—sets of natural laws that explain
 natural phenomena in the universe.
+
+30. Three persons A, B and C are standing
+in a queue not necessarily in the same
+order. There are 4 persons between
+A and B, and 7 persons between B
+’ and C. If there are 11 persons ahead of
+C and 13 behind A, what could be
+the minimum number of persons in
+the queue?
+
+(a) 22
+(b) 28
+
+(c) 32
+(d) 38
 ```
 
 ## Q31
@@ -1251,11 +1282,27 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the Question two
+Statements given below in respect of
+three cities P, Q and R in a State :
+Question : How far is city P from
+city QO?
+Statement-1 : City Q is 18 km from
+city R.
+Statement-2 : City P is 43 km from
+city R.
+Which one of the following is correct
+in respect of the Question and the
+Statements?
+
+- (a) Statement-1 alone is sufficient to answer the Question
+- (b) Statement-2 alone is sufficient to answer the Question
+- (c) Both Statement—1 and are sufficient to answer the Question
+- (d) Both Statement—1 and Statement-—2 are not sufficient to answer the Question
 
 **Raw text (unparsed):**
 ```text
@@ -1335,15 +1382,40 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
+review_flags:
+- number-unconfirmed
+- page-unconfirmed
 ```
 
-**Question.** 
+**Question.** 23 [ P.T.O.
 
-**Raw text (unparsed):**
-```text
-40. Eight students A, B, C, D, E, F, Gand H
+Directions for the following 4 (four) items :
+Read the following two passages and answer
+the items that follow the passages. Your
+answers to these items should be based on
+the passages only.
+
+Passage—1
+For two or three generations past, ever-
+increasing numbers of individuals have been
+living as workers merely, not as human beings.
+An excessive amount of labour is rule today
+in every circle of society, with the result that
+man’s spiritual element cannot thrive. He finds
+it very difficult to spend his little leisure in
+serious activities. He does not want to think;
+or he cannot even if he wants to. He seeks not
+self-improvement, but entertainment which
+would enable him to be mentally idle and
+to forget his usual activities. Therefore, the
+so-called culture of our age is dependant
+more on cinema than on theatre, more on
+newspapers, magazines and crime stories than
+on serious literature.
+
+Eight students A, B, C, D, E, F, Gand H
 sit around a circular table, equidistant
 from each other, facing the centre of the
 table, not necessarily in the same order.
@@ -1351,11 +1423,14 @@ B and D sit neither adjacent to C nor
 opposite to C. A sits in between E and D,
 and F sits in between B and H. Which
 one of the following is definitely correct?
-(a) in between A and G
-(b) C sits opposite to G
-] (c) E sits opposite to F
-(a) None of the above
 
+- (a) in between A and G
+- (b) C sits opposite to G ]
+- (c) E sits opposite to F
+- (d) None of the above
+
+**Raw text (unparsed):**
+```text
 23 [ P.T.O.
 
 Directions for the following 4 (four) items :
@@ -1381,6 +1456,20 @@ so-called culture of our age is dependant
 more on cinema than on theatre, more on
 newspapers, magazines and crime stories than
 on serious literature.
+
+40. Eight students A, B, C, D, E, F, Gand H
+sit around a circular table, equidistant
+from each other, facing the centre of the
+table, not necessarily in the same order.
+B and D sit neither adjacent to C nor
+opposite to C. A sits in between E and D,
+and F sits in between B and H. Which
+one of the following is definitely correct?
+(a) in between A and G
+(b) C sits opposite to G
+]
+(c) E sits opposite to F
+(a) None of the above
 ```
 
 ## Q41
@@ -1597,11 +1686,26 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** A person X wants to distribute some
+pens among six children A, B, C, D, E
+'
+and F. Suppose A gets twice the number
+of pens received by B, three times that
+.
+of C, four times that of D, five times that
+of E and six times that of F. What is
+the minimum number of pens X should
+buy so that the number of pens each
+E one gets is an even number?
+
+- (a) 147
+- (b) 150
+- (c) 294
+- (d) 300
 
 **Raw text (unparsed):**
 ```text
@@ -1883,7 +1987,8 @@ find out the PIN with certainty?
 /
 (b) 8
 
-- (c) 10
+-
+(c) 10
 f
 
 12
@@ -1957,11 +2062,18 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** What is the remainder when
+91x92x93x94x95x
+is divided by 1261?
+
+- (a) 3 3
+- (b) 2
+- (c) 1
+- (d) 0
 
 **Raw text (unparsed):**
 ```text
@@ -1988,11 +2100,26 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following statements in
+1 respect of a rectangular sheet of length
+5 20 cm and breadth 8 cm :
+1. It is possible to cut the sheet
+exactly into 4 square sheets.
+2. It is possible to cut the sheet into
+10 triangular sheets of equal area.
+
+Which of the above statements is/are
+correct?
+1
+
+- (a) 1 only
+- (b) 2 only
+- (c) Both 1 and 2
+- (d) Neither 1 nor 2
 
 **Raw text (unparsed):**
 ```text
@@ -2298,11 +2425,24 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Consider the following statements :
+1. Between 3:16 p.m. and 3:17 p.m.,
+both hour hand and minute hand
+coincide.
+2. Between 4:58 p.m. and 4:59 p.m.,
+both minute hand and second
+hand coincide.
+Which of the above statements is/are
+correct?
+
+- (a) 1 only
+- (b) 2 only
+- (c) Both 1 and 2
+- (d) Neither 1 nor 2 i
 
 **Raw text (unparsed):**
 ```text
@@ -2385,7 +2525,8 @@ expenditure on item A?
 (a) a (b)
 5
 155 250
-(c) — (d) dj) —
+(c) —
+(d) dj) —
 5 5
 
 39 ;
@@ -2672,11 +2813,18 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** What is the number of numbers of the
+form where X and Y are distinct
+non-zero digits?
+
+- (a) 72 1
+- (b) 81 1
+- (c) 90 1
+- (d) 100
 
 **Raw text (unparsed):**
 ```text

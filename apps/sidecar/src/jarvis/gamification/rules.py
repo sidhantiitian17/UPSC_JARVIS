@@ -36,7 +36,12 @@ def level_for(xp: int) -> int:
 
 
 def compute_progress(
-    days: dict[date, DayStats], today: date, goal: int, bad_days: set[date], bad_goal: int
+    days: dict[date, DayStats],
+    today: date,
+    goal: int,
+    bad_days: set[date],
+    bad_goal: int,
+    unmet_bad_days: set[date] | frozenset[date] = frozenset(),
 ) -> dict:
     events: list[dict] = []
 
@@ -64,7 +69,7 @@ def compute_progress(
                 while level_for(xp_total) > level:
                     level += 1
                     log(d, "level_up", f"Level {level} reached")
-            qualifies = s.minutes >= threshold
+            qualifies = s.minutes >= threshold and d not in unmet_bad_days
             if d == today and not qualifies:
                 at_risk = streak > 0
             elif qualifies:
