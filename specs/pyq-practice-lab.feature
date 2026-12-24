@@ -47,3 +47,17 @@ Feature: PYQ practice lab with original booklets
     Then lab answers, notes, bookmarks and attempts are removed
     And a schema 27 backup restores them
     And schema 21 to 26 backups upgrade with an empty lab history
+
+  Scenario: Full-length mock with negative marking
+    Given a saved 2025 booklet opened as a 100-question GS or 80-question CSAT sheet
+    When the owner keeps the default penalty of one third or picks another before starting
+    And submits or runs out of time
+    Then the result shows marks out of 200, correct, wrong, blank and time taken as a practice score
+    And a CSAT result shows the 33% qualifying line of 66 marks
+    And the result is kept in the lab journal across a restart
+
+  Scenario: A paper without an official key has no marks
+    Given a booklet or private PDF without an official key
+    When the owner submits it
+    Then only answered, blank and time taken are shown
+    And no penalty choice is offered

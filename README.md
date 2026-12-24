@@ -15,9 +15,9 @@ Local-first, gamified study OS for UPSC CSE 2028 (English medium, Sociology opti
 | Privacy and data | Local-only study-model transport, secure OS-backed key storage, guarded deletion and private one-ZIP desktop export and guarded desktop/CLI restore to a new DB | Windows native dialog acceptance, clean-machine restore exercise and full portable-profile packaging |
 | Future modules | See the roadmap; browser/interview are not completed products | Focus browser, interview, full official-corpus simulations and further roadmap work; bounded original synthetic CSAT and local horizon preview exist |
 
-**NotebookLM:** Settings offers a [manual browser handoff](docs/notebooklm-handoff.md) for documents you have rights to upload to Google. This handoff does not upload files or transfer Telegram content.
+**NotebookLM:** Settings offers a manual browser handoff for documents you have rights to upload to Google. This handoff does not upload files or transfer Telegram content.
 
-The [166-feature evidence inventory](docs/REUSE-AND-EVIDENCE.md) at `3e918c9` identifies **62 bounded implemented/test-source features, 53 partial, 51 not evidenced**. This is not a weighted completion percentage, independent test receipt, or owner acceptance. Practice verdicts are not official UPSC marks.
+The 166-feature catalogue in [`docs/01-FEATURES.md`](docs/01-FEATURES.md) is a vision, not a completion count. Practice verdicts are not official UPSC marks.
 
 ## Kahan se padhein (Hinglish)
 | Document | Kya hai |
@@ -26,8 +26,6 @@ The [166-feature evidence inventory](docs/REUSE-AND-EVIDENCE.md) at `3e918c9` id
 | [`docs/architecture.md`](docs/architecture.md) | Final architecture (simple stack, ADRs, "Don't use now") |
 | [`docs/01-FEATURES.md`](docs/01-FEATURES.md) | 166 features, 16 modules, phase + difficulty |
 | [`docs/02-REPO-BOM.md`](docs/02-REPO-BOM.md) | Har GitHub repo: verified, license, use/sidecar/reference |
-| [`docs/REUSE-AND-EVIDENCE.md`](docs/REUSE-AND-EVIDENCE.md) | 166-feature vision vs snapshot evidence, reuse credits, content permissions aur next priorities |
-| [`docs/11-WINDOWS-OWNER-TEST.md`](docs/11-WINDOWS-OWNER-TEST.md) | Windows source setup, installer blockers aur real-device acceptance runbook |
 | [`docs/03-FREE-AI-STRATEGY.md`](docs/03-FREE-AI-STRATEGY.md) | Free quota + context bachane ka tareeka |
 | [`docs/04-UX-STRATEGY.md`](docs/04-UX-STRATEGY.md) | JTBD, North Star, ethics, screen map |
 | [`docs/05-VIBE-CODING-PLAYBOOK.md`](docs/05-VIBE-CODING-PLAYBOOK.md) | Bina coding ke build kaise karein (prompts, Windows notes) |
@@ -40,11 +38,11 @@ The [166-feature evidence inventory](docs/REUSE-AND-EVIDENCE.md) at `3e918c9` id
 
 ## Reuse and credits
 
-UPSC CSE 2028 preparation: existing local-first code, with py-fsrs, PDF.js, pypdfium2, SQLite/FTS5, sqlite-vec, PyYAML, HTTPX, React and Electron. Their own licenses/third-party notices apply. [Credits and evidence inventory](docs/REUSE-AND-EVIDENCE.md) records versions and scope. The 166-feature catalogue is a vision, not a completed feature count; Windows acceptance, model quality and educational accuracy are separately verified. Code licensing does not establish rights to redistribute educational content.
+UPSC CSE 2028 preparation: existing local-first code, with py-fsrs, PDF.js, pypdfium2, SQLite/FTS5, sqlite-vec, PyYAML, HTTPX, React and Electron. Their own licenses/third-party notices apply. [`docs/02-REPO-BOM.md`](docs/02-REPO-BOM.md) records versions and licences. The 166-feature catalogue is a vision, not a completed feature count; Windows acceptance, model quality and educational accuracy are separately verified. Code licensing does not establish rights to redistribute educational content.
 
 ## Pehla kadam: Windows owner test (source only)
 
-Read the [Windows owner runbook](docs/11-WINDOWS-OWNER-TEST.md). Use a normal user account, the approved exact integration revision, Node 22+, **pnpm 10.28.0** (package-manager pin), [uv](https://docs.astral.sh/uv/), Python 3.12 and Git. Check existing tools before approving any missing dependency downloads. A public clone may not contain the latest local integration commit; verify the transferred revision and use an isolated test profile. Do not overwrite an existing study database.
+Use a normal user account, the approved exact integration revision, Node 22+, **pnpm 10.28.0** (package-manager pin), [uv](https://docs.astral.sh/uv/), Python 3.12 and Git. Check existing tools before approving any missing dependency downloads. A public clone may not contain the latest local integration commit; verify the transferred revision and use an isolated test profile. Do not overwrite an existing study database.
 
 From the approved source checkout (initial dependency downloads must be approved):
 
@@ -71,7 +69,7 @@ Pehli baar app khulne par:
 1. **Settings** mein test Library folder aur Vault folder chuno. Real credentials ya model download zaroori nahi.
 2. **Study** mein authorized test PDF add karo, paragraph par Start here, phir End here. Offline source-text cloze recall ka candidate flow model ke bina try karo.
 3. PYQ practice, Mains manual timed answer, offline Current Affairs snapshot aur Review ki persistence verify karo. Actual scores aur skip/blockers record karo.
-4. Optional [Settings → Local model](docs/14-LOCAL-MODEL-SETUP.md) mein installed endpoint/tag save karo, synthetic ping test karo, phir separately trust karke study use enable karo. Benchmark ke bina model quality claim nahi. Study inputs ke liye live cloud key ki zaroorat nahi; provider aliases/model terms aur quality ko verified mat samjho.
+4. Optional Settings → Local model mein installed endpoint/tag save karo, synthetic ping test karo, phir separately trust karke study use enable karo. Benchmark ke bina model quality claim nahi. Study inputs ke liye live cloud key ki zaroorat nahi; provider aliases/model terms aur quality ko verified mat samjho.
 
 This is **not a packaged `.exe`**. The installer still requires bundled sidecar/runtime/config resources, native dependencies, product identity, notices and Windows verification. The uv flags prevent uv fetching/syncing at launch, not all app network activity.
 
@@ -84,7 +82,7 @@ pnpm verify
 pnpm --filter desktop build
 pnpm --filter desktop e2e
 ```
-Synchronize the separately locked PYQ/brain tool environments before full verification if needed, after approving downloads. See [the runbook](docs/11-WINDOWS-OWNER-TEST.md). Rules for agents: [CLAUDE.md](CLAUDE.md). Roadmap: [ALL.md](agents/roadmap/ALL.md).
+Optional sidecar extras are installed only when wanted: `cd apps/sidecar && uv sync --extra audio --extra telegram`. Synchronize the separately locked PYQ/brain tool environments before full verification if needed, after approving downloads. Rules for agents: [CLAUDE.md](CLAUDE.md). Roadmap: [ALL.md](agents/roadmap/ALL.md).
 
 ## Current Affairs: offline headline digest
 
@@ -99,13 +97,12 @@ and [PIB copyright policy](https://www.pib.gov.in/content/3604_2_CopyrightPolicy
 The feature reuses the existing FastAPI/SQLite sidecar and Python’s
 [ElementTree](https://docs.python.org/3.12/library/xml.etree.elementtree.html), with no new
 third-party dependencies and no copied source code or editorial archive.
-See [offline import details and limitations](docs/10-CURRENT-AFFAIRS.md).
 
 ## Private local study backup
 
 Local-model and Focus Guard device consent and coach/speech router destinations and revisions are not transferred in backup or restore. Older archives containing excluded authority are refused; export a fresh filtered archive from the original profile.
 
-Private one-ZIP export and restore to a distinct new database in desktop Settings (source-level tested), plus the backup/restore CLI, preserve study sessions, practice and revision state without replacing your active profile. The ZIP contains private study data and must not be shared. [Linux-verified commands and limitations](docs/STUDY_BACKUP.md).
+Private one-ZIP export and restore to a distinct new database in desktop Settings (source-level tested), plus the backup/restore CLI, preserve study sessions, practice and revision state without replacing your active profile. The ZIP contains private study data and must not be shared.
 
 ## Licence
 Abhi tay nahi. Public karne se pehle dependencies ke licenses (aur model weights ke terms) `docs/02-REPO-BOM.md` mein dobara check karo.
@@ -154,7 +151,7 @@ answer advice. Hit rates use only timely owner-confirmed attempts whose question
 repeat attempts count as attempts, with a distinct-question count shown beside the rate. An empty
 sample has no rate. No results or question text leave the device for this feature.
 
-**External mock results** keeps owner-supplied CSV practice scores in a separate, local Insights ledger. Preview before saving, reimport without duplicates, and clear only this ledger in Settings → Privacy. [CSV format and retention](docs/19-EXTERNAL-MOCK-RESULTS.md).
+**External mock results** keeps owner-supplied CSV practice scores in a separate, local Insights ledger. Preview before saving, reimport without duplicates, and clear only this ledger in Settings → Privacy.
 
 **Practice Insights** separates current eligible scores from earlier revisions, unscored attempts,
 timeouts, skips, changed prompts and invalid receipts. It shows median time and your explicit mistake
@@ -284,7 +281,7 @@ invented aliases or malformed output leave the deterministic local ordering.
 No video discovery, provider fetching or watch-link creation occurs via the model.
 
 ### Optional code customization (work-order handoff)
-JARVIS can prepare a code-only work order for manual review in an isolated OpenCode environment. OpenCode is an independent MIT-licensed project by [Anomaly/opencode](https://github.com/anomalyco/opencode); no source or dependency is embedded here. See [the handoff and isolation requirements](docs/OPENCODE-HANDOFF.md). This export does not run commands, publish branches, or authorize code changes.
+JARVIS can prepare a code-only work order for manual review in an isolated OpenCode environment. OpenCode is an independent MIT-licensed project by [Anomaly/opencode](https://github.com/anomalyco/opencode); no source or dependency is embedded here. It needs an isolated environment of your own. This export does not run commands, publish branches, or authorize code changes.
 
 The daily coach also delivers one **foreground in-app briefing** across JARVIS screens at
 your selected local time. It reads the six daily study facts locally and records only the
