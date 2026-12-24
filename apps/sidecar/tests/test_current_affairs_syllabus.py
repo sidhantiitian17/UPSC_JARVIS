@@ -57,7 +57,8 @@ def test_reverse_only_exact_live_owner_links_with_bounded_metadata(tmp_path, mon
         assert len(first["items"]) == 50 and len(second["items"]) == 2
         rows = first["items"] + second["items"]
         assert {r["url"] for r in rows} == set(urls[:52])
-        assert set(rows[0]) == {"source_id", "source_name", "title", "url", "published_at", "provenance"}
+        headline = {"source_id", "source_name", "title", "url", "published_at", "provenance", "summary"}
+        assert set(rows[0]) == headline and rows[0]["summary"] is None
         assert all(r["provenance"] == "owner_supplied_snapshot" for r in rows)
         state.conn.execute("delete from current_affairs_entry where url=?", (urls[0],))
         assert load()["total"] == 51

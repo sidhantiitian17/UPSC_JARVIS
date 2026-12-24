@@ -6,6 +6,18 @@ import { AppRoutes } from '../routes'
 
 const SOURCE = {
   id: 'pib-press-releases',
+  kind: 'feed',
+  role: 'news',
+  licence_note: 'Read the policy first.',
+  live: {
+    enabled: false,
+    last_attempt: null as string | null,
+    last_success: null as string | null,
+    next_check: null,
+    error: null,
+    new_items: 0,
+    skipped: 0
+  },
   name: 'Press Information Bureau (PIB)',
   feed_url: 'https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1',
   catalogue_url: 'https://www.pib.gov.in/ViewRss.aspx?lang=1&reg=1',
@@ -24,9 +36,11 @@ function setup({
   fail = false,
   hasEntry = false,
   hasPassage = false,
-  parentScope = false
+  parentScope = false,
+  liveOn = false
 } = {}): ReturnType<typeof vi.fn> {
   let imported = hasEntry
+  let fetched = false
   let saved = false
   let tracked: object[] = []
   let reading: {
@@ -190,12 +204,28 @@ function setup({
       }
     }
     if (path === '/current-affairs/sources') {
-      return { status: 200, body: { sources: [SOURCE], live_fetch_enabled: false } }
+      const source = { ...SOURCE, live: { ...SOURCE.live, enabled: liveOn } }
+      return { status: 200, body: { sources: [source], live_fetch_enabled: liveOn } }
+    }
+    if (path === '/current-affairs/fetch') {
+      fetched = true
+      const at = '2026-12-24T10:00:00Z'
+      const live = { ...SOURCE.live, enabled: true, last_attempt: at, last_success: at }
+      const source = { ...SOURCE, live: { ...live, new_items: 1 } }
+      return { status: 200, body: { sources: [source], live_fetch_enabled: true } }
     }
     if (path.startsWith('/current-affairs/digest')) {
       return {
         status: 200,
-        body: { day: null, timezone: 'Asia/Kolkata', items: imported ? [ENTRY] : [] }
+        body: {
+          day: null,
+          timezone: 'Asia/Kolkata',
+          items: fetched
+            ? [{ ...ENTRY, provenance: 'publisher_feed', summary: 'Short publisher note.' }]
+            : imported
+              ? [ENTRY]
+              : []
+        }
       }
     }
     if (path === `/current-affairs/import/${SOURCE.id}`) {
@@ -252,6 +282,23 @@ describe('Current Affairs desktop route', () => {
     expect(sourceLink).toHaveAttribute('target', '_blank')
     expect(sourceLink).toHaveAttribute('rel', 'noopener noreferrer')
     expect(screen.getByText(/unverified local snapshot/i)).toBeVisible()
+  })
+
+  it('shows headlines fetched on request with the publisher summary and their origin', async () => {
+    const api = setup({ liveOn: true })
+    const user = userEvent.setup()
+    expect(await screen.findByText(/checked once a day\.$/i)).toBeVisible()
+    expect(screen.queryByText(/no automatic downloads/i)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Check now' }))
+    expect(await screen.findByRole('link', { name: ENTRY.title })).toBeVisible()
+    expect(screen.getByText('Publisher summary: Short publisher note.')).toBeVisible()
+    expect(screen.getByText(/fetched from the publisher feed/)).toBeVisible()
+    expect(screen.queryByText(/unverified local snapshot/i)).not.toBeInTheDocument()
+    expect(api).toHaveBeenCalledWith({
+      method: 'POST',
+      path: '/current-affairs/fetch',
+      body: {}
+    })
   })
 
   it('filters by a date in India without retrieving the publisher page', async () => {

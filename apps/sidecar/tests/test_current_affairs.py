@@ -38,7 +38,10 @@ def test_registry_describes_manual_ingest_and_cites_first_party_links():
     assert result.status_code == 200
     registry = result.json()
     assert registry["live_fetch_enabled"] is False
-    assert registry["sources"] == [
+    assert not any(source["live"]["enabled"] for source in registry["sources"])
+    pib = next(source for source in registry["sources"] if source["id"] == SOURCE)
+    citation = ("id", "name", "feed_url", "catalogue_url", "copyright_url")
+    assert [{key: pib[key] for key in citation}] == [
         {
             "id": SOURCE,
             "name": "Press Information Bureau (PIB)",
