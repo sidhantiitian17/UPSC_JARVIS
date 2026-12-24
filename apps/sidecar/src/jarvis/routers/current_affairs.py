@@ -280,6 +280,8 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
                 return monthly.review(state.conn, sources, month, page, limit)
         except monthly.MonthError as exc:
             raise HTTPException(422, str(exc)) from exc
+        except tracker.TrackerConflict as exc:
+            raise HTTPException(409, str(exc)) from None
 
     @router.post("/related", response_model=study_links.RelatedOut)
     def find_related(body: study_links.RelatedQuery) -> study_links.RelatedOut:
@@ -312,11 +314,17 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
             raise HTTPException(400, "Confirm the change to your local study links.")
         try:
             with state.lock:
-                return study_links.update(state.conn, sources, body, remove=remove)
+                return study_links.update(
+                    state.conn, sources, body, remove=remove, on_chunk_removed=tracker.invalidate_link
+                )
         except KeyError as exc:
             raise HTTPException(404, "This saved headline or local study target no longer exists.") from exc
         except study_links.RelatedError as exc:
             raise HTTPException(422, str(exc)) from exc
+        except tracker.TrackerConflict as exc:
+            raise HTTPException(409, str(exc)) from None
+        except sqlite3.Error:
+            raise HTTPException(503, "Local link update unavailable.") from None
 
     @router.put("/related/link", response_model=study_links.RelatedOut)
     def save_link(body: study_links.LinkEdit) -> study_links.RelatedOut:
@@ -390,11 +398,15 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
     def perform_tracker(action: Callable[[], T]) -> T:
         try:
             with state.lock:
+                if state.conn.in_transaction:
+                    raise HTTPException(503, "Local tracker unavailable; reopen the local engine.")
                 return action()
         except tracker.TrackerConflict as exc:
             raise HTTPException(409, str(exc)) from exc
         except tracker.TrackerError as exc:
             raise HTTPException(400, str(exc)) from exc
+        except sqlite3.Error:
+            raise HTTPException(503, "Local tracker unavailable.") from None
         except KeyError as exc:
             raise HTTPException(404, "This headline is not in your saved digest.") from exc
 
@@ -410,6 +422,26 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
     def remove_tracker(body: tracker.TrackerDelete) -> Response:
         perform_tracker(lambda: tracker.remove(state.conn, sources, body))
         return Response(status_code=204)
+
+    def tracker_read_snapshot(action):
+        with state.lock:
+            if state.conn.in_transaction:
+                raise HTTPException(503, "Local tracker unavailable; reopen the local engine.")
+            state.conn.execute("begin")
+            try:
+                return action()
+            finally:
+                state.conn.execute("rollback")
+
+    @router.post("/tracker/passage/preview", response_model=tracker.SourcePreview)
+    def tracker_passage_preview(body: passage.PassageRequest):
+        return perform_tracker(
+            lambda: tracker_read_snapshot(lambda: tracker.preview_passage(state.conn, sources, body))
+        )
+
+    @router.post("/tracker/structured/use", response_model=tracker.StructuredReview)
+    def use_structured_tracker(body: tracker.StructuredUse):
+        return perform_tracker(lambda: tracker_read_snapshot(lambda: tracker.use(state.conn, sources, body)))
 
     def prepare_revision(
         ref: study_links.HeadlineRef,

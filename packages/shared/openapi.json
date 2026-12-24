@@ -692,7 +692,7 @@
           },
           "sources": {
             "items": {
-              "$ref": "#/components/schemas/PassageRef"
+              "$ref": "#/components/schemas/jarvis__library__compare__PassageRef"
             },
             "maxItems": 4,
             "minItems": 2,
@@ -1515,6 +1515,278 @@
           "repeats"
         ],
         "title": "CalibrationOut",
+        "type": "object"
+      },
+      "CandidateQuestionOut": {
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "question_id": {
+            "title": "Question Id",
+            "type": "string"
+          },
+          "stem": {
+            "title": "Stem",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "question_id",
+          "year",
+          "number",
+          "page",
+          "stem",
+          "options"
+        ],
+        "title": "CandidateQuestionOut",
+        "type": "object"
+      },
+      "CandidateQuestionRef": {
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "question_id": {
+            "title": "Question Id",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "question_id",
+          "year",
+          "number",
+          "page",
+          "revision"
+        ],
+        "title": "CandidateQuestionRef",
+        "type": "object"
+      },
+      "CandidateTheme": {
+        "properties": {
+          "counts_by_year": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts By Year",
+            "type": "object"
+          },
+          "distractor_noted_questions": {
+            "title": "Distractor Noted Questions",
+            "type": "integer"
+          },
+          "mistake_label_questions": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Mistake Label Questions",
+            "type": "object"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "omitted_questions": {
+            "title": "Omitted Questions",
+            "type": "integer"
+          },
+          "question_count": {
+            "title": "Question Count",
+            "type": "integer"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateQuestionRef"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "recent_question_count": {
+            "title": "Recent Question Count",
+            "type": "integer"
+          },
+          "recent_year_count": {
+            "title": "Recent Year Count",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "year_count": {
+            "title": "Year Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "node_id",
+          "title",
+          "question_count",
+          "year_count",
+          "counts_by_year",
+          "recent_question_count",
+          "recent_year_count",
+          "distractor_noted_questions",
+          "mistake_label_questions",
+          "questions",
+          "omitted_questions"
+        ],
+        "title": "CandidateTheme",
+        "type": "object"
+      },
+      "CandidateThemesOut": {
+        "properties": {
+          "enough_data": {
+            "title": "Enough Data",
+            "type": "boolean"
+          },
+          "multi_tagged_questions": {
+            "title": "Multi Tagged Questions",
+            "type": "integer"
+          },
+          "omitted_themes": {
+            "title": "Omitted Themes",
+            "type": "integer"
+          },
+          "roster_available": {
+            "title": "Roster Available",
+            "type": "boolean"
+          },
+          "tagged_questions": {
+            "title": "Tagged Questions",
+            "type": "integer"
+          },
+          "tagged_years": {
+            "title": "Tagged Years",
+            "type": "integer"
+          },
+          "themes": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateTheme"
+            },
+            "title": "Themes",
+            "type": "array"
+          },
+          "year_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year From"
+          },
+          "year_to": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year To"
+          },
+          "years": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateYear"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "roster_available",
+          "enough_data",
+          "year_from",
+          "year_to",
+          "tagged_years",
+          "tagged_questions",
+          "multi_tagged_questions",
+          "years",
+          "themes",
+          "omitted_themes"
+        ],
+        "title": "CandidateThemesOut",
+        "type": "object"
+      },
+      "CandidateYear": {
+        "properties": {
+          "duplicate_locator_rows": {
+            "title": "Duplicate Locator Rows",
+            "type": "integer"
+          },
+          "eligible_questions": {
+            "title": "Eligible Questions",
+            "type": "integer"
+          },
+          "local_rows": {
+            "title": "Local Rows",
+            "type": "integer"
+          },
+          "missing_tags": {
+            "title": "Missing Tags",
+            "type": "integer"
+          },
+          "multi_tagged_questions": {
+            "title": "Multi Tagged Questions",
+            "type": "integer"
+          },
+          "readable_rows": {
+            "title": "Readable Rows",
+            "type": "integer"
+          },
+          "tagged_questions": {
+            "title": "Tagged Questions",
+            "type": "integer"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "local_rows",
+          "readable_rows",
+          "duplicate_locator_rows",
+          "eligible_questions",
+          "tagged_questions",
+          "missing_tags",
+          "multi_tagged_questions"
+        ],
+        "title": "CandidateYear",
         "type": "object"
       },
       "Capacity": {
@@ -4174,7 +4446,7 @@
           },
           "sources": {
             "items": {
-              "$ref": "#/components/schemas/PassageRef"
+              "$ref": "#/components/schemas/jarvis__library__compare__PassageRef"
             },
             "maxItems": 4,
             "minItems": 2,
@@ -8358,31 +8630,23 @@
         "title": "PassageOut",
         "type": "object"
       },
-      "PassageRef": {
+      "PassageRef-Output": {
         "additionalProperties": false,
         "properties": {
-          "chunk_id": {
-            "maximum": 9.223372036854776e+18,
-            "minimum": 1.0,
-            "title": "Chunk Id",
-            "type": "integer"
-          },
-          "document_id": {
-            "maximum": 9.223372036854776e+18,
-            "minimum": 1.0,
-            "title": "Document Id",
-            "type": "integer"
-          },
-          "source_digest": {
+          "receipt": {
             "pattern": "^[a-f0-9]{64}$",
-            "title": "Source Digest",
+            "title": "Receipt",
+            "type": "string"
+          },
+          "target_id": {
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "title": "Target Id",
             "type": "string"
           }
         },
         "required": [
-          "document_id",
-          "chunk_id",
-          "source_digest"
+          "target_id",
+          "receipt"
         ],
         "title": "PassageRef",
         "type": "object"
@@ -13900,6 +14164,45 @@
         "title": "SourceEvidence",
         "type": "object"
       },
+      "SourcePreview": {
+        "properties": {
+          "passage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparedPassage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "receipt": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receipt"
+          },
+          "status": {
+            "enum": [
+              "verified",
+              "pending"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "SourcePreview",
+        "type": "object"
+      },
       "SourceRef": {
         "additionalProperties": false,
         "properties": {
@@ -14286,6 +14589,199 @@
           "stored"
         ],
         "title": "StoredOut",
+        "type": "object"
+      },
+      "Structured": {
+        "additionalProperties": false,
+        "description": "Owner-entered fields, unknown by default; not independently fact-validated.",
+        "properties": {
+          "edition": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edition"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          },
+          "reporting_body": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reporting Body"
+          },
+          "units": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Units"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "pattern": "^-?(0|[1-9][0-9]{0,11})(\\.[0-9]{1,6})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 1800.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "title": "Structured",
+        "type": "object"
+      },
+      "StructuredReview": {
+        "properties": {
+          "passage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparedPassage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "receipt": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receipt"
+          },
+          "status": {
+            "enum": [
+              "verified",
+              "pending"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "structured": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Structured"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "StructuredReview",
+        "type": "object"
+      },
+      "StructuredUse": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "title": "Confirm",
+            "type": "boolean"
+          },
+          "receipt": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Receipt",
+            "type": "string"
+          },
+          "record_id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Record Id",
+            "type": "string"
+          },
+          "revision": {
+            "exclusiveMaximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "source_id": {
+            "pattern": "^[a-z][a-z0-9-]{0,63}$",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "url",
+          "record_id",
+          "revision",
+          "receipt",
+          "confirm"
+        ],
+        "title": "StructuredUse",
         "type": "object"
       },
       "StudyBriefOut": {
@@ -15803,6 +16299,16 @@
             "title": "Note",
             "type": "string"
           },
+          "passage_ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PassageRef-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "provenance": {
             "const": "owner_supplied_snapshot",
             "default": "owner_supplied_snapshot",
@@ -15841,6 +16347,16 @@
           "source_name": {
             "title": "Source Name",
             "type": "string"
+          },
+          "structured": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Structured"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "title": {
             "title": "Title",
@@ -15933,6 +16449,16 @@
             "title": "Note",
             "type": "string"
           },
+          "passage_ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/jarvis__current_affairs__tracker__PassageRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "record_id": {
             "anyOf": [
               {
@@ -15974,6 +16500,16 @@
             "pattern": "^[a-z][a-z0-9-]{0,63}$",
             "title": "Source Id",
             "type": "string"
+          },
+          "structured": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Structured"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "url": {
             "maxLength": 2048,
@@ -16533,6 +17069,56 @@
           "missed"
         ],
         "title": "Yesterday",
+        "type": "object"
+      },
+      "jarvis__current_affairs__tracker__PassageRef": {
+        "additionalProperties": false,
+        "properties": {
+          "receipt": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Receipt",
+            "type": "string"
+          },
+          "target_id": {
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "title": "Target Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target_id",
+          "receipt"
+        ],
+        "title": "PassageRef",
+        "type": "object"
+      },
+      "jarvis__library__compare__PassageRef": {
+        "additionalProperties": false,
+        "properties": {
+          "chunk_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Chunk Id",
+            "type": "integer"
+          },
+          "document_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "source_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Source Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "chunk_id",
+          "source_digest"
+        ],
+        "title": "PassageRef",
         "type": "object"
       },
       "jarvis__planner__long_range__Day": {
@@ -18492,6 +19078,88 @@
         ]
       }
     },
+    "/current-affairs/tracker/passage/preview": {
+      "post": {
+        "operationId": "tracker_passage_preview_current_affairs_tracker_passage_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tracker Passage Preview",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
+    "/current-affairs/tracker/structured/use": {
+      "post": {
+        "operationId": "use_structured_tracker_current_affairs_tracker_structured_use_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StructuredUse"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredReview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Use Structured Tracker",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
     "/dashboard/today": {
       "get": {
         "operationId": "today_dashboard_today_get",
@@ -19187,7 +19855,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PassageRef"
+                "$ref": "#/components/schemas/jarvis__library__compare__PassageRef"
               }
             }
           },
@@ -23787,6 +24455,136 @@
           }
         },
         "summary": "List Bouncers",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/candidate-themes": {
+      "get": {
+        "operationId": "get_candidate_themes_pyq_candidate_themes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "year_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 1900,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "year_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 1900,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateThemesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Candidate Themes",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/candidate-themes/question/{qid}": {
+      "get": {
+        "operationId": "get_candidate_question_pyq_candidate_themes_question__qid__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "qid",
+            "required": true,
+            "schema": {
+              "title": "Qid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "title": "Node Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Revision",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateQuestionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Candidate Question",
         "tags": [
           "pyq"
         ]

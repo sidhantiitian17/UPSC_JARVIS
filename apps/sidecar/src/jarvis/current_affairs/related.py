@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
@@ -11,8 +12,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from jarvis.coverage.service import distinct_scope_coverage
 from jarvis.current_affairs.feeds import MAX_URL_CHARS, Source, canonical_article_url
-from jarvis.db.migrate import transaction
 from jarvis.library.service import search
+from jarvis.syllabus.active_ontology import authority_write
 
 SOURCE_TYPE = "current_affairs"
 LINK_KIND = "owner-related"
@@ -228,9 +229,14 @@ def related(conn: sqlite3.Connection, sources: dict[str, Source], body: RelatedQ
 
 
 def update(
-    conn: sqlite3.Connection, sources: dict[str, Source], body: LinkEdit, *, remove: bool
+    conn: sqlite3.Connection,
+    sources: dict[str, Source],
+    body: LinkEdit,
+    *,
+    remove: bool,
+    on_chunk_removed: Callable[[sqlite3.Connection, str, str], None] | None = None,
 ) -> RelatedOut:
-    with transaction(conn):
+    with authority_write(conn):
         headline = resolve_headline(conn, sources, body)
         if body.kind == "chunk":
             _chunk_id(body.target_id)
@@ -240,6 +246,8 @@ def update(
                 "delete from link where src_type=? and src_id=? and dst_type=? and dst_id=? and kind=?",
                 values,
             )
+            if body.kind == "chunk" and on_chunk_removed is not None:
+                on_chunk_removed(conn, headline.key, body.target_id)
         else:
             target = _load_target(conn, body.kind, body.target_id, [])
             if target is None:

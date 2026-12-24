@@ -204,3 +204,48 @@ it.each(['JVBERi0xLjc', 'JVBERi0xLjc=\n', 'JVBERi0xLjd=', 'YWJj'])(
     expect(onSave).not.toHaveBeenCalled()
   }
 )
+
+it('creates only explicitly selected corrected text worksheet, never alters the answer, and invalidates it on edit/cancel', async () => {
+  const { api, onSave } = setup('original answer')
+  const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  const writeText = vi.fn(async () => undefined)
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+  try {
+    await openPreview()
+    const corrected = screen.getByLabelText('Correct machine transcription')
+    fireEvent.change(corrected, { target: { value: 'Corrected fictional line' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Compare corrected text for practice' }))
+    const line = screen.getByRole('checkbox', { name: 'Corrected fictional line' })
+    expect(line).toBeDisabled()
+    fireEvent.click(
+      screen.getByLabelText(
+        'I checked these corrections against my selected PDF and want to practise them.'
+      )
+    )
+    fireEvent.click(line)
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Create printable text practice sheet (1/12)' })
+    )
+    const worksheet = screen.getByLabelText('Selected practice worksheet') as HTMLTextAreaElement
+    expect(worksheet.value).toContain('Corrected fictional line')
+    expect(worksheet.value).not.toContain(suggestion.text)
+    expect(worksheet.value).not.toContain('original answer')
+    expect(writeText).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Copy selected practice worksheet' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledExactlyOnceWith(worksheet.value))
+    expect(screen.getByLabelText('Your answer')).toHaveValue('original answer')
+    expect(onSave).not.toHaveBeenCalled()
+    expect(api).toHaveBeenCalledTimes(2)
+    fireEvent.change(corrected, { target: { value: 'New correction' } })
+    expect(screen.queryByLabelText('Selected practice worksheet')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Copy selected practice worksheet' })
+    ).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel OCR preview' }))
+    expect(screen.queryByLabelText('Correction practice worksheet')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Your answer')).toHaveValue('original answer')
+  } finally {
+    if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard)
+    else Reflect.deleteProperty(navigator, 'clipboard')
+  }
+})

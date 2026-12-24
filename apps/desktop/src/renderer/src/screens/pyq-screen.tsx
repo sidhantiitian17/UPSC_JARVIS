@@ -21,6 +21,7 @@ import { Card } from '../components/ui/card'
 import { CsatPanel } from '../csat/csat-panel'
 import { AttemptStrategyPanel } from '../pyq/attempt-strategy-panel'
 import { BookletShelf } from '../pyq/booklet-shelf'
+import { CandidateThemesPanel } from '../pyq/candidate-themes-panel'
 import { BouncerList, BouncerMark } from '../pyq/bouncer-list'
 import { DrillPanel } from '../pyq/drill-panel'
 import { PracticeInsights } from '../pyq/practice-insights'
@@ -249,6 +250,7 @@ export function PyqScreen({
   const [bookletsOpen, setBookletsOpen] = useState(false)
   const [privateMockOpen, setPrivateMockOpen] = useState(false)
   const [explorerOpen, setExplorerOpen] = useState(false)
+  const [candidatesOpen, setCandidatesOpen] = useState(false)
   const [openingOriginal, setOpeningOriginal] = useState(Boolean(originalQuestionId))
   const [originalError, setOriginalError] = useState<string | null>(null)
   const [practice, setPractice] = useState<PyqPractice | null>(null)
@@ -349,6 +351,7 @@ export function PyqScreen({
     return (
       <PrivateNotebook initialQuestionId={notebook.questionId} onBack={() => setNotebook(null)} />
     )
+  if (candidatesOpen) return <CandidateThemesPanel onBack={() => setCandidatesOpen(false)} />
   if (trapsOpen) return <TrapLab onBack={() => setTrapsOpen(false)} />
   if (explorerOpen)
     return (
@@ -451,6 +454,7 @@ export function PyqScreen({
             label="Explore"
             tools={[
               { label: 'Explore past questions', open: () => setExplorerOpen(true) },
+              { label: 'Retrospective candidate themes', open: () => setCandidatesOpen(true) },
               { label: 'Original booklet checker', open: () => setBookletsOpen(true) }
             ]}
           />

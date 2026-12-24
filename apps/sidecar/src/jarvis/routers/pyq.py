@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sqlite3
 from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID
@@ -9,7 +10,17 @@ from fastapi import Path as PathParam
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
 from jarvis.library.service import IndexedPdfChanged, IndexedPdfMissing
-from jarvis.pyq import bouncers, distractors, drill, notebook, practice, sectional, sources, three_pass
+from jarvis.pyq import (
+    bouncers,
+    candidate_themes,
+    distractors,
+    drill,
+    notebook,
+    practice,
+    sectional,
+    sources,
+    three_pass,
+)
 from jarvis.pyq.importer import import_dataset
 from jarvis.pyq.insights import practice_insights
 from jarvis.pyq.provenance import owner_answer, question_revision
@@ -24,6 +35,7 @@ from jarvis.pyq.service import (
 from jarvis.pyq.tags import add_manual, decide, suggest_batch, suggest_tags
 from jarvis.pyq.trends import drift, trends
 from jarvis.state import DEFAULT_PYQ, AppState
+from jarvis.syllabus.active_ontology import checked_roster
 
 
 class PaperOut(BaseModel):
@@ -111,6 +123,61 @@ class TrendsOut(BaseModel):
     tagged_questions: int
     questions_with_text: int
     tagged_pct: int | None
+
+
+class CandidateYear(BaseModel):
+    year: int
+    local_rows: int
+    readable_rows: int
+    duplicate_locator_rows: int
+    eligible_questions: int
+    tagged_questions: int
+    missing_tags: int
+    multi_tagged_questions: int
+
+
+class CandidateQuestionRef(BaseModel):
+    question_id: str
+    year: int
+    number: int
+    page: int
+    revision: str
+
+
+class CandidateTheme(BaseModel):
+    node_id: str
+    title: str
+    question_count: int
+    year_count: int
+    counts_by_year: dict[int, int]
+    recent_question_count: int
+    recent_year_count: int
+    distractor_noted_questions: int
+    mistake_label_questions: dict[str, int]
+    questions: list[CandidateQuestionRef]
+    omitted_questions: int
+
+
+class CandidateThemesOut(BaseModel):
+    roster_available: bool
+    enough_data: bool
+    year_from: int | None
+    year_to: int | None
+    tagged_years: int
+    tagged_questions: int
+    multi_tagged_questions: int
+    years: list[CandidateYear]
+    themes: list[CandidateTheme]
+    omitted_themes: int
+
+
+class CandidateQuestionOut(BaseModel):
+    question_id: str
+    year: int
+    number: int
+    page: int
+    stem: str
+    options: list[str]
 
 
 class DriftRow(BaseModel):
@@ -560,6 +627,52 @@ def build_router(state: AppState) -> APIRouter:
             raise HTTPException(status_code=409, detail=str(e)) from e
         except PyqError as e:
             raise HTTPException(status_code=422, detail=str(e)) from e
+
+    def candidate_read(fn):  # noqa: ANN001, ANN202
+        # One whole-roster validation in a coherent read snapshot. Observed
+        # corruption retires authority after ending the snapshot, not a study credit.
+        with state.lock:
+            retire = False
+            try:
+                if state.conn.in_transaction:
+                    retire = state.ontology_available
+                    return fn(None)
+                state.conn.execute("begin")
+                try:
+                    try:
+                        roster = checked_roster(state.conn, available=state.ontology_available)
+                    except sqlite3.Error:
+                        roster = None
+                    retire = state.ontology_available and roster is None
+                    return fn(roster)
+                finally:
+                    state.conn.execute("rollback")
+            except candidate_themes.CandidateConflict as e:
+                raise HTTPException(409, str(e)) from e
+            except PyqError as e:
+                raise HTTPException(422, str(e)) from e
+            finally:
+                if retire:
+                    state.invalidate_ontology()
+
+    @router.get("/candidate-themes", response_model=CandidateThemesOut)
+    def get_candidate_themes(
+        year_from: int | None = Query(None, ge=1900, le=2100),
+        year_to: int | None = Query(None, ge=1900, le=2100),
+    ) -> dict:
+        return candidate_read(
+            lambda roster: candidate_themes.candidates(
+                state.conn, roster=roster, year_from=year_from, year_to=year_to
+            )
+        )
+
+    @router.get("/candidate-themes/question/{qid}", response_model=CandidateQuestionOut)
+    def get_candidate_question(
+        qid: str, node_id: str, revision: Annotated[str, Query(pattern=r"^[0-9a-f]{64}$")]
+    ) -> dict:
+        return candidate_read(
+            lambda roster: candidate_themes.question_detail(state.conn, qid, node_id, revision, roster=roster)
+        )
 
     @router.get("/notebook", response_model=list[NotebookEntryOut])
     def list_notebook() -> list[dict]:

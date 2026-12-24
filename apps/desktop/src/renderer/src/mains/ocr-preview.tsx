@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
+import { OcrCorrectionPractice } from './ocr-correction-practice'
 
 type Status = { available: boolean; engine: 'tesseract'; language: 'eng'; limitations: string }
 type Preview = {
@@ -89,6 +90,7 @@ export function OcrPreview({
   const [message, setMessage] = useState('')
   const [preview, setPreview] = useState<Preview | null>(null)
   const [corrected, setCorrected] = useState('')
+  const [correctionRevision, setCorrectionRevision] = useState(0)
   const [approval, setApproval] = useState<{ draft: string; text: string } | null>(null)
   const request = useRef(0)
   const running = useRef(false)
@@ -238,10 +240,17 @@ export function OcrPreview({
                   disabled={disabled || busy}
                   onChange={(event) => {
                     setCorrected(event.target.value)
+                    setCorrectionRevision((revision) => revision + 1)
                     setApproval(null)
                   }}
                 />
               </label>
+              <OcrCorrectionPractice
+                key={`${preview.source_sha256}:${correctionRevision}`}
+                machine={preview.text}
+                corrected={corrected}
+                disabled={disabled || busy}
+              />
               {draft.length > 0 && (
                 <label className="flex gap-2 text-sm">
                   <input
