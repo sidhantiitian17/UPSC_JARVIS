@@ -116,3 +116,4 @@ Append-only. One line per event. Never edit past entries.
 | 2026-12-25 | WU-P04-411 ready-for-review | Repair queue in PYQ Lab: raw text, editor and booklet page side by side; faulty or recovered questions cannot be verified until compared; saved booklets with a text layer can be read again; import removes unused stale failed records. CSAT questions work in database practice. |
 | 2026-12-25 | WU-P04-412 ready-for-review | Official answer keys from PDF, CSV or the built-in 2025 Series A copy: preview, two confirmations, stored address and hash, undo. No answer is applied to a held or failed question. PDF layout tested with made-up pages only. |
 | 2026-12-25 | WU-P04-413 ready-for-review | PYQ Lab tests cover the two new tools and CSAT practice. |
+| 2026-12-25 | WU-P04-414 ready-for-review | Launch smoke expects the 1,612 records of the repaired dataset. Smoke not run in this package. |
