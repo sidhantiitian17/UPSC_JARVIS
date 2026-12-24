@@ -93,9 +93,7 @@ describe('saved local source comparison', () => {
     mock.compare.mockResolvedValue(record)
     mock.question.mockResolvedValue({ year: 2025, stem: 'Which wetland protects?' })
     await loadSaved()
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'View pages side by side' })
-    )
+    await userEvent.click(await screen.findByRole('button', { name: 'View pages side by side' }))
     expect(await screen.findByText('side-by-side stub')).toBeInTheDocument()
     expect(mock.question).toHaveBeenCalledWith('sample-id')
     expect(mock.split.mock.lastCall?.[0]).toMatchObject({

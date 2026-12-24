@@ -1970,6 +1970,15 @@
             "title": "Enough Data",
             "type": "boolean"
           },
+          "level": {
+            "default": "microtheme",
+            "enum": [
+              "microtheme",
+              "topic"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
           "multi_tagged_questions": {
             "title": "Multi Tagged Questions",
             "type": "integer"
@@ -19292,6 +19301,118 @@
         "title": "TopicScheduleView",
         "type": "object"
       },
+      "TopicTrend": {
+        "properties": {
+          "counts_by_year": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Counts By Year",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "topic",
+              "subject"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "share_pct": {
+            "title": "Share Pct",
+            "type": "integer"
+          },
+          "subject_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Title"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "level",
+          "subject_title",
+          "counts_by_year",
+          "total",
+          "share_pct"
+        ],
+        "title": "TopicTrend",
+        "type": "object"
+      },
+      "TopicTrendsOut": {
+        "properties": {
+          "level": {
+            "enum": [
+              "topic",
+              "subject"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "questions_with_text": {
+            "title": "Questions With Text",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/TopicTrend"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "tagged_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tagged Pct"
+          },
+          "tagged_questions": {
+            "title": "Tagged Questions",
+            "type": "integer"
+          },
+          "years": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "level",
+          "years",
+          "rows",
+          "tagged_questions",
+          "questions_with_text",
+          "tagged_pct"
+        ],
+        "title": "TopicTrendsOut",
+        "type": "object"
+      },
       "TotalsOut": {
         "properties": {
           "distraction_minutes": {
@@ -36169,6 +36290,27 @@
         "summary": "Confirm Three Pass Source",
         "tags": [
           "pyq"
+        ]
+      }
+    },
+    "/pyq/topic-trends": {
+      "get": {
+        "operationId": "get_topic_trends_pyq_topic_trends_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicTrendsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Topic Trends",
+        "tags": [
+          "pyq-explore"
         ]
       }
     },

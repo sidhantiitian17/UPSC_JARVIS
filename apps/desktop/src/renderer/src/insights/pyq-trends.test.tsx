@@ -13,8 +13,7 @@ function mockApi(status: number, body: unknown): ReturnType<typeof vi.fn> {
   return api
 }
 
-const region = (): Promise<HTMLElement> =>
-  screen.findByRole('region', { name: 'PYQ tags by year' })
+const region = (): Promise<HTMLElement> => screen.findByRole('region', { name: 'PYQ tags by year' })
 
 const row = (
   id: string,

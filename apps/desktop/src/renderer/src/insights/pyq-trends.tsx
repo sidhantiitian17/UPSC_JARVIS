@@ -1,18 +1,65 @@
 import { useEffect, useState } from 'react'
-import { getPyqTrends, type PyqTrends } from '../api/client'
+import type { components } from '@jarvis/shared'
+import { api } from '../api/client'
+import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 
-/** Accepted-tag inventory of the local Prelims GS-I sample, per subject and year. */
+type Trends = components['schemas']['TopicTrendsOut']
+
+/** Topic (rows) by year (columns), shaded by count; numbers stay readable without colour. */
+function Chart({ data }: { data: Trends }): React.JSX.Element {
+  const max = Math.max(1, ...data.rows.flatMap((row) => Object.values(row.counts_by_year)))
+  const columns = { gridTemplateColumns: `minmax(10rem, 2fr) repeat(${data.years.length}, 1fr)` }
+  return (
+    <div role="figure" aria-label="Topic by year chart" className="overflow-x-auto text-sm">
+      <div className="grid gap-1 text-muted" style={columns} aria-hidden="true">
+        <span>Topic</span>
+        {data.years.map((year) => (
+          <span key={year} className="text-center">
+            {year}
+          </span>
+        ))}
+      </div>
+      {data.rows.map((row) => (
+        <div key={row.id} className="mt-1 grid items-center gap-1" style={columns}>
+          <span className="break-words" title={row.subject_title ?? undefined}>
+            {row.title}
+          </span>
+          {data.years.map((year) => {
+            const count = row.counts_by_year[String(year)] ?? 0
+            const shade = Math.round((count / max) * 60)
+            return (
+              <span
+                key={year}
+                role="img"
+                aria-label={`${row.title}, ${year}: ${count}`}
+                className="rounded border border-line py-1 text-center tabular-nums"
+                style={{
+                  background: `color-mix(in srgb, var(--color-accent) ${shade}%, transparent)`
+                }}
+              >
+                {count}
+              </span>
+            )
+          })}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Accepted-tag inventory of the local Prelims GS-I sample, per topic and year. */
 export function PyqTrendsCard(): React.JSX.Element {
-  const [data, setData] = useState<PyqTrends | null>(null)
+  const [data, setData] = useState<Trends | null>(null)
   const [failed, setFailed] = useState(false)
+  const [asTable, setAsTable] = useState(false)
 
   useEffect(() => {
     let alive = true
-    getPyqTrends()
+    api<Trends>('GET', '/pyq/topic-trends')
       .then((value) => {
         if (!alive) return
-        if (Array.isArray(value?.subjects) && Array.isArray(value.years)) setData(value)
+        if (Array.isArray(value?.rows) && Array.isArray(value.years)) setData(value)
         else setFailed(true)
       })
       .catch(() => alive && setFailed(true))
@@ -36,37 +83,51 @@ export function PyqTrendsCard(): React.JSX.Element {
               {`${data.tagged_questions} of ${data.questions_with_text} readable questions have accepted tags (${data.tagged_pct ?? 0}%).`}
             </p>
           )}
-          {data.subjects.length === 0 ? (
+          {data.rows.length === 0 ? (
             <p className="text-sm text-muted">
               No accepted tags yet. Suggest and accept tags in PYQ Lab to fill this in.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table aria-label="Questions per subject and year" className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-muted">
-                    <th>Subject</th>
-                    {data.years.map((year) => (
-                      <th key={year}>{year}</th>
-                    ))}
-                    <th>Total</th>
-                    <th>Share</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.subjects.map((s) => (
-                    <tr key={s.id}>
-                      <td>{s.title}</td>
-                      {data.years.map((year) => (
-                        <td key={year}>{s.counts_by_year[String(year)] ?? 0}</td>
+            <>
+              {data.level === 'subject' && (
+                <p className="text-sm text-muted">No topic-level tags yet, so shown by subject.</p>
+              )}
+              <div>
+                <Button onClick={() => setAsTable((value) => !value)}>
+                  {asTable ? 'Show chart' : 'Show table'}
+                </Button>
+              </div>
+              {asTable ? (
+                <div className="overflow-x-auto">
+                  <table aria-label="Questions per topic and year" className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-muted">
+                        <th>Topic</th>
+                        {data.years.map((year) => (
+                          <th key={year}>{year}</th>
+                        ))}
+                        <th>Total</th>
+                        <th>Share</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.rows.map((row) => (
+                        <tr key={row.id}>
+                          <td>{row.title}</td>
+                          {data.years.map((year) => (
+                            <td key={year}>{row.counts_by_year[String(year)] ?? 0}</td>
+                          ))}
+                          <td>{row.total}</td>
+                          <td>{`${row.share_pct}%`}</td>
+                        </tr>
                       ))}
-                      <td>{s.total}</td>
-                      <td>{`${s.share_pct}%`}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <Chart data={data} />
+              )}
+            </>
           )}
         </>
       )}
