@@ -22,6 +22,8 @@ from jarvis.mains.full_paper_artifact import (
     snapshot_hash,
     validate_artifact,
 )
+from jarvis.mains.paper_clock import ClockUnavailable, PaperClock, PaperIdentity
+from jarvis.mains.paper_read import paper_read_snapshot
 from jarvis.syllabus.active_ontology import authority_write
 
 
@@ -103,32 +105,23 @@ def clear(conn: sqlite3.Connection) -> None:
 class PaperBroker:
     """Process-local monotonic authority never serialized. Caller holds AppState lock."""
 
-    def __init__(self, wall_ms: Callable[[], int] | None = None, tick: Callable[[], float] | None = None):
-        self.wall_ms = wall_ms or practice.now_ms
-        self.tick = tick or monotonic
-        self._anchor: tuple[str, float, float] | None = None
+    def __init__(
+        self,
+        wall_ms: Callable[[], int] | None = None,
+        tick: Callable[[], float] | None = None,
+        *,
+        clock: PaperClock | None = None,
+    ):
+        if clock is not None and (wall_ms is not None or tick is not None):
+            raise ValueError("Supply a shared paper clock or its sources, not both.")
+        self.clock = clock or PaperClock(wall_ms or practice.now_ms, tick or monotonic)
+
+    @staticmethod
+    def _identity(summary: PaperSummary) -> PaperIdentity:
+        return PaperIdentity("gs", summary.id, summary.started_ms, summary.deadline_ms)
 
     def _runtime(self, summary: PaperSummary) -> tuple[Status, int | None]:
-        if summary.status == "finished":
-            return "finished", None
-        if summary.status == "expired":
-            return "expired", 0
-        if summary.status == "recovered" or self._anchor is None or self._anchor[0] != summary.id:
-            return ("expired", 0) if self.wall_ms() >= summary.deadline_ms else ("recovered", None)
-        then, deadline = self._anchor[1:]
-        tick = self.tick()
-        if tick < then:
-            self._anchor = None
-            return "recovered", None
-        # A device may suspend while its monotonic clock does not advance. Clamp
-        # the process deadline to the earliest observed wall deadline, then latch
-        # that shorter deadline: later wall rollback cannot restore lost time.
-        # A forward wall-clock adjustment can therefore expire a paper early.
-        wall_remaining = max(0, summary.deadline_ms - self.wall_ms())
-        deadline = min(deadline, tick + wall_remaining / 1000)
-        self._anchor = (summary.id, then, deadline)
-        remaining = max(0, int((deadline - tick) * 1000))
-        return ("timed", remaining) if remaining > 0 else ("expired", 0)
+        return self.clock.runtime(self._identity(summary), summary.status)
 
     def _out(self, conn: sqlite3.Connection, summary: PaperSummary, slots: list[FrozenSlot]) -> MainsPaperOut:
         status, remaining = self._runtime(summary)
@@ -141,75 +134,90 @@ class PaperBroker:
         )
 
     def get(self, conn: sqlite3.Connection, paper_id: str) -> MainsPaperOut:
-        return self._out(conn, *_artifact(conn, paper_id))
+        with paper_read_snapshot(conn):
+            return self._out(conn, *_artifact(conn, paper_id))
 
     def current(self, conn: sqlite3.Connection) -> MainsPaperOut | None:
-        row = conn.execute("select id from mains_full_paper where status!='finished'").fetchone()
-        return self.get(conn, row[0]) if row else None
+        with paper_read_snapshot(conn):
+            row = conn.execute("select id from mains_full_paper where status!='finished'").fetchone()
+            return self.get(conn, row[0]) if row else None
 
     def list(self, conn: sqlite3.Connection) -> list[PaperSummary]:
-        rows = conn.execute(
-            "select id from mains_full_paper order by started_ms desc,id desc limit 50"
-        ).fetchall()
-        result = []
-        for row in rows:
-            summary, _ = _artifact(conn, row[0])
-            status, _ = self._runtime(summary)
-            result.append(summary.model_copy(update={"status": status}))
-        return result
+        with paper_read_snapshot(conn):
+            rows = conn.execute(
+                "select id from mains_full_paper order by started_ms desc,id desc limit 50"
+            ).fetchall()
+            result = []
+            for row in rows:
+                summary, _ = _artifact(conn, row[0])
+                status, _ = self._runtime(summary)
+                result.append(summary.model_copy(update={"status": status}))
+            return result
 
     def start(self, conn: sqlite3.Connection, body: PaperStart) -> MainsPaperOut:
         if not body.confirm:
             raise ValueError("Explicitly confirm starting the 180-minute paper.")
-        with authority_write(conn):
-            if has_unfinished(conn):
-                raise practice.PracticeConflict("Finish or discard the current full paper first.")
-            if practice.active_attempt(conn) is not None:
-                raise practice.PracticeConflict("Finish or discard the current ordinary draft first.")
-            questions = []
-            for ref in body.questions:
+        staged = None
+        try:
+            with authority_write(conn):
+                from jarvis.mains.non_gs_paper import has_unfinished as non_gs_unfinished
+
+                if non_gs_unfinished(conn):
+                    raise practice.PracticeConflict("Finish or discard the unfinished non-GS paper first.")
+                if has_unfinished(conn):
+                    raise practice.PracticeConflict("Finish or discard the current full paper first.")
+                if practice.active_attempt(conn) is not None:
+                    raise practice.PracticeConflict("Finish or discard the current ordinary draft first.")
+                questions = []
+                for ref in body.questions:
+                    try:
+                        bank = question_bank.get_question(conn, ref.question_id)
+                    except KeyError as exc:
+                        raise practice.PracticeConflict("A frozen bank question is missing.") from exc
+                    if bank.revision != ref.question_revision:
+                        raise practice.PracticeConflict("A selected bank question changed.")
+                    questions.append(bank)
+                if (
+                    sum(bank.marks == 10 for bank in questions) != 10
+                    or sum(bank.marks == 15 for bank in questions) != 10
+                ):
+                    raise ValueError("Select ten 10-mark and ten 15-mark questions.")
+                paper_id = uuid4().hex
                 try:
-                    bank = question_bank.get_question(conn, ref.question_id)
-                except KeyError as exc:
-                    raise practice.PracticeConflict("A frozen bank question is missing.") from exc
-                if bank.revision != ref.question_revision:
-                    raise practice.PracticeConflict("A selected bank question changed.")
-                questions.append(bank)
-            if (
-                sum(bank.marks == 10 for bank in questions) != 10
-                or sum(bank.marks == 15 for bank in questions) != 10
-            ):
-                raise ValueError("Select ten 10-mark and ten 15-mark questions.")
-            started = self.wall_ms()
-            tick = self.tick()
-            paper_id = uuid4().hex
-            if not 0 <= started <= 2**63 - 1 - PAPER_MS:
-                raise practice.PracticeConflict("Device clock is unavailable.")
-            conn.execute(
-                "insert into mains_full_paper(id,status,revision,started_ms,deadline_ms) "
-                "values(?,'timed',0,?,?)",
-                (paper_id, started, started + PAPER_MS),
-            )
-            conn.executemany(
-                "insert into mains_full_paper_slot(paper_id,slot_index,question_id,question_revision,topic,"
-                "prompt,provenance,attribution,marks,snapshot_hash) values(?,?,?,?,?,?,?,?,?,?)",
-                [
-                    (
-                        paper_id,
-                        i,
-                        bank.id,
-                        bank.revision,
-                        bank.topic,
-                        bank.prompt,
-                        bank.provenance,
-                        bank.attribution,
-                        bank.marks,
-                        _bank_hash(bank),
-                    )
-                    for i, bank in enumerate(questions)
-                ],
-            )
-        self._anchor = (paper_id, tick, tick + PAPER_MS / 1000)
+                    staged = self.clock.sample_start("gs", paper_id, PAPER_MS)
+                except ClockUnavailable as exc:
+                    raise practice.PracticeConflict("Device clock is unavailable.") from exc
+                identity = staged.identity
+                conn.execute(
+                    "insert into mains_full_paper(id,status,revision,started_ms,deadline_ms) "
+                    "values(?,'timed',0,?,?)",
+                    (paper_id, identity.started_ms, identity.deadline_ms),
+                )
+                conn.executemany(
+                    "insert into mains_full_paper_slot(paper_id,slot_index,question_id,"
+                    "question_revision,topic,"
+                    "prompt,provenance,attribution,marks,snapshot_hash) values(?,?,?,?,?,?,?,?,?,?)",
+                    [
+                        (
+                            paper_id,
+                            i,
+                            bank.id,
+                            bank.revision,
+                            bank.topic,
+                            bank.prompt,
+                            bank.provenance,
+                            bank.attribution,
+                            bank.marks,
+                            _bank_hash(bank),
+                        )
+                        for i, bank in enumerate(questions)
+                    ],
+                )
+        except BaseException:
+            if staged is not None:
+                self.clock.discard_staged(staged)
+            raise
+        self.clock.activate(staged)
         return self.get(conn, paper_id)
 
     def _checked(
@@ -248,9 +256,10 @@ class PaperBroker:
         with authority_write(conn):
             summary, _ = self._checked(conn, paper_id, body.revision)
             kind, _ = self._runtime(summary)
-            finished = self.wall_ms()
-            if finished < 0:
-                raise practice.PracticeConflict("Device clock is unavailable.")
+            try:
+                finished = self.clock.wall_ms()
+            except ClockUnavailable as exc:
+                raise practice.PracticeConflict("Device clock is unavailable.") from exc
             if kind == "timed" and finished < summary.started_ms:
                 kind = "recovered"
             conn.execute(
@@ -259,7 +268,7 @@ class PaperBroker:
                 "where id=?",
                 (kind, finished, paper_id),
             )
-        self._anchor = None
+        self.clock.clear(self._identity(summary))
         return self.get(conn, paper_id)
 
     def discard(self, conn: sqlite3.Connection, paper_id: str, body: PaperConfirm) -> None:
@@ -271,5 +280,4 @@ class PaperBroker:
             if summary.revision != body.revision:
                 raise practice.PracticeConflict("Full paper changed. Reload it before deleting.")
             conn.execute("delete from mains_full_paper where id=?", (paper_id,))
-        if self._anchor and self._anchor[0] == paper_id:
-            self._anchor = None
+        self.clock.clear(self._identity(summary))

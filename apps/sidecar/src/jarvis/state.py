@@ -23,6 +23,7 @@ from jarvis.llm.local_setup import (
 from jarvis.llm.providers import build_providers
 from jarvis.llm.secrets import SecretStore
 from jarvis.llm.types import Provider
+from jarvis.mains.paper_clock import PaperClock
 from jarvis.syllabus.active_ontology import authority_write, invalidate_loaded
 from jarvis.syllabus.ontology import FlatNode, sync_ontology
 
@@ -41,6 +42,7 @@ class AppState:
         self.conn = conn
         self.data_dir: Path | None = None  # set by create(); None for in-memory databases
         self.lock = threading.RLock()
+        self.paper_clock: PaperClock | None = None
         self.ontology_available = False
         self.planner_authority_unavailable = False
         self._rotate_ontology_on_recovery = False

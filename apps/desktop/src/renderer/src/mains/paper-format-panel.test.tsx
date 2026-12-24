@@ -46,6 +46,13 @@ const result = {
 }
 function enter(): void {
   fireEvent.click(screen.getByRole('button', { name: 'Non-GS paper format preview' }))
+  for (const label of ['Owner source locator label', 'Group ID 1', 'Section 1']) {
+    expect(screen.getByRole('textbox', { name: label })).toHaveAttribute('aria-label', label)
+  }
+  expect(screen.getByRole('spinbutton', { name: 'Paper year (2016–2026)' })).toHaveAttribute(
+    'aria-label',
+    'Paper year (2016–2026)'
+  )
   fireEvent.change(screen.getByLabelText('Owner source locator label'), {
     target: { value: 'My reviewed fixture' }
   })

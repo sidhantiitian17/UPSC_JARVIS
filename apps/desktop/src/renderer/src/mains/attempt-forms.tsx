@@ -4,6 +4,8 @@ import { Button } from '../components/ui/button'
 import { formatClock } from '../timer/timer-machine'
 import { ValueBank } from './value-bank'
 import { OcrPreview } from './ocr-preview'
+import { SociologyAnswerScaffold } from './sociology-answer-scaffold'
+import { appendSociologyDraft, sociologyRemaining } from './sociology-scaffold-guide'
 
 export type Attempt = components['schemas']['MainsAttemptOut']
 const field = 'mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm'
@@ -110,6 +112,13 @@ export function DraftAnswer({
           onChange={(event) => setAnswer(event.target.value)}
         />
       </label>
+      <SociologyAnswerScaffold
+        key={attempt.id}
+        prompt={attempt.prompt}
+        disabled={busy}
+        remaining={sociologyRemaining(answer)}
+        onAppend={(text) => setAnswer((previous) => appendSociologyDraft(previous, text))}
+      />
       <OcrPreview draft={answer} disabled={busy} onUse={setAnswer} />
       <ValueBank
         disabled={busy}

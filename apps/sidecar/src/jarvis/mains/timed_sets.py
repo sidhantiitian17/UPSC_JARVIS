@@ -170,6 +170,10 @@ def get_current(conn: sqlite3.Connection) -> TimedSetOut | None:
 
 def create(conn: sqlite3.Connection, body: SetPlan) -> TimedSetOut:
     with transaction(conn):
+        from jarvis.mains.non_gs_paper import has_unfinished as non_gs_unfinished
+
+        if non_gs_unfinished(conn):
+            raise practice.PracticeConflict("Finish or discard the unfinished non-GS paper first.")
         if _load(conn) is not None:
             raise practice.PracticeConflict("Discard the previous set before creating another.")
         slots: list[_Slot] = []
@@ -196,6 +200,10 @@ def _expected(conn: sqlite3.Connection, body: SetCommand) -> _Set:
 
 def start_next(conn: sqlite3.Connection, body: SetCommand) -> TimedSetStartOut:
     with transaction(conn):
+        from jarvis.mains.non_gs_paper import has_unfinished as non_gs_unfinished
+
+        if non_gs_unfinished(conn):
+            raise practice.PracticeConflict("Finish or discard the unfinished non-GS paper first.")
         planned = _expected(conn, body)
         current = _display(conn, planned)
         if not current.can_start_next:

@@ -1540,6 +1540,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mains/non-gs-papers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Non Gs Papers */
+        get: operations["list_non_gs_papers_mains_non_gs_papers_get"];
+        put?: never;
+        /** Start Non Gs Paper */
+        post: operations["start_non_gs_paper_mains_non_gs_papers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/non-gs-papers/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Current Non Gs Paper */
+        get: operations["current_non_gs_paper_mains_non_gs_papers_current_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/non-gs-papers/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Non Gs Paper */
+        post: operations["preview_non_gs_paper_mains_non_gs_papers_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/non-gs-papers/{paper_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Non Gs Paper */
+        get: operations["get_non_gs_paper_mains_non_gs_papers__paper_id__get"];
+        put?: never;
+        post?: never;
+        /** Discard Non Gs Paper */
+        delete: operations["discard_non_gs_paper_mains_non_gs_papers__paper_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/non-gs-papers/{paper_id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finish Non Gs Paper */
+        post: operations["finish_non_gs_paper_mains_non_gs_papers__paper_id__finish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/non-gs-papers/{paper_id}/slots/{slot_index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Non Gs Slot */
+        put: operations["save_non_gs_slot_mains_non_gs_papers__paper_id__slots__slot_index__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mains/ocr/preview": {
         parameters: {
             query?: never;
@@ -4316,25 +4420,30 @@ export interface components {
             output: string;
             preview: components["schemas"]["BackupPreview"];
             /**
-             * Upgrade Schema 21 To 25
+             * Upgrade Schema 21 To 26
              * @default false
              */
-            upgrade_schema_21_to_25: boolean;
+            upgrade_schema_21_to_26: boolean;
             /**
-             * Upgrade Schema 22 To 25
+             * Upgrade Schema 22 To 26
              * @default false
              */
-            upgrade_schema_22_to_25: boolean;
+            upgrade_schema_22_to_26: boolean;
             /**
-             * Upgrade Schema 23 To 25
+             * Upgrade Schema 23 To 26
              * @default false
              */
-            upgrade_schema_23_to_25: boolean;
+            upgrade_schema_23_to_26: boolean;
             /**
-             * Upgrade Schema 24 To 25
+             * Upgrade Schema 24 To 26
              * @default false
              */
-            upgrade_schema_24_to_25: boolean;
+            upgrade_schema_24_to_26: boolean;
+            /**
+             * Upgrade Schema 25 To 26
+             * @default false
+             */
+            upgrade_schema_25_to_26: boolean;
         };
         /** BackupRestoreOut */
         BackupRestoreOut: {
@@ -6902,6 +7011,98 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** NonGsListItem */
+        NonGsListItem: {
+            /** Deadline Ms */
+            deadline_ms: number;
+            /** Finish Kind */
+            finish_kind: ("timed" | "expired" | "recovered") | null;
+            /** Finished Ms */
+            finished_ms: number | null;
+            /** Id */
+            id: string;
+            /**
+             * Paper
+             * @enum {string}
+             */
+            paper: "qualifying-hindi" | "qualifying-english" | "sociology-i" | "sociology-ii";
+            /** Preview Digest */
+            preview_digest: string;
+            /** Revision */
+            revision: number;
+            /** Started Ms */
+            started_ms: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "timed" | "expired" | "recovered" | "finished";
+            /** Year */
+            year: number;
+        };
+        /** NonGsPaperOut */
+        NonGsPaperOut: {
+            /** Deadline Ms */
+            deadline_ms: number;
+            /**
+             * Duration Minutes
+             * @default 180
+             * @constant
+             */
+            duration_minutes: 180;
+            /** Finish Kind */
+            finish_kind: ("timed" | "expired" | "recovered") | null;
+            /** Finished Ms */
+            finished_ms: number | null;
+            /** Id */
+            id: string;
+            manifest: components["schemas"]["PaperFormatIn"];
+            /**
+             * Paper
+             * @enum {string}
+             */
+            paper: "qualifying-hindi" | "qualifying-english" | "sociology-i" | "sociology-ii";
+            /** Preview Digest */
+            preview_digest: string;
+            /** Remaining Ms */
+            remaining_ms: number | null;
+            /** Revision */
+            revision: number;
+            /** Score */
+            score?: null;
+            /** Slots */
+            slots: components["schemas"]["NonGsSlot"][];
+            /** Started Ms */
+            started_ms: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "timed" | "expired" | "recovered" | "finished";
+            /** Year */
+            year: number;
+        };
+        /** NonGsSlot */
+        NonGsSlot: {
+            /** Answer */
+            answer: string;
+            /** Group Id */
+            group_id: string;
+            /** Marks */
+            marks: number;
+            /** Media Locator */
+            media_locator: string | null;
+            /** Part Id */
+            part_id: string;
+            /** Prompt */
+            prompt: string;
+            /** Skipped */
+            skipped: boolean;
+            /** Slot Index */
+            slot_index: number;
+            /** Snapshot Hash */
+            snapshot_hash: string;
+        };
         /** NotebookDeleteOut */
         NotebookDeleteOut: {
             /**
@@ -7163,6 +7364,24 @@ export interface components {
             confirm: boolean;
             /** Revision */
             revision: number;
+        };
+        /** PaperFormatIn */
+        PaperFormatIn: {
+            /** Groups */
+            groups: components["schemas"]["Group"][];
+            /** Has Within Group Alternatives */
+            has_within_group_alternatives: boolean;
+            /** Owner Reviewed */
+            owner_reviewed: boolean;
+            /**
+             * Paper
+             * @enum {string}
+             */
+            paper: "qualifying-hindi" | "qualifying-english" | "sociology-i" | "sociology-ii";
+            /** Source Locator */
+            source_locator: string;
+            /** Year */
+            year: number;
         };
         /** PaperFormatOut */
         PaperFormatOut: {
@@ -7672,10 +7891,41 @@ export interface components {
             /** Topic Id */
             topic_id: string;
         };
+        /** PreviewOut */
+        PreviewOut: {
+            manifest: components["schemas"]["PaperFormatIn"];
+            /** Preview Digest */
+            preview_digest: string;
+            /**
+             * Preview Only
+             * @default true
+             * @constant
+             */
+            preview_only: true;
+            /** Slots */
+            slots: components["schemas"]["PreviewSlot"][];
+        };
         /** PreviewRef */
         PreviewRef: {
             /** Preview Id */
             preview_id: string;
+        };
+        /** PreviewSlot */
+        PreviewSlot: {
+            /** Group Id */
+            group_id: string;
+            /** Marks */
+            marks: number;
+            /** Media Locator */
+            media_locator: string | null;
+            /** Part Id */
+            part_id: string;
+            /** Prompt */
+            prompt: string;
+            /** Slot Index */
+            slot_index: number;
+            /** Snapshot Hash */
+            snapshot_hash: string;
         };
         /** PrivacyOut */
         PrivacyOut: {
@@ -13880,6 +14130,344 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MainsFeedbackStatus"];
+                };
+            };
+        };
+    };
+    list_non_gs_papers_mains_non_gs_papers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NonGsListItem"][];
+                };
+            };
+        };
+    };
+    start_non_gs_paper_mains_non_gs_papers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Confirm */
+                    confirm: boolean;
+                    /** PaperFormatIn */
+                    manifest: {
+                        /** Groups */
+                        groups: {
+                            /** Group Id */
+                            group_id: string;
+                            /** Parts */
+                            parts: {
+                                /** Marks */
+                                marks: number;
+                                /** Part Id */
+                                part_id: string;
+                            }[];
+                            /** Section */
+                            section: string | null;
+                            /** Selected */
+                            selected: boolean;
+                        }[];
+                        /** Has Within Group Alternatives */
+                        has_within_group_alternatives: boolean;
+                        /** Owner Reviewed */
+                        owner_reviewed: boolean;
+                        /**
+                         * Paper
+                         * @enum {string}
+                         */
+                        paper: "qualifying-hindi" | "qualifying-english" | "sociology-i" | "sociology-ii";
+                        /** Source Locator */
+                        source_locator: string;
+                        /** Year */
+                        year: number;
+                    };
+                    /** Media Available */
+                    media_available: boolean;
+                    /** Preview Digest */
+                    preview_digest: string;
+                    /** Private Use */
+                    private_use: boolean;
+                    /** Prompts */
+                    prompts: {
+                        /** Group Id */
+                        group_id: string;
+                        /** Media Locator */
+                        media_locator: string | null;
+                        /** Part Id */
+                        part_id: string;
+                        /** Prompt */
+                        prompt: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NonGsPaperOut"];
+                };
+            };
+        };
+    };
+    current_non_gs_paper_mains_non_gs_papers_current_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NonGsPaperOut"] | null;
+                };
+            };
+        };
+    };
+    preview_non_gs_paper_mains_non_gs_papers_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** PaperFormatIn */
+                    manifest: {
+                        /** Groups */
+                        groups: {
+                            /** Group Id */
+                            group_id: string;
+                            /** Parts */
+                            parts: {
+                                /** Marks */
+                                marks: number;
+                                /** Part Id */
+                                part_id: string;
+                            }[];
+                            /** Section */
+                            section: string | null;
+                            /** Selected */
+                            selected: boolean;
+                        }[];
+                        /** Has Within Group Alternatives */
+                        has_within_group_alternatives: boolean;
+                        /** Owner Reviewed */
+                        owner_reviewed: boolean;
+                        /**
+                         * Paper
+                         * @enum {string}
+                         */
+                        paper: "qualifying-hindi" | "qualifying-english" | "sociology-i" | "sociology-ii";
+                        /** Source Locator */
+                        source_locator: string;
+                        /** Year */
+                        year: number;
+                    };
+                    /** Media Available */
+                    media_available: boolean;
+                    /** Prompts */
+                    prompts: {
+                        /** Group Id */
+                        group_id: string;
+                        /** Media Locator */
+                        media_locator: string | null;
+                        /** Part Id */
+                        part_id: string;
+                        /** Prompt */
+                        prompt: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewOut"];
+                };
+            };
+        };
+    };
+    get_non_gs_paper_mains_non_gs_papers__paper_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NonGsPaperOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discard_non_gs_paper_mains_non_gs_papers__paper_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Confirm */
+                    confirm: boolean;
+                    /** Revision */
+                    revision: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finish_non_gs_paper_mains_non_gs_papers__paper_id__finish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Confirm */
+                    confirm: boolean;
+                    /** Revision */
+                    revision: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NonGsPaperOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_non_gs_slot_mains_non_gs_papers__paper_id__slots__slot_index__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+                slot_index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Answer */
+                    answer: string;
+                    /** Revision */
+                    revision: number;
+                    /** Skipped */
+                    skipped: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NonGsPaperOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type -- plain JS native smoke script */
 // Actual full-paper journey. These 20 prompts are expressly fictional owner-authored
 // fixtures in the disposable profile, not UPSC material, answers or graded evidence.
-export async function mainsFullPaperSmoke(win, check, studyReceipts) {
+export async function mainsFullPaperSmoke(win, check, studyReceipts, afterGsDeletion) {
   const base = '/mains/papers'
   const request = (method, path, body) =>
     win.evaluate((r) => window.jarvis.api(r), { method, path, body })
@@ -173,6 +173,8 @@ export async function mainsFullPaperSmoke(win, check, studyReceipts) {
         kept.body.items.some((item) => item.id === q.id && item.revision === q.revision)
       )
   )
+  // The next synthetic paper can exercise cross-format exclusion using real retained GS refs.
+  if (afterGsDeletion) await afterGsDeletion(questions)
   for (const q of questions) {
     const deleted = await request(
       'DELETE',

@@ -331,3 +331,25 @@ def test_paper_failed_rollback_latches_authority_and_blocks_phantom_reads(paper)
     retained = reopened.get(f"{PATH}/current").json()
     assert retained["status"] == "recovered" and retained["slots"][0]["answer"] == "Persisted answer"
     assert retained["revision"] == p["revision"] and retained["finished_ms"] is None
+
+
+def test_monotonic_regression_recovers_without_erasing_saved_draft(paper):
+    client, conn, refs, tick, _, _ = paper
+    p = save(client, start(client, refs), 0, "Held answer")
+    tick[0] += 60
+    assert client.get(f"{PATH}/current").json()["status"] == "timed"
+    tick[0] -= 30  # still later than the original start, but not the observed tick
+    recovered = client.get(f"{PATH}/current").json()
+    assert recovered["status"] == "recovered" and recovered["remaining_ms"] is None
+    before = conn.total_changes
+    tick[0] += 90
+    assert (
+        client.put(
+            f"{PATH}/{p['id']}/slots/0",
+            json={"revision": p["revision"], "answer": "Must not write", "skipped": False},
+        ).status_code
+        == 409
+    )
+    assert conn.total_changes == before
+    assert client.get(f"{PATH}/current").json()["slots"][0]["answer"] == "Held answer"
+    assert finish(client, recovered).json()["finish_kind"] == "recovered"

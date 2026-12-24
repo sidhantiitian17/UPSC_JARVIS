@@ -24,22 +24,24 @@ from jarvis.db.migrate import load_migrations, migrate
 DATABASE = "jarvis.db"
 MANIFEST = "manifest.json"
 FORMAT_VERSION = 1
-UPGRADE_SCHEMA = 25
+UPGRADE_SCHEMA = 26
 # Exact parsed migration rosters independently pinned from v21, 539f6e0 (v22)
 # reserved 9f006047 migration23, revised exact 5eadb7e migration24 and joint
-# 7c60f0a migration25, not inferred from input archive.
+# 7c60f0a migration25, exact 01522e9 migration26; not inferred from input archive.
 ROSTERS = {
     21: "efe1c826b6114a3daa2ba7a9637624b9e9e9c1854828a0ad97afbdd601ddc12d",
     22: "10657ad57cefdad68d9375a66d7f507f68dd63f5c9701904dccf4667fa8617b7",
     23: "bc757a9aef6c6df2767aa21695df9e1e0f728be1914b9f3ea85164e10916a9ad",
     24: "d67bf857df940fbb31d189e89204ddde848a3c777bcce50370da328784efac3f",
     25: "76294e698dbfda44cde2a436f0257b463a0c3e3a6d6b994658b3d08d55a06279",
+    26: "af5b68831ae80be600d5447b47d52c5b4720f60a07fa0e9118ef920d49d925f5",
 }
 NEW_TABLES = {
     22: {"review_objective_evidence", "review_generation_exposure"},
     23: {"review_cycle_binding"},
     24: {"ontology_loaded_state", "ontology_loaded_node", "ca_edition_binding"},
     25: {"mains_value_addition", "mains_full_paper", "mains_full_paper_slot"},
+    26: {"mains_non_gs_paper", "mains_non_gs_paper_slot"},
 }
 
 MAX_DATABASE = 512 << 20
@@ -102,7 +104,7 @@ def _schema(conn: sqlite3.Connection) -> list[tuple]:
 
 def _legacy_upgrade_available(version: int) -> bool:
     migrations = load_migrations()
-    if len(migrations) != UPGRADE_SCHEMA or version not in (21, 22, 23, 24):
+    if len(migrations) != UPGRADE_SCHEMA or version not in (21, 22, 23, 24, 25):
         return False
     for count, expected in ROSTERS.items():
         prefix = [(m.version, m.name, m.up, m.down) for m in migrations[:count]]
@@ -185,6 +187,20 @@ def _validate_snapshot(path: Path, *, scrubbed: bool, schema_version: int | None
                         raise BackupError("The backup contains excluded live paper timer authority.")
             except (ArtifactConflict, KeyError) as exc:
                 raise BackupError("The backup contains an invalid full paper artifact.") from exc
+        if version >= 26:
+            from jarvis.mains.non_gs_paper_artifact import validate_artifact as validate_non_gs
+            from jarvis.mains.non_gs_paper_artifact import validate_exclusion
+
+            try:
+                for paper in db.execute("select id from mains_non_gs_paper order by id"):
+                    summary, _ = validate_non_gs(db, paper["id"])
+                    if scrubbed and summary.status == "timed":
+                        raise BackupError("The backup contains excluded live non-GS paper timer authority.")
+                validate_exclusion(db)
+            except (ArtifactConflict, KeyError) as exc:
+                raise BackupError(
+                    "The backup contains an invalid non-GS paper artifact or active conflict."
+                ) from exc
 
 
 def _snapshot(source: Path, destination: Path) -> None:
@@ -238,6 +254,13 @@ def _snapshot(source: Path, destination: Path) -> None:
             raise BackupError("The live paper revision cannot be safely recovered.")
         copy.execute(
             "update mains_full_paper set status='recovered', revision=revision+1 where status='timed'"
+        )
+        if copy.execute(
+            "select 1 from mains_non_gs_paper where status='timed' and revision>=?", (MAX_REVISION,)
+        ).fetchone():
+            raise BackupError("The live non-GS paper revision cannot be safely recovered.")
+        copy.execute(
+            "update mains_non_gs_paper set status='recovered', revision=revision+1 where status='timed'"
         )
         copy.execute("vacuum")
     _validate_snapshot(destination, scrubbed=True)
@@ -373,10 +396,11 @@ def restore_backup(
     output: Path,
     *,
     preview: dict | None = None,
-    upgrade_v21_to_v25: bool = False,
-    upgrade_v22_to_v25: bool = False,
-    upgrade_v23_to_v25: bool = False,
-    upgrade_v24_to_v25: bool = False,
+    upgrade_v21_to_v26: bool = False,
+    upgrade_v22_to_v26: bool = False,
+    upgrade_v23_to_v26: bool = False,
+    upgrade_v24_to_v26: bool = False,
+    upgrade_v25_to_v26: bool = False,
 ) -> None:
     _absent(output, database=True)
     if not archive.is_file():
@@ -391,14 +415,15 @@ def restore_backup(
                 manifest = _manifest(z)
                 version = manifest["schema_version"]
                 approved = {
-                    21: upgrade_v21_to_v25 is True,
-                    22: upgrade_v22_to_v25 is True,
-                    23: upgrade_v23_to_v25 is True,
-                    24: upgrade_v24_to_v25 is True,
+                    21: upgrade_v21_to_v26 is True,
+                    22: upgrade_v22_to_v26 is True,
+                    23: upgrade_v23_to_v26 is True,
+                    24: upgrade_v24_to_v26 is True,
+                    25: upgrade_v25_to_v26 is True,
                 }
                 if version in approved and not approved[version]:
                     raise BackupError(
-                        f"Schema {version} needs explicit permission to upgrade the isolated restore to 25."
+                        f"Schema {version} needs explicit permission to upgrade the isolated restore to 26."
                     )
                 if any(flag and source_version != version for source_version, flag in approved.items()):
                     raise BackupError("Upgrade approval does not match the backup source version.")
@@ -421,7 +446,7 @@ def restore_backup(
             raise BackupError("The study database does not match the backup manifest.")
         version = manifest["schema_version"]
         _validate_snapshot(snapshot, scrubbed=True, schema_version=version)
-        if version in (21, 22, 23, 24):
+        if version in (21, 22, 23, 24, 25):
             _upgrade_previous_snapshot(snapshot, version)
         # Rotate only in the isolated, fully validated restore staging DB.
         # An archive never carries current CAS authority into a new profile.
@@ -468,7 +493,7 @@ def _upgrade_previous_snapshot(snapshot: Path, version: int) -> None:
                 raise BackupError("Upgraded database is larger than this backup format permits.")
             _validate_snapshot(snapshot, scrubbed=True, schema_version=target)
     except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
-        raise BackupError(f"The isolated schema {version} to 25 upgrade failed.") from exc
+        raise BackupError(f"The isolated schema {version} to 26 upgrade failed.") from exc
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -485,26 +510,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     restore.add_argument("--archive", type=Path, required=True)
     restore.add_argument("--output", type=Path, required=True)
-    restore.add_argument(
-        "--upgrade-v21-to-v25",
-        action="store_true",
-        help="Authorize upgrading an exact schema 21 archive through 22, 23 and 24 to 25 in the new copy.",
-    )
-    restore.add_argument(
-        "--upgrade-v22-to-v25",
-        action="store_true",
-        help="Authorize upgrading an exact schema 22 archive through 23 and 24 to 25 in the new copy.",
-    )
-    restore.add_argument(
-        "--upgrade-v23-to-v25",
-        action="store_true",
-        help="Explicitly authorize upgrading a verified schema 23 archive through 24 to 25 in the new copy.",
-    )
-    restore.add_argument(
-        "--upgrade-v24-to-v25",
-        action="store_true",
-        help="Explicitly authorize upgrading a verified schema 24 archive to schema 25 in the new copy.",
-    )
+    for version in (21, 22, 23, 24, 25):
+        restore.add_argument(
+            f"--upgrade-v{version}-to-v26",
+            action="store_true",
+            help=f"Authorize upgrading an exact schema {version} archive sequentially to 26 in the new copy.",
+        )
     args = parser.parse_args(argv)
 
     try:
@@ -515,10 +526,11 @@ def main(argv: list[str] | None = None) -> int:
             restore_backup(
                 args.archive,
                 args.output,
-                upgrade_v21_to_v25=args.upgrade_v21_to_v25,
-                upgrade_v22_to_v25=args.upgrade_v22_to_v25,
-                upgrade_v23_to_v25=args.upgrade_v23_to_v25,
-                upgrade_v24_to_v25=args.upgrade_v24_to_v25,
+                upgrade_v21_to_v26=args.upgrade_v21_to_v26,
+                upgrade_v22_to_v26=args.upgrade_v22_to_v26,
+                upgrade_v23_to_v26=args.upgrade_v23_to_v26,
+                upgrade_v24_to_v26=args.upgrade_v24_to_v26,
+                upgrade_v25_to_v26=args.upgrade_v25_to_v26,
             )
             print("Study database restored to a new path. Your live profile was not changed.")
     except BackupError as error:

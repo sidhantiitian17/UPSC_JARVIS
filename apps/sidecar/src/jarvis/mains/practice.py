@@ -204,7 +204,10 @@ def start_attempt_in_transaction(
     if not conn.in_transaction:
         raise RuntimeError("Mains attempt creation must be transactional.")
     from jarvis.mains.full_paper import has_unfinished
+    from jarvis.mains.non_gs_paper import has_unfinished as non_gs_unfinished
 
+    if non_gs_unfinished(conn):
+        raise PracticeConflict("Finish or discard the unfinished non-GS paper before ordinary practice.")
     if has_unfinished(conn):
         raise PracticeConflict("Finish or discard the unfinished full paper before ordinary practice.")
     if conn.execute("select 1 from mains_attempt where status = 'draft'").fetchone():

@@ -16,6 +16,8 @@ from jarvis.mains.evidence import clear_all as clear_mains_citations
 from jarvis.mains.evidence import count_citations as count_mains_citations
 from jarvis.mains.full_paper import clear as clear_mains_full_papers
 from jarvis.mains.full_paper import count as count_mains_full_papers
+from jarvis.mains.non_gs_paper import clear as clear_non_gs_papers
+from jarvis.mains.non_gs_paper import count as count_non_gs_papers
 from jarvis.mains.outline import clear as clear_mains_outlines
 from jarvis.mains.outline import count as count_mains_outlines
 from jarvis.mains.practice import clear_outline_origins
@@ -51,8 +53,8 @@ _CATEGORIES = {
     },
     "mains_practice": {
         "title": "Mains practice",
-        "description": "Your timed set, full-paper artifacts and their drafts, practice prompts, drafts, answers, self-reviews, local PDF citations with private owner assessments, private specialty outlines, and the private GS4 ethics case and self-checks.",
-        "warning": "This removes the timed set, full-paper artifacts and their drafts, all Mains attempts and drafts, citations and their private assessments, specialty outlines, and the private GS4 ethics case and self-checks. Existing backups may retain copies. Your rubric and private bank stay.",
+        "description": "Your timed set, GS and owner-reviewed non-GS full-paper artifacts with private prompts, media labels and drafts, practice prompts, drafts, answers, self-reviews, local PDF citations with private owner assessments, private specialty outlines, and the private GS4 ethics case and self-checks.",
+        "warning": "This removes the timed set, GS and non-GS full-paper artifacts and their private prompts, media labels and drafts, all Mains attempts and drafts, citations and their private assessments, specialty outlines, and the private GS4 ethics case and self-checks. Existing backups may retain copies. Your rubric and private bank stay.",
     },
     "mains_questions": {
         "title": "Mains question bank",
@@ -124,7 +126,8 @@ def _counts(conn: sqlite3.Connection) -> dict[str, int]:
         + count_mains_outlines(conn)
         + count_mains_citations(conn)
         + count_mains_timed_sets(conn)
-        + count_mains_full_papers(conn),
+        + count_mains_full_papers(conn)
+        + count_non_gs_papers(conn),
         "mains_questions": _count(conn, "select count(*) from mains_question"),
         "opinion_bank": opinion_bank.count(conn),
         "review": _count(conn, "select count(*) from card"),
@@ -221,6 +224,7 @@ def delete_category(conn: sqlite3.Connection, category: str) -> None:
             clear_outline_origins(conn)
             clear_mains_timed_set(conn)
             clear_mains_full_papers(conn)
+            clear_non_gs_papers(conn)
         elif category == "mains_questions":
             conn.execute("delete from mains_question")
         elif category == "opinion_bank":

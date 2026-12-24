@@ -1,0 +1,127 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  appendSociologyDraft,
+  composeSociologyNotes,
+  scaffoldGuidance
+} from './sociology-scaffold-guide'
+import { SociologyAnswerScaffold } from './sociology-answer-scaffold'
+import { DraftAnswer, type Attempt } from './attempt-forms'
+
+describe('Sociology answer scaffold', () => {
+  it('uses directive and paper-specific writing prompts without asserting any sociological facts', () => {
+    const compare = scaffoldGuidance('Compare', 'I')
+    expect(compare.argument).toMatch(/same dimensions/i)
+    expect(compare.context).toMatch(/only if relevant/i)
+    const evaluate = scaffoldGuidance('Evaluate', 'II')
+    expect(evaluate.counterpoint).toMatch(/criteria/i)
+    expect(evaluate.context).toMatch(/Indian context/i)
+    expect(
+      composeSociologyNotes({
+        concept: '',
+        argument: '',
+        counterpoint: '',
+        context: '',
+        conclusion: ''
+      })
+    ).toBe('')
+    const text = composeSociologyNotes({
+      concept: 'My concept',
+      argument: 'My argument',
+      counterpoint: '',
+      context: '',
+      conclusion: 'My conclusion'
+    })
+    expect(text).toBe(
+      'Concept\nMy concept\n\nTheorist or argument\nMy argument\n\nConclusion\nMy conclusion'
+    )
+    expect(appendSociologyDraft('Existing answer', text)).toBe(`Existing answer\n\n${text}`)
+    expect(appendSociologyDraft('x'.repeat(16000), text)).toBe('x'.repeat(16000))
+  })
+
+  it('requires explicit directive and current preview consent; only inserts owner notes', async () => {
+    const append = vi.fn()
+    render(
+      <SociologyAnswerScaffold
+        prompt="Compare two approaches."
+        disabled={false}
+        remaining={16000}
+        onAppend={append}
+      />
+    )
+    await userEvent.click(screen.getByText('Sociology I/II answer scaffold'))
+    expect(screen.getByText(/Possible leading directive: Compare/i)).toBeInTheDocument()
+    expect(screen.getByLabelText('Sociology directive')).toHaveValue('')
+    fireEvent.change(screen.getByLabelText('Concept'), { target: { value: 'Owner concept' } })
+    expect(screen.getByRole('button', { name: 'Append scaffold to unsaved answer' })).toBeDisabled()
+    await userEvent.selectOptions(screen.getByLabelText('Sociology directive'), 'Compare')
+    await userEvent.selectOptions(screen.getByLabelText('Sociology paper'), 'II')
+    expect(screen.getByText(/Indian context.*source/i)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: /append this preview/i }))
+    fireEvent.change(screen.getByLabelText('Theorist or argument'), {
+      target: { value: 'Owner argument' }
+    })
+    expect(screen.getByRole('checkbox', { name: /append this preview/i })).not.toBeChecked()
+    expect(append).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('checkbox', { name: /append this preview/i }))
+    await userEvent.click(screen.getByRole('button', { name: 'Append scaffold to unsaved answer' }))
+    expect(append).toHaveBeenCalledExactlyOnceWith(
+      'Concept\nOwner concept\n\nTheorist or argument\nOwner argument'
+    )
+    expect(screen.getByRole('checkbox', { name: /append this preview/i })).not.toBeChecked()
+  })
+
+  it('refuses insufficient capacity and busy drafts, no blank or automatic insertion', async () => {
+    const append = vi.fn()
+    const view = render(
+      <SociologyAnswerScaffold
+        prompt="Discuss and evaluate."
+        disabled={false}
+        remaining={3}
+        onAppend={append}
+      />
+    )
+    await userEvent.click(screen.getByText('Sociology I/II answer scaffold'))
+    expect(screen.getByText(/choose the directive manually/i)).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('Sociology directive'), 'Discuss')
+    fireEvent.change(screen.getByLabelText('Concept'), { target: { value: 'Long owner concept' } })
+    expect(screen.getByText(/does not fit/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Append scaffold to unsaved answer' })).toBeDisabled()
+    view.rerender(
+      <SociologyAnswerScaffold
+        prompt="Discuss and evaluate."
+        disabled
+        remaining={16000}
+        onAppend={append}
+      />
+    )
+    expect(screen.getByRole('checkbox', { name: /append this preview/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Append scaffold to unsaved answer' })).toBeDisabled()
+    expect(append).not.toHaveBeenCalled()
+  })
+})
+
+it('appends in the actual unsaved timed answer, never saves until the owner chooses Save draft', async () => {
+  const attempt = {
+    id: 1,
+    answer: 'Existing text',
+    prompt: 'Discuss a local topic.',
+    deadline_ms: Date.now() + 60000,
+    marks: 10,
+    target_words: 150
+  } as Attempt
+  const save = vi.fn()
+  render(<DraftAnswer attempt={attempt} busy={false} onSave={save} />)
+  await userEvent.click(screen.getByText('Sociology I/II answer scaffold'))
+  await userEvent.selectOptions(screen.getByLabelText('Sociology directive'), 'Discuss')
+  fireEvent.change(screen.getByLabelText('Concept'), { target: { value: 'Owner definition' } })
+  await userEvent.click(screen.getByRole('checkbox', { name: /append this preview/i }))
+  await userEvent.click(screen.getByRole('button', { name: 'Append scaffold to unsaved answer' }))
+  expect(screen.getByLabelText('Your answer')).toHaveValue(
+    'Existing text\n\nConcept\nOwner definition'
+  )
+  expect(save).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+  expect(save).toHaveBeenCalledExactlyOnceWith('Existing text\n\nConcept\nOwner definition', false)
+})

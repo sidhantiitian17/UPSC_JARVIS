@@ -229,11 +229,11 @@ describe('restore service capability', () => {
   })
 })
 
-it('explicitly names the v21 to v25 sequential upgrade and binds authorization to only that preview', async () => {
+it('explicitly names the v21 to v26 sequential upgrade and binds authorization to only that preview', async () => {
   const previous = { ...preview, schema_version: 21 }
   const confirm = restoreConfirmation(ARCHIVE, OUTPUT, previous)
   expect(confirm.message).toContain('schema 21')
-  expect(confirm.message).toContain('schema 25')
+  expect(confirm.message).toContain('schema 26')
   expect(confirm.detail).toContain(
     'objective answer evidence, generation exposure and cycle binding start empty'
   )
@@ -248,15 +248,15 @@ it('explicitly names the v21 to v25 sequential upgrade and binds authorization t
     archive: ARCHIVE,
     output: OUTPUT,
     preview: previous,
-    upgrade_schema_21_to_25: true
+    upgrade_schema_21_to_26: true
   })
 })
 
-it('explicitly authorizes only the v22 to v25 upgrade and preserves evidence wording', async () => {
+it('explicitly authorizes only the v22 to v26 upgrade and preserves evidence wording', async () => {
   const previous = { ...preview, schema_version: 22 }
   const confirm = restoreConfirmation(ARCHIVE, OUTPUT, previous)
   expect(confirm.message).toContain('schema 22')
-  expect(confirm.message).toContain('schema 25')
+  expect(confirm.message).toContain('schema 26')
   expect(confirm.detail).toContain(
     'Existing objective answer evidence and generation exposure are preserved'
   )
@@ -270,15 +270,15 @@ it('explicitly authorizes only the v22 to v25 upgrade and preserves evidence wor
     archive: ARCHIVE,
     output: OUTPUT,
     preview: previous,
-    upgrade_schema_22_to_25: true
+    upgrade_schema_22_to_26: true
   })
 })
 
-it('explicitly authorizes v23 to v25 with no inferred current edition approval', async () => {
+it('explicitly authorizes v23 to v26 with no inferred current edition approval', async () => {
   const previous = { ...preview, schema_version: 23 }
   const confirm = restoreConfirmation(ARCHIVE, OUTPUT, previous)
   expect(confirm.message).toContain('schema 23')
-  expect(confirm.message).toContain('schema 25')
+  expect(confirm.message).toContain('schema 26')
   expect(confirm.detail).toContain('cycle bindings are preserved')
   expect(confirm.detail).toContain('active ontology authority start empty')
   expect(confirm.defaultId).toBe(0)
@@ -291,15 +291,15 @@ it('explicitly authorizes v23 to v25 with no inferred current edition approval',
     archive: ARCHIVE,
     output: OUTPUT,
     preview: previous,
-    upgrade_schema_23_to_25: true
+    upgrade_schema_23_to_26: true
   })
 })
 
-it('explicitly authorizes v24 to v25 and discloses that no live paper timer resumes', async () => {
+it('explicitly authorizes v24 to v26 and discloses that no live paper timer resumes', async () => {
   const previous = { ...preview, schema_version: 24 }
   const confirm = restoreConfirmation(ARCHIVE, OUTPUT, previous)
   expect(confirm.message).toContain('schema 24')
-  expect(confirm.message).toContain('schema 25')
+  expect(confirm.message).toContain('schema 26')
   expect(confirm.detail).toContain('Historical current-affairs edition receipts are preserved')
   expect(confirm.detail).toContain(
     'New private Mains value notes and full-paper artifacts start empty'
@@ -314,6 +314,31 @@ it('explicitly authorizes v24 to v25 and discloses that no live paper timer resu
     archive: ARCHIVE,
     output: OUTPUT,
     preview: previous,
-    upgrade_schema_24_to_25: true
+    upgrade_schema_24_to_26: true
+  })
+})
+
+it('explicitly upgrades v25 while preserving historical GS artifacts and starting non-GS empty', async () => {
+  const previous = { ...preview, schema_version: 25 }
+  const confirm = restoreConfirmation(ARCHIVE, OUTPUT, previous)
+  expect(confirm.message).toContain('schema 25')
+  expect(confirm.message).toContain('schema 26')
+  expect(confirm.detail).toContain(
+    'Historical value notes and GS full-paper artifacts are preserved'
+  )
+  expect(confirm.detail).toContain('New non-GS timed paper artifacts start empty')
+  expect(confirm.detail).not.toContain(
+    'New private Mains value notes and full-paper artifacts start empty'
+  )
+  const fetchImpl = vi
+    .fn<typeof fetch>()
+    .mockResolvedValue(new Response(JSON.stringify({ restored: true })))
+  const client = createRestoreClient({ ...options, fetchImpl })
+  expect(await client.restore(ARCHIVE, OUTPUT, previous)).toBe('restored')
+  expect(JSON.parse(String(fetchImpl.mock.calls[0][1]?.body))).toEqual({
+    archive: ARCHIVE,
+    output: OUTPUT,
+    preview: previous,
+    upgrade_schema_25_to_26: true
   })
 })

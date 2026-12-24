@@ -7,6 +7,7 @@ import { RestorePanel } from './restore-panel'
 import { useGate } from '../gate/gate-host'
 import { FEED_KEY } from '../lecture/feed'
 import { clearPaperEditor } from '../mains/full-paper-draft-cache'
+import { clearNonGsEditor } from '../mains/non-gs-paper-draft-cache'
 import type { PrivacyDeleteRequest } from './privacy-delete-dialog'
 
 export function PrivacyPanel(): React.JSX.Element {
@@ -47,6 +48,7 @@ export function PrivacyPanel(): React.JSX.Element {
     try {
       if (id === 'local_lecture_feed') return false
       clearPaperEditor()
+      clearNonGsEditor()
       await deletePrivacyCategory(id)
       return true
     } catch {
@@ -76,6 +78,7 @@ export function PrivacyPanel(): React.JSX.Element {
         try {
           if (localStorage.getItem(FEED_KEY) !== expected) return false
           clearPaperEditor()
+          clearNonGsEditor()
           localStorage.removeItem(FEED_KEY)
           return localStorage.getItem(FEED_KEY) === null
         } catch {

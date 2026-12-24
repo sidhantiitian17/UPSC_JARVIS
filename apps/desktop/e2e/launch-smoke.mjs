@@ -23,7 +23,9 @@ import { mainsValueBankSmoke } from './mains-value-bank-smoke.mjs'
 import { mainsSourceQuestionSmoke } from './mains-source-question-smoke.mjs'
 import { backwardPlannerSmoke } from './backward-planner-smoke.mjs'
 import { mainsFullPaperSmoke } from './mains-full-paper-smoke.mjs'
+import { mainsNonGsSmoke } from './mains-non-gs-smoke.mjs'
 import { mainsArchiveSmoke } from './mains-archive-smoke.mjs'
+import { mainsArchiveAssociationSmoke } from './mains-archive-association-smoke.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const electronPath = createRequire(import.meta.url)('electron')
@@ -1247,8 +1249,11 @@ try {
       attachment.verify.body.excerpt.includes('equality')
   )
   await mainsSourceQuestionSmoke(win, added.body, check, mainsReceipts)
-  await mainsFullPaperSmoke(win, check, mainsReceipts)
+  await mainsFullPaperSmoke(win, check, mainsReceipts, (questions) =>
+    mainsNonGsSmoke(win, questions, check, mainsReceipts)
+  )
   await mainsArchiveSmoke(win, pdfPath, check, mainsReceipts)
+  await mainsArchiveAssociationSmoke(win, pdfPath, added.body, check, mainsReceipts)
   await win.click('nav[aria-label="Main"] a[href="#/settings"]')
   // Observe an actual nonempty synthetic category, then cancel; no UI deletion.
   const privacyReceipts = () =>
@@ -1420,9 +1425,9 @@ try {
     await restoreBtn.click()
     await win.getByText('New database restored').waitFor({ state: 'visible' })
     check(
-      'actual private backup and restore declares current schema 25',
+      'actual private backup and restore declares current schema 26',
       (await app.evaluate(({ dialog }) => dialog._smokeRestoreDetail))?.includes(
-        'format 1, schema 25,'
+        'format 1, schema 26,'
       ) === true
     )
 

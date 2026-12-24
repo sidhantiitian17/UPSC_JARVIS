@@ -341,3 +341,48 @@ def test_incompatible_migration_history_refuses_before_mutation(tmp_path, corrup
         migrate(conn)
     assert snapshot(conn) == before
     conn.close()
+
+
+def test_version_25_gs_rows_survive_non_gs_upgrade_without_synthesized_artifacts(tmp_path):
+    path = tmp_path / 'study.db'
+    conn = connect(path)
+    migrate(conn, target=25)
+    conn.execute(
+        "insert into mains_full_paper(id,status,started_ms,deadline_ms) values (?,'timed',1000,10801000)",
+        ('a' * 32,),
+    )
+    conn.execute(
+        "insert into mains_full_paper_slot(paper_id,slot_index,question_id,question_revision,topic,prompt,"
+        "provenance,marks,snapshot_hash) values (?,0,1,0,'Fixture','Private practice','manual-authored',10,?)",
+        ('a' * 32, 'b' * 64),
+    )
+    before = {
+        table: [tuple(row) for row in conn.execute(f'select * from {table}')]
+        for table in ('mains_full_paper', 'mains_full_paper_slot')
+    }
+    conn.close()
+    conn = connect(path)
+    assert migrate(conn, target=26) == 26
+    assert before == {
+        table: [tuple(row) for row in conn.execute(f'select * from {table}')] for table in before
+    }
+    for table in ('mains_non_gs_paper', 'mains_non_gs_paper_slot'):
+        assert conn.execute(f'select count(*) from {table}').fetchone()[0] == 0
+    conn.execute('delete from mains_full_paper')
+    insert = (
+        'insert into mains_non_gs_paper(id,status,started_ms,deadline_ms,manifest_json,preview_digest) '
+        "values (?,?,1000,10801000,'{}',?)"
+    )
+    conn.execute(insert, ('c' * 32, 'timed', 'd' * 64))
+    for state in ('timed', 'expired', 'recovered'):
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(insert, ('e' * 32, state, 'd' * 64))
+    conn.execute(
+        'insert into mains_non_gs_paper_slot(paper_id,slot_index,group_id,part_id,marks,prompt,snapshot_hash) '
+        "values (?,0,'Q1','a',100,'Owner-authored synthetic prompt',?)",
+        ('c' * 32, 'f' * 64),
+    )
+    conn.execute('delete from mains_non_gs_paper')
+    assert conn.execute('select count(*) from mains_non_gs_paper_slot').fetchone()[0] == 0
+    assert conn.execute('pragma foreign_key_check').fetchall() == []
+    conn.close()

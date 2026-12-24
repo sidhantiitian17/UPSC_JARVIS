@@ -67,10 +67,11 @@ class BackupPreview(BaseModel):
 class BackupRestoreIn(BackupInspectIn):
     output: str = Field(min_length=1, max_length=4096)
     preview: BackupPreview
-    upgrade_schema_21_to_25: bool = Field(default=False, strict=True)
-    upgrade_schema_22_to_25: bool = Field(default=False, strict=True)
-    upgrade_schema_23_to_25: bool = Field(default=False, strict=True)
-    upgrade_schema_24_to_25: bool = Field(default=False, strict=True)
+    upgrade_schema_21_to_26: bool = Field(default=False, strict=True)
+    upgrade_schema_22_to_26: bool = Field(default=False, strict=True)
+    upgrade_schema_23_to_26: bool = Field(default=False, strict=True)
+    upgrade_schema_24_to_26: bool = Field(default=False, strict=True)
+    upgrade_schema_25_to_26: bool = Field(default=False, strict=True)
 
 
 class BackupRestoreOut(BaseModel):
@@ -196,10 +197,11 @@ def build_router(state: AppState, *, backup_token: str | None = None) -> APIRout
                     source,
                     destination,
                     preview=body.preview.model_dump(),
-                    upgrade_v21_to_v25=body.upgrade_schema_21_to_25,
-                    upgrade_v22_to_v25=body.upgrade_schema_22_to_25,
-                    upgrade_v23_to_v25=body.upgrade_schema_23_to_25,
-                    upgrade_v24_to_v25=body.upgrade_schema_24_to_25,
+                    upgrade_v21_to_v26=body.upgrade_schema_21_to_26,
+                    upgrade_v22_to_v26=body.upgrade_schema_22_to_26,
+                    upgrade_v23_to_v26=body.upgrade_schema_23_to_26,
+                    upgrade_v24_to_v26=body.upgrade_schema_24_to_26,
+                    upgrade_v25_to_v26=body.upgrade_schema_25_to_26,
                 )
             except FileExistsError as error:
                 raise HTTPException(409, "Choose a new database filename without SQLite sidecars.") from error
@@ -223,6 +225,8 @@ def build_router(state: AppState, *, backup_token: str | None = None) -> APIRout
             raise HTTPException(status_code=422, detail="Deleting needs explicit confirmation (confirm=yes).")
         with state.lock:
             delete_category(state.conn, category)
+            if category == "mains_practice" and state.paper_clock is not None:
+                state.paper_clock.invalidate()
             return current()
 
     return router

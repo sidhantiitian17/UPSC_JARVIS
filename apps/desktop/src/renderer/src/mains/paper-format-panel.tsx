@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ApiError, api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import { NonGsTimedPanel } from './non-gs-timed-panel'
 
 const PAPERS = [
   { id: 'qualifying-hindi', title: 'Qualifying Hindi' },
@@ -17,7 +18,7 @@ type Group = {
   selected: boolean
   parts: { part_id: string; marks: number }[]
 }
-type Manifest = {
+export type Manifest = {
   paper: Paper
   year: number
   source_locator: string
@@ -172,6 +173,16 @@ export function PaperFormatPanel(): React.JSX.Element {
       if (ticket === sequence.current) setBusy(false)
     }
   }
+  const validatedManifest: Manifest | null = result
+    ? {
+        paper: result.paper,
+        year: result.year,
+        source_locator: result.source_locator,
+        owner_reviewed: true,
+        has_within_group_alternatives: false,
+        groups: result.groups
+      }
+    : null
   return (
     <Card role="region" aria-label="Non-GS paper format preview" className="space-y-3">
       <Button
@@ -198,6 +209,7 @@ export function PaperFormatPanel(): React.JSX.Element {
             <label className="text-sm">
               Paper format
               <select
+                aria-label="Paper format"
                 className={field}
                 value={paper}
                 disabled={busy}
@@ -219,6 +231,7 @@ export function PaperFormatPanel(): React.JSX.Element {
             <label className="text-sm">
               Paper year (2016–2026)
               <input
+                aria-label="Paper year (2016–2026)"
                 className={field}
                 value={year}
                 type="number"
@@ -235,6 +248,7 @@ export function PaperFormatPanel(): React.JSX.Element {
           <label className="block text-sm">
             Owner source locator label
             <input
+              aria-label="Owner source locator label"
               className={field}
               maxLength={300}
               value={source}
@@ -267,6 +281,7 @@ export function PaperFormatPanel(): React.JSX.Element {
                   <label className="text-sm">
                     Group ID {i + 1}
                     <input
+                      aria-label={`Group ID ${i + 1}`}
                       className={field}
                       placeholder="Q1"
                       maxLength={3}
@@ -278,6 +293,7 @@ export function PaperFormatPanel(): React.JSX.Element {
                   <label className="text-sm">
                     Section {i + 1}
                     <input
+                      aria-label={`Section ${i + 1}`}
                       className={field}
                       placeholder={sociology ? 'A or B' : 'Blank if none'}
                       maxLength={40}
@@ -290,6 +306,7 @@ export function PaperFormatPanel(): React.JSX.Element {
                 <label className="block text-sm">
                   Part IDs and marks {i + 1}
                   <textarea
+                    aria-label={`Part IDs and marks ${i + 1}`}
                     className={field}
                     rows={3}
                     maxLength={1200}
@@ -411,6 +428,7 @@ export function PaperFormatPanel(): React.JSX.Element {
           )}
         </>
       )}
+      <NonGsTimedPanel manifest={validatedManifest} />
     </Card>
   )
 }

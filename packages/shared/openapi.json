@@ -812,24 +812,29 @@
           "preview": {
             "$ref": "#/components/schemas/BackupPreview"
           },
-          "upgrade_schema_21_to_25": {
+          "upgrade_schema_21_to_26": {
             "default": false,
-            "title": "Upgrade Schema 21 To 25",
+            "title": "Upgrade Schema 21 To 26",
             "type": "boolean"
           },
-          "upgrade_schema_22_to_25": {
+          "upgrade_schema_22_to_26": {
             "default": false,
-            "title": "Upgrade Schema 22 To 25",
+            "title": "Upgrade Schema 22 To 26",
             "type": "boolean"
           },
-          "upgrade_schema_23_to_25": {
+          "upgrade_schema_23_to_26": {
             "default": false,
-            "title": "Upgrade Schema 23 To 25",
+            "title": "Upgrade Schema 23 To 26",
             "type": "boolean"
           },
-          "upgrade_schema_24_to_25": {
+          "upgrade_schema_24_to_26": {
             "default": false,
-            "title": "Upgrade Schema 24 To 25",
+            "title": "Upgrade Schema 24 To 26",
+            "type": "boolean"
+          },
+          "upgrade_schema_25_to_26": {
+            "default": false,
+            "title": "Upgrade Schema 25 To 26",
             "type": "boolean"
           }
         },
@@ -8036,6 +8041,310 @@
         "title": "NodeRef",
         "type": "object"
       },
+      "NonGsListItem": {
+        "additionalProperties": false,
+        "properties": {
+          "deadline_ms": {
+            "minimum": 0.0,
+            "title": "Deadline Ms",
+            "type": "integer"
+          },
+          "finish_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "timed",
+                  "expired",
+                  "recovered"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finish Kind"
+          },
+          "finished_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished Ms"
+          },
+          "id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "paper": {
+            "enum": [
+              "qualifying-hindi",
+              "qualifying-english",
+              "sociology-i",
+              "sociology-ii"
+            ],
+            "title": "Paper",
+            "type": "string"
+          },
+          "preview_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Preview Digest",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "started_ms": {
+            "minimum": 0.0,
+            "title": "Started Ms",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "timed",
+              "expired",
+              "recovered",
+              "finished"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "year": {
+            "maximum": 2026.0,
+            "minimum": 2016.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "status",
+          "started_ms",
+          "deadline_ms",
+          "finished_ms",
+          "finish_kind",
+          "paper",
+          "year",
+          "preview_digest"
+        ],
+        "title": "NonGsListItem",
+        "type": "object"
+      },
+      "NonGsPaperOut": {
+        "additionalProperties": false,
+        "properties": {
+          "deadline_ms": {
+            "minimum": 0.0,
+            "title": "Deadline Ms",
+            "type": "integer"
+          },
+          "duration_minutes": {
+            "const": 180,
+            "default": 180,
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "finish_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "timed",
+                  "expired",
+                  "recovered"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finish Kind"
+          },
+          "finished_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished Ms"
+          },
+          "id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "manifest": {
+            "$ref": "#/components/schemas/PaperFormatIn"
+          },
+          "paper": {
+            "enum": [
+              "qualifying-hindi",
+              "qualifying-english",
+              "sociology-i",
+              "sociology-ii"
+            ],
+            "title": "Paper",
+            "type": "string"
+          },
+          "preview_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Preview Digest",
+            "type": "string"
+          },
+          "remaining_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Ms"
+          },
+          "revision": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "score": {
+            "title": "Score",
+            "type": "null"
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/NonGsSlot"
+            },
+            "title": "Slots",
+            "type": "array"
+          },
+          "started_ms": {
+            "minimum": 0.0,
+            "title": "Started Ms",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "timed",
+              "expired",
+              "recovered",
+              "finished"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "year": {
+            "maximum": 2026.0,
+            "minimum": 2016.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "status",
+          "started_ms",
+          "deadline_ms",
+          "finished_ms",
+          "finish_kind",
+          "paper",
+          "year",
+          "preview_digest",
+          "manifest",
+          "remaining_ms",
+          "slots"
+        ],
+        "title": "NonGsPaperOut",
+        "type": "object"
+      },
+      "NonGsSlot": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "maxLength": 16000,
+            "title": "Answer",
+            "type": "string"
+          },
+          "group_id": {
+            "pattern": "^Q[1-9][0-9]?$",
+            "title": "Group Id",
+            "type": "string"
+          },
+          "marks": {
+            "maximum": 300.0,
+            "minimum": 1.0,
+            "title": "Marks",
+            "type": "integer"
+          },
+          "media_locator": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Locator"
+          },
+          "part_id": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Part Id",
+            "type": "string"
+          },
+          "prompt": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "boolean"
+          },
+          "slot_index": {
+            "exclusiveMaximum": 128.0,
+            "minimum": 0.0,
+            "title": "Slot Index",
+            "type": "integer"
+          },
+          "snapshot_hash": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Snapshot Hash",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group_id",
+          "part_id",
+          "prompt",
+          "media_locator",
+          "slot_index",
+          "marks",
+          "snapshot_hash",
+          "answer",
+          "skipped"
+        ],
+        "title": "NonGsSlot",
+        "type": "object"
+      },
       "NotebookDeleteOut": {
         "properties": {
           "deleted": {
@@ -8705,6 +9014,60 @@
           "confirm"
         ],
         "title": "PaperConfirm",
+        "type": "object"
+      },
+      "PaperFormatIn": {
+        "additionalProperties": false,
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/Group"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Groups",
+            "type": "array"
+          },
+          "has_within_group_alternatives": {
+            "title": "Has Within Group Alternatives",
+            "type": "boolean"
+          },
+          "owner_reviewed": {
+            "title": "Owner Reviewed",
+            "type": "boolean"
+          },
+          "paper": {
+            "enum": [
+              "qualifying-hindi",
+              "qualifying-english",
+              "sociology-i",
+              "sociology-ii"
+            ],
+            "title": "Paper",
+            "type": "string"
+          },
+          "source_locator": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Source Locator",
+            "type": "string"
+          },
+          "year": {
+            "maximum": 2026.0,
+            "minimum": 2016.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "paper",
+          "year",
+          "source_locator",
+          "owner_reviewed",
+          "has_within_group_alternatives",
+          "groups"
+        ],
+        "title": "PaperFormatIn",
         "type": "object"
       },
       "PaperFormatOut": {
@@ -10271,6 +10634,39 @@
         "title": "Preview",
         "type": "object"
       },
+      "PreviewOut": {
+        "additionalProperties": false,
+        "properties": {
+          "manifest": {
+            "$ref": "#/components/schemas/PaperFormatIn"
+          },
+          "preview_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Preview Digest",
+            "type": "string"
+          },
+          "preview_only": {
+            "const": true,
+            "default": true,
+            "title": "Preview Only",
+            "type": "boolean"
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewSlot"
+            },
+            "title": "Slots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "manifest",
+          "preview_digest",
+          "slots"
+        ],
+        "title": "PreviewOut",
+        "type": "object"
+      },
       "PreviewRef": {
         "additionalProperties": false,
         "properties": {
@@ -10284,6 +10680,69 @@
           "preview_id"
         ],
         "title": "PreviewRef",
+        "type": "object"
+      },
+      "PreviewSlot": {
+        "additionalProperties": false,
+        "properties": {
+          "group_id": {
+            "pattern": "^Q[1-9][0-9]?$",
+            "title": "Group Id",
+            "type": "string"
+          },
+          "marks": {
+            "maximum": 300.0,
+            "minimum": 1.0,
+            "title": "Marks",
+            "type": "integer"
+          },
+          "media_locator": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Locator"
+          },
+          "part_id": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Part Id",
+            "type": "string"
+          },
+          "prompt": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          },
+          "slot_index": {
+            "exclusiveMaximum": 128.0,
+            "minimum": 0.0,
+            "title": "Slot Index",
+            "type": "integer"
+          },
+          "snapshot_hash": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Snapshot Hash",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group_id",
+          "part_id",
+          "prompt",
+          "media_locator",
+          "slot_index",
+          "marks",
+          "snapshot_hash"
+        ],
+        "title": "PreviewSlot",
         "type": "object"
       },
       "PrivacyOut": {
@@ -23630,6 +24089,754 @@
           }
         },
         "summary": "Get Mains Feedback Status",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/non-gs-papers": {
+      "get": {
+        "operationId": "list_non_gs_papers_mains_non_gs_papers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NonGsListItem"
+                  },
+                  "title": "Response List Non Gs Papers Mains Non Gs Papers Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Non Gs Papers",
+        "tags": [
+          "mains"
+        ]
+      },
+      "post": {
+        "operationId": "start_non_gs_paper_mains_non_gs_papers_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirm": {
+                    "title": "Confirm",
+                    "type": "boolean"
+                  },
+                  "manifest": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "groups": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "group_id": {
+                              "pattern": "^Q[1-9][0-9]?$",
+                              "title": "Group Id",
+                              "type": "string"
+                            },
+                            "parts": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "marks": {
+                                    "maximum": 300.0,
+                                    "minimum": 1.0,
+                                    "title": "Marks",
+                                    "type": "integer"
+                                  },
+                                  "part_id": {
+                                    "maxLength": 32,
+                                    "minLength": 1,
+                                    "title": "Part Id",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "part_id",
+                                  "marks"
+                                ],
+                                "title": "Part",
+                                "type": "object"
+                              },
+                              "maxItems": 30,
+                              "minItems": 1,
+                              "title": "Parts",
+                              "type": "array"
+                            },
+                            "section": {
+                              "anyOf": [
+                                {
+                                  "maxLength": 40,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "title": "Section"
+                            },
+                            "selected": {
+                              "title": "Selected",
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "group_id",
+                            "section",
+                            "selected",
+                            "parts"
+                          ],
+                          "title": "Group",
+                          "type": "object"
+                        },
+                        "maxItems": 30,
+                        "minItems": 1,
+                        "title": "Groups",
+                        "type": "array"
+                      },
+                      "has_within_group_alternatives": {
+                        "title": "Has Within Group Alternatives",
+                        "type": "boolean"
+                      },
+                      "owner_reviewed": {
+                        "title": "Owner Reviewed",
+                        "type": "boolean"
+                      },
+                      "paper": {
+                        "enum": [
+                          "qualifying-hindi",
+                          "qualifying-english",
+                          "sociology-i",
+                          "sociology-ii"
+                        ],
+                        "title": "Paper",
+                        "type": "string"
+                      },
+                      "source_locator": {
+                        "maxLength": 300,
+                        "minLength": 1,
+                        "title": "Source Locator",
+                        "type": "string"
+                      },
+                      "year": {
+                        "maximum": 2026.0,
+                        "minimum": 2016.0,
+                        "title": "Year",
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "paper",
+                      "year",
+                      "source_locator",
+                      "owner_reviewed",
+                      "has_within_group_alternatives",
+                      "groups"
+                    ],
+                    "title": "PaperFormatIn",
+                    "type": "object"
+                  },
+                  "media_available": {
+                    "title": "Media Available",
+                    "type": "boolean"
+                  },
+                  "preview_digest": {
+                    "pattern": "^[a-f0-9]{64}$",
+                    "title": "Preview Digest",
+                    "type": "string"
+                  },
+                  "private_use": {
+                    "title": "Private Use",
+                    "type": "boolean"
+                  },
+                  "prompts": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "group_id": {
+                          "pattern": "^Q[1-9][0-9]?$",
+                          "title": "Group Id",
+                          "type": "string"
+                        },
+                        "media_locator": {
+                          "anyOf": [
+                            {
+                              "maxLength": 300,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "title": "Media Locator"
+                        },
+                        "part_id": {
+                          "maxLength": 32,
+                          "minLength": 1,
+                          "title": "Part Id",
+                          "type": "string"
+                        },
+                        "prompt": {
+                          "maxLength": 4000,
+                          "minLength": 1,
+                          "title": "Prompt",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "group_id",
+                        "part_id",
+                        "prompt",
+                        "media_locator"
+                      ],
+                      "title": "Prompt",
+                      "type": "object"
+                    },
+                    "maxItems": 128,
+                    "minItems": 1,
+                    "title": "Prompts",
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "manifest",
+                  "prompts",
+                  "media_available",
+                  "preview_digest",
+                  "confirm",
+                  "private_use"
+                ],
+                "title": "NonGsStart",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NonGsPaperOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Start Non Gs Paper",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/non-gs-papers/current": {
+      "get": {
+        "operationId": "current_non_gs_paper_mains_non_gs_papers_current_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/NonGsPaperOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Current Non Gs Paper Mains Non Gs Papers Current Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Current Non Gs Paper",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/non-gs-papers/preview": {
+      "post": {
+        "operationId": "preview_non_gs_paper_mains_non_gs_papers_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "manifest": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "groups": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "group_id": {
+                              "pattern": "^Q[1-9][0-9]?$",
+                              "title": "Group Id",
+                              "type": "string"
+                            },
+                            "parts": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "marks": {
+                                    "maximum": 300.0,
+                                    "minimum": 1.0,
+                                    "title": "Marks",
+                                    "type": "integer"
+                                  },
+                                  "part_id": {
+                                    "maxLength": 32,
+                                    "minLength": 1,
+                                    "title": "Part Id",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "part_id",
+                                  "marks"
+                                ],
+                                "title": "Part",
+                                "type": "object"
+                              },
+                              "maxItems": 30,
+                              "minItems": 1,
+                              "title": "Parts",
+                              "type": "array"
+                            },
+                            "section": {
+                              "anyOf": [
+                                {
+                                  "maxLength": 40,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "title": "Section"
+                            },
+                            "selected": {
+                              "title": "Selected",
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "group_id",
+                            "section",
+                            "selected",
+                            "parts"
+                          ],
+                          "title": "Group",
+                          "type": "object"
+                        },
+                        "maxItems": 30,
+                        "minItems": 1,
+                        "title": "Groups",
+                        "type": "array"
+                      },
+                      "has_within_group_alternatives": {
+                        "title": "Has Within Group Alternatives",
+                        "type": "boolean"
+                      },
+                      "owner_reviewed": {
+                        "title": "Owner Reviewed",
+                        "type": "boolean"
+                      },
+                      "paper": {
+                        "enum": [
+                          "qualifying-hindi",
+                          "qualifying-english",
+                          "sociology-i",
+                          "sociology-ii"
+                        ],
+                        "title": "Paper",
+                        "type": "string"
+                      },
+                      "source_locator": {
+                        "maxLength": 300,
+                        "minLength": 1,
+                        "title": "Source Locator",
+                        "type": "string"
+                      },
+                      "year": {
+                        "maximum": 2026.0,
+                        "minimum": 2016.0,
+                        "title": "Year",
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "paper",
+                      "year",
+                      "source_locator",
+                      "owner_reviewed",
+                      "has_within_group_alternatives",
+                      "groups"
+                    ],
+                    "title": "PaperFormatIn",
+                    "type": "object"
+                  },
+                  "media_available": {
+                    "title": "Media Available",
+                    "type": "boolean"
+                  },
+                  "prompts": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "group_id": {
+                          "pattern": "^Q[1-9][0-9]?$",
+                          "title": "Group Id",
+                          "type": "string"
+                        },
+                        "media_locator": {
+                          "anyOf": [
+                            {
+                              "maxLength": 300,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "title": "Media Locator"
+                        },
+                        "part_id": {
+                          "maxLength": 32,
+                          "minLength": 1,
+                          "title": "Part Id",
+                          "type": "string"
+                        },
+                        "prompt": {
+                          "maxLength": 4000,
+                          "minLength": 1,
+                          "title": "Prompt",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "group_id",
+                        "part_id",
+                        "prompt",
+                        "media_locator"
+                      ],
+                      "title": "Prompt",
+                      "type": "object"
+                    },
+                    "maxItems": 128,
+                    "minItems": 1,
+                    "title": "Prompts",
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "manifest",
+                  "prompts",
+                  "media_available"
+                ],
+                "title": "PreviewIn",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Preview Non Gs Paper",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/non-gs-papers/{paper_id}": {
+      "delete": {
+        "operationId": "discard_non_gs_paper_mains_non_gs_papers__paper_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirm": {
+                    "title": "Confirm",
+                    "type": "boolean"
+                  },
+                  "revision": {
+                    "maximum": 9223372036854775806,
+                    "minimum": 0,
+                    "title": "Revision",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "revision",
+                  "confirm"
+                ],
+                "title": "PaperConfirm",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Discard Non Gs Paper",
+        "tags": [
+          "mains"
+        ]
+      },
+      "get": {
+        "operationId": "get_non_gs_paper_mains_non_gs_papers__paper_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NonGsPaperOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Non Gs Paper",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/non-gs-papers/{paper_id}/finish": {
+      "post": {
+        "operationId": "finish_non_gs_paper_mains_non_gs_papers__paper_id__finish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirm": {
+                    "title": "Confirm",
+                    "type": "boolean"
+                  },
+                  "revision": {
+                    "maximum": 9223372036854775806,
+                    "minimum": 0,
+                    "title": "Revision",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "revision",
+                  "confirm"
+                ],
+                "title": "PaperConfirm",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NonGsPaperOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Finish Non Gs Paper",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/non-gs-papers/{paper_id}/slots/{slot_index}": {
+      "put": {
+        "operationId": "save_non_gs_slot_mains_non_gs_papers__paper_id__slots__slot_index__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "slot_index",
+            "required": true,
+            "schema": {
+              "maximum": 127,
+              "minimum": 0,
+              "title": "Slot Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "answer": {
+                    "maxLength": 16000,
+                    "title": "Answer",
+                    "type": "string"
+                  },
+                  "revision": {
+                    "maximum": 9223372036854775806,
+                    "minimum": 0,
+                    "title": "Revision",
+                    "type": "integer"
+                  },
+                  "skipped": {
+                    "title": "Skipped",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "revision",
+                  "answer",
+                  "skipped"
+                ],
+                "title": "SlotEdit",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NonGsPaperOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Non Gs Slot",
         "tags": [
           "mains"
         ]

@@ -1,0 +1,249 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
+import { NonGsTimedPanel } from './non-gs-timed-panel'
+import { clearNonGsEditor } from './non-gs-paper-draft-cache'
+import type { Manifest } from './paper-format-panel'
+
+const PATH = '/mains/non-gs-papers'
+const manifest: Manifest = {
+  paper: 'qualifying-hindi',
+  year: 2025,
+  source_locator: 'Private synthetic edition',
+  owner_reviewed: true,
+  has_within_group_alternatives: false,
+  groups: [
+    { group_id: 'Q1', section: null, selected: true, parts: [{ part_id: 'whole', marks: 300 }] }
+  ]
+}
+const slot = {
+  slot_index: 0,
+  group_id: 'Q1',
+  part_id: 'whole',
+  marks: 300,
+  prompt: 'A fictional prompt',
+  media_locator: null,
+  snapshot_hash: 'b'.repeat(64)
+}
+const preview = { manifest, preview_digest: 'c'.repeat(64), slots: [slot], preview_only: true }
+const paper = {
+  id: 'a'.repeat(32),
+  revision: 0,
+  status: 'timed',
+  started_ms: 1800000000000,
+  deadline_ms: 1800010800000,
+  finished_ms: null,
+  finish_kind: null,
+  paper: manifest.paper,
+  year: manifest.year,
+  preview_digest: preview.preview_digest,
+  manifest,
+  remaining_ms: 10800000,
+  slots: [{ ...slot, answer: '', skipped: false }],
+  score: null,
+  duration_minutes: 180
+}
+type Request = { method: string; path: string; body?: unknown }
+type Response = { status: number; body: unknown }
+afterEach(() => {
+  cleanup()
+  clearNonGsEditor()
+  vi.unstubAllGlobals()
+})
+
+it('binds exact owner prompt preview and consent to one timed artifact; never scores', async () => {
+  const api = vi.fn<(req: Request) => Promise<Response>>(async (req) => {
+    if (req.method === 'GET' && req.path === PATH + '/current') return { status: 200, body: null }
+    if (req.method === 'GET' && req.path === PATH) return { status: 200, body: [] }
+    if (req.path === PATH + '/preview') return { status: 200, body: preview }
+    if (req.path === PATH && req.method === 'POST') return { status: 201, body: paper }
+    if (req.method === 'PUT')
+      return {
+        status: 200,
+        body: { ...paper, revision: 1, slots: [{ ...slot, answer: 'My draft', skipped: false }] }
+      }
+    throw Error('unexpected call')
+  })
+  vi.stubGlobal('jarvis', { api })
+  render(<NonGsTimedPanel manifest={manifest} />)
+  expect(api).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Open non-GS timed practice' }))
+  fireEvent.change(await screen.findByLabelText('Prompt Q1 whole'), {
+    target: { value: slot.prompt }
+  })
+  const previewButton = screen.getByRole('button', { name: 'Preview exact non-GS paper' })
+  expect(previewButton).toBeDisabled()
+  fireEvent.click(screen.getByRole('checkbox', { name: /I have the private edition/ }))
+  fireEvent.click(previewButton)
+  const start = await screen.findByRole('button', { name: 'Start non-GS paper' })
+  expect(start).toBeDisabled()
+  expect(api).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: PATH + '/preview',
+    body: {
+      manifest,
+      prompts: [{ group_id: 'Q1', part_id: 'whole', prompt: slot.prompt, media_locator: null }],
+      media_available: true
+    }
+  })
+  fireEvent.click(screen.getByRole('checkbox', { name: /Start the continuous 180-minute/ }))
+  fireEvent.click(start)
+  const editor = await screen.findByLabelText('Non-GS answer draft')
+  expect(screen.getByRole('timer', { name: 'Non-GS paper time remaining' })).toBeVisible()
+  expect(api).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: PATH,
+    body: {
+      manifest,
+      prompts: [{ group_id: 'Q1', part_id: 'whole', prompt: slot.prompt, media_locator: null }],
+      media_available: true,
+      preview_digest: preview.preview_digest,
+      confirm: true,
+      private_use: true
+    }
+  })
+  fireEvent.change(editor, { target: { value: 'My draft' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save non-GS answer draft' }))
+  await waitFor(() =>
+    expect(api).toHaveBeenLastCalledWith({
+      method: 'PUT',
+      path: PATH + '/' + paper.id + '/slots/0',
+      body: { revision: 0, answer: 'My draft', skipped: false }
+    })
+  )
+  expect(screen.getByText(/No score is calculated/)).toBeVisible()
+})
+
+it('keeps stale unsaved answer detached after refresh and remount, blocks overwrite', async () => {
+  const newer = {
+    ...paper,
+    revision: 1,
+    slots: [{ ...slot, answer: 'newer saved', skipped: false }]
+  }
+  let current = paper
+  const api = vi.fn<(req: Request) => Promise<Response>>(async (req) => {
+    if (req.method === 'PUT') {
+      current = newer
+      return { status: 409, body: {} }
+    }
+    if (req.path === PATH + '/current' || req.path === PATH + '/' + paper.id)
+      return { status: 200, body: current }
+    if (req.path === PATH) return { status: 200, body: [] }
+    throw Error('unexpected')
+  })
+  vi.stubGlobal('jarvis', { api })
+  const view = render(<NonGsTimedPanel manifest={null} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Open non-GS timed practice' }))
+  const editor = await screen.findByLabelText('Non-GS answer draft')
+  fireEvent.change(editor, { target: { value: 'private stale text' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save non-GS answer draft' }))
+  await screen.findByRole('alert')
+  expect(editor).toHaveValue('private stale text')
+  view.unmount()
+  render(<NonGsTimedPanel manifest={null} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Open non-GS timed practice' }))
+  expect(await screen.findByLabelText('Older unsaved non-GS text')).toHaveValue(
+    'private stale text'
+  )
+  expect(screen.getByLabelText('Non-GS answer draft')).toHaveValue('newer saved')
+  expect(screen.getByLabelText('Non-GS answer draft')).toHaveAttribute('readonly')
+  expect(screen.queryByRole('button', { name: 'Save non-GS answer draft' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Discard older unsaved non-GS text' }))
+  expect(screen.getByLabelText('Non-GS answer draft')).not.toHaveAttribute('readonly')
+})
+
+it.each(['expired', 'recovered'] as const)(
+  'does not edit %s paper, explicitly finishes retained answers and deletes only on separate confirmation',
+  async (status) => {
+    const retained = {
+      ...paper,
+      status,
+      revision: 2,
+      remaining_ms: status === 'expired' ? 0 : null,
+      slots: [{ ...slot, answer: 'Retained draft', skipped: true }]
+    }
+    const finished = {
+      ...retained,
+      status: 'finished',
+      revision: 3,
+      remaining_ms: null,
+      finish_kind: status,
+      finished_ms: paper.started_ms + 1
+    }
+    const api = vi.fn<(req: Request) => Promise<Response>>(async (req) => {
+      if (req.path === PATH + '/current') return { status: 200, body: retained }
+      if (req.path === PATH) return { status: 200, body: [] }
+      if (req.path === PATH + '/' + paper.id + '/finish') return { status: 200, body: finished }
+      if (req.method === 'DELETE') return { status: 204, body: null }
+      throw Error('unexpected')
+    })
+    vi.stubGlobal('jarvis', { api })
+    render(<NonGsTimedPanel manifest={null} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Open non-GS timed practice' }))
+    const editor = await screen.findByLabelText('Non-GS answer draft')
+    expect(editor).toHaveValue('Retained draft')
+    expect(editor).toHaveAttribute('readonly')
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Save non-GS answer draft' })
+    ).not.toBeInTheDocument()
+    const finish = screen.getByRole('button', { name: 'Finish non-GS paper' })
+    expect(finish).toBeDisabled()
+    fireEvent.click(screen.getByRole('checkbox', { name: /Finish with retained answers only/ }))
+    fireEvent.click(finish)
+    await screen.findByText(new RegExp('Finished — ' + status + ' artifact'))
+    expect(api).toHaveBeenLastCalledWith({
+      method: 'POST',
+      path: PATH + '/' + paper.id + '/finish',
+      body: { revision: 2, confirm: true }
+    })
+    expect(editor).toHaveValue('Retained draft')
+    const remove = screen.getByRole('button', { name: 'Delete non-GS paper' })
+    expect(remove).toBeDisabled()
+    fireEvent.click(screen.getByRole('checkbox', { name: /Delete this private paper/ }))
+    fireEvent.click(remove)
+    await waitFor(() =>
+      expect(api).toHaveBeenLastCalledWith({
+        method: 'DELETE',
+        path: PATH + '/' + paper.id,
+        body: { revision: 3, confirm: true }
+      })
+    )
+    await waitFor(() =>
+      expect(screen.queryByLabelText('Non-GS answer draft')).not.toBeInTheDocument()
+    )
+  }
+)
+
+it('recovers from a deleted paper on explicit refresh and keeps its unsaved answer detached', async () => {
+  let deleted = false
+  const api = vi.fn<(req: Request) => Promise<Response>>(async (req) => {
+    if (req.path === PATH + '/current') return { status: 200, body: deleted ? null : paper }
+    if (req.path === PATH && req.method === 'GET') return { status: 200, body: [] }
+    if (req.path === PATH + '/' + paper.id) return { status: 404, body: {} }
+    throw Error('unexpected mutation')
+  })
+  vi.stubGlobal('jarvis', { api })
+  render(<NonGsTimedPanel manifest={manifest} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Open non-GS timed practice' }))
+  const editor = await screen.findByLabelText('Non-GS answer draft')
+  fireEvent.change(editor, { target: { value: 'unsaved answer from removed paper' } })
+  deleted = true
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh non-GS paper and clock' }))
+  expect(await screen.findByLabelText('Older unsaved non-GS text')).toHaveValue(
+    'unsaved answer from removed paper'
+  )
+  expect(screen.queryByLabelText('Non-GS answer draft')).not.toBeInTheDocument()
+  expect(
+    screen.queryByRole('button', { name: 'Preview exact non-GS paper' })
+  ).not.toBeInTheDocument()
+  expect(api.mock.calls.map(([req]) => [req.method, req.path])).toEqual([
+    ['GET', PATH + '/current'],
+    ['GET', PATH],
+    ['GET', PATH + '/' + paper.id],
+    ['GET', PATH + '/current'],
+    ['GET', PATH]
+  ])
+  fireEvent.click(screen.getByRole('button', { name: 'Discard older unsaved non-GS text' }))
+  expect(await screen.findByLabelText('Prompt Q1 whole')).toHaveValue('')
+  expect(screen.getByRole('button', { name: 'Preview exact non-GS paper' })).toBeDisabled()
+})

@@ -19,6 +19,8 @@ from jarvis.mains import (
     feedback,
     full_paper,
     local_feedback,
+    non_gs_paper,
+    non_gs_paper_artifact,
     ocr,
     opinion_bank,
     outline,
@@ -116,6 +118,8 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
     feedback_in_flight = Lock()
     ocr_in_flight = Lock()
     papers = full_paper.PaperBroker()
+    state.paper_clock = papers.clock
+    non_gs = non_gs_paper.NonGsBroker(papers.clock)
     paper_authority_unavailable = False
 
     @router.get("/ocr/status", response_model=ocr.OcrStatus)
@@ -309,7 +313,7 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
     def run_practice(fn: Callable[[], T]) -> T:
         try:
             with state.lock:
-                if state.conn.in_transaction:
+                if paper_authority_unavailable or state.conn.in_transaction:
                     raise HTTPException(503, "Mains practice unavailable; reopen the local database.")
                 return fn()
         except KeyError as exc:
@@ -469,6 +473,102 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
     def delete_paper(paper_id: CitationId, body: full_paper.PaperConfirm) -> Response:
         run_paper(lambda: papers.discard(state.conn, paper_id, body))
         return Response(status_code=204)
+
+    # These owner-authored prompts can be much larger than a short outline.
+    # Bound serialized JSON, including escaped Unicode, before schema validation.
+    non_gs_body_bytes = 2 * 1024 * 1024
+
+    @router.post(
+        "/non-gs-papers/preview",
+        response_model=non_gs_paper_artifact.PreviewOut,
+        openapi_extra=_closed_request_schema(non_gs_paper_artifact.PreviewIn),
+    )
+    async def preview_non_gs_paper(request: Request, response: Response) -> non_gs_paper_artifact.PreviewOut:
+        response.headers["Cache-Control"] = "no-store"
+        body = await _streamed_body(
+            request,
+            non_gs_paper_artifact.PreviewIn,
+            max_bytes=non_gs_body_bytes,
+            error="Malformed or oversized non-GS paper preview.",
+        )
+        try:
+            return non_gs_paper_artifact.preview(body)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc), headers={"Cache-Control": "no-store"}) from None
+
+    @router.get("/non-gs-papers/current", response_model=non_gs_paper.NonGsPaperOut | None)
+    def current_non_gs_paper(response: Response) -> non_gs_paper.NonGsPaperOut | None:
+        response.headers["Cache-Control"] = "no-store"
+        return run_paper(lambda: non_gs.current(state.conn))
+
+    @router.get("/non-gs-papers", response_model=list[non_gs_paper_artifact.NonGsListItem])
+    def list_non_gs_papers(response: Response) -> list[non_gs_paper_artifact.NonGsListItem]:
+        response.headers["Cache-Control"] = "no-store"
+        return run_paper(lambda: non_gs.list(state.conn))
+
+    @router.post(
+        "/non-gs-papers",
+        response_model=non_gs_paper.NonGsPaperOut,
+        status_code=201,
+        openapi_extra=_closed_request_schema(non_gs_paper.NonGsStart),
+    )
+    async def start_non_gs_paper(request: Request, response: Response) -> non_gs_paper.NonGsPaperOut:
+        response.headers["Cache-Control"] = "no-store"
+        body = await _streamed_body(
+            request,
+            non_gs_paper.NonGsStart,
+            max_bytes=non_gs_body_bytes,
+            error="Malformed or oversized private non-GS paper.",
+        )
+        return await run_in_threadpool(run_paper, lambda: non_gs.start(state.conn, body))
+
+    @router.get("/non-gs-papers/{paper_id}", response_model=non_gs_paper.NonGsPaperOut)
+    def get_non_gs_paper(paper_id: CitationId, response: Response) -> non_gs_paper.NonGsPaperOut:
+        response.headers["Cache-Control"] = "no-store"
+        return run_paper(lambda: non_gs.get(state.conn, paper_id))
+
+    @router.put(
+        "/non-gs-papers/{paper_id}/slots/{slot_index}",
+        response_model=non_gs_paper.NonGsPaperOut,
+        openapi_extra=_closed_request_schema(full_paper.SlotEdit),
+    )
+    async def save_non_gs_slot(
+        paper_id: CitationId,
+        slot_index: Annotated[int, Path(ge=0, le=127)],
+        request: Request,
+        response: Response,
+    ) -> non_gs_paper.NonGsPaperOut:
+        response.headers["Cache-Control"] = "no-store"
+        body = await _streamed_body(
+            request, full_paper.SlotEdit, max_bytes=256 * 1024, error="Malformed or oversized paper draft."
+        )
+        return await run_in_threadpool(run_paper, lambda: non_gs.save(state.conn, paper_id, slot_index, body))
+
+    @router.post(
+        "/non-gs-papers/{paper_id}/finish",
+        response_model=non_gs_paper.NonGsPaperOut,
+        openapi_extra=_closed_request_schema(full_paper.PaperConfirm),
+    )
+    async def finish_non_gs_paper(
+        paper_id: CitationId, request: Request, response: Response
+    ) -> non_gs_paper.NonGsPaperOut:
+        response.headers["Cache-Control"] = "no-store"
+        body = await _streamed_body(
+            request, full_paper.PaperConfirm, max_bytes=4096, error="Malformed paper finish confirmation."
+        )
+        return await run_in_threadpool(run_paper, lambda: non_gs.finish(state.conn, paper_id, body))
+
+    @router.delete(
+        "/non-gs-papers/{paper_id}",
+        status_code=204,
+        openapi_extra=_closed_request_schema(full_paper.PaperConfirm),
+    )
+    async def discard_non_gs_paper(paper_id: CitationId, request: Request) -> Response:
+        body = await _streamed_body(
+            request, full_paper.PaperConfirm, max_bytes=4096, error="Malformed paper discard confirmation."
+        )
+        await run_in_threadpool(run_paper, lambda: non_gs.discard(state.conn, paper_id, body))
+        return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
     @router.get("/attempts", response_model=list[practice.MainsAttemptSummary])
     def get_mains_attempts() -> list[practice.MainsAttemptSummary]:
