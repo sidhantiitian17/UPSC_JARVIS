@@ -1,5 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TimerProvider, useTimer } from './timer-context'
 import { restoreTimer, saveTimer, TIMER_KEY } from './timer-persist'
@@ -56,13 +55,12 @@ describe('a restart', () => {
   afterEach(() => vi.useRealTimers())
 
   it('brings the unfinished block back paused and does not count the closed time', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     const first = render(
       <TimerProvider>
         <Probe />
       </TimerProvider>
     )
-    await user.click(screen.getByRole('button', { name: 'start' }))
+    fireEvent.click(screen.getByRole('button', { name: 'start' }))
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10 * MIN)
     })

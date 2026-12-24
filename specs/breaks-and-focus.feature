@@ -29,3 +29,8 @@ Feature: Breaks, distraction-free mode, reminders and a timer that survives rest
     When the app is closed and opened again
     Then the timer comes back paused with the time that was left
     And the time the app was closed is not counted as focused
+
+  Scenario: A focus timer without its study session does not lock the reader
+    Given a focus timer came back after a restart but no study session is running
+    When the owner opens a book
+    Then that leftover timer is cleared and the reader is not locked

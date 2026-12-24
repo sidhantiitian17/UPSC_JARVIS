@@ -1,7 +1,7 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { BreakReminders } from './break-reminders'
+import { BreakReminders, PREFS_CHANGED } from './break-reminders'
 import { LateNightNotice } from './late-night-notice'
 import { TimerContext, type TimerApi } from './timer-context'
 import { start } from './timer-machine'
@@ -55,15 +55,28 @@ describe('optional reminders', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
+  it('joins reminders due together and picks up a choice changed mid-block', async () => {
+    bridge({ eye: false, stretch: false, water: false })
+    const ui = render(view(running(0)))
+    await act(async () => undefined)
+    const { event } = bridge({ eye: true, stretch: false, water: true })
+    await act(async () => {
+      window.dispatchEvent(new Event(PREFS_CHANGED))
+    })
+    ui.rerender(view(running(60 * 60)))
+    expect(await screen.findByRole('status')).toHaveTextContent(/20 feet.*water/i)
+    expect(event).toHaveBeenCalledTimes(1)
+  })
+
   it('stays quiet when off and during a gate', async () => {
     const { event } = bridge({ eye: false, stretch: false, water: false })
     const ui = render(view(running(60 * 60)))
-    await Promise.resolve()
+    await act(async () => undefined)
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
     bridge({ eye: true, stretch: true, water: true })
     ui.unmount()
     render(view(running(60 * 60), true))
-    await Promise.resolve()
+    await act(async () => undefined)
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(event).not.toHaveBeenCalled()
   })
@@ -77,7 +90,7 @@ describe('late-night notice', () => {
     ui.unmount()
     bridge({}, false)
     render(<LateNightNotice />)
-    await Promise.resolve()
+    await act(async () => undefined)
     expect(screen.queryByText(/it is late/i)).not.toBeInTheDocument()
   })
 })

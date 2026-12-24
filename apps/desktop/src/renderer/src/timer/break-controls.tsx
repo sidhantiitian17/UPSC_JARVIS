@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
-import type { ReminderPrefs } from './break-reminders'
+import { PREFS_CHANGED, type ReminderPrefs } from './break-reminders'
 import { useTimer } from './timer-context'
 
 const LABELS: { kind: keyof ReminderPrefs; label: string }[] = [
@@ -27,7 +27,10 @@ export function BreakControls(): React.JSX.Element {
   const toggle = (kind: keyof ReminderPrefs): void => {
     if (!prefs) return
     api<ReminderPrefs>('PUT', '/guard/breaks', { ...prefs, [kind]: !prefs[kind] })
-      .then(setPrefs)
+      .then((saved) => {
+        setPrefs(saved)
+        window.dispatchEvent(new Event(PREFS_CHANGED))
+      })
       .catch(() => undefined) // the box keeps showing what is saved
   }
 

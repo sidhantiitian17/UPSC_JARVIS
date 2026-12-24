@@ -6,6 +6,9 @@ import { useTimer } from './timer-context'
 
 export type ReminderPrefs = { eye: boolean; stretch: boolean; water: boolean }
 
+/** Fired after a save, so a block that is already running uses the new choice. */
+export const PREFS_CHANGED = 'jarvis:break-reminders'
+
 const REMINDERS: { kind: keyof ReminderPrefs; everySeconds: number; text: string }[] = [
   {
     kind: 'eye',
@@ -27,25 +30,32 @@ export function BreakReminders({ gateOpen }: { gateOpen: boolean }): React.JSX.E
   useEffect(() => {
     if (!focusing) return
     let alive = true
-    api<ReminderPrefs>('GET', '/guard/breaks')
-      .then((p) => alive && setPrefs(p))
-      .catch(() => undefined)
+    const load = (): void => {
+      api<ReminderPrefs>('GET', '/guard/breaks')
+        .then((p) => alive && setPrefs(p))
+        .catch(() => undefined)
+    }
+    load()
+    window.addEventListener(PREFS_CHANGED, load)
     return () => {
       alive = false
+      window.removeEventListener(PREFS_CHANGED, load)
+      setText(null) // an old reminder does not belong to the next block
     }
   }, [focusing])
 
   useEffect(() => {
     if (!focusing || gateOpen || !prefs) return
+    const due: string[] = []
     for (const { kind, everySeconds, text: message } of REMINDERS) {
       const count = Math.floor(focusedSeconds / everySeconds)
       const last = shown.current[kind] ?? 0
       shown.current[kind] = count
-      if (prefs[kind] && count > last) {
-        setText(message)
-        petEvent('break_due')
-      }
+      if (prefs[kind] && count > last) due.push(message)
     }
+    if (due.length === 0) return
+    queueMicrotask(() => setText(due.join(' ')))
+    petEvent('break_due')
   }, [focusing, gateOpen, prefs, focusedSeconds])
 
   if (!text || !focusing || gateOpen) return null
