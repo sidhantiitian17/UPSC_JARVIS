@@ -15,6 +15,8 @@ import { WeeklyNextFocus } from '../insights/weekly-next-focus'
 import { DelayedRetrieval } from '../insights/delayed-retrieval'
 import { FsrsCalibration } from '../insights/fsrs-calibration'
 import { RecallCycles } from '../insights/recall-cycles'
+import { PyqTrendsCard } from '../insights/pyq-trends'
+import { ReviewQueueCard } from '../insights/review-queue'
 import { Card } from '../components/ui/card'
 import { SCREEN_META } from '../screens'
 
@@ -83,12 +85,15 @@ export function InsightsScreen(): React.JSX.Element {
 
       <WeeklyNextFocus />
       <WeeklyRevision />
+      <ReviewQueueCard />
       <DelayedRetrieval />
       <FsrsCalibration />
       <RecallCycles />
       <ForgettingRisk />
       <ExternalMockImport />
       <MockCalendar />
+
+      <PyqTrendsCard />
 
       {data && (
         <>
