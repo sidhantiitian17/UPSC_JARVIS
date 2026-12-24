@@ -89,6 +89,10 @@ def on_page(conn: sqlite3.Connection, doc_id: int, page: int, book_sha256: str) 
     ]
 
 
+def of_book(conn: sqlite3.Connection, doc_id: int) -> list[dict]:
+    return [dict(r) for r in conn.execute("select * from reader_highlight where document_id=?", (doc_id,))]
+
+
 def create(
     conn: sqlite3.Connection,
     doc_id: int,

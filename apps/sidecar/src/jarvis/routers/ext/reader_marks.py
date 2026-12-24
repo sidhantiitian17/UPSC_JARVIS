@@ -2,13 +2,23 @@
 
 from __future__ import annotations
 
+import json
+import logging
+import sqlite3
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Path, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from jarvis.library import annotations, highlights
+from jarvis.library import annotations, highlights, page_time, pyq_relevance
+from jarvis.library.service import LibraryError, get_document
 from jarvis.state import AppState
+from jarvis.syllabus import source_reference
+from jarvis.syllabus.active_ontology import authority_write
+from jarvis.vault import highlights as vault_highlights
+from jarvis.vault.writer import VaultError, VaultWriter
+
+log = logging.getLogger(__name__)
 
 Sha = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 HighlightId = Annotated[str, Path(pattern=r"^[a-f0-9]{32}$")]
@@ -62,14 +72,43 @@ class PageMarks(BaseModel):
 
 class HighlightSaved(BaseModel):
     highlight: ReaderHighlight
+    vault_warning: str | None = None
 
 
 class HighlightDeleted(BaseModel):
     deleted: bool
+    vault_warning: str | None = None
+
+
+class HighlightsVault(BaseModel):
+    path: str | None
+    """The note inside the vault, or null when no vault is chosen or it was not written."""
+    warning: str | None = None
+
+
+class PageTimeIn(Body):
+    page: Page
+    ms: int = Field(ge=1, le=page_time.MAX_REPORT_MS)
+
+
+class PageTimeAdded(BaseModel):
+    credited_ms: int
+
+
+class StripPage(BaseModel):
+    page: int
+    seconds: int
+    marks: int
+
+
+class PageStrip(BaseModel):
+    page_count: int
+    pages: list[StripPage]
 
 
 def build_router(state: AppState) -> APIRouter:
     router = APIRouter(prefix="/reader-marks/documents/{doc_id}", tags=["reader marks"])
+    clock = page_time.PageClock()
 
     def run(work):
         try:
@@ -79,6 +118,32 @@ def build_router(state: AppState) -> APIRouter:
             raise HTTPException(404, "This book or highlight no longer exists.") from error
         except highlights.HighlightConflict as error:
             raise HTTPException(409, str(error)) from error
+        except LibraryError as error:
+            raise HTTPException(422, str(error)) from error
+
+    def to_vault(doc_id: int) -> dict:
+        """The highlight is already saved in the app, so a vault problem is only a warning."""
+        try:
+            with state.lock:
+                row = state.conn.execute("select value_json from setting where key='vault_path'").fetchone()
+                root = json.loads(row["value_json"]) if row else None
+                doc = get_document(state.conn, doc_id)
+                if not root or doc is None:
+                    return {"path": None}
+                notes, hidden = annotations.notes_of(state.conn, doc_id)
+                if hidden:
+                    raise VaultError(
+                        "Some paragraph notes no longer match the PDF, so the old note was kept."
+                    )
+                items = [*highlights.of_book(state.conn, doc_id), *notes]
+                items.sort(key=lambda item: (item["page"], item["char_start"], item["char_end"]))
+                writer = VaultWriter(root, secrets=state.secrets.values)
+                return {"path": vault_highlights.save(writer, doc_id, doc["title"], items)}
+        except VaultError as error:
+            return {"path": None, "warning": f"Your vault note was not updated. {error}"}
+        except Exception:  # noqa: BLE001 - a broken vault must never break reading
+            log.warning("Highlights vault note failed", exc_info=True)
+            return {"path": None, "warning": "Your vault note was not updated."}
 
     @router.get("/pages/{page}", response_model=PageMarks)
     def page_marks(
@@ -98,19 +163,60 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.post("/highlights", response_model=HighlightSaved)
     def add_highlight(doc_id: int, body: HighlightIn) -> dict:
-        return {"highlight": run(lambda: highlights.create(state.conn, doc_id, **body.model_dump()))}
+        saved = run(lambda: highlights.create(state.conn, doc_id, **body.model_dump()))
+        return {"highlight": saved, "vault_warning": to_vault(doc_id).get("warning")}
 
     @router.put("/highlights/{highlight_id}", response_model=HighlightSaved)
     def edit_highlight(doc_id: int, highlight_id: HighlightId, body: HighlightNoteIn) -> dict:
-        return {
-            "highlight": run(
-                lambda: highlights.update_note(state.conn, doc_id, highlight_id, body.version, body.note)
-            )
-        }
+        saved = run(lambda: highlights.update_note(state.conn, doc_id, highlight_id, body.version, body.note))
+        return {"highlight": saved, "vault_warning": to_vault(doc_id).get("warning")}
 
     @router.delete("/highlights/{highlight_id}", response_model=HighlightDeleted)
     def delete_highlight(doc_id: int, highlight_id: HighlightId, body: HighlightDeleteIn) -> dict:
         run(lambda: highlights.remove(state.conn, doc_id, highlight_id, body.version))
-        return {"deleted": True}
+        return {"deleted": True, "vault_warning": to_vault(doc_id).get("warning")}
+
+    @router.post("/vault", response_model=HighlightsVault)
+    def save_to_vault(doc_id: int) -> dict:
+        return to_vault(doc_id)
+
+    @router.post("/time", response_model=PageTimeAdded)
+    def add_page_time(doc_id: int, body: PageTimeIn) -> dict:
+        return {"credited_ms": run(lambda: page_time.add(state.conn, clock, doc_id, body.page, body.ms))}
+
+    @router.get("/strip", response_model=PageStrip)
+    def page_strip(doc_id: int) -> dict:
+        return run(lambda: page_time.strip(state.conn, doc_id))
+
+    @router.get("/pyqs", response_model=pyq_relevance.RangeOut)
+    def range_pyqs(
+        doc_id: int,
+        response: Response,
+        start_page: int = Query(ge=1),
+        end_page: int = Query(ge=1, le=100_000),
+    ) -> pyq_relevance.RangeOut:
+        response.headers["Cache-Control"] = "no-store"
+        if end_page < start_page:
+            raise HTTPException(422, "The last page must not come before the first page.")
+
+        def summary(roster) -> pyq_relevance.RangeOut:
+            return pyq_relevance.in_range(state.conn, doc_id, start_page, end_page, roster=roster)
+
+        def load() -> pyq_relevance.RangeOut:
+            if get_document(state.conn, doc_id) is None:
+                raise KeyError(doc_id)
+            try:
+                with authority_write(state.conn):
+                    return summary(
+                        source_reference.reference_roster(state.conn, available=state.ontology_available)
+                    )
+            except source_reference.RosterIntegrityConflict:
+                state.invalidate_ontology()
+                return summary(None)
+
+        try:
+            return run(load)
+        except (sqlite3.Error, RuntimeError) as error:
+            raise HTTPException(503, "Linked PYQs are unavailable; reload before retrying.") from error
 
     return router

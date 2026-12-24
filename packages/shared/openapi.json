@@ -7557,6 +7557,17 @@
           "deleted": {
             "title": "Deleted",
             "type": "boolean"
+          },
+          "vault_warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vault Warning"
           }
         },
         "required": [
@@ -7632,12 +7643,54 @@
         "properties": {
           "highlight": {
             "$ref": "#/components/schemas/ReaderHighlight"
+          },
+          "vault_warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vault Warning"
           }
         },
         "required": [
           "highlight"
         ],
         "title": "HighlightSaved",
+        "type": "object"
+      },
+      "HighlightsVault": {
+        "properties": {
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "HighlightsVault",
         "type": "object"
       },
       "Hit": {
@@ -12894,6 +12947,27 @@
         "title": "PageMarks",
         "type": "object"
       },
+      "PageStrip": {
+        "properties": {
+          "page_count": {
+            "title": "Page Count",
+            "type": "integer"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/StripPage"
+            },
+            "title": "Pages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "page_count",
+          "pages"
+        ],
+        "title": "PageStrip",
+        "type": "object"
+      },
       "PageSuggestion": {
         "additionalProperties": false,
         "properties": {
@@ -12965,6 +13039,42 @@
           "low_words"
         ],
         "title": "PageText",
+        "type": "object"
+      },
+      "PageTimeAdded": {
+        "properties": {
+          "credited_ms": {
+            "title": "Credited Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "credited_ms"
+        ],
+        "title": "PageTimeAdded",
+        "type": "object"
+      },
+      "PageTimeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "ms": {
+            "maximum": 120000.0,
+            "minimum": 1.0,
+            "title": "Ms",
+            "type": "integer"
+          },
+          "page": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page",
+          "ms"
+        ],
+        "title": "PageTimeIn",
         "type": "object"
       },
       "PairIn": {
@@ -15642,6 +15752,75 @@
           "tries"
         ],
         "title": "QueueItem",
+        "type": "object"
+      },
+      "RangeOut": {
+        "description": "How often a page range was asked. A question on two topics counts once in the total.",
+        "properties": {
+          "end_page": {
+            "title": "End Page",
+            "type": "integer"
+          },
+          "questions": {
+            "title": "Questions",
+            "type": "integer"
+          },
+          "start_page": {
+            "title": "Start Page",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "not-enough-data",
+              "linked"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/RangeTopic"
+            },
+            "title": "Topics",
+            "type": "array"
+          },
+          "unverified_mappings": {
+            "title": "Unverified Mappings",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "start_page",
+          "end_page",
+          "questions",
+          "topics",
+          "unverified_mappings"
+        ],
+        "title": "RangeOut",
+        "type": "object"
+      },
+      "RangeTopic": {
+        "properties": {
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "questions": {
+            "title": "Questions",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "title",
+          "questions"
+        ],
+        "title": "RangeTopic",
         "type": "object"
       },
       "RateIn": {
@@ -21061,6 +21240,29 @@
           "stored"
         ],
         "title": "StoredOut",
+        "type": "object"
+      },
+      "StripPage": {
+        "properties": {
+          "marks": {
+            "title": "Marks",
+            "type": "integer"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page",
+          "seconds",
+          "marks"
+        ],
+        "title": "StripPage",
         "type": "object"
       },
       "Structured": {
@@ -42657,6 +42859,205 @@
           }
         },
         "summary": "Page Marks",
+        "tags": [
+          "reader marks"
+        ]
+      }
+    },
+    "/reader-marks/documents/{doc_id}/pyqs": {
+      "get": {
+        "operationId": "range_pyqs_reader_marks_documents__doc_id__pyqs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start_page",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Start Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end_page",
+            "required": true,
+            "schema": {
+              "maximum": 100000,
+              "minimum": 1,
+              "title": "End Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RangeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Range Pyqs",
+        "tags": [
+          "reader marks"
+        ]
+      }
+    },
+    "/reader-marks/documents/{doc_id}/strip": {
+      "get": {
+        "operationId": "page_strip_reader_marks_documents__doc_id__strip_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageStrip"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Page Strip",
+        "tags": [
+          "reader marks"
+        ]
+      }
+    },
+    "/reader-marks/documents/{doc_id}/time": {
+      "post": {
+        "operationId": "add_page_time_reader_marks_documents__doc_id__time_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageTimeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageTimeAdded"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Page Time",
+        "tags": [
+          "reader marks"
+        ]
+      }
+    },
+    "/reader-marks/documents/{doc_id}/vault": {
+      "post": {
+        "operationId": "save_to_vault_reader_marks_documents__doc_id__vault_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HighlightsVault"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save To Vault",
         "tags": [
           "reader marks"
         ]

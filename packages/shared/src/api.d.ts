@@ -4758,6 +4758,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reader-marks/documents/{doc_id}/pyqs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Range Pyqs */
+        get: operations["range_pyqs_reader_marks_documents__doc_id__pyqs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reader-marks/documents/{doc_id}/strip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Page Strip */
+        get: operations["page_strip_reader_marks_documents__doc_id__strip_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reader-marks/documents/{doc_id}/time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Page Time */
+        post: operations["add_page_time_reader_marks_documents__doc_id__time_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reader-marks/documents/{doc_id}/vault": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save To Vault */
+        post: operations["save_to_vault_reader_marks_documents__doc_id__vault_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/review/calibration": {
         parameters: {
             query?: never;
@@ -8640,6 +8708,8 @@ export interface components {
         HighlightDeleted: {
             /** Deleted */
             deleted: boolean;
+            /** Vault Warning */
+            vault_warning?: string | null;
         };
         /** HighlightIn */
         HighlightIn: {
@@ -8667,6 +8737,15 @@ export interface components {
         /** HighlightSaved */
         HighlightSaved: {
             highlight: components["schemas"]["ReaderHighlight"];
+            /** Vault Warning */
+            vault_warning?: string | null;
+        };
+        /** HighlightsVault */
+        HighlightsVault: {
+            /** Path */
+            path: string | null;
+            /** Warning */
+            warning?: string | null;
         };
         /** Hit */
         Hit: {
@@ -10457,6 +10536,13 @@ export interface components {
             /** Paragraph Notes */
             paragraph_notes: components["schemas"]["ParagraphNote"][];
         };
+        /** PageStrip */
+        PageStrip: {
+            /** Page Count */
+            page_count: number;
+            /** Pages */
+            pages: components["schemas"]["StripPage"][];
+        };
         /** PageSuggestion */
         PageSuggestion: {
             /** Page */
@@ -10481,6 +10567,18 @@ export interface components {
             source: "ocr" | "owner";
             /** Text */
             text: string;
+        };
+        /** PageTimeAdded */
+        PageTimeAdded: {
+            /** Credited Ms */
+            credited_ms: number;
+        };
+        /** PageTimeIn */
+        PageTimeIn: {
+            /** Ms */
+            ms: number;
+            /** Page */
+            page: number;
         };
         /** PairIn */
         PairIn: {
@@ -11415,6 +11513,36 @@ export interface components {
             task: string;
             /** Tries */
             tries: number;
+        };
+        /**
+         * RangeOut
+         * @description How often a page range was asked. A question on two topics counts once in the total.
+         */
+        RangeOut: {
+            /** End Page */
+            end_page: number;
+            /** Questions */
+            questions: number;
+            /** Start Page */
+            start_page: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "not-enough-data" | "linked";
+            /** Topics */
+            topics: components["schemas"]["RangeTopic"][];
+            /** Unverified Mappings */
+            unverified_mappings: number;
+        };
+        /** RangeTopic */
+        RangeTopic: {
+            /** Node Id */
+            node_id: string;
+            /** Questions */
+            questions: number;
+            /** Title */
+            title: string;
         };
         /** RateIn */
         RateIn: {
@@ -13235,6 +13363,15 @@ export interface components {
         StoredOut: {
             /** Stored */
             stored: number;
+        };
+        /** StripPage */
+        StripPage: {
+            /** Marks */
+            marks: number;
+            /** Page */
+            page: number;
+            /** Seconds */
+            seconds: number;
         };
         /**
          * Structured
@@ -25647,6 +25784,137 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PageMarks"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    range_pyqs_reader_marks_documents__doc_id__pyqs_get: {
+        parameters: {
+            query: {
+                start_page: number;
+                end_page: number;
+            };
+            header?: never;
+            path: {
+                doc_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RangeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    page_strip_reader_marks_documents__doc_id__strip_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageStrip"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_page_time_reader_marks_documents__doc_id__time_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageTimeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageTimeAdded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_to_vault_reader_marks_documents__doc_id__vault_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HighlightsVault"];
                 };
             };
             /** @description Validation Error */

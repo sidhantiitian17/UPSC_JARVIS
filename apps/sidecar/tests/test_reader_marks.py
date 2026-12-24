@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import hashlib
+import json
 
 import pytest
 from fastapi.testclient import TestClient
 
 from jarvis.app import create_app
 from jarvis.library.highlights import fold, locate
+from jarvis.library.page_time import PageClock
 from tests.pdfgen import make_pdf
+from tests.test_pyq_review_binding import seed
 
 TOKEN = "t" * 32
 PAGES = [
@@ -140,3 +143,199 @@ def test_deleting_study_history_keeps_highlights(book):
     book.add()
     assert book.client.delete("/privacy/study_history", params={"confirm": "yes"}).is_success
     assert len(book.marks()["highlights"]) == 1
+
+
+# Time per page
+
+
+def test_clock_never_credits_more_than_has_passed():
+    now = [100.0]
+    clock = PageClock(lambda: now[0])
+
+    def report(ms):
+        credit = clock.allow(ms)
+        clock.credited()
+        return credit
+
+    assert report(15_000) == 15_000
+    assert report(15_000) <= 2_000, "a repeated report"
+    now[0] += 15
+    assert report(15_000) == 15_000
+    now[0] += 3600
+    assert report(10**9) == 120_000
+
+
+def test_page_time_adds_up_and_feeds_the_strip(book):
+    def post(page, ms):
+        return book.client.post(f"{book.url}/time", json={"page": page, "ms": ms})
+
+    assert post(2, 15_000).json() == {"credited_ms": 15_000}
+    assert post(2, 15_000).json()["credited_ms"] < 5_000
+    assert post(9, 1_000).status_code == 422
+    assert post(1, 0).status_code == 422
+    assert book.client.post("/reader-marks/documents/999/time", json={"page": 1, "ms": 5}).status_code == 404
+    book.add()
+    book.annotate()
+    strip = book.client.get(f"{book.url}/strip").json()
+    assert strip["page_count"] == 3
+    assert [(p["page"], p["marks"]) for p in strip["pages"]] == [(1, 1), (2, 1)]
+    assert strip["pages"][1]["seconds"] >= 15
+
+
+@pytest.mark.parametrize("category", ["reader_time", "study_history", "library"])
+def test_privacy_deletes_page_time(book, category):
+    book.client.post(f"{book.url}/time", json={"page": 1, "ms": 5000})
+    assert book.client.delete(f"/privacy/{category}", params={"confirm": "yes"}).is_success
+    assert book.conn.execute("select count(*) from reader_page_time").fetchone()[0] == 0
+
+
+# Vault
+
+
+@pytest.fixture
+def vault(book, tmp_path):
+    root = tmp_path / "vault"
+    root.mkdir()
+    book.conn.execute(
+        "insert into setting(key,value_json) values ('vault_path',?) "
+        "on conflict(key) do update set value_json=excluded.value_json",
+        (json.dumps(str(root)),),
+    )
+    return root
+
+
+def note_file(vault):
+    return next((vault / "JARVIS" / "Highlights").glob("*.md"))
+
+
+def test_vault_note_holds_highlights_and_paragraph_notes(book, vault):
+    book.annotate("Second <!-- hidden")
+    saved = book.add(note="First line\nsecond line").json()
+    assert saved["vault_warning"] is None
+    text = note_file(vault).read_text(encoding="utf-8")
+    assert "### Page 1" in text and "> river council" in text and "Note: First line\nsecond line" in text
+    assert "### Page 2" in text and "Second <\u200b!-- hidden" in text
+    one = saved["highlight"]
+    url = f"{book.url}/highlights/{one['id']}"
+    assert book.client.request("DELETE", url, json={"version": 1}).json()["vault_warning"] is None
+    assert "river council" not in note_file(vault).read_text(encoding="utf-8")
+
+
+def test_owner_text_around_the_jarvis_part_survives_byte_for_byte(book, vault):
+    book.add()
+    path = note_file(vault)
+    before = b"\xef\xbb\xbfMy own heading\r\n\r\n"
+    after = "\r\nMy thoughts: क\r\n".encode()
+    # An editor that saves the whole file with Windows line endings must not count as an owner edit.
+    path.write_bytes(before + path.read_bytes().rstrip(b"\n").replace(b"\n", b"\r\n") + after)
+    assert book.add(occurrence=1, note="Again").json()["vault_warning"] is None
+    data = path.read_bytes()
+    assert data.startswith(before) and data.endswith(after) and b"Note: Again" in data
+
+
+def test_an_owner_file_without_the_part_is_only_added_to(book, vault):
+    folder = vault / "JARVIS" / "Highlights"
+    folder.mkdir(parents=True)
+    path = folder / f"Fictional Polity ({book.id}).md"
+    path.write_bytes(b"Mine, no newline at end")
+    book.add()
+    assert path.read_bytes().startswith(b"Mine, no newline at end\n\n<!-- jarvis:highlights:start ")
+
+
+def test_an_edited_jarvis_part_is_left_alone(book, vault):
+    book.add()
+    path = note_file(vault)
+    path.write_bytes(path.read_bytes().replace(b"> river", b"> My river"))
+    edited = path.read_bytes()
+    saved = book.add(occurrence=1).json()
+    assert "jarvis:highlights" in saved["vault_warning"]
+    assert path.read_bytes() == edited and len(book.marks()["highlights"]) == 2
+    lines = [line for line in edited.split(b"\n") if b"jarvis:highlights" not in line]
+    path.write_bytes(b"\n".join(lines))
+    assert book.client.post(f"{book.url}/vault").json()["warning"] is None
+    text = path.read_text(encoding="utf-8")
+    assert "> My river" in text and text.count("jarvis:highlights:start") == 1
+
+
+def test_a_missing_vault_or_a_secret_only_warns(book, vault):
+    vault.rmdir()
+    saved = book.add()
+    assert saved.is_success and "does not exist" in saved.json()["vault_warning"]
+    vault.mkdir()
+    saved = book.add(occurrence=1, note="AIza" + "x" * 30).json()
+    assert "API key" in saved["vault_warning"]
+    assert not list(vault.rglob("*.md"))
+
+
+def test_no_vault_chosen_is_not_a_problem(book):
+    assert book.add().json()["vault_warning"] is None
+    assert book.client.post(f"{book.url}/vault").json() == {"path": None, "warning": None}
+
+
+def test_unverifiable_paragraph_notes_keep_the_old_vault_note(book, vault):
+    book.annotate("Keep me")
+    book.add()
+    book.path.write_bytes(make_pdf(["Other"]))
+    assert "paragraph notes" in book.client.post(f"{book.url}/vault").json()["warning"]
+    assert "Keep me" in note_file(vault).read_text(encoding="utf-8")
+
+
+# PYQs of a range
+
+
+def map_node(book, node, page):
+    chunk = book.client.get(f"/library/documents/{book.id}/pages/{page}/chunks").json()[0]["id"]
+    where = {"document_id": book.id, "chunk_id": chunk}
+    path = f"/syllabus/source-reference/{node}"
+    source = book.client.post(path + "/preview", json=where).json()
+    body = {
+        **where,
+        "source_digest": source["source_digest"],
+        "node_revision": source["node_revision"],
+        "expected_mapping_revision": source["mapping_revision"],
+        "confirmed": True,
+    }
+    assert book.client.put(path, json=body).is_success
+
+
+def test_range_counts_each_accepted_question_once(book):
+    def ask(start, end):
+        r = book.client.get(f"{book.url}/pyqs", params={"start_page": start, "end_page": end})
+        assert r.is_success, r.text
+        return r.json()
+
+    assert ask(1, 3) == {
+        "status": "not-enough-data",
+        "start_page": 1,
+        "end_page": 3,
+        "questions": 0,
+        "topics": [],
+        "unverified_mappings": 0,
+    }
+    map_node(book, "gs2.polity", 1)
+    map_node(book, "gs2.governance", 2)
+    for qid in ("both", "one", "guess", "failed"):
+        seed(book.conn, qid)
+    book.conn.execute("update pyq set status='failed' where id='failed'")
+    book.conn.executemany(
+        "insert into pyq_tag(pyq_id,node_id,status,source,created_at) values (?,?,?,'owner','x')",
+        [
+            ("both", "gs2.polity", "accepted"),
+            ("both", "gs2.governance", "accepted"),
+            ("one", "gs2.polity", "accepted"),
+            ("guess", "gs2.polity", "suggested"),
+            ("failed", "gs2.polity", "accepted"),
+        ],
+    )
+    whole = ask(1, 3)
+    assert whole["status"] == "linked" and whole["questions"] == 2
+    assert [(t["node_id"], t["questions"]) for t in whole["topics"]] == [
+        ("gs2.polity", 2),
+        ("gs2.governance", 1),
+    ]
+    assert ask(2, 3)["questions"] == 1
+    assert ask(3, 3)["status"] == "not-enough-data"
+    assert book.client.get(f"{book.url}/pyqs", params={"start_page": 3, "end_page": 1}).status_code == 422
+    book.path.write_bytes(make_pdf(["Other"]))
+    changed = ask(1, 3)
+    assert (changed["status"], changed["unverified_mappings"]) == ("not-enough-data", 2)
