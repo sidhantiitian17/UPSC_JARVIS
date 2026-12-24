@@ -447,7 +447,8 @@ def restore_backup(
                 latest = len(load_migrations())
                 if version != latest and upgrade is None:
                     raise BackupError(
-                        f"Schema {version} needs explicit permission to upgrade the isolated restore to {latest}."
+                        f"Schema {version} needs explicit permission to upgrade the isolated restore "
+                        f"to {latest}."
                     )
                 if upgrade is not None and (version == latest or upgrade != (version, latest)):
                     raise BackupError("Upgrade approval does not match the backup source version.")
