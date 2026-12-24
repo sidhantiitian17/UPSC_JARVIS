@@ -68,3 +68,18 @@ it('explicit consent returns text and cancelled response is discarded', async ()
   })
   expect(screen.queryByText('Late answer')).not.toBeInTheDocument()
 })
+
+it('invalid slash commands are routed locally even while Antigravity is not connected', async () => {
+  const ask = vi.fn()
+  const customize = vi.fn()
+  ;(window as unknown as { jarvis: unknown }).jarvis = {
+    agyBrain: { status: async () => ({ kind: 'not_connected' }), ask }
+  }
+  const user = userEvent.setup()
+  render(<AgyBrainChat onCustomize={customize} />)
+  await user.click(screen.getByRole('button', { name: 'Open Antigravity study brain' }))
+  await user.type(screen.getByLabelText('Antigravity study question'), '/arbitrary command')
+  await user.click(screen.getByRole('button', { name: 'Preview local command' }))
+  expect(customize).toHaveBeenCalledExactlyOnceWith('/arbitrary command')
+  expect(ask).not.toHaveBeenCalled()
+})

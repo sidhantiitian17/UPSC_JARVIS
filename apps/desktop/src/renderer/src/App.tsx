@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { getSettings } from './api/client'
 import { GateProvider } from './gate/gate-host'
 import { TimerProvider } from './timer/timer-context'
+import { useModsTheme } from './mods/use-mods-theme'
 
 /** Tell the pet which mode the owner chose, once the service answers. */
 function usePetModeSync(): void {
@@ -22,6 +23,7 @@ function usePetModeSync(): void {
 
 function App(): React.JSX.Element {
   usePetModeSync()
+  useModsTheme()
   return (
     <TimerProvider>
       <HashRouter>

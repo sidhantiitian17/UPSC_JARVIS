@@ -8,6 +8,7 @@ import { CoachReminderCard } from './coach-reminder-card'
 import { LocalDocumentInboxCard } from './local-document-inbox-card'
 import { AntigravityPairCard } from './antigravity-pair-card'
 import { NotebookLmHandoffCard } from './notebooklm-handoff-card'
+import { ModsPanel } from '../mods/mods-panel'
 import { CustomizationWorkOrderCard } from './customization-workorder-card'
 import { AntigravityCard } from './antigravity-card'
 import { ProactiveConsentCard } from './proactive-consent-card'
@@ -563,8 +564,8 @@ export function SettingsScreen(): React.JSX.Element {
             ))}
           </ul>
           <p id="test-ai-description" className="mt-4 text-sm text-muted">
-            Test AI sends a test ping to configured providers, which may be online. It sends no study
-            text or profile.
+            Test AI sends a test ping to configured providers, which may be online. It sends no
+            study text or profile.
           </p>
           <div className="mt-2 flex items-center gap-4">
             <Button
@@ -588,6 +589,7 @@ export function SettingsScreen(): React.JSX.Element {
           Advanced setup: temporary study-tool pairing and reviewed code-only customization.
         </p>
         <AntigravityPairCard />
+        <ModsPanel />
         <CustomizationWorkOrderCard />
       </section>
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { AgyBrainApi } from '@jarvis/shared'
 import { Button } from '../components/ui/button'
 import { CoachSpeech } from './coach-speech'
+import { isLocalCommand } from '../mods/mods-command'
 
 type Status = Awaited<ReturnType<AgyBrainApi['status']>>['kind']
 const MESSAGES = {
@@ -21,7 +22,9 @@ function newId(): string {
   ).join('')
 }
 
-export function AgyBrainChat(): React.JSX.Element {
+export function AgyBrainChat({
+  onCustomize
+}: { onCustomize?: (command: string) => void } = {}): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const [status, setStatus] = useState<Status>('not_connected')
   const [question, setQuestion] = useState('')
@@ -47,6 +50,13 @@ export function AgyBrainChat(): React.JSX.Element {
     }
   }
   const ask = async (): Promise<void> => {
+    if (isLocalCommand(question)) {
+      setApproved(false)
+      setReply('')
+      if (onCustomize) onCustomize(question)
+      else setMessage('Local commands belong in Customize JARVIS, never Antigravity.')
+      return
+    }
     if (!approved || status !== 'ready' || request.current || !question.trim()) return
     const id = newId()
     request.current = id
@@ -113,7 +123,7 @@ export function AgyBrainChat(): React.JSX.Element {
               className="rounded border border-line bg-surface-2 p-2"
               value={question}
               maxLength={500}
-              disabled={pending || status !== 'ready'}
+              disabled={pending}
               onChange={(e) => {
                 setQuestion(e.target.value)
                 setApproved(false)
@@ -124,17 +134,20 @@ export function AgyBrainChat(): React.JSX.Element {
             <input
               type="checkbox"
               checked={approved}
-              disabled={pending || status !== 'ready'}
+              disabled={pending || status !== 'ready' || isLocalCommand(question)}
               onChange={(e) => setApproved(e.target.checked)}
             />
             Send exactly this question and today&apos;s six aggregate study facts to the selected
             Antigravity worker. No documents or tool permissions. Do not paste credentials.
           </label>
           <Button
-            disabled={!approved || pending || status !== 'ready' || !question.trim()}
+            disabled={
+              pending ||
+              (!isLocalCommand(question) && (!approved || status !== 'ready' || !question.trim()))
+            }
             onClick={() => void ask()}
           >
-            Ask Antigravity
+            {isLocalCommand(question) ? 'Preview local command' : 'Ask Antigravity'}
           </Button>
           {pending && <Button onClick={cancel}>Cancel Antigravity reply</Button>}
           {reply && (

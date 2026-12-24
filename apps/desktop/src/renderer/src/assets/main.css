@@ -7,6 +7,8 @@
 /* Dark is the default theme; light via <html data-theme="light"> (values mirror design/tokens.ts). */
 :root {
   --app-bg: #0f1220;
+  --app-font: 'Inter Variable', 'Noto Sans Devanagari', system-ui, sans-serif;
+  --app-serif-font: 'Source Serif 4 Variable', Georgia, serif;
   --app-surface: #171b2e;
   --app-surface-2: #1f2440;
   --app-fg: #e8eaf2;
@@ -36,8 +38,8 @@
 }
 
 @theme inline {
-  --font-sans: 'Inter Variable', 'Noto Sans Devanagari', system-ui, sans-serif;
-  --font-serif: 'Source Serif 4 Variable', Georgia, serif;
+  --font-sans: var(--app-font);
+  --font-serif: var(--app-serif-font);
   --color-app-bg: var(--app-bg);
   --color-surface: var(--app-surface);
   --color-surface-2: var(--app-surface-2);
@@ -63,8 +65,8 @@ body {
   margin: 0;
   background: var(--app-bg);
   color: var(--app-fg);
-  font-family: var(--font-sans);
-  font-size: 16px;
+  font-family: var(--app-font);
+  font-size: 1rem;
   line-height: 1.5;
 }
 
@@ -82,6 +84,9 @@ body {
 
 /* pdf.js text layer: invisible but selectable text aligned over the page canvas. */
 .textLayer {
+  /* Keep PDF.js fallback text metrics independent of application font and rem scale. */
+  font-family: 'Inter Variable', 'Noto Sans Devanagari', system-ui, sans-serif;
+  font-size: 16px;
   line-height: 1;
   overflow: clip;
   text-size-adjust: none;
@@ -153,12 +158,12 @@ body {
   .timer-pause,
   .timer-expired {
     padding: 0.15rem 0;
-    font-size: 11px;
+    font-size: 0.6875rem;
     line-height: 1.35;
   }
 
   .timer-clock {
-    font-size: 12px;
+    font-size: 0.75rem;
     line-height: 1.5;
     white-space: nowrap;
   }
@@ -172,7 +177,7 @@ body {
     min-height: 44px;
     padding: 0;
     margin-top: 0.25rem;
-    font-size: 11px;
+    font-size: 0.6875rem;
   }
 
   .timer-away-wide {
@@ -182,4 +187,52 @@ body {
   .timer-away-compact {
     display: block;
   }
+}
+
+/* At larger requested text sizes, all links remain reachable in a scrolling
+   rail. In compact windows, keep labels in the normal flow rather than
+   clipping hover/focus flyouts inside that scroll container. */
+:root[data-app-text-scale]:not([data-app-text-scale='100']) .shell-nav-rail {
+  overflow-y: auto;
+}
+
+@media (width < 1200px) {
+  :root[data-app-text-scale]:not([data-app-text-scale='100']) .shell-nav-rail {
+    width: min(10rem, 32vw);
+  }
+
+  :root[data-app-text-scale]:not([data-app-text-scale='100']) .shell-nav-link {
+    justify-content: flex-start;
+    gap: 0.5rem;
+    padding: 0.25rem;
+  }
+
+  :root[data-app-text-scale]:not([data-app-text-scale='100']) .shell-nav-label {
+    display: block;
+    position: static;
+    transform: none;
+    white-space: normal;
+    padding: 0;
+    border: 0;
+    color: inherit;
+    background: none;
+  }
+}
+
+/* A verified static palette does not prove arbitrary brightness filters.
+   Keep a full-contrast hover cue instead for customized themes. */
+:root[data-app-text-scale] .hover\:brightness-110:hover {
+  filter: none;
+  outline: 2px solid var(--app-info);
+  outline-offset: 2px;
+}
+
+:root[data-app-text-scale] [data-cell] {
+  border: 1px solid var(--app-line);
+}
+
+/* The viewer's fit-width computation subtracts 32 physical CSS pixels.
+   Keep this geometry fixed even when surrounding application rems grow. */
+:root[data-app-text-scale] [aria-label='PDF page viewer'] {
+  padding: 16px;
 }

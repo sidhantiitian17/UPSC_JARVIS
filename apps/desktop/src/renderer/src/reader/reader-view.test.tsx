@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ReaderView } from './reader-view'
@@ -50,11 +50,13 @@ function fakeEngine(over: { open?: PdfEngine['open'] } = {}): {
 
 function setup(
   doc = DOC,
-  fileRes: { status: number; body: unknown } | null = null
+  fileRes: { status: number; body: unknown } | null = null,
+  mods: unknown = null
 ): {
   api: ReturnType<typeof vi.fn>
 } {
   const api = vi.fn(async (req: { method: string; path: string; body?: unknown }) => {
+    if (req.path === '/mods') return { status: 200, body: await mods }
     if (req.path === `/library/documents/${doc.id}`) return { status: 200, body: doc }
     if (req.path === `/library/documents/${doc.id}/file`)
       return fileRes ?? { status: 200, body: { contentType: 'application/pdf', base64: PDF_B64 } }
@@ -314,6 +316,67 @@ it('keeps native page scrolling until the PDF viewport reaches its edge', async 
   viewer.scrollTop = 500
   expect(fireEvent.keyDown(viewer, { key: 'PageDown' })).toBe(false)
   await waitFor(() => expect(lastPage(renders)).toBe(5))
+})
+
+it('applies approved default zoom and compact density without losing reader controls', async () => {
+  setup(DOC, null, {
+    profile: {
+      today_priority: 'balanced',
+      reader_default_zoom: '125',
+      reader_density: 'compact',
+      theme: null
+    },
+    revision: 'a',
+    can_undo: false,
+    pending: null
+  })
+  const { engine, renders } = fakeEngine()
+  render(<ReaderView documentId={7} engine={engine} onBack={() => {}} />)
+  await waitFor(() => expect(renders.at(-1)?.scale).toBe(1.25))
+  expect(
+    screen.getByRole('region', { name: 'PDF page viewer' }).closest('section')
+  ).toHaveAttribute('data-reader-density', 'compact')
+  expect(screen.getByRole('button', { name: 'Fit width' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Next page' })).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+  await waitFor(() => expect(renders.at(-1)?.scale).toBe(1.5))
+  window.dispatchEvent(new Event('jarvis:mods-changed'))
+  await waitFor(() => expect(renders.at(-1)?.scale).toBe(1.5))
+})
+
+it('does not overwrite a manual zoom while the initial profile is still loading', async () => {
+  let resolveProfile: (value: unknown) => void = () => {}
+  setup(
+    DOC,
+    null,
+    new Promise((resolve) => {
+      resolveProfile = resolve
+    })
+  )
+  const { engine, renders } = fakeEngine()
+  render(<ReaderView documentId={7} engine={engine} onBack={() => {}} />)
+  await waitFor(() => expect(renders.at(-1)?.scale).toBe(1))
+  await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+  await waitFor(() => expect(renders.at(-1)?.scale).toBe(1.25))
+  await act(async () =>
+    resolveProfile({
+      profile: {
+        today_priority: 'balanced',
+        reader_default_zoom: '100',
+        reader_density: 'compact',
+        theme: null
+      },
+      revision: 'a',
+      can_undo: false,
+      pending: null
+    })
+  )
+  await waitFor(() =>
+    expect(
+      screen.getByRole('region', { name: 'PDF page viewer' }).closest('section')
+    ).toHaveAttribute('data-reader-density', 'compact')
+  )
+  expect(renders.at(-1)?.scale).toBe(1.25)
 })
 
 it('opens an ordinary reader and bookmarks while edition hashing is still pending', async () => {

@@ -1974,6 +1974,176 @@ try {
         (field) => riskBefore.weekly.body[field] === riskAfter.weekly.body[field]
       )
   )
+
+  // Exercise the real renderer and sidecar with the disposable profile only.
+  // Preview must not mutate the live root; the owner confirm path uses the existing CAS.
+  const settingsLink = nativeNav.getByRole('link', { name: 'Settings', exact: true })
+  const openMods = async () => {
+    await settingsLink.click()
+    await win.getByRole('heading', { name: 'Settings', level: 1, exact: true }).waitFor()
+    const open = win.getByRole('button', { name: 'Open experience mods' })
+    await open.click()
+    await win.getByLabel('Theme mode').waitFor()
+  }
+  const rootTheme = () =>
+    win.evaluate(() => {
+      const root = document.documentElement
+      return {
+        bg: root.style.getPropertyValue('--app-bg'),
+        fg: root.style.getPropertyValue('--app-fg'),
+        accent: root.style.getPropertyValue('--app-accent'),
+        font: root.style.getPropertyValue('--app-font'),
+        size: root.style.fontSize,
+        theme: root.dataset.theme ?? null
+      }
+    })
+  const modsState = () => win.evaluate(() => window.jarvis.api({ method: 'GET', path: '/mods' }))
+  const preview = win.getByRole('region', { name: 'Review proposed change' })
+  const apply = preview.getByRole('button', { name: 'Apply exact change' })
+  const confirmTheme = async () => {
+    await preview.waitFor()
+    await preview
+      .getByRole('checkbox', { name: 'I approve these exact experience changes' })
+      .check()
+    await apply.click()
+    await preview.waitFor({ state: 'detached' })
+  }
+  await openMods()
+  const legacy = await rootTheme()
+  const initialMods = await modsState()
+  check(
+    'synthetic Mods starts with legacy theme and no pending proposal',
+    initialMods.status === 200 &&
+      initialMods.body.profile.theme === null &&
+      initialMods.body.pending === null &&
+      legacy.bg === '' &&
+      legacy.size === ''
+  )
+  await win.getByLabel('Theme mode').selectOption('custom')
+  for (const [label, value] of [
+    ['Background color', '#FFFFFF'],
+    ['Surface color', '#F5F5F5'],
+    ['Secondary surface color', '#EEEEEE'],
+    ['Text color', '#111111'],
+    ['Accent color', '#003366']
+  ])
+    await win.getByLabel(label, { exact: true }).fill(value)
+  await win.getByLabel('Local font').selectOption('source-serif')
+  await win.getByLabel('Text size').selectOption('150')
+  await win.getByRole('button', { name: 'Preview visual design' }).click()
+  await preview.waitFor()
+  const pendingTheme = await modsState()
+  check(
+    'native custom palette preview is exact but does not alter the live root',
+    pendingTheme.status === 200 &&
+      pendingTheme.body.profile.theme === null &&
+      pendingTheme.body.pending?.after.theme.bg === '#FFFFFF' &&
+      pendingTheme.body.pending.after.theme.font === 'source-serif' &&
+      pendingTheme.body.pending.after.theme.text_scale === 150 &&
+      (await apply.isDisabled()) &&
+      JSON.stringify(await rootTheme()) === JSON.stringify(legacy)
+  )
+  await confirmTheme()
+  await win.waitForFunction(() => document.documentElement.style.fontSize === '150%')
+  const committed = await modsState()
+  const committedTheme = await rootTheme()
+  check(
+    'native explicit theme approval persists custom palette, font and scale',
+    committed.status === 200 &&
+      committed.body.pending === null &&
+      committed.body.profile.theme.bg === '#FFFFFF' &&
+      committed.body.can_undo === true &&
+      committedTheme.bg === '#FFFFFF' &&
+      committedTheme.fg === '#111111' &&
+      committedTheme.accent === '#003366' &&
+      committedTheme.font.includes('Source Serif 4') &&
+      committedTheme.size === '150%'
+  )
+
+  // Verify real navigation at the existing compact width without making a new study receipt.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1100, 700))
+  await win.waitForFunction(() => innerWidth <= 1200)
+  await nativeNav.getByRole('link', { name: 'Study', exact: true }).click()
+  await win.getByRole('button', { name: 'Open e2e-polity' }).click()
+  await win.getByRole('region', { name: 'PDF page viewer' }).waitFor()
+  const readerControls = await Promise.all(
+    ['Page number', 'Zoom out', 'Zoom in', 'Fit width'].map((name) =>
+      win
+        .getByRole(name === 'Page number' ? 'spinbutton' : 'button', { name, exact: true })
+        .evaluate((element) => {
+          const box = element.getBoundingClientRect()
+          const style = getComputedStyle(element)
+          return (
+            box.width > 0 &&
+            box.height > 0 &&
+            box.left >= 0 &&
+            box.top >= 0 &&
+            box.right <= innerWidth &&
+            box.bottom <= innerHeight &&
+            style.visibility === 'visible' &&
+            style.display !== 'none'
+          )
+        })
+    )
+  )
+  check(
+    'native compact reader controls remain visible and confirmed theme survives navigation',
+    readerControls.every(Boolean) &&
+      JSON.stringify(await rootTheme()) === JSON.stringify(committedTheme)
+  )
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1360, 850))
+  await win.waitForFunction(() => innerWidth > 1200)
+  await openMods()
+  const reread = await modsState()
+  check(
+    'native settings reload sees same stored theme revision',
+    reread.status === 200 &&
+      reread.body.revision === committed.body.revision &&
+      reread.body.profile.theme.text_scale === 150
+  )
+  await win.getByLabel('Experience command').fill('/mods undo')
+  await win.getByRole('button', { name: 'Preview command' }).click()
+  await preview.waitFor()
+  check(
+    'native Undo preview leaves custom theme unchanged until approval',
+    JSON.stringify(await rootTheme()) === JSON.stringify(committedTheme) &&
+      (await apply.isDisabled())
+  )
+  await confirmTheme()
+  await win.waitForFunction(() => document.documentElement.style.fontSize === '')
+  check(
+    'native Undo restores legacy appearance',
+    JSON.stringify(await rootTheme()) === JSON.stringify(legacy) &&
+      (await modsState()).body.profile.theme === null
+  )
+
+  // Prove the preset/reset path separately; neither action uses a model provider.
+  await win.getByLabel('Theme mode').selectOption('light')
+  await win.getByRole('button', { name: 'Preview visual design' }).click()
+  await preview.waitFor()
+  check(
+    'native Light preset remains a proposal before approval',
+    JSON.stringify(await rootTheme()) === JSON.stringify(legacy) && (await apply.isDisabled())
+  )
+  await confirmTheme()
+  await win.waitForFunction(() => document.documentElement.dataset.theme === 'light')
+  check(
+    'native Light preset applies through local owner confirmation',
+    (await modsState()).body.profile.theme.mode === 'light'
+  )
+  await win.getByLabel('Experience command').fill('/mods reset')
+  await win.getByRole('button', { name: 'Preview command' }).click()
+  await confirmTheme()
+  await win.waitForFunction(() => document.documentElement.style.fontSize === '')
+  const resetMods = await modsState()
+  check(
+    'native Reset returns exact legacy theme and leaves no pending proposal',
+    resetMods.status === 200 &&
+      resetMods.body.profile.theme === null &&
+      resetMods.body.pending === null &&
+      JSON.stringify(await rootTheme()) === JSON.stringify(legacy)
+  )
+
   await win.click('text=Syllabus')
   const banner = await win.locator('[role=alert]').count()
   check('no error banner', banner === 0)

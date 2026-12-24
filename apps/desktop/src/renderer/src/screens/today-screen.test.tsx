@@ -34,7 +34,8 @@ function setup(
   d: object,
   queue: object[] = [],
   prog: object | null = null,
-  g: object | null = null
+  g: object | null = null,
+  mods: unknown = null
 ): ReturnType<typeof vi.fn> {
   progress = prog
   guard = g
@@ -42,6 +43,7 @@ function setup(
     if (req.path === '/mains/attempts/active') return { status: 200, body: null }
     if (req.path === '/current-affairs/digest')
       return { status: 200, body: { day: null, timezone: 'Asia/Kolkata', items: [] } }
+    if (req.path === '/mods') return { status: 200, body: mods }
     if (req.path === '/dashboard/today') return { status: 200, body: d }
     if (req.path === '/review/queue') return { status: 200, body: queue }
     if (req.path.endsWith('/answer'))
@@ -156,7 +158,7 @@ describe('Today screen', () => {
   it('offers Start review for eligible relearning even after distinct-card slots are exhausted', async () => {
     setup(dash({ due_cards: 2, review_remaining_today: 0, review_eligible_today: 1 }))
     renderToday()
-    expect(await screen.findByRole('button',{name: 'Start review'})).toBeVisible()
+    expect(await screen.findByRole('button', { name: 'Start review' })).toBeVisible()
     expect(screen.getByText(/1 eligible now.*0 distinct-card slots left today/i)).toBeVisible()
     expect(primaries()).toHaveLength(1)
     expect(primaries()[0]).toHaveTextContent('Start review')
@@ -338,4 +340,77 @@ it('fetches a fresh dashboard at midnight without remounting or reusing yesterda
     localStorage.removeItem('jarvis.local-daily-coach.v1')
     vi.useRealTimers()
   }
+})
+
+it.each(['plan-first', 'review-first'] as const)(
+  'applies %s ordering without weakening mandatory gate and review CTA',
+  async (today_priority) => {
+    setup(dash({ due_cards: 2, awaiting_gate_session_id: 7 }), [], prog(), guardOf(), {
+      profile: {
+        today_priority,
+        reader_default_zoom: 'fit',
+        reader_density: 'comfortable',
+        theme: null
+      },
+      revision: 'a',
+      can_undo: false,
+      pending: null
+    })
+    renderToday()
+    const gate = await screen.findByRole('button', { name: 'Finish recall gate' })
+    const plan = screen.getByRole('heading', { name: 'Plan my day' })
+    const review = screen.getByRole('heading', { name: 'Review' })
+    await waitFor(() => {
+      const preferred = today_priority === 'plan-first' ? plan : review
+      const progress = screen.getByRole('heading', { name: 'Level 2' })
+      expect(
+        gate.compareDocumentPosition(preferred) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy()
+      expect(
+        preferred.compareDocumentPosition(progress) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy()
+    })
+    expect(gate).toHaveAttribute('data-variant', 'primary')
+    expect(screen.getByRole('button', { name: 'Start review' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Make plan' })).toBeVisible()
+  }
+)
+
+it('refreshes approved card priority without remounting or losing the owner plan draft', async () => {
+  const response: {
+    profile: {
+      today_priority: string
+      reader_default_zoom: string
+      reader_density: string
+      theme: null
+    }
+  } = {
+    profile: {
+      today_priority: 'balanced',
+      reader_default_zoom: 'fit',
+      reader_density: 'comfortable',
+      theme: null
+    }
+  }
+  setup(dash({ due_cards: 2 }), [], prog(), null, response)
+  renderToday()
+  const freeHours = await screen.findByRole('spinbutton', { name: 'Free hours' })
+  await userEvent.clear(freeHours)
+  await userEvent.type(freeHours, '6')
+  response.profile.today_priority = 'plan-first'
+  act(() => window.dispatchEvent(new Event('jarvis:mods-changed')))
+  await waitFor(() =>
+    expect(
+      screen
+        .getByRole('heading', { name: 'Plan my day' })
+        .compareDocumentPosition(screen.getByRole('heading', { name: 'Level 2' })) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  )
+  expect(screen.getByRole('spinbutton', { name: 'Free hours' })).toBe(freeHours)
+  expect(freeHours).toHaveValue(6)
+  expect(screen.getByRole('button', { name: 'Start review' })).toHaveAttribute(
+    'data-variant',
+    'primary'
+  )
 })

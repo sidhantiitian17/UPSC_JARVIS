@@ -8,6 +8,7 @@ import { BookmarkPanel } from './bookmark-panel'
 import { digestLoadedEdition, recheckPassage, type CheckedPassage } from './checked-source'
 import { pdfjsEngine } from './pdfjs-engine'
 import { ZOOM_STEPS, clampPage, nextZoom } from './reader-state'
+import { useModsProfile } from '../mods/use-mods-profile'
 
 function decodeBase64(b64: string): Uint8Array {
   const bin = atob(b64)
@@ -43,7 +44,13 @@ export function ReaderView({
     null
   )
   const [page, setPage] = useState(1)
-  const [zoom, setZoom] = useState<'fit' | number>('fit')
+  const { profile, initialProfile } = useModsProfile()
+  // A late initial preference can fill the default, but neither a confirmed
+  // edit nor a delayed response can replace an explicitly selected zoom.
+  const [zoomChoice, setZoom] = useState<'fit' | number | null>(null)
+  const defaultZoom = initialProfile?.reader_default_zoom
+  const zoom = zoomChoice ?? (defaultZoom === '125' ? 1.25 : defaultZoom === '100' ? 1 : 'fit')
+  const compact = profile.reader_density === 'compact'
   const [invert, setInvert] = useState(() => document.documentElement.dataset.theme !== 'light')
   const [error, setError] = useState<string | null>(null)
   const [pageText, setPageText] = useState('1')
@@ -210,8 +217,15 @@ export function ReaderView({
   const atMin = scale <= ZOOM_STEPS[0]
 
   return (
-    <section className="flex h-full flex-col gap-3">
-      <header className="flex flex-wrap items-center gap-2">
+    <section
+      data-reader-density={profile.reader_density}
+      className={compact ? 'flex h-full flex-col gap-2' : 'flex h-full flex-col gap-3'}
+    >
+      <header
+        className={
+          compact ? 'flex flex-wrap items-center gap-1' : 'flex flex-wrap items-center gap-2'
+        }
+      >
         <Button onClick={onBack}>Back to library</Button>
         <h1 className="mr-auto text-xl font-semibold">{doc?.title ?? 'Reader'}</h1>
         <Button
@@ -295,7 +309,7 @@ export function ReaderView({
             </p>
           </section>
         )}
-      <div className="flex min-h-0 flex-1 gap-3">
+      <div className={compact ? 'flex min-h-0 flex-1 gap-2' : 'flex min-h-0 flex-1 gap-3'}>
         <div
           ref={scrollRef}
           role="region"

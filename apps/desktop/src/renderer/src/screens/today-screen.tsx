@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   getAwaitingGate,
@@ -28,6 +28,7 @@ import { EveningPreview } from '../today/evening-preview'
 import { StartRitual } from '../today/start-ritual'
 import { StudyDesk } from '../today/study-desk'
 import { LectureFeed } from '../lecture/lecture-feed'
+import { useModsProfile } from '../mods/use-mods-profile'
 
 function cellShade(minutes: number): string {
   if (minutes <= 0) return 'bg-surface-2'
@@ -139,6 +140,7 @@ export function TodayScreen(): React.JSX.Element {
   const m = SCREEN_META.today
   const navigate = useNavigate()
   const gate = useGate()
+  const { profile } = useModsProfile()
   const [dashboard, setDashboard] = useState<{ key: string; data: TodayDashboard | null } | null>(
     null
   )
@@ -214,6 +216,135 @@ export function TodayScreen(): React.JSX.Element {
   const variant = (id: string): 'primary' | undefined => (primary === id ? 'primary' : undefined)
   const hasReadingWork = waiting !== null || dueToday > 0 || next !== null
 
+  // Stable keyed DOM order, including keyboard and screen-reader order. Gate/guard
+  // stay above this list; no optional action gains additional authority.
+  const optionalCards = [
+    <Fragment key="progress">{game && <ProgressCard g={game} />}</Fragment>,
+    <Fragment key="coach">
+      <DailyCoachCard
+        metricsDay={data?.heatmap.at(-1)?.date ?? null}
+        metrics={
+          data
+            ? {
+                waiting: waiting !== null,
+                eligible: dueToday,
+                verified: data.verified_minutes_today
+              }
+            : null
+        }
+      />
+    </Fragment>,
+    <Fragment key="plan">
+      <PlanCard />
+    </Fragment>,
+    <Fragment key="topic-calendar">
+      <TopicCalendar />
+    </Fragment>,
+    <Fragment key="start-delay">
+      <StartDelayCard />
+    </Fragment>,
+    <Fragment key="horizon">
+      <HorizonCard />
+    </Fragment>,
+    <Fragment key="recovery">
+      <RecoveryCard />
+    </Fragment>,
+    <Fragment key="multiday-recovery">
+      <MultidayRecoveryCard />
+    </Fragment>,
+    <Fragment key="ritual">{data && waiting === null && <StartRitual />}</Fragment>,
+    <Fragment key="evening">
+      {data && waiting === null && <EveningPreview onReview={() => setReviewing(true)} />}
+    </Fragment>,
+    <Fragment key="loading">
+      {data === undefined && (
+        <p role="status" className="text-sm text-muted">
+          Loading study dashboard…
+        </p>
+      )}
+    </Fragment>,
+    <Fragment key="error">
+      {data === null && (
+        <Card className="flex flex-col items-start gap-3">
+          <p role="alert">
+            Could not load the study dashboard. Check the local engine and try again.
+          </p>
+          <Button variant="primary" onClick={() => setReloads((n) => n + 1)}>
+            Retry dashboard
+          </Button>
+        </Card>
+      )}
+    </Fragment>,
+    <Fragment key="verified">
+      {data && (
+        <Card className="flex flex-col gap-2">
+          <h2 className="text-xl font-semibold">Verified retained minutes</h2>
+          <p>{data.verified_minutes_today} min verified today</p>
+          <p>{data.verified_minutes_week} min verified this week</p>
+          <p className="text-xs text-muted">
+            Only focused minutes whose session passed the recall gate are counted.
+          </p>
+          <Heatmap days={data.heatmap} />
+        </Card>
+      )}
+    </Fragment>,
+    <Fragment key="review">
+      {dueToday > 0 && (
+        <Card className="flex flex-col items-start gap-3">
+          <h2 className="text-xl font-semibold">Review</h2>
+          <p>
+            {data!.due_cards} cards due · {dueToday} eligible now · {data!.review_remaining_today}{' '}
+            distinct-card slots left today
+          </p>
+          <Button variant={variant('review')} onClick={() => setReviewing(true)}>
+            Start review
+          </Button>
+        </Card>
+      )}
+    </Fragment>,
+    <Fragment key="next">
+      {next && (
+        <Card className="flex flex-col items-start gap-3">
+          <h2 className="text-xl font-semibold">Next block</h2>
+          <p>
+            {next.title}, page {next.page}
+          </p>
+          <Button
+            variant={variant('read')}
+            onClick={() => gate.requestReader({ documentId: next.document_id, page: next.page })}
+          >
+            Continue reading
+          </Button>
+        </Card>
+      )}
+    </Fragment>,
+    <Fragment key="empty">
+      {data && !hasReadingWork && (
+        <EmptyState
+          title={m.emptyTitle}
+          body={m.emptyBody}
+          action={
+            <Button variant={variant('start')} onClick={() => navigate('/study')}>
+              Start studying
+            </Button>
+          }
+        />
+      )}
+    </Fragment>
+  ]
+  const preferred =
+    profile.today_priority === 'plan-first'
+      ? 'plan'
+      : profile.today_priority === 'review-first' && dueToday > 0
+        ? 'review'
+        : null
+  const orderedCards = preferred
+    ? [
+        ...optionalCards.filter((item) => item.key === preferred),
+        ...optionalCards.filter((item) => item.key !== preferred)
+      ]
+    : optionalCards
+
   return (
     <section className="flex max-w-3xl flex-col gap-6">
       <header>
@@ -254,96 +385,7 @@ export function TodayScreen(): React.JSX.Element {
         />
       )}
 
-      {game && <ProgressCard g={game} />}
-
-      <DailyCoachCard
-        metricsDay={data?.heatmap.at(-1)?.date ?? null}
-        metrics={
-          data
-            ? {
-                waiting: waiting !== null,
-                eligible: dueToday,
-                verified: data.verified_minutes_today
-              }
-            : null
-        }
-      />
-      <PlanCard />
-      <TopicCalendar />
-      <StartDelayCard />
-      <HorizonCard />
-      <RecoveryCard />
-      <MultidayRecoveryCard />
-      {data && waiting === null && <StartRitual />}
-      {data && waiting === null && <EveningPreview onReview={() => setReviewing(true)} />}
-
-      {data === undefined && (
-        <p role="status" className="text-sm text-muted">
-          Loading study dashboard…
-        </p>
-      )}
-      {data === null && (
-        <Card className="flex flex-col items-start gap-3">
-          <p role="alert">
-            Could not load the study dashboard. Check the local engine and try again.
-          </p>
-          <Button variant="primary" onClick={() => setReloads((n) => n + 1)}>
-            Retry dashboard
-          </Button>
-        </Card>
-      )}
-
-      {data && (
-        <Card className="flex flex-col gap-2">
-          <h2 className="text-xl font-semibold">Verified retained minutes</h2>
-          <p>{data.verified_minutes_today} min verified today</p>
-          <p>{data.verified_minutes_week} min verified this week</p>
-          <p className="text-xs text-muted">
-            Only focused minutes whose session passed the recall gate are counted.
-          </p>
-          <Heatmap days={data.heatmap} />
-        </Card>
-      )}
-
-      {dueToday > 0 && (
-        <Card className="flex flex-col items-start gap-3">
-          <h2 className="text-xl font-semibold">Review</h2>
-          <p>
-            {data!.due_cards} cards due · {dueToday} eligible now · {data!.review_remaining_today}{' '}
-            distinct-card slots left today
-          </p>
-          <Button variant={variant('review')} onClick={() => setReviewing(true)}>
-            Start review
-          </Button>
-        </Card>
-      )}
-
-      {next && (
-        <Card className="flex flex-col items-start gap-3">
-          <h2 className="text-xl font-semibold">Next block</h2>
-          <p>
-            {next.title}, page {next.page}
-          </p>
-          <Button
-            variant={variant('read')}
-            onClick={() => gate.requestReader({ documentId: next.document_id, page: next.page })}
-          >
-            Continue reading
-          </Button>
-        </Card>
-      )}
-
-      {data && !hasReadingWork && (
-        <EmptyState
-          title={m.emptyTitle}
-          body={m.emptyBody}
-          action={
-            <Button variant={variant('start')} onClick={() => navigate('/study')}>
-              Start studying
-            </Button>
-          }
-        />
-      )}
+      {orderedCards}
 
       <StudyDesk />
       <LectureFeed />

@@ -170,6 +170,7 @@ describe('Settings screen', () => {
       'Local model',
       'AI providers',
       'Pair Antigravity CLI',
+      'Experience mods',
       'Customize with OpenCode or Antigravity'
     ])
     expect(brain.getByText(/open AI study chat in Today/i)).toBeVisible()

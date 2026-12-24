@@ -89,3 +89,102 @@ it('retires an encrypted key only after a distinct route is saved successfully',
     vi.unstubAllGlobals()
   }
 })
+
+it('opens a local customization composer offline and never sends unsupported owner commands to AI', async () => {
+  const profile = {
+    today_priority: 'balanced',
+    reader_default_zoom: 'fit',
+    reader_density: 'comfortable',
+    theme: null
+  }
+  vi.mocked(api).mockImplementation(async (method, path) => {
+    if (method === 'GET' && path === '/mods')
+      return { profile, revision: null, can_undo: false, pending: null } as never
+    if (method === 'POST' && path === '/mods/propose')
+      throw Object.assign(new Error('unsupported'), { status: 422 })
+    throw new Error('unexpected call')
+  })
+  const user = userEvent.setup()
+  render(<CoachChat />)
+  await user.click(screen.getByRole('button', { name: 'Customize JARVIS' }))
+  expect(api).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'Open experience mods' }))
+  const input = await screen.findByLabelText('Your customization request')
+  await user.type(input, 'run scripts')
+  await user.click(screen.getByRole('button', { name: 'Preview command' }))
+  expect(await screen.findByText(/unsupported customization request/i)).toBeVisible()
+  expect(api).toHaveBeenCalledWith('POST', '/mods/propose', {
+    command: 'run scripts',
+    expected_revision: null
+  })
+  expect(vi.mocked(api).mock.calls.map((call) => call[1])).toEqual(['/mods', '/mods/propose'])
+})
+
+it('slash input stays local even with a configured router and requires an explicit proposal and confirmation', async () => {
+  const profile = {
+    today_priority: 'balanced',
+    reader_default_zoom: 'fit',
+    reader_density: 'comfortable',
+    theme: null
+  }
+  const state = { profile, revision: null, can_undo: false, pending: null }
+  const proposal = {
+    nonce: 'a'.repeat(32),
+    digest: 'b'.repeat(64),
+    kind: 'patch',
+    before: profile,
+    after: { ...profile, today_priority: 'plan-first' },
+    expected_revision: null,
+    expires_at: '2027-01-02T03:04:05Z'
+  }
+  vi.mocked(api).mockImplementation(async (method, path) => {
+    if (path === '/coach/setup')
+      return {
+        base_url: 'https://example.test/v1',
+        model: 'study/model',
+        secret_name: 'coach_route',
+        revision: 'rev',
+        key_set: true
+      } as never
+    if (method === 'GET' && path === '/mods') return state as never
+    if (method === 'POST' && path === '/mods/propose') return proposal as never
+    if (method === 'POST' && path === '/mods/confirm')
+      return {
+        ...state,
+        profile: proposal.after,
+        revision: 'c'.repeat(32),
+        can_undo: true
+      } as never
+    throw new Error('unexpected call')
+  })
+  const user = userEvent.setup()
+  render(<CoachChat />)
+  await user.click(screen.getByRole('button', { name: 'Open AI study chat' }))
+  await user.type(await screen.findByLabelText('Study question'), '/mods today plan-first')
+  await user.click(screen.getByRole('button', { name: 'Preview local command' }))
+  expect(vi.mocked(api).mock.calls.map((call) => call[1])).toEqual(['/coach/setup'])
+  await user.click(screen.getByRole('button', { name: 'Open experience mods' }))
+  expect(await screen.findByLabelText('Your customization request')).toHaveValue(
+    '/mods today plan-first'
+  )
+  await user.click(screen.getByRole('button', { name: 'Preview command' }))
+  await screen.findByRole('heading', { name: 'Review proposed change' })
+  expect(screen.getByRole('button', { name: 'Apply exact change' })).toBeDisabled()
+  await user.click(
+    screen.getByRole('checkbox', { name: 'I approve these exact experience changes' })
+  )
+  await user.click(screen.getByRole('button', { name: 'Apply exact change' }))
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith('POST', '/mods/confirm', {
+      nonce: proposal.nonce,
+      digest: proposal.digest,
+      confirmed: true
+    })
+  )
+  expect(vi.mocked(api).mock.calls.map((call) => call[1])).toEqual([
+    '/coach/setup',
+    '/mods',
+    '/mods/propose',
+    '/mods/confirm'
+  ])
+})

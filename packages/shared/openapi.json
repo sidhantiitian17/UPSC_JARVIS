@@ -1535,6 +1535,35 @@
         "title": "Comeback",
         "type": "object"
       },
+      "CommandIn": {
+        "additionalProperties": false,
+        "properties": {
+          "command": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Command",
+            "type": "string"
+          },
+          "expected_revision": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Revision"
+          }
+        },
+        "required": [
+          "command",
+          "expected_revision"
+        ],
+        "title": "CommandIn",
+        "type": "object"
+      },
       "CommitIn": {
         "additionalProperties": false,
         "properties": {
@@ -1696,6 +1725,33 @@
           "sources"
         ],
         "title": "ComparisonOut",
+        "type": "object"
+      },
+      "Confirm": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "const": true,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "nonce": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Nonce",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nonce",
+          "digest",
+          "confirmed"
+        ],
+        "title": "Confirm",
         "type": "object"
       },
       "ConfirmAction": {
@@ -2283,6 +2339,74 @@
           "sources"
         ],
         "title": "CurrentAffairsSourcesOut",
+        "type": "object"
+      },
+      "CustomTheme": {
+        "additionalProperties": false,
+        "properties": {
+          "accent": {
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "title": "Accent",
+            "type": "string"
+          },
+          "bg": {
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "title": "Bg",
+            "type": "string"
+          },
+          "fg": {
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "title": "Fg",
+            "type": "string"
+          },
+          "font": {
+            "enum": [
+              "inter",
+              "system",
+              "noto",
+              "source-serif",
+              "mono"
+            ],
+            "title": "Font",
+            "type": "string"
+          },
+          "mode": {
+            "const": "custom",
+            "title": "Mode",
+            "type": "string"
+          },
+          "surface": {
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "title": "Surface",
+            "type": "string"
+          },
+          "surface2": {
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "title": "Surface2",
+            "type": "string"
+          },
+          "text_scale": {
+            "enum": [
+              100,
+              112,
+              125,
+              150
+            ],
+            "title": "Text Scale",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "font",
+          "text_scale",
+          "mode",
+          "bg",
+          "surface",
+          "surface2",
+          "fg",
+          "accent"
+        ],
+        "title": "CustomTheme",
         "type": "object"
       },
       "CustomizationRequest": {
@@ -6774,6 +6898,112 @@
         "title": "PassageRequest",
         "type": "object"
       },
+      "Patch": {
+        "additionalProperties": false,
+        "properties": {
+          "reader_default_zoom": {
+            "anyOf": [
+              {
+                "enum": [
+                  "fit",
+                  "100",
+                  "125"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reader Default Zoom"
+          },
+          "reader_density": {
+            "anyOf": [
+              {
+                "enum": [
+                  "comfortable",
+                  "compact"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reader Density"
+          },
+          "theme": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "custom": "#/components/schemas/CustomTheme",
+                    "dark": "#/components/schemas/PresetTheme",
+                    "light": "#/components/schemas/PresetTheme"
+                  },
+                  "propertyName": "mode"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PresetTheme"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CustomTheme"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theme"
+          },
+          "today_priority": {
+            "anyOf": [
+              {
+                "enum": [
+                  "balanced",
+                  "plan-first",
+                  "review-first"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Today Priority"
+          }
+        },
+        "title": "Patch",
+        "type": "object"
+      },
+      "PatchIn": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Revision"
+          },
+          "patch": {
+            "$ref": "#/components/schemas/Patch"
+          }
+        },
+        "required": [
+          "patch",
+          "expected_revision"
+        ],
+        "title": "PatchIn",
+        "type": "object"
+      },
       "PendingIntention": {
         "additionalProperties": false,
         "properties": {
@@ -7803,6 +8033,47 @@
         "title": "PracticeTrapsOut",
         "type": "object"
       },
+      "PresetTheme": {
+        "additionalProperties": false,
+        "properties": {
+          "font": {
+            "enum": [
+              "inter",
+              "system",
+              "noto",
+              "source-serif",
+              "mono"
+            ],
+            "title": "Font",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "dark",
+              "light"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "text_scale": {
+            "enum": [
+              100,
+              112,
+              125,
+              150
+            ],
+            "title": "Text Scale",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "font",
+          "text_scale",
+          "mode"
+        ],
+        "title": "PresetTheme",
+        "type": "object"
+      },
       "Preview": {
         "additionalProperties": false,
         "properties": {
@@ -7880,6 +8151,52 @@
           "notes"
         ],
         "title": "PrivacyOut",
+        "type": "object"
+      },
+      "Profile": {
+        "additionalProperties": false,
+        "properties": {
+          "reader_default_zoom": {
+            "default": "fit",
+            "enum": [
+              "fit",
+              "100",
+              "125"
+            ],
+            "title": "Reader Default Zoom",
+            "type": "string"
+          },
+          "reader_density": {
+            "default": "comfortable",
+            "enum": [
+              "comfortable",
+              "compact"
+            ],
+            "title": "Reader Density",
+            "type": "string"
+          },
+          "theme": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Theme"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "today_priority": {
+            "default": "balanced",
+            "enum": [
+              "balanced",
+              "plan-first",
+              "review-first"
+            ],
+            "title": "Today Priority",
+            "type": "string"
+          }
+        },
+        "title": "Profile",
         "type": "object"
       },
       "ProgressOut": {
@@ -7970,6 +8287,64 @@
           "events"
         ],
         "title": "ProgressOut",
+        "type": "object"
+      },
+      "Proposal": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "$ref": "#/components/schemas/Profile"
+          },
+          "before": {
+            "$ref": "#/components/schemas/Profile"
+          },
+          "digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "expected_revision": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Revision"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "patch",
+              "reset",
+              "undo"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "nonce": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Nonce",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nonce",
+          "digest",
+          "kind",
+          "before",
+          "after",
+          "expected_revision",
+          "expires_at"
+        ],
+        "title": "Proposal",
         "type": "object"
       },
       "ProposeIntention": {
@@ -8867,6 +9242,27 @@
         "title": "RecallCycleOut",
         "type": "object"
       },
+      "RecoverIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "const": true,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "fingerprint": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Fingerprint",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fingerprint",
+          "confirmed"
+        ],
+        "title": "RecoverIn",
+        "type": "object"
+      },
       "RecoveryDraft": {
         "properties": {
           "allocated_recovery_minutes": {
@@ -9025,6 +9421,33 @@
         "title": "RecoveryOut",
         "type": "object"
       },
+      "RecoveryPreview": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "fingerprint": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fingerprint"
+          }
+        },
+        "required": [
+          "available",
+          "fingerprint"
+        ],
+        "title": "RecoveryPreview",
+        "type": "object"
+      },
       "RecoveryRequest": {
         "additionalProperties": false,
         "properties": {
@@ -9053,6 +9476,27 @@
           "future_days"
         ],
         "title": "RecoveryRequest",
+        "type": "object"
+      },
+      "Ref": {
+        "additionalProperties": false,
+        "properties": {
+          "digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "nonce": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Nonce",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nonce",
+          "digest"
+        ],
+        "title": "Ref",
         "type": "object"
       },
       "RelatedOut": {
@@ -12425,6 +12869,126 @@
         "title": "TagsIn",
         "type": "object"
       },
+      "Theme": {
+        "additionalProperties": false,
+        "properties": {
+          "accent": {
+            "pattern": "^#[0-9A-F]{6}$",
+            "title": "Accent",
+            "type": "string"
+          },
+          "accent_fg": {
+            "pattern": "^#[0-9A-F]{6}$",
+            "title": "Accent Fg",
+            "type": "string"
+          },
+          "bg": {
+            "pattern": "^#[0-9A-F]{6}$",
+            "title": "Bg",
+            "type": "string"
+          },
+          "danger": {
+            "pattern": "^#[0-9A-F]{6}$",
+            "title": "Danger",
+            "type": "string"
+          },
+          "fg": {
+            "pattern": "^#[0-9A-F]{6}$",
+            "title": "Fg",
+            "type": "string"
+          },
+          "font": {
+            "enum": [
+              "inter",
+              "system",
+              "noto",
+              "source-serif",
+              "mono"
+            ],
+            "title": "Font",
+            "type": "string"
+          },
+          "info": {
+            "pattern": "^#[0-9A-F]{6}$",
+            "title": "Info",
+            "type": "string"
+          },
+          "line": {
+            "pattern": "^#[0-9A-F]{6}$",
+            "title": "Line",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "dark",
+              "light",
+              "custom"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "muted": {
+            "pattern": "^#[0-9A-F]{6}$",
+            "title": "Muted",
+            "type": "string"
+          },
+          "palette_version": {
+            "const": 1,
+            "title": "Palette Version",
+            "type": "integer"
+          },
+          "success": {
+            "pattern": "^#[0-9A-F]{6}$",
+            "title": "Success",
+            "type": "string"
+          },
+          "surface": {
+            "pattern": "^#[0-9A-F]{6}$",
+            "title": "Surface",
+            "type": "string"
+          },
+          "surface2": {
+            "pattern": "^#[0-9A-F]{6}$",
+            "title": "Surface2",
+            "type": "string"
+          },
+          "text_scale": {
+            "enum": [
+              100,
+              112,
+              125,
+              150
+            ],
+            "title": "Text Scale",
+            "type": "integer"
+          },
+          "warning": {
+            "pattern": "^#[0-9A-F]{6}$",
+            "title": "Warning",
+            "type": "string"
+          }
+        },
+        "required": [
+          "font",
+          "text_scale",
+          "palette_version",
+          "mode",
+          "bg",
+          "surface",
+          "surface2",
+          "fg",
+          "accent",
+          "muted",
+          "accent_fg",
+          "info",
+          "success",
+          "warning",
+          "danger",
+          "line"
+        ],
+        "title": "Theme",
+        "type": "object"
+      },
       "ThreePassAnalysisIn": {
         "additionalProperties": false,
         "properties": {
@@ -13743,6 +14307,48 @@
           "truncated"
         ],
         "title": "VerifiedLocalPassage",
+        "type": "object"
+      },
+      "View": {
+        "additionalProperties": false,
+        "properties": {
+          "can_undo": {
+            "title": "Can Undo",
+            "type": "boolean"
+          },
+          "pending": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Proposal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profile": {
+            "$ref": "#/components/schemas/Profile"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          }
+        },
+        "required": [
+          "profile",
+          "revision",
+          "can_undo",
+          "pending"
+        ],
+        "title": "View",
         "type": "object"
       },
       "Weekly": {
@@ -18828,6 +19434,251 @@
         "summary": "Update",
         "tags": [
           "mock-calendar"
+        ]
+      }
+    },
+    "/mods": {
+      "get": {
+        "operationId": "get_mods_mods_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/View"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Mods",
+        "tags": [
+          "mods"
+        ]
+      }
+    },
+    "/mods/confirm": {
+      "post": {
+        "operationId": "confirm_mods_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Confirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/View"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm",
+        "tags": [
+          "mods"
+        ]
+      }
+    },
+    "/mods/propose": {
+      "post": {
+        "operationId": "command_mods_propose_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommandIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Proposal"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Command",
+        "tags": [
+          "mods"
+        ]
+      }
+    },
+    "/mods/propose/patch": {
+      "post": {
+        "operationId": "patch_mods_propose_patch_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Proposal"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Patch",
+        "tags": [
+          "mods"
+        ]
+      }
+    },
+    "/mods/recovery": {
+      "get": {
+        "operationId": "recovery_preview_mods_recovery_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Recovery Preview",
+        "tags": [
+          "mods"
+        ]
+      },
+      "post": {
+        "operationId": "recover_mods_recovery_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoverIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/View"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Recover",
+        "tags": [
+          "mods"
+        ]
+      }
+    },
+    "/mods/reject": {
+      "post": {
+        "operationId": "reject_mods_reject_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ref"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/View"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reject",
+        "tags": [
+          "mods"
         ]
       }
     },

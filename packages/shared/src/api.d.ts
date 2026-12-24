@@ -1528,6 +1528,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Mods */
+        get: operations["get_mods_mods_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mods/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm */
+        post: operations["confirm_mods_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mods/propose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Command */
+        post: operations["command_mods_propose_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mods/propose/patch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Patch */
+        post: operations["patch_mods_propose_patch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mods/recovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recovery Preview */
+        get: operations["recovery_preview_mods_recovery_get"];
+        put?: never;
+        /** Recover */
+        post: operations["recover_mods_recovery_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mods/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject */
+        post: operations["reject_mods_reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/planner/commit": {
         parameters: {
             query?: never;
@@ -3819,6 +3922,13 @@ export interface components {
             /** Lost Streak */
             lost_streak: number;
         };
+        /** CommandIn */
+        CommandIn: {
+            /** Command */
+            command: string;
+            /** Expected Revision */
+            expected_revision: string | null;
+        };
         /** CommitIn */
         CommitIn: {
             /** Free Hours */
@@ -3874,6 +3984,18 @@ export interface components {
             query: string;
             /** Sources */
             sources: components["schemas"]["BookCandidate"][];
+        };
+        /** Confirm */
+        Confirm: {
+            /**
+             * Confirmed
+             * @constant
+             */
+            confirmed: true;
+            /** Digest */
+            digest: string;
+            /** Nonce */
+            nonce: string;
         };
         /** ConfirmAction */
         ConfirmAction: {
@@ -4110,6 +4232,34 @@ export interface components {
             live_fetch_enabled: false;
             /** Sources */
             sources: components["schemas"]["CurrentAffairsSourceOut"][];
+        };
+        /** CustomTheme */
+        CustomTheme: {
+            /** Accent */
+            accent: string;
+            /** Bg */
+            bg: string;
+            /** Fg */
+            fg: string;
+            /**
+             * Font
+             * @enum {string}
+             */
+            font: "inter" | "system" | "noto" | "source-serif" | "mono";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            mode: "custom";
+            /** Surface */
+            surface: string;
+            /** Surface2 */
+            surface2: string;
+            /**
+             * Text Scale
+             * @enum {integer}
+             */
+            text_scale: 100 | 112 | 125 | 150;
         };
         /** CustomizationRequest */
         CustomizationRequest: {
@@ -5699,6 +5849,23 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** Patch */
+        Patch: {
+            /** Reader Default Zoom */
+            reader_default_zoom?: ("fit" | "100" | "125") | null;
+            /** Reader Density */
+            reader_density?: ("comfortable" | "compact") | null;
+            /** Theme */
+            theme?: (components["schemas"]["PresetTheme"] | components["schemas"]["CustomTheme"]) | null;
+            /** Today Priority */
+            today_priority?: ("balanced" | "plan-first" | "review-first") | null;
+        };
+        /** PatchIn */
+        PatchIn: {
+            /** Expected Revision */
+            expected_revision: string | null;
+            patch: components["schemas"]["Patch"];
+        };
         /** PendingIntention */
         PendingIntention: {
             action: components["schemas"]["SaveIntention"];
@@ -6031,6 +6198,24 @@ export interface components {
             /** Rule Version */
             rule_version: string;
         };
+        /** PresetTheme */
+        PresetTheme: {
+            /**
+             * Font
+             * @enum {string}
+             */
+            font: "inter" | "system" | "noto" | "source-serif" | "mono";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            mode: "dark" | "light";
+            /**
+             * Text Scale
+             * @enum {integer}
+             */
+            text_scale: 100 | 112 | 125 | 150;
+        };
         /** Preview */
         Preview: {
             /**
@@ -6057,6 +6242,28 @@ export interface components {
             locations: components["schemas"]["LocationsOut"];
             /** Notes */
             notes: string[];
+        };
+        /** Profile */
+        Profile: {
+            /**
+             * Reader Default Zoom
+             * @default fit
+             * @enum {string}
+             */
+            reader_default_zoom: "fit" | "100" | "125";
+            /**
+             * Reader Density
+             * @default comfortable
+             * @enum {string}
+             */
+            reader_density: "comfortable" | "compact";
+            theme?: components["schemas"]["Theme"] | null;
+            /**
+             * Today Priority
+             * @default balanced
+             * @enum {string}
+             */
+            today_priority: "balanced" | "plan-first" | "review-first";
         };
         /** ProgressOut */
         ProgressOut: {
@@ -6097,6 +6304,27 @@ export interface components {
             xp_to_next_level: number;
             /** Xp Total */
             xp_total: number;
+        };
+        /** Proposal */
+        Proposal: {
+            after: components["schemas"]["Profile"];
+            before: components["schemas"]["Profile"];
+            /** Digest */
+            digest: string;
+            /** Expected Revision */
+            expected_revision: string | null;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "patch" | "reset" | "undo";
+            /** Nonce */
+            nonce: string;
         };
         /** ProposeIntention */
         ProposeIntention: {
@@ -6392,6 +6620,16 @@ export interface components {
             /** Unassigned Cards */
             unassigned_cards: number;
         };
+        /** RecoverIn */
+        RecoverIn: {
+            /**
+             * Confirmed
+             * @constant
+             */
+            confirmed: true;
+            /** Fingerprint */
+            fingerprint: string;
+        };
         /** RecoveryDraft */
         RecoveryDraft: {
             /** Allocated Recovery Minutes */
@@ -6451,12 +6689,26 @@ export interface components {
              */
             yesterday_date: string;
         };
+        /** RecoveryPreview */
+        RecoveryPreview: {
+            /** Available */
+            available: boolean;
+            /** Fingerprint */
+            fingerprint: string | null;
+        };
         /** RecoveryRequest */
         RecoveryRequest: {
             /** Future Days */
             future_days: components["schemas"]["Capacity"][];
             /** Missed Days */
             missed_days: string[];
+        };
+        /** Ref */
+        Ref: {
+            /** Digest */
+            digest: string;
+            /** Nonce */
+            nonce: string;
         };
         /** RelatedOut */
         RelatedOut: {
@@ -7554,6 +7806,53 @@ export interface components {
             /** Node Ids */
             node_ids: string[];
         };
+        /** Theme */
+        Theme: {
+            /** Accent */
+            accent: string;
+            /** Accent Fg */
+            accent_fg: string;
+            /** Bg */
+            bg: string;
+            /** Danger */
+            danger: string;
+            /** Fg */
+            fg: string;
+            /**
+             * Font
+             * @enum {string}
+             */
+            font: "inter" | "system" | "noto" | "source-serif" | "mono";
+            /** Info */
+            info: string;
+            /** Line */
+            line: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "dark" | "light" | "custom";
+            /** Muted */
+            muted: string;
+            /**
+             * Palette Version
+             * @constant
+             */
+            palette_version: 1;
+            /** Success */
+            success: string;
+            /** Surface */
+            surface: string;
+            /** Surface2 */
+            surface2: string;
+            /**
+             * Text Scale
+             * @enum {integer}
+             */
+            text_scale: 100 | 112 | 125 | 150;
+            /** Warning */
+            warning: string;
+        };
         /** ThreePassAnalysisIn */
         ThreePassAnalysisIn: {
             /** Confirmed */
@@ -7996,6 +8295,15 @@ export interface components {
             quote: string;
             /** Truncated */
             truncated: boolean;
+        };
+        /** View */
+        View: {
+            /** Can Undo */
+            can_undo: boolean;
+            pending: components["schemas"]["Proposal"] | null;
+            profile: components["schemas"]["Profile"];
+            /** Revision */
+            revision: string | null;
         };
         /** Weekly */
         Weekly: {
@@ -11513,6 +11821,211 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MockCalendarSnapshot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_mods_mods_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["View"];
+                };
+            };
+        };
+    };
+    confirm_mods_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["View"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    command_mods_propose_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommandIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_mods_propose_patch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recovery_preview_mods_recovery_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryPreview"];
+                };
+            };
+        };
+    };
+    recover_mods_recovery_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoverIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["View"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_mods_reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Ref"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["View"];
                 };
             };
             /** @description Validation Error */

@@ -3,6 +3,8 @@ import { api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { AgyBrainChat } from './agy-brain-chat'
 import { CoachSpeech } from './coach-speech'
+import { ModsPanel } from '../mods/mods-panel'
+import { isLocalCommand } from '../mods/mods-command'
 
 type Setup = {
   base_url: string
@@ -23,6 +25,13 @@ export function CoachChat(): React.JSX.Element {
   const [approved, setApproved] = useState(false)
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
+  const [customization, setCustomization] = useState<{ command: string; id: number } | null>(null)
+  const customize = (command: string): void => {
+    setApproved(false)
+    setAnswer('')
+    // A command typed at either provider composer is held locally until the owner explicitly previews it.
+    setCustomization((previous) => ({ command, id: (previous?.id ?? 0) + 1 }))
+  }
   const dirty = setup?.base_url !== url || setup?.model !== model
 
   const run = async (work: () => Promise<void>): Promise<void> => {
@@ -184,15 +193,22 @@ export function CoachChat(): React.JSX.Element {
                   type="checkbox"
                   checked={approved}
                   onChange={(e) => setApproved(e.target.checked)}
-                  disabled={busy}
+                  disabled={busy || isLocalCommand(question)}
                 />
                 Send this question, today&apos;s verified minutes, allowed due-review count and
                 waiting-recall status to {setup.base_url}. Do not paste private documents or
                 credentials.
               </label>
               <Button
-                disabled={!setup.key_set || !question.trim() || !approved || busy}
-                onClick={() =>
+                disabled={
+                  busy ||
+                  (!isLocalCommand(question) && (!setup.key_set || !question.trim() || !approved))
+                }
+                onClick={() => {
+                  if (isLocalCommand(question)) {
+                    customize(question)
+                    return
+                  }
                   void run(async () => {
                     setApproved(false)
                     setAnswer('')
@@ -203,9 +219,9 @@ export function CoachChat(): React.JSX.Element {
                     })
                     setAnswer(res.answer)
                   })
-                }
+                }}
               >
-                Ask study coach
+                {isLocalCommand(question) ? 'Preview local command' : 'Ask study coach'}
               </Button>
               {answer && (
                 <>
@@ -224,7 +240,13 @@ export function CoachChat(): React.JSX.Element {
           )}
         </div>
       )}
-      <AgyBrainChat />
+      <AgyBrainChat onCustomize={customize} />
+      <Button onClick={() => (customization ? setCustomization(null) : customize(''))}>
+        {customization ? 'Close Customize JARVIS' : 'Customize JARVIS'}
+      </Button>
+      {customization && (
+        <ModsPanel key={customization.id} chatMode initialCommand={customization.command} />
+      )}
     </section>
   )
 }

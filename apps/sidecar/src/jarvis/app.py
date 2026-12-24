@@ -36,6 +36,7 @@ from jarvis.routers import settings as settings_router
 from jarvis.routers import speech as speech_router
 from jarvis.routers import study_agent as study_agent_router
 from jarvis.routers import syllabus as syllabus_router
+from jarvis.routers import ui_mods as ui_mods_router
 from jarvis.routers import vault_dashboard as vault_dashboard_router
 from jarvis.security import MIN_TOKEN_LENGTH, make_token_dependency
 from jarvis.state import DEFAULT_SYLLABUS, AppState, ProviderBuilder
@@ -86,6 +87,7 @@ def create_app(
     app.include_router(library_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(sessions_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(study_agent_router.build_router(state), dependencies=[Depends(require_token)])
+    app.include_router(ui_mods_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(gate_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(review_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(coverage_router.build_router(state), dependencies=[Depends(require_token)])
