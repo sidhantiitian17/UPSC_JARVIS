@@ -17,6 +17,7 @@ Feature: Compare saved PYQ library citations
     Given two or three saved passages have been compared
     When the owner opens the side-by-side view
     Then each book shows its mapped PDF page with the paragraph highlighted when it can be located exactly
+    And the page scrolls to the highlight, or the paragraph is only quoted when it cannot be located
     And the linked question's year, stem and accepted tags appear above the pages
     And a PDF that differs from the compared edition is refused
     And pages are hidden while a recall gate or privacy lock is open

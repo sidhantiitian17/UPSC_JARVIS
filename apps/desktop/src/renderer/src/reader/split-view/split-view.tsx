@@ -83,6 +83,12 @@ function PassagePage({ pane, engine }: { pane: SplitPane; engine: PdfEngine }): 
     }
   }, [pane.document_id, pane.page, pane.quote, pane.book_sha256, engine])
 
+  // Bring the paragraph into view inside this pane only; the screen itself stays put.
+  useEffect(() => {
+    const first = shown?.rects?.[0]
+    if (first && boxRef.current) boxRef.current.scrollTop = Math.max(0, first.top - 48)
+  }, [shown])
+
   return (
     <section
       aria-label={`${pane.title}, page ${pane.page}`}
@@ -103,7 +109,7 @@ function PassagePage({ pane, engine }: { pane: SplitPane; engine: PdfEngine }): 
               The paragraph could not be located exactly on the page; it is quoted below.
             </p>
           )}
-          <div ref={boxRef} className="max-h-[70vh] overflow-auto">
+          <div ref={boxRef} data-testid="split-page" className="max-h-[70vh] overflow-auto">
             <div ref={stageRef} className="relative mx-auto w-fit">
               <canvas ref={canvasRef} aria-label={`${pane.title} page ${pane.page}`} />
               <div ref={textRef} className="textLayer absolute left-0 top-0" />
