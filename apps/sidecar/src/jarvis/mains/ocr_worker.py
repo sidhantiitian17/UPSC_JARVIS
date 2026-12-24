@@ -13,6 +13,7 @@ import pypdfium2 as pdfium
 
 MAX_PDF = 8 * 1024 * 1024
 MAX_PAGES = 3
+MAX_SELECTED_PAGE = 10_000
 MAX_PIXELS = 6_000_000
 MAX_SIDE = 3200
 MAX_TEXT = 16_000
@@ -84,14 +85,32 @@ def main() -> int:
     resource.setrlimit(resource.RLIMIT_AS, (768 * 1024 * 1024, 768 * 1024 * 1024))
     resource.setrlimit(resource.RLIMIT_CPU, (20, 20))
     try:
+        selected_page = None
+        if len(sys.argv) != 1:
+            if (
+                len(sys.argv) != 3
+                or sys.argv[1] != "--page"
+                or not sys.argv[2].isascii()
+                or not sys.argv[2].isdigit()
+            ):
+                raise ValueError
+            selected_page = int(sys.argv[2])
+            if not 1 <= selected_page <= MAX_SELECTED_PAGE:
+                raise ValueError
         raw = sys.stdin.buffer.read(MAX_PDF + 1)
         if len(raw) > MAX_PDF or not raw.startswith(b"%PDF-"):
             raise ValueError
         pages = []
         with pdfium.PdfDocument(raw) as pdf:
-            if not 1 <= len(pdf) <= MAX_PAGES:
-                raise ValueError
-            for index in range(len(pdf)):
+            if selected_page is None:
+                if not 1 <= len(pdf) <= MAX_PAGES:
+                    raise ValueError
+                indexes = range(len(pdf))
+            else:
+                if not selected_page <= len(pdf) <= MAX_SELECTED_PAGE:
+                    raise ValueError
+                indexes = (selected_page - 1,)
+            for index in indexes:
                 page = pdf[index]
                 try:
                     image = Path(f"page-{index + 1}.pgm")

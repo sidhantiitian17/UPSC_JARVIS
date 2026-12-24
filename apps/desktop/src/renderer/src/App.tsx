@@ -5,6 +5,7 @@ import { getSettings } from './api/client'
 import { GateProvider } from './gate/gate-host'
 import { TimerProvider } from './timer/timer-context'
 import { useModsTheme } from './mods/use-mods-theme'
+import { LocaleProvider } from './i18n/locale-context'
 
 /** Tell the pet which mode the owner chose, once the service answers. */
 function usePetModeSync(): void {
@@ -23,15 +24,17 @@ function usePetModeSync(): void {
 
 function App(): React.JSX.Element {
   usePetModeSync()
-  useModsTheme()
+  const locale = useModsTheme()
   return (
-    <TimerProvider>
-      <HashRouter>
-        <GateProvider>
-          <AppRoutes />
-        </GateProvider>
-      </HashRouter>
-    </TimerProvider>
+    <LocaleProvider locale={locale}>
+      <TimerProvider>
+        <HashRouter>
+          <GateProvider>
+            <AppRoutes />
+          </GateProvider>
+        </HashRouter>
+      </TimerProvider>
+    </LocaleProvider>
   )
 }
 

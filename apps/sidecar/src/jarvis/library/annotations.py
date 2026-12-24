@@ -47,15 +47,20 @@ def preview(conn: sqlite3.Connection, doc_id: int, chunk_id: int) -> dict:
     quote = source["text"]
     if not 0 < len(quote) <= MAX_PASSAGE or not quote.strip() or not verify_exact_chunks([source]):
         raise AnnotationConflict("The exact PDF edition and indexed paragraph could not be confirmed.")
+    return verified_identity(source)
+
+
+def verified_identity(source: dict) -> dict:
+    """Identity only: caller must already have exact local source proof."""
     identity = {
-        "document_id": doc_id,
-        "chunk_id": chunk_id,
+        "document_id": source["document_id"],
+        "chunk_id": source["id"],
         "book_sha256": source["sha256"],
         "page": source["page"],
         "ordinal": source["ordinal"],
         "char_start": source["char_start"],
         "char_end": source["char_end"],
-        "quote": quote,
+        "quote": source["text"],
     }
     digest = hashlib.sha256(
         json.dumps(identity, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")

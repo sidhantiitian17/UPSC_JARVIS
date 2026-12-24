@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ReviewSession } from './review-session'
+import { LocaleProvider } from '../i18n/locale-context'
 
 const card = (id: number, stem: string): object => ({
   card_id: id,
@@ -352,4 +353,26 @@ it('refuses even an explicitly dispatched Review shortcut while its ancestor is 
   )
   fireEvent.keyDown(review, { key: '1' })
   expect(api.mock.calls.filter(([req]) => req.path.endsWith('/rate'))).toHaveLength(0)
+})
+
+it('Hindi review controls preserve the original question, quote and exact rating receipt', async () => {
+  const api = setup([card(1, 'Original question text?')])
+  render(
+    <LocaleProvider locale="hi">
+      <ReviewSession onClose={() => {}} />
+    </LocaleProvider>
+  )
+  expect(await screen.findByText('Original question text?')).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'पुनरावृत्ति' })).toHaveAttribute('lang', 'hi')
+  await userEvent.click(screen.getByRole('radio', { name: 'Beta' }))
+  expect(await screen.findByText(/Quote for Original question text\?/)).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: /अच्छा/ }))
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith({
+      method: 'POST',
+      path: '/review/cards/1/rate',
+      body: { rating: 3, revision: '1'.repeat(64), answer_receipt: RECEIPT }
+    })
+  )
+  expect(await screen.findByRole('button', { name: 'पूरा हुआ' })).toBeVisible()
 })

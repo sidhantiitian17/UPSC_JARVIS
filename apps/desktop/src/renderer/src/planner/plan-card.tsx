@@ -10,6 +10,7 @@ import {
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { TodayIntention } from '../today/intention-handoff'
+import { useLocale } from '../i18n/locale-context'
 
 const LABEL: Record<string, string> = {
   review: 'Review',
@@ -19,6 +20,7 @@ const LABEL: Record<string, string> = {
 }
 
 export function PlanCard(): React.JSX.Element {
+  const { locale, t } = useLocale()
   const [hours, setHours] = useState('4')
   const [plan, setPlan] = useState<DayPlan | null>(null)
   const [status, setStatus] = useState<PlannerStatus | null>(null)
@@ -113,7 +115,9 @@ export function PlanCard(): React.JSX.Element {
 
   return (
     <Card className="flex flex-col gap-3">
-      <h2 className="text-xl font-semibold">Plan my day</h2>
+      <h2 lang={locale} className="text-xl font-semibold">
+        {t('planDay')}
+      </h2>
 
       {status?.yesterday && (
         <p className="text-sm text-muted">
@@ -130,14 +134,14 @@ export function PlanCard(): React.JSX.Element {
       <TodayIntention disabled={busy} prepareApply={prepareIntention} />
 
       <div className="flex items-end gap-3">
-        <label className="flex flex-col gap-1 text-sm">
-          Free hours today
+        <label lang={locale} className="flex flex-col gap-1 text-sm">
+          {t('freeHoursToday')}
           <input
             type="number"
             min={1}
             max={16}
             step={0.5}
-            aria-label="Free hours"
+            aria-label={t('freeHours')}
             value={hours}
             disabled={busy}
             onChange={(e) => {
@@ -150,8 +154,8 @@ export function PlanCard(): React.JSX.Element {
             className="min-h-10 w-24 rounded-lg border border-line bg-app-bg px-3"
           />
         </label>
-        <Button disabled={busy} onClick={make}>
-          Make plan
+        <Button lang={locale} disabled={busy} onClick={make}>
+          {t('makePlan')}
         </Button>
       </div>
 
@@ -187,12 +191,12 @@ export function PlanCard(): React.JSX.Element {
             {plan.planned_minutes} of {plan.free_minutes} min planned
           </p>
           {committed ? (
-            <p role="status">
-              Plan committed. Tomorrow you will see how it went, with no pressure.
+            <p role="status" lang={locale}>
+              {t('planCommitted')}
             </p>
           ) : (
-            <Button disabled={busy} onClick={commit}>
-              Commit to this plan
+            <Button lang={locale} disabled={busy} onClick={commit}>
+              {t('commitPlan')}
             </Button>
           )}
         </>

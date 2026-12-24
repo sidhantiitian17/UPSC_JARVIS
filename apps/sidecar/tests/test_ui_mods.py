@@ -16,6 +16,7 @@ def test_mods_require_exact_local_confirmation_and_undo(tmp_path):
         "reader_default_zoom": "fit",
         "reader_density": "comfortable",
         "theme": None,
+        "locale": "en",
     }
     assert initial["revision"] is None
     before = conn.total_changes
@@ -225,3 +226,53 @@ def test_exact_natural_mod_commands_are_proposals_only(tmp_path):
         revision = result["revision"]
         assert result["profile"][field] == value
         assert conn.total_changes == before + 1
+
+
+def test_owner_locale_legacy_adapter_confirmation_and_agent_boundary(tmp_path):
+    import json
+
+    import pytest
+    from pydantic import ValidationError
+
+    from jarvis.brain.ui_mods import KEY, AgentPatch
+
+    app = create_app(TOKEN, data_dir=tmp_path)
+    c = TestClient(app, headers=AUTH)
+    conn = app.state.jarvis.conn
+    legacy = {"today_priority": "balanced", "reader_default_zoom": "125", "reader_density": "compact"}
+    stored = {"profile": {**legacy, "theme": None}, "revision": "a" * 32, "previous": legacy}
+    original = json.dumps(stored)
+    conn.execute("insert into setting values (?,?)", (KEY, original))
+    state = c.get("/mods").json()
+    assert state["profile"]["locale"] == "en"
+    assert state["profile"]["reader_default_zoom"] == "125"
+    assert conn.execute("select value_json from setting where key=?", (KEY,)).fetchone()[0] == original
+    assert "locale" not in AgentPatch.model_json_schema()["properties"]
+    with pytest.raises(ValidationError):
+        AgentPatch.model_validate({"locale": "hi"})
+    for bad in ("fr", "HI", None, True, "hi;anything"):
+        assert (
+            c.post(
+                "/mods/propose/patch", json={"expected_revision": state["revision"], "patch": {"locale": bad}}
+            ).status_code
+            == 422
+        )
+    proposal = c.post(
+        "/mods/propose/patch", json={"expected_revision": state["revision"], "patch": {"locale": "hi"}}
+    ).json()
+    assert proposal["after"] == {**state["profile"], "locale": "hi"}
+    assert c.get("/mods").json()["profile"]["locale"] == "en"
+    assert conn.execute("select value_json from setting where key=?", (KEY,)).fetchone()[0] == original
+    ref = {key: proposal[key] for key in ("nonce", "digest")}
+    assert c.post("/mods/confirm", json={**ref, "confirmed": False}).status_code == 422
+    accepted = c.post("/mods/confirm", json={**ref, "confirmed": True}).json()
+    assert accepted["profile"] == proposal["after"]
+    restart = TestClient(create_app(TOKEN, data_dir=tmp_path), headers=AUTH)
+    assert restart.get("/mods").json()["profile"] == accepted["profile"]
+    undo = restart.post(
+        "/mods/propose", json={"command": "/mods undo", "expected_revision": accepted["revision"]}
+    ).json()
+    restored = restart.post(
+        "/mods/confirm", json={"nonce": undo["nonce"], "digest": undo["digest"], "confirmed": True}
+    ).json()
+    assert restored["profile"] == state["profile"]

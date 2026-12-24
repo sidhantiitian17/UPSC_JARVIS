@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { readTheme, type ThemeV2 } from './theme-profile'
+import { readLocale, type Locale } from '../i18n/catalogue'
 
 export type ModsProfile = {
   today_priority: 'balanced' | 'plan-first' | 'review-first'
@@ -13,6 +14,7 @@ export type ModsProfileState = {
   ready: boolean
   initialProfile: ModsProfile | null
   theme: ThemeV2 | null
+  locale: Locale
   refresh: () => void
 }
 
@@ -22,8 +24,12 @@ const DEFAULT: ModsProfile = {
   reader_density: 'comfortable'
 }
 
-function readProfile(response: unknown): { profile: ModsProfile; theme: ThemeV2 | null } {
-  const fallback = { profile: DEFAULT, theme: null }
+function readProfile(response: unknown): {
+  profile: ModsProfile
+  theme: ThemeV2 | null
+  locale: Locale
+} {
+  const fallback = { profile: DEFAULT, theme: null, locale: 'en' as const }
   if (!response || typeof response !== 'object' || !('profile' in response)) return fallback
   const profile = response.profile
   if (!profile || typeof profile !== 'object') return fallback
@@ -48,14 +54,20 @@ function readProfile(response: unknown): { profile: ModsProfile; theme: ThemeV2 
   // local response can influence presentation.
   return {
     profile: { today_priority, reader_default_zoom, reader_density },
-    theme: readTheme('theme' in profile ? profile.theme : null)
+    theme: readTheme('theme' in profile ? profile.theme : null),
+    locale: readLocale('locale' in profile ? profile.locale : null)
   }
 }
 
 export function useModsProfile(): ModsProfileState {
-  const [committed, setCommitted] = useState<{ profile: ModsProfile; theme: ThemeV2 | null }>({
+  const [committed, setCommitted] = useState<{
+    profile: ModsProfile
+    theme: ThemeV2 | null
+    locale: Locale
+  }>({
     profile: DEFAULT,
-    theme: null
+    theme: null,
+    locale: 'en'
   })
   const [initialProfile, setInitialProfile] = useState<ModsProfile | null>(null)
   const generation = useRef(0)
@@ -63,7 +75,7 @@ export function useModsProfile(): ModsProfileState {
     const ticket = ++generation.current
     void api<unknown>('GET', '/mods')
       .then(readProfile)
-      .catch(() => ({ profile: DEFAULT, theme: null }))
+      .catch(() => ({ profile: DEFAULT, theme: null, locale: 'en' as const }))
       .then((next) => {
         if (generation.current !== ticket) return
         setCommitted(next)

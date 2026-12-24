@@ -35,6 +35,7 @@ NATURAL_COMMANDS = {
 Priority = Literal["balanced", "plan-first", "review-first"]
 Zoom = Literal["fit", "100", "125"]
 Density = Literal["comfortable", "compact"]
+Locale = Literal["en", "hi"]
 Revision = Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
 Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 
@@ -48,9 +49,10 @@ class Profile(Closed):
     reader_default_zoom: Zoom = "fit"
     reader_density: Density = "comfortable"
     theme: Theme | None = None
+    locale: Locale = "en"
 
 
-class Patch(Closed):
+class CommonPatch(Closed):
     today_priority: Priority | None = None
     reader_default_zoom: Zoom | None = None
     reader_density: Density | None = None
@@ -65,7 +67,13 @@ class Patch(Closed):
         return self
 
 
-class AgentPatch(Patch):
+class Patch(CommonPatch):
+    """Owner-local preference patch; locale cannot be proposed by a paired agent."""
+
+    locale: Locale | None = None
+
+
+class AgentPatch(CommonPatch):
     """One typed non-null preference; no agent reset, undo or textual command."""
 
     model_config = ConfigDict(json_schema_extra={"minProperties": 1, "maxProperties": 1})
@@ -130,9 +138,12 @@ class Stored(Closed):
     @classmethod
     def full_profile(cls, value):
         if isinstance(value, dict):
-            if set(value) == set(Profile.model_fields) - {"theme"}:
-                return {**value, "theme": None}  # exact legacy shape; read-only adapter
-            if set(value) != set(Profile.model_fields):
+            full = set(Profile.model_fields)
+            if set(value) == full - {"theme", "locale"}:
+                return {**value, "theme": None, "locale": "en"}  # exact legacy shape
+            if set(value) == full - {"locale"}:
+                return {**value, "locale": "en"}  # exact pre-locale theme shape
+            if set(value) != full:
                 raise ValueError("Incomplete stored profile.")
         return value
 
@@ -266,7 +277,12 @@ class ModBroker:
                     values["text_scale"] = int(parts[2])
                 raw = input_type.model_validate(values)
             return self.propose(conn, request.expected_revision, patch=Patch(theme=raw))
-        names = {"today": "today_priority", "zoom": "reader_default_zoom", "density": "reader_density"}
+        names = {
+            "today": "today_priority",
+            "zoom": "reader_default_zoom",
+            "density": "reader_density",
+            "locale": "locale",
+        }
         if len(parts) != 3 or parts[0] != "/mods" or parts[1] not in names:
             raise ValueError("Use a supported /mods command.")
         patch = Patch.model_validate({names[parts[1]]: parts[2]})
@@ -278,7 +294,7 @@ class ModBroker:
         expected_revision: str | None,
         *,
         kind: Literal["patch", "reset", "undo"] = "patch",
-        patch: Patch | None = None,
+        patch: Patch | AgentPatch | None = None,
         authority: PairingAuthority | None = None,
     ) -> Proposal:
         if authority is not None and (

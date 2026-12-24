@@ -14,6 +14,7 @@ import {
 } from '../api/client'
 import { Button } from '../components/ui/button'
 import { petEvent } from '../lib/pet'
+import { SessionFlashcardsPanel } from './session-flashcards-panel'
 
 export type GateClose = { openPage?: { documentId: number; page: number } } | undefined
 type Props = { sessionId: number; documentId: number; onClose: (r?: GateClose) => void }
@@ -592,6 +593,7 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
                 )}
               </>
             )}
+            <SessionFlashcardsPanel key={sessionId} sessionId={sessionId} />
             <Button variant="primary" onClick={() => onClose()}>
               Done
             </Button>

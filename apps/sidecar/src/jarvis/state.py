@@ -45,6 +45,7 @@ class AppState:
         self.paper_clock: PaperClock | None = None
         self.ontology_available = False
         self.planner_authority_unavailable = False
+        self.review_authority_unavailable = False
         self._rotate_ontology_on_recovery = False
         self.intention_actions = IntentionActionBroker()
         self.mods = ModBroker()

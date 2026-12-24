@@ -160,3 +160,32 @@ it('never applies a pending 200% proposal, applies committed 200% and resets to 
   await waitFor(() => expect(root.style.fontSize).toBe(''))
   expect(root).not.toHaveAttribute('data-app-text-scale')
 })
+
+it('uses only the committed locale for core navigation and restores exact English without changing routes', async () => {
+  const { refresh } = setup({
+    profile: { ...CORE, theme: null, locale: 'en' },
+    pending: { after: { ...CORE, locale: 'hi' } }
+  })
+  render(<App />)
+  const nav = screen.getByRole('navigation', { name: 'Main' })
+  expect(within(nav).getByRole('link', { name: 'Study' })).toBeInTheDocument()
+  const hrefs = within(nav)
+    .getAllByRole('link')
+    .map((link) => link.getAttribute('href'))
+  refresh({ profile: { ...CORE, theme: null, locale: 'hi' } })
+  const hindi = await screen.findByRole('navigation', { name: 'मुख्य नेविगेशन' })
+  expect(hindi).toHaveAttribute('lang', 'hi')
+  expect(
+    within(hindi)
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('href'))
+  ).toEqual(hrefs)
+  await userEvent.click(within(hindi).getByRole('link', { name: 'अध्ययन' }))
+  expect(window.location.hash).toBe('#/study')
+  expect(screen.getByRole('link', { name: 'मुख्य सामग्री पर जाएँ' })).toHaveAttribute('lang', 'hi')
+  refresh({ profile: { ...CORE, theme: null, locale: 'en' } })
+  expect(await screen.findByRole('navigation', { name: 'Main' })).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Study' })).toHaveAttribute('aria-current', 'page')
+  refresh({ profile: { ...CORE, theme: null, locale: 'invalid' } })
+  expect(screen.getByRole('navigation', { name: 'Main' })).toBeVisible()
+})

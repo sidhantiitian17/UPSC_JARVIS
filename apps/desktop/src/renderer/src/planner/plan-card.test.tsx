@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PlanCard } from './plan-card'
+import { LocaleProvider } from '../i18n/locale-context'
 
 const PLAN = {
   preview_date: '2026-11-05',
@@ -159,4 +160,25 @@ it('clears stale preview on conflict and requires another explicit preview', asy
   expect(await screen.findByRole('alert')).toHaveTextContent(/make a new plan/i)
   expect(screen.queryByRole('button', { name: /commit to this plan/i })).not.toBeInTheDocument()
   expect(api.mock.calls.filter(([req]) => req.path === '/planner/plan')).toHaveLength(1)
+})
+
+it('Hindi plan controls keep source subject labels and the exact dated preview digest', async () => {
+  const api = setup()
+  render(
+    <LocaleProvider locale="hi">
+      <PlanCard />
+    </LocaleProvider>
+  )
+  expect(screen.getByRole('spinbutton', { name: 'उपलब्ध घंटे' })).toHaveValue(4)
+  await userEvent.click(screen.getByRole('button', { name: 'योजना बनाएँ' }))
+  expect(await screen.findByText(/Polity & Constitution/)).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: 'इस योजना की पुष्टि करें' }))
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith({
+      method: 'POST',
+      path: '/planner/commit',
+      body: { free_hours: 4, preview_date: PLAN.preview_date, preview_digest: PLAN.preview_digest }
+    })
+  )
+  expect(await screen.findByText(/योजना की पुष्टि हो गई/)).toBeVisible()
 })

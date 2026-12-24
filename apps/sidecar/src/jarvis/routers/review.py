@@ -5,12 +5,11 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from jarvis.db.migrate import transaction
 from jarvis.pyq.review_binding import ReviewBindingError
-from jarvis.review import fsrs_service
+from jarvis.review import calibration, fsrs_service
 from jarvis.review.cycles import snapshot as cycle_snapshot
 from jarvis.review.fsrs_service import (
     StaleReview,
@@ -24,6 +23,7 @@ from jarvis.review.next_focus import weekly_next_focus
 from jarvis.review.objective import summary as objective_summary
 from jarvis.review.risk import risk_snapshot
 from jarvis.review.weekly import weekly_summary
+from jarvis.routers.review_access import review_access
 from jarvis.state import AppState
 from jarvis.syllabus.active_ontology import CheckedRoster, authority_write, checked_roster
 
@@ -204,7 +204,7 @@ class RateOut(BaseModel):
 @contextmanager
 def _cycle_authority(state: AppState, *, write: bool) -> Iterator[CheckedRoster | None]:
     """One checked roster in the same snapshot as the optional cycle operation."""
-    with state.lock:
+    with review_access(state):
         retire = False
         try:
             if write:
@@ -214,18 +214,13 @@ def _cycle_authority(state: AppState, *, write: bool) -> Iterator[CheckedRoster 
                     retire = state.ontology_available and roster is None
                     yield roster
             else:
-                if state.conn.in_transaction:
-                    # Never report uncommitted authority from a failed earlier operation.
-                    retire = state.ontology_available
-                    yield None
-                else:
-                    state.conn.execute("begin")
-                    try:
-                        roster = _checked_cycle_roster(state)
-                        retire = state.ontology_available and roster is None
-                        yield roster
-                    finally:
-                        state.conn.execute("rollback")
+                state.conn.execute("begin")
+                try:
+                    roster = _checked_cycle_roster(state)
+                    retire = state.ontology_available and roster is None
+                    yield roster
+                finally:
+                    state.conn.execute("rollback")
         finally:
             # Retire only after finishing the review transaction/read snapshot. A
             # missing cycle authority is not a reason to reject ordinary review.
@@ -245,28 +240,43 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.get("/queue", response_model=list[ReviewCard])
     def get_queue() -> list[dict]:
-        with state.lock:
+        with review_access(state):
             return public_queue(state.conn)
 
     @router.get("/stats", response_model=ReviewStats)
     def get_stats() -> dict:
-        with state.lock:
+        with review_access(state):
             return stats(state.conn)
 
     @router.get("/risk", response_model=RiskOut)
     def get_risk() -> dict:
-        with state.lock:
+        with review_access(state):
             return risk_snapshot(state.conn)
 
     @router.get("/weekly", response_model=WeeklyReviewOut)
     def get_weekly_review() -> dict:
-        with state.lock:
+        with review_access(state):
             return weekly_summary(state.conn)
 
     @router.get("/delayed-retrieval", response_model=DelayedRetrievalOut)
     def delayed_retrieval() -> dict:
-        with state.lock:
+        with review_access(state):
             return objective_summary(state.conn)
+
+    @router.get("/calibration", response_model=calibration.CalibrationOut)
+    def calibration_report(response: Response) -> calibration.CalibrationOut:
+        response.headers["Cache-Control"] = "no-store"
+        with state.lock:
+            if state.conn.in_transaction:
+                raise HTTPException(503, "Local calibration evidence unavailable; reopen the database.")
+            try:
+                state.conn.execute("begin")
+                try:
+                    return calibration.snapshot(state.conn, fsrs_service._utc(None))
+                finally:
+                    state.conn.execute("rollback")
+            except sqlite3.Error:
+                raise HTTPException(503, "Local calibration evidence unavailable.") from None
 
     @router.get("/next-focus", response_model=NextFocusOut)
     def next_focus() -> dict:
@@ -295,7 +305,7 @@ def build_router(state: AppState) -> APIRouter:
     @router.get("/cards/{card_id}/preview", response_model=ReviewPreviewOut)
     def preview(card_id: int, revision: str) -> dict:
         try:
-            with state.lock, transaction(state.conn):
+            with review_access(state), authority_write(state.conn):
                 return reveal_preview(state.conn, card_id, revision)
         except KeyError as e:
             raise HTTPException(404, "Card not found.") from e

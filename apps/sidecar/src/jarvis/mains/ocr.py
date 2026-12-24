@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from threading import Lock
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -26,6 +27,8 @@ MAX_PDF = 8 * 1024 * 1024
 MAX_ENCODED = 4 * ((MAX_PDF + 2) // 3)
 MAX_BODY = MAX_ENCODED + 128
 MAX_TEXT = 16_000
+MAX_SELECTED_PAGE = 10_000
+_PREVIEW_LEASE = Lock()
 MAX_RESULT_BYTES = 256_000
 LIMITATIONS = (
     "Local English OCR machine suggestion; handwriting accuracy is unverified. Correct text before use. "
@@ -47,7 +50,7 @@ class OcrStatus(BaseModel):
 
 class PageSuggestion(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    page: int = Field(ge=1, le=3)
+    page: int = Field(ge=1, le=MAX_SELECTED_PAGE)
     text: str = Field(max_length=MAX_TEXT)
 
 
@@ -62,6 +65,10 @@ class OcrPreview(BaseModel):
 
 
 class OcrUnavailable(RuntimeError):
+    pass
+
+
+class OcrBusy(RuntimeError):
     pass
 
 
@@ -88,7 +95,24 @@ def _kill_group(proc: subprocess.Popen) -> None:
         pass
 
 
-def preview(raw: bytes) -> OcrPreview:
+def preview(raw: bytes, *, selected_page: int | None = None) -> OcrPreview:
+    # Lease is owned by the actual synchronous worker, not the async request.
+    # Cancelling a request cannot release it while the worker is still alive.
+    if not _PREVIEW_LEASE.acquire(blocking=False):
+        raise OcrBusy("Local OCR preview already running.")
+    try:
+        return _preview(raw, selected_page=selected_page)
+    finally:
+        _PREVIEW_LEASE.release()
+
+
+def _preview(raw: bytes, *, selected_page: int | None) -> OcrPreview:
+    if selected_page is not None and (
+        type(selected_page) is not int or not 1 <= selected_page <= MAX_SELECTED_PAGE
+    ):
+        raise ValueError("Invalid selected PDF page.")
+    if not raw.startswith(b"%PDF-") or len(raw) > MAX_PDF:
+        raise ValueError("Unsupported or oversized PDF.")
     if not engine_available():
         raise OcrUnavailable("Local English OCR is unavailable on this installation.")
     with tempfile.TemporaryDirectory(prefix="jarvis-ocr-") as directory:
@@ -101,7 +125,11 @@ def preview(raw: bytes) -> OcrPreview:
         with input_path.open("rb") as source, output_path.open("w+b") as sink:
             try:
                 proc = subprocess.Popen(
-                    [sys.executable, str(Path(__file__).with_name("ocr_worker.py"))],
+                    [
+                        sys.executable,
+                        str(Path(__file__).with_name("ocr_worker.py")),
+                        *([] if selected_page is None else ["--page", str(selected_page)]),
+                    ],
                     cwd=directory,
                     env={"LANG": "C.UTF-8", "PATH": "/usr/bin:/bin", "OMP_THREAD_LIMIT": "1"},
                     stdin=source,
@@ -135,7 +163,8 @@ def preview(raw: bytes) -> OcrPreview:
             result = OcrPreview.model_validate(
                 {**json.loads(output), "source_sha256": hashlib.sha256(raw).hexdigest()}
             )
-            if [p.page for p in result.pages] != list(range(1, len(result.pages) + 1)) or (
+            expected = [selected_page] if selected_page is not None else list(range(1, len(result.pages) + 1))
+            if [p.page for p in result.pages] != expected or (
                 result.text != "\n\n".join(p.text for p in result.pages).strip()
             ):
                 raise ValueError

@@ -387,12 +387,15 @@ def test_agent_mod_proposal_is_typed_and_owner_only(tmp_path):
     paired = c.post("/antigravity/pair", headers=OWNER, json={"approved": True, "allow_mods_proposals": True})
     assert paired.status_code == 200, paired.text
     scoped = paired.json()["capability"]
-    assert name in {t["name"] for t in rpc(c, scoped, "tools/list").json()["result"]["tools"]}
+    tools = rpc(c, scoped, "tools/list").json()["result"]["tools"]
+    assert name in {t["name"] for t in tools}
+    assert "locale" not in next(t for t in tools if t["name"] == name)["inputSchema"]["properties"]
     for invalid in (
         {},
         {"theme": None},
         {"command": "/mods undo"},
         {"today_priority": "bad"},
+        {"locale": "hi"},
         {**args, "reader_density": "compact"},
         {**args, "confirmed": True},
     ):
@@ -453,10 +456,22 @@ def test_agent_mod_proposal_is_typed_and_owner_only(tmp_path):
 
 
 def test_agent_mod_proposal_revoked_rotated_expired_or_exhausted(tmp_path, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+
     c = client(tmp_path)
     conn = c.app.state.jarvis.conn
     tick = [100.0]
+    anchor = datetime(2026, 1, 1, tzinfo=UTC)
+
+    def wall():
+        return anchor + timedelta(seconds=tick[0])
+
+    # The paired proposal intentionally has only one second of lease remaining.
+    # Freeze both brokers' monotonic clocks and the proposal wall clock together:
+    # scheduling delay must not turn revoke/rotate/exhaust into accidental expiry.
     monkeypatch.setattr("jarvis.routers.antigravity_pair.monotonic", lambda: tick[0])
+    monkeypatch.setattr("jarvis.brain.ui_mods.monotonic", lambda: tick[0])
+    monkeypatch.setattr("jarvis.brain.ui_mods._now", wall)
     pair = {"approved": True, "allow_mods_proposals": True}
     call = {"name": "propose_experience_mod", "arguments": {"reader_density": "compact"}}
     before = conn.total_changes
@@ -467,6 +482,12 @@ def test_agent_mod_proposal_revoked_rotated_expired_or_exhausted(tmp_path, monke
             "kind": "pending-owner-review"
         }
         p = c.get("/mods", headers=OWNER).json()["pending"]
+        assert p is not None, violation
+        assert p["origin"] == "paired-agent"
+        assert c.app.state.jarvis.mods._expires_tick == tick[0] + 1
+        assert datetime.fromisoformat(p["expires_at"]) == wall() + timedelta(seconds=1)
+        request = {"nonce": p["nonce"], "digest": p["digest"], "confirmed": True}
+        assert conn.total_changes == before
         if violation == "revoke":
             assert c.post("/antigravity/revoke", headers=OWNER).status_code == 204
         elif violation == "rotate":
@@ -481,10 +502,10 @@ def test_agent_mod_proposal_revoked_rotated_expired_or_exhausted(tmp_path, monke
             c.post(
                 "/mods/confirm",
                 headers=OWNER,
-                json={"nonce": p["nonce"], "digest": p["digest"], "confirmed": True},
+                json=request,
             ).status_code
             == 409
-        )
+        ), violation
         assert c.get("/mods", headers=OWNER).json()["pending"] is None
         assert conn.total_changes == before
 

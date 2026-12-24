@@ -10,12 +10,12 @@ from collections.abc import Iterator
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
-from jarvis.db.migrate import transaction
 from jarvis.gate.evidence import SOURCE_CHECKED
 from jarvis.gate.fallback import cloze_questions
 from jarvis.gate.generate import _store
 from jarvis.library import annotations
 from jarvis.review.fsrs_service import enroll_source_card
+from jarvis.syllabus.active_ontology import authority_write
 
 _MAX_CARDS = 3
 _MIN_LETTERS = 6
@@ -122,46 +122,58 @@ def preview(conn: sqlite3.Connection, doc_id: int, chunk_id: int) -> StudyCards:
 def save(conn: sqlite3.Connection, doc_id: int, chunk_id: int, body: SaveStudyCard) -> SavedStudyCard:
     if body.confirmed is not True:
         raise ValueError("Explicit confirmation is required.")
-    with transaction(conn):
+    with authority_write(conn):
         source = annotations.preview(conn, doc_id, chunk_id)
         if source["source_digest"] != body.source_digest:
             raise annotations.AnnotationConflict("The selected paragraph changed. Review it again.")
         selected = next((q for q in _candidates(source) if q["preview_id"] == body.preview_id), None)
         if selected is None:
             raise annotations.AnnotationConflict("The selected cloze changed. Review it again.")
-        # Prefer an equivalent, currently proven question rather than duplicating a card.
-        rows = conn.execute(
-            "select q.id,q.status,q.options_json,q.answer_index,p.value_json as edition "
-            "from question q join chunk c on c.id=q.source_chunk_id "
-            "left join setting p on p.key='manual_recall_source:'||q.id "
-            "where q.source_chunk_id=? and q.stem=? and q.source_quote=? "
-            f"and ({SOURCE_CHECKED}) order by q.id",
-            (chunk_id, selected["stem"], selected["source_quote"]),
-        ).fetchall()
-        identity = json.dumps(
-            {"document_id": doc_id, "chunk_id": chunk_id, "source_digest": body.source_digest}
-        )
-        qid = None
-        for row in rows:
-            if row["edition"] not in (None, identity):
-                continue
-            if row["status"] != "active":
-                raise annotations.AnnotationConflict("An equivalent cloze is no longer active.")
-            if (
-                json.loads(row["options_json"]) != selected["options"]
-                or row["answer_index"] != selected["answer_index"]
-            ):
-                raise annotations.AnnotationConflict(
-                    "An equivalent cloze already exists with different choices."
-                )
-            qid = row["id"]
-            break
-        if qid is None:
-            qid = _store(conn, selected)
-        if qid is None:
-            raise annotations.AnnotationConflict("The cloze proof could not be confirmed.")
-        conn.execute(
-            "insert or ignore into setting(key,value_json) values (?,?)",
-            (f"manual_recall_source:{qid}", identity),
-        )
-        return SavedStudyCard(question_id=qid, card_id=enroll_source_card(conn, qid))
+        return enroll_checked_candidate(conn, doc_id, chunk_id, body.source_digest, selected)
+
+
+def equivalent_questions(conn: sqlite3.Connection, chunk_id: int, candidate: dict) -> list[sqlite3.Row]:
+    return conn.execute(
+        "select q.id,q.status,q.options_json,q.answer_index,q.explanation,p.value_json as edition "
+        "from question q join chunk c on c.id=q.source_chunk_id "
+        "left join setting p on p.key='manual_recall_source:'||q.id "
+        "where q.source_chunk_id=? and q.stem=? and q.source_quote=? "
+        f"and ({SOURCE_CHECKED}) order by q.id",
+        (chunk_id, candidate["stem"], candidate["source_quote"]),
+    ).fetchall()
+
+
+def source_binding_identity(doc_id: int, chunk_id: int, source_digest: str) -> str:
+    return json.dumps({"document_id": doc_id, "chunk_id": chunk_id, "source_digest": source_digest})
+
+
+def enroll_checked_candidate(
+    conn: sqlite3.Connection, doc_id: int, chunk_id: int, source_digest: str, selected: dict
+) -> SavedStudyCard:
+    """Caller owns an immediate transaction and exact verified passage/candidate proof."""
+    if not conn.in_transaction:
+        raise RuntimeError("Source card enrollment requires a transaction.")
+    rows = equivalent_questions(conn, chunk_id, selected)
+    identity = source_binding_identity(doc_id, chunk_id, source_digest)
+    qid = None
+    for row in rows:
+        if row["edition"] not in (None, identity):
+            continue
+        if row["status"] != "active":
+            raise annotations.AnnotationConflict("An equivalent cloze is no longer active.")
+        if (
+            json.loads(row["options_json"]) != selected["options"]
+            or row["answer_index"] != selected["answer_index"]
+        ):
+            raise annotations.AnnotationConflict("An equivalent cloze already exists with different choices.")
+        qid = row["id"]
+        break
+    if qid is None:
+        qid = _store(conn, selected)
+    if qid is None:
+        raise annotations.AnnotationConflict("The cloze proof could not be confirmed.")
+    conn.execute(
+        "insert or ignore into setting(key,value_json) values (?,?)",
+        (f"manual_recall_source:{qid}", identity),
+    )
+    return SavedStudyCard(question_id=qid, card_id=enroll_source_card(conn, qid))

@@ -4,12 +4,14 @@ import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { ThemeDesign, ThemeSummary } from './theme-design'
 import { validTheme, sameTheme, type Theme, type ThemePatch } from './theme-design-contract'
+import { readLocale, type Locale } from '../i18n/catalogue'
 
 type Profile = {
   today_priority: 'balanced' | 'plan-first' | 'review-first'
   reader_default_zoom: 'fit' | '100' | '125'
   reader_density: 'comfortable' | 'compact'
   theme: Theme | null
+  locale?: Locale
 }
 type Proposal = {
   nonce: string
@@ -32,10 +34,11 @@ const defaults: Profile = {
   today_priority: 'balanced',
   reader_default_zoom: 'fit',
   reader_density: 'comfortable',
-  theme: null
+  theme: null,
+  locale: 'en'
 }
 const commands =
-  /^\/mods (?:today (?:balanced|plan-first|review-first)|zoom (?:fit|100|125)|density (?:comfortable|compact)|theme (?:dark|light|legacy)|font (?:inter|system|noto|source-serif|mono)|text-scale (?:100|112|125|150|175|200)|reset|undo)$/
+  /^\/mods (?:today (?:balanced|plan-first|review-first)|zoom (?:fit|100|125)|density (?:comfortable|compact)|theme (?:dark|light|legacy)|font (?:inter|system|noto|source-serif|mono)|text-scale (?:100|112|125|150|175|200)|locale (?:en|hi)|reset|undo)$/
 
 function validProfile(value: Profile): boolean {
   return (
@@ -43,7 +46,8 @@ function validProfile(value: Profile): boolean {
     ['balanced', 'plan-first', 'review-first'].includes(value.today_priority) &&
     ['fit', '100', '125'].includes(value.reader_default_zoom) &&
     ['comfortable', 'compact'].includes(value.reader_density) &&
-    validTheme(value.theme)
+    validTheme(value.theme) &&
+    (value.locale === undefined || value.locale === 'en' || value.locale === 'hi')
   )
 }
 function sameProfile(a: Profile, b: Profile): boolean {
@@ -51,7 +55,8 @@ function sameProfile(a: Profile, b: Profile): boolean {
     a.today_priority === b.today_priority &&
     a.reader_default_zoom === b.reader_default_zoom &&
     a.reader_density === b.reader_density &&
-    sameTheme(a.theme, b.theme)
+    sameTheme(a.theme, b.theme) &&
+    readLocale(a.locale) === readLocale(b.locale)
   )
 }
 function validProposal(proposal: Proposal, state: State): boolean {
@@ -65,7 +70,9 @@ function validProposal(proposal: Proposal, state: State): boolean {
     /^[a-f0-9]{64}$/.test(proposal.digest) &&
     ['patch', 'reset', 'undo'].includes(proposal.kind) &&
     (proposal.origin === 'owner-local' ||
-      (proposal.origin === 'paired-agent' && proposal.kind === 'patch')) &&
+      (proposal.origin === 'paired-agent' &&
+        proposal.kind === 'patch' &&
+        readLocale(proposal.before.locale) === readLocale(proposal.after.locale))) &&
     Number.isFinite(Date.parse(proposal.expires_at))
   )
 }
@@ -80,6 +87,8 @@ function ProfileTable({ value }: { value: Profile }): React.JSX.Element {
         <dd>{value.reader_default_zoom}</dd>
         <dt className="text-muted">Reader density</dt>
         <dd>{value.reader_density}</dd>
+        <dt className="text-muted">Core controls language</dt>
+        <dd>{readLocale(value.locale) === 'hi' ? <span lang="hi">हिन्दी</span> : 'English'}</dd>
       </dl>
       <ThemeSummary theme={value.theme} />
     </div>
@@ -210,6 +219,22 @@ export function ModsPanel({
       setState({ ...state, pending: proposal })
     })
   }
+  const proposeLocale = (locale: Locale): void => {
+    if (!state || state.pending || locale === readLocale(state.profile.locale)) return
+    void run(async () => {
+      const proposal = await api<Proposal>('POST', '/mods/propose/patch', {
+        patch: { locale },
+        expected_revision: state.revision
+      })
+      if (
+        !validProposal(proposal, state) ||
+        proposal.origin !== 'owner-local' ||
+        !sameProfile(proposal.after, { ...state.profile, locale })
+      )
+        throw Error('Invalid locale proposal')
+      setState({ ...state, pending: proposal })
+    })
+  }
   const resolve = (confirm: boolean): void => {
     if (!state?.pending || (confirm && !approved)) return
     const { nonce, digest, after, before } = state.pending
@@ -288,6 +313,31 @@ export function ModsPanel({
         <>
           <ProfileTable value={state.profile} />
           {!state.pending && (
+            <section className="space-y-2" aria-label="Core controls language">
+              <h4 className="font-semibold">
+                Core controls language / <span lang="hi">मुख्य नियंत्रणों की भाषा</span>
+              </h4>
+              <p className="text-xs text-muted">
+                Changes selected navigation and study controls only. Other screens, study content,
+                PDFs, dates and recorded evidence stay in their existing language or format.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  disabled={busy || readLocale(state.profile.locale) === 'en'}
+                  onClick={() => proposeLocale('en')}
+                >
+                  Preview English controls
+                </Button>
+                <Button
+                  disabled={busy || readLocale(state.profile.locale) === 'hi'}
+                  onClick={() => proposeLocale('hi')}
+                >
+                  Preview Hindi controls <span lang="hi">(हिन्दी)</span>
+                </Button>
+              </div>
+            </section>
+          )}
+          {!state.pending && (
             <ThemeDesign
               key={state.revision ?? 'legacy'}
               theme={state.profile.theme}
@@ -323,8 +373,9 @@ export function ModsPanel({
               )}
               <p className="text-xs text-muted">
                 Commands: /mods today balanced|plan-first|review-first; /mods zoom fit|100|125;
-                /mods density comfortable|compact; /mods theme dark|light|legacy; /mods reset; /mods
-                undo. Use visual design for font, text size and custom colors.
+                /mods density comfortable|compact; /mods theme dark|light|legacy; /mods locale
+                en|hi; /mods reset; /mods undo. Use visual design for font, text size and custom
+                colors.
               </p>
               <Button
                 type="submit"

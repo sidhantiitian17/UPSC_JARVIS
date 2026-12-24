@@ -153,6 +153,8 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
                 raise HTTPException(422, "Invalid or oversized PDF preview request.") from None
             try:
                 return await run_in_threadpool(ocr.preview, raw)
+            except ocr.OcrBusy as exc:
+                raise HTTPException(429, str(exc)) from None
             except ocr.OcrUnavailable as exc:
                 raise HTTPException(503, str(exc)) from None
             except ValueError as exc:

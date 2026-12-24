@@ -177,9 +177,12 @@ describe('GateView', () => {
   })
 
   it('walks through all questions and shows a passing result without any "predicted marks" claim', async () => {
-    setup({})
+    const api = setup({})
     open()
     await screen.findByText('First question?')
+    expect(
+      screen.queryByRole('button', { name: /preview session flashcards/i })
+    ).not.toBeInTheDocument()
     await userEvent.keyboard('2g')
     await screen.findByTestId('verdict')
     await userEvent.keyboard('{Enter}')
@@ -193,6 +196,10 @@ describe('GateView', () => {
     expect(within(result).getByText(/passed/i)).toBeInTheDocument()
     expect(within(result).getByText(/\+42 xp/i)).toBeInTheDocument()
     expect(within(result).getByText('Constitution and Polity')).toBeInTheDocument()
+    expect(
+      within(result).getByRole('button', { name: /preview session flashcards/i })
+    ).toBeInTheDocument()
+    expect(api.mock.calls.some(([request]) => request.path.includes('/flashcards'))).toBe(false)
     expect(document.body.textContent?.toLowerCase()).not.toContain('predicted')
   })
 

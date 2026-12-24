@@ -18,7 +18,7 @@ def test_theme_legacy_read_and_confirm_undo(tmp_path):
     conn.commit()
     before = conn.total_changes
     read = c.get("/mods").json()
-    assert read["profile"] == {**legacy, "theme": None}
+    assert read["profile"] == {**legacy, "theme": None, "locale": "en"}
     assert conn.total_changes == before
     assert c.get("/mods/recovery").json()["available"] is False
     req = {

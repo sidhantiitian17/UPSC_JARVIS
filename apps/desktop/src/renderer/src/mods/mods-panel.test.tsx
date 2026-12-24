@@ -330,3 +330,41 @@ it('offers the 175% and 200% local size options and previews 200 without auto ap
   })
   expect(screen.getByRole('button', { name: 'Apply exact change' })).toBeDisabled()
 })
+
+it('previews owner-only Hindi controls, without applying any locale until explicit confirmation', async () => {
+  const before = { ...profile, locale: 'en' }
+  const after = { ...before, locale: 'hi' }
+  const change = { ...proposal, before, after }
+  vi.mocked(api)
+    .mockResolvedValueOnce({ ...initial, profile: before })
+    .mockResolvedValueOnce(change)
+    .mockResolvedValueOnce({ ...initial, profile: after, revision: 'e'.repeat(32), can_undo: true })
+  const changed = vi.fn()
+  window.addEventListener('jarvis:mods-changed', changed)
+  try {
+    render(<ModsPanel />)
+    fireEvent.click(screen.getByRole('button', { name: 'Open experience mods' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Preview Hindi controls/ }))
+    expect(api).toHaveBeenLastCalledWith('POST', '/mods/propose/patch', {
+      patch: { locale: 'hi' },
+      expected_revision: null
+    })
+    await screen.findByRole('heading', { name: 'Review proposed change' })
+    expect(changed).not.toHaveBeenCalled()
+    const apply = screen.getByRole('button', { name: 'Apply exact change' })
+    expect(apply).toBeDisabled()
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'I approve these exact experience changes' })
+    )
+    fireEvent.click(apply)
+    await waitFor(() => expect(changed).toHaveBeenCalledOnce())
+    expect(api).toHaveBeenLastCalledWith('POST', '/mods/confirm', {
+      nonce: change.nonce,
+      digest: change.digest,
+      confirmed: true
+    })
+    expect(screen.getByRole('button', { name: /Preview Hindi controls/ })).toBeDisabled()
+  } finally {
+    window.removeEventListener('jarvis:mods-changed', changed)
+  }
+})

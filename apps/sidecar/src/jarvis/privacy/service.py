@@ -180,7 +180,9 @@ def _delete_study_history(conn: sqlite3.Connection) -> None:
     conn.execute("delete from gate_result")
     conn.execute("delete from study_session")
     start_delay.privacy_clear(conn)
-    conn.execute("delete from setting where key like 'gate_meta:%' or key = 'gate_penalty'")
+    conn.execute(
+        "delete from setting where key like 'gate_meta:%' or key like 'session_flashcard_range_v1:%' or key = 'gate_penalty'"
+    )
     _delete_unused_recall_proofs(conn)
 
 

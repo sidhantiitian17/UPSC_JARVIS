@@ -5,11 +5,13 @@ import type { PdfDocHandle, PdfEngine } from './pdf-engine'
 import { useGate } from '../gate/gate-host'
 import { useTimer } from '../timer/timer-context'
 import { BookmarkPanel } from './bookmark-panel'
+import { ScannedPageOcr } from './scanned-page-ocr'
 import { digestLoadedEdition, recheckPassage, type CheckedPassage } from './checked-source'
 import { pdfjsEngine } from './pdfjs-engine'
 import { measuredCitationRects, type CitationRect } from './citation-highlight'
 import { ZOOM_STEPS, clampPage, nextZoom } from './reader-state'
 import { useModsProfile } from '../mods/use-mods-profile'
+import { useLocale } from '../i18n/locale-context'
 
 function decodeBase64(b64: string): Uint8Array {
   const bin = atob(b64)
@@ -39,6 +41,7 @@ export function ReaderView({
   initialPage,
   initialCitation
 }: Props): React.JSX.Element {
+  const { locale, t } = useLocale()
   const [doc, setDoc] = useState<LibraryDocument | null>(null)
   const [pdf, setPdf] = useState<PdfDocHandle | null>(null)
   const [documentGeneration, setDocumentGeneration] = useState(0)
@@ -305,10 +308,15 @@ export function ReaderView({
           compact ? 'flex flex-wrap items-center gap-1' : 'flex flex-wrap items-center gap-2'
         }
       >
-        <Button onClick={onBack}>Back to library</Button>
-        <h1 className="mr-auto text-xl font-semibold">{doc?.title ?? 'Reader'}</h1>
+        <Button lang={locale} onClick={onBack}>
+          {t('backLibrary')}
+        </Button>
+        <h1 lang={doc ? undefined : locale} className="mr-auto text-xl font-semibold">
+          {doc?.title ?? t('reader')}
+        </h1>
         <Button
-          aria-label="Previous page"
+          lang={locale}
+          aria-label={t('previousPage')}
           disabled={locked || page <= 1}
           onClick={() => goTo(page - 1)}
         >
@@ -316,7 +324,8 @@ export function ReaderView({
         </Button>
         <input
           type="number"
-          aria-label="Page number"
+          lang={locale}
+          aria-label={t('pageNumber')}
           min={1}
           max={total}
           value={pageText}
@@ -325,25 +334,43 @@ export function ReaderView({
           onBlur={() => goTo(Number(pageText))}
           className="min-h-10 w-20 rounded-lg border border-line bg-app-bg px-2 text-center text-sm"
         />
-        <span className="text-sm text-muted">of {total}</span>
+        <span lang={locale} className="text-sm text-muted">
+          {t('ofPages')} {total}
+        </span>
         <Button
-          aria-label="Next page"
+          lang={locale}
+          aria-label={t('nextPage')}
           disabled={locked || page >= total}
           onClick={() => goTo(page + 1)}
         >
           ›
         </Button>
-        <Button aria-label="Zoom out" disabled={locked || atMin} onClick={() => stepZoom(-1)}>
+        <Button
+          lang={locale}
+          aria-label={t('zoomOut')}
+          disabled={locked || atMin}
+          onClick={() => stepZoom(-1)}
+        >
           −
         </Button>
-        <Button aria-label="Zoom in" disabled={locked || atMax} onClick={() => stepZoom(1)}>
+        <Button
+          lang={locale}
+          aria-label={t('zoomIn')}
+          disabled={locked || atMax}
+          onClick={() => stepZoom(1)}
+        >
           +
         </Button>
-        <Button aria-label="Fit width" onClick={() => setZoom('fit')}>
-          Fit
+        <Button lang={locale} aria-label={t('fitWidth')} onClick={() => setZoom('fit')}>
+          {t('fit')}
         </Button>
-        <Button aria-label="Dark pages" aria-pressed={invert} onClick={() => setInvert(!invert)}>
-          Dark pages
+        <Button
+          lang={locale}
+          aria-label={t('darkPages')}
+          aria-pressed={invert}
+          onClick={() => setInvert(!invert)}
+        >
+          {t('darkPages')}
         </Button>
       </header>
 
@@ -356,7 +383,9 @@ export function ReaderView({
       {sessionRunning && timer.state.status === 'idle' && (
         <div className="flex items-center gap-3 rounded-lg border border-line p-3 text-sm">
           <span>A study session is running but its timer is not.</span>
-          <Button onClick={timer.startFocus}>Start focus timer</Button>
+          <Button lang={locale} onClick={timer.startFocus}>
+            {t('focusTimer')}
+          </Button>
         </div>
       )}
 
@@ -394,6 +423,19 @@ export function ReaderView({
                   : 'Checking the exact text layer…'}
             </p>
           </section>
+        )}
+      {pdf &&
+        doc?.id === documentId &&
+        doc.scanned &&
+        loadedEdition?.documentId === documentId &&
+        !locked &&
+        !gate.annotationsLocked && (
+          <ScannedPageOcr
+            key={`${documentId}:${documentGeneration}:${page}:${loadedEdition.digest}`}
+            documentId={documentId}
+            page={page}
+            bookSha256={loadedEdition.digest}
+          />
         )}
       <div
         className={

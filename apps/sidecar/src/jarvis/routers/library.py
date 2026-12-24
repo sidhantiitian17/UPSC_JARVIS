@@ -1,13 +1,25 @@
 from __future__ import annotations
 
+import asyncio
+import json
 import sqlite3
 from pathlib import Path
 from threading import Lock
 
-from fastapi import APIRouter, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.concurrency import run_in_threadpool
+from starlette.requests import ClientDisconnect
 
-from jarvis.library import annotations, compare, evidence_answer, pyq_relevance, source_answers, study_cards
+from jarvis.library import (
+    annotations,
+    compare,
+    evidence_answer,
+    page_ocr,
+    pyq_relevance,
+    source_answers,
+    study_cards,
+)
 from jarvis.library.service import (
     IndexedPdfChanged,
     IndexedPdfMissing,
@@ -20,6 +32,8 @@ from jarvis.library.service import (
     search,
     set_position,
 )
+from jarvis.mains import ocr
+from jarvis.routers.review_access import review_access
 from jarvis.state import AppState
 from jarvis.syllabus import source_reference
 from jarvis.syllabus.active_ontology import authority_write
@@ -178,6 +192,90 @@ def build_router(state: AppState) -> APIRouter:
         with state.lock:
             return page_chunks(state.conn, doc_id, page)
 
+    @router.post(
+        "/documents/{doc_id}/pages/{page}/ocr-preview",
+        response_model=ocr.OcrPreview,
+        openapi_extra={
+            "requestBody": {
+                "required": True,
+                "content": {"application/json": {"schema": page_ocr.PageOcrIn.model_json_schema()}},
+            }
+        },
+    )
+    async def preview_scanned_page(
+        doc_id: str, page: str, request: Request, response: Response
+    ) -> ocr.OcrPreview:
+        private_headers = {"Cache-Control": "no-store"}
+        response.headers.update(private_headers)
+
+        def refuse(code: int, message: str) -> HTTPException:
+            return HTTPException(code, message, headers=private_headers)
+
+        def unique(fields: list[tuple]) -> dict:
+            result = dict(fields)
+            if len(result) != len(fields):
+                raise ValueError
+            return result
+
+        raw = bytearray()
+        try:
+            if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
+                raise ValueError
+            async with asyncio.timeout(5):
+                async for part in request.stream():
+                    if len(raw) + len(part) > 1024:
+                        raise ValueError
+                    raw.extend(part)
+            body = page_ocr.PageOcrIn.model_validate(json.loads(raw, object_pairs_hook=unique))
+            if (
+                not doc_id.isascii()
+                or not doc_id.isdecimal()
+                or len(doc_id) > 19
+                or not page.isascii()
+                or not page.isdecimal()
+                or len(page) > 5
+            ):
+                raise ValueError
+            document_id, page_number = int(doc_id), int(page)
+            if (
+                not body.confirmed
+                or not 1 <= document_id <= 2**63 - 1
+                or not 1 <= page_number <= ocr.MAX_SELECTED_PAGE
+            ):
+                raise ValueError
+        except (ValueError, TypeError, TimeoutError, RecursionError, ClientDisconnect):
+            raise refuse(422, "Confirm an exact bounded scanned PDF page preview.") from None
+        if not ocr.engine_available():
+            raise refuse(503, "Local English OCR is unavailable on this installation.")
+
+        def work() -> ocr.OcrPreview:
+            # Read the exact current edition; release DB lock for bounded native work.
+            with state.lock:
+                doc = page_ocr.current_document(state.conn, document_id, page_number, body.book_sha256)
+                content = page_ocr.checked_bytes(doc, include_bytes=True)
+            if content is None:
+                raise page_ocr.Conflict("The exact scanned PDF bytes are unavailable.")
+            result = ocr.preview(content, selected_page=page_number)
+            if result.source_sha256 != body.book_sha256 or [p.page for p in result.pages] != [page_number]:
+                raise page_ocr.Conflict("Local OCR returned a mismatched page or edition.")
+            with state.lock:
+                current = page_ocr.current_document(state.conn, document_id, page_number, body.book_sha256)
+                if current["path"] != doc["path"]:
+                    raise page_ocr.Conflict("Selected scanned PDF changed during preview.")
+                page_ocr.checked_bytes(current, include_bytes=False)
+            return result
+
+        try:
+            return await run_in_threadpool(work)
+        except page_ocr.Conflict:
+            raise refuse(409, "Selected scanned PDF page or edition is unavailable or changed.") from None
+        except ocr.OcrBusy:
+            raise refuse(429, "Local OCR preview already running.") from None
+        except ocr.OcrUnavailable:
+            raise refuse(503, "Local OCR unavailable or could not complete.") from None
+        except ValueError:
+            raise refuse(422, "Unsupported or unreadable PDF page, or preview bounds exceeded.") from None
+
     def annotation_action(fn):
         try:
             with state.lock:
@@ -263,7 +361,7 @@ def build_router(state: AppState) -> APIRouter:
     def preview_study_cards(doc_id: int, chunk_id: int, response: Response) -> study_cards.StudyCards:
         response.headers["Cache-Control"] = "no-store"
         try:
-            with state.lock:
+            with review_access(state):
                 return study_cards.preview(state.conn, doc_id, chunk_id)
         except KeyError as exc:
             raise HTTPException(404, "Selected paragraph not found.") from exc
@@ -278,7 +376,8 @@ def build_router(state: AppState) -> APIRouter:
     ) -> study_cards.SavedStudyCard:
         if not body.confirmed:
             raise HTTPException(400, "Explicit owner confirmation is required.")
-        return annotation_action(lambda: study_cards.save(state.conn, doc_id, chunk_id, body))
+        with review_access(state):
+            return annotation_action(lambda: study_cards.save(state.conn, doc_id, chunk_id, body))
 
     @router.get("/documents/{doc_id}/chunks/{chunk_id}/qa", response_model=source_answers.LocalSourcePreview)
     def preview_qa(doc_id: int, chunk_id: int) -> source_answers.LocalSourcePreview:

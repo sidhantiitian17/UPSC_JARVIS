@@ -1,0 +1,100 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { expect, it, vi } from 'vitest'
+import { api } from '../api/client'
+import { FsrsCalibration } from './fsrs-calibration'
+
+vi.mock('../api/client', () => ({ api: vi.fn() }))
+const base = {
+  as_of: '2027-01-10T09:00:00+00:00',
+  status: 'abstain',
+  reason: 'insufficient-distinct',
+  total_review_logs: 2,
+  objective_receipts: 1,
+  unlabelled_review_logs: 1,
+  history_scan_complete: true,
+  eligible_receipts: 1,
+  excluded: {
+    invalid_receipt: 0,
+    missing_predecessor: 0,
+    unmeasured_interval: 0,
+    interval_mismatch: 0,
+    short_delay: 0,
+    invalid_snapshot: 0
+  },
+  distinct_cards: 1,
+  repeat_eligible_receipts: 0,
+  earlier: { cards: 0, correct: 0, first_answered_at: null, last_answered_at: null },
+  heldout: {
+    cards: 1,
+    correct: 1,
+    first_answered_at: '2026-01-01T00:00:00+00:00',
+    last_answered_at: '2026-01-01T00:00:00+00:00'
+  },
+  metrics: null,
+  fsrs_version: '6.3.2',
+  default_weights_sha256: 'a'.repeat(64),
+  model: 'current-default-curve-on-stored-prior-state'
+}
+it('explicitly loads local readiness and abstains with denominators, not a zero performance score', async () => {
+  vi.mocked(api).mockReset()
+  vi.mocked(api).mockResolvedValueOnce(base)
+  render(<FsrsCalibration />)
+  expect(api).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Check local calibration readiness' }))
+  expect(await screen.findByText(/Abstaining from metrics/)).toBeVisible()
+  expect(
+    screen.getByText(/2 logged reviews · 1 objective receipts · 1 unlabelled reviews/)
+  ).toBeVisible()
+  expect(
+    screen.queryByRole('region', { name: 'Descriptive held-out metrics' })
+  ).not.toBeInTheDocument()
+  expect(api).toHaveBeenCalledExactlyOnceWith('GET', '/review/calibration')
+})
+it('only shows descriptive metrics when distinct and chronological support is internally consistent', async () => {
+  const ready = {
+    ...base,
+    status: 'ready-descriptive',
+    reason: 'available-descriptive',
+    total_review_logs: 200,
+    objective_receipts: 100,
+    unlabelled_review_logs: 100,
+    eligible_receipts: 100,
+    distinct_cards: 100,
+    earlier: {
+      cards: 70,
+      correct: 35,
+      first_answered_at: '2026-01-01T00:00:00+00:00',
+      last_answered_at: '2026-03-10T00:00:00+00:00'
+    },
+    heldout: {
+      cards: 30,
+      correct: 15,
+      first_answered_at: '2026-03-11T00:00:00+00:00',
+      last_answered_at: '2026-04-10T00:00:00+00:00'
+    },
+    metrics: {
+      observed_fraction: 0.5,
+      mean_predicted: 0.6,
+      brier: 0.2,
+      log_loss: 0.7,
+      earlier_prevalence: 0.5,
+      prevalence_brier: 0.25,
+      prevalence_log_loss: 0.6931
+    }
+  }
+  vi.mocked(api).mockReset()
+  vi.mocked(api).mockResolvedValueOnce(ready)
+  vi.mocked(api).mockResolvedValueOnce({
+    ...ready,
+    metrics: { ...ready.metrics, mean_predicted: NaN }
+  })
+  render(<FsrsCalibration />)
+  fireEvent.click(screen.getByRole('button', { name: 'Check local calibration readiness' }))
+  expect(await screen.findByRole('region', { name: 'Descriptive held-out metrics' })).toBeVisible()
+  expect(screen.getByText(/Held-out objective correctness: 50.0%/)).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh calibration check' }))
+  expect(await screen.findByRole('alert')).toBeVisible()
+  expect(
+    screen.queryByRole('region', { name: 'Descriptive held-out metrics' })
+  ).not.toBeInTheDocument()
+})

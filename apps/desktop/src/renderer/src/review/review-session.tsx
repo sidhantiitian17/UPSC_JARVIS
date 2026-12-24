@@ -9,16 +9,18 @@ import {
   type ReviewAnswer
 } from '../api/client'
 import { Button } from '../components/ui/button'
+import { useLocale } from '../i18n/locale-context'
 
 type Phase = 'loading' | 'error' | 'empty' | 'question' | 'rate' | 'done'
 const RATINGS = [
-  { value: 1, label: 'Again', hint: 'forgot' },
-  { value: 2, label: 'Hard', hint: 'struggled' },
-  { value: 3, label: 'Good', hint: 'recalled' },
-  { value: 4, label: 'Easy', hint: 'instant' }
+  { value: 1, label: 'again', hint: 'forgot' },
+  { value: 2, label: 'hard', hint: 'struggled' },
+  { value: 3, label: 'good', hint: 'recalled' },
+  { value: 4, label: 'easy', hint: 'instant' }
 ] as const
 
 export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.Element {
+  const { locale, t } = useLocale()
   const [phase, setPhase] = useState<Phase>('loading')
   const [cards, setCards] = useState<ReviewCard[]>([])
   const [index, setIndex] = useState(0)
@@ -182,11 +184,13 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
       ref={region}
       tabIndex={-1}
       onKeyDown={onKey}
-      aria-label="Review"
+      aria-labelledby="review-session-title"
       className="mx-auto flex max-w-3xl flex-col gap-6"
     >
       <header className="flex items-center justify-between">
-        <h2 className="text-2xl font-semibold">Review</h2>
+        <h2 lang={locale} id="review-session-title" className="text-2xl font-semibold">
+          {t('review')}
+        </h2>
         {(phase === 'question' || phase === 'rate') && (
           <span className="text-sm text-muted">
             Card {index + 1} of {cards.length}
@@ -194,7 +198,11 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
         )}
       </header>
 
-      {phase === 'loading' && <p role="status">Loading your cards…</p>}
+      {phase === 'loading' && (
+        <p lang={locale} role="status">
+          {t('cardsLoading')}
+        </p>
+      )}
       {error && (
         <div role="alert" className="rounded-lg border border-danger p-3 text-sm text-danger">
           {error}
@@ -202,9 +210,10 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
       )}
       {(phase === 'error' || phase === 'empty') && (
         <div className="flex flex-col items-start gap-3">
-          {phase === 'empty' && <p>Nothing is due right now. Come back after your next gate.</p>}
+          {phase === 'empty' && <p lang={locale}>{t('reviewEmpty')}</p>}
           {phase === 'error' && (
             <Button
+              lang={locale}
               onClick={() => {
                 setError(null)
                 setCards([])
@@ -217,10 +226,12 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
                 setReloads((n) => n + 1)
               }}
             >
-              Reload review queue
+              {t('reloadReview')}
             </Button>
           )}
-          <Button onClick={onClose}>Back</Button>
+          <Button lang={locale} onClick={onClose}>
+            {t('back')}
+          </Button>
         </div>
       )}
 
@@ -252,11 +263,19 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
           </div>
 
           {phase === 'question' && card.answered_index != null && (
-            <Button disabled={saving} onClick={() => void choose(card.answered_index!)}>
-              Resume recorded answer
+            <Button
+              lang={locale}
+              disabled={saving}
+              onClick={() => void choose(card.answered_index!)}
+            >
+              {t('resumeAnswer')}
             </Button>
           )}
-          {phase === 'question' && saving && <p role="status">Checking answer…</p>}
+          {phase === 'question' && saving && (
+            <p lang={locale} role="status">
+              {t('checkingAnswer')}
+            </p>
+          )}
           {phase === 'rate' && chosen !== null && reveal && (
             <div className="flex flex-col gap-3 rounded-lg border border-line p-4">
               <p data-testid="verdict" className="font-semibold">
@@ -271,10 +290,11 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
                     {`Recorded paper: ${card.pyq_source.year} ${card.pyq_source.paper}, question ${card.pyq_source.number}, page ${card.pyq_source.page}.`}
                   </p>
                   <Link
+                    lang={locale}
                     className="w-fit text-info underline underline-offset-2"
                     to={`/pyq/question/${encodeURIComponent(card.pyq_source.question_id)}?revision=${encodeURIComponent(card.pyq_source.revision)}`}
                   >
-                    Open original PYQ
+                    {t('originalPyq')}
                   </Link>
                 </div>
               )}
@@ -283,13 +303,20 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
                   “{reveal.source_quote}”
                 </blockquote>
               )}
-              {saving && <p role="status">Saving rating…</p>}
+              {saving && (
+                <p lang={locale} role="status">
+                  {t('savingRating')}
+                </p>
+              )}
               {!reveal.correct && (
-                <p className="text-sm text-muted">Incorrect answers must be rated Again.</p>
+                <p lang={locale} className="text-sm text-muted">
+                  {t('reviewIncorrect')}
+                </p>
               )}
               <div
                 role="group"
-                aria-label="How well did you remember?"
+                lang={locale}
+                aria-label={t('recallQuality')}
                 className="flex flex-wrap items-center gap-2"
               >
                 {RATINGS.map((r) => (
@@ -299,9 +326,9 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
                     disabled={saving || (!reveal.correct && r.value !== 1)}
                     onClick={() => void rate(r.value)}
                   >
-                    {r.label}
+                    {t(r.label)}
                     <span className="ml-2 text-xs opacity-70">
-                      {r.value} · {r.hint}
+                      {r.value} · {t(r.hint)}
                     </span>
                   </Button>
                 ))}
@@ -316,8 +343,8 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
           <p className="text-xl">
             {reviewed} {reviewed === 1 ? 'card' : 'cards'} reviewed. Nice work.
           </p>
-          <Button variant="primary" onClick={onClose}>
-            Done
+          <Button lang={locale} variant="primary" onClick={onClose}>
+            {t('done')}
           </Button>
         </div>
       )}

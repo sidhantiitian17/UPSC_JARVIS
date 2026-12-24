@@ -1506,22 +1506,6 @@
         "title": "CalibrationCohort",
         "type": "object"
       },
-      "CalibrationOut": {
-        "properties": {
-          "first": {
-            "$ref": "#/components/schemas/CalibrationCohort"
-          },
-          "repeats": {
-            "$ref": "#/components/schemas/CalibrationCohort"
-          }
-        },
-        "required": [
-          "first",
-          "repeats"
-        ],
-        "title": "CalibrationOut",
-        "type": "object"
-      },
       "CandidateQuestionOut": {
         "properties": {
           "number": {
@@ -2105,6 +2089,48 @@
           "key_set"
         ],
         "title": "CoachSetupOut",
+        "type": "object"
+      },
+      "Cohort": {
+        "properties": {
+          "cards": {
+            "title": "Cards",
+            "type": "integer"
+          },
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          },
+          "first_answered_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Answered At"
+          },
+          "last_answered_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Answered At"
+          }
+        },
+        "required": [
+          "cards",
+          "correct",
+          "first_answered_at",
+          "last_answered_at"
+        ],
+        "title": "Cohort",
         "type": "object"
       },
       "Comeback": {
@@ -4757,6 +4783,42 @@
         "title": "EvidenceSelection",
         "type": "object"
       },
+      "ExclusionCounts": {
+        "properties": {
+          "interval_mismatch": {
+            "default": 0,
+            "title": "Interval Mismatch",
+            "type": "integer"
+          },
+          "invalid_receipt": {
+            "default": 0,
+            "title": "Invalid Receipt",
+            "type": "integer"
+          },
+          "invalid_snapshot": {
+            "default": 0,
+            "title": "Invalid Snapshot",
+            "type": "integer"
+          },
+          "missing_predecessor": {
+            "default": 0,
+            "title": "Missing Predecessor",
+            "type": "integer"
+          },
+          "short_delay": {
+            "default": 0,
+            "title": "Short Delay",
+            "type": "integer"
+          },
+          "unmeasured_interval": {
+            "default": 0,
+            "title": "Unmeasured Interval",
+            "type": "integer"
+          }
+        },
+        "title": "ExclusionCounts",
+        "type": "object"
+      },
       "ExploreHit": {
         "properties": {
           "id": {
@@ -7405,6 +7467,49 @@
         "title": "ManualTagIn",
         "type": "object"
       },
+      "Metrics": {
+        "properties": {
+          "brier": {
+            "title": "Brier",
+            "type": "number"
+          },
+          "earlier_prevalence": {
+            "title": "Earlier Prevalence",
+            "type": "number"
+          },
+          "log_loss": {
+            "title": "Log Loss",
+            "type": "number"
+          },
+          "mean_predicted": {
+            "title": "Mean Predicted",
+            "type": "number"
+          },
+          "observed_fraction": {
+            "title": "Observed Fraction",
+            "type": "number"
+          },
+          "prevalence_brier": {
+            "title": "Prevalence Brier",
+            "type": "number"
+          },
+          "prevalence_log_loss": {
+            "title": "Prevalence Log Loss",
+            "type": "number"
+          }
+        },
+        "required": [
+          "observed_fraction",
+          "mean_predicted",
+          "brier",
+          "log_loss",
+          "earlier_prevalence",
+          "prevalence_brier",
+          "prevalence_log_loss"
+        ],
+        "title": "Metrics",
+        "type": "object"
+      },
       "MockCalendarEvent": {
         "additionalProperties": false,
         "properties": {
@@ -8932,7 +9037,7 @@
         "additionalProperties": false,
         "properties": {
           "page": {
-            "maximum": 3.0,
+            "maximum": 10000.0,
             "minimum": 1.0,
             "title": "Page",
             "type": "integer"
@@ -9403,7 +9508,23 @@
       },
       "Patch": {
         "additionalProperties": false,
+        "description": "Owner-local preference patch; locale cannot be proposed by a paired agent.",
         "properties": {
+          "locale": {
+            "anyOf": [
+              {
+                "enum": [
+                  "en",
+                  "hi"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locale"
+          },
           "reader_default_zoom": {
             "anyOf": [
               {
@@ -10232,7 +10353,7 @@
       "PracticeInsightsOut": {
         "properties": {
           "calibration": {
-            "$ref": "#/components/schemas/CalibrationOut"
+            "$ref": "#/components/schemas/jarvis__routers__pyq__CalibrationOut"
           },
           "overall": {
             "$ref": "#/components/schemas/PracticeCountsOut"
@@ -10780,6 +10901,15 @@
       "Profile": {
         "additionalProperties": false,
         "properties": {
+          "locale": {
+            "default": "en",
+            "enum": [
+              "en",
+              "hi"
+            ],
+            "title": "Locale",
+            "type": "string"
+          },
           "reader_default_zoom": {
             "default": "fit",
             "enum": [
@@ -14332,6 +14462,103 @@
           "started_at"
         ],
         "title": "SessionCandidate",
+        "type": "object"
+      },
+      "SessionFlashcard": {
+        "properties": {
+          "already_enrolled": {
+            "title": "Already Enrolled",
+            "type": "boolean"
+          },
+          "answer_index": {
+            "title": "Answer Index",
+            "type": "integer"
+          },
+          "chunk_id": {
+            "title": "Chunk Id",
+            "type": "integer"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "ordinal": {
+            "title": "Ordinal",
+            "type": "integer"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "preview_id": {
+            "title": "Preview Id",
+            "type": "string"
+          },
+          "source_quote": {
+            "title": "Source Quote",
+            "type": "string"
+          },
+          "stem": {
+            "title": "Stem",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preview_id",
+          "stem",
+          "options",
+          "answer_index",
+          "source_quote",
+          "chunk_id",
+          "page",
+          "ordinal",
+          "already_enrolled"
+        ],
+        "title": "SessionFlashcard",
+        "type": "object"
+      },
+      "SessionFlashcards": {
+        "properties": {
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/SessionFlashcard"
+            },
+            "title": "Cards",
+            "type": "array"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "first_page": {
+            "title": "First Page",
+            "type": "integer"
+          },
+          "last_page": {
+            "title": "Last Page",
+            "type": "integer"
+          },
+          "range_digest": {
+            "title": "Range Digest",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "session_id",
+          "document_id",
+          "range_digest",
+          "first_page",
+          "last_page",
+          "cards"
+        ],
+        "title": "SessionFlashcards",
         "type": "object"
       },
       "SessionOut": {
@@ -19127,6 +19354,154 @@
         "title": "Draft",
         "type": "object"
       },
+      "jarvis__review__calibration__CalibrationOut": {
+        "properties": {
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "default_weights_sha256": {
+            "default": "a00444e09ca114a3ce9704158c2abb90200f9aa76e4892ef87fe7d4c79b85f56",
+            "title": "Default Weights Sha256",
+            "type": "string"
+          },
+          "distinct_cards": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distinct Cards"
+          },
+          "earlier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cohort"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "eligible_receipts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eligible Receipts"
+          },
+          "excluded": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExclusionCounts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fsrs_version": {
+            "default": "6.3.2",
+            "title": "Fsrs Version",
+            "type": "string"
+          },
+          "heldout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cohort"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "history_scan_complete": {
+            "title": "History Scan Complete",
+            "type": "boolean"
+          },
+          "interpretation": {
+            "default": "Retrospective check of the current default FSRS curve on recorded pre-answer state, not exact historical-version predictions or personalized parameters. One earliest eligible objective response per card; earlier 70% vs later 30% by answer timestamp, ties held out. Requires 100 distinct cards, at least 70 earlier and 30 later, and five of each outcome in both. Only delayed (at least one day), internally consistent app-tracked responses; legacy ratings alone, historical source identity, unknown/off-app exposures and missing initial histories cannot be reconstructed. Repeated analysis is not prospective or a sealed test. No training, scheduler mutation or mastery claim.",
+            "title": "Interpretation",
+            "type": "string"
+          },
+          "metrics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Metrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "const": "current-default-curve-on-stored-prior-state",
+            "default": "current-default-curve-on-stored-prior-state",
+            "title": "Model",
+            "type": "string"
+          },
+          "objective_receipts": {
+            "title": "Objective Receipts",
+            "type": "integer"
+          },
+          "reason": {
+            "enum": [
+              "history-cap",
+              "insufficient-distinct",
+              "insufficient-chronological-split",
+              "insufficient-label-support",
+              "available-descriptive"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "repeat_eligible_receipts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repeat Eligible Receipts"
+          },
+          "status": {
+            "default": "abstain",
+            "enum": [
+              "ready-descriptive",
+              "abstain"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total_review_logs": {
+            "title": "Total Review Logs",
+            "type": "integer"
+          },
+          "unlabelled_review_logs": {
+            "title": "Unlabelled Review Logs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "as_of",
+          "reason",
+          "total_review_logs",
+          "objective_receipts",
+          "unlabelled_review_logs",
+          "history_scan_complete"
+        ],
+        "title": "CalibrationOut",
+        "type": "object"
+      },
       "jarvis__routers__antigravity_pair__Status": {
         "properties": {
           "active": {
@@ -19182,6 +19557,22 @@
           "verified_hours"
         ],
         "title": "Day",
+        "type": "object"
+      },
+      "jarvis__routers__pyq__CalibrationOut": {
+        "properties": {
+          "first": {
+            "$ref": "#/components/schemas/CalibrationCohort"
+          },
+          "repeats": {
+            "$ref": "#/components/schemas/CalibrationCohort"
+          }
+        },
+        "required": [
+          "first",
+          "repeats"
+        ],
+        "title": "CalibrationOut",
         "type": "object"
       },
       "jarvis__syllabus__source_reference__Status": {
@@ -22573,6 +22964,84 @@
           }
         },
         "summary": "Chunks Of Page",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/documents/{doc_id}/pages/{page}/ocr-preview": {
+      "post": {
+        "operationId": "preview_scanned_page_library_documents__doc_id__pages__page__ocr_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "title": "Page",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "book_sha256": {
+                    "pattern": "^[a-f0-9]{64}$",
+                    "title": "Book Sha256",
+                    "type": "string"
+                  },
+                  "confirmed": {
+                    "title": "Confirmed",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "book_sha256",
+                  "confirmed"
+                ],
+                "title": "PageOcrIn",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OcrPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Scanned Page",
         "tags": [
           "library"
         ]
@@ -30898,6 +31367,27 @@
         ]
       }
     },
+    "/review/calibration": {
+      "get": {
+        "operationId": "calibration_report_review_calibration_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/jarvis__review__calibration__CalibrationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Calibration Report",
+        "tags": [
+          "review"
+        ]
+      }
+    },
     "/review/cards/{card_id}/answer": {
       "post": {
         "operationId": "answer_review_cards__card_id__answer_post",
@@ -31478,6 +31968,123 @@
           }
         },
         "summary": "End",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/sessions/{session_id}/flashcards": {
+      "get": {
+        "operationId": "preview_flashcards_sessions__session_id__flashcards_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionFlashcards"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Flashcards",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/sessions/{session_id}/flashcards/save": {
+      "post": {
+        "operationId": "save_flashcard_sessions__session_id__flashcards_save_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirmed": {
+                    "title": "Confirmed",
+                    "type": "boolean"
+                  },
+                  "preview_id": {
+                    "pattern": "^[a-f0-9]{64}$",
+                    "title": "Preview Id",
+                    "type": "string"
+                  },
+                  "range_digest": {
+                    "pattern": "^[a-f0-9]{64}$",
+                    "title": "Range Digest",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "range_digest",
+                  "preview_id",
+                  "confirmed"
+                ],
+                "title": "SaveSessionFlashcard",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedStudyCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Flashcard",
         "tags": [
           "sessions"
         ]

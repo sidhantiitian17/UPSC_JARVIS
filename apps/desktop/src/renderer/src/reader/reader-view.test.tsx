@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ReaderView } from './reader-view'
+import { LocaleProvider } from '../i18n/locale-context'
 import { TimerContext, type TimerApi } from '../timer/timer-context'
 import { IDLE } from '../timer/timer-machine'
 import type { PdfEngine } from './pdf-engine'
@@ -617,4 +618,20 @@ it('ignores a stale cited-page render after navigation and abstains when its tex
   } finally {
     vi.unstubAllGlobals()
   }
+})
+
+it('Hindi reader controls preserve loaded title and navigate the same numeric page', async () => {
+  setup()
+  const { engine, renders } = fakeEngine()
+  render(
+    <LocaleProvider locale="hi">
+      <ReaderView documentId={7} engine={engine} onBack={() => {}} />
+    </LocaleProvider>
+  )
+  await waitFor(() => expect(lastPage(renders)).toBe(4))
+  expect(screen.getByRole('heading', { name: 'Polity' })).toBeVisible()
+  expect(screen.getByRole('spinbutton', { name: 'पृष्ठ संख्या' })).toHaveValue(4)
+  await userEvent.click(screen.getByRole('button', { name: 'अगला पृष्ठ' }))
+  await waitFor(() => expect(lastPage(renders)).toBe(5))
+  expect(screen.getByRole('spinbutton', { name: 'पृष्ठ संख्या' })).toHaveValue(5)
 })

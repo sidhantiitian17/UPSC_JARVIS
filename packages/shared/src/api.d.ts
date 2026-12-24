@@ -1143,6 +1143,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/library/documents/{doc_id}/pages/{page}/ocr-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Scanned Page */
+        post: operations["preview_scanned_page_library_documents__doc_id__pages__page__ocr_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/library/documents/{doc_id}/position": {
         parameters: {
             query?: never;
@@ -3505,6 +3522,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/review/calibration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Calibration Report */
+        get: operations["calibration_report_review_calibration_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/review/cards/{card_id}/answer": {
         parameters: {
             query?: never;
@@ -3772,6 +3806,40 @@ export interface paths {
         put?: never;
         /** End */
         post: operations["end_sessions__session_id__end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{session_id}/flashcards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview Flashcards */
+        get: operations["preview_flashcards_sessions__session_id__flashcards_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{session_id}/flashcards/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save Flashcard */
+        post: operations["save_flashcard_sessions__session_id__flashcards_save_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4676,11 +4744,6 @@ export interface components {
             /** With Confidence */
             with_confidence: number;
         };
-        /** CalibrationOut */
-        CalibrationOut: {
-            first: components["schemas"]["CalibrationCohort"];
-            repeats: components["schemas"]["CalibrationCohort"];
-        };
         /** CandidateQuestionOut */
         CandidateQuestionOut: {
             /** Number */
@@ -4891,6 +4954,17 @@ export interface components {
             revision: string;
             /** Secret Name */
             secret_name: string;
+        };
+        /** Cohort */
+        Cohort: {
+            /** Cards */
+            cards: number;
+            /** Correct */
+            correct: number;
+            /** First Answered At */
+            first_answered_at: string | null;
+            /** Last Answered At */
+            last_answered_at: string | null;
         };
         /** Comeback */
         Comeback: {
@@ -5859,6 +5933,39 @@ export interface components {
             /** Page */
             page: number;
         };
+        /** ExclusionCounts */
+        ExclusionCounts: {
+            /**
+             * Interval Mismatch
+             * @default 0
+             */
+            interval_mismatch: number;
+            /**
+             * Invalid Receipt
+             * @default 0
+             */
+            invalid_receipt: number;
+            /**
+             * Invalid Snapshot
+             * @default 0
+             */
+            invalid_snapshot: number;
+            /**
+             * Missing Predecessor
+             * @default 0
+             */
+            missing_predecessor: number;
+            /**
+             * Short Delay
+             * @default 0
+             */
+            short_delay: number;
+            /**
+             * Unmeasured Interval
+             * @default 0
+             */
+            unmeasured_interval: number;
+        };
         /** ExploreHit */
         ExploreHit: {
             /** Id */
@@ -6784,6 +6891,23 @@ export interface components {
             /** Node Id */
             node_id: string;
         };
+        /** Metrics */
+        Metrics: {
+            /** Brier */
+            brier: number;
+            /** Earlier Prevalence */
+            earlier_prevalence: number;
+            /** Log Loss */
+            log_loss: number;
+            /** Mean Predicted */
+            mean_predicted: number;
+            /** Observed Fraction */
+            observed_fraction: number;
+            /** Prevalence Brier */
+            prevalence_brier: number;
+            /** Prevalence Log Loss */
+            prevalence_log_loss: number;
+        };
         /** MockCalendarEvent */
         MockCalendarEvent: {
             /** Duration Minutes */
@@ -7501,8 +7625,13 @@ export interface components {
             /** Url */
             url: string;
         };
-        /** Patch */
+        /**
+         * Patch
+         * @description Owner-local preference patch; locale cannot be proposed by a paired agent.
+         */
         Patch: {
+            /** Locale */
+            locale?: ("en" | "hi") | null;
             /** Reader Default Zoom */
             reader_default_zoom?: ("fit" | "100" | "125") | null;
             /** Reader Density */
@@ -7742,7 +7871,7 @@ export interface components {
         };
         /** PracticeInsightsOut */
         PracticeInsightsOut: {
-            calibration: components["schemas"]["CalibrationOut"];
+            calibration: components["schemas"]["jarvis__routers__pyq__CalibrationOut"];
             overall: components["schemas"]["PracticeCountsOut"];
             /** Topics */
             topics: components["schemas"]["PracticeTopicOut"][];
@@ -7937,6 +8066,12 @@ export interface components {
         };
         /** Profile */
         Profile: {
+            /**
+             * Locale
+             * @default en
+             * @enum {string}
+             */
+            locale: "en" | "hi";
             /**
              * Reader Default Zoom
              * @default fit
@@ -9164,6 +9299,42 @@ export interface components {
              * Format: date-time
              */
             started_at: string;
+        };
+        /** SessionFlashcard */
+        SessionFlashcard: {
+            /** Already Enrolled */
+            already_enrolled: boolean;
+            /** Answer Index */
+            answer_index: number;
+            /** Chunk Id */
+            chunk_id: number;
+            /** Options */
+            options: string[];
+            /** Ordinal */
+            ordinal: number;
+            /** Page */
+            page: number;
+            /** Preview Id */
+            preview_id: string;
+            /** Source Quote */
+            source_quote: string;
+            /** Stem */
+            stem: string;
+        };
+        /** SessionFlashcards */
+        SessionFlashcards: {
+            /** Cards */
+            cards: components["schemas"]["SessionFlashcard"][];
+            /** Document Id */
+            document_id: number;
+            /** First Page */
+            first_page: number;
+            /** Last Page */
+            last_page: number;
+            /** Range Digest */
+            range_digest: string;
+            /** Session Id */
+            session_id: number;
         };
         /** SessionOut */
         SessionOut: {
@@ -10719,6 +10890,61 @@ export interface components {
             /** Unknown Days */
             unknown_days: number;
         };
+        /** CalibrationOut */
+        jarvis__review__calibration__CalibrationOut: {
+            /** As Of */
+            as_of: string;
+            /**
+             * Default Weights Sha256
+             * @default a00444e09ca114a3ce9704158c2abb90200f9aa76e4892ef87fe7d4c79b85f56
+             */
+            default_weights_sha256: string;
+            /** Distinct Cards */
+            distinct_cards?: number | null;
+            earlier?: components["schemas"]["Cohort"] | null;
+            /** Eligible Receipts */
+            eligible_receipts?: number | null;
+            excluded?: components["schemas"]["ExclusionCounts"] | null;
+            /**
+             * Fsrs Version
+             * @default 6.3.2
+             */
+            fsrs_version: string;
+            heldout?: components["schemas"]["Cohort"] | null;
+            /** History Scan Complete */
+            history_scan_complete: boolean;
+            /**
+             * Interpretation
+             * @default Retrospective check of the current default FSRS curve on recorded pre-answer state, not exact historical-version predictions or personalized parameters. One earliest eligible objective response per card; earlier 70% vs later 30% by answer timestamp, ties held out. Requires 100 distinct cards, at least 70 earlier and 30 later, and five of each outcome in both. Only delayed (at least one day), internally consistent app-tracked responses; legacy ratings alone, historical source identity, unknown/off-app exposures and missing initial histories cannot be reconstructed. Repeated analysis is not prospective or a sealed test. No training, scheduler mutation or mastery claim.
+             */
+            interpretation: string;
+            metrics?: components["schemas"]["Metrics"] | null;
+            /**
+             * Model
+             * @default current-default-curve-on-stored-prior-state
+             * @constant
+             */
+            model: "current-default-curve-on-stored-prior-state";
+            /** Objective Receipts */
+            objective_receipts: number;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "history-cap" | "insufficient-distinct" | "insufficient-chronological-split" | "insufficient-label-support" | "available-descriptive";
+            /** Repeat Eligible Receipts */
+            repeat_eligible_receipts?: number | null;
+            /**
+             * Status
+             * @default abstain
+             * @enum {string}
+             */
+            status: "ready-descriptive" | "abstain";
+            /** Total Review Logs */
+            total_review_logs: number;
+            /** Unlabelled Review Logs */
+            unlabelled_review_logs: number;
+        };
         /** Status */
         jarvis__routers__antigravity_pair__Status: {
             /** Active */
@@ -10734,6 +10960,11 @@ export interface components {
             date: string;
             /** Verified Hours */
             verified_hours: number;
+        };
+        /** CalibrationOut */
+        jarvis__routers__pyq__CalibrationOut: {
+            first: components["schemas"]["CalibrationCohort"];
+            repeats: components["schemas"]["CalibrationCohort"];
         };
         /** Status */
         jarvis__syllabus__source_reference__Status: {
@@ -13178,6 +13409,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChunkOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_scanned_page_library_documents__doc_id__pages__page__ocr_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: string;
+                page: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Book Sha256 */
+                    book_sha256: string;
+                    /** Confirmed */
+                    confirmed: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OcrPreview"];
                 };
             };
             /** @description Validation Error */
@@ -18594,6 +18866,26 @@ export interface operations {
             };
         };
     };
+    calibration_report_review_calibration_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["jarvis__review__calibration__CalibrationOut"];
+                };
+            };
+        };
+    };
     answer_review_cards__card_id__answer_post: {
         parameters: {
             query?: never;
@@ -19029,6 +19321,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_flashcards_sessions__session_id__flashcards_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionFlashcards"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_flashcard_sessions__session_id__flashcards_save_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Confirmed */
+                    confirmed: boolean;
+                    /** Preview Id */
+                    preview_id: string;
+                    /** Range Digest */
+                    range_digest: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedStudyCard"];
                 };
             };
             /** @description Validation Error */

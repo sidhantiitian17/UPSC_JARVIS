@@ -21,7 +21,6 @@ import { MultidayRecoveryCard } from '../planner/multiday-recovery-card'
 import { RecoveryCard } from '../planner/recovery-card'
 import { HorizonCard } from '../planner/horizon-card'
 import { ReviewSession } from '../review/review-session'
-import { SCREEN_META } from '../screens'
 import { localStudyDay } from '../today/daily-coach'
 import { DailyCoachCard } from '../today/daily-coach-card'
 import { EveningPreview } from '../today/evening-preview'
@@ -29,6 +28,7 @@ import { StartRitual } from '../today/start-ritual'
 import { StudyDesk } from '../today/study-desk'
 import { LectureFeed } from '../lecture/lecture-feed'
 import { useModsProfile } from '../mods/use-mods-profile'
+import { useLocale } from '../i18n/locale-context'
 
 function cellShade(minutes: number): string {
   if (minutes <= 0) return 'bg-surface-2'
@@ -137,7 +137,7 @@ function GuardCard({
 }
 
 export function TodayScreen(): React.JSX.Element {
-  const m = SCREEN_META.today
+  const { locale, t } = useLocale()
   const navigate = useNavigate()
   const gate = useGate()
   const { profile } = useModsProfile()
@@ -258,8 +258,8 @@ export function TodayScreen(): React.JSX.Element {
     </Fragment>,
     <Fragment key="loading">
       {data === undefined && (
-        <p role="status" className="text-sm text-muted">
-          Loading study dashboard…
+        <p role="status" lang={locale} className="text-sm text-muted">
+          {t('todayLoading')}
         </p>
       )}
     </Fragment>,
@@ -269,8 +269,8 @@ export function TodayScreen(): React.JSX.Element {
           <p role="alert">
             Could not load the study dashboard. Check the local engine and try again.
           </p>
-          <Button variant="primary" onClick={() => setReloads((n) => n + 1)}>
-            Retry dashboard
+          <Button lang={locale} variant="primary" onClick={() => setReloads((n) => n + 1)}>
+            {t('todayRetry')}
           </Button>
         </Card>
       )}
@@ -278,7 +278,9 @@ export function TodayScreen(): React.JSX.Element {
     <Fragment key="verified">
       {data && (
         <Card className="flex flex-col gap-2">
-          <h2 className="text-xl font-semibold">Verified retained minutes</h2>
+          <h2 lang={locale} className="text-xl font-semibold">
+            {t('verifiedMinutes')}
+          </h2>
           <p>{data.verified_minutes_today} min verified today</p>
           <p>{data.verified_minutes_week} min verified this week</p>
           <p className="text-xs text-muted">
@@ -291,13 +293,15 @@ export function TodayScreen(): React.JSX.Element {
     <Fragment key="review">
       {dueToday > 0 && (
         <Card className="flex flex-col items-start gap-3">
-          <h2 className="text-xl font-semibold">Review</h2>
+          <h2 lang={locale} className="text-xl font-semibold">
+            {t('review')}
+          </h2>
           <p>
             {data!.due_cards} cards due · {dueToday} eligible now · {data!.review_remaining_today}{' '}
             distinct-card slots left today
           </p>
-          <Button variant={variant('review')} onClick={() => setReviewing(true)}>
-            Start review
+          <Button lang={locale} variant={variant('review')} onClick={() => setReviewing(true)}>
+            {t('startReview')}
           </Button>
         </Card>
       )}
@@ -305,15 +309,18 @@ export function TodayScreen(): React.JSX.Element {
     <Fragment key="next">
       {next && (
         <Card className="flex flex-col items-start gap-3">
-          <h2 className="text-xl font-semibold">Next block</h2>
+          <h2 lang={locale} className="text-xl font-semibold">
+            {t('nextBlock')}
+          </h2>
           <p>
             {next.title}, page {next.page}
           </p>
           <Button
+            lang={locale}
             variant={variant('read')}
             onClick={() => gate.requestReader({ documentId: next.document_id, page: next.page })}
           >
-            Continue reading
+            {t('continueReading')}
           </Button>
         </Card>
       )}
@@ -321,11 +328,12 @@ export function TodayScreen(): React.JSX.Element {
     <Fragment key="empty">
       {data && !hasReadingWork && (
         <EmptyState
-          title={m.emptyTitle}
-          body={m.emptyBody}
+          lang={locale}
+          title={t('emptyToday')}
+          body={t('emptyTodayBody')}
           action={
-            <Button variant={variant('start')} onClick={() => navigate('/study')}>
-              Start studying
+            <Button lang={locale} variant={variant('start')} onClick={() => navigate('/study')}>
+              {t('startStudying')}
             </Button>
           }
         />
@@ -348,25 +356,34 @@ export function TodayScreen(): React.JSX.Element {
   return (
     <section className="flex max-w-3xl flex-col gap-6">
       <header>
-        <h1 className="text-3xl font-semibold tracking-tight">{m.label}</h1>
-        <p className="mt-1 text-muted">{m.description}</p>
+        <h1 lang={locale} className="text-3xl font-semibold tracking-tight">
+          {t('navToday')}
+        </h1>
+        <p lang={locale} className="mt-1 text-muted">
+          {t('todayDescription')}
+        </p>
       </header>
 
       {waiting !== null && (
         <Card className="flex flex-col items-start gap-3">
-          <p>Your recall gate is waiting. Progress only counts once you pass it.</p>
+          <p lang={locale}>{t('gateWaiting')}</p>
           {resumeError && (
             <p role="alert" className="text-sm text-danger">
               {resumeError}
             </p>
           )}
           {resumingGate && (
-            <p role="status" className="text-sm text-muted">
-              Loading your gate…
+            <p role="status" lang={locale} className="text-sm text-muted">
+              {t('gateLoading')}
             </p>
           )}
-          <Button variant={variant('gate')} onClick={resumeGate} disabled={resumingGate}>
-            Finish recall gate
+          <Button
+            lang={locale}
+            variant={variant('gate')}
+            onClick={resumeGate}
+            disabled={resumingGate}
+          >
+            {t('finishGate')}
           </Button>
         </Card>
       )}
