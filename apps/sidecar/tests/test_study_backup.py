@@ -263,3 +263,88 @@ def test_legacy_archive_with_focus_authority_is_refused(tmp_path, study):
     output = tmp_path / "never-created.db"
     result = restore(bad, output)
     assert result.returncode != 0 and not output.exists()
+
+
+# Literal names intentionally independent of the implementation exclusion list.
+TRANSPORT_SETTINGS = (
+    "study_coach_route",
+    "study_coach_revision",
+    "study_speech_route",
+    "study_speech_revision",
+)
+
+
+def test_coach_and_speech_setup_are_local_only_and_not_restored(tmp_path):
+    profile = tmp_path / "source"
+    source = TestClient(create_app(TOKEN, data_dir=profile))
+    coach = source.put(
+        "/coach/setup",
+        headers=H,
+        json={
+            "base_url": "https://coach-private-marker.example.test/v1",
+            "model": "coach-model-marker",
+        },
+    )
+    speech = source.put(
+        "/speech/setup",
+        headers=H,
+        json={
+            "base_url": "https://speech-private-marker.example.test/v1",
+            "model": "speech-model-marker",
+            "voice": "voice-marker",
+        },
+    )
+    assert coach.status_code == speech.status_code == 200
+    for setup, key in [(coach, "coach-runtime-key-marker"), (speech, "speech-runtime-key-marker")]:
+        assert (
+            source.put(
+                f"/secrets/{setup.json()['secret_name']}",
+                headers=H,
+                json={
+                    "value": key,
+                },
+            ).status_code
+            == 200
+        )
+    conn = source.app.state.jarvis.conn
+    before = {row[0]: row[1] for row in conn.execute("select key,value_json from setting")}
+    assert all(k in before for k in TRANSPORT_SETTINGS)
+    archive = tmp_path / "study.zip"
+    study_backup.create_backup(profile / "jarvis.db", archive)
+    payload = contents(archive)["jarvis.db"]
+    for key in TRANSPORT_SETTINGS:
+        assert key.encode() not in payload
+        assert before[key].encode() not in payload
+    for marker in ("coach-runtime-key-marker", "speech-runtime-key-marker"):
+        assert marker.encode() not in payload
+    assert {row[0]: row[1] for row in conn.execute("select key,value_json from setting")} == before
+    assert source.get("/coach/setup", headers=H).json()["key_set"] is True
+    assert source.get("/speech/setup", headers=H).json()["key_set"] is True
+    fresh = tmp_path / "restored"
+    fresh.mkdir()
+    study_backup.restore_backup(archive, fresh / "jarvis.db")
+    target = TestClient(create_app(TOKEN, data_dir=fresh))
+    assert target.get("/coach/setup", headers=H).json() is None
+    assert target.get("/speech/setup", headers=H).json() is None
+    assert target.app.state.jarvis.secrets.values() == []
+
+
+@pytest.mark.parametrize("key", TRANSPORT_SETTINGS)
+def test_rejects_forged_restore_with_any_local_transport_setting(tmp_path, key):
+    source = tmp_path / "source"
+    TestClient(create_app(TOKEN, data_dir=source))
+    archive = tmp_path / "valid.zip"
+    study_backup.create_backup(source / "jarvis.db", archive)
+    layers = contents(archive)
+    forged_db = tmp_path / "forged.db"
+    forged_db.write_bytes(layers["jarvis.db"])
+    with sqlite3.connect(forged_db) as conn:
+        conn.execute("insert into setting values (?,?)", (key, '"forged"'))
+    layers["jarvis.db"] = forged_db.read_bytes()
+    layers["manifest.json"] = make_manifest(layers["manifest.json"], layers["jarvis.db"])
+    forged = tmp_path / "forged.zip"
+    repack(forged, **layers)
+    output = tmp_path / "never-restored.db"
+    with pytest.raises(study_backup.BackupError, match="excluded local state"):
+        study_backup.restore_backup(forged, output)
+    assert not output.exists()

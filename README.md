@@ -15,6 +15,8 @@ Local-first, gamified study OS for UPSC CSE 2028 (English medium, Sociology opti
 | Privacy and data | Local-only study-model transport, secure OS-backed key storage, guarded deletion and private one-ZIP desktop export and guarded desktop/CLI restore to a new DB | Windows native dialog acceptance, clean-machine restore exercise and full portable-profile packaging |
 | Future modules | See the roadmap; browser/interview are not completed products | Focus browser, interview, full official-corpus simulations and further roadmap work; bounded original synthetic CSAT and local horizon preview exist |
 
+**NotebookLM:** Settings offers a [manual browser handoff](docs/notebooklm-handoff.md) for documents you have rights to upload to Google. This handoff does not upload files or transfer Telegram content.
+
 The [166-feature evidence inventory](docs/REUSE-AND-EVIDENCE.md) at `3e918c9` identifies **62 bounded implemented/test-source features, 53 partial, 51 not evidenced**. This is not a weighted completion percentage, independent test receipt, or owner acceptance. Practice verdicts are not official UPSC marks.
 
 ## Kahan se padhein (Hinglish)
@@ -101,7 +103,7 @@ See [offline import details and limitations](docs/10-CURRENT-AFFAIRS.md).
 
 ## Private local study backup
 
-Local-model and Focus Guard device consent are not transferred in backup or restore. Older archives containing excluded authority are refused; export a fresh filtered archive from the original profile.
+Local-model and Focus Guard device consent and coach/speech router destinations and revisions are not transferred in backup or restore. Older archives containing excluded authority are refused; export a fresh filtered archive from the original profile.
 
 Private one-ZIP export and restore to a distinct new database in desktop Settings (source-level tested), plus the backup/restore CLI, preserve study sessions, practice and revision state without replacing your active profile. The ZIP contains private study data and must not be shared. [Linux-verified commands and limitations](docs/STUDY_BACKUP.md).
 
@@ -215,3 +217,69 @@ and the [PDF.js](https://github.com/mozilla/pdf.js) reader for opening the cited
 No extra retrieval model, external PDF corpus, or answer key is bundled by this feature.
 Missed-question scheduling reuses the existing [py-fsrs](https://github.com/open-spaced-repetition/py-fsrs)
 scheduler (MIT); this feature introduces no scheduling dependency.
+
+### Daily study coach and upstream credit
+
+On **Today**, choose a local time and enable the daily brief. It prioritizes a waiting recall
+gate, available reviews, or your next study block using the existing verified dashboard.
+It runs on the open Today screen only, makes no model calls, and can be dismissed or turned off.
+
+The default time and schedule wording reuse the unchanged MIT-licensed
+[OpenBot schedule module](https://github.com/CopilotKit/OpenBot/blob/8884da6898dc21c8e5184349ce2a6471b2194ff9/shared/chief-of-staff-schedule.ts)
+by CopilotKit, pinned at commit `8884da6898dc21c8e5184349ce2a6471b2194ff9`,
+SHA-256 `6952a24346a32109e35be713bdf1f42866dca837cac1cb7db467dddf620c365d`.
+The [full MIT license and copyright](apps/desktop/src/renderer/src/third-party/openbot/LICENSE)
+are included alongside it. JARVIS does not install or run the OpenBot server.
+
+**Optional text-only study chat:** open the AI study chat panel, enter the exact base URL
+and model ID from your chosen OpenAI-compatible router, save it, then add its key through
+the encrypted desktop secret store. Never put the API key in the URL. Each Ask requires
+fresh approval to send only the typed question and verified aggregate counts. No
+documents, notes, Telegram contents, automatic model requests or tool execution are
+included. Keys are bound to a route generation: changing the URL/model retires its in-memory key;
+returning to the former destination requires configuring a key again. A request already sent cannot
+be retracted, but stale replies are discarded. The 12-second HTTP inactivity timeout is not a
+total request deadline. FreeLLMAPI/other router
+availability and quota are not guaranteed by this setup; test with your own configuration.
+
+**Optional speech for a coach reply:** open the reply's speech panel, configure the exact
+OpenAI-compatible speech base URL, model and voice, then save a separate key. Remove the
+saved speech key before changing the route. The text preview and explicit checkbox are
+required for each request. This uses the provider's `/audio/speech` endpoint in MP3 mode,
+with bounded text and response sizes. Temporary returned data is available to manual playback,
+never generated automatically; HTTPX has per-stage I/O timeouts (not a hard total deadline).
+Tests use synthetic, non-playable header data; MIME and envelope validation are not decoder
+or playback verification. Live provider output, credits and Windows playback remain unverified.
+Revoked keys and changed route revisions discard in-flight responses; a network request already
+sent before revocation cannot be undone.
+### Focused lecture feed
+The local owner-curated lecture queue is inspired by [NouTube](https://github.com/nonbili/NouTube)
+(AGPL-3.0). No NouTube source, player, media, ad-blocking or download behavior is incorporated.
+The feed uses direct official YouTube watch links, explicitly saved by the owner, with local
+syllabus/revision/verified-coverage prioritization. It opens the official website in the
+system browser only after a click. Source titles and mapping are owner-provided, not content-verified.
+
+Optional upstream reference (independent project, not part of the JARVIS build):
+[NouTube source at commit bd373026](https://github.com/nonbili/NouTube/tree/bd373026ab79f742c6d019fdb275847abbcfe214)
+or its [unmodified source archive](https://github.com/nonbili/NouTube/archive/bd373026ab79f742c6d019fdb275847abbcfe214.tar.gz).
+[Upstream license at that commit](https://github.com/nonbili/NouTube/blob/bd373026ab79f742c6d019fdb275847abbcfe214/LICENSE)
+is AGPL-3.0, blob SHA 0ad25db4bd1d86c452db3f9602ccdbe172438f52. JARVIS does not
+import, launch, modify, redistribute or endorse upstream playback features.
+
+Optional AI ordering remains off until the owner previews a bounded prompt, sees the
+saved coach destination and model, and confirms a one-request consent checkbox.
+Only local candidate aliases, bounded owner-entered titles/topic IDs and evidence
+labels are included in that prompt (shown verbatim). The existing coach transport
+also sends its live aggregate study counters and recall status at dispatch.
+Only an exact unique ordering of the previewed aliases is accepted; errors,
+invented aliases or malformed output leave the deterministic local ordering.
+No video discovery, provider fetching or watch-link creation occurs via the model.
+
+### Optional code customization (work-order handoff)
+JARVIS can prepare a code-only work order for manual review in an isolated OpenCode environment. OpenCode is an independent MIT-licensed project by [Anomaly/opencode](https://github.com/anomalyco/opencode); no source or dependency is embedded here. See [the handoff and isolation requirements](docs/OPENCODE-HANDOFF.md). This export does not run commands, publish branches, or authorize code changes.
+
+The daily coach also delivers one **foreground in-app briefing** across JARVIS screens at
+your selected local time. It reads the six daily study facts locally and records only the
+delivery day on this device, without storing a second metrics history. Dismiss or turn off
+from Today; scheduling stops while the app is closed. This is not a Windows background
+service or always-running model, and no model credits are used by the daily briefing.

@@ -4,6 +4,9 @@ import { ApiError, getSettings, putSettings, testAi } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { LocalModelCard } from './local-model-card'
+import { LocalDocumentInboxCard } from './local-document-inbox-card'
+import { NotebookLmHandoffCard } from './notebooklm-handoff-card'
+import { CustomizationWorkOrderCard } from './customization-workorder-card'
 import { PrivacyPanel } from '../privacy/privacy-panel'
 import { VaultDashboardCard } from '../vault/vault-dashboard-card'
 
@@ -552,6 +555,9 @@ export function SettingsScreen(): React.JSX.Element {
         />
       </Card>
 
+      <LocalDocumentInboxCard />
+      <NotebookLmHandoffCard />
+
       {settings && (
         <ExamCard
           key={settings.exam_target}
@@ -641,6 +647,7 @@ export function SettingsScreen(): React.JSX.Element {
         </div>
       </Card>
 
+      <CustomizationWorkOrderCard />
       <PrivacyPanel />
     </section>
   )

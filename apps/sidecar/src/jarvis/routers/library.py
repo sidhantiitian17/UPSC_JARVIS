@@ -6,7 +6,7 @@ from threading import Lock
 from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from jarvis.library import annotations, source_answers
+from jarvis.library import annotations, source_answers, study_cards
 from jarvis.library.service import (
     IndexedPdfChanged,
     IndexedPdfMissing,
@@ -252,6 +252,20 @@ def build_router(state: AppState) -> APIRouter:
             }
 
         return annotation_action(remove)
+
+    @router.get(
+        "/documents/{doc_id}/chunks/{chunk_id}/study-cards",
+        response_model=study_cards.StudyCards,
+    )
+    def preview_study_cards(doc_id: int, chunk_id: int, response: Response) -> study_cards.StudyCards:
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            with state.lock:
+                return study_cards.preview(state.conn, doc_id, chunk_id)
+        except KeyError as exc:
+            raise HTTPException(404, "Selected paragraph not found.") from exc
+        except annotations.AnnotationConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
 
     @router.get("/documents/{doc_id}/chunks/{chunk_id}/qa", response_model=source_answers.LocalSourcePreview)
     def preview_qa(doc_id: int, chunk_id: int) -> source_answers.LocalSourcePreview:

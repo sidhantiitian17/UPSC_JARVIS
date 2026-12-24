@@ -5,6 +5,7 @@ import { SidecarStatus } from './components/sidecar-status'
 import { TimerChip } from './timer/timer-chip'
 import { SCREEN_META } from './screens'
 import { cn } from './lib/utils'
+import { ProactiveBriefBanner } from './today/proactive-brief-banner'
 
 /** At desktop minimum width the existing text label becomes a compact flyout.
  *  Keep it dismissible even for a pointer user whose keyboard focus is elsewhere. */
@@ -83,6 +84,7 @@ export function Shell(): React.JSX.Element {
       </aside>
       <main id="main-content" ref={main} tabIndex={-1} className="min-w-0 flex-1 overflow-auto p-8">
         <SidecarStatus />
+        <ProactiveBriefBanner />
         <Outlet />
       </main>
     </div>

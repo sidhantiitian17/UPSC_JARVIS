@@ -29,7 +29,7 @@ def _token_count(usage: object, key: str) -> int | None:
 
 def _check_status(resp: httpx.Response, direct: bool) -> None:
     if direct and 300 <= resp.status_code < 400:
-        raise ProviderError("bad_response", "local provider returned a redirect")
+        raise ProviderError("bad_response", "bounded or local provider returned a redirect")
     if resp.status_code >= 400:
         raise ProviderError(_status_to_kind(resp.status_code), f"HTTP {resp.status_code}")
 
@@ -107,9 +107,13 @@ class OpenAICompatProvider:
         api_key: str | None = None,
         client: httpx.Client | None = None,
         max_response_bytes: int | None = None,
+        max_output_tokens: int | None = None,
     ) -> None:
-        if max_response_bytes is not None and (kind != "local" or not 0 < max_response_bytes <= 1_000_000):
-            raise ValueError("bounded response mode requires a local provider and valid limit")
+        if max_response_bytes is not None and not 0 < max_response_bytes <= 1_000_000:
+            raise ValueError("bounded response mode requires a valid limit")
+        if max_output_tokens is not None and not 0 < max_output_tokens <= 2048:
+            raise ValueError("bounded output requires a valid token limit")
+        self._max_output_tokens = max_output_tokens
         self._max_response_bytes = max_response_bytes
         if kind == "local" and not is_literal_loopback_url(base_url):
             raise ValueError("local models require a literal loopback HTTP(S) endpoint")
@@ -131,6 +135,8 @@ class OpenAICompatProvider:
             "temperature": 0,
             "messages": [{"role": m.role, "content": m.content} for m in messages],
         }
+        if self._max_output_tokens is not None:
+            body["max_tokens"] = self._max_output_tokens
         if json_schema is not None:
             body["response_format"] = {"type": "json_object"}
         headers = {"Authorization": f"Bearer {self._key}"} if self._key else {}

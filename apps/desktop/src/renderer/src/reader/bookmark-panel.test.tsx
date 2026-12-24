@@ -495,3 +495,37 @@ it('does not resurrect a source question result or reopen its preview after leav
   )
   expect(screen.queryByText('Article 3', { exact: true })).not.toBeInTheDocument()
 })
+
+it('makes one explicit local recall preview and reveals the answer only on request', async () => {
+  const route = '/library/documents/7/chunks/11/study-cards'
+  const api = setup({
+    ...chunksRoute,
+    'GET /sessions/active': { status: 200, body: null },
+    [`GET ${route}`]: {
+      status: 200,
+      body: {
+        document_id: 7,
+        chunk_id: 11,
+        page: 5,
+        ordinal: 0,
+        source_digest: 'f'.repeat(64),
+        cards: [{ before: 'First paragraph about ', answer: 'federalism', after: '.' }]
+      }
+    }
+  })
+  const user = userEvent.setup()
+  const view = render(<BookmarkPanel documentId={7} page={5} />)
+  await screen.findByText(CHUNKS[0].text)
+  expect(api.mock.calls.some(([req]) => req.path === route)).toBe(false)
+  await user.click(screen.getByRole('button', { name: 'Practice recall from paragraph 1' }))
+  const preview = within(await screen.findByRole('region', { name: 'Passage recall practice' }))
+  expect(preview.queryByText('federalism')).not.toBeInTheDocument()
+  expect(screen.queryByText(CHUNKS[0].text)).not.toBeInTheDocument()
+  await user.click(await preview.findByRole('button', { name: 'Reveal answer' }))
+  expect(preview.getByText('federalism')).toBeInTheDocument()
+  expect(api.mock.calls.filter(([req]) => req.path === route).map(([req]) => req.method)).toEqual([
+    'GET'
+  ])
+  view.rerender(<BookmarkPanel documentId={7} page={6} />)
+  expect(screen.queryByRole('region', { name: 'Passage recall practice' })).not.toBeInTheDocument()
+})

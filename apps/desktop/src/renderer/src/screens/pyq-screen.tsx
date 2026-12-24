@@ -20,10 +20,14 @@ import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { CsatPanel } from '../csat/csat-panel'
 import { AttemptStrategyPanel } from '../pyq/attempt-strategy-panel'
+import { BookletShelf } from '../pyq/booklet-shelf'
 import { BouncerList, BouncerMark } from '../pyq/bouncer-list'
 import { DrillPanel } from '../pyq/drill-panel'
 import { PracticeInsights } from '../pyq/practice-insights'
 import { PracticePanel } from '../pyq/practice-panel'
+import { PrivateNotebook } from '../pyq/private-notebook'
+import { PrivateMockPanel } from '../pyq/private-mock-panel'
+import { PyqExplorer } from '../pyq/pyq-explorer'
 import { SectionalPanel } from '../pyq/sectional-panel'
 import { StatementCountPanel } from '../pyq/statement-count-panel'
 import { SourcePanel } from '../pyq/source-panel'
@@ -31,6 +35,32 @@ import { TagPanel } from '../pyq/tag-panel'
 import { ThreePassPanel } from '../pyq/three-pass-panel'
 import { TrapLab } from '../pyq/trap-lab'
 import { SCREEN_META } from '../screens'
+
+function WorkspaceGroup({
+  label,
+  tools
+}: {
+  label: string
+  tools: { label: string; open: () => void }[]
+}): React.JSX.Element {
+  return (
+    <fieldset className="min-w-0 rounded-lg border border-line px-2 pb-2">
+      <legend className="mx-1 px-1 text-sm font-semibold text-fg">{label}</legend>
+      <div className="grid gap-0.5">
+        {tools.map(({ label, open }) => (
+          <Button
+            key={label}
+            variant="ghost"
+            className="w-full justify-start px-2 py-2 text-left leading-snug hover:bg-surface-2"
+            onClick={open}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
 
 const STATUS_LABEL: Record<string, string> = {
   parsed: 'Parsed',
@@ -215,6 +245,10 @@ export function PyqScreen({
   const [status, setStatus] = useState('')
   const [questions, setQuestions] = useState<PyqQuestion[]>([])
   const [editing, setEditing] = useState<PyqQuestion | null>(null)
+  const [notebook, setNotebook] = useState<{ questionId?: string } | null>(null)
+  const [bookletsOpen, setBookletsOpen] = useState(false)
+  const [privateMockOpen, setPrivateMockOpen] = useState(false)
+  const [explorerOpen, setExplorerOpen] = useState(false)
   const [openingOriginal, setOpeningOriginal] = useState(Boolean(originalQuestionId))
   const [originalError, setOriginalError] = useState<string | null>(null)
   const [practice, setPractice] = useState<PyqPractice | null>(null)
@@ -311,7 +345,23 @@ export function PyqScreen({
     }
   }
 
+  if (notebook)
+    return (
+      <PrivateNotebook initialQuestionId={notebook.questionId} onBack={() => setNotebook(null)} />
+    )
   if (trapsOpen) return <TrapLab onBack={() => setTrapsOpen(false)} />
+  if (explorerOpen)
+    return (
+      <PyqExplorer
+        onBack={() => setExplorerOpen(false)}
+        onMockStarted={() => {
+          setExplorerOpen(false)
+          setSectionalOpen(true)
+        }}
+      />
+    )
+  if (bookletsOpen) return <BookletShelf onBack={() => setBookletsOpen(false)} />
+  if (privateMockOpen) return <PrivateMockPanel onBack={() => setPrivateMockOpen(false)} />
   if (insightsOpen) return <PracticeInsights onBack={() => setInsightsOpen(false)} />
   if (sectionalOpen) return <SectionalPanel onBack={() => setSectionalOpen(false)} />
   if (statementOpen) return <StatementCountPanel onBack={() => setStatementOpen(false)} />
@@ -384,26 +434,49 @@ export function PyqScreen({
 
   return (
     <section className="flex max-w-3xl flex-col gap-6">
-      <header className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">{m.label}</h1>
-          <p className="mt-1 text-muted">{m.description}</p>
-        </div>
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button onClick={() => setTrapsOpen(true)}>Trap Lab</Button>
-          <Button onClick={() => setInsightsOpen(true)}>Practice Insights</Button>
-          <Button onClick={() => setStatementOpen(true)}>Statement count trainer</Button>
-          <Button onClick={() => setStrategyOpen(true)}>Attempt strategy</Button>
-          <Button onClick={() => setSectionalOpen(true)}>Sectional mini-mock</Button>
-          <Button onClick={() => setBouncersOpen(true)}>Bouncer set</Button>
-          <Button onClick={() => setCsatOpen(true)}>CSAT numeracy, reasoning &amp; reading</Button>
+      <header className="@container grid gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h1 className="text-3xl font-semibold tracking-tight">{m.label}</h1>
+            <p className="mt-1 text-muted">{m.description}</p>
+          </div>
           {papers && papers.length > 0 && !open && (
             <Button onClick={() => void runImport()} disabled={busy}>
               Import dataset
             </Button>
           )}
         </div>
+        <div className="grid gap-2 @min-[36rem]:grid-cols-[minmax(0,0.85fr)_minmax(0,1.25fr)_minmax(0,1fr)]">
+          <WorkspaceGroup
+            label="Explore"
+            tools={[
+              { label: 'Explore past questions', open: () => setExplorerOpen(true) },
+              { label: 'Original booklet checker', open: () => setBookletsOpen(true) }
+            ]}
+          />
+          <WorkspaceGroup
+            label="Practice"
+            tools={[
+              { label: 'Private custom mock', open: () => setPrivateMockOpen(true) },
+              { label: 'Sectional mini-mock', open: () => setSectionalOpen(true) },
+              { label: 'Statement count trainer', open: () => setStatementOpen(true) },
+              { label: 'CSAT numeracy, reasoning & reading', open: () => setCsatOpen(true) }
+            ]}
+          />
+          <WorkspaceGroup
+            label="Analysis"
+            tools={[
+              { label: 'Trap Lab', open: () => setTrapsOpen(true) },
+              { label: 'Bouncer set', open: () => setBouncersOpen(true) },
+              { label: 'Attempt strategy', open: () => setStrategyOpen(true) },
+              { label: 'Practice Insights', open: () => setInsightsOpen(true) }
+            ]}
+          />
+        </div>
       </header>
+      <div>
+        <Button onClick={() => setNotebook({})}>Private PYQ notebook</Button>
+      </div>
 
       {error && (
         <div role="alert" className="rounded-lg border border-danger p-3 text-sm text-danger">
@@ -522,6 +595,12 @@ export function PyqScreen({
                       Three-pass plan
                     </Button>
                   )}
+                  <Button
+                    aria-label={`Bookmark question ${q.number}`}
+                    onClick={() => setNotebook({ questionId: q.id })}
+                  >
+                    Bookmark
+                  </Button>
                   <Button aria-label={`Open question ${q.number}`} onClick={() => setEditing(q)}>
                     Open
                   </Button>

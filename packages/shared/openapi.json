@@ -1203,6 +1203,102 @@
         "title": "ClearIntention",
         "type": "object"
       },
+      "CoachAnswer": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer"
+        ],
+        "title": "CoachAnswer",
+        "type": "object"
+      },
+      "CoachAskIn": {
+        "additionalProperties": false,
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "boolean"
+          },
+          "question": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "question",
+          "approved"
+        ],
+        "title": "CoachAskIn",
+        "type": "object"
+      },
+      "CoachSetupIn": {
+        "additionalProperties": false,
+        "properties": {
+          "base_url": {
+            "maxLength": 256,
+            "title": "Base Url",
+            "type": "string"
+          },
+          "model": {
+            "maxLength": 128,
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "base_url",
+          "model"
+        ],
+        "title": "CoachSetupIn",
+        "type": "object"
+      },
+      "CoachSetupOut": {
+        "additionalProperties": false,
+        "properties": {
+          "base_url": {
+            "maxLength": 256,
+            "title": "Base Url",
+            "type": "string"
+          },
+          "key_set": {
+            "title": "Key Set",
+            "type": "boolean"
+          },
+          "model": {
+            "maxLength": 128,
+            "title": "Model",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "secret_name": {
+            "title": "Secret Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "base_url",
+          "model",
+          "revision",
+          "secret_name",
+          "key_set"
+        ],
+        "title": "CoachSetupOut",
+        "type": "object"
+      },
       "Comeback": {
         "properties": {
           "active": {
@@ -1649,6 +1745,97 @@
         "title": "CurrentAffairsSourcesOut",
         "type": "object"
       },
+      "CustomizationRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "area": {
+            "enum": [
+              "reader",
+              "revision",
+              "pyq",
+              "mains",
+              "planner",
+              "current-affairs",
+              "coach",
+              "appearance"
+            ],
+            "title": "Area",
+            "type": "string"
+          },
+          "base_commit": {
+            "pattern": "^[a-f0-9]{40}$",
+            "title": "Base Commit",
+            "type": "string"
+          },
+          "requirement": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Requirement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "area",
+          "requirement",
+          "base_commit"
+        ],
+        "title": "CustomizationRequest",
+        "type": "object"
+      },
+      "CustomizationWorkOrder": {
+        "additionalProperties": false,
+        "properties": {
+          "area": {
+            "enum": [
+              "reader",
+              "revision",
+              "pyq",
+              "mains",
+              "planner",
+              "current-affairs",
+              "coach",
+              "appearance"
+            ],
+            "title": "Area",
+            "type": "string"
+          },
+          "base_commit": {
+            "pattern": "^[a-f0-9]{40}$",
+            "title": "Base Commit",
+            "type": "string"
+          },
+          "branch": {
+            "title": "Branch",
+            "type": "string"
+          },
+          "execution": {
+            "const": "manual-isolated-review-only",
+            "default": "manual-isolated-review-only",
+            "title": "Execution",
+            "type": "string"
+          },
+          "repository": {
+            "const": "https://github.com/sidhantiitian17/UPSC_JARVIS",
+            "default": "https://github.com/sidhantiitian17/UPSC_JARVIS",
+            "title": "Repository",
+            "type": "string"
+          },
+          "requirement": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Requirement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "area",
+          "requirement",
+          "base_commit",
+          "branch"
+        ],
+        "title": "CustomizationWorkOrder",
+        "type": "object"
+      },
       "DailyPreview": {
         "properties": {
           "blocks": {
@@ -1697,6 +1884,69 @@
           "preview_digest"
         ],
         "title": "DailyPreview",
+        "type": "object"
+      },
+      "DailyStudyContext": {
+        "additionalProperties": false,
+        "properties": {
+          "facts": {
+            "$ref": "#/components/schemas/DailyStudyFacts"
+          },
+          "local_date": {
+            "format": "date",
+            "title": "Local Date",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "local_date",
+          "revision",
+          "facts"
+        ],
+        "title": "DailyStudyContext",
+        "type": "object"
+      },
+      "DailyStudyFacts": {
+        "additionalProperties": false,
+        "properties": {
+          "ended_sessions": {
+            "title": "Ended Sessions",
+            "type": "integer"
+          },
+          "mains_submissions": {
+            "title": "Mains Submissions",
+            "type": "integer"
+          },
+          "plan_committed": {
+            "title": "Plan Committed",
+            "type": "boolean"
+          },
+          "review_ratings": {
+            "title": "Review Ratings",
+            "type": "integer"
+          },
+          "scored_pyq_attempts": {
+            "title": "Scored Pyq Attempts",
+            "type": "integer"
+          },
+          "source_checked_gate_passes": {
+            "title": "Source Checked Gate Passes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ended_sessions",
+          "source_checked_gate_passes",
+          "review_ratings",
+          "scored_pyq_attempts",
+          "mains_submissions",
+          "plan_committed"
+        ],
+        "title": "DailyStudyFacts",
         "type": "object"
       },
       "DashboardSnapshotOut": {
@@ -1784,6 +2034,90 @@
           "decision"
         ],
         "title": "DecisionIn",
+        "type": "object"
+      },
+      "DistractorNotesIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "notes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "maxProperties": 3,
+            "title": "Notes",
+            "type": "object"
+          },
+          "revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Revision",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 0.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "version",
+          "notes",
+          "confirmed"
+        ],
+        "title": "DistractorNotesIn",
+        "type": "object"
+      },
+      "DistractorNotesOut": {
+        "properties": {
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/DistractorOption"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "version",
+          "options"
+        ],
+        "title": "DistractorNotesOut",
+        "type": "object"
+      },
+      "DistractorOption": {
+        "properties": {
+          "choice": {
+            "title": "Choice",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "choice",
+          "text",
+          "note"
+        ],
+        "title": "DistractorOption",
         "type": "object"
       },
       "DocumentOut": {
@@ -2255,6 +2589,113 @@
           "excerpt"
         ],
         "title": "EvidenceSelection",
+        "type": "object"
+      },
+      "ExploreHit": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "paper": {
+            "enum": [
+              "gs-paper-1",
+              "csat"
+            ],
+            "title": "Paper",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "stem": {
+            "title": "Stem",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "paper",
+          "year",
+          "number",
+          "stem"
+        ],
+        "title": "ExploreHit",
+        "type": "object"
+      },
+      "ExploreNode": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "subject",
+              "topic",
+              "microtheme"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "kind"
+        ],
+        "title": "ExploreNode",
+        "type": "object"
+      },
+      "ExploreResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExploreHit"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/ExploreNode"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "years": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "years",
+          "nodes",
+          "items"
+        ],
+        "title": "ExploreResponse",
         "type": "object"
       },
       "ExternalMockHistory": {
@@ -4322,6 +4763,107 @@
         "title": "ManualTagIn",
         "type": "object"
       },
+      "MockPreview": {
+        "properties": {
+          "can_start": {
+            "title": "Can Start",
+            "type": "boolean"
+          },
+          "eligible": {
+            "title": "Eligible",
+            "type": "integer"
+          },
+          "preview_id": {
+            "title": "Preview Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "eligible",
+          "can_start",
+          "preview_id",
+          "reason"
+        ],
+        "title": "MockPreview",
+        "type": "object"
+      },
+      "MockStart": {
+        "additionalProperties": false,
+        "properties": {
+          "node": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node"
+          },
+          "paper": {
+            "enum": [
+              "gs-paper-1",
+              "csat"
+            ],
+            "title": "Paper",
+            "type": "string"
+          },
+          "preview_id": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Preview Id",
+            "type": "string"
+          },
+          "rubric": {
+            "enum": [
+              "negative_third",
+              "no_penalty"
+            ],
+            "title": "Rubric",
+            "type": "string"
+          },
+          "size": {
+            "maximum": 20.0,
+            "minimum": 5.0,
+            "title": "Size",
+            "type": "integer"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 2199.0,
+                "minimum": 1900.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "paper",
+          "size",
+          "rubric",
+          "preview_id"
+        ],
+        "title": "MockStart",
+        "type": "object"
+      },
       "MonthlyEntry": {
         "properties": {
           "category": {
@@ -4564,6 +5106,196 @@
           "title"
         ],
         "title": "NodeRef",
+        "type": "object"
+      },
+      "NotebookDeleteOut": {
+        "properties": {
+          "deleted": {
+            "const": true,
+            "title": "Deleted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "title": "NotebookDeleteOut",
+        "type": "object"
+      },
+      "NotebookEntryOut": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "paper": {
+            "title": "Paper",
+            "type": "string"
+          },
+          "phase": {
+            "title": "Phase",
+            "type": "string"
+          },
+          "question_id": {
+            "title": "Question Id",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "token": {
+            "format": "uuid",
+            "title": "Token",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "question_id",
+          "revision",
+          "year",
+          "phase",
+          "paper",
+          "number",
+          "token",
+          "stale",
+          "note"
+        ],
+        "title": "NotebookEntryOut",
+        "type": "object"
+      },
+      "NotebookQuestionOut": {
+        "properties": {
+          "entry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotebookEntryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "paper": {
+            "title": "Paper",
+            "type": "string"
+          },
+          "phase": {
+            "title": "Phase",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "stem": {
+            "title": "Stem",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "phase",
+          "paper",
+          "number",
+          "page",
+          "stem",
+          "options",
+          "source_url",
+          "revision",
+          "entry"
+        ],
+        "title": "NotebookQuestionOut",
+        "type": "object"
+      },
+      "NotebookSaveIn": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "maxLength": 1000,
+            "title": "Note",
+            "type": "string"
+          },
+          "revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Revision",
+            "type": "string"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          }
+        },
+        "required": [
+          "revision",
+          "token",
+          "note"
+        ],
+        "title": "NotebookSaveIn",
         "type": "object"
       },
       "OutlineDelete": {
@@ -8658,6 +9390,119 @@
         "title": "SleepOut",
         "type": "object"
       },
+      "SpeechIn": {
+        "additionalProperties": false,
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "boolean"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 1200,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "text",
+          "approved"
+        ],
+        "title": "SpeechIn",
+        "type": "object"
+      },
+      "SpeechOut": {
+        "properties": {
+          "base64": {
+            "title": "Base64",
+            "type": "string"
+          },
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "content_type",
+          "base64"
+        ],
+        "title": "SpeechOut",
+        "type": "object"
+      },
+      "SpeechSetupIn": {
+        "additionalProperties": false,
+        "properties": {
+          "base_url": {
+            "maxLength": 256,
+            "title": "Base Url",
+            "type": "string"
+          },
+          "model": {
+            "maxLength": 128,
+            "title": "Model",
+            "type": "string"
+          },
+          "voice": {
+            "maxLength": 64,
+            "title": "Voice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "base_url",
+          "model",
+          "voice"
+        ],
+        "title": "SpeechSetupIn",
+        "type": "object"
+      },
+      "SpeechSetupOut": {
+        "additionalProperties": false,
+        "properties": {
+          "base_url": {
+            "maxLength": 256,
+            "title": "Base Url",
+            "type": "string"
+          },
+          "key_set": {
+            "title": "Key Set",
+            "type": "boolean"
+          },
+          "model": {
+            "maxLength": 128,
+            "title": "Model",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "secret_name": {
+            "title": "Secret Name",
+            "type": "string"
+          },
+          "voice": {
+            "maxLength": 64,
+            "title": "Voice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "base_url",
+          "model",
+          "voice",
+          "revision",
+          "secret_name",
+          "key_set"
+        ],
+        "title": "SpeechSetupOut",
+        "type": "object"
+      },
       "StartIn": {
         "properties": {
           "document_id": {
@@ -8769,6 +9614,70 @@
           "stored"
         ],
         "title": "StoredOut",
+        "type": "object"
+      },
+      "StudyCard": {
+        "properties": {
+          "after": {
+            "title": "After",
+            "type": "string"
+          },
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "before": {
+            "title": "Before",
+            "type": "string"
+          }
+        },
+        "required": [
+          "before",
+          "answer",
+          "after"
+        ],
+        "title": "StudyCard",
+        "type": "object"
+      },
+      "StudyCards": {
+        "properties": {
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/StudyCard"
+            },
+            "title": "Cards",
+            "type": "array"
+          },
+          "chunk_id": {
+            "title": "Chunk Id",
+            "type": "integer"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "ordinal": {
+            "title": "Ordinal",
+            "type": "integer"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "source_digest": {
+            "title": "Source Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "chunk_id",
+          "page",
+          "ordinal",
+          "source_digest",
+          "cards"
+        ],
+        "title": "StudyCards",
         "type": "object"
       },
       "SubjectOut": {
@@ -10159,6 +11068,106 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/coach/ask": {
+      "post": {
+        "operationId": "ask_coach_ask_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoachAskIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoachAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask"
+      }
+    },
+    "/coach/setup": {
+      "get": {
+        "operationId": "get_setup_coach_setup_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/CoachSetupOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Setup Coach Setup Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Setup"
+      },
+      "put": {
+        "operationId": "put_setup_coach_setup_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoachSetupIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoachSetupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Setup"
+      }
+    },
     "/coverage/nodes": {
       "get": {
         "operationId": "nodes_coverage_nodes_get",
@@ -12206,6 +13215,57 @@
           }
         },
         "summary": "Ask Qa",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/documents/{doc_id}/chunks/{chunk_id}/study-cards": {
+      "get": {
+        "operationId": "preview_study_cards_library_documents__doc_id__chunks__chunk_id__study_cards_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chunk_id",
+            "required": true,
+            "schema": {
+              "title": "Chunk Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudyCards"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Study Cards",
         "tags": [
           "library"
         ]
@@ -14642,6 +15702,270 @@
         ]
       }
     },
+    "/pyq/explore": {
+      "get": {
+        "operationId": "list_results_pyq_explore_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "paper",
+            "required": true,
+            "schema": {
+              "enum": [
+                "gs-paper-1",
+                "csat"
+              ],
+              "title": "Paper",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2199,
+                  "minimum": 1900,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year"
+            }
+          },
+          {
+            "in": "query",
+            "name": "node",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Node"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 2147483647,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExploreResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Results",
+        "tags": [
+          "pyq-explore"
+        ]
+      }
+    },
+    "/pyq/explore/mock-preview": {
+      "get": {
+        "operationId": "preview_mock_pyq_explore_mock_preview_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "paper",
+            "required": true,
+            "schema": {
+              "enum": [
+                "gs-paper-1",
+                "csat"
+              ],
+              "title": "Paper",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2199,
+                  "minimum": 1900,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year"
+            }
+          },
+          {
+            "in": "query",
+            "name": "node",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Node"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": true,
+            "schema": {
+              "maximum": 20,
+              "minimum": 5,
+              "title": "Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rubric",
+            "required": true,
+            "schema": {
+              "enum": [
+                "negative_third",
+                "no_penalty"
+              ],
+              "title": "Rubric",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MockPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Mock",
+        "tags": [
+          "pyq-explore"
+        ]
+      }
+    },
+    "/pyq/explore/mocks": {
+      "post": {
+        "operationId": "start_mock_pyq_explore_mocks_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MockStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SectionalRunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Mock",
+        "tags": [
+          "pyq-explore"
+        ]
+      }
+    },
     "/pyq/import": {
       "post": {
         "operationId": "import__pyq_import_post",
@@ -14685,6 +16009,202 @@
           }
         },
         "summary": "Import ",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/notebook": {
+      "get": {
+        "operationId": "list_notebook_pyq_notebook_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NotebookEntryOut"
+                  },
+                  "title": "Response List Notebook Pyq Notebook Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Notebook",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/notebook/{qid}": {
+      "get": {
+        "operationId": "open_notebook_pyq_notebook__qid__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "qid",
+            "required": true,
+            "schema": {
+              "title": "Qid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotebookQuestionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Notebook",
+        "tags": [
+          "pyq"
+        ]
+      },
+      "put": {
+        "operationId": "save_notebook_pyq_notebook__qid__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "qid",
+            "required": true,
+            "schema": {
+              "title": "Qid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotebookSaveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotebookQuestionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Notebook",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/notebook/{qid}/{revision}": {
+      "delete": {
+        "operationId": "delete_notebook_pyq_notebook__qid___revision__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "qid",
+            "required": true,
+            "schema": {
+              "title": "Qid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "revision",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Revision",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotebookDeleteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Notebook",
         "tags": [
           "pyq"
         ]
@@ -14784,6 +16304,100 @@
           }
         },
         "summary": "Autopsy Practice",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/practice/{attempt_id}/distractors": {
+      "get": {
+        "operationId": "get_distractor_notes_pyq_practice__attempt_id__distractors_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DistractorNotesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Distractor Notes",
+        "tags": [
+          "pyq"
+        ]
+      },
+      "put": {
+        "operationId": "save_distractor_notes_pyq_practice__attempt_id__distractors_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DistractorNotesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DistractorNotesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Distractor Notes",
         "tags": [
           "pyq"
         ]
@@ -17331,6 +18945,168 @@
           }
         },
         "summary": "Put Local Model"
+      }
+    },
+    "/speech/setup": {
+      "get": {
+        "operationId": "get_setup_speech_setup_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SpeechSetupOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Setup Speech Setup Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Setup"
+      },
+      "put": {
+        "operationId": "put_setup_speech_setup_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeechSetupIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeechSetupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Setup"
+      }
+    },
+    "/speech/synthesize": {
+      "post": {
+        "operationId": "synthesize_speech_synthesize_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeechIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeechOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Synthesize"
+      }
+    },
+    "/study-agent/context": {
+      "get": {
+        "operationId": "study_activity_study_agent_context_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyStudyContext"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Study Activity",
+        "tags": [
+          "study-agent"
+        ]
+      }
+    },
+    "/study-agent/customization/preview": {
+      "post": {
+        "operationId": "customization_preview_study_agent_customization_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomizationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomizationWorkOrder"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Customization Preview",
+        "tags": [
+          "study-agent"
+        ]
       }
     },
     "/syllabus/reload": {

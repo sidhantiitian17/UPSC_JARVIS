@@ -41,7 +41,7 @@ _CATEGORIES = {
     "study_history": {
         "title": "Study history",
         "description": "Reading sessions, recall answers and confidence, results, syllabus tags, PYQ practice, private drill notes, sectional mini-mocks, Bouncer labels, three-pass plans with private owner analysis, and the saved study-intention record (including expired intentions).",
-        "warning": "Your coverage and streak are rebuilt from this, so they reset. Three-pass plans, private analysis and saved study intentions are removed. Existing backups may retain copies. Review cards stay until separately deleted.",
+        "warning": "Your coverage and streak are rebuilt from this, so they reset. Three-pass plans, private analysis and saved study intentions are removed. Existing backups may retain copies. Private distractor reasons and PYQ notebook bookmarks and notes are also removed. Review cards stay until separately deleted.",
     },
     "mains_practice": {
         "title": "Mains practice",
@@ -99,6 +99,8 @@ def _counts(conn: sqlite3.Connection) -> dict[str, int]:
         + _count(conn, "select count(*) from pyq_practice_attempt")
         + _count(conn, "select count(*) from pyq_sectional")
         + _count(conn, "select count(*) from pyq_three_pass")
+        + _count(conn, "select count(*) from pyq_distractor_notes where notes_json != '{}'")
+        + _count(conn, "select count(*) from pyq_notebook")
         + count_saved(conn)
         + intention.privacy_count(conn),
         "mains_practice": _count(conn, "select count(*) from mains_attempt")
@@ -166,6 +168,7 @@ def delete_category(conn: sqlite3.Connection, category: str) -> None:
         if category == "study_history":
             _delete_study_history(conn)
             conn.execute("delete from pyq_practice_attempt")
+            conn.execute("delete from pyq_notebook")
             conn.execute("delete from pyq_sectional")
             clear_marks(conn)
             intention.privacy_clear(conn)

@@ -18,3 +18,13 @@ Feature: Synthetic local CSAT-style numeracy practice
   Scenario: Practice is ephemeral
     Then questions and answer receipts are held locally in memory only
     And no XP, FSRS or official exam score is awarded
+
+  Scenario: Optional timed practice without treating it as an official test
+    Given an owner explicitly chooses 60, 90 or 120 seconds per question
+    When the set response arrives
+    Then the local monotonic timer starts for the whole set
+    And expiry stops new answer requests even before the countdown tick
+    And already-recorded immutable receipts remain available
+    When the owner leaves or resets the view
+    Then that timer is discarded and continuing in an untimed view requires an explicit setup or resume click
+    And the timing is not a server-side exam or persisted score

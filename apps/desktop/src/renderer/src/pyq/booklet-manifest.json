@@ -1,0 +1,112 @@
+[
+  {
+    "id": "gs16",
+    "label": "2016 GS I",
+    "digest": "9ecc3d665b9a3df9bd6b46b7f5730bbd989574439474a86f75cd072bc07781f3"
+  },
+  {
+    "id": "cs16",
+    "label": "2016 CSAT",
+    "digest": "ff128d16338395a45ac0337e42ebce7511866fad243a1c7973ef74592da2af4a"
+  },
+  {
+    "id": "gs17",
+    "label": "2017 GS I",
+    "digest": "fa319c291c1a07ef011b75da47f4a1bd941ca082348f2d1a74c058fc0f226383"
+  },
+  {
+    "id": "cs17",
+    "label": "2017 CSAT",
+    "digest": "f0554f93539f5b697d17d2f2561b481a16376872b26cb25c5f04c99e59700749"
+  },
+  {
+    "id": "gs18",
+    "label": "2018 GS I",
+    "digest": "12e00bec99fb1af6ae821be931413d296931f615d391aa62fbfbc7cf0abfdb30"
+  },
+  {
+    "id": "cs18",
+    "label": "2018 CSAT",
+    "digest": "538d51e886e3244b6c12f70821d8e1f584cac3bbc266cf9cc369c018628e92cb"
+  },
+  {
+    "id": "gs19",
+    "label": "2019 GS I",
+    "digest": "a84ad287d4dff9c17eeb8e94636535bbf039dd5bb4c274d3658828384cfd6952"
+  },
+  {
+    "id": "cs19",
+    "label": "2019 CSAT",
+    "digest": "9a7e2a77a8eaf4a4ea380af166b0adf9e5b866f6eb422e10fdbd9494533bc5ec"
+  },
+  {
+    "id": "gs20",
+    "label": "2020 GS I",
+    "digest": "8f99a3920f292a2b5d496c3b1009ccc9f042427a2a5bf04b4f0dfe1de0e25f4c"
+  },
+  {
+    "id": "cs20",
+    "label": "2020 CSAT",
+    "digest": "81fd97b06e01dae24c6f376bb9ca5593fd4347c0c5ddafedaef1aae91a572840"
+  },
+  {
+    "id": "gs21",
+    "label": "2021 GS I",
+    "digest": "261ba7116947a4a7317fda323229040bd364534b46de1e21625b91c0adf52ecc"
+  },
+  {
+    "id": "cs21",
+    "label": "2021 CSAT",
+    "digest": "a6994347123ec86243ef7786c220bfd9e21831a2a028bd49b400d8b1aeeaed53"
+  },
+  {
+    "id": "gs22",
+    "label": "2022 GS I",
+    "digest": "04847f1cb38471042066a58333aa332c34b991ed08a23df1dc133d8a5c158d53"
+  },
+  {
+    "id": "cs22",
+    "label": "2022 CSAT",
+    "digest": "b0797b3bfe4f9b89a388fa0a8e51a5c03ffb71aadaa34be9cdedb63c071c9d8d"
+  },
+  {
+    "id": "gs23",
+    "label": "2023 GS I",
+    "digest": "14281f205282431f668c23ba0f79952b500255d81f7d4a9ea2b27c84cf99e7e2"
+  },
+  {
+    "id": "cs23",
+    "label": "2023 CSAT",
+    "digest": "ac6e2a110b93787b8442e325cd69553b8001f5e200617b0c97cd06428cf148e0"
+  },
+  {
+    "id": "gs24",
+    "label": "2024 GS I",
+    "digest": "a7dd07c3e8cf3a05b5a739c1adc60df95270dba27dcb7f4190e4deb0d9aec505"
+  },
+  {
+    "id": "cs24",
+    "label": "2024 CSAT",
+    "digest": "35964642f9b81b8e840f1bb828c4990564bb3e67925a80e9402def69205f2fba"
+  },
+  {
+    "id": "gs25",
+    "label": "2025 GS I",
+    "digest": "740c5046d191db8e3a10beb053ea369c581d1ca97d0629b80b42c8982b29a98b"
+  },
+  {
+    "id": "cs25",
+    "label": "2025 CSAT",
+    "digest": "3460ec564c041873eda241230f8e8b1db3ac2c5d46c71986d9455f267e029eb6"
+  },
+  {
+    "id": "gs26",
+    "label": "2026 GS I",
+    "digest": "d97caf47ee36f15ecb052e575b349f07483f3a7fa7db80680fa9650a5c9cac33"
+  },
+  {
+    "id": "cs26",
+    "label": "2026 CSAT",
+    "digest": "a89deb777b6a97cd16b9eb184a0659eb582bec5f9ce891f9e056b62b3adfd3ae"
+  }
+]

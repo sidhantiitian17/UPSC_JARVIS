@@ -51,8 +51,9 @@ export function BackupPanel(): React.JSX.Element {
       <p className="text-sm text-muted">
         The unencrypted ZIP contains answers and excerpts, study history and document paths.
         Original PDF files, vault files and stored credential files are not copied; temporary AI
-        records and local-model/Focus Guard consent are excluded. Sensitive material pasted into
-        your study records remains in the ZIP.
+        records, local-model/Focus Guard consent, coach and speech router settings, and the local
+        lecture list are excluded. Sensitive material pasted into your study records remains in the
+        ZIP.
       </p>
       <p className="text-sm text-muted">
         Choose a private local folder, not a synced or shared location.

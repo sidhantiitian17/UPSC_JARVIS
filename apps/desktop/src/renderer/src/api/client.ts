@@ -330,3 +330,22 @@ export const savePyqSource = (id: string, chunkId: number): Promise<PyqSources> 
   api('PUT', `${pyqSourcesPath(id)}/${chunkId}`)
 export const removePyqSource = (id: string, chunkId: number): Promise<PyqSources> =>
   api('DELETE', `${pyqSourcesPath(id)}/${chunkId}`)
+
+export type PyqNotebookEntry = Schemas['NotebookEntryOut']
+export type PyqNotebookQuestion = Schemas['NotebookQuestionOut']
+const notebookPath = (id: string): string => `/pyq/notebook/${encodeURIComponent(id)}`
+export const getPyqNotebook = (): Promise<PyqNotebookEntry[]> => api('GET', '/pyq/notebook')
+export const openPyqNotebookQuestion = (
+  id: string,
+  revision?: string
+): Promise<PyqNotebookQuestion> =>
+  api('GET', `${notebookPath(id)}${revision ? `?revision=${encodeURIComponent(revision)}` : ''}`)
+export const savePyqNotebook = (
+  id: string,
+  body: Schemas['NotebookSaveIn']
+): Promise<PyqNotebookQuestion> => api('PUT', notebookPath(id), body)
+export const deletePyqNotebook = (entry: PyqNotebookEntry): Promise<Schemas['NotebookDeleteOut']> =>
+  api(
+    'DELETE',
+    `${notebookPath(entry.question_id)}/${encodeURIComponent(entry.revision)}?token=${encodeURIComponent(entry.token)}`
+  )

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PrivacyPanel } from './privacy-panel'
+import { FEED_KEY } from '../lecture/feed'
 import { GateProvider, useGate } from '../gate/gate-host'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 
@@ -87,10 +88,53 @@ function mount(): void {
 }
 
 afterEach(() => {
+  localStorage.removeItem(FEED_KEY)
+  localStorage.removeItem('other-study-state')
   delete (window as unknown as { jarvis?: unknown }).jarvis
 })
 
 describe('PrivacyPanel', () => {
+  it('clears only the local lecture list after confirmation, and keeps it on cancel', async () => {
+    const api = setup()
+    localStorage.setItem(
+      FEED_KEY,
+      JSON.stringify([{ id: 'exampleID01', title: 'Private lecture', topic: 'p1' }])
+    )
+    localStorage.setItem('other-study-state', 'keep')
+    mount()
+    const clear = await screen.findByRole('button', { name: 'Clear local lecture list' })
+    await userEvent.click(clear)
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('local lecture list')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Keep my data' }))
+    expect(localStorage.getItem(FEED_KEY)).not.toBeNull()
+    await userEvent.click(clear)
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Delete permanently'
+      })
+    )
+    await waitFor(() => expect(localStorage.getItem(FEED_KEY)).toBeNull())
+    expect(localStorage.getItem('other-study-state')).toBe('keep')
+    expect(api).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'DELETE' }))
+    await waitFor(() => expect(clear).toBeDisabled())
+  })
+
+  it('does not delete a changed lecture list using a stale confirmation', async () => {
+    setup()
+    localStorage.setItem(FEED_KEY, 'old-value')
+    mount()
+    await userEvent.click(await screen.findByRole('button', { name: 'Clear local lecture list' }))
+    localStorage.setItem(FEED_KEY, 'new-value')
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Delete permanently'
+      })
+    )
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(localStorage.getItem(FEED_KEY)).toBe('new-value')
+  })
+
   it('lists each category with its count, location and retention', async () => {
     setup()
     mount()

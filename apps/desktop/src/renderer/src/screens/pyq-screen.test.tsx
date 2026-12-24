@@ -485,6 +485,55 @@ afterEach(() => {
 })
 
 describe('PYQ screen', () => {
+  it('keeps every workspace tool in a labelled group and available to keyboard users', async () => {
+    setup({ papers: [paper()] })
+    const user = userEvent.setup()
+    render(<PyqScreen />)
+    const importButton = await screen.findByRole('button', { name: 'Import dataset' })
+    const groups = {
+      Explore: ['Explore past questions', 'Original booklet checker'],
+      Practice: [
+        'Private custom mock',
+        'Sectional mini-mock',
+        'Statement count trainer',
+        'CSAT numeracy, reasoning & reading'
+      ],
+      Analysis: ['Trap Lab', 'Bouncer set', 'Attempt strategy', 'Practice Insights']
+    }
+
+    for (const [name, labels] of Object.entries(groups)) {
+      const group = screen.getByRole('group', { name })
+      const buttons = within(group).getAllByRole('button')
+      expect(buttons).toHaveLength(labels.length)
+      labels.forEach((label, i) => expect(buttons[i]).toHaveAccessibleName(label))
+      expect(group).not.toContainElement(importButton)
+    }
+
+    await user.tab()
+    expect(importButton).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Explore past questions' })).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Original booklet checker' })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByText('Original booklet edition checker')).toBeVisible()
+  })
+
+  it('opens the private edition checker without a new API request', async () => {
+    const api = setup()
+    const user = userEvent.setup()
+    render(<PyqScreen />)
+    await screen.findByRole('button', { name: 'Original booklet checker' })
+    await waitFor(() => expect(api).toHaveBeenCalled())
+    const calls = api.mock.calls.length
+    await user.click(screen.getByRole('button', { name: 'Original booklet checker' }))
+    expect(screen.getByText('Original booklet edition checker')).toBeVisible()
+    expect(screen.getByLabelText('Local booklet PDF')).toBeDisabled()
+    expect(api.mock.calls.length).toBe(calls)
+    await user.click(screen.getByRole('button', { name: 'Back to PYQ Lab' }))
+    expect(screen.getByRole('button', { name: 'Original booklet checker' })).toBeVisible()
+  })
+
   it('starts with an empty state whose single primary action imports the dataset', async () => {
     const api = setup()
     render(<PyqScreen />)
@@ -753,7 +802,9 @@ describe('PYQ screen', () => {
       await screen.findByRole('combobox', { name: /practice topic/i }),
       'percentages'
     )
+    await userEvent.selectOptions(screen.getByLabelText('Practice time limit'), '60')
     await userEvent.click(screen.getByRole('button', { name: /start CSAT practice/i }))
+    expect(await screen.findByRole('timer', { name: 'Practice time remaining' })).toBeVisible()
     expect(await screen.findByText('Synthetic price exercise.')).toBeInTheDocument()
     expect(screen.queryByText(/answer: 30 INR/i)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('radio', { name: /30 INR/i }))

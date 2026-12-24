@@ -16,6 +16,7 @@ import { Button } from '../components/ui/button'
 import { petEvent } from '../lib/pet'
 import { AnnotationPanel } from './annotation-panel'
 import { SourceAnswerPanel } from './source-answer-panel'
+import { StudyCardPanel } from './study-card-panel'
 
 function messageOf(e: unknown): string {
   if (e instanceof ApiError) {
@@ -72,6 +73,7 @@ export function BookmarkPanel({
   const [pick, setPick] = useState('')
   const [annotation, setAnnotation] = useState<{ key: string; chunkId: number } | null>(null)
   const [ask, setAsk] = useState<{ key: string; chunkId: number } | null>(null)
+  const [practice, setPractice] = useState<{ key: string; chunkId: number } | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -94,8 +96,10 @@ export function BookmarkPanel({
     setPreviousPageKey(key)
     setAsk(null)
     setAnnotation(null)
+    setPractice(null)
   }
   if (annotationsLocked && annotation) setAnnotation(null)
+  if (annotationsLocked && practice) setPractice(null)
   const visible = chunkResult?.key === key ? chunkResult : null
   const chunks = visible?.chunks
   useEffect(() => {
@@ -251,7 +255,9 @@ export function BookmarkPanel({
       <ol className="flex flex-col gap-2">
         {chunks?.map((c) => (
           <li key={c.id} className="rounded-lg border border-line p-2 text-sm">
-            <p className="mb-2 text-muted">{snippet(c.text)}</p>
+            {!(practice?.key === key && practice.chunkId === c.id) && (
+              <p className="mb-2 text-muted">{snippet(c.text)}</p>
+            )}
             {here ? (
               <Button
                 disabled={saving || beforeStart(c)}
@@ -287,7 +293,10 @@ export function BookmarkPanel({
             <Button
               variant="ghost"
               aria-label={`Ask from paragraph ${c.ordinal + 1}`}
-              onClick={() => setAsk({ key, chunkId: c.id })}
+              onClick={() => {
+                setPractice(null)
+                setAsk({ key, chunkId: c.id })
+              }}
             >
               Ask from this passage
             </Button>
@@ -295,10 +304,34 @@ export function BookmarkPanel({
               <Button
                 variant="ghost"
                 aria-label={`Annotate paragraph ${c.ordinal + 1}`}
-                onClick={() => setAnnotation({ key, chunkId: c.id })}
+                onClick={() => {
+                  setPractice(null)
+                  setAnnotation({ key, chunkId: c.id })
+                }}
               >
                 Annotate paragraph
               </Button>
+            )}
+            {!annotationsLocked && (
+              <Button
+                variant="ghost"
+                aria-label={`Practice recall from paragraph ${c.ordinal + 1}`}
+                onClick={() => {
+                  setAsk(null)
+                  setAnnotation(null)
+                  setPractice({ key, chunkId: c.id })
+                }}
+              >
+                Practice recall
+              </Button>
+            )}
+            {!annotationsLocked && practice?.key === key && practice.chunkId === c.id && (
+              <StudyCardPanel
+                key={`${key}:${c.id}:${c.char_start}:${c.char_end}:${c.text}`}
+                documentId={documentId}
+                chunk={c}
+                onClose={() => setPractice(null)}
+              />
             )}
             {!annotationsLocked && annotation?.key === key && annotation.chunkId === c.id && (
               <AnnotationPanel

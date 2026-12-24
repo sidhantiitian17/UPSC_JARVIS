@@ -5,6 +5,7 @@ import type {
   BackupExportResult,
   BackupRestoreResult,
   FocusApi,
+  LocalDocumentInboxResult,
   PetApi,
   SecretsApi,
   SidecarState
@@ -40,6 +41,11 @@ contextBridge.exposeInMainWorld('jarvis', {
   exportStudyBackup: (): Promise<BackupExportResult> => ipcRenderer.invoke('backup:export'),
   restoreStudyBackup: (): Promise<BackupRestoreResult> => ipcRenderer.invoke('backup:restore'),
   pickFolder: (): Promise<string | null> => ipcRenderer.invoke('dialog:pickFolder'),
+  previewLocalDocumentInbox: (): Promise<LocalDocumentInboxResult> =>
+    ipcRenderer.invoke('dialog:previewLocalDocumentInbox'),
+  refreshLocalDocumentInbox: (): Promise<LocalDocumentInboxResult> =>
+    ipcRenderer.invoke('documentInbox:refresh'),
+  stopLocalDocumentInbox: (): Promise<void> => ipcRenderer.invoke('documentInbox:stop'),
   idleSeconds: (): Promise<number> => ipcRenderer.invoke('system:idleSeconds'),
   pickPdf: (): Promise<string | null> => ipcRenderer.invoke('dialog:pickPdf'),
   // Dropped files: the sandboxed renderer cannot read paths itself, so ask Electron's webUtils.

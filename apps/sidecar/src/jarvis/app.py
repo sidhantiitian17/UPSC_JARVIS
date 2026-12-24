@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from jarvis import __version__
 from jarvis.llm.providers import build_providers
+from jarvis.routers import coach as coach_router
 from jarvis.routers import coverage as coverage_router
 from jarvis.routers import csat as csat_router
 from jarvis.routers import current_affairs as current_affairs_router
@@ -25,9 +26,12 @@ from jarvis.routers import mains as mains_router
 from jarvis.routers import planner as planner_router
 from jarvis.routers import privacy as privacy_router
 from jarvis.routers import pyq as pyq_router
+from jarvis.routers import pyq_explore as pyq_explore_router
 from jarvis.routers import review as review_router
 from jarvis.routers import sessions as sessions_router
 from jarvis.routers import settings as settings_router
+from jarvis.routers import speech as speech_router
+from jarvis.routers import study_agent as study_agent_router
 from jarvis.routers import syllabus as syllabus_router
 from jarvis.routers import vault_dashboard as vault_dashboard_router
 from jarvis.security import MIN_TOKEN_LENGTH, make_token_dependency
@@ -71,9 +75,12 @@ def create_app(
     def health() -> Health:
         return Health(status="ok", version=__version__)
 
+    app.include_router(coach_router.build_router(state), dependencies=[Depends(require_token)])
+    app.include_router(speech_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(settings_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(library_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(sessions_router.build_router(state), dependencies=[Depends(require_token)])
+    app.include_router(study_agent_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(gate_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(review_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(coverage_router.build_router(state), dependencies=[Depends(require_token)])
@@ -88,6 +95,7 @@ def create_app(
     )
     app.include_router(focus_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(pyq_router.build_router(state), dependencies=[Depends(require_token)])
+    app.include_router(pyq_explore_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(csat_router.build_router(), dependencies=[Depends(require_token)])
     app.include_router(mains_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(

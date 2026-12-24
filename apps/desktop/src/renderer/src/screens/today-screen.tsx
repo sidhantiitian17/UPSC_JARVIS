@@ -19,9 +19,12 @@ import { RecoveryCard } from '../planner/recovery-card'
 import { HorizonCard } from '../planner/horizon-card'
 import { ReviewSession } from '../review/review-session'
 import { SCREEN_META } from '../screens'
+import { localStudyDay } from '../today/daily-coach'
+import { DailyCoachCard } from '../today/daily-coach-card'
 import { EveningPreview } from '../today/evening-preview'
 import { StartRitual } from '../today/start-ritual'
 import { StudyDesk } from '../today/study-desk'
+import { LectureFeed } from '../lecture/lecture-feed'
 
 function cellShade(minutes: number): string {
   if (minutes <= 0) return 'bg-surface-2'
@@ -143,7 +146,18 @@ export function TodayScreen(): React.JSX.Element {
   const [resumingGate, setResumingGate] = useState(false)
   const [resumeError, setResumeError] = useState<string | null>(null)
 
-  const dashboardKey = `${reloads}:${gate.gateRevision}`
+  const [studyDay, setStudyDay] = useState(() => localStudyDay(new Date()))
+  useEffect(() => {
+    const refreshDay = (): void => setStudyDay(localStudyDay(new Date()))
+    const timer = window.setInterval(refreshDay, 30_000)
+    document.addEventListener('visibilitychange', refreshDay)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refreshDay)
+    }
+  }, [])
+
+  const dashboardKey = `${studyDay}:${reloads}:${gate.gateRevision}`
   // undefined means the current request is in flight, not an empty schedule.
   const data = dashboard?.key === dashboardKey ? dashboard.data : undefined
   useEffect(() => {
@@ -239,6 +253,19 @@ export function TodayScreen(): React.JSX.Element {
 
       {game && <ProgressCard g={game} />}
 
+      <DailyCoachCard
+        metricsDay={data?.heatmap.at(-1)?.date ?? null}
+        metrics={
+          data
+            ? {
+                waiting: waiting !== null,
+                due: data.due_cards,
+                allowance: data.review_remaining_today,
+                verified: data.verified_minutes_today
+              }
+            : null
+        }
+      />
       <PlanCard />
       <HorizonCard />
       <RecoveryCard />
@@ -313,6 +340,7 @@ export function TodayScreen(): React.JSX.Element {
       )}
 
       <StudyDesk />
+      <LectureFeed />
     </section>
   )
 }

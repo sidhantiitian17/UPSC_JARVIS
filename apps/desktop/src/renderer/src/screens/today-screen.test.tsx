@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -268,4 +268,47 @@ describe('Today screen', () => {
     await screen.findByRole('button', { name: /having a rough day/i })
     expect(primaries()).toHaveLength(1)
   })
+})
+
+it('fetches a fresh dashboard at midnight without remounting or reusing yesterday’s brief', async () => {
+  const day1 = new Date(2026, 11, 26, 23, 59, 45)
+  vi.useFakeTimers()
+  vi.setSystemTime(day1)
+  localStorage.setItem('jarvis.local-daily-coach.v1', '{"time":"00:00","dismissedDay":null}')
+  const api = setup(
+    dash({ verified_minutes_today: 12, heatmap: [{ date: '2026-12-26', minutes: 12 }] })
+  )
+  try {
+    await act(async () => {
+      renderToday()
+    })
+    expect(
+      screen.getByText(
+        '12 verified minutes today. Choose the next study block in your plan and finish it with recall.'
+      )
+    ).toBeInTheDocument()
+
+    let resolveToday: (value: { status: number; body: object }) => void = () => undefined
+    const previous = api.getMockImplementation()!
+    api.mockImplementation((req: { path: string }) => {
+      return req.path === '/dashboard/today'
+        ? new Promise((resolve) => {
+            resolveToday = resolve
+          })
+        : previous(req)
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000)
+    })
+    expect(screen.queryByText(/12 verified minutes today\. Choose/)).not.toBeInTheDocument()
+    expect(screen.getByText('Loading study dashboard…')).toBeInTheDocument()
+
+    await act(async () => {
+      resolveToday({ status: 200, body: dash({ heatmap: [{ date: '2026-12-27', minutes: 0 }] }) })
+    })
+    expect(screen.getByText(/0 verified minutes today\. Choose/)).toBeInTheDocument()
+  } finally {
+    localStorage.removeItem('jarvis.local-daily-coach.v1')
+    vi.useRealTimers()
+  }
 })

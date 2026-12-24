@@ -5,10 +5,11 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query
+from fastapi import Path as PathParam
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
 from jarvis.library.service import IndexedPdfChanged, IndexedPdfMissing
-from jarvis.pyq import bouncers, drill, practice, sectional, sources, three_pass
+from jarvis.pyq import bouncers, distractors, drill, notebook, practice, sectional, sources, three_pass
 from jarvis.pyq.importer import import_dataset
 from jarvis.pyq.insights import practice_insights
 from jarvis.pyq.provenance import owner_answer, question_revision
@@ -490,6 +491,62 @@ class BouncerOut(BaseModel):
     current: bool
 
 
+class DistractorOption(BaseModel):
+    choice: str
+    text: str
+    note: str
+
+
+class DistractorNotesOut(BaseModel):
+    revision: str
+    version: int
+    options: list[DistractorOption]
+
+
+class DistractorNotesIn(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    revision: str = Field(pattern=r"^[0-9a-f]{64}$")
+    version: int = Field(ge=0)
+    notes: dict[str, str] = Field(max_length=3)
+    confirmed: bool
+
+
+class NotebookEntryOut(BaseModel):
+    question_id: str
+    revision: str
+    year: int
+    phase: str
+    paper: str
+    number: int
+    token: UUID
+    stale: bool
+    note: str | None
+
+
+class NotebookQuestionOut(BaseModel):
+    year: int
+    phase: str
+    paper: str
+    number: int
+    page: int | None
+    stem: str
+    options: list[str]
+    source_url: str | None
+    revision: str
+    entry: NotebookEntryOut | None
+
+
+class NotebookSaveIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    revision: str = Field(pattern=r"^[0-9a-f]{64}$")
+    token: UUID | None
+    note: str = Field(max_length=1000)
+
+
+class NotebookDeleteOut(BaseModel):
+    deleted: Literal[True]
+
+
 def build_router(state: AppState) -> APIRouter:
     router = APIRouter(prefix="/pyq", tags=["pyq"])
 
@@ -499,10 +556,31 @@ def build_router(state: AppState) -> APIRouter:
                 return fn()
         except KeyError as e:
             raise HTTPException(status_code=404, detail="question not found") from e
-        except sectional.SectionalConflict as e:
+        except (sectional.SectionalConflict, distractors.NoteConflict, notebook.NotebookConflict) as e:
             raise HTTPException(status_code=409, detail=str(e)) from e
         except PyqError as e:
             raise HTTPException(status_code=422, detail=str(e)) from e
+
+    @router.get("/notebook", response_model=list[NotebookEntryOut])
+    def list_notebook() -> list[dict]:
+        return guarded(lambda: notebook.entries(state.conn))
+
+    @router.get("/notebook/{qid}", response_model=NotebookQuestionOut)
+    def open_notebook(
+        qid: str, revision: Annotated[str | None, Query(pattern=r"^[0-9a-f]{64}$")] = None
+    ) -> dict:
+        return guarded(lambda: notebook.preview(state.conn, str(qid), revision))
+
+    @router.put("/notebook/{qid}", response_model=NotebookQuestionOut)
+    def save_notebook(qid: str, body: NotebookSaveIn) -> dict:
+        token = str(body.token) if body.token else None
+        return guarded(lambda: notebook.save(state.conn, str(qid), body.revision, token, body.note))
+
+    @router.delete("/notebook/{qid}/{revision}", response_model=NotebookDeleteOut)
+    def delete_notebook(
+        qid: str, revision: Annotated[str, PathParam(pattern=r"^[0-9a-f]{64}$")], token: UUID
+    ) -> dict:
+        return guarded(lambda: notebook.delete(state.conn, str(qid), revision, str(token)))
 
     @router.post("/import", response_model=ImportOut)
     def import_(body: ImportIn | None = None) -> dict:
@@ -625,6 +703,18 @@ def build_router(state: AppState) -> APIRouter:
     @router.post("/practice/{attempt_id}/autopsy", response_model=PracticeAutopsyOut)
     def autopsy_practice(attempt_id: UUID, body: PracticeAutopsyIn) -> dict:
         return guarded(lambda: practice.autopsy(state.conn, str(attempt_id), body.mistake_type))
+
+    @router.get("/practice/{attempt_id}/distractors", response_model=DistractorNotesOut)
+    def get_distractor_notes(attempt_id: UUID) -> dict:
+        return guarded(lambda: distractors.get(state.conn, str(attempt_id)))
+
+    @router.put("/practice/{attempt_id}/distractors", response_model=DistractorNotesOut)
+    def save_distractor_notes(attempt_id: UUID, body: DistractorNotesIn) -> dict:
+        return guarded(
+            lambda: distractors.save(
+                state.conn, str(attempt_id), body.revision, body.version, body.notes, body.confirmed
+            )
+        )
 
     @router.get("/practice/{attempt_id}/traps", response_model=PracticeTrapsOut)
     def practice_traps(attempt_id: UUID) -> dict:

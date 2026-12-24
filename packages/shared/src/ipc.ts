@@ -35,3 +35,13 @@ export type BackupExportResult =
 export type BackupRestoreResult =
   | { kind: 'restored'; path: string }
   | { kind: 'cancelled' | 'busy' | 'exists' | 'invalid' | 'unavailable' | 'error' }
+
+/** Native-picked foreground folder preview; no absolute paths, contents, or hashes cross the bridge. */
+export type LocalDocumentInboxResult =
+  | {
+      status: 'ok'
+      documents: { name: string; bytes: number }[]
+      duplicateCount: number
+      limited: boolean
+    }
+  | { status: 'cancelled' | 'busy' | 'unavailable' }

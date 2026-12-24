@@ -29,7 +29,18 @@ MAX_ARCHIVE = 513 << 20
 MAX_MANIFEST = 4 << 10
 BLOCK_SIZE = 1 << 20
 TRANSIENT_TABLES = ("llm_cache", "llm_queue", "llm_usage", "focus_sample")
-LOCAL_PATH_KEYS = ("vault_path", "library_path", "local_model_setup", "focus_guard_enabled")
+# Device-local paths, consent, transport destinations and route generations
+# must neither leave this profile nor be accepted from a forged restore.
+LOCAL_PATH_KEYS = (
+    "vault_path",
+    "library_path",
+    "local_model_setup",
+    "focus_guard_enabled",
+    "study_coach_route",
+    "study_coach_revision",
+    "study_speech_route",
+    "study_speech_revision",
+)
 LOCAL_KEY_PLACEHOLDERS = ",".join("?" for _ in LOCAL_PATH_KEYS)
 EOCD = struct.Struct("<4s4H2IH")
 

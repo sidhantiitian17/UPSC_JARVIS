@@ -5,6 +5,7 @@ import { Card } from '../components/ui/card'
 import { BackupPanel } from './backup-panel'
 import { RestorePanel } from './restore-panel'
 import { useGate } from '../gate/gate-host'
+import { FEED_KEY } from '../lecture/feed'
 import type { PrivacyDeleteRequest } from './privacy-delete-dialog'
 
 export function PrivacyPanel(): React.JSX.Element {
@@ -43,11 +44,42 @@ export function PrivacyPanel(): React.JSX.Element {
 
   const confirmDelete = async (id: PrivacyDeleteRequest['id']): Promise<boolean> => {
     try {
+      if (id === 'local_lecture_feed') return false
       await deletePrivacyCategory(id)
       return true
     } catch {
       return false
     }
+  }
+
+  // A malformed saved list is still local data and can be cleared. Never infer a lecture count.
+  let lectureList: string | null = null
+  let lectureStorageAvailable = true
+  try {
+    lectureList = localStorage.getItem(FEED_KEY)
+  } catch {
+    lectureStorageAvailable = false
+  }
+
+  function clearLectureList(): void {
+    const expected = lectureList
+    if (expected === null || !lectureStorageAvailable) return
+    requestPrivacyDelete({
+      id: 'local_lecture_feed',
+      title: 'local lecture list',
+      count: 1,
+      warning:
+        'This removes the entire saved lecture list from this desktop profile only. Other study data and backups are unchanged.',
+      onConfirm: async () => {
+        try {
+          if (localStorage.getItem(FEED_KEY) !== expected) return false
+          localStorage.removeItem(FEED_KEY)
+          return localStorage.getItem(FEED_KEY) === null
+        } catch {
+          return false
+        }
+      }
+    })
   }
 
   return (
@@ -129,6 +161,23 @@ export function PrivacyPanel(): React.JSX.Element {
         </>
       )}
 
+      <section className="flex flex-col items-start gap-2 rounded-lg border border-line p-4">
+        <h3 className="font-semibold">Local lecture list</h3>
+        <p className="text-sm text-muted">
+          Saved in this desktop profile only, not included in study backups or restored into a new
+          database. Clear it separately from study history.
+        </p>
+        <p role="status" className="text-sm text-muted">
+          {!lectureStorageAvailable
+            ? 'Local lecture storage is unavailable.'
+            : lectureList === null
+              ? 'No saved local lecture list.'
+              : 'A local lecture list is saved.'}
+        </p>
+        <Button disabled={lectureList === null || privacyPending} onClick={clearLectureList}>
+          Clear local lecture list
+        </Button>
+      </section>
       <BackupPanel />
       <RestorePanel />
     </Card>

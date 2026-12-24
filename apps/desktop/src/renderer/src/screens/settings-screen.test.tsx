@@ -488,3 +488,11 @@ describe('vault dashboard snapshot', () => {
     expect(receipt).toHaveTextContent('A temporary staging file may remain in the original vault.')
   })
 })
+
+it('offers the manual NotebookLM handoff from Settings', async () => {
+  setup()
+  render(<SettingsScreen />)
+  const card = within(await screen.findByRole('region', { name: 'NotebookLM' }))
+  expect(card.getByRole('checkbox', { name: /only upload/i })).not.toBeChecked()
+  expect(card.queryByRole('link')).not.toBeInTheDocument()
+})

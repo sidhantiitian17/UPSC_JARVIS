@@ -39,6 +39,10 @@ export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element
   const [receipts, setReceipts] = useState<Record<number, CsatReceipt>>({})
   const [topic, setTopic] = useState<CsatStart['topic']>('mixed')
   const [size, setSize] = useState<CsatStart['size']>(5)
+  const [secondsPerQuestion, setSecondsPerQuestion] = useState(0)
+  const [deadline, setDeadline] = useState<number | null>(null)
+  const [remaining, setRemaining] = useState(0)
+  const [resumePending, setResumePending] = useState(false)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -49,6 +53,7 @@ export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element
       .then((current) => {
         if (!alive || !current) return
         setSession(current)
+        setResumePending(true)
         setTopic(current.topic)
         setSize(current.size)
         setPosition(current.items.find((item) => !item.answered)?.position ?? 1)
@@ -60,6 +65,16 @@ export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element
     }
   }, [])
 
+  useEffect(() => {
+    if (deadline === null) return
+    const update = (): void =>
+      setRemaining(Math.max(0, Math.ceil((deadline - performance.now()) / 1000)))
+    const interval = window.setInterval(update, 250)
+    return () => window.clearInterval(interval)
+  }, [deadline])
+
+  const timedOut = deadline !== null && remaining === 0
+
   async function act(action: () => Promise<void>): Promise<void> {
     setBusy(true)
     setError(null)
@@ -68,6 +83,8 @@ export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element
     } catch (e) {
       if (session && e instanceof ApiError && e.status === 404) {
         setSession(null)
+        setDeadline(null)
+        setSecondsPerQuestion(0)
         setReceipts({})
         setSelected(null)
         setError('This practice set is no longer available. Start a fresh set.')
@@ -82,7 +99,11 @@ export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element
   async function begin(): Promise<void> {
     await act(async () => {
       const set = await startCsat({ topic, size })
+      const totalSeconds = secondsPerQuestion * set.size
+      setRemaining(totalSeconds)
+      setDeadline(totalSeconds ? performance.now() + totalSeconds * 1000 : null)
       setSession(set)
+      setResumePending(false)
       setPosition(set.items.find((item) => !item.answered)?.position ?? 1)
       setSelected(null)
       setReceipts({})
@@ -90,7 +111,12 @@ export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element
   }
 
   async function check(): Promise<void> {
-    if (!session || !selected) return
+    if (!session || !selected || busy || resumePending) return
+    if (deadline !== null && performance.now() >= deadline) {
+      setRemaining(0)
+      setSelected(null)
+      return
+    }
     await act(async () => {
       const receipt = await answerCsat(session.session_id, position, selected)
       setReceipts((previous) => ({ ...previous, [receipt.position]: receipt }))
@@ -175,7 +201,25 @@ export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element
               <option value="10">10 questions</option>
             </select>
           </label>
-          <p className="text-sm text-muted">An unfinished set with the same choices resumes.</p>
+          <label className="flex flex-col gap-1 text-sm">
+            Practice time limit
+            <select
+              className="min-h-10 rounded-lg border border-line bg-app-bg px-2"
+              value={secondsPerQuestion}
+              disabled={busy}
+              onChange={(e) => setSecondsPerQuestion(Number(e.target.value))}
+            >
+              <option value={0}>Untimed</option>
+              <option value={60}>60 seconds per question</option>
+              <option value={90}>90 seconds per question</option>
+              <option value={120}>120 seconds per question</option>
+            </select>
+          </label>
+          <p className="text-sm text-muted">
+            An unfinished set with the same choices resumes. Timing is one local countdown for the
+            whole set, including resumed questions, not an exam score or server-enforced deadline.
+            Leaving this screen discards the timer, but not recorded choices.
+          </p>
           <div>
             <Button variant="primary" disabled={busy} onClick={() => void begin()}>
               Start CSAT practice
@@ -183,13 +227,45 @@ export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element
           </div>
         </Card>
       )}
-      {session && question && (
+      {session && resumePending && (
+        <Card className="space-y-3">
+          <p>A previous local practice set is available. Its timer is not retained.</p>
+          <Button onClick={() => setResumePending(false)}>Continue untimed</Button>
+          <Button
+            onClick={() => {
+              setResumePending(false)
+              setSession(null)
+            }}
+          >
+            Back to CSAT setup
+          </Button>
+        </Card>
+      )}
+      {session && !resumePending && question && (
         <>
           <p className="text-sm text-muted">
             Question {position} of {session.size} · {topics[question.topic]} · {answered} answered
           </p>
+          {deadline !== null &&
+            answered !== session.size &&
+            (timedOut ? (
+              <p role="status">
+                Time is up. Review recorded answers or return to setup for untimed practice.
+              </p>
+            ) : (
+              <p
+                role="timer"
+                aria-label="Practice time remaining"
+                className="text-xl font-semibold tabular-nums"
+              >
+                {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}
+              </p>
+            ))}
           <Card>
-            <fieldset disabled={busy || question.answered} className="flex flex-col gap-2">
+            <fieldset
+              disabled={busy || question.answered || timedOut}
+              className="flex flex-col gap-2"
+            >
               <legend className="mb-2 whitespace-pre-wrap font-semibold">{question.prompt}</legend>
               {question.options.map((option, i) => (
                 <label
@@ -209,7 +285,11 @@ export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element
           </Card>
           {!question.answered && (
             <div>
-              <Button variant="primary" disabled={busy || !selected} onClick={() => void check()}>
+              <Button
+                variant="primary"
+                disabled={busy || !selected || timedOut}
+                onClick={() => void check()}
+              >
                 Check my answer
               </Button>
             </div>
@@ -249,6 +329,9 @@ export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element
               disabled={busy}
               onClick={() => {
                 setSession(null)
+                setDeadline(null)
+                setSecondsPerQuestion(0)
+                setReceipts({})
                 setError(null)
                 setSelected(null)
               }}

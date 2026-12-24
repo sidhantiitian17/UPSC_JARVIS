@@ -14,6 +14,8 @@ from jarvis.guards.service import sleep_config
 from jarvis.llm.client import AllProvidersFailed
 from jarvis.llm.local_setup import LocalSetupIn, LocalSetupOut, SetupConflict, SetupRevision
 from jarvis.llm.types import Message
+from jarvis.routers.coach import allowed_coach_secret, secret_in_coach_route
+from jarvis.routers.speech import allowed_speech_secret, secret_in_speech_route
 from jarvis.state import AppState
 
 
@@ -181,18 +183,29 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.put("/secrets/{name}", response_model=SecretOut)
     def put_secret(name: str, body: SecretIn) -> SecretOut:
-        if name not in allowed_secret_names():
-            raise HTTPException(status_code=404, detail="unknown secret name")
         with state.lock:
+            if (
+                name not in allowed_secret_names()
+                and not allowed_coach_secret(state, name)
+                and not allowed_speech_secret(state, name)
+            ):
+                raise HTTPException(status_code=404, detail="unknown secret name")
+            if secret_in_coach_route(state, body.value) or secret_in_speech_route(state, body.value):
+                raise HTTPException(422, "Credential appears in router configuration")
             state.secrets.set(name, body.value)
             state.rebuild_llm()
         return SecretOut(name=name, set=True)
 
     @router.delete("/secrets/{name}", response_model=SecretOut)
     def delete_secret(name: str) -> SecretOut:
-        if name not in allowed_secret_names():
-            raise HTTPException(status_code=404, detail="unknown secret name")
         with state.lock:
+            if (
+                name not in allowed_secret_names()
+                and not allowed_coach_secret(state, name)
+                and not allowed_speech_secret(state, name)
+                and not (name.startswith(("coach_", "speech_")) and state.secrets.has(name))
+            ):
+                raise HTTPException(status_code=404, detail="unknown secret name")
             state.secrets.set(name, "")
             state.rebuild_llm()
         return SecretOut(name=name, set=False)

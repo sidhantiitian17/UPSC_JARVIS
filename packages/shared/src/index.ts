@@ -22,6 +22,7 @@ export type {
   BackupExportResult,
   BackupRestoreResult,
   FocusApi,
+  LocalDocumentInboxResult,
   PetApi,
   SecretsApi,
   SidecarState

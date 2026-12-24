@@ -4,6 +4,7 @@ import type {
   BackupExportResult,
   BackupRestoreResult,
   FocusApi,
+  LocalDocumentInboxResult,
   PetApi,
   SecretsApi,
   SidecarState
@@ -21,6 +22,9 @@ declare global {
       exportStudyBackup: () => Promise<BackupExportResult>
       restoreStudyBackup: () => Promise<BackupRestoreResult>
       pickFolder: () => Promise<string | null>
+      previewLocalDocumentInbox: () => Promise<LocalDocumentInboxResult>
+      refreshLocalDocumentInbox: () => Promise<LocalDocumentInboxResult>
+      stopLocalDocumentInbox: () => Promise<void>
       pickPdf: () => Promise<string | null>
       idleSeconds: () => Promise<number>
       pathForFile: (file: File) => string

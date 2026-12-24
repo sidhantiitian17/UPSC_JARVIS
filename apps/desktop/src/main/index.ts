@@ -1,10 +1,19 @@
-import { app, shell, BrowserWindow, ipcMain, safeStorage, dialog, powerMonitor } from 'electron'
+import {
+  app,
+  shell,
+  BrowserWindow,
+  ipcMain,
+  safeStorage,
+  dialog,
+  powerMonitor,
+  type IpcMainInvokeEvent
+} from 'electron'
 import { existsSync } from 'fs'
 import { randomBytes } from 'crypto'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
-import type { ApiRequest, SidecarState } from '@jarvis/shared'
+import type { ApiRequest, LocalDocumentInboxResult, SidecarState } from '@jarvis/shared'
 import { createApiProxy } from './api-proxy'
 import { BACKUP_CONFIRM, BACKUP_SAVE, createBackupFlow, createBackupWriter } from './study-backup'
 import {
@@ -15,6 +24,10 @@ import {
   RESTORE_OPEN,
   RESTORE_SAVE
 } from './study-restore'
+import {
+  createLocalDocumentInboxSession,
+  isLocalDocumentInboxMainFrame
+} from './local-document-inbox'
 import { createSecretStore } from './secret-store'
 import { createFocusGuard } from './focus/focus-guard'
 import { readActiveWindow } from './focus/active-window'
@@ -236,6 +249,74 @@ app.whenReady().then(() => {
     }
     const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
     return res.canceled ? null : (res.filePaths[0] ?? null)
+  })
+
+  const assertInboxSender = (event: IpcMainInvokeEvent): void => {
+    if (!isLocalDocumentInboxMainFrame(event.senderFrame, event.sender.mainFrame)) {
+      throw new Error('Inbox requires the active main frame')
+    }
+    assertTrusted(event.senderFrame?.url)
+  }
+  const inbox = createLocalDocumentInboxSession()
+  let inboxDialogBusy = false
+  let inboxOwner: BrowserWindow | null = null
+  const inboxLifecycleInstalled = new WeakSet<BrowserWindow>()
+  const ownerForeground = (win: BrowserWindow): boolean =>
+    inboxOwner === win && !win.isDestroyed() && win.isVisible() && win.isFocused()
+  const stopInbox = (): void => {
+    inbox.stop()
+    inboxOwner = null
+  }
+  app.on('before-quit', stopInbox)
+
+  ipcMain.handle(
+    'dialog:previewLocalDocumentInbox',
+    async (event): Promise<LocalDocumentInboxResult> => {
+      assertInboxSender(event)
+      if (inboxDialogBusy) return { status: 'busy' }
+      const win = BrowserWindow.fromWebContents(event.sender)
+      if (!win || !win.isFocused()) return { status: 'unavailable' }
+      if (inboxOwner !== win) {
+        stopInbox()
+        inboxOwner = win
+      }
+      if (!inboxLifecycleInstalled.has(win)) {
+        inboxLifecycleInstalled.add(win)
+        const revoke = (): void => {
+          if (inboxOwner === win) stopInbox()
+        }
+        win.once('closed', revoke)
+        win.webContents.on('did-finish-load', revoke)
+        win.webContents.on('render-process-gone', revoke)
+      }
+      inboxDialogBusy = true
+      try {
+        return await inbox.start(
+          async () => {
+            const res = await dialog.showOpenDialog(win, {
+              title: 'Watch a folder containing only PDFs you may use',
+              properties: ['openDirectory']
+            })
+            if (res.canceled || win.isDestroyed()) return null
+            assertInboxSender(event)
+            return res.filePaths[0] ?? null
+          },
+          () => ownerForeground(win)
+        )
+      } finally {
+        inboxDialogBusy = false
+      }
+    }
+  )
+  ipcMain.handle('documentInbox:refresh', (event): Promise<LocalDocumentInboxResult> => {
+    assertInboxSender(event)
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win || win !== inboxOwner) return Promise.resolve({ status: 'cancelled' })
+    return inbox.refresh(() => ownerForeground(win))
+  })
+  ipcMain.handle('documentInbox:stop', (event) => {
+    assertInboxSender(event)
+    if (inboxOwner && BrowserWindow.fromWebContents(event.sender) === inboxOwner) stopInbox()
   })
 
   const pet = createPetService({ transport: createOpenPetsTransport() })

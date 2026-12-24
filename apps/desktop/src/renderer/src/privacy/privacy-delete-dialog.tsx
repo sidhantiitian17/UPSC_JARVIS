@@ -2,11 +2,14 @@ import { useLayoutEffect, useRef } from 'react'
 import type { PrivacySummary } from '../api/client'
 import { Button } from '../components/ui/button'
 
+type PrivacyId = PrivacySummary['categories'][number]['id'] | 'local_lecture_feed'
+
 export type PrivacyDeleteRequest = Pick<
   PrivacySummary['categories'][number],
-  'id' | 'title' | 'count' | 'warning'
+  'title' | 'count' | 'warning'
 > & {
-  onConfirm: (id: PrivacySummary['categories'][number]['id']) => Promise<boolean>
+  id: PrivacyId
+  onConfirm: (id: PrivacyId) => Promise<boolean>
 }
 
 export function PrivacyDeleteDialog({

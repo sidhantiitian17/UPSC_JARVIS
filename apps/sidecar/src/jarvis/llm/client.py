@@ -4,6 +4,7 @@ import hashlib
 import json
 import sqlite3
 from collections.abc import Mapping
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -68,19 +69,26 @@ class LLMClient:
     """
 
     def __init__(
-        self, conn: sqlite3.Connection, routing: RoutingConfig, providers: Mapping[str, Provider]
+        self,
+        conn: sqlite3.Connection,
+        routing: RoutingConfig,
+        providers: Mapping[str, Provider],
+        *,
+        record_lock: AbstractContextManager | None = None,
     ) -> None:
         self._conn, self._routing, self._providers = conn, routing, providers
+        self._record_lock = record_lock
 
     def _record(
         self, provider: str, model: str, task: str, tin: int | None, tout: int | None, status: str, hit: int
     ) -> None:
         # The ledger holds metadata only: never prompt text and never keys.
-        self._conn.execute(
-            "insert into llm_usage(ts,provider,model,task,tokens_in,tokens_out,status,cache_hit) "
-            "values (?,?,?,?,?,?,?,?)",
-            (_now(), provider, model, task, tin, tout, status, hit),
-        )
+        with self._record_lock if self._record_lock is not None else nullcontext():
+            self._conn.execute(
+                "insert into llm_usage(ts,provider,model,task,tokens_in,tokens_out,status,cache_hit) "
+                "values (?,?,?,?,?,?,?,?)",
+                (_now(), provider, model, task, tin, tout, status, hit),
+            )
 
     def complete(
         self,
@@ -93,10 +101,11 @@ class LLMClient:
         local_only: bool = False,
         timeout: float = 60.0,
         repair_schema: bool = True,
+        cache_enabled: bool = True,
     ) -> LLMResult:
         ladder = self._routing.tasks[task].ladder  # KeyError for unknown tasks
         key = None
-        if not local_only:
+        if cache_enabled and not local_only:
             key = hashlib.sha256(
                 _canon(
                     {

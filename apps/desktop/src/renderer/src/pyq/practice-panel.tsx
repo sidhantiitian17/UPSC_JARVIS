@@ -13,6 +13,7 @@ import {
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { PracticeSourcePanel } from './practice-source-panel'
+import { DistractorNotes } from './distractor-notes'
 import { WordingCues } from './trap-lab'
 
 const choices = ['a', 'b', 'c', 'd'] as const
@@ -219,6 +220,9 @@ export function PracticePanel({
           <div>
             <Button onClick={() => onThreePass(attempt)}>Open three-pass plan</Button>
           </div>
+        )}
+        {(result?.outcome === 'correct' || result?.outcome === 'incorrect') && (
+          <DistractorNotes key={attempt.attempt_id} attemptId={attempt.attempt_id} />
         )}
         {result && <WordingCues attemptId={attempt.attempt_id} />}
         {result?.confidence_pct != null && (

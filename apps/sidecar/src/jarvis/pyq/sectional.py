@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 from collections import Counter
@@ -9,8 +10,10 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from jarvis.db.migrate import transaction
+from jarvis.pyq.explore import selection
 from jarvis.pyq.provenance import CHOICES, owner_answer, question_revision
 from jarvis.pyq.service import PyqError, get_question
+from jarvis.pyq.service import _row as question_from_row
 
 _SECONDS_PER_ITEM = 72
 _SIZES = (5, 10, 20)
@@ -33,6 +36,13 @@ def _eligible(q: dict) -> bool:
     )
 
 
+def _read_question(conn: sqlite3.Connection, qid: str) -> dict | None:
+    try:
+        return get_question(conn, qid)
+    except (KeyError, json.JSONDecodeError):
+        return None
+
+
 def available_topics(conn: sqlite3.Connection) -> list[dict]:
     eligible: dict[str, bool] = {}
     counts: Counter[str] = Counter()
@@ -45,7 +55,8 @@ def available_topics(conn: sqlite3.Connection) -> list[dict]:
     ):
         qid, topic = row["pyq_id"], row["id"]
         if qid not in eligible:
-            eligible[qid] = _eligible(get_question(conn, qid))
+            q = _read_question(conn, qid)
+            eligible[qid] = q is not None and _eligible(q)
         if eligible[qid]:
             counts[topic] += 1
             titles[topic] = row["title"]
@@ -147,38 +158,110 @@ def start(conn: sqlite3.Connection, topic: str, size: int, rubric: str) -> dict:
             "order by p.year desc,p.number,p.id",
             (topic,),
         ):
-            q = get_question(conn, row["id"])
-            if not _eligible(q):
+            q = _read_question(conn, row["id"])
+            if q is None or not _eligible(q):
                 continue
-            items.append(
-                {
-                    "position": len(items) + 1,
-                    "question_id": q["id"],
-                    "year": q["year"],
-                    "number": q["number"],
-                    "page": q["page"],
-                    "stem": q["stem"],
-                    "options": q["options"],
-                    "source_url": q["source_url"],
-                    "revision": question_revision(q),
-                }
-            )
+            items.append(_slot(q, len(items) + 1))
             if len(items) == size:
                 break
         if len(items) != size:
             raise PyqError(
                 f"This topic has only {len(items)} owner-confirmed questions. Choose a smaller set."
             )
-        at = datetime.now(UTC)
-        expires = at + timedelta(seconds=_SECONDS_PER_ITEM * size)
-        rid = str(uuid4())
-        conn.execute(
-            "insert into pyq_sectional(id,topic_id,topic_title,item_count,rubric,started_at,"
-            "expires_at,items_json) "
-            "values (?,?,?,?,?,?,?,?)",
-            (rid, topic, node["title"], size, rubric, at.isoformat(), expires.isoformat(), json.dumps(items)),
-        )
-        return _view(_row(conn, rid))
+        return _insert_run(conn, topic, node["title"], size, rubric, items)
+
+
+def _slot(q: dict, position: int) -> dict:
+    return {
+        "position": position,
+        "question_id": q["id"],
+        "year": q["year"],
+        "number": q["number"],
+        "page": q["page"],
+        "stem": q["stem"],
+        "options": q["options"],
+        "source_url": q["source_url"],
+        "revision": question_revision(q),
+    }
+
+
+def _insert_run(
+    conn: sqlite3.Connection, topic: str, title: str, size: int, rubric: str, items: list[dict]
+) -> dict:
+    at = datetime.now(UTC)
+    expires = at + timedelta(seconds=_SECONDS_PER_ITEM * size)
+    rid = str(uuid4())
+    conn.execute(
+        "insert into pyq_sectional(id,topic_id,topic_title,item_count,rubric,started_at,"
+        "expires_at,items_json) "
+        "values (?,?,?,?,?,?,?,?)",
+        (rid, topic, title, size, rubric, at.isoformat(), expires.isoformat(), json.dumps(items)),
+    )
+    return _view(_row(conn, rid))
+
+
+def _custom_plan(
+    conn: sqlite3.Connection, *, paper: str, year: int | None, node: str | None, size: int, rubric: str
+) -> tuple[dict, str, list[dict]]:
+    if size not in _SIZES or rubric not in _RUBRICS:
+        raise PyqError("Choose 5, 10, or 20 questions and one practice rubric.")
+    prefix, conditions, args, nodes = selection(conn, paper=paper, year=year, node=node)
+    title = "Custom GS I mock" if paper == "gs-paper-1" else "Custom CSAT mock"
+    if year is not None:
+        title += f" · {year}"
+    if node is not None:
+        title += f" · {next(item['title'] for item in nodes if item['id'] == node)}"
+    selected = []
+    identities = []
+    if paper == "gs-paper-1":
+        conditions.append("p.status='verified' and p.answer_source='owner-verified' and p.answer is not null")
+        where = " and ".join(conditions)
+        for row in conn.execute(
+            f"{prefix}eligible as (select p.* from pyq p where {where}) "
+            "select * from eligible order by year desc, number, id",
+            args,
+        ):
+            q = question_from_row(row)
+            if not _eligible(q):
+                continue
+            identities.append((q["id"], question_revision(q)))
+            if len(selected) < size:
+                selected.append(_slot(q, len(selected) + 1))
+    eligible = len(identities)
+    reason = None
+    if paper == "csat":
+        reason = "Scored custom mocks currently support owner-confirmed GS I only; CSAT is browse-only."
+    elif eligible < size:
+        reason = f"Only {eligible} eligible questions match. Choose a smaller quota or change the filters."
+    # Binds the exact preview to the filters and current eligible revisions, not a credential.
+    payload = json.dumps([paper, year, node, size, rubric, title, identities])
+    preview_id = hashlib.sha256(payload.encode()).hexdigest()
+    return (
+        {"eligible": eligible, "can_start": reason is None, "preview_id": preview_id, "reason": reason},
+        title,
+        selected,
+    )
+
+
+def preview_custom(conn: sqlite3.Connection, **filters) -> dict:
+    preview, _, _ = _custom_plan(conn, **filters)
+    return preview
+
+
+def start_custom(conn: sqlite3.Connection, preview_id: str, **filters) -> dict:
+    with transaction(conn):
+        topic = f"custom:{preview_id}"
+        opened = active(conn)
+        preview, title, items = _custom_plan(conn, **filters)
+        if preview["preview_id"] != preview_id:
+            raise SectionalConflict("Your eligible questions or filters changed. Preview this mock again.")
+        if not preview["can_start"]:
+            raise PyqError(preview["reason"])
+        if opened is not None:
+            if opened["topic_id"] == topic:
+                return opened
+            raise SectionalConflict("Finish your open mini-mock before starting another.")
+        return _insert_run(conn, topic, title, filters["size"], filters["rubric"], items)
 
 
 def choose(conn: sqlite3.Connection, rid: str, position: int, choice: str | None) -> dict:
@@ -211,12 +294,8 @@ def _grade(conn: sqlite3.Connection, row: sqlite3.Row) -> dict:
     counts: Counter[str] = Counter()
     for slot in json.loads(row["items_json"]):
         p = slot["position"]
-        try:
-            q = get_question(conn, slot["question_id"])
-        except KeyError:
-            invalid.append(p)
-            continue
-        if not _eligible(q) or question_revision(q) != slot["revision"]:
+        q = _read_question(conn, slot["question_id"])
+        if q is None or not _eligible(q) or question_revision(q) != slot["revision"]:
             invalid.append(p)
             continue
         actual = owner_answer(q)
