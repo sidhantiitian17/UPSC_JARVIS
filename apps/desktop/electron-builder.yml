@@ -9,6 +9,7 @@ files:
   - '!src/*'
   - '!build/windows-x64-stage/**'
   - '!electron.vite.config.{js,ts,mjs,cjs}'
+  - '!pdf-decoders.vite.ts'
   - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
   - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'

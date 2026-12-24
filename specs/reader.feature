@@ -27,6 +27,12 @@ Feature: PDF reader
     Given a rendered page
     Then its text is selectable through a text layer aligned with the canvas
 
+  Scenario: Scanned page images are drawn
+    Given a PDF with an OCR text layer over CCITT, JBIG2 or JPEG 2000 page scans
+    When the owner opens it in the Study reader
+    Then the page image is visible, using decoders bundled with the app
+    And no decoder is fetched from the internet
+
   Scenario: A broken PDF shows a friendly error
     Given the file cannot be opened
     Then the reader shows what went wrong and a way back to the library

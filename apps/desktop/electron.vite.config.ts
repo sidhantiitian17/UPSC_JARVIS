@@ -2,6 +2,7 @@ import { resolve } from 'path'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { pdfDecoders } from './pdf-decoders.vite'
 
 export default defineConfig({
   // @jarvis/shared is TypeScript source: bundle it into main/preload instead of require()-ing it at runtime.
@@ -13,6 +14,6 @@ export default defineConfig({
         '@renderer': resolve('src/renderer/src')
       }
     },
-    plugins: [react(), tailwindcss()]
+    plugins: [react(), tailwindcss(), pdfDecoders()]
   }
 })

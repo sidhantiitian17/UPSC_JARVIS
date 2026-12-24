@@ -1,4 +1,5 @@
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import { scanDecoders } from '../lib/pdf-decoders'
 import type { PdfEngine } from './pdf-engine'
 
 /** Real engine on pdf.js (Apache-2.0). pdf.js is imported lazily so unit tests never load it. */
@@ -6,7 +7,7 @@ export const pdfjsEngine: PdfEngine = {
   async open(data) {
     const pdfjs = await import('pdfjs-dist')
     pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
-    const task = pdfjs.getDocument({ data })
+    const task = pdfjs.getDocument({ data, ...scanDecoders() })
     const doc = await task.promise
     return {
       numPages: doc.numPages,

@@ -29,6 +29,7 @@ import { modsLocaleSmoke } from './mods-locale-smoke.mjs'
 import { upscNoticeSmoke } from './upsc-notice-smoke.mjs'
 import { adaptiveInterviewSmoke } from './adaptive-interview-smoke.mjs'
 import { phoneRevisionTsvSmoke } from './phone-revision-tsv-smoke.mjs'
+import { scannedReaderSmoke } from './scanned-reader-smoke.mjs'
 import { pyqLabSmoke } from './pyq-lab-smoke.mjs'
 import { mainsArchiveSmoke } from './mains-archive-smoke.mjs'
 import { mainsArchiveAssociationSmoke } from './mains-archive-association-smoke.mjs'
@@ -2299,6 +2300,7 @@ try {
   await adaptiveInterviewSmoke(win, check)
   await pyqLabSmoke(win, check)
   await citationHighlightSmoke(win, userData, tinyPdf, check)
+  await scannedReaderSmoke(win, userData, check)
   await win.click('text=Syllabus')
   const banner = await win.locator('[role=alert]').count()
   check('no error banner', banner === 0)

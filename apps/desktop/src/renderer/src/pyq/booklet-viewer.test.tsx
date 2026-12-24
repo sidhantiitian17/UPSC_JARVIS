@@ -54,8 +54,8 @@ it('loads only bytes, bounds the canvas, disables annotations, and keeps one pag
     stopAtErrors: true
   })
   expect(config.data.buffer).not.toBe(bytes)
-  // PDF.js requires a directory-like value; this one resolves to the app's own asset.
-  expect(config.wasmUrl).toMatch(/jbig2_nowasm_fallback.*\?file=\/$/)
+  // PDF.js requires a directory-like value; this one is the app's own folder.
+  expect(config.wasmUrl).toMatch(/\/pdfjs\/$/)
   expect(new URL(config.wasmUrl).origin).toBe(window.location.origin)
   expect(config).not.toHaveProperty('url')
   expect(config).not.toHaveProperty('cMapUrl')

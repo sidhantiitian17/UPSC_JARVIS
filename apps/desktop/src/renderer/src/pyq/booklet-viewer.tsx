@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import ccittDecoderUrl from 'pdfjs-dist/wasm/jbig2_nowasm_fallback.js?url'
 import { Button } from '../components/ui/button'
+import { scanDecoders } from '../lib/pdf-decoders'
 
 const MAX_PAGES = 300
 const MAX_EDGE = 1_800
@@ -111,13 +111,11 @@ export default function BookletViewer({
         pdf.GlobalWorkerOptions.workerSrc = workerUrl
         // The worker package ships with the app. The document is byte data only;
         // no URL, external font/CMap/WASM URLs, links or executable viewer are supplied.
-        // CCITT/JBIG2 scans (the 2019 papers) need PDF.js's own bundled plain-JS decoder.
-        // PDF.js appends a fixed filename to a directory; the query keeps our hashed asset.
+        // The only exception is the app's own folder of bundled scan decoders.
         task = pdf.getDocument({
           data: new Uint8Array(bytes.slice(0)),
           useWorkerFetch: false,
-          useWasm: false,
-          wasmUrl: `${new URL(ccittDecoderUrl, window.document.baseURI).href}?file=/`,
+          ...scanDecoders(),
           isOffscreenCanvasSupported: false,
           isImageDecoderSupported: false,
           CanvasFactory: PreviewCanvasFactory,
