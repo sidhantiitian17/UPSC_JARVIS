@@ -20,10 +20,10 @@ from jarvis.gate.evidence import (
     scored_set,
 )
 from jarvis.gate.fallback import cloze_questions
+from jarvis.gate.mix import application_target, due_target
 from jarvis.study.sessions import SessionConflict
 
 MIN_Q, MAX_Q = MIN_SOURCE_QUESTIONS, 30
-BANK_SHARE = 0.2
 
 
 class GateError(ValueError):
@@ -39,9 +39,14 @@ def _now() -> str:
     return datetime.now(UTC).isoformat()
 
 
-def _range_chunks(conn: sqlite3.Connection, session: sqlite3.Row) -> list[dict]:
+def range_chunks(conn: sqlite3.Connection, session: sqlite3.Row, page_so_far: int = 0) -> list[dict]:
+    """The chunks that were read. A session without an end bookmark ends with the page `page_so_far`."""
     s = conn.execute("select page, ordinal from chunk where id = ?", (session["start_chunk_id"],)).fetchone()
     e = conn.execute("select page, ordinal from chunk where id = ?", (session["end_chunk_id"],)).fetchone()
+    if s is None:
+        return []
+    if e is None:
+        e = {"page": page_so_far, "ordinal": 2**62}
     rows = conn.execute(
         "select id, page, ordinal, text from chunk where document_id = ? "
         "and (page > ? or (page = ? and ordinal >= ?)) and (page < ? or (page = ? and ordinal <= ?)) "
@@ -136,6 +141,13 @@ def gate_view(conn: sqlite3.Connection, session_id: int) -> dict:
         "composition_version": meta.get("composition_version")
         if meta.get("composition_version") == "current-source-v2"
         else None,
+        "mix": {
+            "scored": len(questions),
+            "due_target": meta["supplement_target"],
+            "application_target": application_target(len(members.frozen or ())),
+        }
+        if open_gate and meta.get("supplement_target") is not None
+        else None,
         "questions": questions,
         "answered_question_ids": [r["id"] for r in rows if r["answered"]],
         "discarded": meta.get("discarded", 0),
@@ -177,7 +189,7 @@ def _build_gate(conn: sqlite3.Connection, session_id: int, today: date | None) -
             return gate_view(conn, session_id)
         raise SessionConflict(session_id, "The recall gate opens after the end bookmark is set.")
 
-    chunks = _range_chunks(conn, session)
+    chunks = range_chunks(conn, session)
     if not chunks:
         raise GateError("This range has no readable text to build questions from.")
     penalty = _setting(conn, "gate_penalty") or {}
@@ -211,7 +223,7 @@ def _build_gate(conn: sqlite3.Connection, session_id: int, today: date | None) -
         "short_range": position < MIN_Q,
         "source_checked_question_ids": ids,
         "composition_version": "current-source-v2",
-        "supplement_target": min(6, round(BANK_SHARE * n)),
+        "supplement_target": due_target(position),
         "source_checked_fingerprints": {str(qid): read_proof(conn, qid) for qid in ids},
     }
     conn.execute(

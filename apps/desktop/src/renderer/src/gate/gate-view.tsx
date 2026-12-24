@@ -16,6 +16,7 @@ import { Button } from '../components/ui/button'
 import { petEvent } from '../lib/pet'
 import { SessionFlashcardsPanel } from './session-flashcards-panel'
 import { DueSupplementsPanel } from './due-supplements-panel'
+import { ApplicationPanel, useApplicationPart } from './application-part'
 
 export type GateClose = { openPage?: { documentId: number; page: number } } | undefined
 type Props = { sessionId: number; documentId: number; onClose: (r?: GateClose) => void }
@@ -27,6 +28,7 @@ type Phase =
   | 'submitting'
   | 'feedback'
   | 'ready-to-score'
+  | 'application'
   | 'finishing'
   | 'result'
   | 'skipped'
@@ -63,6 +65,8 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
   const shownAt = useRef(0)
   const scoring = useRef(false)
   const levelBefore = useRef<number | null>(null)
+  const application = useApplicationPart(sessionId, (gate?.mix?.application_target ?? 0) > 0)
+  const [applicationSeen, setApplicationSeen] = useState(false)
 
   const current = questions[index]
   // Legacy local services may omit document_id. Never substitute this session's book.
@@ -162,13 +166,18 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
     setChosen(null)
     setFeedback(null)
     if (index + 1 >= questions.length) {
-      void finish()
+      if (application?.state === 'ready' && application.questions.some((q) => !q.answer)) {
+        setApplicationSeen(true)
+        setPhase('application')
+      } else {
+        void finish()
+      }
       return
     }
     setIndex(index + 1)
     shownAt.current = Date.now()
     setPhase('choose')
-  }, [index, questions.length, finish])
+  }, [index, questions.length, finish, application])
 
   useLayoutEffect(() => {
     const scope = confirmSkip ? confirmation.current : dialog.current
@@ -271,19 +280,23 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
   const report = async (): Promise<void> => {
     if (!current) return
     try {
-      await reportQuestion(current.id)
+      const { gate_effect } = await reportQuestion(current.id)
       const rest = questions.filter((q) => q.id !== current.id)
       setQuestions(rest)
       setGate((previous) =>
         previous
-          ? {
-              ...previous,
-              short_range: rest.length + resumedCount < 10,
-              practice_only_reason: 'changed_evidence'
-            }
+          ? gate_effect === 'rescored'
+            ? { ...previous, reported_removed: 1 }
+            : {
+                ...previous,
+                reported_removed: 0,
+                short_range: rest.length + resumedCount < 10,
+                practice_only_reason: 'changed_evidence'
+              }
           : previous
       )
       setChosen(null)
+      setFeedback(null)
       if (index === rest.length) {
         setPhase('ready-to-score')
       } else {
@@ -395,10 +408,32 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
           </div>
         )}
 
+        {gate?.mix && answering && (
+          <ul aria-label="How this check counts" className="text-sm text-muted">
+            <li>
+              {resumedCount + questions.length} questions from the pages you just read: scored, pass
+              mark 70%.
+            </li>
+            <li>
+              Up to {gate.mix.due_target} related due cards: optional, count only for spaced review.
+            </li>
+            <li>
+              {gate.mix.application_target} application{' '}
+              {gate.mix.application_target === 1 ? 'question' : 'questions'} at the end: practice,
+              not scored.
+            </li>
+          </ul>
+        )}
+        {gate?.reported_removed === 1 && !changedEvidence && answering && (
+          <p className="text-sm text-muted">
+            The reported question is left out and the rest is still scored. Reporting another one
+            makes this gate practice only.
+          </p>
+        )}
         {gate?.fallback_used && answering && (
           <p className="rounded-lg border border-warning p-2 text-sm text-warning">
-            This quiz includes questions built offline from source-text blanks, without sending
-            study text to online providers. It checks recall of the text, not factual or conceptual
+            The scored questions are built offline from source-text blanks, without sending study
+            text to online providers. They check recall of the text, not factual or conceptual
             mastery.
           </p>
         )}
@@ -488,13 +523,30 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
               </div>
             )}
 
-            {phase !== 'feedback' && (
-              <div className="flex items-center gap-3 pt-2">
-                <Button onClick={() => void report()}>Report bad question</Button>
+            <div className="flex items-center gap-3 pt-2">
+              <Button disabled={phase === 'submitting'} onClick={() => void report()}>
+                Report bad question
+              </Button>
+              {phase !== 'feedback' && (
                 <Button onClick={() => setConfirmSkip(true)}>Emergency skip</Button>
-              </div>
+              )}
+            </div>
+            {phase === 'feedback' && feedback && !feedback.correct && (
+              <p className="text-xs text-muted">
+                A report now leaves this question out, but its saved answer still counts when the
+                pass is decided.
+              </p>
             )}
           </section>
+        )}
+
+        {phase === 'application' && application && (
+          <>
+            <ApplicationPanel part={application} />
+            <Button variant="primary" onClick={() => void finish()}>
+              See scored result
+            </Button>
+          </>
         )}
 
         {phase === 'finishing' && <p role="status">Scoring…</p>}
@@ -546,6 +598,13 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
                   {result.pass_mark}%
                 </p>
                 <h2 className="text-xl font-semibold">{result.passed ? 'Passed' : 'Not passed'}</h2>
+                {result.score_note && (
+                  <p>
+                    {result.score_note === 'reported_left_out'
+                      ? 'One reported question was left out of this score.'
+                      : 'The reported question was left out of this score, but it was answered wrong before the report. Counting that answer, the pass mark is not reached.'}
+                  </p>
+                )}
                 {result.passed ? (
                   <>
                     <p>+{result.xp} XP for source-text recall.</p>
@@ -603,6 +662,7 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
                 )}
               </>
             )}
+            {application && !applicationSeen && <ApplicationPanel part={application} />}
             <SessionFlashcardsPanel key={sessionId} sessionId={sessionId} />
             <Button variant="primary" onClick={() => onClose()}>
               Done

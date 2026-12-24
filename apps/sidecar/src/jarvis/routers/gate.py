@@ -29,9 +29,18 @@ class GateQuestion(BaseModel):
     ordinal: int | None
 
 
+class GateMix(BaseModel):
+    """How many questions each part has. Only `scored` counts toward the pass mark."""
+
+    scored: int
+    due_target: int
+    application_target: int
+
+
 class GateOut(BaseModel):
     session_id: int
     composition_version: Literal["current-source-v2"] | None = None
+    mix: GateMix | None = None
     questions: list[GateQuestion]
     answered_question_ids: list[int]
     discarded: int
