@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from jarvis.app import create_app
+from jarvis.db.migrate import latest_version
 from jarvis.privacy.service import delete_category, summary
 from jarvis.pyq import lab_journal
 from jarvis.study_backup import BackupError, create_backup, inspect_backup, restore_backup
@@ -92,7 +93,7 @@ def journal_row(path):
 
 def test_backup_restores_lab_history_and_refuses_damage(tmp_path):
     source, archive, output = [tmp_path / name for name in ("v27.db", "backup.zip", "new.db")]
-    populate_source(source, 27)
+    populate_source(source, latest_version())
     with closing(sqlite3.connect(source, isolation_level=None)) as conn:
         journal = lab_journal.EMPTY.model_copy(update={"notes": {"q1": "Private note"}})
         assert lab_journal.save(conn, journal) == 1
@@ -119,11 +120,11 @@ def test_exact_v26_backup_upgrades_with_an_empty_lab(tmp_path):
     with pytest.raises(BackupError, match="explicit"):
         restore_backup(archive, output)
     with pytest.raises(BackupError, match="approval"):
-        restore_backup(archive, output, upgrade_v25_to_v27=True, upgrade_v26_to_v27=True)
-    restore_backup(archive, output, preview=preview, upgrade_v26_to_v27=True)
+        restore_backup(archive, output, upgrade=(25, latest_version()))
+    restore_backup(archive, output, preview=preview, upgrade=(26, latest_version()))
     assert journal_row(output) == []
     with closing(sqlite3.connect(source)) as old, closing(sqlite3.connect(output)) as new:
-        assert new.execute("select max(version) from schema_migrations").fetchone() == (27,)
+        assert new.execute("select max(version) from schema_migrations").fetchone() == (latest_version(),)
         for table in ("mains_non_gs_paper", "mains_non_gs_paper_slot", "mains_full_paper", "review_log"):
             assert (
                 new.execute(f"select * from {table}").fetchall()

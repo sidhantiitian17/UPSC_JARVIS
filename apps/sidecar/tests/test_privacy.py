@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from jarvis.app import create_app
-from jarvis.privacy.service import CATEGORY_IDS, delete_category, summary
+from jarvis.privacy.service import category_ids, delete_category, summary
 
 H = {"Authorization": "Bearer " + "t" * 32}
 
@@ -72,7 +72,7 @@ def test_summary_lists_categories_with_counts_and_locations(client):
     cats = {c["id"]: c for c in s["categories"]}
     assert (
         set(cats)
-        == set(CATEGORY_IDS)
+        == set(category_ids())
         == {
             "library",
             "study_history",

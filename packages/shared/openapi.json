@@ -852,6 +852,11 @@
             "title": "Bytes",
             "type": "integer"
           },
+          "current_schema_version": {
+            "minimum": 1.0,
+            "title": "Current Schema Version",
+            "type": "integer"
+          },
           "format_version": {
             "minimum": 1.0,
             "title": "Format Version",
@@ -873,7 +878,8 @@
           "schema_version",
           "bytes",
           "sha256",
-          "archive_sha256"
+          "archive_sha256",
+          "current_schema_version"
         ],
         "title": "BackupPreview",
         "type": "object"
@@ -881,6 +887,11 @@
       "BackupRestoreIn": {
         "additionalProperties": false,
         "properties": {
+          "approve_upgrade": {
+            "default": false,
+            "title": "Approve Upgrade",
+            "type": "boolean"
+          },
           "archive": {
             "maxLength": 4096,
             "minLength": 1,
@@ -895,36 +906,6 @@
           },
           "preview": {
             "$ref": "#/components/schemas/BackupPreview"
-          },
-          "upgrade_schema_21_to_27": {
-            "default": false,
-            "title": "Upgrade Schema 21 To 27",
-            "type": "boolean"
-          },
-          "upgrade_schema_22_to_27": {
-            "default": false,
-            "title": "Upgrade Schema 22 To 27",
-            "type": "boolean"
-          },
-          "upgrade_schema_23_to_27": {
-            "default": false,
-            "title": "Upgrade Schema 23 To 27",
-            "type": "boolean"
-          },
-          "upgrade_schema_24_to_27": {
-            "default": false,
-            "title": "Upgrade Schema 24 To 27",
-            "type": "boolean"
-          },
-          "upgrade_schema_25_to_27": {
-            "default": false,
-            "title": "Upgrade Schema 25 To 27",
-            "type": "boolean"
-          },
-          "upgrade_schema_26_to_27": {
-            "default": false,
-            "title": "Upgrade Schema 26 To 27",
-            "type": "boolean"
           }
         },
         "required": [

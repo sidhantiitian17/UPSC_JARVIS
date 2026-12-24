@@ -14,7 +14,7 @@ from zlib import error as DeflateError
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
-from jarvis.privacy.service import CATEGORY_IDS, delete_category, summary
+from jarvis.privacy.service import category_ids, delete_category, summary
 from jarvis.state import AppState
 from jarvis.study_backup import BackupError, create_backup, inspect_backup, restore_backup
 
@@ -62,17 +62,14 @@ class BackupPreview(BaseModel):
     bytes: int = Field(gt=0)
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     archive_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    current_schema_version: int = Field(ge=1)
 
 
 class BackupRestoreIn(BackupInspectIn):
     output: str = Field(min_length=1, max_length=4096)
     preview: BackupPreview
-    upgrade_schema_21_to_27: bool = Field(default=False, strict=True)
-    upgrade_schema_22_to_27: bool = Field(default=False, strict=True)
-    upgrade_schema_23_to_27: bool = Field(default=False, strict=True)
-    upgrade_schema_24_to_27: bool = Field(default=False, strict=True)
-    upgrade_schema_25_to_27: bool = Field(default=False, strict=True)
-    upgrade_schema_26_to_27: bool = Field(default=False, strict=True)
+    # Only for this exact preview: from its schema_version to its current_schema_version.
+    approve_upgrade: bool = Field(default=False, strict=True)
 
 
 class BackupRestoreOut(BaseModel):
@@ -198,12 +195,9 @@ def build_router(state: AppState, *, backup_token: str | None = None) -> APIRout
                     source,
                     destination,
                     preview=body.preview.model_dump(),
-                    upgrade_v21_to_v27=body.upgrade_schema_21_to_27,
-                    upgrade_v22_to_v27=body.upgrade_schema_22_to_27,
-                    upgrade_v23_to_v27=body.upgrade_schema_23_to_27,
-                    upgrade_v24_to_v27=body.upgrade_schema_24_to_27,
-                    upgrade_v25_to_v27=body.upgrade_schema_25_to_27,
-                    upgrade_v26_to_v27=body.upgrade_schema_26_to_27,
+                    upgrade=(body.preview.schema_version, body.preview.current_schema_version)
+                    if body.approve_upgrade
+                    else None,
                 )
             except FileExistsError as error:
                 raise HTTPException(409, "Choose a new database filename without SQLite sidecars.") from error
@@ -221,7 +215,7 @@ def build_router(state: AppState, *, backup_token: str | None = None) -> APIRout
 
     @router.delete("/{category}", response_model=PrivacyOut)
     def delete(category: str, confirm: str = Query(default="")) -> dict:
-        if category not in CATEGORY_IDS:
+        if category not in category_ids():
             raise HTTPException(status_code=404, detail="unknown category")
         if confirm != "yes":
             raise HTTPException(status_code=422, detail="Deleting needs explicit confirmation (confirm=yes).")
