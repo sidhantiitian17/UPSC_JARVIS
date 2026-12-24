@@ -4,7 +4,11 @@
 # (OmniRoute dashboard, Google AI Studio, `ollama list`) and edit them here.
 # Providers of kind `one_time_credit` are disabled unless you set `enabled: true` (no silent paid tiers).
 # Verified recall is deterministic. Study/PYQ tagging selects only explicitly enabled local providers.
-# Setting an online API key does not send your study material to that provider.
+# Setting an online API key does not send your study material to that provider: Settings > Study AI must
+# be set to "online" and its notice accepted. Until then every ladder below stops at local models.
+# A model saved in Settings > Local model is put first in every study ladder, and your own router
+# (FreeLLMAPI, OmniRoute or another OpenAI-compatible one, saved in Settings > Study AI) comes right after it.
+# `vision: true` marks a model that reads images; Gemini's API is assumed to, others are not.
 providers:
   ollama:
     type: openai_compat
@@ -32,8 +36,27 @@ tasks:
       - {provider: ollama, model: llama3.2:3b}
       - {provider: omniroute, model: auto}
       - {provider: gemini, model: gemini-flash-latest}
-  gate_mcq:
-    ladder:
+  ask:
+    ladder: &study
+      - {provider: ollama, model: llama3.2:3b}
       - {provider: omniroute, model: auto}
       - {provider: gemini, model: gemini-flash-latest}
-      - {provider: ollama, model: llama3.2:3b}
+  gate_mcq: {ladder: *study}
+  application_mcq: {ladder: *study}
+  ca_digest: {ladder: *study}
+  ca_quiz: {ladder: *study}
+  mains_eval: {ladder: *study}
+  essay_eval: {ladder: *study}
+  mains_question: {ladder: *study}
+  weekly_review: {ladder: *study}
+  interview_questions: {ladder: *study}
+  interview_eval: {ladder: *study}
+  opinion_draft: {ladder: *study}
+  lecture_gate: {ladder: *study}
+  lecture_ask: {ladder: *study}
+  decision_teacher: {ladder: *study}
+  transcribe_image:
+    ladder:
+      - {provider: ollama, model: llama3.2-vision, vision: true}
+      - {provider: gemini, model: gemini-flash-latest, vision: true}
+      - {provider: omniroute, model: auto}

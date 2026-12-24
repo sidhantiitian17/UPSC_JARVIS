@@ -4689,6 +4689,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/study-ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Policy */
+        get: operations["get_policy_study_ai_get"];
+        /** Put Policy */
+        put: operations["put_policy_study_ai_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/study-ai/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Queue */
+        get: operations["get_queue_study_ai_queue_get"];
+        put?: never;
+        post?: never;
+        /** Discard All */
+        delete: operations["discard_all_study_ai_queue_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/study-ai/queue/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replay */
+        post: operations["replay_study_ai_queue_replay_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/study-ai/queue/{queue_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Discard One */
+        delete: operations["discard_one_study_ai_queue__queue_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/syllabus/custom-optional/preview": {
         parameters: {
             query?: never;
@@ -5849,6 +5919,19 @@ export interface components {
              */
             provider: "antigravity" | "freellmapi";
         };
+        /** ConsentNotice */
+        ConsentNotice: {
+            /** Destinations */
+            destinations: components["schemas"]["jarvis__llm__policy__Destination"][];
+            /** Digest */
+            digest: string;
+            /** Leaves This Pc */
+            leaves_this_pc: string[];
+            /** Never Sent */
+            never_sent: string[];
+            /** Provider Notice */
+            provider_notice: string;
+        };
         /** ConsentView */
         ConsentView: {
             /** Enabled */
@@ -6205,34 +6288,6 @@ export interface components {
             /** Unmeasured Interval */
             unmeasured_interval: number;
         };
-        /** Destination */
-        Destination: {
-            /** Capacity Minutes */
-            capacity_minutes: number | null;
-            /**
-             * Day
-             * Format: date
-             */
-            day: string;
-            draft: components["schemas"]["TopicDayOut"] | null;
-            /** Mock Minutes */
-            mock_minutes: number;
-            /** Recorded Focus Seconds */
-            recorded_focus_seconds: number | null;
-            /** Remaining Minutes */
-            remaining_minutes: number | null;
-            /** Requested Minutes */
-            requested_minutes: number;
-            /** Review Reserve Minutes */
-            review_reserve_minutes: number | null;
-            /** Shortfall Minutes */
-            shortfall_minutes: number | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "ready" | "unknown" | "collision" | "insufficient";
-        };
         /** Detail */
         Detail: {
             /** Con */
@@ -6255,6 +6310,11 @@ export interface components {
             source_status: "none" | "pending-check";
             /** Tradeoff */
             tradeoff: string;
+        };
+        /** Discarded */
+        Discarded: {
+            /** Removed */
+            removed: number;
         };
         /** DistractorNotesIn */
         DistractorNotesIn: {
@@ -9307,6 +9367,24 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** QueueItem */
+        QueueItem: {
+            /** Created At */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Last Error */
+            last_error?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "done" | "failed";
+            /** Task */
+            task: string;
+            /** Tries */
+            tries: number;
+        };
         /** RateIn */
         RateIn: {
             /** Answer Receipt */
@@ -9692,6 +9770,26 @@ export interface components {
         RemoveRef: {
             /** Expected Mapping Revision */
             expected_mapping_revision: string | null;
+        };
+        /** ReplayOut */
+        ReplayOut: {
+            /**
+             * Done
+             * @default 0
+             */
+            done: number;
+            /**
+             * Failed
+             * @default 0
+             */
+            failed: number;
+            /** Message */
+            message?: string | null;
+            /**
+             * Pending
+             * @default 0
+             */
+            pending: number;
         };
         /** ReportIn */
         ReportIn: {
@@ -10938,6 +11036,52 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** StudyAiIn */
+        StudyAiIn: {
+            /** Accept Notice */
+            accept_notice?: string | null;
+            /** Daily Limits */
+            daily_limits?: {
+                [key: string]: number | null;
+            } | null;
+            /** Image Providers */
+            image_providers?: string[] | null;
+            /** Mode */
+            mode?: ("off" | "local" | "online") | null;
+            /** Offline */
+            offline?: boolean | null;
+        };
+        /** StudyAiOut */
+        StudyAiOut: {
+            /** Calls Today */
+            calls_today: {
+                [key: string]: number;
+            };
+            /** Consent Needed */
+            consent_needed: boolean;
+            /** Daily Limits */
+            daily_limits: {
+                [key: string]: number;
+            };
+            /** Image Providers */
+            image_providers: string[];
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "off" | "local" | "online";
+            notice: components["schemas"]["ConsentNotice"];
+            /** Offline */
+            offline: boolean;
+            /** Online Ready */
+            online_ready: boolean;
+            /** Providers */
+            providers: string[];
+            /** Status */
+            status: string;
+            /** Waiting */
+            waiting: number;
+        };
         /** StudyBriefOut */
         StudyBriefOut: {
             /**
@@ -11845,6 +11989,13 @@ export interface components {
              */
             status: "unbound" | "pending-check";
         };
+        /** Destination */
+        jarvis__llm__policy__Destination: {
+            /** Address */
+            address: string;
+            /** Name */
+            name: string;
+        };
         /** Confirm */
         jarvis__mains__archive_association__Confirm: {
             /**
@@ -12203,6 +12354,34 @@ export interface components {
             /** Roster Sha256 */
             roster_sha256: string;
         };
+        /** Destination */
+        jarvis__planner__topic_recovery__Destination: {
+            /** Capacity Minutes */
+            capacity_minutes: number | null;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            draft: components["schemas"]["TopicDayOut"] | null;
+            /** Mock Minutes */
+            mock_minutes: number;
+            /** Recorded Focus Seconds */
+            recorded_focus_seconds: number | null;
+            /** Remaining Minutes */
+            remaining_minutes: number | null;
+            /** Requested Minutes */
+            requested_minutes: number;
+            /** Review Reserve Minutes */
+            review_reserve_minutes: number | null;
+            /** Shortfall Minutes */
+            shortfall_minutes: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ready" | "unknown" | "collision" | "insufficient";
+        };
         /** Eligible */
         jarvis__planner__topic_recovery__Eligible: {
             /** Recoveries */
@@ -12222,7 +12401,7 @@ export interface components {
         /** RecoveryPreview */
         jarvis__planner__topic_recovery__RecoveryPreview: {
             /** Destinations */
-            destinations: components["schemas"]["Destination"][];
+            destinations: components["schemas"]["jarvis__planner__topic_recovery__Destination"][];
             /** Moves */
             moves: components["schemas"]["ResolvedMove"][];
             /** Preview Digest */
@@ -22873,6 +23052,150 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConsentView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_policy_study_ai_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyAiOut"];
+                };
+            };
+        };
+    };
+    put_policy_study_ai_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StudyAiIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyAiOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_queue_study_ai_queue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueItem"][];
+                };
+            };
+        };
+    };
+    discard_all_study_ai_queue_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Discarded"];
+                };
+            };
+        };
+    };
+    replay_study_ai_queue_replay_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplayOut"];
+                };
+            };
+        };
+    };
+    discard_one_study_ai_queue__queue_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                queue_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Discarded"];
                 };
             };
             /** @description Validation Error */

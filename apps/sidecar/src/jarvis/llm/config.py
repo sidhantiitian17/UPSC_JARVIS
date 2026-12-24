@@ -49,6 +49,7 @@ class ProviderSpec(BaseModel):
 class Step(BaseModel):
     provider: str
     model: str
+    vision: bool | None = None  # None => only Gemini's own API is known to read images
 
 
 class TaskSpec(BaseModel):
