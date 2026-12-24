@@ -339,3 +339,8 @@ body {
     border: 1px solid CanvasText;
   }
 }
+
+/* Paper slots reflow with actual available width; selected state also has aria-current. */
+.paper-question-navigator {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 4rem), 1fr));
+}

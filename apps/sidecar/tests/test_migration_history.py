@@ -224,6 +224,107 @@ def test_version_23_history_upgrades_without_inventing_edition_authority(tmp_pat
     conn.close()
 
 
+def test_version_24_history_upgrades_without_inventing_values_or_full_paper(tmp_path):
+    path = tmp_path / "study.db"
+    conn = populated(path)
+    assert migrate(conn, target=24) == 24
+    conn.execute("insert into syllabus_node(id,title,kind) values ('polity','Polity','subject')")
+    conn.execute("insert into question(kind,source,stem,created_at) values ('mcq','generated','q','t')")
+    conn.execute("insert into card(question_id,due,state_json,created_at) values (1,'t','{}','t')")
+    conn.execute("insert into review_log(card_id,rating,reviewed_at) values (1,4,'t')")
+    conn.execute("insert into review_objective_evidence values (1,'t',1,5)")
+    conn.execute("insert into review_generation_exposure values (1,?)", ("a" * 64,))
+    conn.execute("insert into review_cycle_binding values (1,'polity',?)", ("b" * 64,))
+    conn.execute("insert into ontology_loaded_state values (1,?,?)", ("c" * 64, "d" * 64))
+    conn.execute("insert into ontology_loaded_node values ('polity',?,?)", ("c" * 64, "e" * 64))
+    conn.execute(
+        "insert into current_affairs_entry values ('fixture','headline','https://example.invalid','Title','t')"
+    )
+    conn.execute(
+        "insert into link(src_type,src_id,dst_type,dst_id,kind) "
+        "values ('current_affairs','fixture:headline','node','polity','owner-related')"
+    )
+    generation = conn.execute("select link_generation from ca_edition_binding").fetchone()[0]
+    conn.execute(
+        "update ca_edition_binding set approved_link_generation=?,approved_headline_sha256=?,"
+        "approved_ontology_generation=?,approved_lineage_sha256=?,approved_at='t'",
+        (generation, "f" * 64, "c" * 64, "e" * 64),
+    )
+    tables = (
+        "document", "chunk", "syllabus_node", "question", "card", "review_log",
+        "review_objective_evidence", "review_generation_exposure", "review_cycle_binding",
+        "current_affairs_entry", "link", "ontology_loaded_state", "ontology_loaded_node",
+        "ca_edition_binding",
+    )
+    before = {table: [tuple(row) for row in conn.execute(f"select * from {table}")] for table in tables}
+    conn.close()
+    conn = connect(path)
+    assert migrate(conn, target=25) == 25
+    after = {table: [tuple(row) for row in conn.execute(f"select * from {table}")] for table in tables}
+    assert after == before
+    for table in ("mains_value_addition", "mains_full_paper", "mains_full_paper_slot"):
+        assert conn.execute(f"select count(*) from {table}").fetchone()[0] == 0
+
+    value = (
+        "insert into mains_value_addition(id,chunk_id,source_digest,category,owner_note,"
+        "created_at,updated_at) "
+        "values (?,?,?,?,?,'t','t')"
+    )
+    for invalid in (
+        ('bad', 1, 'f' * 64, 'quote', 'note'),
+        ('a' * 32, 999, 'f' * 64, 'quote', 'note'),
+        ('a' * 32, 1, 'G' * 64, 'quote', 'note'),
+        ('a' * 32, 1, 'f' * 64, 'invented', 'note'),
+        ('a' * 32, 1, 'f' * 64, 'quote', ''),
+        ('a' * 32, 1, 'f' * 64, 'quote', 'x' * 1001),
+    ):
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(value, invalid)
+    conn.execute(value, ('a' * 32, 1, 'f' * 64, 'quote', 'note'))
+    assert conn.execute("select version from mains_value_addition").fetchone()[0] == 1
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(value, ('b' * 32, 1, 'f' * 64, 'quote', 'different note'))
+    conn.execute(value, ('b' * 32, 1, 'f' * 64, 'stat', 'another owner label'))
+    conn.execute("delete from chunk where id=1")
+    assert conn.execute("select count(*) from mains_value_addition").fetchone()[0] == 0
+
+    paper = "insert into mains_full_paper(id,status,started_ms,deadline_ms) values (?,?,?,?)"
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(paper, ('c' * 32, 'timed', 1000, 1001))
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(paper, ('c' * 32, 'finished', 1000, 10801000))
+    conn.execute(paper, ('c' * 32, 'timed', 1000, 10801000))
+    for state in ('timed', 'expired', 'recovered'):
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(paper, ('d' * 32, state, 1000, 10801000))
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("update mains_full_paper set finished_ms=2000")
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("update mains_full_paper set status='finished',finished_ms=2000")
+    slot = (
+        "insert into mains_full_paper_slot(paper_id,slot_index,question_id,question_revision,topic,prompt,"
+        "provenance,marks,snapshot_hash) values (?,?,?,0,'Topic','Prompt','manual-authored',?,?)"
+    )
+    conn.execute(slot, ('c' * 32, 0, 11, 10, 'e' * 64))
+    for invalid in (
+        ('f' * 32, 1, 12, 15, 'e' * 64),
+        ('c' * 32, 0, 12, 15, 'e' * 64),
+        ('c' * 32, 1, 11, 15, 'e' * 64),
+        ('c' * 32, 20, 12, 15, 'e' * 64),
+        ('c' * 32, 1, 12, 20, 'e' * 64),
+        ('c' * 32, 1, 12, 15, 'G' * 64),
+    ):
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(slot, invalid)
+    assert tuple(conn.execute("select answer,skipped from mains_full_paper_slot").fetchone()) == ('', 0)
+    conn.execute("update mains_full_paper set status='finished',finished_ms=2000,finish_kind='timed'")
+    conn.execute(paper, ('d' * 32, 'recovered', 1000, 10801000))
+    conn.execute("delete from mains_full_paper where id=?", ('c' * 32,))
+    assert conn.execute("select count(*) from mains_full_paper_slot").fetchone()[0] == 0
+    assert conn.execute("pragma foreign_key_check").fetchall() == []
+    conn.close()
+
+
 @pytest.mark.parametrize("corruption", ["newer", "different_name", "missing", "zero"])
 def test_incompatible_migration_history_refuses_before_mutation(tmp_path, corruption):
     conn = populated(tmp_path / "study.db")

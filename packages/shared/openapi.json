@@ -812,19 +812,24 @@
           "preview": {
             "$ref": "#/components/schemas/BackupPreview"
           },
-          "upgrade_schema_21_to_24": {
+          "upgrade_schema_21_to_25": {
             "default": false,
-            "title": "Upgrade Schema 21 To 24",
+            "title": "Upgrade Schema 21 To 25",
             "type": "boolean"
           },
-          "upgrade_schema_22_to_24": {
+          "upgrade_schema_22_to_25": {
             "default": false,
-            "title": "Upgrade Schema 22 To 24",
+            "title": "Upgrade Schema 22 To 25",
             "type": "boolean"
           },
-          "upgrade_schema_23_to_24": {
+          "upgrade_schema_23_to_25": {
             "default": false,
-            "title": "Upgrade Schema 23 To 24",
+            "title": "Upgrade Schema 23 To 25",
+            "type": "boolean"
+          },
+          "upgrade_schema_24_to_25": {
+            "default": false,
+            "title": "Upgrade Schema 24 To 25",
             "type": "boolean"
           }
         },
@@ -2241,6 +2246,59 @@
         "title": "ConsentView",
         "type": "object"
       },
+      "Create": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "enum": [
+              "judgment",
+              "report",
+              "committee",
+              "quote",
+              "stat"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "chunk_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Chunk Id",
+            "type": "integer"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "document_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "owner_note": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Owner Note",
+            "type": "string"
+          },
+          "source_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Source Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "chunk_id",
+          "source_digest",
+          "category",
+          "owner_note",
+          "confirmed"
+        ],
+        "title": "Create",
+        "type": "object"
+      },
       "CsatChoiceIn": {
         "additionalProperties": false,
         "properties": {
@@ -3512,6 +3570,52 @@
         "title": "DueSource",
         "type": "object"
       },
+      "Edit": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "enum": [
+              "judgment",
+              "report",
+              "committee",
+              "quote",
+              "stat"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "owner_note": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Owner Note",
+            "type": "string"
+          },
+          "source_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Source Digest",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category",
+          "owner_note",
+          "version",
+          "confirmed",
+          "source_digest"
+        ],
+        "title": "Edit",
+        "type": "object"
+      },
       "EditIn": {
         "properties": {
           "answer": {
@@ -4465,6 +4569,91 @@
         "title": "Forecast",
         "type": "object"
       },
+      "FrozenSlot": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "maxLength": 16000,
+            "title": "Answer",
+            "type": "string"
+          },
+          "attribution": {
+            "maxLength": 300,
+            "title": "Attribution",
+            "type": "string"
+          },
+          "marks": {
+            "enum": [
+              10,
+              15
+            ],
+            "title": "Marks",
+            "type": "integer"
+          },
+          "prompt": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          },
+          "provenance": {
+            "enum": [
+              "manual-authored",
+              "manual-supplied"
+            ],
+            "title": "Provenance",
+            "type": "string"
+          },
+          "question_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Question Id",
+            "type": "integer"
+          },
+          "question_revision": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Question Revision",
+            "type": "integer"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "boolean"
+          },
+          "slot_index": {
+            "maximum": 19.0,
+            "minimum": 0.0,
+            "title": "Slot Index",
+            "type": "integer"
+          },
+          "snapshot_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Snapshot Hash",
+            "type": "string"
+          },
+          "topic": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question_id",
+          "question_revision",
+          "slot_index",
+          "topic",
+          "prompt",
+          "provenance",
+          "attribution",
+          "marks",
+          "snapshot_hash",
+          "answer",
+          "skipped"
+        ],
+        "title": "FrozenSlot",
+        "type": "object"
+      },
       "GateOut": {
         "properties": {
           "answered_question_ids": {
@@ -5034,6 +5223,62 @@
           "subjects"
         ],
         "title": "IntentionSnapshot",
+        "type": "object"
+      },
+      "Inventory": {
+        "properties": {
+          "category": {
+            "enum": [
+              "judgment",
+              "report",
+              "committee",
+              "quote",
+              "stat"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "document_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "document_title": {
+            "title": "Document Title",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "status": {
+            "const": "needs-check",
+            "default": "needs-check",
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "document_id",
+          "document_title",
+          "page",
+          "version"
+        ],
+        "title": "Inventory",
         "type": "object"
       },
       "LectureHit": {
@@ -6160,6 +6405,129 @@
         "title": "MainsOutlineSource",
         "type": "object"
       },
+      "MainsPaperOut": {
+        "additionalProperties": false,
+        "properties": {
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "const": "question-changed",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked Reason"
+          },
+          "deadline_ms": {
+            "minimum": 0.0,
+            "title": "Deadline Ms",
+            "type": "integer"
+          },
+          "duration_minutes": {
+            "const": 180,
+            "default": 180,
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "finish_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "timed",
+                  "expired",
+                  "recovered"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finish Kind"
+          },
+          "finished_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished Ms"
+          },
+          "id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "remaining_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Ms"
+          },
+          "revision": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "score": {
+            "title": "Score",
+            "type": "null"
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/FrozenSlot"
+            },
+            "title": "Slots",
+            "type": "array"
+          },
+          "started_ms": {
+            "minimum": 0.0,
+            "title": "Started Ms",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "timed",
+              "expired",
+              "recovered",
+              "finished"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total_marks": {
+            "const": 250,
+            "default": 250,
+            "title": "Total Marks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "status",
+          "started_ms",
+          "deadline_ms",
+          "finished_ms",
+          "finish_kind",
+          "remaining_ms",
+          "blocked_reason",
+          "slots"
+        ],
+        "title": "MainsPaperOut",
+        "type": "object"
+      },
       "MainsQuestionEdit": {
         "additionalProperties": false,
         "properties": {
@@ -7035,6 +7403,115 @@
         "title": "NextBlock",
         "type": "object"
       },
+      "NextFocusGroup": {
+        "properties": {
+          "due_incorrect_cards": {
+            "title": "Due Incorrect Cards",
+            "type": "integer"
+          },
+          "eligible_incorrect_cards": {
+            "title": "Eligible Incorrect Cards",
+            "type": "integer"
+          },
+          "incorrect_cards": {
+            "title": "Incorrect Cards",
+            "type": "integer"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "observed_cards": {
+            "title": "Observed Cards",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "title",
+          "observed_cards",
+          "incorrect_cards",
+          "due_incorrect_cards",
+          "eligible_incorrect_cards"
+        ],
+        "title": "NextFocusGroup",
+        "type": "object"
+      },
+      "NextFocusOut": {
+        "properties": {
+          "active_pyq_cards": {
+            "title": "Active Pyq Cards",
+            "type": "integer"
+          },
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "first_date": {
+            "title": "First Date",
+            "type": "string"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/NextFocusGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "last_date": {
+            "title": "Last Date",
+            "type": "string"
+          },
+          "observed_cards": {
+            "title": "Observed Cards",
+            "type": "integer"
+          },
+          "omitted_groups": {
+            "title": "Omitted Groups",
+            "type": "integer"
+          },
+          "remaining_today": {
+            "title": "Remaining Today",
+            "type": "integer"
+          },
+          "roster_available": {
+            "title": "Roster Available",
+            "type": "boolean"
+          },
+          "stale_cards": {
+            "title": "Stale Cards",
+            "type": "integer"
+          },
+          "unassigned_cards": {
+            "title": "Unassigned Cards",
+            "type": "integer"
+          },
+          "unknown_cards": {
+            "title": "Unknown Cards",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "as_of",
+          "first_date",
+          "last_date",
+          "roster_available",
+          "active_pyq_cards",
+          "observed_cards",
+          "unknown_cards",
+          "stale_cards",
+          "unassigned_cards",
+          "remaining_today",
+          "omitted_groups",
+          "groups"
+        ],
+        "title": "NextFocusOut",
+        "type": "object"
+      },
       "NodeCoverage": {
         "properties": {
           "id": {
@@ -7687,6 +8164,27 @@
         "title": "PairOut",
         "type": "object"
       },
+      "PaperConfirm": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "title": "Confirm",
+            "type": "boolean"
+          },
+          "revision": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "confirm"
+        ],
+        "title": "PaperConfirm",
+        "type": "object"
+      },
       "PaperOut": {
         "properties": {
           "failed": {
@@ -7733,6 +8231,104 @@
           "verified"
         ],
         "title": "PaperOut",
+        "type": "object"
+      },
+      "PaperStart": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "title": "Confirm",
+            "type": "boolean"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/SetQuestion"
+            },
+            "maxItems": 20,
+            "minItems": 20,
+            "title": "Questions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "questions",
+          "confirm"
+        ],
+        "title": "PaperStart",
+        "type": "object"
+      },
+      "PaperSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "deadline_ms": {
+            "minimum": 0.0,
+            "title": "Deadline Ms",
+            "type": "integer"
+          },
+          "finish_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "timed",
+                  "expired",
+                  "recovered"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finish Kind"
+          },
+          "finished_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished Ms"
+          },
+          "id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "started_ms": {
+            "minimum": 0.0,
+            "title": "Started Ms",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "timed",
+              "expired",
+              "recovered",
+              "finished"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "status",
+          "started_ms",
+          "deadline_ms",
+          "finished_ms",
+          "finish_kind"
+        ],
+        "title": "PaperSummary",
         "type": "object"
       },
       "PassageOut": {
@@ -10687,6 +11283,27 @@
         "title": "ReloadOut",
         "type": "object"
       },
+      "Remove": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "confirmed"
+        ],
+        "title": "Remove",
+        "type": "object"
+      },
       "RemoveRef": {
         "additionalProperties": false,
         "properties": {
@@ -11126,6 +11743,59 @@
           "total_cards"
         ],
         "title": "ReviewStats",
+        "type": "object"
+      },
+      "Reviewed": {
+        "properties": {
+          "category": {
+            "enum": [
+              "judgment",
+              "report",
+              "committee",
+              "quote",
+              "stat"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "document_title": {
+            "title": "Document Title",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "owner_note": {
+            "title": "Owner Note",
+            "type": "string"
+          },
+          "passage": {
+            "$ref": "#/components/schemas/ComparedPassage"
+          },
+          "status": {
+            "const": "verified-local-edition",
+            "default": "verified-local-edition",
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "owner_note",
+          "version",
+          "document_title",
+          "passage"
+        ],
+        "title": "Reviewed",
         "type": "object"
       },
       "RevisionCheck": {
@@ -11759,6 +12429,63 @@
         "title": "SaveStudyCard",
         "type": "object"
       },
+      "SaveTemplate": {
+        "additionalProperties": false,
+        "properties": {
+          "allow_private_use": {
+            "title": "Allow Private Use",
+            "type": "boolean"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "directive": {
+            "enum": [
+              "Discuss",
+              "Analyse",
+              "Evaluate"
+            ],
+            "title": "Directive",
+            "type": "string"
+          },
+          "edited_prompt": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Edited Prompt",
+            "type": "string"
+          },
+          "marks": {
+            "enum": [
+              10,
+              15
+            ],
+            "title": "Marks",
+            "type": "integer"
+          },
+          "node_id": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+            "title": "Node Id",
+            "type": "string"
+          },
+          "review_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Review Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "directive",
+          "marks",
+          "edited_prompt",
+          "review_digest",
+          "confirmed",
+          "allow_private_use"
+        ],
+        "title": "SaveTemplate",
+        "type": "object"
+      },
       "SavedStudyCard": {
         "properties": {
           "card_id": {
@@ -12322,6 +13049,29 @@
           "eligible"
         ],
         "title": "SectionalTopicOut",
+        "type": "object"
+      },
+      "Select": {
+        "additionalProperties": false,
+        "properties": {
+          "chunk_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Chunk Id",
+            "type": "integer"
+          },
+          "document_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Document Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "document_id",
+          "chunk_id"
+        ],
+        "title": "Select",
         "type": "object"
       },
       "SessionCandidate": {
@@ -12968,6 +13718,33 @@
           "minutes_until_end"
         ],
         "title": "SleepOut",
+        "type": "object"
+      },
+      "SlotEdit": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "maxLength": 16000,
+            "title": "Answer",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "revision",
+          "answer",
+          "skipped"
+        ],
+        "title": "SlotEdit",
         "type": "object"
       },
       "SourceDay": {
@@ -13941,6 +14718,124 @@
           "shortfall_minutes"
         ],
         "title": "TargetResult",
+        "type": "object"
+      },
+      "TemplateInput": {
+        "additionalProperties": false,
+        "properties": {
+          "directive": {
+            "enum": [
+              "Discuss",
+              "Analyse",
+              "Evaluate"
+            ],
+            "title": "Directive",
+            "type": "string"
+          },
+          "edited_prompt": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited Prompt"
+          },
+          "marks": {
+            "enum": [
+              10,
+              15
+            ],
+            "title": "Marks",
+            "type": "integer"
+          },
+          "node_id": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+            "title": "Node Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "directive",
+          "marks"
+        ],
+        "title": "TemplateInput",
+        "type": "object"
+      },
+      "TemplatePreview": {
+        "properties": {
+          "directive": {
+            "enum": [
+              "Discuss",
+              "Analyse",
+              "Evaluate"
+            ],
+            "title": "Directive",
+            "type": "string"
+          },
+          "duration_seconds": {
+            "title": "Duration Seconds",
+            "type": "integer"
+          },
+          "marks": {
+            "enum": [
+              10,
+              15
+            ],
+            "title": "Marks",
+            "type": "integer"
+          },
+          "node_id": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+            "title": "Node Id",
+            "type": "string"
+          },
+          "node_title": {
+            "title": "Node Title",
+            "type": "string"
+          },
+          "prompt": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          },
+          "review_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Review Digest",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceEvidence"
+          },
+          "status": {
+            "const": "offline-practice-template",
+            "default": "offline-practice-template",
+            "title": "Status",
+            "type": "string"
+          },
+          "target_words": {
+            "title": "Target Words",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "node_id",
+          "node_title",
+          "directive",
+          "marks",
+          "target_words",
+          "duration_seconds",
+          "prompt",
+          "source",
+          "review_digest"
+        ],
+        "title": "TemplatePreview",
         "type": "object"
       },
       "Theme": {
@@ -15311,6 +16206,33 @@
           "report"
         ],
         "title": "TruthOut",
+        "type": "object"
+      },
+      "Use": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "source_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Source Digest",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "confirmed",
+          "source_digest"
+        ],
+        "title": "Use",
         "type": "object"
       },
       "ValidationError": {
@@ -20261,6 +21183,303 @@
         ]
       }
     },
+    "/mains/papers": {
+      "get": {
+        "operationId": "list_papers_mains_papers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PaperSummary"
+                  },
+                  "title": "Response List Papers Mains Papers Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Papers",
+        "tags": [
+          "mains"
+        ]
+      },
+      "post": {
+        "operationId": "start_paper_mains_papers_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaperStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MainsPaperOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Paper",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/papers/current": {
+      "get": {
+        "operationId": "current_paper_mains_papers_current_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/MainsPaperOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Current Paper Mains Papers Current Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Current Paper",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/papers/{paper_id}": {
+      "delete": {
+        "operationId": "delete_paper_mains_papers__paper_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaperConfirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Paper",
+        "tags": [
+          "mains"
+        ]
+      },
+      "get": {
+        "operationId": "read_paper_mains_papers__paper_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MainsPaperOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Paper",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/papers/{paper_id}/finish": {
+      "post": {
+        "operationId": "finish_paper_mains_papers__paper_id__finish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaperConfirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MainsPaperOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Finish Paper",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/papers/{paper_id}/slots/{slot_index}": {
+      "put": {
+        "operationId": "save_paper_slot_mains_papers__paper_id__slots__slot_index__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Paper Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "slot_index",
+            "required": true,
+            "schema": {
+              "maximum": 19,
+              "minimum": 0,
+              "title": "Slot Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SlotEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MainsPaperOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Paper Slot",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
     "/mains/questions": {
       "get": {
         "operationId": "get_mains_questions_mains_questions_get",
@@ -20369,6 +21588,88 @@
           }
         },
         "summary": "Post Mains Question",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/questions/source-builder/preview": {
+      "post": {
+        "operationId": "source_question_preview_mains_questions_source_builder_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplatePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Source Question Preview",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/questions/source-builder/save": {
+      "post": {
+        "operationId": "source_question_save_mains_questions_source_builder_save_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveTemplate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MainsQuestionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Source Question Save",
         "tags": [
           "mains"
         ]
@@ -20819,6 +22120,304 @@
           }
         },
         "summary": "Next Timed Set Question",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/value-bank": {
+      "get": {
+        "operationId": "inventory_mains_value_bank_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Inventory"
+                  },
+                  "title": "Response Inventory Mains Value Bank Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Inventory",
+        "tags": [
+          "mains"
+        ]
+      },
+      "post": {
+        "operationId": "create_mains_value_bank_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Create"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reviewed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/value-bank/preview": {
+      "post": {
+        "operationId": "preview_mains_value_bank_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Select"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComparedPassage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/value-bank/{entry_id}": {
+      "delete": {
+        "operationId": "remove_mains_value_bank__entry_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Remove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove",
+        "tags": [
+          "mains"
+        ]
+      },
+      "put": {
+        "operationId": "edit_mains_value_bank__entry_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Edit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reviewed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/value-bank/{entry_id}/review": {
+      "get": {
+        "operationId": "review_mains_value_bank__entry_id__review_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reviewed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/value-bank/{entry_id}/use": {
+      "post": {
+        "operationId": "use_mains_value_bank__entry_id__use_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Use"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reviewed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Use",
         "tags": [
           "mains"
         ]
@@ -24922,6 +26521,27 @@
           }
         },
         "summary": "Delayed Retrieval",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/review/next-focus": {
+      "get": {
+        "operationId": "next_focus_review_next_focus_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NextFocusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Next Focus",
         "tags": [
           "review"
         ]

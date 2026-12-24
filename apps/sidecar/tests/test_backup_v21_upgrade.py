@@ -67,9 +67,9 @@ def test_exact_v21_archive_requires_explicit_upgrade_and_preserves_legacy_review
     with pytest.raises(BackupError, match="explicit"):
         restore_backup(archive, target)
     assert not target.exists()
-    restore_backup(archive, target, preview=preview, upgrade_v21_to_v24=True)
+    restore_backup(archive, target, preview=preview, upgrade_v21_to_v25=True)
     with closing(sqlite3.connect(source)) as old, closing(sqlite3.connect(target)) as restored:
-        assert restored.execute("select max(version) from schema_migrations").fetchone()[0] == 24
+        assert restored.execute("select max(version) from schema_migrations").fetchone()[0] == 25
         assert restored.execute("select id,card_id,rating,reviewed_at from review_log").fetchall() == [
             (1, 1, 4, "2026-12-01")
         ]
@@ -88,7 +88,7 @@ def test_refuses_wrong_previous_schema_or_excluded_authority(tmp_path, fault):
     archive, _ = old_archive(tmp_path, fault)
     target = tmp_path / "refuse.db"
     with pytest.raises(BackupError):
-        restore_backup(archive, target, upgrade_v21_to_v24=True)
+        restore_backup(archive, target, upgrade_v21_to_v25=True)
     assert not target.exists()
     assert not list(tmp_path.glob(".jarvis-backup-*"))
 
@@ -112,7 +112,7 @@ def test_native_api_opt_in_is_bound_to_preview_and_never_changes_live_profile(tm
                     "archive": str(archive),
                     "output": str(inside),
                     "preview": preview.json(),
-                    "upgrade_schema_21_to_24": True,
+                    "upgrade_schema_21_to_25": True,
                 },
             ).status_code
             == 422
@@ -122,13 +122,13 @@ def test_native_api_opt_in_is_bound_to_preview_and_never_changes_live_profile(tm
         assert client.post("/privacy/backup/restore", headers=AUTHORIZED, json=body).status_code == 422
         assert (
             client.post(
-                "/privacy/backup/restore", headers=AUTHORIZED, json={**body, "upgrade_schema_21_to_24": True}
+                "/privacy/backup/restore", headers=AUTHORIZED, json={**body, "upgrade_schema_21_to_25": True}
             ).status_code
             == 200
         )
         assert conn.execute("select value_json from setting where key='focus_minutes'").fetchone()[0] == "45"
         assert conn.execute("select count(*) from review_log").fetchone()[0] == 0
-        assert conn.execute("select max(version) from schema_migrations").fetchone()[0] == 24
+        assert conn.execute("select max(version) from schema_migrations").fetchone()[0] == 25
 
 
 def test_changed_preview_and_migration_failure_do_not_publish(tmp_path, monkeypatch):
@@ -139,7 +139,7 @@ def test_changed_preview_and_migration_failure_do_not_publish(tmp_path, monkeypa
     repack(archive, **layers)
     target = tmp_path / "new.db"
     with pytest.raises(BackupError, match="preview"):
-        restore_backup(archive, target, preview=preview, upgrade_v21_to_v24=True)
+        restore_backup(archive, target, preview=preview, upgrade_v21_to_v25=True)
     assert not target.exists()
     from jarvis import study_backup
 
@@ -152,7 +152,7 @@ def test_changed_preview_and_migration_failure_do_not_publish(tmp_path, monkeypa
 
     monkeypatch.setattr(study_backup, "migrate", fail_copy)
     with pytest.raises(BackupError, match="upgrade"):
-        restore_backup(archive, target, upgrade_v21_to_v24=True)
+        restore_backup(archive, target, upgrade_v21_to_v25=True)
     assert not target.exists()
     assert not list(tmp_path.glob(".jarvis-backup-*"))
 
@@ -168,7 +168,7 @@ def test_cli_explicit_upgrade_flag(tmp_path):
     with pytest.raises(SystemExit):
         main([*args, "--upgrade-v21"])
     assert not output.exists()
-    assert main([*args, "--upgrade-v21-to-v24"]) == 0
+    assert main([*args, "--upgrade-v21-to-v25"]) == 0
     with closing(sqlite3.connect(output)) as conn:
         assert conn.execute("select count(*) from review_objective_evidence").fetchone()[0] == 0
         assert conn.execute("select count(*) from review_generation_exposure").fetchone()[0] == 0
@@ -185,5 +185,5 @@ def test_changed_local_prefix_refuses_previous_archive(tmp_path, monkeypatch):
     monkeypatch.setattr(study_backup, "load_migrations", lambda: migrations)
     output = tmp_path / "refused.db"
     with pytest.raises(BackupError, match="schema version"):
-        restore_backup(archive, output, upgrade_v21_to_v24=True)
+        restore_backup(archive, output, upgrade_v21_to_v25=True)
     assert not output.exists()

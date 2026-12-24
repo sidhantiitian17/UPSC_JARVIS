@@ -1,5 +1,6 @@
 import asyncio
 import json
+import sqlite3
 from collections.abc import Callable
 from threading import Lock
 from typing import Annotated, TypeVar
@@ -9,7 +10,18 @@ from starlette.concurrency import run_in_threadpool
 
 from jarvis.db.migrate import transaction
 from jarvis.llm.client import LLMClient
-from jarvis.mains import evidence, feedback, local_feedback, ocr, outline, practice, question_bank, timed_sets
+from jarvis.mains import (
+    evidence,
+    feedback,
+    full_paper,
+    local_feedback,
+    ocr,
+    outline,
+    practice,
+    question_bank,
+    source_builder,
+    timed_sets,
+)
 from jarvis.mains.rubric import (
     MainsRubricEdit,
     MainsRubricOut,
@@ -19,6 +31,8 @@ from jarvis.mains.rubric import (
     save_rubric,
 )
 from jarvis.state import AppState
+from jarvis.syllabus import source_reference
+from jarvis.syllabus.active_ontology import CheckedRoster, authority_write
 
 T = TypeVar("T")
 AttemptId = Annotated[int, Path(ge=1, le=2**63 - 1)]
@@ -45,6 +59,8 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
     router = APIRouter(prefix="/mains", tags=["mains"])
     feedback_in_flight = Lock()
     ocr_in_flight = Lock()
+    papers = full_paper.PaperBroker()
+    paper_authority_unavailable = False
 
     @router.get("/ocr/status", response_model=ocr.OcrStatus)
     def ocr_status():
@@ -146,6 +162,8 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
     def run_practice(fn: Callable[[], T]) -> T:
         try:
             with state.lock:
+                if state.conn.in_transaction:
+                    raise HTTPException(503, "Mains practice unavailable; reopen the local database.")
                 return fn()
         except KeyError as exc:
             raise HTTPException(status_code=404, detail="Mains attempt or saved question not found.") from exc
@@ -159,6 +177,37 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
         mode: outline.Mode, body: practice.MainsOutlineSelection
     ) -> practice.MainsAttemptOut:
         return run_practice(lambda: practice.start_from_outline(state.conn, mode, body))
+
+    def run_source_builder(fn: Callable[[CheckedRoster | None], T]) -> T:
+        with state.lock:
+            try:
+                with authority_write(state.conn):
+                    roster = source_reference.reference_roster(state.conn, available=state.ontology_available)
+                    return fn(roster)
+            except source_reference.RosterIntegrityConflict as exc:
+                state.invalidate_ontology()
+                raise HTTPException(409, str(exc)) from exc
+            except practice.PracticeConflict as exc:
+                raise HTTPException(409, str(exc)) from exc
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from exc
+            except (sqlite3.Error, RuntimeError) as exc:
+                raise HTTPException(
+                    503, "Source question builder unavailable; reload and review again."
+                ) from exc
+
+    @router.post("/questions/source-builder/preview", response_model=source_builder.TemplatePreview)
+    def source_question_preview(
+        body: source_builder.TemplateInput, response: Response
+    ) -> source_builder.TemplatePreview:
+        response.headers["Cache-Control"] = "no-store"
+        return run_source_builder(lambda roster: source_builder.preview(state.conn, body, roster=roster))
+
+    @router.post(
+        "/questions/source-builder/save", response_model=question_bank.MainsQuestionOut, status_code=201
+    )
+    def source_question_save(body: source_builder.SaveTemplate) -> question_bank.MainsQuestionOut:
+        return run_source_builder(lambda roster: source_builder.save(state.conn, body, roster=roster))
 
     @router.get("/questions", response_model=question_bank.MainsQuestionPage)
     def get_mains_questions(
@@ -218,6 +267,60 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
         if not body.confirm:
             raise HTTPException(status_code=400, detail="Confirm removing the set, not its saved answers.")
         run_practice(lambda: timed_sets.discard(state.conn, body))
+        return Response(status_code=204)
+
+    def run_paper(fn: Callable[[], T]) -> T:
+        def guarded() -> T:
+            nonlocal paper_authority_unavailable
+            if paper_authority_unavailable:
+                raise HTTPException(503, "Full paper unavailable; reopen the local database.")
+            try:
+                result = fn()
+            except Exception as exc:
+                if state.conn.in_transaction:
+                    paper_authority_unavailable = True
+                    raise HTTPException(503, "Full paper unavailable; reopen the local database.") from exc
+                if isinstance(exc, (sqlite3.Error, RuntimeError)):
+                    raise HTTPException(
+                        503, "Full paper unavailable; retry or reopen the local database."
+                    ) from exc
+                raise
+            if state.conn.in_transaction:
+                paper_authority_unavailable = True
+                raise HTTPException(503, "Full paper unavailable; reopen the local database.")
+            return result
+
+        return run_practice(guarded)
+
+    @router.get("/papers/current", response_model=full_paper.MainsPaperOut | None)
+    def current_paper() -> full_paper.MainsPaperOut | None:
+        return run_paper(lambda: papers.current(state.conn))
+
+    @router.get("/papers", response_model=list[full_paper.PaperSummary])
+    def list_papers() -> list[full_paper.PaperSummary]:
+        return run_paper(lambda: papers.list(state.conn))
+
+    @router.post("/papers", response_model=full_paper.MainsPaperOut, status_code=201)
+    def start_paper(body: full_paper.PaperStart) -> full_paper.MainsPaperOut:
+        return run_paper(lambda: papers.start(state.conn, body))
+
+    @router.get("/papers/{paper_id}", response_model=full_paper.MainsPaperOut)
+    def read_paper(paper_id: CitationId) -> full_paper.MainsPaperOut:
+        return run_paper(lambda: papers.get(state.conn, paper_id))
+
+    @router.put("/papers/{paper_id}/slots/{slot_index}", response_model=full_paper.MainsPaperOut)
+    def save_paper_slot(
+        paper_id: CitationId, slot_index: Annotated[int, Path(ge=0, le=19)], body: full_paper.SlotEdit
+    ) -> full_paper.MainsPaperOut:
+        return run_paper(lambda: papers.save(state.conn, paper_id, slot_index, body))
+
+    @router.post("/papers/{paper_id}/finish", response_model=full_paper.MainsPaperOut)
+    def finish_paper(paper_id: CitationId, body: full_paper.PaperConfirm) -> full_paper.MainsPaperOut:
+        return run_paper(lambda: papers.finish(state.conn, paper_id, body))
+
+    @router.delete("/papers/{paper_id}", status_code=204)
+    def delete_paper(paper_id: CitationId, body: full_paper.PaperConfirm) -> Response:
+        run_paper(lambda: papers.discard(state.conn, paper_id, body))
         return Response(status_code=204)
 
     @router.get("/attempts", response_model=list[practice.MainsAttemptSummary])

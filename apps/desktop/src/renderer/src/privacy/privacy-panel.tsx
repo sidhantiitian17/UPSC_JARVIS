@@ -6,6 +6,7 @@ import { BackupPanel } from './backup-panel'
 import { RestorePanel } from './restore-panel'
 import { useGate } from '../gate/gate-host'
 import { FEED_KEY } from '../lecture/feed'
+import { clearPaperEditor } from '../mains/full-paper-draft-cache'
 import type { PrivacyDeleteRequest } from './privacy-delete-dialog'
 
 export function PrivacyPanel(): React.JSX.Element {
@@ -45,6 +46,7 @@ export function PrivacyPanel(): React.JSX.Element {
   const confirmDelete = async (id: PrivacyDeleteRequest['id']): Promise<boolean> => {
     try {
       if (id === 'local_lecture_feed') return false
+      clearPaperEditor()
       await deletePrivacyCategory(id)
       return true
     } catch {
@@ -73,6 +75,7 @@ export function PrivacyPanel(): React.JSX.Element {
       onConfirm: async () => {
         try {
           if (localStorage.getItem(FEED_KEY) !== expected) return false
+          clearPaperEditor()
           localStorage.removeItem(FEED_KEY)
           return localStorage.getItem(FEED_KEY) === null
         } catch {

@@ -1,5 +1,6 @@
 import { DiagramTrainer } from '../mains/diagram-trainer'
 import { PracticePanel } from '../mains/practice-panel'
+import { FullPaperPanel } from '../mains/full-paper-panel'
 import { RubricEditor } from '../mains/rubric-editor'
 
 export function MainsScreen(): React.JSX.Element {
@@ -12,6 +13,7 @@ export function MainsScreen(): React.JSX.Element {
         </p>
       </header>
       <PracticePanel />
+      <FullPaperPanel />
       <DiagramTrainer />
       <RubricEditor />
     </section>

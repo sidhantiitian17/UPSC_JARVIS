@@ -19,6 +19,9 @@ import { createRequire } from 'node:module'
 import { createHash } from 'node:crypto'
 import { citationHighlightSmoke } from './citation-highlight-smoke.mjs'
 import { caEditionSmoke, prepareCaEditionFixture } from './ca-edition-smoke.mjs'
+import { mainsValueBankSmoke } from './mains-value-bank-smoke.mjs'
+import { mainsSourceQuestionSmoke } from './mains-source-question-smoke.mjs'
+import { backwardPlannerSmoke } from './backward-planner-smoke.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const electronPath = createRequire(import.meta.url)('electron')
@@ -1091,6 +1094,7 @@ try {
         xp: progress.body.xp_total
       }
     })
+  await mainsValueBankSmoke(win, added.body, check, mainsReceipts)
   const drillBefore = await mainsReceipts()
   const bankQuestion = win
     .getByRole('listitem')
@@ -1240,6 +1244,7 @@ try {
       attachment.verify.body.edition_status === 'verified-local-edition' &&
       attachment.verify.body.excerpt.includes('equality')
   )
+  await mainsSourceQuestionSmoke(win, added.body, check, mainsReceipts)
   await win.click('nav[aria-label="Main"] a[href="#/settings"]')
   // Observe an actual nonempty synthetic category, then cancel; no UI deletion.
   const privacyReceipts = () =>
@@ -1411,9 +1416,9 @@ try {
     await restoreBtn.click()
     await win.getByText('New database restored').waitFor({ state: 'visible' })
     check(
-      'actual private backup and restore declares current schema 24',
+      'actual private backup and restore declares current schema 25',
       (await app.evaluate(({ dialog }) => dialog._smokeRestoreDetail))?.includes(
-        'format 1, schema 24,'
+        'format 1, schema 25,'
       ) === true
     )
 
@@ -1652,6 +1657,7 @@ try {
     'actual Today renderer commits its fresh preview',
     await win.getByText(/Plan committed/).isVisible()
   )
+  await backwardPlannerSmoke(win, check)
 
   // FSRS's first Again schedules the new cards in the future. Wait for an
   // actual eligible receipt, bounded, rather than forcing the clock or writing the DB.

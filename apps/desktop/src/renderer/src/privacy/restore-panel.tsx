@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import type { BackupRestoreResult } from '@jarvis/shared'
 import { Button } from '../components/ui/button'
+import { clearPaperEditor } from '../mains/full-paper-draft-cache'
 
 const MESSAGES: Partial<Record<BackupRestoreResult['kind'], string>> = {
   exists: 'Choose a new database filename without an existing file or SQLite sidecars.',
@@ -23,7 +24,9 @@ export function RestorePanel(): React.JSX.Element {
     setBusy(true)
     setResult(null)
     try {
-      setResult(await window.jarvis.restoreStudyBackup())
+      const outcome = await window.jarvis.restoreStudyBackup()
+      if (outcome.kind === 'restored') clearPaperEditor()
+      setResult(outcome)
     } catch {
       setResult({ kind: 'error' })
     } finally {

@@ -20,6 +20,7 @@ from jarvis.review.fsrs_service import (
     stats,
     submit_review_answer,
 )
+from jarvis.review.next_focus import weekly_next_focus
 from jarvis.review.objective import summary as objective_summary
 from jarvis.review.risk import risk_snapshot
 from jarvis.review.weekly import weekly_summary
@@ -144,6 +145,30 @@ class RecallCycleOut(BaseModel):
     interpretation: str
 
 
+class NextFocusGroup(BaseModel):
+    node_id: str
+    title: str
+    observed_cards: int
+    incorrect_cards: int
+    due_incorrect_cards: int
+    eligible_incorrect_cards: int
+
+
+class NextFocusOut(BaseModel):
+    as_of: str
+    first_date: str
+    last_date: str
+    roster_available: bool
+    active_pyq_cards: int
+    observed_cards: int
+    unknown_cards: int
+    stale_cards: int
+    unassigned_cards: int
+    remaining_today: int
+    omitted_groups: int
+    groups: list[NextFocusGroup]
+
+
 class ReviewAnswerIn(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     chosen_index: int = Field(ge=0, le=3)
@@ -242,6 +267,11 @@ def build_router(state: AppState) -> APIRouter:
     def delayed_retrieval() -> dict:
         with state.lock:
             return objective_summary(state.conn)
+
+    @router.get("/next-focus", response_model=NextFocusOut)
+    def next_focus() -> dict:
+        with _cycle_authority(state, write=False) as roster:
+            return weekly_next_focus(state.conn, fsrs_service._utc(None), roster=roster)
 
     @router.get("/recall-cycles", response_model=RecallCycleOut)
     def recall_cycles() -> dict:

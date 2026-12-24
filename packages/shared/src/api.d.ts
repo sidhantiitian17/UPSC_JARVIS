@@ -1453,6 +1453,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mains/papers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Papers */
+        get: operations["list_papers_mains_papers_get"];
+        put?: never;
+        /** Start Paper */
+        post: operations["start_paper_mains_papers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/papers/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Current Paper */
+        get: operations["current_paper_mains_papers_current_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/papers/{paper_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Paper */
+        get: operations["read_paper_mains_papers__paper_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Paper */
+        delete: operations["delete_paper_mains_papers__paper_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/papers/{paper_id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finish Paper */
+        post: operations["finish_paper_mains_papers__paper_id__finish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/papers/{paper_id}/slots/{slot_index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Paper Slot */
+        put: operations["save_paper_slot_mains_papers__paper_id__slots__slot_index__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mains/questions": {
         parameters: {
             query?: never;
@@ -1465,6 +1552,40 @@ export interface paths {
         put?: never;
         /** Post Mains Question */
         post: operations["post_mains_question_mains_questions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/questions/source-builder/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Source Question Preview */
+        post: operations["source_question_preview_mains_questions_source_builder_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/questions/source-builder/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Source Question Save */
+        post: operations["source_question_save_mains_questions_source_builder_save_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1588,6 +1709,93 @@ export interface paths {
         put?: never;
         /** Next Timed Set Question */
         post: operations["next_timed_set_question_mains_sets_current_next_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/value-bank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inventory */
+        get: operations["inventory_mains_value_bank_get"];
+        put?: never;
+        /** Create */
+        post: operations["create_mains_value_bank_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/value-bank/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["preview_mains_value_bank_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/value-bank/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Edit */
+        put: operations["edit_mains_value_bank__entry_id__put"];
+        post?: never;
+        /** Remove */
+        delete: operations["remove_mains_value_bank__entry_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/value-bank/{entry_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Review */
+        get: operations["review_mains_value_bank__entry_id__review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/value-bank/{entry_id}/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Use */
+        post: operations["use_mains_value_bank__entry_id__use_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2965,6 +3173,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/review/next-focus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Next Focus */
+        get: operations["next_focus_review_next_focus_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/review/queue": {
         parameters: {
             query?: never;
@@ -3795,20 +4020,25 @@ export interface components {
             output: string;
             preview: components["schemas"]["BackupPreview"];
             /**
-             * Upgrade Schema 21 To 24
+             * Upgrade Schema 21 To 25
              * @default false
              */
-            upgrade_schema_21_to_24: boolean;
+            upgrade_schema_21_to_25: boolean;
             /**
-             * Upgrade Schema 22 To 24
+             * Upgrade Schema 22 To 25
              * @default false
              */
-            upgrade_schema_22_to_24: boolean;
+            upgrade_schema_22_to_25: boolean;
             /**
-             * Upgrade Schema 23 To 24
+             * Upgrade Schema 23 To 25
              * @default false
              */
-            upgrade_schema_23_to_24: boolean;
+            upgrade_schema_23_to_25: boolean;
+            /**
+             * Upgrade Schema 24 To 25
+             * @default false
+             */
+            upgrade_schema_24_to_25: boolean;
         };
         /** BackupRestoreOut */
         BackupRestoreOut: {
@@ -4311,6 +4541,24 @@ export interface components {
              * @constant
              */
             worker_connected: false;
+        };
+        /** Create */
+        Create: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "judgment" | "report" | "committee" | "quote" | "stat";
+            /** Chunk Id */
+            chunk_id: number;
+            /** Confirmed */
+            confirmed: boolean;
+            /** Document Id */
+            document_id: number;
+            /** Owner Note */
+            owner_note: string;
+            /** Source Digest */
+            source_digest: string;
         };
         /** CsatChoiceIn */
         CsatChoiceIn: {
@@ -4817,6 +5065,22 @@ export interface components {
              */
             source: "generated" | "fallback" | "pyq";
         };
+        /** Edit */
+        Edit: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "judgment" | "report" | "committee" | "quote" | "stat";
+            /** Confirmed */
+            confirmed: boolean;
+            /** Owner Note */
+            owner_note: string;
+            /** Source Digest */
+            source_digest: string;
+            /** Version */
+            version: number;
+        };
         /** EditIn */
         EditIn: {
             /** Answer */
@@ -5150,6 +5414,37 @@ export interface components {
             /** Projected Verified Hours */
             projected_verified_hours: number;
         };
+        /** FrozenSlot */
+        FrozenSlot: {
+            /** Answer */
+            answer: string;
+            /** Attribution */
+            attribution: string;
+            /**
+             * Marks
+             * @enum {integer}
+             */
+            marks: 10 | 15;
+            /** Prompt */
+            prompt: string;
+            /**
+             * Provenance
+             * @enum {string}
+             */
+            provenance: "manual-authored" | "manual-supplied";
+            /** Question Id */
+            question_id: number;
+            /** Question Revision */
+            question_revision: number;
+            /** Skipped */
+            skipped: boolean;
+            /** Slot Index */
+            slot_index: number;
+            /** Snapshot Hash */
+            snapshot_hash: string;
+            /** Topic */
+            topic: string;
+        };
         /** GateOut */
         GateOut: {
             /** Answered Question Ids */
@@ -5335,6 +5630,30 @@ export interface components {
             tomorrow: components["schemas"]["IntentionOut"] | null;
             /** Tomorrow Date */
             tomorrow_date: string;
+        };
+        /** Inventory */
+        Inventory: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "judgment" | "report" | "committee" | "quote" | "stat";
+            /** Document Id */
+            document_id: number;
+            /** Document Title */
+            document_title: string;
+            /** Id */
+            id: string;
+            /** Page */
+            page: number;
+            /**
+             * Status
+             * @default needs-check
+             * @constant
+             */
+            status: "needs-check";
+            /** Version */
+            version: number;
         };
         /** LectureHit */
         LectureHit: {
@@ -5702,6 +6021,46 @@ export interface components {
             /** Revision */
             revision: number;
         };
+        /** MainsPaperOut */
+        MainsPaperOut: {
+            /** Blocked Reason */
+            blocked_reason: "question-changed" | null;
+            /** Deadline Ms */
+            deadline_ms: number;
+            /**
+             * Duration Minutes
+             * @default 180
+             * @constant
+             */
+            duration_minutes: 180;
+            /** Finish Kind */
+            finish_kind: ("timed" | "expired" | "recovered") | null;
+            /** Finished Ms */
+            finished_ms: number | null;
+            /** Id */
+            id: string;
+            /** Remaining Ms */
+            remaining_ms: number | null;
+            /** Revision */
+            revision: number;
+            /** Score */
+            score?: null;
+            /** Slots */
+            slots: components["schemas"]["FrozenSlot"][];
+            /** Started Ms */
+            started_ms: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "timed" | "expired" | "recovered" | "finished";
+            /**
+             * Total Marks
+             * @default 250
+             * @constant
+             */
+            total_marks: 250;
+        };
         /** MainsQuestionEdit */
         MainsQuestionEdit: {
             /**
@@ -6054,6 +6413,48 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** NextFocusGroup */
+        NextFocusGroup: {
+            /** Due Incorrect Cards */
+            due_incorrect_cards: number;
+            /** Eligible Incorrect Cards */
+            eligible_incorrect_cards: number;
+            /** Incorrect Cards */
+            incorrect_cards: number;
+            /** Node Id */
+            node_id: string;
+            /** Observed Cards */
+            observed_cards: number;
+            /** Title */
+            title: string;
+        };
+        /** NextFocusOut */
+        NextFocusOut: {
+            /** Active Pyq Cards */
+            active_pyq_cards: number;
+            /** As Of */
+            as_of: string;
+            /** First Date */
+            first_date: string;
+            /** Groups */
+            groups: components["schemas"]["NextFocusGroup"][];
+            /** Last Date */
+            last_date: string;
+            /** Observed Cards */
+            observed_cards: number;
+            /** Omitted Groups */
+            omitted_groups: number;
+            /** Remaining Today */
+            remaining_today: number;
+            /** Roster Available */
+            roster_available: boolean;
+            /** Stale Cards */
+            stale_cards: number;
+            /** Unassigned Cards */
+            unassigned_cards: number;
+            /** Unknown Cards */
+            unknown_cards: number;
+        };
         /** NodeCoverage */
         NodeCoverage: {
             /** Id */
@@ -6301,6 +6702,13 @@ export interface components {
             /** Server Url */
             server_url: string;
         };
+        /** PaperConfirm */
+        PaperConfirm: {
+            /** Confirm */
+            confirm: boolean;
+            /** Revision */
+            revision: number;
+        };
         /** PaperOut */
         PaperOut: {
             /** Failed */
@@ -6319,6 +6727,33 @@ export interface components {
             verified: number;
             /** Year */
             year: number;
+        };
+        /** PaperStart */
+        PaperStart: {
+            /** Confirm */
+            confirm: boolean;
+            /** Questions */
+            questions: components["schemas"]["SetQuestion"][];
+        };
+        /** PaperSummary */
+        PaperSummary: {
+            /** Deadline Ms */
+            deadline_ms: number;
+            /** Finish Kind */
+            finish_kind: ("timed" | "expired" | "recovered") | null;
+            /** Finished Ms */
+            finished_ms: number | null;
+            /** Id */
+            id: string;
+            /** Revision */
+            revision: number;
+            /** Started Ms */
+            started_ms: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "timed" | "expired" | "recovered" | "finished";
         };
         /** PassageOut */
         PassageOut: {
@@ -7299,6 +7734,13 @@ export interface components {
             /** Upserted */
             upserted: number;
         };
+        /** Remove */
+        Remove: {
+            /** Confirmed */
+            confirmed: boolean;
+            /** Version */
+            version: number;
+        };
         /** RemoveRef */
         RemoveRef: {
             /** Expected Mapping Revision */
@@ -7463,6 +7905,29 @@ export interface components {
             reviewed_today: number;
             /** Total Cards */
             total_cards: number;
+        };
+        /** Reviewed */
+        Reviewed: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "judgment" | "report" | "committee" | "quote" | "stat";
+            /** Document Title */
+            document_title: string;
+            /** Id */
+            id: string;
+            /** Owner Note */
+            owner_note: string;
+            passage: components["schemas"]["ComparedPassage"];
+            /**
+             * Status
+             * @default verified-local-edition
+             * @constant
+             */
+            status: "verified-local-edition";
+            /** Version */
+            version: number;
         };
         /** RevisionCheck */
         RevisionCheck: {
@@ -7665,6 +8130,29 @@ export interface components {
             /** Source Digest */
             source_digest: string;
         };
+        /** SaveTemplate */
+        SaveTemplate: {
+            /** Allow Private Use */
+            allow_private_use: boolean;
+            /** Confirmed */
+            confirmed: boolean;
+            /**
+             * Directive
+             * @enum {string}
+             */
+            directive: "Discuss" | "Analyse" | "Evaluate";
+            /** Edited Prompt */
+            edited_prompt: string;
+            /**
+             * Marks
+             * @enum {integer}
+             */
+            marks: 10 | 15;
+            /** Node Id */
+            node_id: string;
+            /** Review Digest */
+            review_digest: string;
+        };
         /** SavedStudyCard */
         SavedStudyCard: {
             /** Card Id */
@@ -7853,6 +8341,13 @@ export interface components {
             /** Topic Id */
             topic_id: string;
         };
+        /** Select */
+        Select: {
+            /** Chunk Id */
+            chunk_id: number;
+            /** Document Id */
+            document_id: number;
+        };
         /** SessionCandidate */
         SessionCandidate: {
             /** Id */
@@ -8037,6 +8532,15 @@ export interface components {
             minutes_until_end: number | null;
             /** Start */
             start: string;
+        };
+        /** SlotEdit */
+        SlotEdit: {
+            /** Answer */
+            answer: string;
+            /** Revision */
+            revision: number;
+            /** Skipped */
+            skipped: boolean;
         };
         /** SourceDay */
         SourceDay: {
@@ -8369,6 +8873,55 @@ export interface components {
             shortfall_minutes: number;
             /** Title */
             title: string;
+        };
+        /** TemplateInput */
+        TemplateInput: {
+            /**
+             * Directive
+             * @enum {string}
+             */
+            directive: "Discuss" | "Analyse" | "Evaluate";
+            /** Edited Prompt */
+            edited_prompt?: string | null;
+            /**
+             * Marks
+             * @enum {integer}
+             */
+            marks: 10 | 15;
+            /** Node Id */
+            node_id: string;
+        };
+        /** TemplatePreview */
+        TemplatePreview: {
+            /**
+             * Directive
+             * @enum {string}
+             */
+            directive: "Discuss" | "Analyse" | "Evaluate";
+            /** Duration Seconds */
+            duration_seconds: number;
+            /**
+             * Marks
+             * @enum {integer}
+             */
+            marks: 10 | 15;
+            /** Node Id */
+            node_id: string;
+            /** Node Title */
+            node_title: string;
+            /** Prompt */
+            prompt: string;
+            /** Review Digest */
+            review_digest: string;
+            source: components["schemas"]["SourceEvidence"];
+            /**
+             * Status
+             * @default offline-practice-template
+             * @constant
+             */
+            status: "offline-practice-template";
+            /** Target Words */
+            target_words: number;
         };
         /** Theme */
         Theme: {
@@ -8828,6 +9381,15 @@ export interface components {
             /** Report */
             report: string[];
             weekly: components["schemas"]["Weekly"];
+        };
+        /** Use */
+        Use: {
+            /** Confirmed */
+            confirmed: boolean;
+            /** Source Digest */
+            source_digest: string;
+            /** Version */
+            version: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -12116,6 +12678,214 @@ export interface operations {
             };
         };
     };
+    list_papers_mains_papers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperSummary"][];
+                };
+            };
+        };
+    };
+    start_paper_mains_papers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaperStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MainsPaperOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    current_paper_mains_papers_current_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MainsPaperOut"] | null;
+                };
+            };
+        };
+    };
+    read_paper_mains_papers__paper_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MainsPaperOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_paper_mains_papers__paper_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaperConfirm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finish_paper_mains_papers__paper_id__finish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaperConfirm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MainsPaperOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_paper_slot_mains_papers__paper_id__slots__slot_index__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+                slot_index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlotEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MainsPaperOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_mains_questions_mains_questions_get: {
         parameters: {
             query?: {
@@ -12159,6 +12929,72 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MainsQuestionInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MainsQuestionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    source_question_preview_mains_questions_source_builder_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplatePreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    source_question_save_mains_questions_source_builder_save_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveTemplate"];
             };
         };
         responses: {
@@ -12505,6 +13341,226 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TimedSetStartOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    inventory_mains_value_bank_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Inventory"][];
+                };
+            };
+        };
+    };
+    create_mains_value_bank_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Create"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reviewed"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_mains_value_bank_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Select"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComparedPassage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_mains_value_bank__entry_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Edit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reviewed"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_mains_value_bank__entry_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Remove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_mains_value_bank__entry_id__review_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reviewed"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    use_mains_value_bank__entry_id__use_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Use"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reviewed"];
                 };
             };
             /** @description Validation Error */
@@ -15309,6 +16365,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DelayedRetrievalOut"];
+                };
+            };
+        };
+    };
+    next_focus_review_next_focus_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NextFocusOut"];
                 };
             };
         };

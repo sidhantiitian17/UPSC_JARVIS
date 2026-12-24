@@ -4,6 +4,7 @@ import { ApiError, api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { IntroConclusionDrill } from './intro-conclusion-drill'
+import { SourceQuestionBuilder } from './source-question-builder'
 
 type Schemas = components['schemas']
 type Question = Schemas['MainsQuestionOut']
@@ -271,6 +272,14 @@ export function QuestionBank({
           Add a question
         </Button>
       </div>
+      <SourceQuestionBuilder
+        disabled={busy || !!editor}
+        onSaved={() => {
+          setFilter('')
+          setTopic('')
+          refresh()
+        }}
+      />
       {editor && (
         <QuestionEditor
           key={editor.question?.id ?? 'new'}
@@ -295,13 +304,13 @@ export function QuestionBank({
         <ul className="mt-3 space-y-2">
           {items.map((question) => (
             <li key={question.id} className="rounded-lg border border-line p-3">
-              <p className="text-xs font-medium text-muted">
+              <p className="text-xs font-medium text-muted [overflow-wrap:anywhere]">
                 {question.topic} · {question.marks} marks ·{' '}
                 {question.provenance === 'manual-authored' ? 'User-authored' : 'Manually supplied'}
               </p>
               <p className="my-2 whitespace-pre-wrap break-words text-sm">{question.prompt}</p>
               {question.attribution && (
-                <p className="mb-2 whitespace-pre-wrap break-words text-xs text-muted">
+                <p className="mb-2 whitespace-pre-wrap text-xs text-muted [overflow-wrap:anywhere]">
                   Attribution: {question.attribution}
                 </p>
               )}

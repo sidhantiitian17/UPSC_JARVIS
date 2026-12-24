@@ -99,14 +99,19 @@ def _values(entry: MainsQuestionInput) -> tuple[str, str, str, int, str, str]:
     )
 
 
+def create_question_in_transaction(conn: sqlite3.Connection, entry: MainsQuestionInput) -> MainsQuestionOut:
+    if not conn.in_transaction:
+        raise RuntimeError("Mains question creation requires a transaction.")
+    result = conn.execute(
+        "insert into mains_question(prompt,topic,topic_key,marks,provenance,attribution) values(?,?,?,?,?,?)",
+        _values(entry),
+    )
+    return get_question(conn, int(result.lastrowid))
+
+
 def create_question(conn: sqlite3.Connection, entry: MainsQuestionInput) -> MainsQuestionOut:
     with transaction(conn):
-        result = conn.execute(
-            "insert into mains_question(prompt,topic,topic_key,marks,provenance,attribution) "
-            "values(?,?,?,?,?,?)",
-            _values(entry),
-        )
-        return get_question(conn, int(result.lastrowid))
+        return create_question_in_transaction(conn, entry)
 
 
 def _assert_revision(entry: MainsQuestionOut, expected: int) -> None:

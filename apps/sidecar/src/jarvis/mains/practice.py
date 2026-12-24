@@ -203,6 +203,10 @@ def start_attempt_in_transaction(
     """Resolve bank source and start the original timer within one database transaction."""
     if not conn.in_transaction:
         raise RuntimeError("Mains attempt creation must be transactional.")
+    from jarvis.mains.full_paper import has_unfinished
+
+    if has_unfinished(conn):
+        raise PracticeConflict("Finish or discard the unfinished full paper before ordinary practice.")
     if conn.execute("select 1 from mains_attempt where status = 'draft'").fetchone():
         raise PracticeConflict("A draft is already active. Resume it or delete it first.")
     seconds, words = PRACTICE_TARGETS[start.marks]

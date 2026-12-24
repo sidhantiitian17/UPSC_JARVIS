@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { Button } from '../components/ui/button'
 import { formatClock } from '../timer/timer-machine'
+import { ValueBank } from './value-bank'
 import { OcrPreview } from './ocr-preview'
 
 export type Attempt = components['schemas']['MainsAttemptOut']
@@ -109,6 +110,15 @@ export function DraftAnswer({
         />
       </label>
       <OcrPreview draft={answer} disabled={busy} onUse={setAnswer} />
+      <ValueBank
+        disabled={busy}
+        remaining={16000 - answer.length}
+        onInsert={(text) =>
+          setAnswer((previous) =>
+            previous.length + text.length <= 16000 ? previous + text : previous
+          )
+        }
+      />
       <p className="text-sm text-muted">
         {wordCount}/{attempt.target_words} words · Use Save draft before leaving this screen.
       </p>

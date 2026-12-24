@@ -10,6 +10,7 @@ import { LocalFeedbackPanel } from './local-feedback-panel'
 import { OutlinePanel } from './outline-panel'
 import { QuestionBank } from './question-bank'
 import { ReferenceComparison } from './reference-comparison'
+import { ValueBank } from './value-bank'
 import { TimedSetPanel } from './timed-set-panel'
 
 type Summary = components['schemas']['MainsAttemptSummary']
@@ -285,6 +286,11 @@ export function PracticePanel(): React.JSX.Element {
           </div>
         )}
       </Card>
+      {ready && current?.status !== 'draft' && (
+        <Card>
+          <ValueBank disabled={busy} />
+        </Card>
+      )}
       <OutlinePanel
         practiceDisabled={!ready || busy || current?.status === 'draft'}
         onAttempt={(attempt) => {
