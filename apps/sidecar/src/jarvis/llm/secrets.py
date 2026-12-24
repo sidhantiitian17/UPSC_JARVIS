@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-
 # Stored encrypted like a key, but a short number that ordinary study text may contain.
 _IDENTIFIERS = frozenset({"telegram_api_id"})
 

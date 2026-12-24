@@ -225,11 +225,14 @@ class GeminiProvider:
             timeout,
         )
         try:
-            text = data["candidates"][0]["content"]["parts"][0]["text"]
-        except (KeyError, IndexError, TypeError) as e:
+            parts = data["candidates"][0]["content"]["parts"]
+            # A long reply can arrive in several parts; a "thought" part is not the answer.
+            texts = [p["text"] for p in parts if p.get("thought") is not True and "text" in p]
+        except (KeyError, IndexError, TypeError, AttributeError) as e:
             raise ProviderError("bad_response", "no candidates") from e
-        if not isinstance(text, str):
+        if not texts or not all(isinstance(t, str) for t in texts):
             raise ProviderError("bad_response", "response content is not text")
+        text = "".join(texts)
         usage = data.get("usageMetadata")
         return ProviderResult(
             text, _token_count(usage, "promptTokenCount"), _token_count(usage, "candidatesTokenCount"), model

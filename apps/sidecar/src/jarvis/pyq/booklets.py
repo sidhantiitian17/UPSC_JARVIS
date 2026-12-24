@@ -174,7 +174,11 @@ def download_booklet(root: Path, paper: str) -> None:
             data = _fetch(path)
         except (OSError, HTTPException) as exc:  # URLError and timeouts are OSError
             raise BookletUnavailable("Could not download this paper from UPSC. Check the internet.") from exc
-        if len(data) > LIMIT or not data.startswith(b"%PDF-") or hashlib.sha256(data).hexdigest() != digest:
+        if (
+            len(data) > LIMIT
+            or not data.startswith(b"%PDF-")
+            or hashlib.sha256(data).hexdigest() != digest
+        ):
             raise BookletUnavailable("UPSC now serves a different file. Nothing was saved.")
         staged: Path | None = None
         try:

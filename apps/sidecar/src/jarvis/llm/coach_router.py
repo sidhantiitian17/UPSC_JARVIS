@@ -100,7 +100,7 @@ def load_saved_route(conn: sqlite3.Connection, secret_values: list[str]) -> Save
 
 
 def with_owner_router(base: RoutingConfig, saved: SavedRoute | None) -> RoutingConfig:
-    """Offer the owner's router (FreeLLMAPI, OmniRoute, ...) to every study task, before the other online ones.
+    """Offer the owner's router (FreeLLMAPI, OmniRoute, ...) to every study task, first among the online ones.
 
     It is never local: a gateway on this PC still forwards requests to other companies.
     """

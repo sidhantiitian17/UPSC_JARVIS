@@ -3060,6 +3060,48 @@
         "title": "Consent",
         "type": "object"
       },
+      "ConsentNotice": {
+        "properties": {
+          "destinations": {
+            "items": {
+              "$ref": "#/components/schemas/jarvis__llm__policy__Destination"
+            },
+            "title": "Destinations",
+            "type": "array"
+          },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "leaves_this_pc": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Leaves This Pc",
+            "type": "array"
+          },
+          "never_sent": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Never Sent",
+            "type": "array"
+          },
+          "provider_notice": {
+            "title": "Provider Notice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "digest",
+          "destinations",
+          "leaves_this_pc",
+          "never_sent",
+          "provider_notice"
+        ],
+        "title": "ConsentNotice",
+        "type": "object"
+      },
       "ConsentView": {
         "properties": {
           "enabled": {
@@ -3918,113 +3960,6 @@
         "title": "DelayedRetrievalOut",
         "type": "object"
       },
-      "Destination": {
-        "additionalProperties": false,
-        "properties": {
-          "capacity_minutes": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Capacity Minutes"
-          },
-          "day": {
-            "format": "date",
-            "title": "Day",
-            "type": "string"
-          },
-          "draft": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TopicDayOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "mock_minutes": {
-            "title": "Mock Minutes",
-            "type": "integer"
-          },
-          "recorded_focus_seconds": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Recorded Focus Seconds"
-          },
-          "remaining_minutes": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Remaining Minutes"
-          },
-          "requested_minutes": {
-            "title": "Requested Minutes",
-            "type": "integer"
-          },
-          "review_reserve_minutes": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Review Reserve Minutes"
-          },
-          "shortfall_minutes": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Shortfall Minutes"
-          },
-          "status": {
-            "enum": [
-              "ready",
-              "unknown",
-              "collision",
-              "insufficient"
-            ],
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "day",
-          "capacity_minutes",
-          "review_reserve_minutes",
-          "mock_minutes",
-          "recorded_focus_seconds",
-          "requested_minutes",
-          "remaining_minutes",
-          "shortfall_minutes",
-          "status",
-          "draft"
-        ],
-        "title": "Destination",
-        "type": "object"
-      },
       "Detail": {
         "additionalProperties": false,
         "properties": {
@@ -4099,6 +4034,19 @@
           "source_status"
         ],
         "title": "Detail",
+        "type": "object"
+      },
+      "Discarded": {
+        "properties": {
+          "removed": {
+            "title": "Removed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "removed"
+        ],
+        "title": "Discarded",
         "type": "object"
       },
       "DistractorNotesIn": {
@@ -12872,6 +12820,55 @@
         "title": "PyqTagOut",
         "type": "object"
       },
+      "QueueItem": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "done",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          },
+          "tries": {
+            "title": "Tries",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "task",
+          "created_at",
+          "status",
+          "tries"
+        ],
+        "title": "QueueItem",
+        "type": "object"
+      },
       "RateIn": {
         "additionalProperties": false,
         "properties": {
@@ -13992,6 +13989,38 @@
           "expected_mapping_revision"
         ],
         "title": "RemoveRef",
+        "type": "object"
+      },
+      "ReplayOut": {
+        "properties": {
+          "done": {
+            "default": 0,
+            "title": "Done",
+            "type": "integer"
+          },
+          "failed": {
+            "default": 0,
+            "title": "Failed",
+            "type": "integer"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "pending": {
+            "default": 0,
+            "title": "Pending",
+            "type": "integer"
+          }
+        },
+        "title": "ReplayOut",
         "type": "object"
       },
       "ReportIn": {
@@ -17845,6 +17874,169 @@
         "title": "StructuredUse",
         "type": "object"
       },
+      "StudyAiIn": {
+        "additionalProperties": false,
+        "properties": {
+          "accept_notice": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accept Notice"
+          },
+          "daily_limits": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "maximum": 100000.0,
+                      "minimum": 0.0,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Limits"
+          },
+          "image_providers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Providers"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "off",
+                  "local",
+                  "online"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "offline": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offline"
+          }
+        },
+        "title": "StudyAiIn",
+        "type": "object"
+      },
+      "StudyAiOut": {
+        "properties": {
+          "calls_today": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Calls Today",
+            "type": "object"
+          },
+          "consent_needed": {
+            "title": "Consent Needed",
+            "type": "boolean"
+          },
+          "daily_limits": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Daily Limits",
+            "type": "object"
+          },
+          "image_providers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Image Providers",
+            "type": "array"
+          },
+          "mode": {
+            "enum": [
+              "off",
+              "local",
+              "online"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "notice": {
+            "$ref": "#/components/schemas/ConsentNotice"
+          },
+          "offline": {
+            "title": "Offline",
+            "type": "boolean"
+          },
+          "online_ready": {
+            "title": "Online Ready",
+            "type": "boolean"
+          },
+          "providers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Providers",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mode",
+          "offline",
+          "online_ready",
+          "consent_needed",
+          "status",
+          "notice",
+          "providers",
+          "daily_limits",
+          "image_providers",
+          "calls_today",
+          "waiting"
+        ],
+        "title": "StudyAiOut",
+        "type": "object"
+      },
       "StudyBriefOut": {
         "properties": {
           "day": {
@@ -20492,6 +20684,24 @@
         "title": "Status",
         "type": "object"
       },
+      "jarvis__llm__policy__Destination": {
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "address"
+        ],
+        "title": "Destination",
+        "type": "object"
+      },
       "jarvis__mains__archive_association__Confirm": {
         "additionalProperties": false,
         "properties": {
@@ -21567,6 +21777,113 @@
         "title": "Eligible",
         "type": "object"
       },
+      "jarvis__planner__topic_recovery__Destination": {
+        "additionalProperties": false,
+        "properties": {
+          "capacity_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity Minutes"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicDayOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mock_minutes": {
+            "title": "Mock Minutes",
+            "type": "integer"
+          },
+          "recorded_focus_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded Focus Seconds"
+          },
+          "remaining_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Minutes"
+          },
+          "requested_minutes": {
+            "title": "Requested Minutes",
+            "type": "integer"
+          },
+          "review_reserve_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Reserve Minutes"
+          },
+          "shortfall_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shortfall Minutes"
+          },
+          "status": {
+            "enum": [
+              "ready",
+              "unknown",
+              "collision",
+              "insufficient"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "capacity_minutes",
+          "review_reserve_minutes",
+          "mock_minutes",
+          "recorded_focus_seconds",
+          "requested_minutes",
+          "remaining_minutes",
+          "shortfall_minutes",
+          "status",
+          "draft"
+        ],
+        "title": "Destination",
+        "type": "object"
+      },
       "jarvis__planner__topic_recovery__Eligible": {
         "additionalProperties": false,
         "properties": {
@@ -21614,7 +21931,7 @@
         "properties": {
           "destinations": {
             "items": {
-              "$ref": "#/components/schemas/Destination"
+              "$ref": "#/components/schemas/jarvis__planner__topic_recovery__Destination"
             },
             "title": "Destinations",
             "type": "array"
@@ -38200,6 +38517,173 @@
         "summary": "Set Proactive Consent",
         "tags": [
           "study-agent"
+        ]
+      }
+    },
+    "/study-ai": {
+      "get": {
+        "operationId": "get_policy_study_ai_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudyAiOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Policy",
+        "tags": [
+          "study-ai"
+        ]
+      },
+      "put": {
+        "operationId": "put_policy_study_ai_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudyAiIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudyAiOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Policy",
+        "tags": [
+          "study-ai"
+        ]
+      }
+    },
+    "/study-ai/queue": {
+      "delete": {
+        "operationId": "discard_all_study_ai_queue_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Discarded"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Discard All",
+        "tags": [
+          "study-ai"
+        ]
+      },
+      "get": {
+        "operationId": "get_queue_study_ai_queue_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/QueueItem"
+                  },
+                  "title": "Response Get Queue Study Ai Queue Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Queue",
+        "tags": [
+          "study-ai"
+        ]
+      }
+    },
+    "/study-ai/queue/replay": {
+      "post": {
+        "operationId": "replay_study_ai_queue_replay_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplayOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Replay",
+        "tags": [
+          "study-ai"
+        ]
+      }
+    },
+    "/study-ai/queue/{queue_id}": {
+      "delete": {
+        "operationId": "discard_one_study_ai_queue__queue_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "queue_id",
+            "required": true,
+            "schema": {
+              "title": "Queue Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Discarded"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Discard One",
+        "tags": [
+          "study-ai"
         ]
       }
     },
