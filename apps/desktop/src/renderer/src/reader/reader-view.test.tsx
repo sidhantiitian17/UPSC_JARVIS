@@ -95,6 +95,21 @@ describe('ReaderView', () => {
     expect(screen.getByRole('heading', { name: /polity/i })).toBeInTheDocument()
   })
 
+  it('says that a scanned book has no study session or recall gate', async () => {
+    setup({ ...DOC, scanned: true, chunks: 0 })
+    const { engine } = fakeEngine()
+    render(<ReaderView documentId={7} engine={engine} onBack={() => {}} />)
+    expect(await screen.findByText(/this scanned book has no text layer/i)).toBeInTheDocument()
+  })
+
+  it('shows no scanned-book note for a book with text', async () => {
+    setup()
+    const { engine, renders } = fakeEngine()
+    render(<ReaderView documentId={7} engine={engine} onBack={() => {}} />)
+    await waitFor(() => expect(lastPage(renders)).toBe(4))
+    expect(screen.queryByText(/this scanned book has no text layer/i)).not.toBeInTheDocument()
+  })
+
   it('goes to next and previous pages and stops at the ends', async () => {
     setup({ ...DOC, last_page: 10 })
     const { engine, renders } = fakeEngine()
