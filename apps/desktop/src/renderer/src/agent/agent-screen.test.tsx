@@ -272,7 +272,8 @@ it('shows a wake with one-tap actions and asks again each minute', async () => {
   })
   replies['POST /agent/run'] = () => turnOf({ reply: 'Planned' })
   show()
-  await act(async () => vi.advanceTimersByTimeAsync(10))
+  await act(async () => vi.advanceTimersByTimeAsync(10)) // state arrives
+  await act(async () => vi.advanceTimersByTimeAsync(10)) // then the first wake
   expect(sent('/agent/tick').map((r) => r.body?.event)).toEqual(['app_opened'])
   expect(sent('/agent/run')).toHaveLength(0)
   await act(async () => screen.getByRole('button', { name: 'Plan 4 hours' }).click())
