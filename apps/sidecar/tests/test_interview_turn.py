@@ -157,7 +157,13 @@ def test_provider_local_explicit_turn_and_no_retry(client, monkeypatch):
     assert calls[0]["topic"] == context()["topics"][0]
     assert calls[0]["history"] == []
     assert "evidence" not in calls[0] and "topics" not in calls[0]
-    assert list(client.app.state.jarvis.conn.iterdump()) == before
+    # Only the metadata-only usage ledger (plan O02) may change; no question or answer is stored.
+    after = list(client.app.state.jarvis.conn.iterdump())
+    added = [line for line in after if line not in before]
+    ledger = [line for line in added if line.startswith('INSERT INTO "llm_usage"')]
+    assert len(ledger) == 2 and all("'interview_turn',NULL,NULL,'ok',0" in line for line in ledger)
+    assert all("sqlite_sequence" in line for line in added if line not in ledger)
+    assert [line for line in after if line not in added] == before
 
 
 def test_reject_bad_reference_secret_and_malformed_provider(client, monkeypatch):

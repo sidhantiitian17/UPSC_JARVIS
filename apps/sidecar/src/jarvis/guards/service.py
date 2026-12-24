@@ -5,7 +5,9 @@ import sqlite3
 from collections import defaultdict
 from datetime import UTC, date, datetime, time
 
+from jarvis.gamification.service import BAD_DAY_CARDS, bad_day_cards, reviewed_cards_on
 from jarvis.guards.rules import burnout_status, in_sleep_window, minutes_until_end
+from jarvis.review.fsrs_service import stats as review_stats
 
 DEFAULT_SLEEP_START = "23:30"
 DEFAULT_SLEEP_END = "05:30"
@@ -16,7 +18,10 @@ BURNOUT_TEXT = (
     "You have studied a very long day. Rest is part of the plan. A walk or an early night will help tomorrow."
 )
 HEAVY_TEXT = "Several long days in a row. Consider a lighter day soon to keep your energy steady."
-BAD_DAY_TEXT = "Bad-day mode keeps your streak safe with a smaller goal. Showing up a little still counts."
+BAD_DAY_TEXT = (
+    "Bad-day mode keeps your streak safe with one short focus block and a few review cards. "
+    "Showing up a little still counts."
+)
 SUPPORTIVE_TEXTS = [SLEEP_TEXT, BURNOUT_TEXT, HEAVY_TEXT, BAD_DAY_TEXT]
 
 
@@ -54,6 +59,27 @@ def _bad_days(conn: sqlite3.Connection) -> list[str]:
     return list(_setting(conn, "bad_days") or [])
 
 
+REMINDER_KINDS = ("eye", "stretch", "water")
+
+
+def break_reminders(conn: sqlite3.Connection) -> dict[str, bool]:
+    saved = _setting(conn, "break_reminders") or {}
+    return {kind: bool(saved.get(kind, False)) for kind in REMINDER_KINDS}
+
+
+def set_break_reminders(conn: sqlite3.Connection, prefs: dict[str, bool]) -> dict[str, bool]:
+    _save(conn, "break_reminders", {kind: bool(prefs[kind]) for kind in REMINDER_KINDS})
+    return break_reminders(conn)
+
+
+def _save(conn: sqlite3.Connection, key: str, value: object) -> None:
+    conn.execute(
+        "insert into setting(key,value_json) values (?,?) "
+        "on conflict(key) do update set value_json = excluded.value_json",
+        (key, json.dumps(value)),
+    )
+
+
 def status(conn: sqlite3.Connection, now: datetime | None = None) -> dict:
     at = _local(now)
     cfg = sleep_config(conn)
@@ -73,7 +99,12 @@ def status(conn: sqlite3.Connection, now: datetime | None = None) -> dict:
             "minutes_until_end": minutes_until_end(at.time(), _hhmm(cfg["end"])) if inside else None,
         },
         "burnout": burn,
-        "bad_day": {"today_active": at.date().isoformat() in _bad_days(conn), "note": BAD_DAY_TEXT},
+        "bad_day": {
+            "today_active": at.date().isoformat() in _bad_days(conn),
+            "note": BAD_DAY_TEXT,
+            "cards_required": bad_day_cards(conn).get(at.date().isoformat(), 0),
+            "cards_done": reviewed_cards_on(conn, at.date()),
+        },
         "messages": messages,
     }
 
@@ -83,11 +114,14 @@ def set_bad_day(conn: sqlite3.Connection, active: bool, now: datetime | None = N
     at = _local(now)
     today = at.date().isoformat()
     days = [d for d in _bad_days(conn) if d != today]
+    cards = bad_day_cards(conn)
     if active:
         days.append(today)
-    conn.execute(
-        "insert into setting(key,value_json) values ('bad_days',?) "
-        "on conflict(key) do update set value_json = excluded.value_json",
-        (json.dumps(sorted(days)[-MAX_BAD_DAYS:]),),
-    )
+        if today not in cards:
+            due = review_stats(conn, at.astimezone(UTC))["due_now"]
+            cards[today] = min(BAD_DAY_CARDS, due + reviewed_cards_on(conn, at.date()))
+    else:
+        cards.pop(today, None)
+    _save(conn, "bad_days", sorted(days)[-MAX_BAD_DAYS:])
+    _save(conn, "bad_day_cards", {d: cards[d] for d in sorted(cards)[-MAX_BAD_DAYS:]})
     return status(conn, now)

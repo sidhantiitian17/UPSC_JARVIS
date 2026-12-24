@@ -9,7 +9,7 @@ import httpx
 
 from jarvis.llm.config import is_literal_loopback_url
 from jarvis.llm.json_wire import load_wire_json
-from jarvis.llm.providers import _post
+from jarvis.llm.providers import _post, _token_count
 from jarvis.llm.types import ProviderError
 
 SYSTEM = (
@@ -28,7 +28,14 @@ SYSTEM = (
 MODEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9_/.:@-]{0,127}")
 
 
-def call_provider(endpoint: str, model: str, payload: dict, *, transport: httpx.BaseTransport | None = None):
+def call_provider(
+    endpoint: str,
+    model: str,
+    payload: dict,
+    *,
+    transport: httpx.BaseTransport | None = None,
+    usage: list | None = None,
+):
     if (
         not is_literal_loopback_url(endpoint)
         or any(x in {".", ".."} for x in endpoint.split("/"))
@@ -57,6 +64,9 @@ def call_provider(endpoint: str, model: str, payload: dict, *, transport: httpx.
             direct=True,
             max_response_bytes=65_536,
         )
+    if usage is not None:
+        reported = response.get("usage")
+        usage[:] = [_token_count(reported, "prompt_tokens"), _token_count(reported, "completion_tokens")]
     try:
         choices = response["choices"]
         if not isinstance(choices, list) or len(choices) != 1:

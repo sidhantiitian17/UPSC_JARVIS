@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 from starlette.concurrency import run_in_threadpool
 
 from jarvis.llm.interview_turn import call_provider
-from jarvis.llm.local_setup import load_setup
+from jarvis.llm.policy import REASONS
 from jarvis.llm.types import ProviderError
 from jarvis.routers.mains import _closed_request_schema, _streamed_body
 from jarvis.state import AppState
@@ -113,7 +113,7 @@ def read_context(state: AppState) -> dict:
 def _route(state: AppState) -> Route:
     if state.conn.in_transaction:
         raise HTTPException(503, "Local interview authority unavailable.", headers=HEADERS)
-    setup = load_setup(state.conn, state.base_routing)
+    setup = state.local_model
     if not setup.saved or not setup.study_enabled or setup.needs_repair:
         return Route(status="not_connected")
     if any(secret in setup.endpoint or secret in setup.model for secret in state.secrets.values()):
@@ -242,6 +242,10 @@ def build_router(state: AppState) -> APIRouter:
     def execute(body: Turn) -> Result:
         if body.approved is not True:
             raise HTTPException(403, "Explicit per-turn owner consent required.", headers=HEADERS)
+        if reason := state.ai_policy.blocked():
+            raise HTTPException(503, REASONS[reason], headers=HEADERS)
+        if not state.ai_policy.within_limit("owner-local"):
+            raise HTTPException(503, REASONS["daily_limit"], headers=HEADERS)
         if not active.acquire(blocking=False):
             raise HTTPException(503, "An interview turn is already in flight.", headers=HEADERS)
         try:
@@ -261,13 +265,19 @@ def build_router(state: AppState) -> APIRouter:
                 privacy = state.interview_privacy_revision
                 # Admission consumes the ID even on timeout/unknown provider outcome.
                 used.add(body.turn_id)
+            assert selected.endpoint is not None and selected.model is not None
+            usage: list = [None, None]
+            status = "unavailable"
             try:
-                assert selected.endpoint is not None and selected.model is not None
-                raw = call_provider(selected.endpoint, selected.model, payload)
-            except (ProviderError, ValueError, TypeError, TimeoutError):
+                raw = call_provider(selected.endpoint, selected.model, payload, usage=usage)
+                status = "ok"
+            except (ProviderError, ValueError, TypeError, TimeoutError) as error:
+                status = error.kind if isinstance(error, ProviderError) else "unavailable"
                 raise HTTPException(
                     502, "Interview model unavailable or returned an invalid question.", headers=HEADERS
                 ) from None
+            finally:
+                state.record_call("owner-local", selected.model, "interview_turn", status, tuple(usage))
             with state.lock:
                 if state.interview_privacy_revision != privacy or _route(state) != selected:
                     raise HTTPException(

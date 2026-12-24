@@ -23,3 +23,13 @@ Feature: Sleep guard, burnout guard and bad-day mode
 
   Scenario: Guard messages are supportive
     Then no guard text contains shaming words
+
+  Scenario: A bad day needs one focus block and a few review cards
+    Given bad-day mode is switched on while review cards are due
+    Then the day keeps the streak only with the bad-day focus block and 10 reviewed cards
+    And when fewer than 10 cards are due, all of them are needed instead
+    And bad days recorded before this rule keep counting as they did
+
+  Scenario: A late-night warning appears around a study session
+    Given the sleep window is active
+    Then a warning shows before a session starts and while a focus block is running

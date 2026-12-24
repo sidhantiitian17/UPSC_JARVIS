@@ -7,6 +7,7 @@ import type {
   BackupRestoreResult,
   CoachReminderApi,
   FocusApi,
+  IpcExtensions,
   LocalDocumentInboxResult,
   MainsOcrPdfResult,
   PetApi,
@@ -20,6 +21,8 @@ declare global {
   interface Window {
     jarvis: {
       platform: string
+      /** Drop-in features. One is absent when it failed to load. */
+      ext?: Partial<IpcExtensions>
       agyBrain: AgyBrainApi
       api: (req: ApiRequest) => Promise<ApiResponse>
       status: () => Promise<SidecarState>

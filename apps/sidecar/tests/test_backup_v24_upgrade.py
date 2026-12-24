@@ -7,7 +7,7 @@ from contextlib import closing
 
 import pytest
 
-from jarvis.db.migrate import migrate
+from jarvis.db.migrate import latest_version, migrate
 from jarvis.study_backup import BackupError, create_backup, inspect_backup, restore_backup
 from tests.test_study_backup import contents, repack
 
@@ -71,7 +71,7 @@ def test_v23_upgrade_preserves_all_evidence_and_no_new_authority(tmp_path):
     with pytest.raises(BackupError, match="explicit"):
         restore_backup(archive, target)
     assert not target.exists()
-    restore_backup(archive, target, preview=preview, upgrade_v23_to_v27=True)
+    restore_backup(archive, target, preview=preview, upgrade=(23, latest_version()))
     with closing(sqlite3.connect(source)) as old, closing(sqlite3.connect(target)) as new:
         for table in (
             "review_log",
@@ -87,13 +87,13 @@ def test_v23_upgrade_preserves_all_evidence_and_no_new_authority(tmp_path):
             )
         for table in ("ontology_loaded_state", "ontology_loaded_node", "ca_edition_binding"):
             assert new.execute(f"select count(*) from {table}").fetchone()[0] == 0
-        assert new.execute("select max(version) from schema_migrations").fetchone()[0] == 27
+        assert new.execute("select max(version) from schema_migrations").fetchone()[0] == latest_version()
     assert (source.read_bytes(), archive.read_bytes()) == original
 
 
 def test_v24_backup_scrubs_live_edition_authority_but_preserves_history(tmp_path):
     source, archive, target = [tmp_path / name for name in ("v24.db", "safe.zip", "restored.db")]
-    populate_source(source, 27)
+    populate_source(source, latest_version())
     original = source.read_bytes()
     create_backup(source, archive)
     raw = contents(archive)["jarvis.db"]
@@ -120,7 +120,7 @@ def test_v24_backup_scrubs_live_edition_authority_but_preserves_history(tmp_path
 @pytest.mark.parametrize("fault", ["pending", "active"])
 def test_restore_refuses_forged_live_edition_authority(tmp_path, fault):
     source, archive, target = [tmp_path / name for name in ("v24.db", "forged.zip", "refused.db")]
-    populate_source(source, 27)
+    populate_source(source, latest_version())
     with closing(sqlite3.connect(source, isolation_level=None)) as conn:
         if fault == "pending":
             conn.execute("delete from ontology_loaded_node")
@@ -130,7 +130,7 @@ def test_restore_refuses_forged_live_edition_authority(tmp_path, fault):
                 "update ca_edition_binding set proposal_token=null,"
                 "proposal_digest=null,proposal_expires_at=null"
             )
-    pack_raw(source, archive, 27)
+    pack_raw(source, archive, latest_version())
     with pytest.raises(BackupError, match="excluded"):
         restore_backup(archive, target)
     assert not target.exists()
@@ -143,13 +143,13 @@ def test_v23_new_target_requires_exact_flag_and_rejects_old_target(tmp_path):
     populate_source(source, 23)
     pack_raw(source, archive, 23)
     with pytest.raises(BackupError):
-        restore_backup(archive, target, upgrade_v22_to_v27=True)
+        restore_backup(archive, target, upgrade=(22, latest_version()))
     with pytest.raises(BackupError, match="approval"):
-        restore_backup(archive, target, upgrade_v22_to_v27=True, upgrade_v23_to_v27=True)
+        restore_backup(archive, target, upgrade=(22, latest_version()))
     args = ["restore", "--archive", str(archive), "--output", str(target)]
     with pytest.raises(SystemExit):
         main([*args, "--upgrade-v23"])
     with pytest.raises(SystemExit):
         main([*args, "--upgrade-v22-to-v23"])
     assert not target.exists()
-    assert main([*args, "--upgrade-v23-to-v27"]) == 0
+    assert main([*args, "--upgrade-from", "23", "--upgrade-to", str(latest_version())]) == 0

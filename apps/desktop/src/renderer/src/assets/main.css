@@ -128,6 +128,13 @@ body {
   .shell-nav-rail {
     width: 4rem;
     padding: 0.5rem;
+    gap: 0.5rem;
+  }
+
+  /* Twelve 44px targets plus the timer must fit a 700px-tall window. */
+  .shell-nav-rail nav,
+  .shell-nav-rail > div:last-child {
+    gap: 0;
   }
 
   .shell-nav-link {
