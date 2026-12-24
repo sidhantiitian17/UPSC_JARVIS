@@ -177,12 +177,12 @@ def build_router(state: AppState, syllabus_dir: Path, *, strict_config: bool = F
                 raise HTTPException(503, "Could not remove this; nothing was changed.") from exc
             return owner_status()
 
-    @router.get("/custom-optional", response_model=optional_store.StatusOut)
+    @router.get("/custom-optional", response_model=optional_store.OptionalStatusOut)
     def optional_status():
         with state.lock:
             return optional_store.status(state.conn)
 
-    def store(action: Callable[[], object]) -> optional_store.StatusOut:
+    def store(action: Callable[[], object]) -> optional_store.OptionalStatusOut:
         with state.lock:
             try:
                 with authority_write(state.conn):
@@ -199,7 +199,7 @@ def build_router(state: AppState, syllabus_dir: Path, *, strict_config: bool = F
 
     @router.post(
         "/custom-optional/versions",
-        response_model=optional_store.StatusOut,
+        response_model=optional_store.OptionalStatusOut,
         openapi_extra=_closed_request_schema(optional_store.SaveIn),
     )
     async def optional_save(request: Request):
@@ -211,19 +211,21 @@ def build_router(state: AppState, syllabus_dir: Path, *, strict_config: bool = F
         )
         return await run_in_threadpool(store, lambda: optional_store.save(state.conn, body))
 
-    @router.delete("/custom-optional/versions/{overlay_digest}", response_model=optional_store.StatusOut)
+    @router.delete(
+        "/custom-optional/versions/{overlay_digest}", response_model=optional_store.OptionalStatusOut
+    )
     def optional_remove(overlay_digest: str):
         return store(lambda: optional_store.remove(state.conn, overlay_digest))
 
-    @router.put("/custom-optional/active", response_model=optional_store.StatusOut)
-    def optional_switch(body: optional_store.SwitchIn):
+    @router.put("/custom-optional/active", response_model=optional_store.OptionalStatusOut)
+    def optional_switch(body: optional_store.OptionalSwitchIn):
         change(
             body.expected_roster_sha256,
             lambda conn: optional_store.switch(conn, body.overlay_digest),
         )
         return optional_status()
 
-    @router.post("/custom-optional/rollback", response_model=optional_store.StatusOut)
+    @router.post("/custom-optional/rollback", response_model=optional_store.OptionalStatusOut)
     def optional_rollback(body: optional_store.RollbackIn):
         change(
             body.expected_roster_sha256,

@@ -42,7 +42,7 @@ class SaveIn(custom_optional.Input):
     expected_overlay_digest: Digest
 
 
-class SwitchIn(BaseModel):
+class OptionalSwitchIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     overlay_digest: Digest | None  # None: stop using a custom optional
     expected_roster_sha256: Digest
@@ -62,7 +62,7 @@ class VersionOut(BaseModel):
     active: bool
 
 
-class StatusOut(BaseModel):
+class OptionalStatusOut(BaseModel):
     active: str | None
     active_damaged: bool
     previous: str | None
@@ -76,29 +76,26 @@ def overlay_digest(artifact: str) -> str:
 
 
 def _read(conn: sqlite3.Connection, key: str) -> str | None:
-    row = conn.execute("select value from setting where key=?", (key,)).fetchone()
+    row = conn.execute("select value_json from setting where key=?", (key,)).fetchone()
     return None if row is None else row[0]
 
 
 def _write(conn: sqlite3.Connection, key: str, value: BaseModel) -> None:
     conn.execute(
-        "insert into setting(key,value) values (?,?) on conflict(key) do update set value=excluded.value",
+        "insert into setting(key,value_json) values (?,?) "
+        "on conflict(key) do update set value_json=excluded.value_json",
         (key, json.dumps(value.model_dump(), ensure_ascii=False)),
     )
 
 
-def _load(
-    conn: sqlite3.Connection, version: str
-) -> tuple[_Version, list[custom_optional.AddedNode]] | None:
+def _load(conn: sqlite3.Connection, version: str) -> tuple[_Version, list[custom_optional.AddedNode]] | None:
     """A saved version, re-validated in full on every use."""
     raw = _read(conn, VERSION_PREFIX + version)
     if raw is None:
         return None
     try:
         stored = _Version.model_validate_json(raw)
-        nodes, artifact = custom_optional.parse(
-            custom_optional.Input(format="json", text=stored.artifact)
-        )
+        nodes, artifact = custom_optional.parse(custom_optional.Input(format="json", text=stored.artifact))
         if artifact != stored.artifact or overlay_digest(artifact) != version:
             return None
     except (ValidationError, ValueError, TypeError, RecursionError):
@@ -192,9 +189,7 @@ def remove(conn: sqlite3.Connection, version: str) -> None:
             if other != version and (kept := _load(conn, other))
             for node in kept[1]
         }
-        stored = {
-            row[0] for row in conn.execute("select id from syllabus_node where id glob 'custom-opt.*'")
-        }
+        stored = {row[0] for row in conn.execute("select id from syllabus_node where id glob 'custom-opt.*'")}
         if (mine - others) & stored:
             raise custom_optional.Conflict("Your study records still use topics from this version.")
     conn.execute("delete from setting where key=?", (VERSION_PREFIX + version,))
@@ -202,7 +197,7 @@ def remove(conn: sqlite3.Connection, version: str) -> None:
         _write(conn, POINTER_KEY, _Pointer(active=pointer.active))
 
 
-def status(conn: sqlite3.Connection) -> StatusOut:
+def status(conn: sqlite3.Connection) -> OptionalStatusOut:
     pointer = _pointer(conn)
     versions: list[VersionOut] = []
     damaged = 0
@@ -223,7 +218,7 @@ def status(conn: sqlite3.Connection) -> StatusOut:
         )
     versions.sort(key=lambda v: v.saved_at, reverse=True)
     active = pointer.active if pointer else None
-    return StatusOut(
+    return OptionalStatusOut(
         active=active,
         active_damaged=pointer is None or (active is not None and not any(v.active for v in versions)),
         previous=pointer.previous if pointer else None,

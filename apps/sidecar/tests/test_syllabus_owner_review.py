@@ -233,7 +233,7 @@ def test_a_review_made_in_the_file_cannot_be_undone_in_the_app(client, tmp_path)
 def test_a_damaged_choice_is_ignored_and_counted(client):
     mark(client, ["gs2.t"])
     client.app.state.jarvis.conn.execute(
-        "update setting set value='{}' where key='syllabus_owner_choice_v1:gs2.t'"
+        "update setting set value_json='{}' where key='syllabus_owner_choice_v1:gs2.t'"
     )
     client.post("/syllabus/reload", headers=H)
     s = status(client)
@@ -252,7 +252,9 @@ def test_choices_travel_with_a_study_backup(client, tmp_path):
     (tmp_path / "r").mkdir()
     restore_backup(tmp_path / "b.zip", tmp_path / "r" / "jarvis.db")
     restored = TestClient(
-        create_app(TOKEN, data_dir=tmp_path / "r", syllabus_dir=tmp_path / "syl", provider_builder=lambda *_: {})
+        create_app(
+            TOKEN, data_dir=tmp_path / "r", syllabus_dir=tmp_path / "syl", provider_builder=lambda *_: {}
+        )
     )
     assert tree_nodes(restored)["gs2.t"]["reviewed"]
 
@@ -269,7 +271,12 @@ def optional(topic="Synthetic topic"):
             "paper",
             paper=f"CUSTOM-OPT{i}",
             children=[
-                node(root + ".s", "Subject", "subject", children=[node(root + f".s.{topic.split()[-1].lower()}", topic)])
+                node(
+                    root + ".s",
+                    "Subject",
+                    "subject",
+                    children=[node(root + f".s.{topic.split()[-1].lower()}", topic)],
+                )
             ],
         )
 
@@ -277,9 +284,7 @@ def optional(topic="Synthetic topic"):
 
 
 def preview(client, text):
-    return client.post(
-        "/syllabus/custom-optional/preview", headers=H, json={"format": "json", "text": text}
-    )
+    return client.post("/syllabus/custom-optional/preview", headers=H, json={"format": "json", "text": text})
 
 
 def save(client, text, digest=None):
@@ -373,7 +378,8 @@ def test_a_damaged_version_never_breaks_the_syllabus(client):
     digest, _ = save(client, optional())
     use(client, digest)
     client.app.state.jarvis.conn.execute(
-        "update setting set value=replace(value,'Optional 1','Altered') where key glob 'syllabus_custom_optional_v1:*'"
+        "update setting set value_json=replace(value_json,'Optional 1','Altered') "
+        "where key glob 'syllabus_custom_optional_v1:*'"
     )
     assert client.post("/syllabus/reload", headers=H).status_code == 200
     s = client.get("/syllabus/custom-optional", headers=H).json()

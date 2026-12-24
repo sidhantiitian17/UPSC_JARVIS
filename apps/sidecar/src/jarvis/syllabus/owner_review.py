@@ -69,7 +69,7 @@ class BranchNode(BaseModel):
     target_pages: int | None
 
 
-class Impact(BaseModel):
+class ReviewImpact(BaseModel):
     """Saved records tied to the current syllabus version; any review change asks for them again."""
 
     current_affairs_approvals: int
@@ -80,7 +80,7 @@ class Impact(BaseModel):
 class BranchOut(BaseModel):
     roster_sha256: str
     nodes: list[BranchNode]
-    impact: Impact
+    impact: ReviewImpact
 
 
 class LapsedChoice(BaseModel):
@@ -105,9 +105,11 @@ def load_choices(conn: sqlite3.Connection) -> tuple[dict[str, Choice], int]:
     """Readable choices by node id, and how many stored rows could not be read."""
     found: dict[str, Choice] = {}
     damaged = 0
-    for row in conn.execute("select key,value from setting where key glob ? order by key", (PREFIX + "*",)):
+    for row in conn.execute(
+        "select key,value_json from setting where key glob ? order by key", (PREFIX + "*",)
+    ):
         try:
-            found[row["key"][len(PREFIX) :]] = Choice.model_validate_json(row["value"])
+            found[row["key"][len(PREFIX) :]] = Choice.model_validate_json(row["value_json"])
         except (ValidationError, TypeError, ValueError):
             damaged += 1
     return found, damaged
@@ -118,7 +120,8 @@ def _save(conn: sqlite3.Connection, node_id: str, choice: Choice) -> None:
         conn.execute("delete from setting where key=?", (PREFIX + node_id,))
         return
     conn.execute(
-        "insert into setting(key,value) values (?,?) on conflict(key) do update set value=excluded.value",
+        "insert into setting(key,value_json) values (?,?) "
+        "on conflict(key) do update set value_json=excluded.value_json",
         (PREFIX + node_id, json.dumps(choice.model_dump(), ensure_ascii=False)),
     )
 
@@ -137,9 +140,7 @@ def apply_choices(conn: sqlite3.Connection, nodes: list[FlatNode]) -> list[FlatN
         choice = choices.get(node.id)
         if choice is not None and choice.fits(node.title, node.kind):
             if choice.reviewed_at is not None:
-                node = replace(
-                    node, reviewed=True, source="owner" if node.source == "draft" else node.source
-                )
+                node = replace(node, reviewed=True, source="owner" if node.source == "draft" else node.source)
             if choice.target_pages is not None:
                 node = replace(node, target_pages=choice.target_pages)
         out.append(node)
@@ -157,11 +158,11 @@ def _active_rows(conn: sqlite3.Connection) -> dict[str, sqlite3.Row]:
     }
 
 
-def impact(conn: sqlite3.Connection) -> Impact:
+def impact(conn: sqlite3.Connection) -> ReviewImpact:
     def count(sql: str) -> int:
         return conn.execute(sql).fetchone()[0]
 
-    return Impact(
+    return ReviewImpact(
         current_affairs_approvals=count(
             "select count(*) from ca_edition_binding where approved_at is not null"
         ),

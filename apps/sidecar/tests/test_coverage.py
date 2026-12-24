@@ -185,7 +185,8 @@ def test_a_target_covers_untargeted_topics_below_it_once_per_page(conn):
 def test_percentages_roll_up_from_microtheme_targets(conn):
     conn.execute("update syllabus_node set target_pages=null")
     conn.execute(
-        "insert into syllabus_node(id,parent_id,title,kind,target_pages) values ('s.a.1','s.a','One','microtheme',8)"
+        "insert into syllabus_node(id,parent_id,title,kind,target_pages) "
+        "values ('s.a.1','s.a','One','microtheme',8)"
     )
     session(conn, 1, 4, "s.a.1", retention=100)
     rows = {r["id"]: r for r in coverage_nodes(conn)}
