@@ -196,11 +196,30 @@ class DriftAlert(BaseModel):
     text: str
 
 
+class DriftEvidence(BaseModel):
+    roster_available: bool
+    local_rows: int
+    readable_rows: int
+    duplicate_locator_rows: int
+    eligible_questions: int
+    tagged_questions: int
+    missing_tags: int
+    tagged_years: int
+    checked_sessions: int
+    mapped_sessions: int
+    unmapped_sessions: int
+    invalid_checked_sessions: int
+    checked_minutes: float
+    mapped_minutes: float
+    unmapped_minutes: float
+
+
 class DriftOut(BaseModel):
     enough_data: bool
     message: str
     alerts: list[DriftAlert]
     rows: list[DriftRow]
+    evidence: DriftEvidence
 
 
 class PyqSourceOut(BaseModel):
@@ -706,7 +725,10 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.get("/drift", response_model=DriftOut)
     def get_drift() -> dict:
-        return guarded(lambda: drift(state.conn))
+        with state.lock:
+            if state.conn.in_transaction:
+                raise HTTPException(503, "A clean direction comparison snapshot is unavailable.")
+            return candidate_read(lambda roster: drift(state.conn, roster=roster))
 
     @router.get("/traps/stats", response_model=TrapStatsOut)
     def get_trap_stats() -> dict:

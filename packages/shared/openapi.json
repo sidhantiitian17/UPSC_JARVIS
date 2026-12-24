@@ -1506,6 +1506,38 @@
         "title": "CalibrationCohort",
         "type": "object"
       },
+      "Candidate": {
+        "additionalProperties": false,
+        "properties": {
+          "card_id": {
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Card Id",
+            "type": "integer"
+          },
+          "due": {
+            "title": "Due",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "card_id",
+          "revision",
+          "label",
+          "due"
+        ],
+        "title": "Candidate",
+        "type": "object"
+      },
       "CandidateQuestionOut": {
         "properties": {
           "number": {
@@ -3889,6 +3921,89 @@
         "title": "DriftAlert",
         "type": "object"
       },
+      "DriftEvidence": {
+        "properties": {
+          "checked_minutes": {
+            "title": "Checked Minutes",
+            "type": "number"
+          },
+          "checked_sessions": {
+            "title": "Checked Sessions",
+            "type": "integer"
+          },
+          "duplicate_locator_rows": {
+            "title": "Duplicate Locator Rows",
+            "type": "integer"
+          },
+          "eligible_questions": {
+            "title": "Eligible Questions",
+            "type": "integer"
+          },
+          "invalid_checked_sessions": {
+            "title": "Invalid Checked Sessions",
+            "type": "integer"
+          },
+          "local_rows": {
+            "title": "Local Rows",
+            "type": "integer"
+          },
+          "mapped_minutes": {
+            "title": "Mapped Minutes",
+            "type": "number"
+          },
+          "mapped_sessions": {
+            "title": "Mapped Sessions",
+            "type": "integer"
+          },
+          "missing_tags": {
+            "title": "Missing Tags",
+            "type": "integer"
+          },
+          "readable_rows": {
+            "title": "Readable Rows",
+            "type": "integer"
+          },
+          "roster_available": {
+            "title": "Roster Available",
+            "type": "boolean"
+          },
+          "tagged_questions": {
+            "title": "Tagged Questions",
+            "type": "integer"
+          },
+          "tagged_years": {
+            "title": "Tagged Years",
+            "type": "integer"
+          },
+          "unmapped_minutes": {
+            "title": "Unmapped Minutes",
+            "type": "number"
+          },
+          "unmapped_sessions": {
+            "title": "Unmapped Sessions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "roster_available",
+          "local_rows",
+          "readable_rows",
+          "duplicate_locator_rows",
+          "eligible_questions",
+          "tagged_questions",
+          "missing_tags",
+          "tagged_years",
+          "checked_sessions",
+          "mapped_sessions",
+          "unmapped_sessions",
+          "invalid_checked_sessions",
+          "checked_minutes",
+          "mapped_minutes",
+          "unmapped_minutes"
+        ],
+        "title": "DriftEvidence",
+        "type": "object"
+      },
       "DriftOut": {
         "properties": {
           "alerts": {
@@ -3901,6 +4016,9 @@
           "enough_data": {
             "title": "Enough Data",
             "type": "boolean"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/DriftEvidence"
           },
           "message": {
             "title": "Message",
@@ -3918,7 +4036,8 @@
           "enough_data",
           "message",
           "alerts",
-          "rows"
+          "rows",
+          "evidence"
         ],
         "title": "DriftOut",
         "type": "object"
@@ -5449,6 +5568,46 @@
           "minutes"
         ],
         "title": "HeatDay",
+        "type": "object"
+      },
+      "Hit": {
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "label": {
+            "const": "owner-reviewed transcript, not native PDF quote",
+            "default": "owner-reviewed transcript, not native PDF quote",
+            "title": "Label",
+            "type": "string"
+          },
+          "matching_line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matching Line"
+          },
+          "page": {
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "document_id",
+          "page"
+        ],
+        "title": "Hit",
         "type": "object"
       },
       "HorizonCoverage": {
@@ -8642,6 +8801,188 @@
         "title": "NotebookSaveIn",
         "type": "object"
       },
+      "NoticeSnapshot": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of_ist": {
+            "title": "As Of Ist",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NoticeView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "live_fetch_enabled": {
+            "const": false,
+            "default": false,
+            "title": "Live Fetch Enabled",
+            "type": "boolean"
+          },
+          "official_links": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Official Links",
+            "type": "array"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "items",
+          "as_of_ist"
+        ],
+        "title": "NoticeSnapshot",
+        "type": "object"
+      },
+      "NoticeView": {
+        "additionalProperties": false,
+        "properties": {
+          "checked_on": {
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "title": "Checked On",
+            "type": "string"
+          },
+          "cue": {
+            "enum": [
+              "conflicting-snapshot",
+              "unknown-deadline",
+              "clock-mismatch",
+              "saved-deadline-passed",
+              "today-time-unknown",
+              "due-soon",
+              "later"
+            ],
+            "title": "Cue",
+            "type": "string"
+          },
+          "days_until_deadline": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Until Deadline"
+          },
+          "deadline_date": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline Date"
+          },
+          "deadline_time_ist": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{2}:[0-9]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline Time Ist"
+          },
+          "exam_date": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Date"
+          },
+          "freshness": {
+            "enum": [
+              "recent-owner-check",
+              "recheck",
+              "future-check-date"
+            ],
+            "title": "Freshness",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "notification",
+              "calendar",
+              "admit-card",
+              "result",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "notice_date": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice Date"
+          },
+          "provenance": {
+            "const": "owner_supplied_official_locator",
+            "default": "owner_supplied_official_locator",
+            "title": "Provenance",
+            "type": "string"
+          },
+          "source_url": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Source Url",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind",
+          "source_url",
+          "checked_on",
+          "notice_date",
+          "exam_date",
+          "deadline_date",
+          "deadline_time_ist",
+          "id",
+          "cue",
+          "freshness",
+          "days_until_deadline"
+        ],
+        "title": "NoticeView",
+        "type": "object"
+      },
       "Observation": {
         "properties": {
           "end_day": {
@@ -10723,42 +11064,6 @@
         "title": "PresetTheme",
         "type": "object"
       },
-      "Preview": {
-        "additionalProperties": false,
-        "properties": {
-          "language": {
-            "enum": [
-              "en",
-              "hi"
-            ],
-            "title": "Language",
-            "type": "string"
-          },
-          "preview_id": {
-            "pattern": "^[A-Za-z0-9_-]{32}$",
-            "title": "Preview Id",
-            "type": "string"
-          },
-          "query": {
-            "title": "Query",
-            "type": "string"
-          },
-          "topic_id": {
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Topic Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "topic_id",
-          "language",
-          "preview_id",
-          "query"
-        ],
-        "title": "Preview",
-        "type": "object"
-      },
       "PreviewOut": {
         "additionalProperties": false,
         "properties": {
@@ -11593,6 +11898,56 @@
         "title": "RateOut",
         "type": "object"
       },
+      "Read": {
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "page": {
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Revision",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "unbound",
+              "pending-check",
+              "owner-reviewed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "document_id",
+          "page",
+          "status",
+          "revision"
+        ],
+        "title": "Read",
+        "type": "object"
+      },
       "ReadResults": {
         "additionalProperties": false,
         "properties": {
@@ -12003,6 +12358,43 @@
           "interpretation"
         ],
         "title": "RecallCycleOut",
+        "type": "object"
+      },
+      "Receipt": {
+        "additionalProperties": false,
+        "properties": {
+          "byte_count": {
+            "title": "Byte Count",
+            "type": "integer"
+          },
+          "file_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "File Sha256",
+            "type": "string"
+          },
+          "format": {
+            "const": "anki-tsv",
+            "default": "anki-tsv",
+            "title": "Format",
+            "type": "string"
+          },
+          "preview_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Preview Digest",
+            "type": "string"
+          },
+          "tsv": {
+            "title": "Tsv",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preview_digest",
+          "file_sha256",
+          "byte_count",
+          "tsv"
+        ],
+        "title": "Receipt",
         "type": "object"
       },
       "RecoverIn": {
@@ -13357,6 +13749,53 @@
         "title": "RiskOut",
         "type": "object"
       },
+      "Row": {
+        "additionalProperties": false,
+        "properties": {
+          "back": {
+            "title": "Back",
+            "type": "string"
+          },
+          "card_id": {
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Card Id",
+            "type": "integer"
+          },
+          "due": {
+            "title": "Due",
+            "type": "string"
+          },
+          "front": {
+            "title": "Front",
+            "type": "string"
+          },
+          "note_id": {
+            "title": "Note Id",
+            "type": "string"
+          },
+          "revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Revision",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "card_id",
+          "revision",
+          "note_id",
+          "front",
+          "back",
+          "due",
+          "source"
+        ],
+        "title": "Row",
+        "type": "object"
+      },
       "Rpc": {
         "additionalProperties": false,
         "properties": {
@@ -14014,6 +14453,38 @@
           "text"
         ],
         "title": "SearchHit",
+        "type": "object"
+      },
+      "SearchOut": {
+        "additionalProperties": false,
+        "properties": {
+          "hits": {
+            "items": {
+              "$ref": "#/components/schemas/Hit"
+            },
+            "maxItems": 20,
+            "title": "Hits",
+            "type": "array"
+          },
+          "more": {
+            "default": false,
+            "title": "More",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "verified-edition",
+              "pending-check"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "hits"
+        ],
+        "title": "SearchOut",
         "type": "object"
       },
       "SecretIn": {
@@ -17970,6 +18441,34 @@
         "title": "TruthOut",
         "type": "object"
       },
+      "UpscNoticeImportOut": {
+        "additionalProperties": false,
+        "properties": {
+          "duplicates": {
+            "title": "Duplicates",
+            "type": "integer"
+          },
+          "inserted": {
+            "title": "Inserted",
+            "type": "integer"
+          },
+          "rechecked": {
+            "title": "Rechecked",
+            "type": "integer"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/NoticeSnapshot"
+          }
+        },
+        "required": [
+          "inserted",
+          "duplicates",
+          "rechecked",
+          "snapshot"
+        ],
+        "title": "UpscNoticeImportOut",
+        "type": "object"
+      },
       "Use": {
         "additionalProperties": false,
         "properties": {
@@ -18372,6 +18871,44 @@
           "source_digest"
         ],
         "title": "PassageRef",
+        "type": "object"
+      },
+      "jarvis__library__transcripts__Status": {
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "page": {
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Revision",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "unbound",
+              "pending-check"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "page",
+          "status",
+          "revision"
+        ],
+        "title": "Status",
         "type": "object"
       },
       "jarvis__mains__archive_association__Confirm": {
@@ -19502,6 +20039,89 @@
         "title": "CalibrationOut",
         "type": "object"
       },
+      "jarvis__review__phone_export__Inventory": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "const": "anki-tsv",
+            "default": "anki-tsv",
+            "title": "Format",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Candidate"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "omitted_eligible_queue": {
+            "title": "Omitted Eligible Queue",
+            "type": "integer"
+          },
+          "scanned": {
+            "title": "Scanned",
+            "type": "integer"
+          },
+          "skipped_unexposed": {
+            "title": "Skipped Unexposed",
+            "type": "integer"
+          },
+          "skipped_unsafe": {
+            "title": "Skipped Unsafe",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scanned",
+          "skipped_unexposed",
+          "skipped_unsafe",
+          "omitted_eligible_queue",
+          "items"
+        ],
+        "title": "Inventory",
+        "type": "object"
+      },
+      "jarvis__review__phone_export__Preview": {
+        "additionalProperties": false,
+        "properties": {
+          "byte_count": {
+            "title": "Byte Count",
+            "type": "integer"
+          },
+          "file_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "File Sha256",
+            "type": "string"
+          },
+          "format": {
+            "const": "anki-tsv",
+            "default": "anki-tsv",
+            "title": "Format",
+            "type": "string"
+          },
+          "preview_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Preview Digest",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/Row"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "preview_digest",
+          "file_sha256",
+          "byte_count",
+          "rows"
+        ],
+        "title": "Preview",
+        "type": "object"
+      },
       "jarvis__routers__antigravity_pair__Status": {
         "properties": {
           "active": {
@@ -19557,6 +20177,42 @@
           "verified_hours"
         ],
         "title": "Day",
+        "type": "object"
+      },
+      "jarvis__routers__lecture_search__Preview": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "enum": [
+              "en",
+              "hi"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "preview_id": {
+            "pattern": "^[A-Za-z0-9_-]{32}$",
+            "title": "Preview Id",
+            "type": "string"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "topic_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Topic Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic_id",
+          "language",
+          "preview_id",
+          "query"
+        ],
+        "title": "Preview",
         "type": "object"
       },
       "jarvis__routers__pyq__CalibrationOut": {
@@ -21469,6 +22125,243 @@
         ]
       }
     },
+    "/current-affairs/upsc-notices": {
+      "get": {
+        "operationId": "upsc_notices_current_affairs_upsc_notices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Upsc Notices",
+        "tags": [
+          "current-affairs"
+        ]
+      },
+      "post": {
+        "operationId": "import_upsc_notices_current_affairs_upsc_notices_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirmed": {
+                    "title": "Confirmed",
+                    "type": "boolean"
+                  },
+                  "expected_revision": {
+                    "pattern": "^[a-f0-9]{32}$",
+                    "title": "Expected Revision",
+                    "type": "string"
+                  },
+                  "items": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "checked_on": {
+                          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                          "title": "Checked On",
+                          "type": "string"
+                        },
+                        "deadline_date": {
+                          "anyOf": [
+                            {
+                              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "title": "Deadline Date"
+                        },
+                        "deadline_time_ist": {
+                          "anyOf": [
+                            {
+                              "pattern": "^[0-9]{2}:[0-9]{2}$",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "title": "Deadline Time Ist"
+                        },
+                        "exam_date": {
+                          "anyOf": [
+                            {
+                              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "title": "Exam Date"
+                        },
+                        "kind": {
+                          "enum": [
+                            "notification",
+                            "calendar",
+                            "admit-card",
+                            "result",
+                            "other"
+                          ],
+                          "title": "Kind",
+                          "type": "string"
+                        },
+                        "notice_date": {
+                          "anyOf": [
+                            {
+                              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "title": "Notice Date"
+                        },
+                        "source_url": {
+                          "maxLength": 500,
+                          "minLength": 1,
+                          "title": "Source Url",
+                          "type": "string"
+                        },
+                        "title": {
+                          "maxLength": 300,
+                          "minLength": 1,
+                          "title": "Title",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "kind",
+                        "source_url",
+                        "checked_on",
+                        "notice_date",
+                        "exam_date",
+                        "deadline_date",
+                        "deadline_time_ist"
+                      ],
+                      "title": "NoticeFields",
+                      "type": "object"
+                    },
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "title": "Items",
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "expected_revision",
+                  "confirmed",
+                  "items"
+                ],
+                "title": "UpscNoticeImportIn",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpscNoticeImportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Import Upsc Notices",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
+    "/current-affairs/upsc-notices/{notice_id}": {
+      "delete": {
+        "operationId": "remove_upsc_notice_current_affairs_upsc_notices__notice_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notice_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{64}$",
+              "title": "Notice Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirmed": {
+                    "title": "Confirmed",
+                    "type": "boolean"
+                  },
+                  "expected_revision": {
+                    "pattern": "^[a-f0-9]{32}$",
+                    "title": "Expected Revision",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "expected_revision",
+                  "confirmed"
+                ],
+                "title": "UpscNoticeRemoveIn",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Upsc Notice",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
     "/dashboard/today": {
       "get": {
         "operationId": "today_dashboard_today_get",
@@ -21949,7 +22842,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Preview"
+                  "$ref": "#/components/schemas/jarvis__routers__lecture_search__Preview"
                 }
               }
             },
@@ -23153,6 +24046,309 @@
           }
         },
         "summary": "Search Chunks",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/transcripts": {
+      "delete": {
+        "operationId": "transcript_remove_library_transcripts_delete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirmed": {
+                    "title": "Confirmed",
+                    "type": "boolean"
+                  },
+                  "document_id": {
+                    "maximum": 9.223372036854776e+18,
+                    "minimum": 1.0,
+                    "title": "Document Id",
+                    "type": "integer"
+                  },
+                  "expected_revision": {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "title": "Expected Revision",
+                    "type": "string"
+                  },
+                  "page": {
+                    "maximum": 10000.0,
+                    "minimum": 1.0,
+                    "title": "Page",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "document_id",
+                  "page",
+                  "expected_revision",
+                  "confirmed"
+                ],
+                "title": "Remove",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Transcript Remove",
+        "tags": [
+          "library"
+        ]
+      },
+      "put": {
+        "operationId": "transcript_save_library_transcripts_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "book_sha256": {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "title": "Book Sha256",
+                    "type": "string"
+                  },
+                  "confirmed": {
+                    "title": "Confirmed",
+                    "type": "boolean"
+                  },
+                  "document_id": {
+                    "maximum": 9.223372036854776e+18,
+                    "minimum": 1.0,
+                    "title": "Document Id",
+                    "type": "integer"
+                  },
+                  "expected_revision": {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "title": "Expected Revision",
+                    "type": "string"
+                  },
+                  "page": {
+                    "maximum": 10000.0,
+                    "minimum": 1.0,
+                    "title": "Page",
+                    "type": "integer"
+                  },
+                  "text": {
+                    "maxLength": 16000,
+                    "minLength": 1,
+                    "title": "Text",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "document_id",
+                  "page",
+                  "book_sha256",
+                  "confirmed",
+                  "expected_revision",
+                  "text"
+                ],
+                "title": "Save",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/jarvis__library__transcripts__Status"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Transcript Save",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/transcripts/read": {
+      "post": {
+        "operationId": "transcript_read_library_transcripts_read_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "book_sha256": {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "title": "Book Sha256",
+                    "type": "string"
+                  },
+                  "confirmed": {
+                    "title": "Confirmed",
+                    "type": "boolean"
+                  },
+                  "document_id": {
+                    "maximum": 9.223372036854776e+18,
+                    "minimum": 1.0,
+                    "title": "Document Id",
+                    "type": "integer"
+                  },
+                  "page": {
+                    "maximum": 10000.0,
+                    "minimum": 1.0,
+                    "title": "Page",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "document_id",
+                  "page",
+                  "book_sha256",
+                  "confirmed"
+                ],
+                "title": "Proof",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Read"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Transcript Read",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/transcripts/search": {
+      "post": {
+        "operationId": "transcript_search_library_transcripts_search_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "book_sha256": {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "title": "Book Sha256",
+                    "type": "string"
+                  },
+                  "confirmed": {
+                    "title": "Confirmed",
+                    "type": "boolean"
+                  },
+                  "document_id": {
+                    "maximum": 9.223372036854776e+18,
+                    "minimum": 1.0,
+                    "title": "Document Id",
+                    "type": "integer"
+                  },
+                  "query": {
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "title": "Query",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "document_id",
+                  "book_sha256",
+                  "query",
+                  "confirmed"
+                ],
+                "title": "SearchIn",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Transcript Search",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/transcripts/status": {
+      "post": {
+        "operationId": "transcript_status_library_transcripts_status_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "document_id": {
+                    "maximum": 9.223372036854776e+18,
+                    "minimum": 1.0,
+                    "title": "Document Id",
+                    "type": "integer"
+                  },
+                  "page": {
+                    "maximum": 10000.0,
+                    "minimum": 1.0,
+                    "title": "Page",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "document_id",
+                  "page"
+                ],
+                "title": "Key",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/jarvis__library__transcripts__Status"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Transcript Status",
         "tags": [
           "library"
         ]
@@ -31580,6 +32776,177 @@
           }
         },
         "summary": "Next Focus",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/review/phone-export/eligible": {
+      "get": {
+        "operationId": "phone_export_inventory_review_phone_export_eligible_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/jarvis__review__phone_export__Inventory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Phone Export Inventory",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/review/phone-export/materialize": {
+      "post": {
+        "operationId": "phone_export_materialize_review_phone_export_materialize_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "cards": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "card_id": {
+                          "maximum": 9007199254740991.0,
+                          "minimum": 1.0,
+                          "title": "Card Id",
+                          "type": "integer"
+                        },
+                        "revision": {
+                          "pattern": "^[0-9a-f]{64}$",
+                          "title": "Revision",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "card_id",
+                        "revision"
+                      ],
+                      "title": "Ref",
+                      "type": "object"
+                    },
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "title": "Cards",
+                    "type": "array"
+                  },
+                  "preview_digest": {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "title": "Preview Digest",
+                    "type": "string"
+                  },
+                  "private_use": {
+                    "const": true,
+                    "title": "Private Use",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "cards",
+                  "private_use",
+                  "preview_digest"
+                ],
+                "title": "Materialize",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Phone Export Materialize",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/review/phone-export/preview": {
+      "post": {
+        "operationId": "phone_export_preview_review_phone_export_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "cards": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "card_id": {
+                          "maximum": 9007199254740991.0,
+                          "minimum": 1.0,
+                          "title": "Card Id",
+                          "type": "integer"
+                        },
+                        "revision": {
+                          "pattern": "^[0-9a-f]{64}$",
+                          "title": "Revision",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "card_id",
+                        "revision"
+                      ],
+                      "title": "Ref",
+                      "type": "object"
+                    },
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "title": "Cards",
+                    "type": "array"
+                  },
+                  "private_use": {
+                    "const": true,
+                    "title": "Private Use",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "cards",
+                  "private_use"
+                ],
+                "title": "Selection",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/jarvis__review__phone_export__Preview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Phone Export Preview",
         "tags": [
           "review"
         ]

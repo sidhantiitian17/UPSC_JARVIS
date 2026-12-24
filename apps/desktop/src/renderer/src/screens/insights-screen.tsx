@@ -2,11 +2,9 @@ import { useEffect, useState } from 'react'
 import {
   getFocusSummary,
   getPyqDrift,
-  getPyqTrends,
   getTruth,
   type FocusSummary,
   type PyqDrift,
-  type PyqTrends,
   type Truth
 } from '../api/client'
 import { ExternalMockImport } from '../insights/external-mock-import'
@@ -47,7 +45,8 @@ export function InsightsScreen(): React.JSX.Element {
   const [data, setData] = useState<Truth | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [focus, setFocus] = useState<FocusSummary | null>(null)
-  const [pyq, setPyq] = useState<{ trends: PyqTrends; drift: PyqDrift } | null>(null)
+  const [pyq, setPyq] = useState<PyqDrift | null>(null)
+  const [driftUnavailable, setDriftUnavailable] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -57,9 +56,9 @@ export function InsightsScreen(): React.JSX.Element {
     getFocusSummary()
       .then((f) => alive && setFocus(f))
       .catch(() => undefined)
-    Promise.all([getPyqTrends(), getPyqDrift()])
-      .then(([trends, drift]) => alive && setPyq({ trends, drift }))
-      .catch(() => undefined)
+    getPyqDrift()
+      .then((drift) => alive && setPyq(drift))
+      .catch(() => alive && setDriftUnavailable(true))
     return () => {
       alive = false
     }
@@ -191,21 +190,42 @@ export function InsightsScreen(): React.JSX.Element {
             </section>
           </Card>
 
+          {driftUnavailable && <p role="status">Local direction comparison unavailable.</p>}
           {pyq && (
             <Card>
               <section aria-label="PYQ weightage versus your time" className="flex flex-col gap-3">
-                <h2 className="text-xl font-semibold">PYQ weightage versus your time</h2>
+                <h2 className="text-xl font-semibold">
+                  Direction check: PYQ sample and study time
+                </h2>
                 <p className="text-sm text-muted">
-                  {pyq.trends.tagged_pct === null
-                    ? 'No readable Prelims GS-I questions are imported yet. Import and tag them in the PYQ Lab.'
-                    : `${pyq.trends.tagged_pct}% of questions with text are tagged (${pyq.trends.tagged_questions} of ${pyq.trends.questions_with_text}). Only tags you accepted are counted.`}
+                  Local Prelims GS-I sample, not official weightage or a prediction. Stored accepted
+                  question tags are structurally matched against the loaded syllabus, not renewed
+                  semantic approvals.
                 </p>
                 <p className="text-sm text-muted">
-                  Local Prelims GS-I sample, not official weightage. Blank and failed parses are
-                  excluded.
+                  {pyq.evidence.tagged_questions} of {pyq.evidence.eligible_questions} eligible
+                  owner-keyed questions tagged across {pyq.evidence.tagged_years} years.{' '}
+                  {pyq.evidence.missing_tags} missing or incomplete tags;{' '}
+                  {pyq.evidence.readable_rows} readable of {pyq.evidence.local_rows} local rows;{' '}
+                  {pyq.evidence.duplicate_locator_rows} duplicate locator rows excluded.
                 </p>
-                {!pyq.drift.enough_data && <p className="text-sm">{pyq.drift.message}</p>}
-                {pyq.drift.alerts.map((a) => (
+                <p className="text-sm text-muted">
+                  {pyq.evidence.mapped_minutes} mapped of {pyq.evidence.checked_minutes} checked
+                  minutes in the last 28 days ({pyq.evidence.mapped_sessions} of{' '}
+                  {pyq.evidence.checked_sessions} completed sessions).{' '}
+                  {pyq.evidence.unmapped_minutes} minutes unmapped;{' '}
+                  {pyq.evidence.invalid_checked_sessions} invalid receipts excluded.
+                </p>
+                <p className="text-sm text-muted">
+                  Session tags may be automatic or manual; their semantic validity is not rechecked.
+                  Study time outside GS-I may serve other goals. This is not a mastery measure or a
+                  target plan.
+                </p>
+                {!pyq.evidence.roster_available && (
+                  <p role="status">Current syllabus authority unavailable; no direction alerts.</p>
+                )}
+                <p className="text-sm">{pyq.message}</p>
+                {pyq.alerts.map((a) => (
                   <p
                     key={a.subject_id}
                     role="alert"
@@ -214,21 +234,25 @@ export function InsightsScreen(): React.JSX.Element {
                     {a.text}
                   </p>
                 ))}
-                {pyq.drift.rows.length > 0 && (
+                {pyq.rows.length > 0 && (
                   <table aria-label="Weightage and time" className="w-full text-sm">
                     <thead>
                       <tr className="text-left text-muted">
                         <th>Subject</th>
                         <th>Share of tagged sample</th>
-                        <th>Your verified time (4 weeks)</th>
+                        <th>Share of mapped checked time</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {pyq.drift.rows.map((r) => (
+                      {pyq.rows.map((r) => (
                         <tr key={r.subject_id}>
                           <td>{r.title}</td>
-                          <td>{r.weight_share_pct}%</td>
-                          <td>{r.time_share_pct}%</td>
+                          <td>
+                            {pyq.evidence.tagged_questions ? `${r.weight_share_pct}%` : 'Unknown'}
+                          </td>
+                          <td>
+                            {pyq.evidence.mapped_minutes ? `${r.time_share_pct}%` : 'Unknown'}
+                          </td>
                         </tr>
                       ))}
                     </tbody>

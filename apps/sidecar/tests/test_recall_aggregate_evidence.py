@@ -9,6 +9,7 @@ from jarvis.coverage.service import coverage_nodes, dashboard_today
 from jarvis.gamification.service import progress
 from jarvis.insights.service import truth
 from jarvis.pyq.trends import drift
+from jarvis.syllabus.active_ontology import checked_roster
 from jarvis.vault.mirror import mirror_daily, mirror_session
 from jarvis.vault.writer import VaultWriter
 
@@ -71,7 +72,10 @@ def test_legacy_results_do_not_count_in_source_checked_coverage_insights_or_pyq_
     assert dashboard_today(conn, NOW)["verified_minutes_today"] == 60
     weekly = truth(conn, NOW)["weekly"]
     assert (weekly["claimed_hours"], weekly["verified_hours"]) == (3.0, 1.0)
-    matched = {row["subject_id"]: row for row in drift(conn, NOW)["rows"]}
+    matched = {
+        row["subject_id"]: row
+        for row in drift(conn, NOW, roster=checked_roster(conn, available=True))["rows"]
+    }
     assert matched["gs2.polity"]["verified_minutes"] == 60
 
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 
+from jarvis.current_affairs import notices
 from jarvis.current_affairs.places import clear as clear_place_pins
 from jarvis.current_affairs.places import count as count_place_pins
 from jarvis.current_affairs.reading import clear as clear_reading_window
@@ -11,6 +12,7 @@ from jarvis.current_affairs.reading import count_window_and_reviews
 from jarvis.current_affairs.tracker import clear as clear_headline_tracker
 from jarvis.current_affairs.tracker import count as count_headline_tracker
 from jarvis.external_mocks.service import clear as clear_external_mocks
+from jarvis.library import transcripts
 from jarvis.mains import archive_association, opinion_bank
 from jarvis.mains.evidence import clear_all as clear_mains_citations
 from jarvis.mains.evidence import count_citations as count_mains_citations
@@ -43,8 +45,8 @@ RETENTION = "Kept until you delete it."
 _CATEGORIES = {
     "library": {
         "title": "Library text",
-        "description": "PDF titles and searchable text, paragraph annotations, and private Mains value-addition citations and notes. The count includes documents, annotations, value-addition entries and owner-mapped syllabus references. Local archive paper association metadata is included. The PDF files stay where you keep them.",
-        "warning": "This also removes sessions tied to those books, gate results, generated recall questions and their review cards/logs, Mains citation copies and owner assessments, paragraph annotations, their private notes, private Mains value-addition citations and notes, owner-mapped syllabus references, and source-linked PYQ three-pass plans with private analysis. Independent PYQ cards and practice receipts remain. Opinion-bank source locators and local Mains archive paper associations are removed but owner-written opinion reasoning remains. Manually copied text in saved Mains answers or historical question/paper artifacts may remain; those categories are separate. AI cache, vault notes and existing backups may retain copies.",
+        "description": "PDF titles and searchable text, paragraph annotations, and private Mains value-addition citations and notes. The count includes documents, annotations, value-addition entries and owner-mapped syllabus references. Local archive paper association metadata and private owner-corrected scanned-page transcripts are included. The PDF files stay where you keep them.",
+        "warning": "This also removes sessions tied to those books, gate results, generated recall questions and their review cards/logs, Mains citation copies and owner assessments, paragraph annotations, their private notes, private Mains value-addition citations and notes, owner-mapped syllabus references, and source-linked PYQ three-pass plans with private analysis. Independent PYQ cards and practice receipts remain. Private scanned-page transcripts, opinion-bank source locators and local Mains archive paper associations are removed but owner-written opinion reasoning remains. Manually copied text in saved Mains answers or historical question/paper artifacts may remain; those categories are separate. AI cache, vault notes and existing backups may retain copies.",
     },
     "study_history": {
         "title": "Study history",
@@ -78,8 +80,8 @@ _CATEGORIES = {
     },
     "current_affairs": {
         "title": "Current affairs headlines",
-        "description": "Saved headlines, study links, manual tracker entries, owner-entered place pins and your most recent reading window with private reviews.",
-        "warning": "This removes headlines, their links, the reading window, tracker, place pins and private notes. Local files stay.",
+        "description": "Saved headlines, study links, manual tracker entries, owner-reviewed UPSC notice metadata, owner-entered place pins and your most recent reading window with private reviews.",
+        "warning": "This removes headlines, their links, the reading window, tracker, UPSC notice metadata, place pins and private notes. Local files stay.",
     },
     "external_mocks": {
         "title": "External mock results",
@@ -110,6 +112,7 @@ def _counts(conn: sqlite3.Connection) -> dict[str, int]:
         + _count(conn, "select count(*) from paragraph_annotation")
         + _count(conn, "select count(*) from mains_value_addition")
         + archive_association.count(conn)
+        + transcripts.count(conn)
         + _count(conn, "select count(*) from setting where key glob 'syllabus_source_ref:*'"),
         "study_history": _count(conn, "select count(*) from study_session")
         + _count(conn, "select count(*) from pyq_practice_attempt")
@@ -138,7 +141,8 @@ def _counts(conn: sqlite3.Connection) -> dict[str, int]:
         "current_affairs": _count(conn, "select count(*) from current_affairs_entry")
         + count_window_and_reviews(conn)
         + count_headline_tracker(conn)
-        + count_place_pins(conn),
+        + count_place_pins(conn)
+        + notices.count(conn),
         "external_mocks": _count(conn, "select count(*) from external_mock_result"),
     }
 
@@ -209,6 +213,7 @@ def delete_category(conn: sqlite3.Connection, category: str) -> None:
             clear_mains_citations(conn)
             opinion_bank.detach_sources(conn)
             archive_association.clear(conn)
+            transcripts.clear(conn)
             conn.execute("delete from question where source in ('generated','fallback')")
             conn.execute("delete from document")
             conn.execute("delete from setting where key glob 'syllabus_source_ref:*'")
@@ -246,6 +251,7 @@ def delete_category(conn: sqlite3.Connection, category: str) -> None:
             clear_reading_window(conn)
             clear_headline_tracker(conn)
             clear_place_pins(conn)
+            notices.clear(conn)
         elif category == "external_mocks":
             clear_external_mocks(conn)
         else:

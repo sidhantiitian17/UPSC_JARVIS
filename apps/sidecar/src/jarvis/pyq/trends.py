@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import sqlite3
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import UTC, datetime, timedelta
+from fractions import Fraction
 
 from jarvis.gate.evidence import checked_pass
+from jarvis.pyq.service import PyqError
+from jarvis.syllabus.active_ontology import ActiveNode, CheckedRoster, active_node
 
 MIN_TAGGED = 30
 MIN_VERIFIED_MINUTES = 120
@@ -14,11 +17,6 @@ WINDOW_DAYS = 28
 UNDER_SERVED_MIN_WEIGHT = 15
 HEAVY_MIN_TIME = 40
 HEAVY_MAX_WEIGHT = 10
-
-NOT_ENOUGH = (
-    "Not enough data yet. Tag at least 30 readable Prelims GS-I questions and verify about 2 hours "
-    "of study to compare your time with your tagged sample."
-)
 
 
 def subject_of_node(conn: sqlite3.Connection, node_id: str) -> tuple[str, str] | None:
@@ -91,87 +89,189 @@ def trends(conn: sqlite3.Connection) -> dict:
     }
 
 
-def _time_by_subject(conn: sqlite3.Connection, now: datetime) -> dict[str, float]:
-    since = (now.astimezone(UTC) - timedelta(days=WINDOW_DAYS)).isoformat()
-    tags: dict[int, list[str]] = defaultdict(list)
+def _subject(active: ActiveNode | None) -> tuple[str, str] | None:
+    if active is not None:
+        for node in reversed(active.path):
+            if node["kind"] == "subject":
+                return node["node_id"], node["title"]
+    return None
+
+
+def _sample(conn: sqlite3.Connection, roster: CheckedRoster | None) -> tuple[dict, dict]:
+    # Import lazily because practice uses the legacy subject helper above.
+    from jarvis.pyq import candidate_themes
+
+    rows = conn.execute(
+        "select id,year,number from pyq where phase='prelims' and paper='gs-paper-1' "
+        "order by year,number,id limit ?",
+        (candidate_themes.MAX_ROWS + 1,),
+    ).fetchall()
+    if len(rows) > candidate_themes.MAX_ROWS:
+        raise PyqError("The local sample exceeds the bounded direction report.")
+    locators = Counter((r["year"], r["number"]) for r in rows)
+    counts = {
+        "local_rows": len(rows),
+        "readable_rows": 0,
+        "duplicate_locator_rows": 0,
+        "eligible_questions": 0,
+        "tagged_questions": 0,
+        "tagged_years": 0,
+        "missing_tags": 0,
+    }
+    years = set()
+    by_subject: dict[tuple[str, str], Fraction] = defaultdict(Fraction)
+    cache: dict[str, ActiveNode | None] = {}
+    for row in rows:
+        duplicate = locators[(row["year"], row["number"])] > 1
+        counts["duplicate_locator_rows"] += duplicate
+        q = candidate_themes._question(conn, row["id"])
+        if q is None:
+            continue
+        counts["readable_rows"] += 1
+        if duplicate or not candidate_themes._owner_keyed(q):
+            continue
+        counts["eligible_questions"] += 1
+        bindings = candidate_themes._bindings(conn, q, roster, cache)
+        accepted = {tag["node_id"] for tag in q["tags"] if tag["status"] == "accepted"}
+        subjects = {_subject(active) for active in bindings.values()}
+        # Partial stale/missing tags cannot allocate all weight to the survivors.
+        if not subjects or None in subjects or set(bindings) != accepted:
+            continue
+        counts["tagged_questions"] += 1
+        years.add(q["year"])
+        for subject in subjects:
+            by_subject[subject] += Fraction(1, len(subjects))
+    counts["tagged_years"] = len(years)
+    counts["missing_tags"] = counts["eligible_questions"] - counts["tagged_questions"]
+    return counts, dict(by_subject)
+
+
+def _time_by_subject(
+    conn: sqlite3.Connection, now: datetime, roster: CheckedRoster | None
+) -> tuple[dict, dict]:
+    at = now.astimezone(UTC)
+    since = at - timedelta(days=WINDOW_DAYS)
+    tags: dict[str, set[str]] = defaultdict(set)
     for r in conn.execute(
-        "select src_id, dst_id from link where src_type='session' and dst_type='node' and kind='tag'"
+        "select src_id,dst_id from link where src_type='session' and dst_type='node' and kind='tag'"
     ):
-        tags[int(r["src_id"])].append(r["dst_id"])
-    minutes: dict[str, float] = defaultdict(float)
+        tags[r["src_id"]].add(r["dst_id"])
+    seconds: dict[tuple[str, str], Fraction] = defaultdict(Fraction)
+    cache: dict[str, tuple[str, str] | None] = {}
+    counts = {
+        "checked_sessions": 0,
+        "mapped_sessions": 0,
+        "checked_seconds": 0,
+        "mapped_seconds": 0,
+        "invalid_checked_sessions": 0,
+    }
     for r in conn.execute(
-        "select s.id, s.focused_seconds from gate_result g join study_session s on s.id = g.session_id "
-        f"where {checked_pass('g')} and g.finished_at >= ?",
-        (since,),
+        "select s.id,s.focused_seconds,g.finished_at from gate_result g "
+        "join study_session s on s.id=g.session_id "
+        f"where {checked_pass('g')} and s.status='done'"
     ):
-        subs = {sub[0] for n in tags.get(r["id"], []) if (sub := subject_of_node(conn, n))}
-        for sid in subs:
-            minutes[sid] += r["focused_seconds"] / 60 / len(subs)
-    return dict(minutes)
+        try:
+            finished = datetime.fromisoformat(r["finished_at"])
+            if finished.utcoffset() is None:
+                raise ValueError
+            finished = finished.astimezone(UTC)
+        except (ValueError, TypeError, OverflowError):
+            counts["invalid_checked_sessions"] += 1
+            continue
+        if not since <= finished <= at:
+            continue
+        duration = r["focused_seconds"]
+        if type(duration) is not int or not 0 < duration <= 86400:
+            counts["invalid_checked_sessions"] += 1
+            continue
+        counts["checked_sessions"] += 1
+        counts["checked_seconds"] += duration
+        subjects = set()
+        for node in tags[str(r["id"])]:
+            if node not in cache:
+                cache[node] = _subject(active_node(conn, node, roster=roster))
+            subjects.add(cache[node])
+        # Stored session tags may have been generated automatically or changed manually.
+        # Unknown/mixed mappings stay wholly unmapped, never redistributed.
+        if subjects and None not in subjects:
+            counts["mapped_sessions"] += 1
+            counts["mapped_seconds"] += duration
+            for subject in subjects:
+                seconds[subject] += Fraction(duration, len(subjects))
+    counts["unmapped_sessions"] = counts["checked_sessions"] - counts["mapped_sessions"]
+    for key in ("checked", "mapped"):
+        counts[f"{key}_minutes"] = round(counts[f"{key}_seconds"] / 60, 2)
+    counts["unmapped_minutes"] = round((counts["checked_seconds"] - counts["mapped_seconds"]) / 60, 2)
+    return counts, dict(seconds)
 
 
-def drift(conn: sqlite3.Connection, now: datetime | None = None) -> dict:
-    at = now or datetime.now(UTC)
-    t = trends(conn)
-    time = _time_by_subject(conn, at)
-    total_time = sum(time.values())
-    enough = t["tagged_questions"] >= MIN_TAGGED and total_time >= MIN_VERIFIED_MINUTES
-
-    titles = {s["id"]: s["title"] for s in t["subjects"]}
-    weights = {s["id"]: s["share_pct"] for s in t["subjects"]}
-    for sid in time:
-        if sid not in titles:
-            row = conn.execute("select title from syllabus_node where id = ?", (sid,)).fetchone()
-            titles[sid] = row["title"] if row else sid
+def drift(conn: sqlite3.Connection, now: datetime | None = None, *, roster: CheckedRoster | None) -> dict:
+    sample, weight = _sample(conn, roster)
+    recent, time = _time_by_subject(conn, now or datetime.now(UTC), roster)
+    evidence = {**sample, **recent, "roster_available": roster is not None}
+    evidence.pop("checked_seconds")
+    evidence.pop("mapped_seconds")
+    tagged = sample["tagged_questions"]
+    mapped_seconds = recent["mapped_seconds"]
+    enough = (
+        roster is not None
+        and tagged >= MIN_TAGGED
+        and sample["tagged_years"] >= 3
+        and tagged * 5 >= 4 * sample["eligible_questions"]
+        and mapped_seconds >= MIN_VERIFIED_MINUTES * 60
+        and mapped_seconds * 5 >= 4 * recent["checked_seconds"]
+        and recent["invalid_checked_sessions"] == 0
+    )
     rows = []
-    for sid in sorted(titles, key=lambda s: (-weights.get(s, 0), s)):
-        rows.append(
+    alerts = []
+    for subject in sorted(weight.keys() | time.keys(), key=lambda sub: (-weight.get(sub, 0), sub)):
+        sid, title = subject
+        w = 100 * weight.get(subject, 0) / tagged if tagged else 0
+        ts = 100 * time.get(subject, 0) / mapped_seconds if mapped_seconds else 0
+        row = {
+            "subject_id": sid,
+            "title": title,
+            "weight_share_pct": round(w),
+            "time_share_pct": round(ts),
+            "verified_minutes": round(time.get(subject, 0) / 60),
+        }
+        rows.append(row)
+        if not enough:
+            continue
+        if w >= UNDER_SERVED_MIN_WEIGHT and ts < w / 2:
+            kind = "under_served"
+            text = (
+                f"{title}: {round(w)}% of the tagged local sample and {round(ts)}% of mapped "
+                "checked session time. Consider reviewing your next focus block; "
+                "this is not a target allocation."
+            )
+        elif ts >= HEAVY_MIN_TIME and w < HEAVY_MAX_WEIGHT:
+            kind = "heavily_studied"
+            text = (
+                f"{title}: {round(ts)}% of mapped checked session time and {round(w)}% of the "
+                "tagged local sample. If your focus is GS-I, consider whether this matches your goals."
+            )
+        else:
+            continue
+        alerts.append(
             {
                 "subject_id": sid,
-                "title": titles[sid],
-                "weight_share_pct": weights.get(sid, 0),
-                "time_share_pct": round(100 * time.get(sid, 0) / total_time) if total_time else 0,
-                "verified_minutes": round(time.get(sid, 0)),
+                "kind": kind,
+                "weight_share_pct": row["weight_share_pct"],
+                "time_share_pct": row["time_share_pct"],
+                "text": text,
             }
         )
-    alerts = []
-    if enough:
-        for r in rows:
-            w, ts = r["weight_share_pct"], r["time_share_pct"]
-            if w >= UNDER_SERVED_MIN_WEIGHT and ts < w / 2:
-                alerts.append(
-                    {
-                        "subject_id": r["subject_id"],
-                        "kind": "under_served",
-                        "weight_share_pct": w,
-                        "time_share_pct": ts,
-                        "text": (
-                            f"{r['title']} makes up {w}% of your tagged Prelims GS-I sample but only {ts}% "
-                            "of your verified time in the last 4 weeks. Try a focus block for it next."
-                        ),
-                    }
-                )
-            elif ts >= HEAVY_MIN_TIME and w < HEAVY_MAX_WEIGHT:
-                alerts.append(
-                    {
-                        "subject_id": r["subject_id"],
-                        "kind": "heavily_studied",
-                        "weight_share_pct": w,
-                        "time_share_pct": ts,
-                        "text": (
-                            f"{r['title']} took {ts}% of your verified time but is {w}% of your tagged "
-                            "Prelims GS-I sample. If you're focusing on GS-I, consider a subject "
-                            "with a larger share."
-                        ),
-                    }
-                )
     return {
         "enough_data": enough,
         "message": (
-            "Your tagged Prelims GS-I sample is compared with verified time over the last 4 weeks."
+            "Historical local GS-I sample compared with mapped checked session time over 28 days."
             if enough
-            else NOT_ENOUGH
+            else "Not enough data yet: at least 30 tagged questions across three years, "
+            "80% of eligible questions tagged, 120 mapped checked minutes and 80% mapped time, "
+            "with current roster and valid receipts, are required."
         ),
         "alerts": alerts,
         "rows": rows,
+        "evidence": evidence,
     }

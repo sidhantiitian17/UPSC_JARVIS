@@ -435,6 +435,7 @@ export function ReaderView({
             documentId={documentId}
             page={page}
             bookSha256={loadedEdition.digest}
+            onOpenPage={goTo}
           />
         )}
       <div

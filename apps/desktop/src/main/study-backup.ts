@@ -33,7 +33,7 @@ type FlowDeps<Context> = {
 /** A chooser must return a new ordinary absolute ZIP pathname, never UNC or a device/stream path. */
 export function isLocalFilePath(
   value: string,
-  extension: '.zip' | '.db',
+  extension: '.zip' | '.db' | '.tsv',
   platform = process.platform
 ): boolean {
   if (

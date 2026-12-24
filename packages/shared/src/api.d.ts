@@ -608,6 +608,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/current-affairs/upsc-notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Upsc Notices */
+        get: operations["upsc_notices_current_affairs_upsc_notices_get"];
+        put?: never;
+        /** Import Upsc Notices */
+        post: operations["import_upsc_notices_current_affairs_upsc_notices_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-affairs/upsc-notices/{notice_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Upsc Notice */
+        delete: operations["remove_upsc_notice_current_affairs_upsc_notices__notice_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/today": {
         parameters: {
             query?: never;
@@ -1188,6 +1223,75 @@ export interface paths {
         get: operations["search_chunks_library_search_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/transcripts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Transcript Save */
+        put: operations["transcript_save_library_transcripts_put"];
+        post?: never;
+        /** Transcript Remove */
+        delete: operations["transcript_remove_library_transcripts_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/transcripts/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transcript Read */
+        post: operations["transcript_read_library_transcripts_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/transcripts/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transcript Search */
+        post: operations["transcript_search_library_transcripts_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/transcripts/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transcript Status */
+        post: operations["transcript_status_library_transcripts_status_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3624,6 +3728,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/review/phone-export/eligible": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Phone Export Inventory */
+        get: operations["phone_export_inventory_review_phone_export_eligible_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/review/phone-export/materialize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Phone Export Materialize */
+        post: operations["phone_export_materialize_review_phone_export_materialize_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/review/phone-export/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Phone Export Preview */
+        post: operations["phone_export_preview_review_phone_export_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/review/queue": {
         parameters: {
             query?: never;
@@ -4744,6 +4899,17 @@ export interface components {
             /** With Confidence */
             with_confidence: number;
         };
+        /** Candidate */
+        Candidate: {
+            /** Card Id */
+            card_id: number;
+            /** Due */
+            due: string;
+            /** Label */
+            label: string;
+            /** Revision */
+            revision: string;
+        };
         /** CandidateQuestionOut */
         CandidateQuestionOut: {
             /** Number */
@@ -5628,12 +5794,46 @@ export interface components {
             /** Weight Share Pct */
             weight_share_pct: number;
         };
+        /** DriftEvidence */
+        DriftEvidence: {
+            /** Checked Minutes */
+            checked_minutes: number;
+            /** Checked Sessions */
+            checked_sessions: number;
+            /** Duplicate Locator Rows */
+            duplicate_locator_rows: number;
+            /** Eligible Questions */
+            eligible_questions: number;
+            /** Invalid Checked Sessions */
+            invalid_checked_sessions: number;
+            /** Local Rows */
+            local_rows: number;
+            /** Mapped Minutes */
+            mapped_minutes: number;
+            /** Mapped Sessions */
+            mapped_sessions: number;
+            /** Missing Tags */
+            missing_tags: number;
+            /** Readable Rows */
+            readable_rows: number;
+            /** Roster Available */
+            roster_available: boolean;
+            /** Tagged Questions */
+            tagged_questions: number;
+            /** Tagged Years */
+            tagged_years: number;
+            /** Unmapped Minutes */
+            unmapped_minutes: number;
+            /** Unmapped Sessions */
+            unmapped_sessions: number;
+        };
         /** DriftOut */
         DriftOut: {
             /** Alerts */
             alerts: components["schemas"]["DriftAlert"][];
             /** Enough Data */
             enough_data: boolean;
+            evidence: components["schemas"]["DriftEvidence"];
             /** Message */
             message: string;
             /** Rows */
@@ -6180,6 +6380,21 @@ export interface components {
             date: string;
             /** Minutes */
             minutes: number;
+        };
+        /** Hit */
+        Hit: {
+            /** Document Id */
+            document_id: number;
+            /**
+             * Label
+             * @default owner-reviewed transcript, not native PDF quote
+             * @constant
+             */
+            label: "owner-reviewed transcript, not native PDF quote";
+            /** Matching Line */
+            matching_line?: string | null;
+            /** Page */
+            page: number;
         };
         /** HorizonCoverage */
         HorizonCoverage: {
@@ -7290,6 +7505,65 @@ export interface components {
             /** Token */
             token: string | null;
         };
+        /** NoticeSnapshot */
+        NoticeSnapshot: {
+            /** As Of Ist */
+            as_of_ist: string;
+            /** Items */
+            items: components["schemas"]["NoticeView"][];
+            /**
+             * Live Fetch Enabled
+             * @default false
+             * @constant
+             */
+            live_fetch_enabled: false;
+            /** Official Links */
+            official_links?: string[];
+            /** Revision */
+            revision: string;
+        };
+        /** NoticeView */
+        NoticeView: {
+            /** Checked On */
+            checked_on: string;
+            /**
+             * Cue
+             * @enum {string}
+             */
+            cue: "conflicting-snapshot" | "unknown-deadline" | "clock-mismatch" | "saved-deadline-passed" | "today-time-unknown" | "due-soon" | "later";
+            /** Days Until Deadline */
+            days_until_deadline: number | null;
+            /** Deadline Date */
+            deadline_date: string | null;
+            /** Deadline Time Ist */
+            deadline_time_ist: string | null;
+            /** Exam Date */
+            exam_date: string | null;
+            /**
+             * Freshness
+             * @enum {string}
+             */
+            freshness: "recent-owner-check" | "recheck" | "future-check-date";
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "notification" | "calendar" | "admit-card" | "result" | "other";
+            /** Notice Date */
+            notice_date: string | null;
+            /**
+             * Provenance
+             * @default owner_supplied_official_locator
+             * @constant
+             */
+            provenance: "owner_supplied_official_locator";
+            /** Source Url */
+            source_url: string;
+            /** Title */
+            title: string;
+        };
         /** Observation */
         Observation: {
             /**
@@ -8006,20 +8280,6 @@ export interface components {
              */
             text_scale: 100 | 112 | 125 | 150 | 175 | 200;
         };
-        /** Preview */
-        Preview: {
-            /**
-             * Language
-             * @enum {string}
-             */
-            language: "en" | "hi";
-            /** Preview Id */
-            preview_id: string;
-            /** Query */
-            query: string;
-            /** Topic Id */
-            topic_id: string;
-        };
         /** PreviewOut */
         PreviewOut: {
             manifest: components["schemas"]["PaperFormatIn"];
@@ -8311,6 +8571,22 @@ export interface components {
             /** Interval Days */
             interval_days: number;
         };
+        /** Read */
+        Read: {
+            /** Document Id */
+            document_id: number;
+            /** Page */
+            page: number;
+            /** Revision */
+            revision: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "unbound" | "pending-check" | "owner-reviewed";
+            /** Text */
+            text?: string | null;
+        };
         /** ReadResults */
         ReadResults: {
             /** Receipt */
@@ -8451,6 +8727,23 @@ export interface components {
             stage_days: number[];
             /** Unassigned Cards */
             unassigned_cards: number;
+        };
+        /** Receipt */
+        Receipt: {
+            /** Byte Count */
+            byte_count: number;
+            /** File Sha256 */
+            file_sha256: string;
+            /**
+             * Format
+             * @default anki-tsv
+             * @constant
+             */
+            format: "anki-tsv";
+            /** Preview Digest */
+            preview_digest: string;
+            /** Tsv */
+            tsv: string;
         };
         /** RecoverIn */
         RecoverIn: {
@@ -8924,6 +9217,23 @@ export interface components {
             /** Total Cards */
             total_cards: number;
         };
+        /** Row */
+        Row: {
+            /** Back */
+            back: string;
+            /** Card Id */
+            card_id: number;
+            /** Due */
+            due: string;
+            /** Front */
+            front: string;
+            /** Note Id */
+            note_id: string;
+            /** Revision */
+            revision: string;
+            /** Source */
+            source: string;
+        };
         /** Rpc */
         Rpc: {
             /** Id */
@@ -9152,6 +9462,21 @@ export interface components {
             page: number;
             /** Text */
             text: string;
+        };
+        /** SearchOut */
+        SearchOut: {
+            /** Hits */
+            hits: components["schemas"]["Hit"][];
+            /**
+             * More
+             * @default false
+             */
+            more: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "verified-edition" | "pending-check";
         };
         /** SecretIn */
         SecretIn: {
@@ -10429,6 +10754,16 @@ export interface components {
             report: string[];
             weekly: components["schemas"]["Weekly"];
         };
+        /** UpscNoticeImportOut */
+        UpscNoticeImportOut: {
+            /** Duplicates */
+            duplicates: number;
+            /** Inserted */
+            inserted: number;
+            /** Rechecked */
+            rechecked: number;
+            snapshot: components["schemas"]["NoticeSnapshot"];
+        };
         /** Use */
         Use: {
             /** Confirmed */
@@ -10566,6 +10901,20 @@ export interface components {
             document_id: number;
             /** Source Digest */
             source_digest: string;
+        };
+        /** Status */
+        jarvis__library__transcripts__Status: {
+            /** Document Id */
+            document_id: number;
+            /** Page */
+            page: number;
+            /** Revision */
+            revision: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "unbound" | "pending-check";
         };
         /** Confirm */
         jarvis__mains__archive_association__Confirm: {
@@ -10945,6 +11294,42 @@ export interface components {
             /** Unlabelled Review Logs */
             unlabelled_review_logs: number;
         };
+        /** Inventory */
+        jarvis__review__phone_export__Inventory: {
+            /**
+             * Format
+             * @default anki-tsv
+             * @constant
+             */
+            format: "anki-tsv";
+            /** Items */
+            items: components["schemas"]["Candidate"][];
+            /** Omitted Eligible Queue */
+            omitted_eligible_queue: number;
+            /** Scanned */
+            scanned: number;
+            /** Skipped Unexposed */
+            skipped_unexposed: number;
+            /** Skipped Unsafe */
+            skipped_unsafe: number;
+        };
+        /** Preview */
+        jarvis__review__phone_export__Preview: {
+            /** Byte Count */
+            byte_count: number;
+            /** File Sha256 */
+            file_sha256: string;
+            /**
+             * Format
+             * @default anki-tsv
+             * @constant
+             */
+            format: "anki-tsv";
+            /** Preview Digest */
+            preview_digest: string;
+            /** Rows */
+            rows: components["schemas"]["Row"][];
+        };
         /** Status */
         jarvis__routers__antigravity_pair__Status: {
             /** Active */
@@ -10960,6 +11345,20 @@ export interface components {
             date: string;
             /** Verified Hours */
             verified_hours: number;
+        };
+        /** Preview */
+        jarvis__routers__lecture_search__Preview: {
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "hi";
+            /** Preview Id */
+            preview_id: string;
+            /** Query */
+            query: string;
+            /** Topic Id */
+            topic_id: string;
         };
         /** CalibrationOut */
         jarvis__routers__pyq__CalibrationOut: {
@@ -12343,6 +12742,117 @@ export interface operations {
             };
         };
     };
+    upsc_notices_current_affairs_upsc_notices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeSnapshot"];
+                };
+            };
+        };
+    };
+    import_upsc_notices_current_affairs_upsc_notices_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Confirmed */
+                    confirmed: boolean;
+                    /** Expected Revision */
+                    expected_revision: string;
+                    /** Items */
+                    items: {
+                        /** Checked On */
+                        checked_on: string;
+                        /** Deadline Date */
+                        deadline_date: string | null;
+                        /** Deadline Time Ist */
+                        deadline_time_ist: string | null;
+                        /** Exam Date */
+                        exam_date: string | null;
+                        /**
+                         * Kind
+                         * @enum {string}
+                         */
+                        kind: "notification" | "calendar" | "admit-card" | "result" | "other";
+                        /** Notice Date */
+                        notice_date: string | null;
+                        /** Source Url */
+                        source_url: string;
+                        /** Title */
+                        title: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpscNoticeImportOut"];
+                };
+            };
+        };
+    };
+    remove_upsc_notice_current_affairs_upsc_notices__notice_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Confirmed */
+                    confirmed: boolean;
+                    /** Expected Revision */
+                    expected_revision: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeSnapshot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     today_dashboard_today_get: {
         parameters: {
             query?: never;
@@ -12734,7 +13244,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Preview"];
+                    "application/json": components["schemas"]["jarvis__routers__lecture_search__Preview"];
                 };
             };
             /** @description Validation Error */
@@ -13526,6 +14036,169 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    transcript_save_library_transcripts_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Book Sha256 */
+                    book_sha256: string;
+                    /** Confirmed */
+                    confirmed: boolean;
+                    /** Document Id */
+                    document_id: number;
+                    /** Expected Revision */
+                    expected_revision: string;
+                    /** Page */
+                    page: number;
+                    /** Text */
+                    text: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["jarvis__library__transcripts__Status"];
+                };
+            };
+        };
+    };
+    transcript_remove_library_transcripts_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Confirmed */
+                    confirmed: boolean;
+                    /** Document Id */
+                    document_id: number;
+                    /** Expected Revision */
+                    expected_revision: string;
+                    /** Page */
+                    page: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    transcript_read_library_transcripts_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Book Sha256 */
+                    book_sha256: string;
+                    /** Confirmed */
+                    confirmed: boolean;
+                    /** Document Id */
+                    document_id: number;
+                    /** Page */
+                    page: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Read"];
+                };
+            };
+        };
+    };
+    transcript_search_library_transcripts_search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Book Sha256 */
+                    book_sha256: string;
+                    /** Confirmed */
+                    confirmed: boolean;
+                    /** Document Id */
+                    document_id: number;
+                    /** Query */
+                    query: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchOut"];
+                };
+            };
+        };
+    };
+    transcript_status_library_transcripts_status_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Document Id */
+                    document_id: number;
+                    /** Page */
+                    page: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["jarvis__library__transcripts__Status"];
                 };
             };
         };
@@ -19025,6 +19698,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NextFocusOut"];
+                };
+            };
+        };
+    };
+    phone_export_inventory_review_phone_export_eligible_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["jarvis__review__phone_export__Inventory"];
+                };
+            };
+        };
+    };
+    phone_export_materialize_review_phone_export_materialize_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Cards */
+                    cards: {
+                        /** Card Id */
+                        card_id: number;
+                        /** Revision */
+                        revision: string;
+                    }[];
+                    /** Preview Digest */
+                    preview_digest: string;
+                    /**
+                     * Private Use
+                     * @constant
+                     */
+                    private_use: true;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receipt"];
+                };
+            };
+        };
+    };
+    phone_export_preview_review_phone_export_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Cards */
+                    cards: {
+                        /** Card Id */
+                        card_id: number;
+                        /** Revision */
+                        revision: string;
+                    }[];
+                    /**
+                     * Private Use
+                     * @constant
+                     */
+                    private_use: true;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["jarvis__review__phone_export__Preview"];
                 };
             };
         };

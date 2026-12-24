@@ -10,6 +10,8 @@ import type {
   LocalDocumentInboxResult,
   MainsOcrPdfResult,
   PetApi,
+  PhoneRevisionExportRequest,
+  PhoneRevisionExportResult,
   SecretsApi,
   SidecarState
 } from '@jarvis/shared'
@@ -26,6 +28,9 @@ declare global {
       pet: PetApi
       focus: FocusApi
       coachReminder: CoachReminderApi
+      exportPhoneRevision: (
+        request: PhoneRevisionExportRequest
+      ) => Promise<PhoneRevisionExportResult>
       exportStudyBackup: () => Promise<BackupExportResult>
       restoreStudyBackup: () => Promise<BackupRestoreResult>
       pickFolder: () => Promise<string | null>

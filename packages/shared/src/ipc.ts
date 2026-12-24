@@ -31,6 +31,15 @@ export type BackupExportResult =
   | { kind: 'saved'; path: string }
   | { kind: 'cancelled' | 'busy' | 'exists' | 'invalid' | 'unavailable' | 'error' }
 
+/** Native-dialog-only private TSV; no renderer path, file bytes or private API credentials. */
+export type PhoneRevisionExportRequest = {
+  cards: { card_id: number; revision: string }[]
+  preview_digest: string
+}
+export type PhoneRevisionExportResult =
+  | { kind: 'saved'; path: string }
+  | { kind: 'cancelled' | 'busy' | 'exists' | 'stale' | 'invalid' | 'unavailable' | 'error' }
+
 /** Native-dialog-only restore to a new DB. No profile switch, archive or capability is exposed. */
 export type BackupRestoreResult =
   | { kind: 'restored'; path: string }

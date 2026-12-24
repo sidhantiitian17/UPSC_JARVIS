@@ -25,6 +25,7 @@ import { backwardPlannerSmoke } from './backward-planner-smoke.mjs'
 import { mainsFullPaperSmoke } from './mains-full-paper-smoke.mjs'
 import { mainsNonGsSmoke } from './mains-non-gs-smoke.mjs'
 import { mainsEssaySmoke } from './mains-essay-smoke.mjs'
+import { modsLocaleSmoke } from './mods-locale-smoke.mjs'
 import { mainsArchiveSmoke } from './mains-archive-smoke.mjs'
 import { mainsArchiveAssociationSmoke } from './mains-archive-association-smoke.mjs'
 
@@ -2279,6 +2280,7 @@ try {
       JSON.stringify(await rootTheme()) === JSON.stringify(legacy)
   )
 
+  await modsLocaleSmoke(win, check)
   await citationHighlightSmoke(win, userData, tinyPdf, check)
   await win.click('text=Syllabus')
   const banner = await win.locator('[role=alert]').count()

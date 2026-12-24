@@ -28,3 +28,24 @@ Feature: PYQ weightage trends and Direction Drift Alert
     And accepted tags for missing text, failed parses, CSAT, Mains and Optional questions
     Then only readable non-failed Prelims GS-I rows contribute to either count
     And the chart is labelled as a local sample, not official weightage
+
+  Scenario: Direction comparison has stronger provenance than the legacy inventory chart
+    Given the existing weightage chart remains a descriptive accepted-tag inventory
+    When the direction report is requested
+    Then unique readable owner-keyed local GS-I questions must have exact accepted reciprocal microtheme links
+    And all mapped links must be present in the intact current ontology roster with a subject ancestor
+    And each question splits one unit across its distinct subjects; ambiguous locator rows are excluded
+    And unknown or partially stale mappings do not contribute to a subject
+    And local/readable/duplicate/eligible/tagged/missing and tagged-year denominators are explicit
+
+  Scenario: Direction comparison has explicit time scope and abstention
+    Given completed checked-pass gate receipts in the last 28 days, including the current instant
+    Then positive bounded recorded focused seconds are split across distinct structurally linked subjects
+    And a session with any absent or unmappable tag remains entirely unmapped
+    And session tags may have been assigned automatically or manually, not endorsed by current semantic review
+    And no alert is produced without an intact roster, at least 30 mapped questions across at least three years
+    And at least 80 percent of eligible questions tagged, 120 mapped minutes, and 80 percent of checked time mapped
+    And malformed checked timestamps or in-window duration values block alerts
+    And thresholds use unrounded values; displayed percentages are rounded
+    And output is a historical local sample comparison, not predicted exam yield, mastery, or a target allocation
+    And no plan, rating, study credit, network call, or model call is made by the report

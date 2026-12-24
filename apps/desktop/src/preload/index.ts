@@ -11,6 +11,8 @@ import type {
   LocalDocumentInboxResult,
   MainsOcrPdfResult,
   PetApi,
+  PhoneRevisionExportRequest,
+  PhoneRevisionExportResult,
   SecretsApi,
   SidecarState
 } from '@jarvis/shared'
@@ -58,6 +60,8 @@ contextBridge.exposeInMainWorld('jarvis', {
   checkAntigravityLogin: (): Promise<AntigravityStatusResult> =>
     ipcRenderer.invoke('antigravity:loginStatus'),
   secrets,
+  exportPhoneRevision: (request: PhoneRevisionExportRequest): Promise<PhoneRevisionExportResult> =>
+    ipcRenderer.invoke('revision:export', request),
   exportStudyBackup: (): Promise<BackupExportResult> => ipcRenderer.invoke('backup:export'),
   restoreStudyBackup: (): Promise<BackupRestoreResult> => ipcRenderer.invoke('backup:restore'),
   pickFolder: (): Promise<string | null> => ipcRenderer.invoke('dialog:pickFolder'),

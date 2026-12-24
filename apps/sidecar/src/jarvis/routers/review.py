@@ -5,11 +5,12 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.concurrency import run_in_threadpool
 
 from jarvis.pyq.review_binding import ReviewBindingError
-from jarvis.review import calibration, fsrs_service
+from jarvis.review import calibration, fsrs_service, phone_export
 from jarvis.review.cycles import snapshot as cycle_snapshot
 from jarvis.review.fsrs_service import (
     StaleReview,
@@ -23,6 +24,7 @@ from jarvis.review.next_focus import weekly_next_focus
 from jarvis.review.objective import summary as objective_summary
 from jarvis.review.risk import risk_snapshot
 from jarvis.review.weekly import weekly_summary
+from jarvis.routers.mains import _closed_request_schema, _streamed_body
 from jarvis.routers.review_access import review_access
 from jarvis.state import AppState
 from jarvis.syllabus.active_ontology import CheckedRoster, authority_write, checked_roster
@@ -237,6 +239,72 @@ def _checked_cycle_roster(state: AppState) -> CheckedRoster | None:
 
 def build_router(state: AppState) -> APIRouter:
     router = APIRouter(prefix="/review", tags=["review"])
+
+    @contextmanager
+    def export_snapshot():
+        with review_access(state):
+            state.conn.execute("begin")
+            try:
+                yield state.conn
+            finally:
+                state.conn.execute("rollback")
+
+    @router.get("/phone-export/eligible", response_model=phone_export.Inventory)
+    def phone_export_inventory(response: Response) -> phone_export.Inventory:
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            with export_snapshot() as conn:
+                return phone_export.inventory(conn)
+        except (ValueError, TypeError):
+            raise HTTPException(503, "Local export selection unavailable.") from None
+
+    def run_phone_preview(body: phone_export.Selection) -> phone_export.Preview:
+        try:
+            with export_snapshot() as conn:
+                return phone_export.preview(conn, body)[0]
+        except phone_export.Conflict as exc:
+            raise HTTPException(409, str(exc)) from None
+        except (ValueError, TypeError):
+            raise HTTPException(422, "Invalid or oversized private export selection.") from None
+
+    @router.post(
+        "/phone-export/preview",
+        response_model=phone_export.Preview,
+        openapi_extra=_closed_request_schema(phone_export.Selection),
+    )
+    async def phone_export_preview(request: Request, response: Response) -> phone_export.Preview:
+        response.headers["Cache-Control"] = "no-store"
+        body = await _streamed_body(
+            request,
+            phone_export.Selection,
+            max_bytes=32 * 1024,
+            error="Invalid or oversized private export selection.",
+        )
+        return await run_in_threadpool(run_phone_preview, body)
+
+    def run_phone_materialize(body: phone_export.Materialize) -> phone_export.Receipt:
+        try:
+            with export_snapshot() as conn:
+                return phone_export.materialize(conn, body)
+        except phone_export.Conflict as exc:
+            raise HTTPException(409, str(exc)) from None
+        except (ValueError, TypeError):
+            raise HTTPException(422, "Invalid or oversized private export selection.") from None
+
+    @router.post(
+        "/phone-export/materialize",
+        response_model=phone_export.Receipt,
+        openapi_extra=_closed_request_schema(phone_export.Materialize),
+    )
+    async def phone_export_materialize(request: Request, response: Response) -> phone_export.Receipt:
+        response.headers["Cache-Control"] = "no-store"
+        body = await _streamed_body(
+            request,
+            phone_export.Materialize,
+            max_bytes=32 * 1024,
+            error="Invalid or oversized private export selection.",
+        )
+        return await run_in_threadpool(run_phone_materialize, body)
 
     @router.get("/queue", response_model=list[ReviewCard])
     def get_queue() -> list[dict]:

@@ -47,6 +47,13 @@ import {
   isLocalDocumentInboxMainFrame
 } from './local-document-inbox'
 import { createSecretStore } from './secret-store'
+import {
+  createPhoneExportFlow,
+  createPhoneMaterializer,
+  PHONE_EXPORT_CONFIRM,
+  PHONE_EXPORT_SAVE,
+  writeNewRevisionFile
+} from './phone-revision-export'
 import { readPickedMainsOcrPdf } from './mains-ocr-pdf'
 import { createFocusGuard } from './focus/focus-guard'
 import { readActiveWindow } from './focus/active-window'
@@ -484,6 +491,38 @@ app.whenReady().then(() => {
     if (!backupWriter || !sidecarState.ready) return { kind: 'unavailable' }
     // No argument from the renderer is used to select source or destination.
     return backupDialog(() => exportBackup(BrowserWindow.fromWebContents(event.sender)))
+  })
+
+  const phoneExport = createPhoneExportFlow<BrowserWindow>({
+    confirm: async (win) => {
+      if (win.isDestroyed() || !win.isFocused() || !win.isVisible()) return false
+      const result = await dialog.showMessageBox(win, PHONE_EXPORT_CONFIRM)
+      return result.response === 1 && !win.isDestroyed()
+    },
+    choose: async (win) => {
+      if (win.isDestroyed()) return null
+      const result = await dialog.showSaveDialog(win, PHONE_EXPORT_SAVE)
+      return result.canceled || win.isDestroyed() ? null : (result.filePath ?? null)
+    },
+    materialize: (body) =>
+      sidecar && sidecarState.ready
+        ? createPhoneMaterializer(sidecar.baseUrl, sidecar.token, fetch)(body)
+        : Promise.resolve({ status: 503, body: null }),
+    write: writeNewRevisionFile
+  })
+  ipcMain.handle('revision:export', (event, request: unknown) => {
+    assertTrusted(event.senderFrame?.url)
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (
+      !proxy ||
+      !sidecarState.ready ||
+      !win ||
+      win.isDestroyed() ||
+      !win.isFocused() ||
+      !win.isVisible()
+    )
+      return { kind: 'unavailable' }
+    return backupDialog(() => phoneExport(win, request))
   })
 
   const restoreBackup = createRestoreFlow<BrowserWindow | null>({

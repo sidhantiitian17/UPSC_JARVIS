@@ -2,22 +2,26 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import math
 import sqlite3
 from collections.abc import Callable
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Literal, TypeVar
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, HttpUrl
+from starlette.concurrency import run_in_threadpool
+from starlette.requests import ClientDisconnect
 
 from jarvis.current_affairs import (
     brief,
     edition,
     monthly,
     monthly_compilation,
+    notices,
     passage,
     places,
     reading,
@@ -141,10 +145,108 @@ async def _strict_place_json(request: Request) -> None:
         raise HTTPException(422, "Submit finite JSON coordinates.") from exc
 
 
+NoticeBody = TypeVar("NoticeBody", bound=BaseModel)
+
+
+def notice_time() -> datetime:
+    return datetime.now(UTC)
+
+
+def _notice_schema(model: type[BaseModel]) -> dict:
+    schema = model.model_json_schema()
+    definitions = schema.pop("$defs", {})
+
+    def expand(value):
+        if isinstance(value, list):
+            return [expand(item) for item in value]
+        if isinstance(value, dict):
+            if "$ref" in value:
+                return expand(definitions[value["$ref"].removeprefix("#/$defs/")])
+            return {key: expand(item) for key, item in value.items()}
+        return value
+
+    return {"requestBody": {"required": True, "content": {"application/json": {"schema": expand(schema)}}}}
+
+
+async def _notice_body(request: Request, model: type[NoticeBody], limit: int) -> NoticeBody:
+    body = bytearray()
+    try:
+        if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
+            raise ValueError
+        async with asyncio.timeout(5):
+            async for chunk in request.stream():
+                if len(body) + len(chunk) > limit:
+                    raise ValueError
+                body.extend(chunk)
+        return model.model_validate(json.loads(body.decode("utf-8"), object_pairs_hook=notices._unique))
+    except (ValueError, TypeError, RecursionError, TimeoutError, ClientDisconnect):
+        raise HTTPException(
+            422, "Malformed or oversized UPSC notice metadata.", headers={"Cache-Control": "no-store"}
+        ) from None
+
+
 def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter:
     router = APIRouter(prefix="/current-affairs", tags=["current-affairs"])
     sources = load_sources(sources_path) if sources_path is not None else load_sources()
     compiler = monthly_compilation.Compiler()
+
+    def perform_notice(action: Callable[[], T], *, write: bool) -> T:
+        headers = {"Cache-Control": "no-store"}
+        with state.lock:
+            if state.conn.in_transaction:
+                raise HTTPException(
+                    503, "Local notice tracker unavailable; reopen the local engine.", headers=headers
+                )
+            try:
+                if write:
+                    with authority_write(state.conn):
+                        return action()
+                state.conn.execute("begin")
+                try:
+                    return action()
+                finally:
+                    state.conn.execute("rollback")
+            except notices.Conflict as exc:
+                raise HTTPException(409, str(exc), headers=headers) from None
+            except KeyError:
+                raise HTTPException(404, "Saved notice metadata no longer exists.", headers=headers) from None
+            except ValueError as exc:
+                raise HTTPException(422, str(exc), headers=headers) from None
+            except (sqlite3.Error, RuntimeError):
+                raise HTTPException(503, "Local notice tracker unavailable.", headers=headers) from None
+
+    @router.get("/upsc-notices", response_model=notices.NoticeSnapshot)
+    def upsc_notices(response: Response) -> notices.NoticeSnapshot:
+        response.headers["Cache-Control"] = "no-store"
+        return perform_notice(lambda: notices.view(notices.load(state.conn), notice_time()), write=False)
+
+    @router.post(
+        "/upsc-notices",
+        response_model=notices.UpscNoticeImportOut,
+        openapi_extra=_notice_schema(notices.UpscNoticeImportIn),
+    )
+    async def import_upsc_notices(request: Request, response: Response) -> notices.UpscNoticeImportOut:
+        response.headers["Cache-Control"] = "no-store"
+        body = await _notice_body(request, notices.UpscNoticeImportIn, 1024 * 1024)
+        return await run_in_threadpool(
+            lambda: perform_notice(lambda: notices.import_items(state.conn, body, notice_time()), write=True)
+        )
+
+    @router.delete(
+        "/upsc-notices/{notice_id}",
+        response_model=notices.NoticeSnapshot,
+        openapi_extra=_notice_schema(notices.UpscNoticeRemoveIn),
+    )
+    async def remove_upsc_notice(
+        notice_id: notices.Digest, request: Request, response: Response
+    ) -> notices.NoticeSnapshot:
+        response.headers["Cache-Control"] = "no-store"
+        body = await _notice_body(request, notices.UpscNoticeRemoveIn, 4096)
+        return await run_in_threadpool(
+            lambda: perform_notice(
+                lambda: notices.remove(state.conn, notice_id, body, notice_time()), write=True
+            )
+        )
 
     @router.get("/sources", response_model=CurrentAffairsSourcesOut)
     def registry() -> dict:

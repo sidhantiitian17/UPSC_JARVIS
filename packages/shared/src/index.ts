@@ -28,6 +28,8 @@ export type {
   LocalDocumentInboxResult,
   MainsOcrPdfResult,
   PetApi,
+  PhoneRevisionExportRequest,
+  PhoneRevisionExportResult,
   SecretsApi,
   SidecarState
 } from './ipc'

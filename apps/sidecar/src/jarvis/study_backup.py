@@ -162,6 +162,8 @@ def _validate_snapshot(path: Path, *, scrubbed: bool, schema_version: int | None
             )
         ):
             raise BackupError("The backup contains excluded live ontology or review authority.")
+        from jarvis.current_affairs import notices
+        from jarvis.library import transcripts
         from jarvis.mains import archive_association, ethics_case, opinion_bank
 
         try:
@@ -176,6 +178,14 @@ def _validate_snapshot(path: Path, *, scrubbed: bool, schema_version: int | None
             archive_association.validate_snapshot(db)
         except archive_association.Conflict as exc:
             raise BackupError("The backup contains invalid local paper associations.") from exc
+        try:
+            transcripts.validate_snapshot(db)
+        except transcripts.Conflict as exc:
+            raise BackupError("The backup contains invalid private reader transcripts.") from exc
+        try:
+            notices.load(db)
+        except notices.Conflict as exc:
+            raise BackupError("The backup contains invalid local UPSC notice metadata.") from exc
         if version >= 25:
             from jarvis.mains.full_paper_artifact import ArtifactConflict, validate_artifact
 
@@ -451,6 +461,8 @@ def restore_backup(
         # Rotate only in the isolated, fully validated restore staging DB.
         # An archive never carries current CAS authority into a new profile.
         try:
+            from jarvis.current_affairs import notices
+            from jarvis.library import transcripts
             from jarvis.mains import archive_association
             from jarvis.syllabus.active_ontology import authority_write
 
@@ -458,13 +470,15 @@ def restore_backup(
                 restored.execute("pragma trusted_schema=off")
                 with authority_write(restored):
                     archive_association.rotate_restored_epoch(restored)
+                    transcripts.rotate_restored_epoch(restored)
+                    notices.rotate_restored_revision(restored)
                 restored.execute("pragma journal_mode=delete")
             if snapshot.stat().st_size > MAX_DATABASE:
                 raise BackupError("Restored database exceeds the study backup size bound.")
             _validate_snapshot(snapshot, scrubbed=True)
         except (OSError, sqlite3.Error, ValueError, RuntimeError) as exc:
             raise BackupError(
-                "Could not retire prior paper association authority in the isolated restore."
+                "Could not retire prior local revision authority in the isolated restore."
             ) from exc
         _publish(snapshot, output, database=True)
 

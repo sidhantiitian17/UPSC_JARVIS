@@ -55,7 +55,30 @@ let pyqTrends: object = {
   questions_with_text: 0,
   tagged_pct: null
 }
-let pyqDrift: object = { enough_data: false, message: 'Not enough data yet.', alerts: [], rows: [] }
+const EMPTY_DRIFT_EVIDENCE = {
+  roster_available: true,
+  local_rows: 0,
+  readable_rows: 0,
+  duplicate_locator_rows: 0,
+  eligible_questions: 0,
+  tagged_questions: 0,
+  missing_tags: 0,
+  tagged_years: 0,
+  checked_sessions: 0,
+  mapped_sessions: 0,
+  unmapped_sessions: 0,
+  invalid_checked_sessions: 0,
+  checked_minutes: 0,
+  mapped_minutes: 0,
+  unmapped_minutes: 0
+}
+let pyqDrift: object = {
+  enough_data: false,
+  message: 'Not enough data yet.',
+  alerts: [],
+  rows: [],
+  evidence: EMPTY_DRIFT_EVIDENCE
+}
 function setup(res: Res, focus: object = FOCUS_OFF): void {
   ;(window as unknown as { jarvis: unknown }).jarvis = {
     platform: 'test',
@@ -208,6 +231,22 @@ describe('Insights (Truth Dashboard)', () => {
     pyqDrift = {
       enough_data: true,
       message: 'Compared over the last 4 weeks.',
+      evidence: {
+        ...EMPTY_DRIFT_EVIDENCE,
+        local_rows: 40,
+        readable_rows: 36,
+        eligible_questions: 32,
+        tagged_questions: 30,
+        missing_tags: 2,
+        tagged_years: 3,
+        checked_sessions: 4,
+        mapped_sessions: 3,
+        unmapped_sessions: 1,
+        checked_minutes: 350,
+        mapped_minutes: 300,
+        unmapped_minutes: 50,
+        duplicate_locator_rows: 2
+      },
       alerts: [
         {
           subject_id: 'gs2.polity',
@@ -241,7 +280,12 @@ describe('Insights (Truth Dashboard)', () => {
       </MemoryRouter>
     )
     const card = await screen.findByRole('region', { name: /pyq weightage versus your time/i })
-    expect(within(card).getByText(/50% of questions with text are tagged/i)).toBeInTheDocument()
+    expect(
+      within(card).getByText(/30 of 32 eligible owner-keyed questions tagged across 3 years/i)
+    ).toBeInTheDocument()
+    expect(within(card).getByText(/300 mapped of 350 checked minutes/i)).toBeInTheDocument()
+    expect(within(card).getByText(/50 minutes unmapped/i)).toBeInTheDocument()
+    expect(within(card).getByText(/semantic validity is not rechecked/i)).toBeInTheDocument()
     expect(
       within(card).getByText(/local Prelims GS-I sample, not official weightage/i)
     ).toBeInTheDocument()
@@ -267,6 +311,7 @@ describe('Insights (Truth Dashboard)', () => {
     pyqDrift = {
       enough_data: false,
       message: 'Not enough data yet. Tag at least 30 PYQs.',
+      evidence: { ...EMPTY_DRIFT_EVIDENCE, roster_available: false },
       alerts: [],
       rows: []
     }
@@ -279,5 +324,6 @@ describe('Insights (Truth Dashboard)', () => {
     const card = await screen.findByRole('region', { name: /pyq weightage versus your time/i })
     expect(within(card).getByText(/not enough data yet/i)).toBeInTheDocument()
     expect(within(card).queryByRole('alert')).not.toBeInTheDocument()
+    expect(within(card).getByText(/current syllabus authority unavailable/i)).toBeInTheDocument()
   })
 })

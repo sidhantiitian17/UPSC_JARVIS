@@ -6,7 +6,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from jarvis.app import create_app
-from jarvis.pyq.trends import drift, trends
+from jarvis.pyq.tags import add_manual
+from jarvis.pyq.trends import drift as evidence_drift
+from jarvis.pyq.trends import trends
+from jarvis.syllabus.active_ontology import checked_roster
+from jarvis.syllabus.ontology import FlatNode
+from tests.test_pyq_review_binding import seed, verify
 
 H = {"Authorization": "Bearer " + "t" * 32}
 NOW = datetime(2026, 11, 5, 12, 0).astimezone()
@@ -103,12 +108,32 @@ def test_empty_trends_are_calm(client):
     assert t["subjects"] == [] and t["tagged_questions"] == 0 and t["tagged_pct"] is None and t["years"] == []
 
 
-def seed_enough(conn):
-    for _ in range(24):
-        add_q(conn, 2023, ["gs2.polity"])
-    for _ in range(8):
-        add_q(conn, 2023, ["gs3.economy"])
-    # weightage: polity 75%, economy 25%
+def drift(conn, now):
+    return evidence_drift(conn, now, roster=checked_roster(conn, available=True))
+
+
+def seed_enough(client):
+    conn = conn_of(client)
+    client.app.state.jarvis.apply_ontology(
+        [
+            FlatNode("gs2.polity", None, "Polity", "subject", None, 0, None, True, "owner"),
+            FlatNode("gs3.economy", None, "Economy", "subject", None, 1, None, True, "owner"),
+            FlatNode(
+                "polity-theme", "gs2.polity", "Polity theme", "microtheme", None, 0, None, True, "owner"
+            ),
+            FlatNode(
+                "economy-theme", "gs3.economy", "Economy theme", "microtheme", None, 0, None, True, "owner"
+            ),
+        ]
+    )
+    for i in range(32):
+        qid = f"checked-drift-{i}"
+        seed(conn, qid)
+        conn.execute("update pyq set year=?,number=? where id=?", (2021 + i % 3, i + 1, qid))
+        # Production key verification path, not a fabricated accepted tag.
+        verify(TestClient(client.app, headers=H), qid)
+        add_manual(conn, qid, "polity-theme" if i < 24 else "economy-theme")
+    # Tagged historical sample: polity 75%, economy 25%.
 
 
 def test_not_enough_data_gives_no_alert(client):
@@ -122,7 +147,7 @@ def test_not_enough_data_gives_no_alert(client):
 
 def test_many_tagged_questions_but_almost_no_verified_time_gives_no_alert(client):
     conn = conn_of(client)
-    seed_enough(conn)
+    seed_enough(client)
     add_verified_minutes(conn, "gs3.economy", 30)
     d = drift(conn, NOW)
     assert d["enough_data"] is False and d["alerts"] == []
@@ -130,7 +155,7 @@ def test_many_tagged_questions_but_almost_no_verified_time_gives_no_alert(client
 
 def test_under_served_subject_is_flagged(client):
     conn = conn_of(client)
-    seed_enough(conn)
+    seed_enough(client)
     add_verified_minutes(conn, "gs3.economy", 200)  # all time on economy (25% weight), none on polity (75%)
     d = drift(conn, NOW)
     assert d["enough_data"] is True
@@ -144,7 +169,7 @@ def test_under_served_subject_is_flagged(client):
 
 def test_balanced_time_raises_no_alert(client):
     conn = conn_of(client)
-    seed_enough(conn)
+    seed_enough(client)
     add_verified_minutes(conn, "gs2.polity", 150)
     add_verified_minutes(conn, "gs3.economy", 50)  # 75/25, same as the weightage
     d = drift(conn, NOW)
@@ -155,14 +180,14 @@ def test_balanced_time_raises_no_alert(client):
 
 def test_old_verified_time_does_not_count(client):
     conn = conn_of(client)
-    seed_enough(conn)
+    seed_enough(client)
     add_verified_minutes(conn, "gs3.economy", 400, days_ago=60)
     assert drift(conn, NOW)["enough_data"] is False
 
 
 def test_alert_wording_is_supportive(client):
     conn = conn_of(client)
-    seed_enough(conn)
+    seed_enough(client)
     add_verified_minutes(conn, "gs3.economy", 300)
     text = " ".join(a["text"] for a in drift(conn, NOW)["alerts"]).lower()
     for banned in ("lazy", "fail", "shame", "behind", "weak", "pathetic", "predicted"):

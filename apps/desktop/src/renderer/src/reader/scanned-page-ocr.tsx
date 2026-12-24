@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
+import { ScannedTranscript } from './scanned-transcript'
 
 type Suggestion = {
   status: 'machine-suggestion'
@@ -15,11 +16,13 @@ type Suggestion = {
 export function ScannedPageOcr({
   documentId,
   page,
-  bookSha256
+  bookSha256,
+  onOpenPage
 }: {
   documentId: number
   page: number
   bookSha256: string
+  onOpenPage?: (page: number) => void
 }): React.JSX.Element {
   const generation = useRef(0)
   const [busy, setBusy] = useState(false)
@@ -112,6 +115,13 @@ export function ScannedPageOcr({
           {text}
         </pre>
       )}
+      <ScannedTranscript
+        documentId={documentId}
+        page={page}
+        bookSha256={bookSha256}
+        machineSuggestion={text}
+        onOpenPage={onOpenPage}
+      />
     </section>
   )
 }

@@ -212,7 +212,7 @@ export function PracticePanel(): React.JSX.Element {
                 <EvidencePanel key={`evidence-${current.id}`} attemptId={current.id} />
                 <ReferenceComparison
                   key={`comparison-${current.id}-${current.revision}`}
-                  answer={current.answer}
+                  attempt={current}
                 />
               </>
             )}

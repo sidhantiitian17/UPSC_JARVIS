@@ -21,11 +21,13 @@ import { MultidayRecoveryCard } from '../planner/multiday-recovery-card'
 import { RecoveryCard } from '../planner/recovery-card'
 import { HorizonCard } from '../planner/horizon-card'
 import { ReviewSession } from '../review/review-session'
+import { PhoneRevisionExportPanel } from '../review/phone-revision-export-panel'
 import { localStudyDay } from '../today/daily-coach'
 import { DailyCoachCard } from '../today/daily-coach-card'
 import { EveningPreview } from '../today/evening-preview'
 import { StartRitual } from '../today/start-ritual'
 import { StudyDesk } from '../today/study-desk'
+import { UpscNoticeCard } from '../today/upsc-notice-card'
 import { LectureFeed } from '../lecture/lecture-feed'
 import { useModsProfile } from '../mods/use-mods-profile'
 import { useLocale } from '../i18n/locale-context'
@@ -306,6 +308,9 @@ export function TodayScreen(): React.JSX.Element {
         </Card>
       )}
     </Fragment>,
+    <Fragment key="phone-export">
+      <PhoneRevisionExportPanel />
+    </Fragment>,
     <Fragment key="next">
       {next && (
         <Card className="flex flex-col items-start gap-3">
@@ -404,6 +409,7 @@ export function TodayScreen(): React.JSX.Element {
 
       {orderedCards}
 
+      <UpscNoticeCard />
       <StudyDesk />
       <LectureFeed />
     </section>

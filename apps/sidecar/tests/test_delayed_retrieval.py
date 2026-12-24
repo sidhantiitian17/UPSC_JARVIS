@@ -1,6 +1,5 @@
 """Observed objective answers are distinct from FSRS self-ratings and old logs."""
 
-import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
 
@@ -113,8 +112,10 @@ def test_atomic_evidence_backup_and_review_privacy_clear(fixture, tmp_path):
         "create trigger reject_evidence before insert on review_objective_evidence begin "
         "select raise(abort,'test failure'); end"
     )
-    with pytest.raises(sqlite3.IntegrityError):
-        rate(c, route, row, receipt, 3)
+    failure = rate(c, route, row, receipt, 3)
+    assert failure.status_code == 503
+    assert "test failure" not in failure.text
+    assert not db.in_transaction
     assert tuple(db.execute("select due,state_json from card where id=?", (cid,)).fetchone()) == before
     assert db.execute("select count(*) from review_log").fetchone()[0] == count
     db.execute("drop trigger reject_evidence")
