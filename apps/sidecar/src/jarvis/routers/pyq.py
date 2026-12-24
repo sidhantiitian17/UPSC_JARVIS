@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import base64
+import binascii
 import sqlite3
 from pathlib import Path
 from typing import Annotated, Literal
@@ -11,12 +13,15 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
 from jarvis.library.service import IndexedPdfChanged, IndexedPdfMissing
 from jarvis.pyq import (
+    answer_keys,
+    booklets,
     bouncers,
     candidate_themes,
     distractors,
     drill,
     notebook,
     practice,
+    repair,
     sectional,
     sources,
     three_pass,
@@ -75,6 +80,7 @@ class PyqOut(BaseModel):
     source_url: str | None
     source_sha256: str | None
     tags: list[PyqTagOut] = []
+    review_flags: list[str] = []
 
 
 class ImportIn(BaseModel):
@@ -88,6 +94,100 @@ class ImportOut(BaseModel):
     updated: int
     kept_owner_edits: int
     edition_conflicts: int
+    removed_failed: int
+
+
+Paper = Literal["gs-paper-1", "csat"]
+
+
+class RepairCounts(BaseModel):
+    compare: int
+    failed: int
+    minor: int
+
+
+class RepairQueueOut(BaseModel):
+    counts: RepairCounts
+    question: PyqOut | None
+    booklet: str | None
+
+
+class RepairSaveIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    stem: str = Field(max_length=20_000)
+    options: list[str] = Field(min_length=4, max_length=4)
+    compared: Literal[True]
+
+
+class RereadIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    year: int = Field(ge=2000, le=2100)
+    paper: Paper
+
+
+class RereadOut(BaseModel):
+    filled: int
+    still_failed: int
+
+
+class AnswerKeyIn(BaseModel):
+    """No file means the key that ships with the app."""
+
+    model_config = ConfigDict(extra="forbid")
+    year: int = Field(ge=2000, le=2100)
+    paper: Paper
+    series: Literal["A", "B", "C", "D"]
+    url: str | None = Field(default=None, max_length=500)
+    csv_text: str | None = Field(default=None, max_length=20_000)
+    pdf_base64: str | None = Field(default=None, max_length=14_000_000)
+
+
+class AnswerKeyApplyIn(AnswerKeyIn):
+    token: str = Field(pattern=r"^[0-9a-f]{64}$")
+    series_ok: StrictBool
+    order_ok: StrictBool
+
+
+class AnswerKeySkip(BaseModel):
+    number: int
+    reason: str
+
+
+class AnswerKeySample(BaseModel):
+    number: int
+    page: int | None
+    stem: str
+    options: list[str]
+    answer: str
+
+
+class AnswerKeyPreviewOut(BaseModel):
+    token: str
+    year: int
+    paper: str
+    series: str
+    url: str
+    sha256: str
+    booklet_url: str | None
+    matched: int
+    already: int
+    dropped: list[int]
+    skipped: list[AnswerKeySkip]
+    samples: list[AnswerKeySample]
+
+
+class AnswerKeyAppliedOut(BaseModel):
+    year: int
+    paper: str
+    series: str
+    url: str
+    sha256: str
+    answers: int
+    applied_at: str
+
+
+class AnswerKeyChangeOut(BaseModel):
+    changed: int
 
 
 class DecisionIn(BaseModel):
@@ -641,7 +741,12 @@ def build_router(state: AppState) -> APIRouter:
             return fn()
         except KeyError as e:
             raise HTTPException(status_code=404, detail="question not found") from e
-        except (sectional.SectionalConflict, distractors.NoteConflict, notebook.NotebookConflict) as e:
+        except (
+            sectional.SectionalConflict,
+            distractors.NoteConflict,
+            notebook.NotebookConflict,
+            answer_keys.KeyConflict,
+        ) as e:
             raise HTTPException(status_code=409, detail=str(e)) from e
         except PyqError as e:
             raise HTTPException(status_code=422, detail=str(e)) from e
@@ -724,6 +829,61 @@ def build_router(state: AppState) -> APIRouter:
     def import_(body: ImportIn | None = None) -> dict:
         root = Path(body.root) if body and body.root else DEFAULT_PYQ
         return guarded(lambda: import_dataset(state.conn, root))
+
+    @router.get("/repair-queue", response_model=RepairQueueOut)
+    def repair_queue(
+        kind: Literal["compare", "failed", "minor"] = "compare", after: str | None = None
+    ) -> dict:
+        return guarded(lambda: repair.queue(state.conn, kind, after))
+
+    @router.put("/repair-queue/{qid}", response_model=PyqOut)
+    def save_repair(qid: str, body: RepairSaveIn) -> dict:
+        return guarded(lambda: repair.review(state.conn, qid, body.stem, body.options))
+
+    # The PDF is read outside the database lock.
+    @router.post("/repair/booklet", response_model=RereadOut)
+    def reread_booklet(body: RereadIn) -> dict:
+        known = repair.booklet_id(body.year, body.paper)
+        if known is None or state.data_dir is None:
+            raise HTTPException(404, "The app has no saved booklet for this paper.")
+        try:
+            data = booklets.read_cached_booklet(state.data_dir, known)
+        except booklets.BookletUnavailable as e:
+            raise HTTPException(404, str(e)) from e
+        blocks = mapped(lambda: repair.read_booklet(data))
+        return guarded(lambda: repair.reread(state.conn, body.year, body.paper, blocks))
+
+    def chosen_key(body: AnswerKeyIn) -> dict:
+        def read() -> dict:
+            pdf = None
+            if body.pdf_base64 is not None:
+                try:
+                    pdf = base64.b64decode(body.pdf_base64, validate=True)
+                except (binascii.Error, ValueError) as e:
+                    raise PyqError("This PDF could not be read.") from e
+            return answer_keys.load(
+                body.year, body.paper, body.series, url=body.url, csv_text=body.csv_text, pdf=pdf
+            )
+
+        return mapped(read)
+
+    @router.get("/answer-keys", response_model=list[AnswerKeyAppliedOut])
+    def list_answer_keys() -> list[dict]:
+        return guarded(lambda: answer_keys.applied(state.conn))
+
+    @router.post("/answer-keys/preview", response_model=AnswerKeyPreviewOut)
+    def preview_answer_key(body: AnswerKeyIn) -> dict:
+        key = chosen_key(body)
+        return guarded(lambda: answer_keys.preview(state.conn, key))
+
+    @router.post("/answer-keys/apply", response_model=AnswerKeyChangeOut)
+    def apply_answer_key(body: AnswerKeyApplyIn) -> dict:
+        key = chosen_key(body)
+        return guarded(lambda: answer_keys.apply(state.conn, key, body.token, body.series_ok, body.order_ok))
+
+    @router.delete("/answer-keys/{year}/{paper}", response_model=AnswerKeyChangeOut)
+    def remove_answer_key(year: int, paper: Paper) -> dict:
+        return guarded(lambda: answer_keys.remove(state.conn, year, paper))
 
     @router.get("/trends", response_model=TrendsOut)
     def get_trends() -> dict:

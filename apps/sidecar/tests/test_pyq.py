@@ -78,6 +78,7 @@ def test_import_returns_counts_and_is_idempotent(conn):
         "updated": 0,
         "kept_owner_edits": 0,
         "edition_conflicts": 0,
+        "removed_failed": 0,
     }
     second = import_dataset(conn, FIXTURE)
     assert second["inserted"] == 0 and second["updated"] == 3
@@ -189,9 +190,9 @@ def test_questions_filter_and_paginate(imported):
 
 def test_real_dataset_imports_completely(conn):
     stats = import_dataset(conn, REAL)
-    assert stats["files"] == 22 and stats["questions"] == stats["inserted"] == 1587
+    assert stats["files"] == 22 and stats["questions"] == stats["inserted"] == 1612
     by = {r["status"]: r["n"] for r in conn.execute("select status, count(*) as n from pyq group by status")}
-    assert by == {"parsed": 820, "failed": 767}
+    assert by == {"parsed": 1062, "failed": 550}
     # nothing is verified and no answer was invented by the importer
     assert conn.execute("select count(*) from pyq where answer is not null").fetchone()[0] == 0
     parsed = conn.execute("select options_json from pyq where status = 'parsed'").fetchall()

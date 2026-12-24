@@ -118,3 +118,8 @@ Append-only. One line per event. Never edit past entries.
 | 2026-12-25 | WU-P02-333 ready-for-review | Syllabus screen: review one item, or a whole branch after its list is shown, undo, set or remove target pages, and see choices that lapsed. Nothing is ticked by default. |
 | 2026-12-25 | WU-P02-334 ready-for-review | Coverage heatmap of every item: green, amber, red and grey, each with a letter, a legend and text details; one tab stop per paper with arrow keys. |
 | 2026-12-25 | WU-P02-335 ready-for-review | Custom optional on the Syllabus screen: save the previewed document, then use, stop, go back or delete, each after a confirmation. |
+| 2026-12-25 | WU-P04-410 ready-for-review | Prelims records cut again from their stored raw text: readable questions 820 to 1,062, failed 767 to 550. Nothing filled in; unclear text stays failed; no parsed question changed. |
+| 2026-12-25 | WU-P04-411 ready-for-review | Repair queue in PYQ Lab: raw text, editor and booklet page side by side; faulty or recovered questions cannot be verified until compared; saved booklets with a text layer can be read again; import removes unused stale failed records. CSAT questions work in database practice. |
+| 2026-12-25 | WU-P04-412 ready-for-review | Official answer keys from PDF, CSV or the built-in 2025 Series A copy: preview, two confirmations, stored address and hash, undo. No answer is applied to a held or failed question. PDF layout tested with made-up pages only. |
+| 2026-12-25 | WU-P04-413 ready-for-review | PYQ Lab tests cover the two new tools and CSAT practice. |
+| 2026-12-25 | WU-P04-414 ready-for-review | Launch smoke expects the 1,612 records of the repaired dataset. Smoke not run in this package. |

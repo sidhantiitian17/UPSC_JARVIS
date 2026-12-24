@@ -719,10 +719,10 @@ try {
     window.jarvis.api({ method: 'GET', path: '/pyq/papers' })
   )
   check(
-    'all 22 papers and 1587 questions are in SQLite',
+    'all 22 papers and 1612 questions are in SQLite',
     pyqPapers.status === 200 &&
       pyqPapers.body.length === 22 &&
-      pyqPapers.body.reduce((n, p) => n + p.total, 0) === 1587
+      pyqPapers.body.reduce((n, p) => n + p.total, 0) === 1612
   )
   await win.getByRole('button', { name: 'Attempt strategy' }).click()
   await win.getByRole('radio', { name: 'Expected value' }).check()

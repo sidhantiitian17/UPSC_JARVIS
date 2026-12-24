@@ -6,10 +6,13 @@ import json
 import re
 import sqlite3
 from datetime import UTC, datetime
+from functools import lru_cache
 from urllib.parse import urlsplit
 
 from jarvis.db.migrate import transaction
+from jarvis.pyq.segment import HOLD_FLAGS, text_flags
 
+NUMBER_FLAGS_KEY = "pyq_number_flags"
 _OFFICIAL_HOSTS = {"upsc.gov.in", "www.upsc.gov.in"}
 
 
@@ -42,6 +45,43 @@ def _row(r: sqlite3.Row) -> dict:
     return d
 
 
+def number_flags(conn: sqlite3.Connection) -> dict[str, list[str]]:
+    """Questions whose number was worked out from their place, by question id."""
+    row = conn.execute("select value_json from setting where key=?", (NUMBER_FLAGS_KEY,)).fetchone()
+    return json.loads(row["value_json"]) if row else {}
+
+
+@lru_cache(maxsize=4096)
+def _text_flags(stem: str, options: tuple[str, ...], recovered: bool) -> tuple[str, ...]:
+    return tuple(text_flags(stem, list(options), "kept" if recovered else None))
+
+
+def _attach_flags(conn: sqlite3.Connection, rows: list[dict]) -> list[dict]:
+    """Reasons to compare a Prelims question with its booklet. The owner's own review settles them all."""
+    numbers = number_flags(conn) if any(r["status"] == "parsed" for r in rows) else {}
+    for r in rows:
+        r["review_flags"] = []
+        if r["phase"] == "prelims" and r["status"] == "parsed":
+            found = _text_flags(r["stem"], tuple(r["options"]), bool(r["raw_text"]))
+            r["review_flags"] = [*numbers.get(r["id"], []), *found]
+    return rows
+
+
+def open_prelims(
+    conn: sqlite3.Connection, year: int | None = None, paper: str | None = None, *, every_status: bool = False
+) -> list[dict]:
+    """Prelims questions with their flags, without tags. By default only those not yet reviewed."""
+    where, args = ["phase='prelims'"], []
+    if not every_status:
+        where.append("status in ('parsed','failed')")
+    for col, val in (("year", year), ("paper", paper)):
+        if val is not None:
+            where.append(f"{col}=?")
+            args.append(val)
+    sql = f"select * from pyq where {' and '.join(where)} order by year desc, paper, number, id"
+    return _attach_flags(conn, [_row(r) for r in conn.execute(sql, args)])
+
+
 def _attach_tags(conn: sqlite3.Connection, rows: list[dict]) -> list[dict]:
     if not rows:
         return rows
@@ -64,7 +104,7 @@ def get_question(conn: sqlite3.Connection, qid: str) -> dict:
     r = conn.execute("select * from pyq where id = ?", (qid,)).fetchone()
     if r is None:
         raise KeyError(qid)
-    return _attach_tags(conn, [_row(r)])[0]
+    return _attach_tags(conn, _attach_flags(conn, [_row(r)]))[0]
 
 
 def list_papers(conn: sqlite3.Connection) -> list[dict]:
@@ -95,7 +135,8 @@ def list_questions(
             args.append(val)
     sql = "select * from pyq" + (f" where {' and '.join(where)}" if where else "")
     sql += " order by phase, year, paper, number limit ? offset ?"
-    return _attach_tags(conn, [_row(r) for r in conn.execute(sql, (*args, limit, offset))])
+    rows = [_row(r) for r in conn.execute(sql, (*args, limit, offset))]
+    return _attach_tags(conn, _attach_flags(conn, rows))
 
 
 def retire_practice_review(conn: sqlite3.Connection, qid: str) -> None:
@@ -165,6 +206,8 @@ def mark_verified(conn: sqlite3.Connection, qid: str) -> dict:
         raise PyqError("A verified question needs a stem. Fix the text first.")
     if len(q["options"]) != 4 or not all(o.strip() for o in q["options"]):
         raise PyqError("A verified question needs four options, all filled in.")
+    if HOLD_FLAGS & set(q["review_flags"]):
+        raise PyqError("Compare this question with its booklet in the repair queue and save it there first.")
     if q["phase"] == "prelims" and q["page"] is None:
         raise PyqError("A verified Prelims question needs its page number.")
     if not has_official_paper(q["source_url"], q["source_sha256"]):

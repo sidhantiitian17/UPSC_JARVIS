@@ -19,7 +19,11 @@
     "answer_source": {"enum": ["official-key", "owner-verified", "none"]},
     "suggested_answer": {"type": ["string", "null"]},
     "status": {"enum": ["parsed", "reviewed", "verified", "failed"]},
-    "tags": {"type": "array", "items": {"type": "string"}}
+    "tags": {"type": "array", "items": {"type": "string"}},
+    "review_flags": {
+      "type": "array",
+      "items": {"enum": ["number-unconfirmed", "number-from-position", "page-unconfirmed"]}
+    }
   },
   "allOf": [
     {"if": {"properties": {"phase": {"const": "prelims"}}}, "then": {"required": ["page"]}},
