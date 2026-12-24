@@ -32,6 +32,7 @@ from jarvis.routers import lecture_search as lecture_search_router
 from jarvis.routers import library as library_router
 from jarvis.routers import mains as mains_router
 from jarvis.routers import mock_calendar as mock_calendar_router
+from jarvis.routers import mod_packages as mod_packages_router
 from jarvis.routers import opinions as opinions_router
 from jarvis.routers import planner as planner_router
 from jarvis.routers import privacy as privacy_router
@@ -108,6 +109,7 @@ def create_app(
     app.include_router(sessions_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(study_agent_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(ui_mods_router.build_router(state), dependencies=[Depends(require_token)])
+    app.include_router(mod_packages_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(gate_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(gate_supplements_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(review_router.build_router(state), dependencies=[Depends(require_token)])

@@ -10,6 +10,7 @@ import {
   Menu,
   Notification,
   session,
+  protocol,
   type WebContents,
   type IpcMainInvokeEvent
 } from 'electron'
@@ -75,9 +76,17 @@ import { startMainExtensions } from './extensions'
 import { createPermissionGrants } from './permission-grants'
 import { exactOwner, existingPermissionAllowed, sameAppDocument } from './microphone-permission'
 import { isAllowedExternalUrl, secureWebPreferences } from './window-options'
+import {
+  createModHandler,
+  guardModFrames,
+  MOD_SCHEME,
+  registerModScheme,
+  SAFE_MODE_FLAG
+} from './mods/mod-protocol'
 
 const ownsInstance = app.requestSingleInstanceLock()
 if (!ownsInstance) app.quit()
+registerModScheme(protocol)
 const startupAbort = new AbortController()
 let quitting = false
 let reminder: ReturnType<typeof createCoachReminder> | null = null
@@ -179,7 +188,8 @@ async function syncFocusGuardSetting(): Promise<void> {
 async function launchSidecar(backupToken: string): Promise<RunningSidecar> {
   const baseEnv: Record<string, string> = {
     JARVIS_DATA_DIR: app.getPath('userData'),
-    JARVIS_BACKUP_TOKEN: backupToken
+    JARVIS_BACKUP_TOKEN: backupToken,
+    ...(process.argv.includes(SAFE_MODE_FLAG) ? { JARVIS_MODS_SAFE_MODE: '1' } : {})
   }
   const launch = resolveSidecarCommand(app.getAppPath(), process.env, {
     isPackaged: app.isPackaged,
@@ -261,6 +271,7 @@ function createWindow(): void {
     documentUrl: devUrl ?? pathToFileURL(rendererPath).href
   })
   mainWindow.on('ready-to-show', () => mainWindow.show())
+  guardModFrames(mainWindow.webContents)
   const ownerId = mainWindow.webContents.id
   mainWindow.webContents.on('destroyed', () => agyBrain.cancelOwner(ownerId))
 
@@ -304,6 +315,11 @@ app.whenReady().then(() => {
   session.defaultSession.setDisplayMediaRequestHandler((_request, callback) => callback(null), {
     useSystemPicker: false
   })
+
+  protocol.handle(
+    MOD_SCHEME,
+    createModHandler(() => proxy)
+  )
 
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)

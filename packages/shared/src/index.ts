@@ -11,6 +11,7 @@ export const SCREENS = [
   'interview',
   'browser',
   'insights',
+  'mods',
   'settings'
 ] as const
 export type ScreenId = (typeof SCREENS)[number]

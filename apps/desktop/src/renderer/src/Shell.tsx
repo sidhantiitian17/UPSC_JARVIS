@@ -14,6 +14,7 @@ import { Button } from './components/ui/button'
 import { SCREEN_META } from './screens'
 import { cn } from './lib/utils'
 import { ProactiveBriefBanner } from './today/proactive-brief-banner'
+import { ModSlot } from './mods/mod-frame'
 import { useLocale } from './i18n/locale-context'
 import { NAV_MESSAGES } from './i18n/catalogue'
 
@@ -123,8 +124,10 @@ export function Shell(): React.JSX.Element {
         <BreakAfterGate gateRevision={gate.gateRevision} restudy={gate.readerRequest !== null} />
         <BreakReminders gateOpen={gate.annotationsLocked} />
         {focusing && <LateNightNotice />}
+        <ModSlot slot="band" />
         <Outlet />
       </main>
+      <ModSlot slot="side" />
     </div>
   )
 }

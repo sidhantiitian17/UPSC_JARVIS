@@ -2567,6 +2567,28 @@
         "title": "Comeback",
         "type": "object"
       },
+      "Command": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "pattern": "^[a-z][a-z0-9-]{0,31}$",
+            "title": "Name",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "title"
+        ],
+        "title": "Command",
+        "type": "object"
+      },
       "CommandIn": {
         "additionalProperties": false,
         "properties": {
@@ -4958,6 +4980,45 @@
         "title": "EligibleSource",
         "type": "object"
       },
+      "EnableModIn": {
+        "additionalProperties": false,
+        "properties": {
+          "capabilities": {
+            "items": {
+              "enum": [
+                "study.today",
+                "study.plan",
+                "study.progress",
+                "timer.read",
+                "navigate",
+                "toast",
+                "storage"
+              ],
+              "type": "string"
+            },
+            "maxItems": 7,
+            "title": "Capabilities",
+            "type": "array"
+          },
+          "confirmed": {
+            "const": true,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "digest",
+          "capabilities",
+          "confirmed"
+        ],
+        "title": "EnableModIn",
+        "type": "object"
+      },
       "EndIn": {
         "properties": {
           "end_chunk_id": {
@@ -5696,6 +5757,34 @@
         "title": "Forecast",
         "type": "object"
       },
+      "Frame": {
+        "properties": {
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "script": {
+            "title": "Script",
+            "type": "string"
+          },
+          "style": {
+            "title": "Style",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "digest",
+          "script",
+          "style"
+        ],
+        "title": "Frame",
+        "type": "object"
+      },
       "FrozenSlot": {
         "additionalProperties": false,
         "properties": {
@@ -6388,6 +6477,49 @@
         "title": "InputExcerpt",
         "type": "object"
       },
+      "InstallIn": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "source": {
+            "enum": [
+              "drop",
+              "example",
+              "folder"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "InstallIn",
+        "type": "object"
+      },
       "IntentionOut": {
         "additionalProperties": false,
         "properties": {
@@ -6616,6 +6748,7 @@
         "title": "InterviewTopic",
         "type": "object"
       },
+      "JsonValue": {},
       "LabAttempt": {
         "additionalProperties": false,
         "properties": {
@@ -8455,6 +8588,128 @@
         "title": "MainsStart",
         "type": "object"
       },
+      "Manifest": {
+        "additionalProperties": false,
+        "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
+          "capabilities": {
+            "items": {
+              "enum": [
+                "study.today",
+                "study.plan",
+                "study.progress",
+                "timer.read",
+                "navigate",
+                "toast",
+                "storage"
+              ],
+              "type": "string"
+            },
+            "maxItems": 7,
+            "title": "Capabilities",
+            "type": "array"
+          },
+          "commands": {
+            "items": {
+              "$ref": "#/components/schemas/Command"
+            },
+            "maxItems": 10,
+            "title": "Commands",
+            "type": "array"
+          },
+          "description": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "entry": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{1,40}\\.js$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry"
+          },
+          "format": {
+            "const": 1,
+            "title": "Format",
+            "type": "integer"
+          },
+          "id": {
+            "maxLength": 40,
+            "minLength": 2,
+            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/Slot"
+            },
+            "maxItems": 3,
+            "title": "Slots",
+            "type": "array"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{1,40}\\.css$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style"
+          },
+          "theme": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomTheme"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "pattern": "^\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}$",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "format",
+          "id",
+          "name",
+          "version",
+          "description"
+        ],
+        "title": "Manifest",
+        "type": "object"
+      },
       "ManualTagIn": {
         "properties": {
           "node_id": {
@@ -8919,6 +9174,173 @@
         "title": "MockStart",
         "type": "object"
       },
+      "ModDraft": {
+        "properties": {
+          "digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digest"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "manifest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Manifest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "enum": [
+              "drop",
+              "example"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "update",
+              "installed",
+              "invalid"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "id",
+          "status"
+        ],
+        "title": "ModDraft",
+        "type": "object"
+      },
+      "ModErrorIn": {
+        "additionalProperties": false,
+        "properties": {
+          "digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "digest",
+          "message"
+        ],
+        "title": "ModErrorIn",
+        "type": "object"
+      },
+      "ModView": {
+        "properties": {
+          "damaged": {
+            "title": "Damaged",
+            "type": "boolean"
+          },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "granted": {
+            "items": {
+              "enum": [
+                "study.today",
+                "study.plan",
+                "study.progress",
+                "timer.read",
+                "navigate",
+                "toast",
+                "storage"
+              ],
+              "type": "string"
+            },
+            "title": "Granted",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "manifest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Manifest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "previous_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Version"
+          }
+        },
+        "required": [
+          "id",
+          "digest",
+          "manifest",
+          "enabled",
+          "granted",
+          "damaged",
+          "previous_version",
+          "last_error"
+        ],
+        "title": "ModView",
+        "type": "object"
+      },
       "ModelInput": {
         "properties": {
           "excerpts": {
@@ -8938,6 +9360,62 @@
           "excerpts"
         ],
         "title": "ModelInput",
+        "type": "object"
+      },
+      "ModsView": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "drafts": {
+            "items": {
+              "$ref": "#/components/schemas/ModDraft"
+            },
+            "title": "Drafts",
+            "type": "array"
+          },
+          "folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder"
+          },
+          "mods": {
+            "items": {
+              "$ref": "#/components/schemas/ModView"
+            },
+            "title": "Mods",
+            "type": "array"
+          },
+          "safe_mode": {
+            "title": "Safe Mode",
+            "type": "boolean"
+          },
+          "safe_mode_forced": {
+            "title": "Safe Mode Forced",
+            "type": "boolean"
+          },
+          "state_unreadable": {
+            "title": "State Unreadable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "available",
+          "folder",
+          "safe_mode",
+          "safe_mode_forced",
+          "state_unreadable",
+          "mods",
+          "drafts"
+        ],
+        "title": "ModsView",
         "type": "object"
       },
       "MonthlyEntry": {
@@ -15213,6 +15691,20 @@
         "title": "RubricCriterion",
         "type": "object"
       },
+      "SafeModeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "SafeModeIn",
+        "type": "object"
+      },
       "Sample": {
         "additionalProperties": false,
         "properties": {
@@ -17067,6 +17559,39 @@
         "title": "SleepOut",
         "type": "object"
       },
+      "Slot": {
+        "additionalProperties": false,
+        "properties": {
+          "height": {
+            "default": 200,
+            "maximum": 600.0,
+            "minimum": 60.0,
+            "title": "Height",
+            "type": "integer"
+          },
+          "slot": {
+            "enum": [
+              "dashboard",
+              "side",
+              "band"
+            ],
+            "title": "Slot",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot",
+          "title"
+        ],
+        "title": "Slot",
+        "type": "object"
+      },
       "SlotEdit": {
         "additionalProperties": false,
         "properties": {
@@ -17681,6 +18206,42 @@
           "catch_up_due"
         ],
         "title": "StatusOut",
+        "type": "object"
+      },
+      "StorageOut": {
+        "properties": {
+          "values": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "title": "StorageOut",
+        "type": "object"
+      },
+      "StoreIn": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "value": {
+            "$ref": "#/components/schemas/JsonValue"
+          }
+        },
+        "required": [
+          "key",
+          "value"
+        ],
+        "title": "StoreIn",
         "type": "object"
       },
       "StoredOut": {
@@ -31917,6 +32478,484 @@
         "summary": "Update",
         "tags": [
           "mock-calendar"
+        ]
+      }
+    },
+    "/mod-packages": {
+      "get": {
+        "operationId": "list_mods_mod_packages_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Mods",
+        "tags": [
+          "mod-packages"
+        ]
+      }
+    },
+    "/mod-packages/install": {
+      "post": {
+        "operationId": "install_mod_mod_packages_install_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstallIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Install Mod",
+        "tags": [
+          "mod-packages"
+        ]
+      }
+    },
+    "/mod-packages/safe-mode": {
+      "put": {
+        "operationId": "mods_safe_mode_mod_packages_safe_mode_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SafeModeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mods Safe Mode",
+        "tags": [
+          "mod-packages"
+        ]
+      }
+    },
+    "/mod-packages/{mod_id}": {
+      "delete": {
+        "operationId": "remove_mod_mod_packages__mod_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mod_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,39}$",
+              "title": "Mod Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Mod",
+        "tags": [
+          "mod-packages"
+        ]
+      }
+    },
+    "/mod-packages/{mod_id}/disable": {
+      "post": {
+        "operationId": "disable_mod_mod_packages__mod_id__disable_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mod_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,39}$",
+              "title": "Mod Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Disable Mod",
+        "tags": [
+          "mod-packages"
+        ]
+      }
+    },
+    "/mod-packages/{mod_id}/enable": {
+      "post": {
+        "operationId": "enable_mod_mod_packages__mod_id__enable_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mod_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,39}$",
+              "title": "Mod Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnableModIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Enable Mod",
+        "tags": [
+          "mod-packages"
+        ]
+      }
+    },
+    "/mod-packages/{mod_id}/error": {
+      "post": {
+        "operationId": "report_mod_error_mod_packages__mod_id__error_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mod_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,39}$",
+              "title": "Mod Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModErrorIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report Mod Error",
+        "tags": [
+          "mod-packages"
+        ]
+      }
+    },
+    "/mod-packages/{mod_id}/frame": {
+      "get": {
+        "operationId": "mod_frame_mod_packages__mod_id__frame_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mod_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,39}$",
+              "title": "Mod Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "digest",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{64}$",
+              "title": "Digest",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Frame"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mod Frame",
+        "tags": [
+          "mod-packages"
+        ]
+      }
+    },
+    "/mod-packages/{mod_id}/rollback": {
+      "post": {
+        "operationId": "rollback_mod_mod_packages__mod_id__rollback_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mod_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,39}$",
+              "title": "Mod Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rollback Mod",
+        "tags": [
+          "mod-packages"
+        ]
+      }
+    },
+    "/mod-packages/{mod_id}/storage": {
+      "get": {
+        "operationId": "read_mod_storage_mod_packages__mod_id__storage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mod_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,39}$",
+              "title": "Mod Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Mod Storage",
+        "tags": [
+          "mod-packages"
+        ]
+      },
+      "put": {
+        "operationId": "write_mod_storage_mod_packages__mod_id__storage_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mod_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,39}$",
+              "title": "Mod Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Write Mod Storage",
+        "tags": [
+          "mod-packages"
         ]
       }
     },

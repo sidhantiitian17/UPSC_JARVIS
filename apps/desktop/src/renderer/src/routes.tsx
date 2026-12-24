@@ -8,6 +8,8 @@ import { ScreenView } from './screens/screen-view'
 import { CurrentAffairsScreen } from './screens/current-affairs-screen'
 import { LibraryScreen } from './screens/library-screen'
 import { InterviewScreen } from './screens/interview-screen'
+import { ModsScreen } from './screens/mods-screen'
+import { ModSlot } from './mods/mod-frame'
 import { MainsScreen } from './screens/mains-screen'
 import { InsightsScreen } from './screens/insights-screen'
 import { PyqScreen } from './screens/pyq-screen'
@@ -17,7 +19,13 @@ import { SyllabusHeadlinesScreen } from './screens/syllabus-headlines-screen'
 import { SyllabusScreen } from './screens/syllabus-screen'
 
 const SCREEN_ELEMENT: Partial<Record<(typeof SCREENS)[number], React.JSX.Element>> = {
-  today: <TodayScreen />,
+  today: (
+    <>
+      <TodayScreen />
+      <ModSlot slot="dashboard" />
+    </>
+  ),
+  mods: <ModsScreen />,
   insights: <InsightsScreen />,
   ca: <CurrentAffairsScreen />,
   pyq: <PyqScreen />,

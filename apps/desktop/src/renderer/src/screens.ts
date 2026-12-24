@@ -1,4 +1,5 @@
 import {
+  Blocks,
   BookOpen,
   Brain,
   Compass,
@@ -95,6 +96,14 @@ export const SCREEN_META: Record<ScreenId, ScreenMeta> = {
     emptyTitle: 'Not enough data',
     emptyBody: 'Complete a few sessions with recall gates to see your real numbers.',
     primaryAction: 'Start a study block'
+  },
+  mods: {
+    label: 'Mods',
+    icon: Blocks,
+    description: 'Small add-ons for panels, bands, commands and themes, each in its own sandbox.',
+    emptyTitle: 'No mods yet',
+    emptyBody: 'Install an example, or drop in a mod folder that you or your bot wrote.',
+    primaryAction: 'Install an example'
   },
   settings: {
     label: 'Settings',
