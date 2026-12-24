@@ -67,7 +67,8 @@ class BackupPreview(BaseModel):
 class BackupRestoreIn(BackupInspectIn):
     output: str = Field(min_length=1, max_length=4096)
     preview: BackupPreview
-    upgrade_schema_21_to_22: bool = Field(default=False, strict=True)
+    upgrade_schema_21_to_23: bool = Field(default=False, strict=True)
+    upgrade_schema_22_to_23: bool = Field(default=False, strict=True)
 
 
 class BackupRestoreOut(BaseModel):
@@ -193,7 +194,8 @@ def build_router(state: AppState, *, backup_token: str | None = None) -> APIRout
                     source,
                     destination,
                     preview=body.preview.model_dump(),
-                    upgrade_v21=body.upgrade_schema_21_to_22,
+                    upgrade_v21_to_v23=body.upgrade_schema_21_to_23,
+                    upgrade_v22_to_v23=body.upgrade_schema_22_to_23,
                 )
             except FileExistsError as error:
                 raise HTTPException(409, "Choose a new database filename without SQLite sidecars.") from error

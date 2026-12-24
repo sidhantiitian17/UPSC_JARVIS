@@ -6,6 +6,15 @@ import { TimerContext, type TimerApi } from '../timer/timer-context'
 import { IDLE } from '../timer/timer-machine'
 import type { PdfEngine } from './pdf-engine'
 
+// Every test supplies a fake engine; keep the unused production PDF worker out of this unit suite.
+vi.mock('./pdfjs-engine', () => ({
+  pdfjsEngine: {
+    open: () => {
+      throw new Error('Expected injected test engine')
+    }
+  }
+}))
+
 const DOC = {
   id: 7,
   title: 'Polity',
@@ -305,4 +314,80 @@ it('keeps native page scrolling until the PDF viewport reaches its edge', async 
   viewer.scrollTop = 500
   expect(fireEvent.keyDown(viewer, { key: 'PageDown' })).toBe(false)
   await waitFor(() => expect(lastPage(renders)).toBe(5))
+})
+
+it('opens an ordinary reader and bookmarks while edition hashing is still pending', async () => {
+  const { api } = setup()
+  const original = api.getMockImplementation()!
+  api.mockImplementation((req) =>
+    req.path.includes('/pages/') && req.path.endsWith('/chunks')
+      ? Promise.resolve({
+          status: 200,
+          body: [
+            { id: 1, page: 4, ordinal: 0, text: 'Synthetic paragraph', char_start: 0, char_end: 19 }
+          ]
+        })
+      : original(req)
+  )
+  let finish!: (value: ArrayBuffer) => void
+  vi.stubGlobal('crypto', {
+    subtle: {
+      digest: vi.fn(
+        () =>
+          new Promise<ArrayBuffer>((resolve) => {
+            finish = resolve
+          })
+      )
+    }
+  })
+  try {
+    const { engine, renders } = fakeEngine()
+    render(<ReaderView documentId={7} engine={engine} onBack={() => {}} />)
+    expect(await screen.findByRole('complementary', { name: /bookmarks/i })).toBeInTheDocument()
+    expect(await screen.findByText('Synthetic paragraph')).toBeInTheDocument()
+    expect(lastPage(renders)).toBe(4)
+    expect(
+      screen.queryByRole('button', { name: 'Related PYQs from paragraph 1' })
+    ).not.toBeInTheDocument()
+    finish(new Uint8Array(32).buffer)
+    expect(
+      await screen.findByRole('button', { name: 'Related PYQs from paragraph 1' })
+    ).toBeInTheDocument()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it('keeps ordinary bookmark controls available when WebCrypto refuses hashing', async () => {
+  const { api } = setup()
+  const original = api.getMockImplementation()!
+  api.mockImplementation((req) =>
+    req.path.includes('/pages/') && req.path.endsWith('/chunks')
+      ? Promise.resolve({
+          status: 200,
+          body: [
+            { id: 1, page: 4, ordinal: 0, text: 'Synthetic paragraph', char_start: 0, char_end: 19 }
+          ]
+        })
+      : original(req)
+  )
+  vi.stubGlobal('crypto', {
+    subtle: {
+      digest: vi.fn(async () => {
+        throw new Error('Hash unavailable')
+      })
+    }
+  })
+  try {
+    const { engine } = fakeEngine()
+    render(<ReaderView documentId={7} engine={engine} onBack={() => {}} />)
+    expect(await screen.findByRole('complementary', { name: /bookmarks/i })).toBeInTheDocument()
+    expect(await screen.findByText('Synthetic paragraph')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /set start bookmark/i })).toBeEnabled()
+    expect(
+      screen.queryByRole('button', { name: 'Related PYQs from paragraph 1' })
+    ).not.toBeInTheDocument()
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

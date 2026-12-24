@@ -15,6 +15,7 @@ from fsrs import Card, Rating, Scheduler
 from jarvis.gate.evidence import SOURCE_CHECKED
 from jarvis.library.annotations import AnnotationConflict, preview
 from jarvis.pyq.review_binding import bound_source, require_bound_source
+from jarvis.review.cycles import current_binding
 from jarvis.review.objective import previous_delay
 
 DEFAULT_DAILY_LIMIT = 40
@@ -172,6 +173,7 @@ def rate_card(
     *,
     expected_revision: str | None = None,
     objective: tuple[str, bool, int | None] | None = None,
+    cycle_binding: dict | None = None,
 ) -> dict:
     if objective is not None and not conn.in_transaction:
         raise RuntimeError("Objective evidence requires a scheduling transaction.")
@@ -213,6 +215,11 @@ def rate_card(
             "values (?,?,?,?)",
             (receipt.lastrowid, answered_at, int(correct), elapsed),
         )
+        if cycle_binding is not None:
+            conn.execute(
+                "insert into review_cycle_binding(review_log_id,node_id,fingerprint) values (?,?,?)",
+                (receipt.lastrowid, cycle_binding["node_id"], cycle_binding["fingerprint"]),
+            )
     return {"card_id": card_id, "due": card.due.isoformat(), "interval_days": round(days, 3)}
 
 
@@ -535,6 +542,7 @@ def submit_review_answer(
             "local_day": at.astimezone().date().isoformat(),
             "answer_receipt": secrets.token_hex(32),
             "first_response": _first_response(conn, card_id, revision),
+            "cycle_binding": current_binding(conn, row["question_id"]) if row["source"] == "pyq" else None,
         }
         conn.execute(
             "insert into setting(key,value_json) values (?,?) "
@@ -568,11 +576,24 @@ def rate_answered_card(
     if not correct and rating != 1:
         raise StaleReview("An incorrect objective answer must be rated Again.")
     objective = None
+    cycle_binding = None
     # The authoritative answer time was pinned at first response, not at rating.
     # Legacy and expired replacement answers remain unlabelled.
     if record.get("first_response") is True and _has_exposure(conn, card_id, revision):
         answered = datetime.fromisoformat(record["answered_at"])
         objective = (answered.isoformat(), correct, previous_delay(conn, card_id, answered))
-    result = rate_card(conn, card_id, rating, at, expected_revision=revision, objective=objective)
+        if row["source"] == "pyq":
+            binding = current_binding(conn, row["question_id"])
+            if binding is not None and binding == record.get("cycle_binding"):
+                cycle_binding = binding
+    result = rate_card(
+        conn,
+        card_id,
+        rating,
+        at,
+        expected_revision=revision,
+        objective=objective,
+        cycle_binding=cycle_binding,
+    )
     conn.execute("delete from setting where key=?", (_answer_key(card_id),))
     return result

@@ -920,6 +920,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/library/documents/{doc_id}/chunks/{chunk_id}/pyq-relevance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Related Pyqs */
+        get: operations["related_pyqs_library_documents__doc_id__chunks__chunk_id__pyq_relevance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/library/documents/{doc_id}/chunks/{chunk_id}/qa": {
         parameters: {
             query?: never;
@@ -1574,6 +1591,23 @@ export interface paths {
         put?: never;
         /** Clear Intention */
         post: operations["clear_intention_planner_intention_clear_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/planner/multiday-recovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Multiday Recovery */
+        post: operations["multiday_recovery_planner_multiday_recovery_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2709,6 +2743,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/review/recall-cycles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recall Cycles */
+        get: operations["recall_cycles_review_recall_cycles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/review/risk": {
         parameters: {
             query?: never;
@@ -3498,10 +3549,15 @@ export interface components {
             output: string;
             preview: components["schemas"]["BackupPreview"];
             /**
-             * Upgrade Schema 21 To 22
+             * Upgrade Schema 21 To 23
              * @default false
              */
-            upgrade_schema_21_to_22: boolean;
+            upgrade_schema_21_to_23: boolean;
+            /**
+             * Upgrade Schema 22 To 23
+             * @default false
+             */
+            upgrade_schema_22_to_23: boolean;
         };
         /** BackupRestoreOut */
         BackupRestoreOut: {
@@ -3654,6 +3710,16 @@ export interface components {
         CalibrationOut: {
             first: components["schemas"]["CalibrationCohort"];
             repeats: components["schemas"]["CalibrationCohort"];
+        };
+        /** Capacity */
+        Capacity: {
+            /** Capacity Minutes */
+            capacity_minutes: number | null;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
         };
         /** CategoryOut */
         CategoryOut: {
@@ -4243,6 +4309,37 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** DraftDay */
+        DraftDay: {
+            /** Capacity Minutes */
+            capacity_minutes: number | null;
+            /** Commitment Reserved Minutes */
+            commitment_reserved_minutes: number | null;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Existing Commitment Minutes */
+            existing_commitment_minutes: number | null;
+            /** Mock Booked Minutes */
+            mock_booked_minutes: number;
+            /** Mock Reserved Minutes */
+            mock_reserved_minutes: number | null;
+            /** Overbooked Minutes */
+            overbooked_minutes: number | null;
+            /** Recorded Focus Seconds */
+            recorded_focus_seconds: number | null;
+            /** Recovery Minutes */
+            recovery_minutes: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ready" | "unknown" | "overbooked" | "existing_recorded_time";
+            /** Unallocated Minutes */
+            unallocated_minutes: number | null;
+        };
         /** DriftAlert */
         DriftAlert: {
             /** Kind */
@@ -4729,6 +4826,27 @@ export interface components {
             expected_revision: string;
             /** Session Id */
             session_id: number;
+        };
+        /** LinkedQuestion */
+        LinkedQuestion: {
+            /** Id */
+            id: string;
+            /** Number */
+            number: number;
+            /** Page */
+            page: number;
+            /** Paper */
+            paper: string;
+            /** Revision */
+            revision: string;
+            /** Source Sha256 */
+            source_sha256: string;
+            /** Source Url */
+            source_url: string;
+            /** Stem */
+            stem: string;
+            /** Year */
+            year: number;
         };
         /** LocalSetupIn */
         LocalSetupIn: {
@@ -6235,6 +6353,79 @@ export interface components {
             /** Replace Session Id */
             replace_session_id?: string | null;
         };
+        /** RecallCycleCard */
+        RecallCycleCard: {
+            /** Card Id */
+            card_id: number;
+            /** Pyq Id */
+            pyq_id: string;
+            /** Stage */
+            stage: number | null;
+        };
+        /** RecallCycleGroup */
+        RecallCycleGroup: {
+            /** Anchored Cards */
+            anchored_cards: number;
+            /** Cards */
+            cards: components["schemas"]["RecallCycleCard"][];
+            /** Eligible Cards */
+            eligible_cards: number;
+            /** Node Id */
+            node_id: string;
+            /** Stage Counts */
+            stage_counts: number[];
+            /** Title */
+            title: string;
+            /** Unknown Cards */
+            unknown_cards: number;
+        };
+        /** RecallCycleOut */
+        RecallCycleOut: {
+            /** As Of */
+            as_of: string;
+            /** Groups */
+            groups: components["schemas"]["RecallCycleGroup"][];
+            /** Interpretation */
+            interpretation: string;
+            /** Stage Days */
+            stage_days: number[];
+            /** Unassigned Cards */
+            unassigned_cards: number;
+        };
+        /** RecoveryDraft */
+        RecoveryDraft: {
+            /** Allocated Recovery Minutes */
+            allocated_recovery_minutes: number;
+            /** Days */
+            days: components["schemas"]["DraftDay"][];
+            /** Known Recorded Gap Minutes */
+            known_recorded_gap_minutes: number;
+            /** Preview Digest */
+            preview_digest: string;
+            /**
+             * Preview Only
+             * @default true
+             * @constant
+             */
+            preview_only: true;
+            /** Sources */
+            sources: components["schemas"]["SourceDay"][];
+            /**
+             * Timezone
+             * @default device-local
+             * @constant
+             */
+            timezone: "device-local";
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /** Unallocated Recorded Gap Minutes */
+            unallocated_recorded_gap_minutes: number;
+            /** Unknown Source Days */
+            unknown_source_days: number;
+        };
         /** RecoveryIn */
         RecoveryIn: {
             /** Remaining Minutes */
@@ -6259,6 +6450,13 @@ export interface components {
              * Format: date
              */
             yesterday_date: string;
+        };
+        /** RecoveryRequest */
+        RecoveryRequest: {
+            /** Future Days */
+            future_days: components["schemas"]["Capacity"][];
+            /** Missed Days */
+            missed_days: string[];
         };
         /** RelatedOut */
         RelatedOut: {
@@ -6310,6 +6508,23 @@ export interface components {
             target_id: string;
             /** Title */
             title: string;
+        };
+        /** RelevanceOut */
+        RelevanceOut: {
+            /** Mapping Revision */
+            mapping_revision?: string | null;
+            /** Node Id */
+            node_id?: string | null;
+            /** Node Title */
+            node_title?: string | null;
+            /** Questions */
+            questions: components["schemas"]["LinkedQuestion"][];
+            source: components["schemas"]["ComparedPassage"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "no-mapping" | "unverified-mapping" | "ambiguous" | "linked";
         };
         /** ReloadOut */
         ReloadOut: {
@@ -7058,6 +7273,27 @@ export interface components {
             minutes_until_end: number | null;
             /** Start */
             start: string;
+        };
+        /** SourceDay */
+        SourceDay: {
+            /**
+             * Commitment Kind
+             * @enum {string}
+             */
+            commitment_kind: "generic" | "topical" | "none" | "conflict" | "unreadable";
+            /** Committed Study Minutes */
+            committed_study_minutes: number | null;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Recorded Focus Seconds */
+            recorded_focus_seconds: number | null;
+            /** Recorded Gap Minutes */
+            recorded_gap_minutes: number | null;
+            /** Verified Receipt Seconds */
+            verified_receipt_seconds: number | null;
         };
         /** SourceEvidence */
         SourceEvidence: {
@@ -9784,6 +10020,38 @@ export interface operations {
             };
         };
     };
+    related_pyqs_library_documents__doc_id__chunks__chunk_id__pyq_relevance_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: number;
+                chunk_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelevanceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     preview_qa_library_documents__doc_id__chunks__chunk_id__qa_get: {
         parameters: {
             query?: never;
@@ -11397,6 +11665,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IntentionSnapshot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    multiday_recovery_planner_multiday_recovery_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoveryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryDraft"];
                 };
             };
             /** @description Validation Error */
@@ -13655,6 +13956,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewCard"][];
+                };
+            };
+        };
+    };
+    recall_cycles_review_recall_cycles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecallCycleOut"];
                 };
             };
         };

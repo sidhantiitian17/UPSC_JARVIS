@@ -17,3 +17,9 @@ Feature: Private offline study backup
     When I request a restore
     Then no new destination database appears
     And no existing path is overwritten, including a live profile
+
+  Scenario: Explicit exact schema 22 to schema 23 copy upgrade
+    Given a verified schema 22 archive with objective evidence and source exposure records
+    When the owner explicitly confirms the upgrade to version 23
+    Then the isolated restored copy preserves all old evidence and creates an empty cycle-binding table
+    And the original backup and live database remain unchanged

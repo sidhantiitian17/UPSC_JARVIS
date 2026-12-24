@@ -29,19 +29,21 @@ export function restoreConfirmation(
   output: string,
   preview: Preview
 ): MessageBoxOptions {
-  const upgrade = preview.schema_version === 21
+  const upgrade = preview.schema_version === 21 || preview.schema_version === 22
   return {
     type: 'warning',
     title: 'Restore private study database',
     message: upgrade
-      ? 'Restore schema 21 and explicitly upgrade the new copy to schema 22?'
+      ? `Restore schema ${preview.schema_version} and explicitly upgrade the new copy to schema 23?`
       : 'Restore to the selected new database?',
     detail: [
       `Archive: ${archive}\nNew database: ${output}`,
       `Declared backup metadata: format ${preview.format_version}, schema ${preview.schema_version}, ${preview.bytes} bytes.\nDatabase SHA-256: ${preview.sha256}\nArchive SHA-256: ${preview.archive_sha256}`,
       ...(upgrade
         ? [
-            'Only an exact schema 21 backup is accepted for this upgrade. Legacy reviews are preserved, but objective answer evidence and generation exposure start empty. The original ZIP remains unchanged.'
+            preview.schema_version === 21
+              ? 'Only an exact schema 21 backup is accepted for this sequential upgrade through schema 22. Legacy reviews are preserved, but objective answer evidence, generation exposure and cycle binding start empty. The original ZIP remains unchanged.'
+              : 'Only an exact schema 22 backup is accepted. Existing objective answer evidence and generation exposure are preserved; cycle bindings start empty. The original ZIP remains unchanged.'
           ]
         : []),
       'The snapshot is not yet validated. Full digest, SQLite schema and integrity checks run before publication. A changed or incompatible archive is refused.',
@@ -157,7 +159,8 @@ export function createRestoreClient({
           archive,
           output,
           preview,
-          ...(preview.schema_version === 21 ? { upgrade_schema_21_to_22: true } : {})
+          ...(preview.schema_version === 21 ? { upgrade_schema_21_to_23: true } : {}),
+          ...(preview.schema_version === 22 ? { upgrade_schema_22_to_23: true } : {})
         })
         if (res.redirected) return 'error'
         if (res.status === 409) return 'exists'

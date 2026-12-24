@@ -6,7 +6,7 @@ from threading import Lock
 from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from jarvis.library import annotations, compare, evidence_answer, source_answers, study_cards
+from jarvis.library import annotations, compare, evidence_answer, pyq_relevance, source_answers, study_cards
 from jarvis.library.service import (
     IndexedPdfChanged,
     IndexedPdfMissing,
@@ -354,6 +354,19 @@ def build_router(state: AppState) -> APIRouter:
             raise HTTPException(409, "The selected source or packet is unavailable or changed.") from exc
         except ValueError as exc:
             raise HTTPException(422, "Confirm the exact bounded evidence packet.") from exc
+
+    @router.get(
+        "/documents/{doc_id}/chunks/{chunk_id}/pyq-relevance", response_model=pyq_relevance.RelevanceOut
+    )
+    def related_pyqs(doc_id: int, chunk_id: int, response: Response) -> pyq_relevance.RelevanceOut:
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            with state.lock:
+                return pyq_relevance.related(state.conn, doc_id, chunk_id)
+        except KeyError as exc:
+            raise HTTPException(404, "Selected paragraph not found.") from exc
+        except annotations.AnnotationConflict as exc:
+            raise HTTPException(409, "The selected source is no longer verified.") from exc
 
     @router.get("/search", response_model=list[SearchHit])
     def search_chunks(q: str = Query(max_length=300), limit: int = Query(20, ge=1, le=100)) -> list[dict]:

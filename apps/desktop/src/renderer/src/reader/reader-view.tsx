@@ -5,7 +5,7 @@ import type { PdfDocHandle, PdfEngine } from './pdf-engine'
 import { useGate } from '../gate/gate-host'
 import { useTimer } from '../timer/timer-context'
 import { BookmarkPanel } from './bookmark-panel'
-import { recheckPassage, verifyLoadedEdition, type CheckedPassage } from './checked-source'
+import { digestLoadedEdition, recheckPassage, type CheckedPassage } from './checked-source'
 import { pdfjsEngine } from './pdfjs-engine'
 import { ZOOM_STEPS, clampPage, nextZoom } from './reader-state'
 
@@ -39,6 +39,9 @@ export function ReaderView({
 }: Props): React.JSX.Element {
   const [doc, setDoc] = useState<LibraryDocument | null>(null)
   const [pdf, setPdf] = useState<PdfDocHandle | null>(null)
+  const [loadedEdition, setLoadedEdition] = useState<{ documentId: number; digest: string } | null>(
+    null
+  )
   const [page, setPage] = useState(1)
   const [zoom, setZoom] = useState<'fit' | number>('fit')
   const [invert, setInvert] = useState(() => document.documentElement.dataset.theme !== 'light')
@@ -63,11 +66,15 @@ export function ReaderView({
         const info = await getDocumentInfo(documentId)
         const file = await getDocumentFile(documentId)
         const bytes = decodeBase64(file.base64)
+        // Hash the actual PDF buffer before PDF.js may transfer it to a worker.
+        // Ordinary reading remains usable if WebCrypto is unavailable; verified evidence tools do not.
+        const digestPromise = digestLoadedEdition(bytes).catch(() => null)
         if (initialCitation) {
           if (initialCitation.document_id !== documentId || initialCitation.page !== initialPage)
             throw new Error('The source locator does not match this document and page.')
           await recheckPassage(initialCitation)
-          await verifyLoadedEdition(bytes, initialCitation)
+          if ((await digestPromise) !== initialCitation.book_sha256)
+            throw new Error('The loaded PDF edition differs from the selected passage.')
         }
         const opened = await engine.open(bytes)
         if (!alive) return opened.destroy()
@@ -85,7 +92,15 @@ export function ReaderView({
         setDoc(info)
         setPage(start)
         setPageText(String(start))
+        // Ordinary reading must not wait for a digest, even if WebCrypto hangs or
+        // fails. A cited opening already checked the digest above.
+        setLoadedEdition(null)
         setPdf(opened)
+        void digestPromise.then((loadedDigest) => {
+          if (alive && handle === opened && loadedDigest !== null) {
+            setLoadedEdition({ documentId, digest: loadedDigest })
+          }
+        })
       } catch (e) {
         handle?.destroy()
         handle = null
@@ -289,7 +304,15 @@ export function ReaderView({
           onKeyDown={onPageKey}
           className="relative min-h-0 flex-1 overflow-auto rounded-card border border-line bg-surface-2 p-4"
         >
-          {locked && (
+          {locked && !pdf && (
+            <div
+              role="status"
+              className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-app-bg/95 p-6 text-center"
+            >
+              Time is up. Reading is locked while the book and end-bookmark controls load.
+            </div>
+          )}
+          {locked && pdf && (
             <div
               role="alertdialog"
               aria-label="Time is up"
@@ -319,6 +342,9 @@ export function ReaderView({
           <BookmarkPanel
             documentId={documentId}
             page={page}
+            loadedBookSha256={
+              loadedEdition?.documentId === documentId ? loadedEdition.digest : undefined
+            }
             focusedSeconds={timer.focusedSeconds}
             annotationsLocked={locked || gate.annotationsLocked}
             onActive={setSessionRunning}

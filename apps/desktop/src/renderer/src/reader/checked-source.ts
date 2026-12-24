@@ -56,14 +56,15 @@ function assertSamePassage(expected: CheckedPassage, current: CheckedPassage): v
   }
 }
 
+export async function digestLoadedEdition(bytes: Uint8Array): Promise<string> {
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', new Uint8Array(bytes).buffer)
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
 export async function verifyLoadedEdition(
   bytes: Uint8Array,
   expected: CheckedPassage
 ): Promise<void> {
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', new Uint8Array(bytes).buffer)
-  const hash = Array.from(new Uint8Array(digest), (byte) =>
-    byte.toString(16).padStart(2, '0')
-  ).join('')
-  if (hash !== expected.book_sha256)
+  if ((await digestLoadedEdition(bytes)) !== expected.book_sha256)
     throw new Error('The loaded PDF edition differs from the selected passage.')
 }

@@ -1,7 +1,12 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto'
 import { expect, it, vi } from 'vitest'
-import { recheckPassage, verifyLoadedEdition, type CheckedPassage } from './checked-source'
+import {
+  digestLoadedEdition,
+  recheckPassage,
+  verifyLoadedEdition,
+  type CheckedPassage
+} from './checked-source'
 
 vi.mock('../api/client', () => ({ api: vi.fn() }))
 import { api } from '../api/client'
@@ -19,6 +24,7 @@ it('checks the actual loaded byte buffer before a citation can accompany a PDF',
     char_end: 3,
     quote: 'abc'
   }
+  await expect(digestLoadedEdition(bytes)).resolves.toBe(citation.book_sha256)
   await expect(verifyLoadedEdition(bytes, citation)).resolves.toBeUndefined()
   await expect(verifyLoadedEdition(new Uint8Array([1, 2, 4]), citation)).rejects.toThrow(
     /edition differs/

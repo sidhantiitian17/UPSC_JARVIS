@@ -794,9 +794,14 @@
           "preview": {
             "$ref": "#/components/schemas/BackupPreview"
           },
-          "upgrade_schema_21_to_22": {
+          "upgrade_schema_21_to_23": {
             "default": false,
-            "title": "Upgrade Schema 21 To 22",
+            "title": "Upgrade Schema 21 To 23",
+            "type": "boolean"
+          },
+          "upgrade_schema_22_to_23": {
+            "default": false,
+            "title": "Upgrade Schema 22 To 23",
             "type": "boolean"
           }
         },
@@ -1241,6 +1246,35 @@
           "repeats"
         ],
         "title": "CalibrationOut",
+        "type": "object"
+      },
+      "Capacity": {
+        "additionalProperties": false,
+        "properties": {
+          "capacity_minutes": {
+            "anyOf": [
+              {
+                "maximum": 960.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity Minutes"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "capacity_minutes"
+        ],
+        "title": "Capacity",
         "type": "object"
       },
       "CategoryOut": {
@@ -2748,6 +2782,125 @@
         "title": "DocumentOut",
         "type": "object"
       },
+      "DraftDay": {
+        "properties": {
+          "capacity_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity Minutes"
+          },
+          "commitment_reserved_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commitment Reserved Minutes"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "existing_commitment_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Existing Commitment Minutes"
+          },
+          "mock_booked_minutes": {
+            "title": "Mock Booked Minutes",
+            "type": "integer"
+          },
+          "mock_reserved_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mock Reserved Minutes"
+          },
+          "overbooked_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overbooked Minutes"
+          },
+          "recorded_focus_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded Focus Seconds"
+          },
+          "recovery_minutes": {
+            "title": "Recovery Minutes",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "ready",
+              "unknown",
+              "overbooked",
+              "existing_recorded_time"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "unallocated_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unallocated Minutes"
+          }
+        },
+        "required": [
+          "day",
+          "capacity_minutes",
+          "mock_booked_minutes",
+          "mock_reserved_minutes",
+          "existing_commitment_minutes",
+          "commitment_reserved_minutes",
+          "recorded_focus_seconds",
+          "recovery_minutes",
+          "unallocated_minutes",
+          "overbooked_minutes",
+          "status"
+        ],
+        "title": "DraftDay",
+        "type": "object"
+      },
       "DriftAlert": {
         "properties": {
           "kind": {
@@ -4154,6 +4307,61 @@
           "session_id"
         ],
         "title": "LinkRequest",
+        "type": "object"
+      },
+      "LinkedQuestion": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "paper": {
+            "title": "Paper",
+            "type": "string"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Revision",
+            "type": "string"
+          },
+          "source_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Source Sha256",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "stem": {
+            "title": "Stem",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "year",
+          "paper",
+          "number",
+          "page",
+          "stem",
+          "source_url",
+          "source_sha256"
+        ],
+        "title": "LinkedQuestion",
         "type": "object"
       },
       "LocalSetupIn": {
@@ -8541,6 +8749,191 @@
         "title": "ReadingStart",
         "type": "object"
       },
+      "RecallCycleCard": {
+        "properties": {
+          "card_id": {
+            "title": "Card Id",
+            "type": "integer"
+          },
+          "pyq_id": {
+            "title": "Pyq Id",
+            "type": "string"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          }
+        },
+        "required": [
+          "card_id",
+          "pyq_id",
+          "stage"
+        ],
+        "title": "RecallCycleCard",
+        "type": "object"
+      },
+      "RecallCycleGroup": {
+        "properties": {
+          "anchored_cards": {
+            "title": "Anchored Cards",
+            "type": "integer"
+          },
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/RecallCycleCard"
+            },
+            "title": "Cards",
+            "type": "array"
+          },
+          "eligible_cards": {
+            "title": "Eligible Cards",
+            "type": "integer"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "stage_counts": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Stage Counts",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unknown_cards": {
+            "title": "Unknown Cards",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "node_id",
+          "title",
+          "eligible_cards",
+          "unknown_cards",
+          "anchored_cards",
+          "stage_counts",
+          "cards"
+        ],
+        "title": "RecallCycleGroup",
+        "type": "object"
+      },
+      "RecallCycleOut": {
+        "properties": {
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/RecallCycleGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "interpretation": {
+            "title": "Interpretation",
+            "type": "string"
+          },
+          "stage_days": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Stage Days",
+            "type": "array"
+          },
+          "unassigned_cards": {
+            "title": "Unassigned Cards",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "as_of",
+          "stage_days",
+          "unassigned_cards",
+          "groups",
+          "interpretation"
+        ],
+        "title": "RecallCycleOut",
+        "type": "object"
+      },
+      "RecoveryDraft": {
+        "properties": {
+          "allocated_recovery_minutes": {
+            "title": "Allocated Recovery Minutes",
+            "type": "integer"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DraftDay"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "known_recorded_gap_minutes": {
+            "title": "Known Recorded Gap Minutes",
+            "type": "integer"
+          },
+          "preview_digest": {
+            "title": "Preview Digest",
+            "type": "string"
+          },
+          "preview_only": {
+            "const": true,
+            "default": true,
+            "title": "Preview Only",
+            "type": "boolean"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceDay"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "timezone": {
+            "const": "device-local",
+            "default": "device-local",
+            "title": "Timezone",
+            "type": "string"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "unallocated_recorded_gap_minutes": {
+            "title": "Unallocated Recorded Gap Minutes",
+            "type": "integer"
+          },
+          "unknown_source_days": {
+            "title": "Unknown Source Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "today",
+          "sources",
+          "days",
+          "unknown_source_days",
+          "known_recorded_gap_minutes",
+          "allocated_recovery_minutes",
+          "unallocated_recorded_gap_minutes",
+          "preview_digest"
+        ],
+        "title": "RecoveryDraft",
+        "type": "object"
+      },
       "RecoveryIn": {
         "additionalProperties": false,
         "properties": {
@@ -8630,6 +9023,36 @@
           "recovery"
         ],
         "title": "RecoveryOut",
+        "type": "object"
+      },
+      "RecoveryRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "future_days": {
+            "items": {
+              "$ref": "#/components/schemas/Capacity"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Future Days",
+            "type": "array"
+          },
+          "missed_days": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Missed Days",
+            "type": "array"
+          }
+        },
+        "required": [
+          "missed_days",
+          "future_days"
+        ],
+        "title": "RecoveryRequest",
         "type": "object"
       },
       "RelatedOut": {
@@ -8775,6 +9198,71 @@
           "matched_terms"
         ],
         "title": "RelatedTarget",
+        "type": "object"
+      },
+      "RelevanceOut": {
+        "properties": {
+          "mapping_revision": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mapping Revision"
+          },
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Id"
+          },
+          "node_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Title"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/LinkedQuestion"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ComparedPassage"
+          },
+          "status": {
+            "enum": [
+              "no-mapping",
+              "unverified-mapping",
+              "ambiguous",
+              "linked"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "source",
+          "questions"
+        ],
+        "title": "RelevanceOut",
         "type": "object"
       },
       "ReloadOut": {
@@ -11081,6 +11569,80 @@
           "minutes_until_end"
         ],
         "title": "SleepOut",
+        "type": "object"
+      },
+      "SourceDay": {
+        "properties": {
+          "commitment_kind": {
+            "enum": [
+              "generic",
+              "topical",
+              "none",
+              "conflict",
+              "unreadable"
+            ],
+            "title": "Commitment Kind",
+            "type": "string"
+          },
+          "committed_study_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Committed Study Minutes"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "recorded_focus_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded Focus Seconds"
+          },
+          "recorded_gap_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded Gap Minutes"
+          },
+          "verified_receipt_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified Receipt Seconds"
+          }
+        },
+        "required": [
+          "day",
+          "commitment_kind",
+          "committed_study_minutes",
+          "recorded_focus_seconds",
+          "verified_receipt_seconds",
+          "recorded_gap_minutes"
+        ],
+        "title": "SourceDay",
         "type": "object"
       },
       "SourceEvidence": {
@@ -16048,6 +16610,57 @@
         ]
       }
     },
+    "/library/documents/{doc_id}/chunks/{chunk_id}/pyq-relevance": {
+      "get": {
+        "operationId": "related_pyqs_library_documents__doc_id__chunks__chunk_id__pyq_relevance_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chunk_id",
+            "required": true,
+            "schema": {
+              "title": "Chunk Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelevanceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Related Pyqs",
+        "tags": [
+          "library"
+        ]
+      }
+    },
     "/library/documents/{doc_id}/chunks/{chunk_id}/qa": {
       "get": {
         "operationId": "preview_qa_library_documents__doc_id__chunks__chunk_id__qa_get",
@@ -18396,6 +19009,47 @@
           }
         },
         "summary": "Clear Intention",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
+    "/planner/multiday-recovery": {
+      "post": {
+        "operationId": "multiday_recovery_planner_multiday_recovery_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryDraft"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Multiday Recovery",
         "tags": [
           "planner"
         ]
@@ -21829,6 +22483,27 @@
           }
         },
         "summary": "Get Queue",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/review/recall-cycles": {
+      "get": {
+        "operationId": "recall_cycles_review_recall_cycles_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecallCycleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Recall Cycles",
         "tags": [
           "review"
         ]

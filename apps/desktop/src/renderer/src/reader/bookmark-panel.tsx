@@ -17,6 +17,7 @@ import { petEvent } from '../lib/pet'
 import { AnnotationPanel } from './annotation-panel'
 import { SourceAnswerPanel } from './source-answer-panel'
 import { StudyCardPanel } from './study-card-panel'
+import { PyqRelevancePanel } from './pyq-relevance-panel'
 
 function messageOf(e: unknown): string {
   if (e instanceof ApiError) {
@@ -37,6 +38,7 @@ const snippet = (t: string): string => (t.length > 140 ? `${t.slice(0, 140)}…`
 type Props = {
   documentId: number
   page: number
+  loadedBookSha256?: string
   /** focused seconds from the timer, sent with the end bookmark */
   annotationsLocked?: boolean
   focusedSeconds?: number
@@ -51,6 +53,7 @@ type Props = {
 export function BookmarkPanel({
   documentId,
   page,
+  loadedBookSha256,
   focusedSeconds,
   annotationsLocked = false,
   onStarted,
@@ -74,6 +77,7 @@ export function BookmarkPanel({
   const [annotation, setAnnotation] = useState<{ key: string; chunkId: number } | null>(null)
   const [ask, setAsk] = useState<{ key: string; chunkId: number } | null>(null)
   const [practice, setPractice] = useState<{ key: string; chunkId: number } | null>(null)
+  const [related, setRelated] = useState<{ key: string; chunkId: number } | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -97,9 +101,11 @@ export function BookmarkPanel({
     setAsk(null)
     setAnnotation(null)
     setPractice(null)
+    setRelated(null)
   }
   if (annotationsLocked && annotation) setAnnotation(null)
   if (annotationsLocked && practice) setPractice(null)
+  if ((annotationsLocked || !loadedBookSha256) && related) setRelated(null)
   const visible = chunkResult?.key === key ? chunkResult : null
   const chunks = visible?.chunks
   useEffect(() => {
@@ -295,6 +301,7 @@ export function BookmarkPanel({
               aria-label={`Ask from paragraph ${c.ordinal + 1}`}
               onClick={() => {
                 setPractice(null)
+                setRelated(null)
                 setAsk({ key, chunkId: c.id })
               }}
             >
@@ -306,6 +313,7 @@ export function BookmarkPanel({
                 aria-label={`Annotate paragraph ${c.ordinal + 1}`}
                 onClick={() => {
                   setPractice(null)
+                  setRelated(null)
                   setAnnotation({ key, chunkId: c.id })
                 }}
               >
@@ -319,12 +327,39 @@ export function BookmarkPanel({
                 onClick={() => {
                   setAsk(null)
                   setAnnotation(null)
+                  setRelated(null)
                   setPractice({ key, chunkId: c.id })
                 }}
               >
                 Practice recall
               </Button>
             )}
+            {!annotationsLocked && loadedBookSha256 && (
+              <Button
+                variant="ghost"
+                aria-label={`Related PYQs from paragraph ${c.ordinal + 1}`}
+                onClick={() => {
+                  setPractice(null)
+                  setAsk(null)
+                  setAnnotation(null)
+                  setRelated({ key, chunkId: c.id })
+                }}
+              >
+                Related PYQs
+              </Button>
+            )}
+            {!annotationsLocked &&
+              loadedBookSha256 &&
+              related?.key === key &&
+              related.chunkId === c.id && (
+                <PyqRelevancePanel
+                  key={`${loadedBookSha256}:${key}:${c.id}:${c.char_start}:${c.char_end}:${c.text}`}
+                  loadedBookSha256={loadedBookSha256}
+                  documentId={documentId}
+                  chunk={c}
+                  onClose={() => setRelated(null)}
+                />
+              )}
             {!annotationsLocked && practice?.key === key && practice.chunkId === c.id && (
               <StudyCardPanel
                 key={`${key}:${c.id}:${c.char_start}:${c.char_end}:${c.text}`}

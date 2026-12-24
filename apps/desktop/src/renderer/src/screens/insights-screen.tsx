@@ -14,6 +14,7 @@ import { MockCalendar } from '../insights/mock-calendar'
 import { ForgettingRisk } from '../insights/forgetting-risk'
 import { WeeklyRevision } from '../insights/weekly-revision'
 import { DelayedRetrieval } from '../insights/delayed-retrieval'
+import { RecallCycles } from '../insights/recall-cycles'
 import { Card } from '../components/ui/card'
 import { SCREEN_META } from '../screens'
 
@@ -81,6 +82,7 @@ export function InsightsScreen(): React.JSX.Element {
 
       <WeeklyRevision />
       <DelayedRetrieval />
+      <RecallCycles />
       <ForgettingRisk />
       <ExternalMockImport />
       <MockCalendar />

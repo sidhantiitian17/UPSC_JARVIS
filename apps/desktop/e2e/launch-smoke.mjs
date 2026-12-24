@@ -1406,9 +1406,9 @@ try {
     await restoreBtn.click()
     await win.getByText('New database restored').waitFor({ state: 'visible' })
     check(
-      'actual private backup and restore declares current schema 22',
+      'actual private backup and restore declares current schema 23',
       (await app.evaluate(({ dialog }) => dialog._smokeRestoreDetail))?.includes(
-        'format 1, schema 22,'
+        'format 1, schema 23,'
       ) === true
     )
 

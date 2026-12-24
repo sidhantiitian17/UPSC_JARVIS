@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from jarvis.db.migrate import transaction
 from jarvis.pyq.review_binding import ReviewBindingError
+from jarvis.review import fsrs_service
+from jarvis.review.cycles import snapshot as cycle_snapshot
 from jarvis.review.fsrs_service import (
     StaleReview,
     public_queue,
@@ -114,6 +116,30 @@ class DelayedRetrievalOut(BaseModel):
     interpretation: str
 
 
+class RecallCycleCard(BaseModel):
+    card_id: int
+    pyq_id: str
+    stage: int | None
+
+
+class RecallCycleGroup(BaseModel):
+    node_id: str
+    title: str
+    eligible_cards: int
+    unknown_cards: int
+    anchored_cards: int
+    stage_counts: list[int]
+    cards: list[RecallCycleCard]
+
+
+class RecallCycleOut(BaseModel):
+    as_of: str
+    stage_days: list[int]
+    unassigned_cards: int
+    groups: list[RecallCycleGroup]
+    interpretation: str
+
+
 class ReviewAnswerIn(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     chosen_index: int = Field(ge=0, le=3)
@@ -173,6 +199,11 @@ def build_router(state: AppState) -> APIRouter:
     def delayed_retrieval() -> dict:
         with state.lock:
             return objective_summary(state.conn)
+
+    @router.get("/recall-cycles", response_model=RecallCycleOut)
+    def recall_cycles() -> dict:
+        with state.lock:
+            return cycle_snapshot(state.conn, fsrs_service._utc(None))
 
     @router.post("/cards/{card_id}/answer", response_model=ReviewAnswerOut)
     def answer(card_id: int, body: ReviewAnswerIn) -> dict:

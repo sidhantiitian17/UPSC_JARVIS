@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from jarvis.db.migrate import transaction
-from jarvis.planner import intention, mock_calendar, start_delay, topic_day
+from jarvis.planner import intention, mock_calendar, multiday, start_delay, topic_day
 from jarvis.planner.service import build_horizon, commit_plan, planner_status, preview_plan, recovery_preview
 from jarvis.state import AppState
 
@@ -144,6 +144,21 @@ def build_router(state: AppState) -> APIRouter:
     def recovery(body: RecoveryIn) -> dict:
         with state.lock:
             return recovery_preview(state.conn, body.remaining_minutes, current_time())
+
+    @router.post("/multiday-recovery", response_model=multiday.RecoveryDraft)
+    def multiday_recovery(body: multiday.RecoveryRequest) -> multiday.RecoveryDraft:
+        try:
+            with state.lock:
+                # Bind a consistent read snapshot without persisting any plan or evidence.
+                state.conn.execute("begin")
+                try:
+                    return multiday.preview(state.conn, body, current_time())
+                finally:
+                    state.conn.execute("rollback")
+        except (mock_calendar.Conflict, topic_day.Conflict) as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @router.post("/horizon", response_model=HorizonOut)
     def horizon(body: HorizonIn) -> dict:

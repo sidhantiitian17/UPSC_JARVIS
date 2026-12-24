@@ -90,6 +90,41 @@ def test_version_21_review_history_upgrades_without_invented_objective_evidence(
     conn.close()
 
 
+def test_version_22_review_evidence_upgrades_without_invented_cycle_binding(tmp_path):
+    path = tmp_path / "study.db"
+    conn = connect(path)
+    migrate(conn, target=22)
+    conn.execute("insert into syllabus_node(id,title,kind) values ('polity','Polity','subject')")
+    conn.execute("insert into question(kind,source,stem,created_at) values ('mcq','generated','q','t')")
+    conn.execute("insert into card(question_id,due,state_json,created_at) values (1,'t','{}','t')")
+    conn.execute("insert into review_log(card_id,rating,reviewed_at) values (1,4,'t')")
+    conn.execute("insert into review_objective_evidence values (1,'t',1,5)")
+    conn.execute("insert into review_generation_exposure values (1,?)", ("a" * 64,))
+    tables = ("review_log", "review_objective_evidence", "review_generation_exposure")
+    before = {table: [tuple(row) for row in conn.execute(f"select * from {table}")] for table in tables}
+    conn.close()
+
+    conn = connect(path)
+    assert migrate(conn, target=23) == 23
+    after = {table: [tuple(row) for row in conn.execute(f"select * from {table}")] for table in tables}
+    assert after == before
+    assert conn.execute("select count(*) from review_cycle_binding").fetchone()[0] == 0
+    bind = "insert into review_cycle_binding values (?,?,?)"
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(bind, (999, "polity", "a" * 64))
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(bind, (1, "missing", "a" * 64))
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(bind, (1, "polity", "G" * 64))
+    conn.execute(bind, (1, "polity", "a" * 64))
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(bind, (1, "polity", "b" * 64))
+    conn.execute("delete from review_objective_evidence where review_log_id=1")
+    assert conn.execute("select count(*) from review_cycle_binding").fetchone()[0] == 0
+    assert conn.execute("pragma foreign_key_check").fetchall() == []
+    conn.close()
+
+
 @pytest.mark.parametrize("corruption", ["newer", "different_name", "missing", "zero"])
 def test_incompatible_migration_history_refuses_before_mutation(tmp_path, corruption):
     conn = populated(tmp_path / "study.db")

@@ -17,6 +17,7 @@ import { useGate } from '../gate/gate-host'
 import { PlanCard } from '../planner/plan-card'
 import { TopicCalendar } from '../planner/topic-calendar'
 import { StartDelayCard } from '../planner/start-delay-card'
+import { MultidayRecoveryCard } from '../planner/multiday-recovery-card'
 import { RecoveryCard } from '../planner/recovery-card'
 import { HorizonCard } from '../planner/horizon-card'
 import { ReviewSession } from '../review/review-session'
@@ -272,6 +273,7 @@ export function TodayScreen(): React.JSX.Element {
       <StartDelayCard />
       <HorizonCard />
       <RecoveryCard />
+      <MultidayRecoveryCard />
       {data && waiting === null && <StartRitual />}
       {data && waiting === null && <EveningPreview onReview={() => setReviewing(true)} />}
 
