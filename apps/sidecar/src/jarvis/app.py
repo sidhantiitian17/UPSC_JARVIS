@@ -12,12 +12,14 @@ from pydantic import BaseModel
 
 from jarvis import __version__
 from jarvis.llm.providers import build_providers
+from jarvis.routers import agent_control as agent_control_router
 from jarvis.routers import antigravity_pair
 from jarvis.routers import archive_association as archive_association_router
 from jarvis.routers import coach as coach_router
 from jarvis.routers import coverage as coverage_router
 from jarvis.routers import csat as csat_router
 from jarvis.routers import current_affairs as current_affairs_router
+from jarvis.routers import ext as routers_ext
 from jarvis.routers import external_mocks as external_mocks_router
 from jarvis.routers import focus as focus_router
 from jarvis.routers import gamification as gamification_router
@@ -31,6 +33,7 @@ from jarvis.routers import lecture_search as lecture_search_router
 from jarvis.routers import library as library_router
 from jarvis.routers import mains as mains_router
 from jarvis.routers import mock_calendar as mock_calendar_router
+from jarvis.routers import mod_packages as mod_packages_router
 from jarvis.routers import opinions as opinions_router
 from jarvis.routers import planner as planner_router
 from jarvis.routers import privacy as privacy_router
@@ -48,6 +51,7 @@ from jarvis.routers import transcripts as transcript_router
 from jarvis.routers import ui_mods as ui_mods_router
 from jarvis.routers import value_bank as value_bank_router
 from jarvis.routers import vault_dashboard as vault_dashboard_router
+from jarvis.routers.ext import include_ext_routers
 from jarvis.security import MIN_TOKEN_LENGTH, make_token_dependency
 from jarvis.state import DEFAULT_SYLLABUS, AppState, ProviderBuilder
 from jarvis.syllabus.ontology import PACKAGED_SYLLABUS_FILES, OntologyError, load_ontology
@@ -105,7 +109,9 @@ def create_app(
     app.include_router(transcript_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(sessions_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(study_agent_router.build_router(state), dependencies=[Depends(require_token)])
+    app.include_router(agent_control_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(ui_mods_router.build_router(state), dependencies=[Depends(require_token)])
+    app.include_router(mod_packages_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(gate_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(gate_supplements_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(review_router.build_router(state), dependencies=[Depends(require_token)])
@@ -147,4 +153,6 @@ def create_app(
         syllabus_router.build_router(state, syl_dir, strict_config=strict_config),
         dependencies=[Depends(require_token)],
     )
+    # New features drop a module into routers/ext instead of adding a line above.
+    include_ext_routers(app, state, [Depends(require_token)], routers_ext)
     return app

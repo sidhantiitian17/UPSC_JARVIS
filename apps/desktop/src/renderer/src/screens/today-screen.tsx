@@ -32,6 +32,7 @@ import { UpscNoticeCard } from '../today/upsc-notice-card'
 import { LectureFeed } from '../lecture/lecture-feed'
 import { useModsProfile } from '../mods/use-mods-profile'
 import { useLocale } from '../i18n/locale-context'
+import { BreakControls } from '../timer/break-controls'
 
 function cellShade(minutes: number): string {
   if (minutes <= 0) return 'bg-surface-2'
@@ -128,6 +129,11 @@ function GuardCard({
       {g.bad_day.today_active ? (
         <>
           <p>Bad-day mode is on for today. {g.bad_day.note}</p>
+          {(g.bad_day.cards_required ?? 0) > 0 && (
+            <p>
+              Review cards today: {g.bad_day.cards_done} of {g.bad_day.cards_required}
+            </p>
+          )}
           <Button onClick={() => onToggle(false)}>Back to the normal goal</Button>
         </>
       ) : (
@@ -135,6 +141,7 @@ function GuardCard({
           Having a rough day?
         </Button>
       )}
+      <BreakControls />
     </Card>
   )
 }

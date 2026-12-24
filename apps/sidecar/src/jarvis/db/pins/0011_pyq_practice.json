@@ -1,0 +1,7 @@
+{
+  "sha256": "a52973a9ef128d8b7f4adfa56d25a60b57887c4623b80e686aea4b5cf3afe376",
+  "tables": [
+    "pyq_practice_attempt",
+    "pyq_practice_review"
+  ]
+}

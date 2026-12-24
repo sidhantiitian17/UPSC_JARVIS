@@ -1,0 +1,7 @@
+{
+  "sha256": "2f0b2c5b8fddb3be1b93db0990ac0f0304e38bdc71f1e9a00cd1bb87ae954132",
+  "tables": [
+    "mains_non_gs_paper",
+    "mains_non_gs_paper_slot"
+  ]
+}

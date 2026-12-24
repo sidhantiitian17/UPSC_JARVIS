@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import secrets
 
@@ -11,13 +10,21 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from jarvis.coverage.service import dashboard_today
 from jarvis.db.migrate import transaction
-from jarvis.llm.client import AllProvidersFailed
-from jarvis.llm.coach_router import CoachRoute, ask_coach_router, validate_route
+from jarvis.llm.client import AIUnavailable, AllProvidersFailed
+from jarvis.llm.coach_router import (
+    REVISION_SETTING,
+    ROUTE_SETTING,
+    CoachRoute,
+    ask_coach_router,
+    load_saved_route,
+    validate_route,
+)
+from jarvis.llm.policy import REASONS
 from jarvis.llm.secrets import SecretStore
 from jarvis.state import AppState
 
-_SETTING = "study_coach_route"
-_REVISION = "study_coach_revision"
+_SETTING = ROUTE_SETTING
+_REVISION = REVISION_SETTING
 
 
 class CoachSetupIn(BaseModel):
@@ -55,24 +62,15 @@ def secret_in_coach_route(state: AppState, value: str) -> bool:
 
 
 def _snapshot(state: AppState) -> CoachSetupOut | None:
-    row = state.conn.execute("select value_json from setting where key=?", (_SETTING,)).fetchone()
-    if not row:
+    saved = load_saved_route(state.conn, state.secrets.values())
+    if saved is None:
         return None
-    try:
-        body = CoachSetupIn.model_validate_json(row["value_json"])
-        validate_route(CoachRoute(body.base_url, body.model))
-    except ValueError:
-        return None
-    if any(secret in body.base_url or secret in body.model for secret in state.secrets.values()):
-        return None
-    # Legacy persisted routes use their original digest until explicitly changed.
-    row = state.conn.execute("select value_json from setting where key=?", (_REVISION,)).fetchone()
-    digest = hashlib.sha256(
-        (body.model_dump_json() + (row["value_json"] if row else "")).encode()
-    ).hexdigest()
-    name = "coach_" + digest[:56]  # 224-bit route binding, satisfies existing secure store name limit
     return CoachSetupOut(
-        **body.model_dump(), revision=digest, secret_name=name, key_set=state.secrets.has(name)
+        base_url=saved.route.base_url,
+        model=saved.route.model,
+        revision=saved.revision,
+        secret_name=saved.secret_name,
+        key_set=state.secrets.has(saved.secret_name),
     )
 
 
@@ -121,6 +119,8 @@ def build_router(state: AppState) -> APIRouter:
     def ask(body: CoachAskIn) -> CoachAnswer:
         if not body.approved:
             raise HTTPException(403, "Explicit consent required")
+        if reason := state.ai_policy.blocked():
+            raise HTTPException(503, REASONS[reason])
         with state.lock:
             setup = _snapshot(state)
             if not setup or body.revision != setup.revision:
@@ -147,7 +147,12 @@ def build_router(state: AppState) -> APIRouter:
                 due_reviews=min(snapshot["due_cards"], snapshot["review_remaining_today"]),
                 recall_waiting=snapshot["awaiting_gate_session_id"] is not None,
                 record_lock=state.lock,
+                policy=state.ai_policy,
             )
+        except AIUnavailable as error:
+            if error.reason in {"off", "offline", "daily_limit"}:
+                raise HTTPException(503, error.message) from None
+            raise HTTPException(502, "Coach router unavailable; check setup or quota") from None
         except (AllProvidersFailed, ValueError, PermissionError):
             raise HTTPException(502, "Coach router unavailable; check setup or quota") from None
         with state.lock:

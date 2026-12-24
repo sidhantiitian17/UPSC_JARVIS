@@ -5,6 +5,7 @@ import sqlite3
 
 import pytest
 
+from jarvis.db.migrate import latest_version
 from tests.test_desktop_backup import AUTHORIZED, CACHE, CAPABILITY, H, desktop  # noqa: F401
 
 INSPECT = "/privacy/backup/inspect"
@@ -32,7 +33,15 @@ def test_preview_only_metadata_then_restore_to_new_db(archive, tmp_path):
     r = inspect(client, source)
     assert r.status_code == 200
     preview = r.json()
-    assert set(preview) == {"format_version", "schema_version", "bytes", "sha256", "archive_sha256"}
+    assert set(preview) == {
+        "format_version",
+        "schema_version",
+        "bytes",
+        "sha256",
+        "archive_sha256",
+        "current_schema_version",
+    }
+    assert preview["current_schema_version"] == preview["schema_version"] == latest_version()
     assert preview["archive_sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
     assert preview["bytes"] > 0 and preview["format_version"] == 1
     assert "Synthetic backup study" not in r.text and CAPABILITY not in r.text
@@ -71,6 +80,7 @@ def test_no_generic_bearer_authorization(archive, tmp_path, endpoint):
                 "bytes": 123,
                 "sha256": "a" * 64,
                 "archive_sha256": "b" * 64,
+                "current_schema_version": 27,
             },
         )
     )
