@@ -148,6 +148,23 @@ try {
   await notes.getByText('from the command bar').waitFor({ timeout: 15000 })
   check('a command saves, toasts and updates the side panel', true)
 
+  await win.getByRole('button', { name: 'Install Night ink' }).click()
+  const ink = win.getByRole('region', { name: 'Night ink', exact: true })
+  const bg = () =>
+    win.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--app-bg'))
+  const legacy = await bg()
+  await ink.getByRole('button', { name: 'Preview theme' }).click()
+  await ink.getByRole('button', { name: 'Use this theme' }).waitFor()
+  const previewed = await bg()
+  await ink.getByRole('button', { name: 'Use this theme' }).click()
+  await ink.getByText(/Theme saved/).waitFor()
+  await win.waitForTimeout(500)
+  check(
+    'a mod theme changes the app only after it is chosen',
+    previewed === legacy && (await bg()) === '#0B1220',
+    `${legacy} then ${await bg()}`
+  )
+
   await turnOn('hostile')
   const hostile = win.frameLocator('iframe[title="Band (mod)"]').first()
   const seen = JSON.parse(await hostile.locator('#seen').textContent({ timeout: 30000 }))
