@@ -1,4 +1,6 @@
-"""Private owner-reviewed OCR transcript, separate from native quotations and FTS."""
+"""Private owner-reviewed OCR transcript, separate from native quotations.
+
+In a book that is being made searchable, the owner's text also replaces the page's OCR paragraphs."""
 
 from __future__ import annotations
 
@@ -11,7 +13,7 @@ from typing import Annotated, Literal
 import pypdfium2 as pdfium
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from jarvis.library import page_ocr
+from jarvis.library import ocr_book, page_ocr
 from jarvis.mains.ocr import MAX_SELECTED_PAGE
 
 PREFIX = "reader_transcript_v1:"
@@ -262,7 +264,15 @@ def save(conn: sqlite3.Connection, body: Save) -> Status:
         "insert into setting values (?,?) on conflict(key) do update set value_json=excluded.value_json",
         (key, raw.decode("utf-8")),
     )
+    ocr_book.save_owner_text(conn, body.document_id, body.book_sha256, body.page, body.text)
     return _status(body, _rotate(conn), rows)
+
+
+def owner_text(conn: sqlite3.Connection, document_id: int, page: int, book_sha256: str) -> str | None:
+    """The saved correction for this exact edition, for the background reader."""
+    key = Key(document_id=document_id, page=page)
+    value = _inventory(conn)[1].get(_key(key))
+    return value[1].text if value is not None and value[1].book_sha256 == book_sha256 else None
 
 
 def read(conn: sqlite3.Connection, body: Proof) -> Read:
@@ -315,9 +325,12 @@ def remove(conn: sqlite3.Connection, body: Remove) -> None:
         raise ValueError("Explicit transcript removal confirmation required.")
     if not conn.in_transaction:
         raise RuntimeError("Transcript removal requires a transaction.")
-    current = status(conn, body)
+    epoch, rows = _inventory(conn)
+    current = _status(body, epoch, rows)
     if current.status == "unbound" or current.revision != body.expected_revision:
         raise Conflict("Transcript changed; reload before removing.")
+    removed = rows[_key(body)][1]
+    ocr_book.remove_owner_text(conn, body.document_id, removed.book_sha256, body.page)
     conn.execute("delete from setting where key=?", (_key(body),))
     _rotate(conn)
 
@@ -339,4 +352,5 @@ def clear(conn: sqlite3.Connection) -> None:
     conn.execute(
         "delete from setting where cast(key as text) glob ? or cast(key as text)=?", (PREFIX + "*", EPOCH)
     )
+    ocr_book.clear(conn)  # Library data deletion calls this; the paragraphs go with their documents
     _rotate(conn)

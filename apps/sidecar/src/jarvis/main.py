@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import sys
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -64,5 +65,10 @@ def build_uvicorn_config(port: int, token: str, env: Mapping[str, str] | None = 
 
 
 def main(argv: list[str] | None = None) -> None:
+    command = sys.argv[1:] if argv is None else argv
+    if command[:1] == ["--ocr-worker"]:  # a packaged app has no other Python to run the worker with
+        from jarvis.mains import ocr_worker
+
+        sys.exit(ocr_worker.main(command[1:]))
     args = parse_args(argv)
     uvicorn.Server(build_uvicorn_config(args.port, load_token(os.environ))).run()
