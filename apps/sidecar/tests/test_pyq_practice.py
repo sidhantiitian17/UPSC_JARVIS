@@ -156,18 +156,37 @@ def test_stale_card_is_retired_and_late_autopsy_refused_after_answer_edit(local)
     first = start(client)
     finish(client, first, "a")
     card = autopsy(client, first).json()
+    # Establish genuine answer authority before the source changes, independent of FSRS intervals.
+    conn.execute("update card set due='2000-01-01T00:00:00+00:00' where id=?", (card["card_id"],))
+    route = f"/review/cards/{card['card_id']}"
+    [item] = client.get("/review/queue", headers=H).json()
+    assert item["card_id"] == card["card_id"]
+    answered = client.post(
+        route + "/answer", headers=H, json={"chosen_index": 1, "revision": item["revision"]}
+    )
+    assert answered.status_code == 200 and answered.json()["correct"]
+    receipt = answered.json()["answer_receipt"]
 
     second = start(client)
     finish(client, second, "c")
     record_owner_key(client, "a")
     assert autopsy(client, second).status_code == 422
     assert queue(conn, datetime.now(UTC) + timedelta(days=7)) == []
-    assert (
-        client.post(
-            f"/review/cards/{card['card_id']}/rate", headers=H, json={"rating": 3, "revision": "0" * 64}
-        ).status_code
-        == 422
+    before = [tuple(row) for row in conn.execute("select * from card")]
+    logs = [tuple(row) for row in conn.execute("select * from review_log")]
+    reply = client.post(
+        route + "/rate",
+        headers=H,
+        json={
+            "rating": 3,
+            "revision": item["revision"],
+            "answer_receipt": receipt,
+        },
     )
+    assert reply.status_code == 409
+    assert "no longer matches its original PYQ" in reply.json()["detail"]
+    assert [tuple(row) for row in conn.execute("select * from card")] == before
+    assert [tuple(row) for row in conn.execute("select * from review_log")] == logs
 
     fresh = start(client)
     finish(client, fresh, "c")

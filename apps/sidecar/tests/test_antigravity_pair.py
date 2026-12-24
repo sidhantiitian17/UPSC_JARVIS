@@ -163,11 +163,12 @@ def test_malformed_spends_budget_and_no_effect(tmp_path, monkeypatch):
 
 def test_slow_reader_and_revocation(tmp_path, monkeypatch):
     import asyncio
+    import json
 
     import httpx
 
     app = create_app(APP_TOKEN, data_dir=tmp_path)
-    monkeypatch.setattr("jarvis.routers.antigravity_pair.READ_SECONDS", 0.05)
+    monkeypatch.setattr("jarvis.routers.antigravity_pair.READ_SECONDS", 1.0)
     monkeypatch.setattr("jarvis.routers.antigravity_pair.MAX_INFLIGHT", 1)
 
     async def run():
@@ -184,10 +185,13 @@ def test_slow_reader_and_revocation(tmp_path, monkeypatch):
                 "Content-Type": "application/json",
             }
             start = asyncio.Event()
+            never_release = asyncio.Event()
+            conn = app.state.jarvis.conn
+            before = conn.total_changes
 
             async def slow():
                 start.set()
-                await asyncio.sleep(0.2)
+                await never_release.wait()
                 yield b"{}"
 
             pending = asyncio.create_task(c.post("/antigravity/mcp", headers=h, content=slow()))
@@ -195,16 +199,43 @@ def test_slow_reader_and_revocation(tmp_path, monkeypatch):
             assert (await c.post("/antigravity/mcp", headers=h, content=b"{}")).status_code == 429
             assert (await pending).status_code == 408
             start.clear()
+            release = asyncio.Event()
+            # This is a revocation test, not a scheduler race. Hold a valid
+            # request body until the owner has completed revoking the grant.
+            monkeypatch.setattr("jarvis.routers.antigravity_pair.READ_SECONDS", 5.0)
 
             async def delayed():
                 start.set()
-                await asyncio.sleep(0.01)
-                yield b"{}"
+                await release.wait()
+                yield json.dumps(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": 1,
+                        "method": "tools/call",
+                        "params": {
+                            "_meta": META,
+                            "name": "propose_navigation",
+                            "arguments": {"screen": "pyq"},
+                        },
+                    }
+                ).encode()
 
-            pending = asyncio.create_task(c.post("/antigravity/mcp", headers=h, content=delayed()))
+            headers = {
+                **h,
+                "MCP-Protocol-Version": "2026-07-28",
+                "Mcp-Method": "tools/call",
+                "Mcp-Name": "propose_navigation",
+            }
+            pending = asyncio.create_task(c.post("/antigravity/mcp", headers=headers, content=delayed()))
             await start.wait()
-            await c.post("/antigravity/revoke", headers=OWNER)
+            assert (await c.post("/antigravity/revoke", headers=OWNER)).status_code == 204
+            release.set()
             assert (await pending).status_code == 401
+            assert (await c.get("/antigravity/status", headers=OWNER)).json() == {
+                "active": False,
+                "proposal": None,
+            }
+            assert conn.total_changes == before
 
     asyncio.run(run())
 
