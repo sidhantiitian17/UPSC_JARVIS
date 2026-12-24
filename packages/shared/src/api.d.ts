@@ -8505,6 +8505,11 @@ export interface components {
             practice_only_reason?: ("legacy_saved_attempts" | "insufficient_questions" | "changed_evidence") | null;
             /** Questions */
             questions: components["schemas"]["GateQuestion"][];
+            /**
+             * Reported Removed
+             * @default 0
+             */
+            reported_removed: number;
             /** Session Id */
             session_id: number;
             /** Short Range */
@@ -11754,6 +11759,8 @@ export interface components {
         };
         /** ReportOut */
         ReportOut: {
+            /** Gate Effect */
+            gate_effect?: ("rescored" | "practice_only") | null;
             /** Question Id */
             question_id: number;
             /** Status */
@@ -11868,6 +11875,8 @@ export interface components {
             restudy: components["schemas"]["RestudyItem"][];
             /** Retention Pct */
             retention_pct: number;
+            /** Score Note */
+            score_note?: ("reported_left_out" | "reported_answer_still_counts") | null;
             /** Session Id */
             session_id: number;
             /** Skipped */

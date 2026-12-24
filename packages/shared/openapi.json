@@ -7296,6 +7296,11 @@
             "title": "Questions",
             "type": "array"
           },
+          "reported_removed": {
+            "default": 0,
+            "title": "Reported Removed",
+            "type": "integer"
+          },
           "session_id": {
             "title": "Session Id",
             "type": "integer"
@@ -16751,6 +16756,21 @@
       },
       "ReportOut": {
         "properties": {
+          "gate_effect": {
+            "anyOf": [
+              {
+                "enum": [
+                  "rescored",
+                  "practice_only"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gate Effect"
+          },
           "question_id": {
             "title": "Question Id",
             "type": "integer"
@@ -17056,6 +17076,21 @@
           "retention_pct": {
             "title": "Retention Pct",
             "type": "integer"
+          },
+          "score_note": {
+            "anyOf": [
+              {
+                "enum": [
+                  "reported_left_out",
+                  "reported_answer_still_counts"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Note"
           },
           "session_id": {
             "title": "Session Id",

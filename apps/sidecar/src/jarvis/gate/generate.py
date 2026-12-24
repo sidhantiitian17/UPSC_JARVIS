@@ -13,10 +13,11 @@ from jarvis.gate.evidence import (
     MIN_SOURCE_QUESTIONS,
     SOURCE_CHECKED,
     SOURCE_VALIDATION,
-    checked_membership,
     frozen_membership,
+    leave_out_reported,
     read_proof,
     saved_unchecked_attempts,
+    scored_set,
 )
 from jarvis.gate.fallback import cloze_questions
 from jarvis.study.sessions import SessionConflict
@@ -109,8 +110,9 @@ def gate_view(conn: sqlite3.Connection, session_id: int) -> dict:
         f"where g.session_id = ? and ({predicate}) order by g.position, q.id",
         (session_id,),
     ).fetchall()
+    members = scored_set(conn, session_id)
     if open_gate and not legacy_saved:
-        allowed = set(checked_membership(conn, session_id))
+        allowed = set(members.current)
         rows = [row for row in rows if row["id"] in allowed]
     meta = _setting(conn, f"gate_meta:{session_id}") or {}
     questions = [
@@ -127,11 +129,8 @@ def gate_view(conn: sqlite3.Connection, session_id: int) -> dict:
         }
         for r in rows
     ]
-    frozen = frozen_membership(conn, session_id)
-    current_ids = tuple(q["id"] for q in questions)
-    changed = (
-        open_gate and not legacy_saved and (frozen is not None or bool(current_ids)) and frozen != current_ids
-    )
+    changed = open_gate and not legacy_saved and not members.intact and bool(members.frozen or questions)
+    short = len(questions) < MIN_Q and not members.full
     return {
         "session_id": session_id,
         "composition_version": meta.get("composition_version")
@@ -141,14 +140,15 @@ def gate_view(conn: sqlite3.Connection, session_id: int) -> dict:
         "answered_question_ids": [r["id"] for r in rows if r["answered"]],
         "discarded": meta.get("discarded", 0),
         "fallback_used": meta.get("fallback_used", False),
-        "short_range": len(questions) < MIN_Q if open_gate else meta.get("short_range", False),
+        "reported_removed": int(members.intact and members.reported is not None),
+        "short_range": short if open_gate else meta.get("short_range", False),
         "practice_only_reason": (
             "legacy_saved_attempts"
             if legacy_saved
             else "changed_evidence"
             if changed
             else "insufficient_questions"
-            if open_gate and 0 < len(questions) < MIN_Q
+            if open_gate and questions and short
             else None
         ),
     }
@@ -222,11 +222,23 @@ def _build_gate(conn: sqlite3.Connection, session_id: int, today: date | None) -
     return gate_view(conn, session_id)
 
 
-def report_question(conn: sqlite3.Connection, question_id: int, reason: str) -> None:
-    if conn.execute("select 1 from question where id = ?", (question_id,)).fetchone() is None:
-        raise KeyError(question_id)
-    conn.execute("update question set status = 'reported' where id = ?", (question_id,))
-    conn.execute(
-        "insert into question_report(question_id, reason, created_at) values (?,?,?)",
-        (question_id, reason[:500], _now()),
-    )
+def report_question(conn: sqlite3.Connection, question_id: int, reason: str) -> str | None:
+    """Retire a question for good. Returns what that means for the open gate it is in, if any."""
+    with transaction(conn):
+        if conn.execute("select 1 from question where id = ?", (question_id,)).fetchone() is None:
+            raise KeyError(question_id)
+        gate = conn.execute(
+            "select s.id from gate_question g join study_session s on s.id=g.session_id "
+            "where g.question_id=? and s.status='gate'",
+            (question_id,),
+        ).fetchone()
+        if gate:
+            leave_out_reported(conn, gate["id"], question_id)
+        conn.execute("update question set status = 'reported' where id = ?", (question_id,))
+        conn.execute(
+            "insert into question_report(question_id, reason, created_at) values (?,?,?)",
+            (question_id, reason[:500], _now()),
+        )
+        if gate is None:
+            return None
+        return "rescored" if scored_set(conn, gate["id"]).intact else "practice_only"
