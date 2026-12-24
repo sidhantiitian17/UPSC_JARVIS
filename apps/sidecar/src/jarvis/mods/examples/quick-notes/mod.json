@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "quick-notes",
+  "name": "Quick notes",
+  "version": "1.0.0",
+  "description": "A small scratch list on Today and beside every screen. Add a line with /note.",
+  "author": "UPSC JARVIS",
+  "entry": "mod.js",
+  "slots": [
+    { "slot": "dashboard", "title": "Quick notes", "height": 220 },
+    { "slot": "side", "title": "Quick notes" }
+  ],
+  "commands": [{ "name": "note", "title": "Add a line to Quick notes" }],
+  "capabilities": ["storage", "toast"]
+}

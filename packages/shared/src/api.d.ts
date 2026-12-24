@@ -2460,6 +2460,177 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mod-packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Mods */
+        get: operations["list_mods_mod_packages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mod-packages/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Install Mod */
+        post: operations["install_mod_mod_packages_install_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mod-packages/safe-mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mods Safe Mode */
+        put: operations["mods_safe_mode_mod_packages_safe_mode_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mod-packages/{mod_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Mod */
+        delete: operations["remove_mod_mod_packages__mod_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mod-packages/{mod_id}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Disable Mod */
+        post: operations["disable_mod_mod_packages__mod_id__disable_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mod-packages/{mod_id}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enable Mod */
+        post: operations["enable_mod_mod_packages__mod_id__enable_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mod-packages/{mod_id}/error": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report Mod Error */
+        post: operations["report_mod_error_mod_packages__mod_id__error_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mod-packages/{mod_id}/frame": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mod Frame */
+        get: operations["mod_frame_mod_packages__mod_id__frame_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mod-packages/{mod_id}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rollback Mod */
+        post: operations["rollback_mod_mod_packages__mod_id__rollback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mod-packages/{mod_id}/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Mod Storage */
+        get: operations["read_mod_storage_mod_packages__mod_id__storage_get"];
+        /** Write Mod Storage */
+        put: operations["write_mod_storage_mod_packages__mod_id__storage_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mods": {
         parameters: {
             query?: never;
@@ -5692,6 +5863,13 @@ export interface components {
             /** Lost Streak */
             lost_streak: number;
         };
+        /** Command */
+        Command: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
+        };
         /** CommandIn */
         CommandIn: {
             /** Command */
@@ -6592,6 +6770,18 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** EnableModIn */
+        EnableModIn: {
+            /** Capabilities */
+            capabilities: ("study.today" | "study.plan" | "study.progress" | "timer.read" | "navigate" | "toast" | "storage")[];
+            /**
+             * Confirmed
+             * @constant
+             */
+            confirmed: true;
+            /** Digest */
+            digest: string;
+        };
         /** EndIn */
         EndIn: {
             /** End Chunk Id */
@@ -6870,6 +7060,17 @@ export interface components {
             /** Projected Verified Hours */
             projected_verified_hours: number;
         };
+        /** Frame */
+        Frame: {
+            /** Digest */
+            digest: string;
+            /** Id */
+            id: string;
+            /** Script */
+            script: string;
+            /** Style */
+            style: string;
+        };
         /** FrozenSlot */
         FrozenSlot: {
             /** Answer */
@@ -7106,6 +7307,18 @@ export interface components {
             /** Quote */
             quote: string;
         };
+        /** InstallIn */
+        InstallIn: {
+            /** Id */
+            id?: string | null;
+            /** Path */
+            path?: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "drop" | "example" | "folder";
+        };
         /** IntentionOut */
         IntentionOut: {
             /** Available Minutes */
@@ -7178,6 +7391,7 @@ export interface components {
             /** Title */
             title: string;
         };
+        JsonValue: unknown;
         /** LabAttempt */
         LabAttempt: {
             /** At */
@@ -7813,6 +8027,35 @@ export interface components {
             /** Prompt */
             prompt: string;
         };
+        /** Manifest */
+        Manifest: {
+            /** Author */
+            author?: string | null;
+            /** Capabilities */
+            capabilities?: ("study.today" | "study.plan" | "study.progress" | "timer.read" | "navigate" | "toast" | "storage")[];
+            /** Commands */
+            commands?: components["schemas"]["Command"][];
+            /** Description */
+            description: string;
+            /** Entry */
+            entry?: string | null;
+            /**
+             * Format
+             * @constant
+             */
+            format: 1;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Slots */
+            slots?: components["schemas"]["Slot"][];
+            /** Style */
+            style?: string | null;
+            theme?: components["schemas"]["CustomTheme"] | null;
+            /** Version */
+            version: string;
+        };
         /** ManualTagIn */
         ManualTagIn: {
             /** Node Id */
@@ -7970,12 +8213,54 @@ export interface components {
             /** Year */
             year?: number | null;
         };
+        /** ModErrorIn */
+        ModErrorIn: {
+            /** Digest */
+            digest: string;
+            /** Message */
+            message: string;
+        };
+        /** ModView */
+        ModView: {
+            /** Damaged */
+            damaged: boolean;
+            /** Digest */
+            digest: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Granted */
+            granted: ("study.today" | "study.plan" | "study.progress" | "timer.read" | "navigate" | "toast" | "storage")[];
+            /** Id */
+            id: string;
+            /** Last Error */
+            last_error: string | null;
+            manifest: components["schemas"]["Manifest"] | null;
+            /** Previous Version */
+            previous_version: string | null;
+        };
         /** ModelInput */
         ModelInput: {
             /** Excerpts */
             excerpts: components["schemas"]["InputExcerpt"][];
             /** Question */
             question: string;
+        };
+        /** ModsView */
+        ModsView: {
+            /** Available */
+            available: boolean;
+            /** Drafts */
+            drafts: components["schemas"]["jarvis__mods__packages__Draft"][];
+            /** Folder */
+            folder: string | null;
+            /** Mods */
+            mods: components["schemas"]["ModView"][];
+            /** Safe Mode */
+            safe_mode: boolean;
+            /** Safe Mode Forced */
+            safe_mode_forced: boolean;
+            /** State Unreadable */
+            state_unreadable: boolean;
         };
         /** MonthlyEntry */
         MonthlyEntry: {
@@ -10112,6 +10397,11 @@ export interface components {
             /** Weight */
             weight: number;
         };
+        /** SafeModeIn */
+        SafeModeIn: {
+            /** On */
+            on: boolean;
+        };
         /** Sample */
         Sample: {
             /** App */
@@ -10703,6 +10993,21 @@ export interface components {
             /** Start */
             start: string;
         };
+        /** Slot */
+        Slot: {
+            /**
+             * Height
+             * @default 200
+             */
+            height: number;
+            /**
+             * Slot
+             * @enum {string}
+             */
+            slot: "dashboard" | "side" | "band";
+            /** Title */
+            title: string;
+        };
         /** SlotEdit */
         SlotEdit: {
             /** Answer */
@@ -10892,6 +11197,19 @@ export interface components {
             catch_up_due: boolean;
             committed_today: components["schemas"]["Committed"] | null;
             yesterday: components["schemas"]["Yesterday"] | null;
+        };
+        /** StorageOut */
+        StorageOut: {
+            /** Values */
+            values: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+        };
+        /** StoreIn */
+        StoreIn: {
+            /** Key */
+            key: string;
+            value: components["schemas"]["JsonValue"];
         };
         /** StoredOut */
         StoredOut: {
@@ -12109,6 +12427,26 @@ export interface components {
             chunk_id: number;
             /** Document Id */
             document_id: number;
+        };
+        /** Draft */
+        jarvis__mods__packages__Draft: {
+            /** Digest */
+            digest?: string | null;
+            /** Error */
+            error?: string | null;
+            /** Id */
+            id: string;
+            manifest?: components["schemas"]["Manifest"] | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "drop" | "example";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "update" | "installed" | "invalid";
         };
         /** Day */
         jarvis__planner__long_range__Day: {
@@ -18312,6 +18650,352 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MockCalendarSnapshot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_mods_mod_packages_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModsView"];
+                };
+            };
+        };
+    };
+    install_mod_mod_packages_install_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstallIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mods_safe_mode_mod_packages_safe_mode_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafeModeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_mod_mod_packages__mod_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mod_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disable_mod_mod_packages__mod_id__disable_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mod_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enable_mod_mod_packages__mod_id__enable_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mod_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnableModIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_mod_error_mod_packages__mod_id__error_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mod_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModErrorIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mod_frame_mod_packages__mod_id__frame_get: {
+        parameters: {
+            query: {
+                digest: string;
+            };
+            header?: never;
+            path: {
+                mod_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Frame"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rollback_mod_mod_packages__mod_id__rollback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mod_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_mod_storage_mod_packages__mod_id__storage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mod_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_mod_storage_mod_packages__mod_id__storage_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mod_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageOut"];
                 };
             };
             /** @description Validation Error */

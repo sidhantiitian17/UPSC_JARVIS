@@ -136,7 +136,9 @@ def test_symlinked_entry_is_refused(client, tmp_path):
         os.symlink(secret, target / "mod.js")
     except OSError:
         pytest.skip("symlinks unavailable")
-    assert client.post("/mod-packages/install", json={"source": "drop", "id": "focus-band"}).status_code == 422
+    assert (
+        client.post("/mod-packages/install", json={"source": "drop", "id": "focus-band"}).status_code == 422
+    )
 
 
 def test_enable_binds_exact_content_and_only_requested_capabilities(client, tmp_path):
@@ -161,9 +163,10 @@ def test_update_waits_for_permission_and_rolls_back_in_one_step(client, tmp_path
     first = install(client)
     enable(client, first, ["storage"])
     drop(tmp_path, code="jarvis.start(() => 2)", version="1.1.0")
-    assert next(d for d in client.get("/mod-packages").json()["drafts"] if d["id"] == "focus-band")[
-        "status"
-    ] == "update"
+    assert (
+        next(d for d in client.get("/mod-packages").json()["drafts"] if d["id"] == "focus-band")["status"]
+        == "update"
+    )
     second = install(client)
     assert second["enabled"] is False and second["granted"] == []
     assert second["previous_version"] == "1.0.0"
