@@ -101,6 +101,7 @@ export function DraftAnswer({
         Your answer
         <textarea
           id="mains-answer"
+          aria-label="Your answer"
           className={field}
           rows={8}
           maxLength={16_000}

@@ -286,6 +286,7 @@ export function ValueBank({
             <label className="block text-sm">
               Authorized local PDF
               <select
+                aria-label="Authorized local PDF"
                 className={field}
                 value={docId}
                 onChange={(e) => {
@@ -385,6 +386,7 @@ export function ValueBank({
               <label className="block text-sm">
                 Private owner note
                 <textarea
+                  aria-label="Private owner note"
                   className={field}
                   rows={3}
                   maxLength={1000}

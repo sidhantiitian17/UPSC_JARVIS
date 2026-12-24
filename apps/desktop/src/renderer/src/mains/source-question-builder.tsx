@@ -188,6 +188,7 @@ export function SourceQuestionBuilder({
           <label className="block text-sm">
             Reviewed microtheme
             <select
+              aria-label="Reviewed microtheme"
               disabled={busy || disabled}
               className="mt-1 block w-full rounded border border-line bg-surface p-2"
               value={selection.node_id}
@@ -210,6 +211,7 @@ export function SourceQuestionBuilder({
           <label className="block text-sm">
             Practice directive
             <select
+              aria-label="Practice directive"
               value={selection.directive}
               disabled={busy || disabled}
               onChange={(event) =>
@@ -224,6 +226,7 @@ export function SourceQuestionBuilder({
           <label className="block text-sm">
             Source question format
             <select
+              aria-label="Source question format"
               value={selection.marks}
               disabled={busy || disabled}
               onChange={(event) =>
@@ -249,6 +252,7 @@ export function SourceQuestionBuilder({
               <label className="block text-sm">
                 Edit practice question
                 <textarea
+                  aria-label="Edit practice question"
                   className="mt-1 block w-full rounded border border-line bg-surface p-2"
                   rows={4}
                   maxLength={2000}
