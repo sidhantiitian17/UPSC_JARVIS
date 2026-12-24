@@ -124,7 +124,8 @@ describe('Library screen', () => {
     render(<LibraryScreen />)
     await userEvent.click(await screen.findByRole('button', { name: /add pdf/i }))
     expect(await screen.findByRole('status')).toHaveTextContent(/scanned pdf/i)
-    expect(screen.getByText('Scanned')).toBeInTheDocument()
+    expect(screen.getByText('Scanned · reading only')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open Laxmikanth Polity' })).toBeEnabled()
   })
 
   it('shows the sidecar message when a file is refused', async () => {
