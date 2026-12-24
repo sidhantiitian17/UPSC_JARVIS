@@ -567,6 +567,7 @@ export function FullPaperPanel(): React.JSX.Element {
               <label className="block text-sm">
                 Paper answer draft
                 <textarea
+                  aria-label="Paper answer draft"
                   className="mt-1 w-full rounded border border-line bg-app-bg p-2"
                   rows={8}
                   maxLength={16000}
