@@ -17,6 +17,7 @@ from jarvis.library.annotations import AnnotationConflict, preview
 from jarvis.pyq.review_binding import bound_source, require_bound_source
 from jarvis.review.cycles import current_binding
 from jarvis.review.objective import previous_delay
+from jarvis.syllabus.active_ontology import CheckedRoster
 
 DEFAULT_DAILY_LIMIT = 40
 ANSWER_WINDOW = timedelta(minutes=10)
@@ -521,7 +522,13 @@ def reveal_preview(conn: sqlite3.Connection, card_id: int, revision: str) -> dic
 
 
 def submit_review_answer(
-    conn: sqlite3.Connection, card_id: int, revision: str, chosen: int, *, resume: bool = False
+    conn: sqlite3.Connection,
+    card_id: int,
+    revision: str,
+    chosen: int,
+    *,
+    resume: bool = False,
+    roster: CheckedRoster | None = None,
 ) -> dict:
     at = _utc(None)
     row = _eligible_row(conn, card_id, revision, at)
@@ -542,7 +549,9 @@ def submit_review_answer(
             "local_day": at.astimezone().date().isoformat(),
             "answer_receipt": secrets.token_hex(32),
             "first_response": _first_response(conn, card_id, revision),
-            "cycle_binding": current_binding(conn, row["question_id"]) if row["source"] == "pyq" else None,
+            "cycle_binding": current_binding(conn, row["question_id"], roster=roster)
+            if row["source"] == "pyq"
+            else None,
         }
         conn.execute(
             "insert into setting(key,value_json) values (?,?) "
@@ -565,7 +574,13 @@ def submit_review_answer(
 
 
 def rate_answered_card(
-    conn: sqlite3.Connection, card_id: int, revision: str, rating: int, answer_receipt: str | None
+    conn: sqlite3.Connection,
+    card_id: int,
+    revision: str,
+    rating: int,
+    answer_receipt: str | None,
+    *,
+    roster: CheckedRoster | None = None,
 ) -> dict:
     at = _utc(None)
     row = _eligible_row(conn, card_id, revision, at)
@@ -583,7 +598,7 @@ def rate_answered_card(
         answered = datetime.fromisoformat(record["answered_at"])
         objective = (answered.isoformat(), correct, previous_delay(conn, card_id, answered))
         if row["source"] == "pyq":
-            binding = current_binding(conn, row["question_id"])
+            binding = current_binding(conn, row["question_id"], roster=roster)
             if binding is not None and binding == record.get("cycle_binding"):
                 cycle_binding = binding
     result = rate_card(

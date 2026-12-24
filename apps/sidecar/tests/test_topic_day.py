@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from jarvis.app import create_app
 from jarvis.routers import planner
+from jarvis.syllabus.ontology import FlatNode
 
 AUTH = {"Authorization": "Bearer " + "t" * 32}
 URL = "/planner/topic-day"
@@ -15,15 +16,13 @@ def setup(tmp_path, monkeypatch):
     monkeypatch.setattr(planner, "current_time", lambda: now)
     app = create_app("t" * 32, data_dir=tmp_path, provider_builder=lambda *_args: {})
     db = app.state.jarvis.conn
-    db.executemany(
-        "insert into syllabus_node(id,parent_id,title,kind,target_pages,reviewed,source) "
-        "values(?,?,?,?,?,?,?)",
+    app.state.jarvis.apply_ontology(
         [
-            ("day.s1", None, "Subject A", "subject", None, 1, "owner"),
-            ("day.m1", "day.s1", "Theme A", "microtheme", 30, 1, "owner"),
-            ("day.s2", None, "Subject B", "subject", None, 0, "draft"),
-            ("day.m2", "day.s2", "Theme B", "microtheme", None, 0, "draft"),
-        ],
+            FlatNode("day.s1", None, "Subject A", "subject", None, 0, None, True, "owner"),
+            FlatNode("day.m1", "day.s1", "Theme A", "microtheme", None, 0, 30, True, "owner"),
+            FlatNode("day.s2", None, "Subject B", "subject", None, 1, None, False, "draft"),
+            FlatNode("day.m2", "day.s2", "Theme B", "microtheme", None, 0, None, False, "draft"),
+        ]
     )
     return TestClient(app, headers=AUTH), db, now.astimezone().date()
 
@@ -136,7 +135,10 @@ def test_explicit_confirm_revision_restore_generic_conflict_and_clear(tmp_path, 
     create_backup(tmp_path / "jarvis.db", archive)
     restore_backup(archive, restored)
     with closing(connect(restored)) as copy:
-        assert topic_day.schedule_view(copy, day).model_dump(mode="json") == snapshot
+        assert topic_day.schedule_view(copy, day).model_dump(mode="json") == {
+            **snapshot,
+            "saved_authority_matches": None,
+        }
 
     body["available_minutes"] = 180
     draft = c.post(URL, json=body).json()
@@ -201,3 +203,220 @@ def test_remove_needs_exact_revision_and_confirm(tmp_path, monkeypatch):
     assert c.post(clear, json=payload).status_code == 200
     assert c.post(clear, json=payload).status_code == 409
     assert c.get("/planner/topic-schedule", params={"day": str(day)}).json()["saved"] is None
+
+
+def test_topic_preview_active_stamp_retained_and_aba(tmp_path, monkeypatch):
+    c, db, day = setup(tmp_path, monkeypatch)
+    state = c.app.state.jarvis
+
+    def loaded(title):
+        return [
+            FlatNode("active.s", None, "Subject", "subject", None, 0, None, True, "owner"),
+            FlatNode("active.m", "active.s", title, "microtheme", None, 0, 30, False, "draft"),
+        ]
+
+    state.apply_ontology(loaded("A"))
+    body = {"day": str(day), "available_minutes": 60, "node_ids": ["active.m"]}
+    before = db.total_changes
+    draft = c.post(URL, json=body).json()
+    assert draft["ontology_stamp"]["ontology_generation"]
+    assert not draft["topics"][0]["reviewed"]
+    assert any("unreviewed" in note.lower() for note in draft["notes"])
+    assert db.total_changes == before
+    state.apply_ontology(loaded("B"))
+    state.apply_ontology(loaded("A"))
+    confirm = {
+        **body,
+        "preview_digest": draft["preview_digest"],
+        "expected_revision": draft["schedule_revision"],
+        "confirmed": True,
+        "replace_existing": False,
+    }
+    assert c.post("/planner/topic-schedule/confirm", json=confirm).status_code == 409
+    fresh = c.post(URL, json=body).json()
+    assert fresh["ontology_stamp"]["ontology_generation"] != draft["ontology_stamp"]["ontology_generation"]
+    db.execute(
+        "insert into link(src_type,src_id,dst_type,dst_id,kind) "
+        "values ('session','999','node','active.m','tag')"
+    )
+    db.commit()
+    state.apply_ontology([loaded("A")[0]])
+    assert db.execute("select 1 from syllabus_node where id='active.m'").fetchone()
+    assert c.post(URL, json=body).status_code == 422
+
+
+def test_historical_reservation_survives_corrupt_roster_and_can_clear(tmp_path, monkeypatch):
+    from jarvis.planner import multiday, topic_day
+    from jarvis.syllabus import active_ontology
+
+    c, db, day = setup(tmp_path, monkeypatch)
+    state = c.app.state.jarvis
+    calls = []
+    original = active_ontology._hash_roster
+
+    def count(rows):
+        calls.append(len(rows))
+        return original(rows)
+
+    monkeypatch.setattr(active_ontology, "_hash_roster", count)
+    body = {"day": str(day), "available_minutes": 60, "node_ids": ["day.m1"]}
+    draft = c.post(URL, json=body).json()
+    assert len(calls) == 1
+    payload = {
+        **body,
+        "preview_digest": draft["preview_digest"],
+        "expected_revision": draft["schedule_revision"],
+        "confirmed": True,
+        "replace_existing": False,
+    }
+    calls.clear()
+    saved = c.post("/planner/topic-schedule/confirm", json=payload).json()
+    assert len(calls) == 1 and saved["saved_authority_matches"] is True
+    raw = db.execute("select value_json from setting where key=?", (topic_day.KEY,)).fetchone()[0]
+    # Healthy read indicates current stamp, never rewrites settings.
+    before = db.total_changes
+    assert c.get("/planner/topic-schedule", params={"day": str(day)}).json() == saved
+    assert db.total_changes == before
+    # Unrelated active-node tamper retires authority while preserving reservation.
+    db.execute("update syllabus_node set title='unrelated tamper' where id='day.m2'")
+    db.commit()
+    view = c.get("/planner/topic-schedule", params={"day": str(day)}).json()
+    assert view["saved"]["draft"]["study_minutes"] == 60
+    assert view["saved_authority_matches"] is None
+    assert not state.ontology_available
+    assert db.execute("select value_json from setting where key=?", (topic_day.KEY,)).fetchone()[0] == raw
+    assert c.post(URL, json=body).status_code == 409
+    # Simulate exact historic unbound record; remains a reservation, not current authority.
+    historical = json.loads(raw)
+    historical["plans"][str(day)]["draft"].pop("ontology_stamp")
+    db.execute("update setting set value_json=? where key=?", (json.dumps(historical), topic_day.KEY))
+    db.commit()
+    restored = topic_day._schedule(db)
+    assert restored.plans[str(day)].draft.ontology_stamp is None
+    assert multiday._commitment(db, restored, day)[:3] == ("topical", 60, 60)
+    assert (
+        c.get("/planner/topic-schedule", params={"day": str(day)}).json()["saved_authority_matches"] is None
+    )
+    assert (
+        c.post(
+            "/planner/topic-schedule/clear",
+            json={"day": str(day), "expected_revision": historical["revision"], "confirmed": True},
+        ).status_code
+        == 200
+    )
+    assert c.get("/planner/topic-schedule", params={"day": str(day)}).json()["saved"] is None
+
+
+def test_commit_denial_confirm_clear_roll_back_and_retry(tmp_path, monkeypatch):
+    import sqlite3
+
+    c, db, day = setup(tmp_path, monkeypatch)
+    body = {"day": str(day), "available_minutes": 60, "node_ids": ["day.m1"]}
+    draft = c.post(URL, json=body).json()
+    payload = {
+        **body,
+        "preview_digest": draft["preview_digest"],
+        "expected_revision": draft["schedule_revision"],
+        "confirmed": True,
+        "replace_existing": False,
+    }
+
+    def deny_commit(action, arg, *_):
+        return (
+            sqlite3.SQLITE_DENY
+            if action == sqlite3.SQLITE_TRANSACTION and arg == "COMMIT"
+            else sqlite3.SQLITE_OK
+        )
+
+    db.set_authorizer(deny_commit)
+    assert c.post("/planner/topic-schedule/confirm", json=payload).status_code == 503
+    assert not db.in_transaction
+    db.set_authorizer(None)
+    assert c.get("/planner/topic-schedule", params={"day": str(day)}).json()["saved"] is None
+    saved = c.post("/planner/topic-schedule/confirm", json=payload).json()
+    assert saved["saved"]["draft"]["study_minutes"] == 60
+    assert c.post("/planner/topic-schedule/confirm", json=payload).status_code == 409
+    replacement_body = {**body, "available_minutes": 90}
+    replacement_draft = c.post(URL, json=replacement_body).json()
+    replacement = {
+        **replacement_body,
+        "preview_digest": replacement_draft["preview_digest"],
+        "expected_revision": replacement_draft["schedule_revision"],
+        "confirmed": True,
+        "replace_existing": True,
+    }
+    db.set_authorizer(deny_commit)
+    assert c.post("/planner/topic-schedule/confirm", json=replacement).status_code == 503
+    assert not db.in_transaction
+    db.set_authorizer(None)
+    assert c.get("/planner/topic-schedule", params={"day": str(day)}).json() == saved
+    saved = c.post("/planner/topic-schedule/confirm", json=replacement).json()
+    assert saved["saved"]["draft"]["study_minutes"] == 90
+    assert c.post("/planner/topic-schedule/confirm", json=replacement).status_code == 409
+    clear = {"day": str(day), "expected_revision": saved["revision"], "confirmed": True}
+    db.set_authorizer(deny_commit)
+    assert c.post("/planner/topic-schedule/clear", json=clear).status_code == 503
+    assert not db.in_transaction
+    db.set_authorizer(None)
+    assert c.get("/planner/topic-schedule", params={"day": str(day)}).json() == saved
+    assert c.post("/planner/topic-schedule/clear", json=clear).status_code == 200
+    assert c.post("/planner/topic-schedule/clear", json=clear).status_code == 409
+
+
+def test_failed_rollback_latches_capacity_unavailable(tmp_path, monkeypatch):
+    import sqlite3
+
+    from tests.test_antigravity_pair import rpc
+
+    c, db, day = setup(tmp_path, monkeypatch)
+    mcp = TestClient(c.app, base_url="http://127.0.0.1:8765", client=("127.0.0.1", 50001))
+    token = mcp.post("/antigravity/pair", headers=AUTH, json={"approved": True}).json()["capability"]
+    assert rpc(mcp, token, "tools/call", {"name": "daily_study_context", "arguments": {}}).status_code == 200
+    body = {"day": str(day), "available_minutes": 60, "node_ids": ["day.m1"]}
+    draft = c.post(URL, json=body).json()
+    saved = c.post(
+        "/planner/topic-schedule/confirm",
+        json={
+            **body,
+            "preview_digest": draft["preview_digest"],
+            "expected_revision": draft["schedule_revision"],
+            "confirmed": True,
+            "replace_existing": False,
+        },
+    ).json()
+    clear = {"day": str(day), "expected_revision": saved["revision"], "confirmed": True}
+
+    def deny_transaction(action, arg, *_):
+        return (
+            sqlite3.SQLITE_DENY
+            if action == sqlite3.SQLITE_TRANSACTION and arg in ("COMMIT", "ROLLBACK")
+            else sqlite3.SQLITE_OK
+        )
+
+    db.set_authorizer(deny_transaction)
+    assert c.post("/planner/topic-schedule/clear", json=clear).status_code == 503
+    assert db.in_transaction
+    db.set_authorizer(None)
+    for endpoint, payload in (
+        ("/planner/plan", {"free_hours": 2}),
+        ("/planner/recovery", {"remaining_minutes": 60}),
+        (
+            "/planner/multiday-recovery",
+            {
+                "missed_days": [str(day - timedelta(days=1))],
+                "future_days": [{"day": str(day + timedelta(days=1)), "capacity_minutes": 60}],
+            },
+        ),
+        ("/planner/horizon", {"exam_date": str(day + timedelta(days=30)), "weekdays": [1], "free_hours": 2}),
+        (URL, body),
+    ):
+        assert c.post(endpoint, json=payload).status_code == 503
+    assert c.get("/planner/topic-schedule", params={"day": str(day)}).status_code == 503
+    assert c.get("/study-agent/context").status_code == 503
+    refused = rpc(mcp, token, "tools/call", {"name": "daily_study_context", "arguments": {}})
+    assert refused.status_code == 503 and "result" not in refused.json()
+    # Cleanup in fixture only; the process latch deliberately persists.
+    db.rollback()
+    assert not db.in_transaction
+    assert c.post("/planner/plan", json={"free_hours": 2}).status_code == 503
+    assert c.get("/study-agent/context").status_code == 503

@@ -21,6 +21,7 @@ type Result = {
   source: Source | null
   mapping_revision: string | null
   invalid_mapping: boolean
+  pending_reconfirmation?: boolean
 }
 
 function flatten(nodes: SyllabusNode[]): SyllabusNode[] {
@@ -142,11 +143,13 @@ function Mapping({ node }: { node: SyllabusNode }): React.JSX.Element {
       )}
       {result?.status === 'page-not-verified' &&
         !result.source &&
-        result.invalid_mapping &&
+        (result.invalid_mapping || result.pending_reconfirmation) &&
         result.mapping_revision && (
           <div className="rounded border border-line p-3 space-y-2">
             <p className="text-sm">
-              The saved mapping is invalid. No passage is verified or shown.
+              {result.invalid_mapping
+                ? 'The saved mapping is invalid. No passage is verified or shown.'
+                : 'The saved mapping needs reconfirmation against the current ontology and PDF edition. No passage is verified or shown.'}
             </p>
             <label className="flex items-center gap-2">
               <input
@@ -157,7 +160,9 @@ function Mapping({ node }: { node: SyllabusNode }): React.JSX.Element {
                   setClearRevision(e.target.checked ? result.mapping_revision : null)
                 }
               />
-              I confirm removal of only this invalid syllabus mapping.
+              {result.invalid_mapping
+                ? 'I confirm removal of only this invalid syllabus mapping.'
+                : 'I confirm removal of only this historical syllabus mapping.'}
             </label>
             <Button
               disabled={busy || clearRevision !== result.mapping_revision}
@@ -176,7 +181,7 @@ function Mapping({ node }: { node: SyllabusNode }): React.JSX.Element {
                 })
               }
             >
-              Clear invalid mapping
+              {result.invalid_mapping ? 'Clear invalid mapping' : 'Clear historical mapping'}
             </Button>
           </div>
         )}

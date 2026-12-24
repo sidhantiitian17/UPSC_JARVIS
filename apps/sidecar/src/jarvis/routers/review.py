@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
@@ -21,6 +24,7 @@ from jarvis.review.objective import summary as objective_summary
 from jarvis.review.risk import risk_snapshot
 from jarvis.review.weekly import weekly_summary
 from jarvis.state import AppState
+from jarvis.syllabus.active_ontology import CheckedRoster, authority_write, checked_roster
 
 
 class ReviewPyqSource(BaseModel):
@@ -172,6 +176,45 @@ class RateOut(BaseModel):
     interval_days: float
 
 
+@contextmanager
+def _cycle_authority(state: AppState, *, write: bool) -> Iterator[CheckedRoster | None]:
+    """One checked roster in the same snapshot as the optional cycle operation."""
+    with state.lock:
+        retire = False
+        try:
+            if write:
+                # Keep commit failure inside rollback boundary.
+                with authority_write(state.conn):
+                    roster = _checked_cycle_roster(state)
+                    retire = state.ontology_available and roster is None
+                    yield roster
+            else:
+                if state.conn.in_transaction:
+                    # Never report uncommitted authority from a failed earlier operation.
+                    retire = state.ontology_available
+                    yield None
+                else:
+                    state.conn.execute("begin")
+                    try:
+                        roster = _checked_cycle_roster(state)
+                        retire = state.ontology_available and roster is None
+                        yield roster
+                    finally:
+                        state.conn.execute("rollback")
+        finally:
+            # Retire only after finishing the review transaction/read snapshot. A
+            # missing cycle authority is not a reason to reject ordinary review.
+            if retire:
+                state.invalidate_ontology()
+
+
+def _checked_cycle_roster(state: AppState) -> CheckedRoster | None:
+    try:
+        return checked_roster(state.conn, available=state.ontology_available)
+    except sqlite3.Error:
+        return None
+
+
 def build_router(state: AppState) -> APIRouter:
     router = APIRouter(prefix="/review", tags=["review"])
 
@@ -202,15 +245,15 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.get("/recall-cycles", response_model=RecallCycleOut)
     def recall_cycles() -> dict:
-        with state.lock:
-            return cycle_snapshot(state.conn, fsrs_service._utc(None))
+        with _cycle_authority(state, write=False) as roster:
+            return cycle_snapshot(state.conn, fsrs_service._utc(None), roster=roster)
 
     @router.post("/cards/{card_id}/answer", response_model=ReviewAnswerOut)
     def answer(card_id: int, body: ReviewAnswerIn) -> dict:
         try:
-            with state.lock, transaction(state.conn):
+            with _cycle_authority(state, write=True) as roster:
                 return submit_review_answer(
-                    state.conn, card_id, body.revision, body.chosen_index, resume=body.resume
+                    state.conn, card_id, body.revision, body.chosen_index, resume=body.resume, roster=roster
                 )
         except KeyError as e:
             raise HTTPException(404, "Card not found.") from e
@@ -234,9 +277,9 @@ def build_router(state: AppState) -> APIRouter:
     @router.post("/cards/{card_id}/rate", response_model=RateOut)
     def rate(card_id: int, body: RateIn) -> dict:
         try:
-            with state.lock, transaction(state.conn):
+            with _cycle_authority(state, write=True) as roster:
                 return rate_answered_card(
-                    state.conn, card_id, body.revision, body.rating, body.answer_receipt
+                    state.conn, card_id, body.revision, body.rating, body.answer_receipt, roster=roster
                 )
         except KeyError as e:
             raise HTTPException(status_code=404, detail="card not found") from e

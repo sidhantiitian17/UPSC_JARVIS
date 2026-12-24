@@ -145,3 +145,53 @@ it('requires owner confirmation and the exact invalid mapping revision to clear 
   })
   expect(screen.getByText('Page not verified')).toBeVisible()
 })
+
+it('offers explicit revision-bound removal of a historical pending mapping without showing a quote', async () => {
+  const revision = 'c'.repeat(64)
+  let removed = false
+  vi.mocked(api).mockClear()
+  vi.mocked(api).mockImplementation(async (method) => {
+    if (method === 'DELETE') {
+      removed = true
+      return undefined
+    }
+    return {
+      status: 'page-not-verified',
+      source: null,
+      mapping_revision: removed ? 'd'.repeat(64) : revision,
+      invalid_mapping: false,
+      pending_reconfirmation: !removed
+    }
+  })
+  vi.mocked(listDocuments).mockResolvedValue([])
+  render(
+    <SyllabusSourcePanel
+      tree={[
+        {
+          id: 'fixture',
+          title: 'Retained topic',
+          parent_id: null,
+          kind: 'topic',
+          paper: null,
+          reviewed: false,
+          source: 'draft',
+          children: []
+        }
+      ]}
+    />
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Map exact syllabus passage' }))
+  fireEvent.change(screen.getByLabelText('Syllabus node'), { target: { value: 'fixture' } })
+  const clear = await screen.findByRole('button', { name: 'Clear historical mapping' })
+  expect(clear).toBeDisabled()
+  expect(screen.queryByRole('button', { name: 'Open verified local page' })).not.toBeInTheDocument()
+  expect(screen.getByText(/needs reconfirmation against the current ontology/)).toBeVisible()
+  fireEvent.click(
+    screen.getByLabelText('I confirm removal of only this historical syllabus mapping.')
+  )
+  fireEvent.click(clear)
+  await waitFor(() => expect(clear).not.toBeInTheDocument())
+  expect(api).toHaveBeenCalledWith('DELETE', '/syllabus/source-reference/fixture', {
+    expected_mapping_revision: revision
+  })
+})

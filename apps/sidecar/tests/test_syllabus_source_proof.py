@@ -9,9 +9,7 @@ H = {"Authorization": f"Bearer {TOKEN}"}
 def test_source_unknown_then_exact_owner_mapping(tmp_path, monkeypatch):
     c = TestClient(create_app(TOKEN, data_dir=tmp_path))
     conn = c.app.state.jarvis.conn
-    conn.execute("insert into syllabus_node(id,title,kind) values ('fixture','Synthetic topic','topic')")
-    conn.commit()
-    path = "/syllabus/source-reference/fixture"
+    path = "/syllabus/source-reference/gs2.polity"
     result = c.get(path, headers=H)
     assert result.status_code == 200
     assert result.json()["status"] == "page-not-verified"
@@ -39,14 +37,14 @@ def test_source_unknown_then_exact_owner_mapping(tmp_path, monkeypatch):
     }
     assert c.put(path, headers=H, json={**body, "confirmed": False}).status_code == 422
     assert c.put(path, headers=H, json={**body, "source_digest": "f" * 64}).status_code == 409
-    before = conn.execute("select reviewed from syllabus_node where id='fixture'").fetchone()[0]
+    before = conn.execute("select reviewed from syllabus_node where id='gs2.polity'").fetchone()[0]
     assert c.put(path, headers=H, json=body).status_code == 200
     linked = c.get(path, headers=H).json()
     assert linked["status"] == "owner-mapped"
     assert linked["source"]["quote"] == source["quote"]
     assert linked["source"]["page"] == 12
-    assert conn.execute("select reviewed from syllabus_node where id='fixture'").fetchone()[0] == before
-    conn.execute("update syllabus_node set title='Changed' where id='fixture'")
+    assert conn.execute("select reviewed from syllabus_node where id='gs2.polity'").fetchone()[0] == before
+    conn.execute("update syllabus_node set title='Changed' where id='gs2.polity'")
     conn.commit()
     assert c.get(path, headers=H).json()["status"] == "page-not-verified"
     assert c.get(path, headers=H).json()["source"] is None

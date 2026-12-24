@@ -160,6 +160,24 @@
         "title": "AiTestOut",
         "type": "object"
       },
+      "Allocation": {
+        "properties": {
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "minutes"
+        ],
+        "title": "Allocation",
+        "type": "object"
+      },
       "AnnotationCreate": {
         "additionalProperties": false,
         "properties": {
@@ -2902,29 +2920,6 @@
         "title": "DashboardSnapshotOut",
         "type": "object"
       },
-      "Day": {
-        "properties": {
-          "claimed_hours": {
-            "title": "Claimed Hours",
-            "type": "number"
-          },
-          "date": {
-            "title": "Date",
-            "type": "string"
-          },
-          "verified_hours": {
-            "title": "Verified Hours",
-            "type": "number"
-          }
-        },
-        "required": [
-          "date",
-          "claimed_hours",
-          "verified_hours"
-        ],
-        "title": "Day",
-        "type": "object"
-      },
       "DayOut": {
         "properties": {
           "date": {
@@ -3152,6 +3147,100 @@
           "last_page"
         ],
         "title": "DocumentOut",
+        "type": "object"
+      },
+      "Draft": {
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/jarvis__planner__long_range__Day"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "deadline_day": {
+            "format": "date",
+            "title": "Deadline Day",
+            "type": "string"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "ontology_generation": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Ontology Generation",
+            "type": "string"
+          },
+          "preview_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Preview Digest",
+            "type": "string"
+          },
+          "preview_only": {
+            "const": true,
+            "default": true,
+            "title": "Preview Only",
+            "type": "boolean"
+          },
+          "roster_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Roster Sha256",
+            "type": "string"
+          },
+          "start_day": {
+            "format": "date",
+            "title": "Start Day",
+            "type": "string"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/TargetResult"
+            },
+            "title": "Targets",
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "total_allocated_minutes": {
+            "title": "Total Allocated Minutes",
+            "type": "integer"
+          },
+          "total_requested_minutes": {
+            "title": "Total Requested Minutes",
+            "type": "integer"
+          },
+          "total_shortfall_minutes": {
+            "title": "Total Shortfall Minutes",
+            "type": "integer"
+          },
+          "unknown_days": {
+            "title": "Unknown Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "today",
+          "ontology_generation",
+          "roster_sha256",
+          "start_day",
+          "deadline_day",
+          "days",
+          "targets",
+          "total_requested_minutes",
+          "total_allocated_minutes",
+          "total_shortfall_minutes",
+          "unknown_days",
+          "preview_digest",
+          "notes"
+        ],
+        "title": "Draft",
         "type": "object"
       },
       "DraftDay": {
@@ -3755,6 +3844,66 @@
           "reason"
         ],
         "title": "EditionStatus",
+        "type": "object"
+      },
+      "Eligible": {
+        "properties": {
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/EligibleNode"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "ontology_generation": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Ontology Generation",
+            "type": "string"
+          },
+          "roster_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Roster Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ontology_generation",
+          "roster_sha256",
+          "nodes"
+        ],
+        "title": "Eligible",
+        "type": "object"
+      },
+      "EligibleNode": {
+        "properties": {
+          "lineage_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Lineage Sha256",
+            "type": "string"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "path": {
+            "items": {
+              "$ref": "#/components/schemas/PathNode"
+            },
+            "title": "Path",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "title",
+          "path",
+          "lineage_sha256"
+        ],
+        "title": "EligibleNode",
         "type": "object"
       },
       "EndIn": {
@@ -5310,6 +5459,85 @@
           "library_path"
         ],
         "title": "LocationsOut",
+        "type": "object"
+      },
+      "LongRangeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "day_overrides": {
+            "items": {
+              "$ref": "#/components/schemas/Capacity"
+            },
+            "maxItems": 730,
+            "title": "Day Overrides",
+            "type": "array"
+          },
+          "deadline_day": {
+            "format": "date",
+            "title": "Deadline Day",
+            "type": "string"
+          },
+          "expected_generation": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Expected Generation",
+            "type": "string"
+          },
+          "review_reserve_minutes": {
+            "maximum": 960.0,
+            "minimum": 0.0,
+            "title": "Review Reserve Minutes",
+            "type": "integer"
+          },
+          "revision_buffer_days": {
+            "maximum": 730.0,
+            "minimum": 0.0,
+            "title": "Revision Buffer Days",
+            "type": "integer"
+          },
+          "start_day": {
+            "format": "date",
+            "title": "Start Day",
+            "type": "string"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/Target"
+            },
+            "maxItems": 64,
+            "minItems": 1,
+            "title": "Targets",
+            "type": "array"
+          },
+          "weekday_capacity": {
+            "items": {
+              "anyOf": [
+                {
+                  "maximum": 960.0,
+                  "minimum": 0.0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "maxItems": 7,
+            "minItems": 7,
+            "title": "Weekday Capacity",
+            "type": "array"
+          }
+        },
+        "required": [
+          "start_day",
+          "deadline_day",
+          "expected_generation",
+          "targets",
+          "weekday_capacity",
+          "day_overrides",
+          "revision_buffer_days",
+          "review_reserve_minutes"
+        ],
+        "title": "LongRangeRequest",
         "type": "object"
       },
       "MainsAnswerEdit": {
@@ -7168,6 +7396,48 @@
         "title": "OcrStatus",
         "type": "object"
       },
+      "OntologyStamp": {
+        "additionalProperties": false,
+        "properties": {
+          "lineages": {
+            "additionalProperties": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "maxProperties": 12,
+            "minProperties": 1,
+            "propertyNames": {
+              "maxLength": 200,
+              "minLength": 1
+            },
+            "title": "Lineages",
+            "type": "object"
+          },
+          "ontology_generation": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Ontology Generation",
+            "type": "string"
+          },
+          "roster_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Roster Sha256",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "ontology_generation",
+          "roster_sha256",
+          "lineages"
+        ],
+        "title": "OntologyStamp",
+        "type": "object"
+      },
       "OutlineDelete": {
         "additionalProperties": false,
         "properties": {
@@ -7653,6 +7923,29 @@
           "expected_revision"
         ],
         "title": "PatchIn",
+        "type": "object"
+      },
+      "PathNode": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "title",
+          "kind"
+        ],
+        "title": "PathNode",
         "type": "object"
       },
       "PendingIntention": {
@@ -13588,6 +13881,68 @@
         "title": "TagsIn",
         "type": "object"
       },
+      "Target": {
+        "additionalProperties": false,
+        "properties": {
+          "lineage_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Lineage Sha256",
+            "type": "string"
+          },
+          "node_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Node Id",
+            "type": "string"
+          },
+          "remaining_minutes": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Remaining Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "node_id",
+          "remaining_minutes",
+          "lineage_sha256"
+        ],
+        "title": "Target",
+        "type": "object"
+      },
+      "TargetResult": {
+        "properties": {
+          "allocated_minutes": {
+            "title": "Allocated Minutes",
+            "type": "integer"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "requested_minutes": {
+            "title": "Requested Minutes",
+            "type": "integer"
+          },
+          "shortfall_minutes": {
+            "title": "Shortfall Minutes",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "title",
+          "requested_minutes",
+          "allocated_minutes",
+          "shortfall_minutes"
+        ],
+        "title": "TargetResult",
+        "type": "object"
+      },
       "Theme": {
         "additionalProperties": false,
         "properties": {
@@ -14340,6 +14695,16 @@
             "title": "Notes",
             "type": "array"
           },
+          "ontology_stamp": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OntologyStamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "preview_digest": {
             "title": "Preview Digest",
             "type": "string"
@@ -14470,6 +14835,17 @@
                 "type": "null"
               }
             ]
+          },
+          "saved_authority_matches": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved Authority Matches"
           }
         },
         "required": [
@@ -15080,7 +15456,7 @@
           },
           "days": {
             "items": {
-              "$ref": "#/components/schemas/Day"
+              "$ref": "#/components/schemas/jarvis__routers__insights__Day"
             },
             "title": "Days",
             "type": "array"
@@ -15237,6 +15613,177 @@
         "title": "Yesterday",
         "type": "object"
       },
+      "jarvis__planner__long_range__Day": {
+        "properties": {
+          "allocated_minutes": {
+            "default": 0,
+            "title": "Allocated Minutes",
+            "type": "integer"
+          },
+          "allocations": {
+            "items": {
+              "$ref": "#/components/schemas/Allocation"
+            },
+            "title": "Allocations",
+            "type": "array"
+          },
+          "capacity_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity Minutes"
+          },
+          "commitment_reserved_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commitment Reserved Minutes"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "elapsed_reserved_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elapsed Reserved Minutes"
+          },
+          "existing_commitment_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Existing Commitment Minutes"
+          },
+          "mock_booked_minutes": {
+            "title": "Mock Booked Minutes",
+            "type": "integer"
+          },
+          "mock_reserved_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mock Reserved Minutes"
+          },
+          "overbooked_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overbooked Minutes"
+          },
+          "recorded_focus_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded Focus Seconds"
+          },
+          "review_reserve_minutes": {
+            "title": "Review Reserve Minutes",
+            "type": "integer"
+          },
+          "review_reserved_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Reserved Minutes"
+          },
+          "revision_reserved_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Reserved Minutes"
+          },
+          "status": {
+            "default": "unknown",
+            "enum": [
+              "ready",
+              "unknown",
+              "overbooked",
+              "revision-buffer"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "study_available_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Study Available Minutes"
+          },
+          "unallocated_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unallocated Minutes"
+          }
+        },
+        "required": [
+          "day",
+          "capacity_minutes",
+          "mock_booked_minutes",
+          "existing_commitment_minutes",
+          "recorded_focus_seconds",
+          "review_reserve_minutes"
+        ],
+        "title": "Day",
+        "type": "object"
+      },
       "jarvis__routers__antigravity_pair__Status": {
         "properties": {
           "active": {
@@ -15271,6 +15818,29 @@
         "title": "Status",
         "type": "object"
       },
+      "jarvis__routers__insights__Day": {
+        "properties": {
+          "claimed_hours": {
+            "title": "Claimed Hours",
+            "type": "number"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "verified_hours": {
+            "title": "Verified Hours",
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "claimed_hours",
+          "verified_hours"
+        ],
+        "title": "Day",
+        "type": "object"
+      },
       "jarvis__syllabus__source_reference__Status": {
         "properties": {
           "invalid_mapping": {
@@ -15294,6 +15864,11 @@
             "default": "https://upsc.gov.in/uploads/2026/05/Civil-Services-Preliminary-Examination-2026-Notice-E.pdf",
             "title": "Official Notice",
             "type": "string"
+          },
+          "pending_reconfirmation": {
+            "default": false,
+            "title": "Pending Reconfirmation",
+            "type": "boolean"
           },
           "source": {
             "anyOf": [
@@ -20836,6 +21411,68 @@
           }
         },
         "summary": "Clear Intention",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
+    "/planner/long-range": {
+      "post": {
+        "operationId": "long_range_draft_planner_long_range_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LongRangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Draft"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Long Range Draft",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
+    "/planner/long-range/eligible": {
+      "get": {
+        "operationId": "long_range_eligible_planner_long_range_eligible_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Eligible"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Long Range Eligible",
         "tags": [
           "planner"
         ]

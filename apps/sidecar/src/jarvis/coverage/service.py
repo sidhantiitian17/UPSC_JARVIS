@@ -41,11 +41,18 @@ def _verified_by_node(conn: sqlite3.Connection) -> tuple[dict[str, float], dict[
     return verified, dict(counts)
 
 
-def coverage_nodes(conn: sqlite3.Connection) -> list[dict]:
-    rows = [
-        dict(r)
-        for r in conn.execute("select id,parent_id,title,kind,target_pages from syllabus_node order by rowid")
-    ]
+def coverage_nodes(conn: sqlite3.Connection, *, active_generation: str | None = None) -> list[dict]:
+    if active_generation is None:
+        query = "select id,parent_id,title,kind,target_pages from syllabus_node order by rowid"
+        args = ()
+    else:
+        # Only callers holding a checked active-roster snapshot may request this.
+        query = (
+            "select n.id,n.parent_id,n.title,n.kind,n.target_pages from syllabus_node n "
+            "join ontology_loaded_node a on n.id=a.node_id where a.generation=? order by n.rowid"
+        )
+        args = (active_generation,)
+    rows = [dict(r) for r in conn.execute(query, args)]
     verified, counts = _verified_by_node(conn)
     children: dict[str | None, list[dict]] = defaultdict(list)
     for r in rows:

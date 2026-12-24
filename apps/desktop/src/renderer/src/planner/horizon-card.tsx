@@ -3,6 +3,7 @@ import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import { BackwardPlanner } from './backward-planner'
 
 type Horizon = components['schemas']['HorizonOut']
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -112,6 +113,7 @@ export function HorizonCard(): React.JSX.Element {
               {error}
             </p>
           )}
+          <BackwardPlanner />
           {result && (
             <div className="space-y-3 border-t border-line pt-3">
               <p role="status">

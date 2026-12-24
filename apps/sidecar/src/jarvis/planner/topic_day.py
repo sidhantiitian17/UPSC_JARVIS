@@ -18,15 +18,33 @@ from jarvis.coverage.service import coverage_nodes
 from jarvis.planner import mock_calendar
 from jarvis.planner.service import MIN_STUDY_BLOCK, REVIEW_CAP, REVIEW_MAX_SHARE, REVIEW_MIN
 from jarvis.review.fsrs_service import queue
+from jarvis.syllabus.active_ontology import CheckedRoster, checked_roster
 
 NodeId = Annotated[str, Field(min_length=1, max_length=200)]
 Revision = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
+Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 KEY = "owner_topic_day_schedule_v1"
 MAX_SCHEDULE_CHARS = 16 * 1024 * 1024
 
 
 class Conflict(ValueError):
     pass
+
+
+class OntologyIntegrityConflict(Conflict):
+    """Observed corruption must retire authority after the snapshot closes."""
+
+
+def current_roster(conn: sqlite3.Connection, *, available: bool) -> CheckedRoster:
+    if not available:
+        raise Conflict("Current syllabus roster unavailable; reload before planning.")
+    try:
+        roster = checked_roster(conn, available=True)
+    except sqlite3.Error:
+        raise OntologyIntegrityConflict("Current syllabus roster integrity failed.") from None
+    if roster is None:
+        raise OntologyIntegrityConflict("Current syllabus roster integrity failed.")
+    return roster
 
 
 class TopicDayIn(BaseModel):
@@ -57,6 +75,14 @@ class SubjectAllocation(BaseModel):
     minutes: int
 
 
+class OntologyStamp(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    version: Literal[1]
+    ontology_generation: Digest
+    roster_sha256: Digest
+    lineages: dict[NodeId, Digest] = Field(min_length=1, max_length=12)
+
+
 class TopicDayOut(BaseModel):
     day: date
     available_minutes: int
@@ -74,6 +100,7 @@ class TopicDayOut(BaseModel):
     preview_digest: str
     schedule_revision: Revision
     existing_topic_plan: bool
+    ontology_stamp: OntologyStamp | None = None
 
 
 class ConfirmTopicDay(TopicDayIn):
@@ -106,6 +133,7 @@ class TopicScheduleView(BaseModel):
     day: date
     confirmed_dates: list[str]
     saved: ConfirmedTopicPlan | None
+    saved_authority_matches: bool | None = None
 
 
 def parse_schedule(raw: str) -> TopicSchedule:
@@ -121,6 +149,10 @@ def parse_schedule(raw: str) -> TopicSchedule:
             or plan.draft.status != "ready"
             or not re.fullmatch(r"[0-9a-f]{64}", plan.draft.preview_digest)
             or datetime.fromisoformat(plan.confirmed_at).utcoffset() is None
+            or (
+                plan.draft.ontology_stamp is not None
+                and set(plan.draft.ontology_stamp.lineages) != {t.node_id for t in plan.draft.topics}
+            )
             for day, plan in schedule.plans.items()
         ):
             raise ValueError("Invalid schedule")
@@ -136,13 +168,34 @@ def _schedule(conn: sqlite3.Connection) -> TopicSchedule:
     return parse_schedule(row[0])
 
 
-def schedule_view(conn: sqlite3.Connection, day: date) -> TopicScheduleView:
+def _stamp_matches(conn: sqlite3.Connection, stamp: OntologyStamp | None, roster: CheckedRoster | None):
+    if stamp is None or roster is None:
+        return None
+    if (stamp.ontology_generation, stamp.roster_sha256) != (roster.generation, roster.roster_sha256):
+        return False
+    marks = ",".join("?" for _ in stamp.lineages)
+    current = {
+        row["node_id"]: row["lineage_sha256"]
+        for row in conn.execute(
+            "select node_id,lineage_sha256 from ontology_loaded_node "
+            f"where generation=? and node_id in ({marks})",
+            (roster.generation, *stamp.lineages),
+        )
+    }
+    return current == stamp.lineages
+
+
+def schedule_view(
+    conn: sqlite3.Connection, day: date, *, roster: CheckedRoster | None = None
+) -> TopicScheduleView:
     schedule = _schedule(conn)
+    saved = schedule.plans.get(day.isoformat())
     return TopicScheduleView(
         revision=schedule.revision,
         day=day,
         confirmed_dates=sorted(schedule.plans),
-        saved=schedule.plans.get(day.isoformat()),
+        saved=saved,
+        saved_authority_matches=_stamp_matches(conn, saved.draft.ontology_stamp if saved else None, roster),
     )
 
 
@@ -155,7 +208,7 @@ def _store(conn: sqlite3.Connection, plans: dict[str, ConfirmedTopicPlan]) -> No
     conn.execute(
         "insert into setting(key,value_json) values(?,?) "
         "on conflict(key) do update set value_json=excluded.value_json",
-        (KEY, schedule.model_dump_json()),
+        (KEY, schedule.model_dump_json(exclude_unset=True)),
     )
 
 
@@ -166,7 +219,9 @@ def _check_revision(conn: sqlite3.Connection, revision: str) -> TopicSchedule:
     return schedule
 
 
-def confirm(conn: sqlite3.Connection, request: ConfirmTopicDay, now: datetime) -> TopicScheduleView:
+def confirm(
+    conn: sqlite3.Connection, request: ConfirmTopicDay, now: datetime, *, roster: CheckedRoster
+) -> TopicScheduleView:
     if not request.confirmed:
         raise ValueError("Confirm this dated schedule explicitly.")
     schedule = _check_revision(conn, request.expected_revision)
@@ -174,6 +229,7 @@ def confirm(conn: sqlite3.Connection, request: ConfirmTopicDay, now: datetime) -
         conn,
         TopicDayIn(day=request.day, available_minutes=request.available_minutes, node_ids=request.node_ids),
         now,
+        roster=roster,
     )
     if draft["preview_digest"] != request.preview_digest or draft["status"] != "ready":
         raise Conflict("Draft evidence changed or an ordinary plan exists. Preview again.")
@@ -187,7 +243,7 @@ def confirm(conn: sqlite3.Connection, request: ConfirmTopicDay, now: datetime) -
         confirmed_at=now.astimezone(UTC).isoformat(), draft=TopicDayOut.model_validate(draft)
     )
     _store(conn, schedule.plans)
-    return schedule_view(conn, request.day)
+    return schedule_view(conn, request.day, roster=roster)
 
 
 def clear(conn: sqlite3.Connection, request: ClearTopicDay) -> TopicScheduleView:
@@ -246,7 +302,7 @@ def _ancestors(nodes: dict, node_id: str) -> list[str]:
     return result
 
 
-def preview(conn: sqlite3.Connection, request: TopicDayIn, now: datetime) -> dict:
+def preview(conn: sqlite3.Connection, request: TopicDayIn, now: datetime, *, roster: CheckedRoster) -> dict:
     today = now.astimezone().date()
     if not today <= request.day <= today + timedelta(days=365):
         raise ValueError("Choose today or a date in the next 365 days.")
@@ -254,13 +310,17 @@ def preview(conn: sqlite3.Connection, request: TopicDayIn, now: datetime) -> dic
         raise ValueError("Choose unique syllabus nodes.")
     nodes = {
         row["id"]: dict(row)
-        for row in conn.execute("select id,parent_id,title,kind,reviewed,source from syllabus_node")
+        for row in conn.execute(
+            "select n.id,n.parent_id,n.title,n.kind,n.reviewed,n.source,a.lineage_sha256 "
+            "from syllabus_node n join ontology_loaded_node a on n.id=a.node_id where a.generation=?",
+            (roster.generation,),
+        )
     }
     selected = set(request.node_ids)
     scopes = {}
     for node_id in request.node_ids:
         if node_id not in nodes or nodes[node_id]["kind"] not in ("subject", "topic", "microtheme"):
-            raise ValueError("Choose a known subject, topic or microtheme.")
+            raise ValueError("Choose a current active subject, topic or microtheme.")
         ancestors = _ancestors(nodes, node_id)
         if selected.intersection(ancestors[1:]):
             raise ValueError("Choose a parent topic or its descendants, not both.")
@@ -269,7 +329,7 @@ def preview(conn: sqlite3.Connection, request: TopicDayIn, now: datetime) -> dic
             raise ValueError("Selected node has no known subject.")
         scopes[node_id] = subject
 
-    coverage = {row["id"]: row for row in coverage_nodes(conn)}
+    coverage = {row["id"]: row for row in coverage_nodes(conn, active_generation=roster.generation)}
     due = queue(conn, now) if request.day == today else None
     due_by_subject = Counter(row["subject"] for row in due) if due is not None else None
     topics = []
@@ -307,9 +367,13 @@ def preview(conn: sqlite3.Connection, request: TopicDayIn, now: datetime) -> dic
     remaining = total - reserved
     notes = [
         "Device-local calendar day. Mock appointments reserve their union duration within this day.",
-        "Coverage is the existing tagged verified-page measure; missing targets remain unknown, not mastery.",
+        "Coverage uses historical tagged-page evidence of active nodes; not current-edition mastery.",
         "Study blocks are minute budgets, not timed appointments. No study credit is granted by planning.",
     ]
+    if any(not item["reviewed"] for item in topics):
+        notes.append(
+            "Unreviewed active draft nodes are owner planning estimates, not reviewed official coverage."
+        )
     if due is None:
         notes.append(
             "Future review eligibility is unknown; refresh on the day before relying on this budget."
@@ -369,6 +433,12 @@ def preview(conn: sqlite3.Connection, request: TopicDayIn, now: datetime) -> dic
         "notes": notes,
         "schedule_revision": schedule.revision,
         "existing_topic_plan": request.day.isoformat() in schedule.plans,
+        "ontology_stamp": {
+            "version": 1,
+            "ontology_generation": roster.generation,
+            "roster_sha256": roster.roster_sha256,
+            "lineages": {nid: nodes[nid]["lineage_sha256"] for nid in request.node_ids},
+        },
     }
     payload = json.dumps(result, default=str, sort_keys=True, separators=(",", ":"))
     return {**result, "preview_digest": hashlib.sha256(payload.encode()).hexdigest()}

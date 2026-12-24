@@ -42,6 +42,7 @@ class AppState:
         self.data_dir: Path | None = None  # set by create(); None for in-memory databases
         self.lock = threading.RLock()
         self.ontology_available = False
+        self.planner_authority_unavailable = False
         self._rotate_ontology_on_recovery = False
         self.intention_actions = IntentionActionBroker()
         self.mods = ModBroker()
@@ -51,6 +52,12 @@ class AppState:
         self.secrets = SecretStore()
         self._builder = provider_builder
         self._llm = self._make_llm()
+
+    def planner_snapshot_available(self) -> bool:
+        """Call under lock at a route boundary, never within an authorized transaction."""
+        if self.conn.in_transaction:
+            self.planner_authority_unavailable = True
+        return not self.planner_authority_unavailable
 
     def invalidate_ontology(self) -> None:
         # Process latch takes precedence even if SQLite itself cannot record invalidation.

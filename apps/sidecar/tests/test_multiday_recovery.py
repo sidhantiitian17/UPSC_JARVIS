@@ -154,9 +154,12 @@ def test_date_overlap_and_bad_capacity_refused(client):
 
 def test_topical_commitment_is_preserved_and_overbooked_days_do_not_allocate(client):
     conn = client.app.state.jarvis.conn
-    conn.execute(
-        "insert into syllabus_node(id,title,kind,paper) "
-        "values('synthetic-subject','A subject','subject','PRE-GS1')"
+    from jarvis.syllabus.ontology import FlatNode
+
+    client.app.state.jarvis.apply_ontology(
+        [
+            FlatNode("synthetic-subject", None, "A subject", "subject", "PRE-GS1", 0, None, False, "draft"),
+        ]
     )
     body = {"day": str(FUTURE[0]), "available_minutes": 60, "node_ids": ["synthetic-subject"]}
     draft = client.post("/planner/topic-day", headers=AUTH, json=body)

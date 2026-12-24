@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from jarvis.library import annotations
 from jarvis.library.compare import ComparedPassage, Digest, Identity
+from jarvis.syllabus.active_ontology import CheckedRoster, active_node, checked_roster, digest
 
 PREFIX = "syllabus_source_ref:"
 NOTICE = "https://upsc.gov.in/uploads/2026/05/Civil-Services-Preliminary-Examination-2026-Notice-E.pdf"
@@ -47,6 +48,7 @@ class _StoredMapping(SourceRef):
     node_revision: Digest
     source_digest: Digest
     generation: Digest | None = None
+    version: Literal[2] | None = None
 
 
 class Status(BaseModel):
@@ -55,15 +57,38 @@ class Status(BaseModel):
     source: SourceEvidence | None = None
     mapping_revision: Digest | None = None
     invalid_mapping: bool = False
+    pending_reconfirmation: bool = False
 
 
-def node_revision(conn: sqlite3.Connection, node_id: str) -> str:
-    row = conn.execute(
-        "select id,title,parent_id,kind,paper,source from syllabus_node where id=?", (node_id,)
-    ).fetchone()
-    if row is None:
-        raise HTTPException(404, "Syllabus node not found")
-    return hashlib.sha256(json.dumps(dict(row), sort_keys=True).encode()).hexdigest()
+class RosterIntegrityConflict(RuntimeError):
+    pass
+
+
+def reference_roster(conn: sqlite3.Connection, *, available: bool) -> CheckedRoster | None:
+    try:
+        roster = checked_roster(conn, available=available)
+    except sqlite3.Error as exc:
+        raise RosterIntegrityConflict("Loaded ontology unavailable. Reload before retrying.") from exc
+    if available and roster is None:
+        raise RosterIntegrityConflict("Loaded ontology integrity failed. Reload before retrying.")
+    return roster
+
+
+def node_revision(conn: sqlite3.Connection, node_id: str, *, roster: CheckedRoster | None) -> str | None:
+    # Owner source mappings permit all active node kinds, even a draft. The
+    # active lineage includes reviewed/source and every ancestor's row.
+    active = active_node(conn, node_id, roster=roster)
+    if active is None:
+        return None
+    return digest(
+        [
+            "syllabus-source-reference-v2",
+            node_id,
+            active.generation,
+            active.roster_sha256,
+            active.lineage_sha256,
+        ]
+    )
 
 
 def _record(conn: sqlite3.Connection, node_id: str) -> tuple[dict, str | None, bool]:
@@ -93,8 +118,14 @@ def _record(conn: sqlite3.Connection, node_id: str) -> tuple[dict, str | None, b
         return {}, revision, True
 
 
-def source_preview(conn: sqlite3.Connection, node_id: str, body: SourceRef) -> dict:
-    revision = node_revision(conn, node_id)
+def source_preview(
+    conn: sqlite3.Connection, node_id: str, body: SourceRef, *, roster: CheckedRoster | None
+) -> dict:
+    revision = node_revision(conn, node_id, roster=roster)
+    if revision is None:
+        raise HTTPException(
+            409, "Syllabus node is not current in the loaded ontology. Reload and review first."
+        )
     try:
         return {
             **annotations.preview(conn, body.document_id, body.chunk_id),
@@ -107,11 +138,11 @@ def source_preview(conn: sqlite3.Connection, node_id: str, body: SourceRef) -> d
         raise HTTPException(409, "Local PDF paragraph is no longer source-verified") from None
 
 
-def save(conn: sqlite3.Connection, node_id: str, body: SaveRef) -> Status:
+def save(conn: sqlite3.Connection, node_id: str, body: SaveRef, *, roster: CheckedRoster | None) -> Status:
     if not body.confirmed:
         raise HTTPException(422, "Owner confirmation required")
-    revision = node_revision(conn, node_id)
-    source = source_preview(conn, node_id, body)
+    source = source_preview(conn, node_id, body, roster=roster)
+    revision = source["node_revision"]
     if (
         source["source_digest"] != body.source_digest
         or revision != body.node_revision
@@ -119,6 +150,7 @@ def save(conn: sqlite3.Connection, node_id: str, body: SaveRef) -> Status:
     ):
         raise HTTPException(409, "Review the current PDF paragraph first")
     record = {
+        "version": 2,
         "node_revision": revision,
         "document_id": body.document_id,
         "chunk_id": body.chunk_id,
@@ -129,30 +161,45 @@ def save(conn: sqlite3.Connection, node_id: str, body: SaveRef) -> Status:
         "insert into setting values (?,?) on conflict(key) do update set value_json=excluded.value_json",
         (PREFIX + node_id, json.dumps(record)),
     )
-    conn.commit()
-    return read(conn, node_id)
+    return read(conn, node_id, roster=roster)
 
 
-def read(conn: sqlite3.Connection, node_id: str) -> Status:
-    revision = node_revision(conn, node_id)
+def read(conn: sqlite3.Connection, node_id: str, *, roster: CheckedRoster | None) -> Status:
     record, mapping_revision, invalid_mapping = _record(conn, node_id)
+    if (
+        mapping_revision is None
+        and conn.execute("select 1 from syllabus_node where id=?", (node_id,)).fetchone() is None
+    ):
+        raise HTTPException(404, "Syllabus node not found")
+    revision = node_revision(conn, node_id, roster=roster)
     try:
-        if record["node_revision"] == revision:
+        if revision is not None and record.get("version") == 2 and record["node_revision"] == revision:
             source = source_preview(
-                conn, node_id, SourceRef(document_id=record["document_id"], chunk_id=record["chunk_id"])
+                conn,
+                node_id,
+                SourceRef(document_id=record["document_id"], chunk_id=record["chunk_id"]),
+                roster=roster,
             )
             if source["source_digest"] == record["source_digest"]:
                 return Status(status="owner-mapped", source=source, mapping_revision=mapping_revision)
     except (ValueError, TypeError, KeyError, HTTPException):
         pass
     return Status(
-        status="page-not-verified", mapping_revision=mapping_revision, invalid_mapping=invalid_mapping
+        status="page-not-verified",
+        mapping_revision=mapping_revision,
+        invalid_mapping=invalid_mapping,
+        pending_reconfirmation=bool(record),
     )
 
 
 def clear(conn: sqlite3.Connection, node_id: str, body: RemoveRef) -> None:
-    node_revision(conn, node_id)
-    if _record(conn, node_id)[1] != body.expected_mapping_revision:
+    revision = _record(conn, node_id)[1]
+    if (
+        revision is None
+        and conn.execute("select 1 from syllabus_node where id=?", (node_id,)).fetchone() is None
+    ):
+        raise HTTPException(404, "Syllabus node not found")
+    if revision != body.expected_mapping_revision:
         raise HTTPException(409, "Mapping changed; refresh before removing")
     # Tombstone generation prevents an old empty-mapping preview from being
     # replayed after an add/remove cycle. It retains no document or passage.
@@ -160,4 +207,3 @@ def clear(conn: sqlite3.Connection, node_id: str, body: RemoveRef) -> None:
         "insert into setting values (?,?) on conflict(key) do update set value_json=excluded.value_json",
         (PREFIX + node_id, json.dumps({"generation": token_hex(32)})),
     )
-    conn.commit()

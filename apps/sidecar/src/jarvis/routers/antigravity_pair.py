@@ -319,6 +319,10 @@ def build_router(state: AppState, require_owner) -> APIRouter:
             elif method == "tools/call":
                 name, args = params.get("name"), params.get("arguments")
                 if name == "daily_study_context" and args == {}:
+                    if not state.planner_snapshot_available():
+                        return _error(
+                            rid, -32003, "Local study context unavailable; reopen the local engine.", 503
+                        )
                     data = daily_context(state.conn, date.today()).facts.model_dump()
                 elif (
                     name == "propose_navigation"

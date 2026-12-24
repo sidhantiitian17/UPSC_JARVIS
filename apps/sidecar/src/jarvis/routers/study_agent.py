@@ -17,6 +17,8 @@ def build_router(state: AppState) -> APIRouter:
     @router.get("/context", response_model=DailyStudyContext)
     def study_activity() -> DailyStudyContext:
         with state.lock:
+            if not state.planner_snapshot_available():
+                raise HTTPException(503, "Local study context unavailable; reopen the local engine.")
             return daily_context(state.conn, date.today())
 
     @router.post("/customization/preview", response_model=CustomizationWorkOrder)

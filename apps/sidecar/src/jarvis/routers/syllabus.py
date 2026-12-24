@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 from jarvis.state import AppState
 from jarvis.syllabus import source_reference
+from jarvis.syllabus.active_ontology import authority_write
 from jarvis.syllabus.ontology import (
     PACKAGED_SYLLABUS_FILES,
     OntologyError,
@@ -42,24 +43,57 @@ def build_router(state: AppState, syllabus_dir: Path, *, strict_config: bool = F
             return build_tree(state.conn)
 
     @router.get("/source-reference/{node_id}", response_model=source_reference.Status)
-    def source_status(node_id: str):
+    def source_status(node_id: str, response: Response):
+        response.headers["Cache-Control"] = "no-store"
         with state.lock:
-            return source_reference.read(state.conn, node_id)
+            try:
+                with authority_write(state.conn):
+                    roster = source_reference.reference_roster(state.conn, available=state.ontology_available)
+                    return source_reference.read(state.conn, node_id, roster=roster)
+            except source_reference.RosterIntegrityConflict:
+                state.invalidate_ontology()
+                # Historical record remains clearable even when ontology authority fails.
+                return source_reference.read(state.conn, node_id, roster=None)
+            except (sqlite3.Error, RuntimeError) as exc:
+                state.invalidate_ontology()
+                raise HTTPException(503, "Syllabus reference unavailable; reload later.") from exc
 
     @router.post("/source-reference/{node_id}/preview")
     def source_preview(node_id: str, body: source_reference.SourceRef):
         with state.lock:
-            return source_reference.source_preview(state.conn, node_id, body)
+            try:
+                with authority_write(state.conn):
+                    roster = source_reference.reference_roster(state.conn, available=state.ontology_available)
+                    return source_reference.source_preview(state.conn, node_id, body, roster=roster)
+            except source_reference.RosterIntegrityConflict as exc:
+                state.invalidate_ontology()
+                raise HTTPException(409, str(exc)) from exc
+            except (sqlite3.Error, RuntimeError) as exc:
+                state.invalidate_ontology()
+                raise HTTPException(503, "Syllabus reference unavailable; reload later.") from exc
 
     @router.put("/source-reference/{node_id}", response_model=source_reference.Status)
     def source_save(node_id: str, body: source_reference.SaveRef):
         with state.lock:
-            return source_reference.save(state.conn, node_id, body)
+            try:
+                with authority_write(state.conn):
+                    roster = source_reference.reference_roster(state.conn, available=state.ontology_available)
+                    return source_reference.save(state.conn, node_id, body, roster=roster)
+            except source_reference.RosterIntegrityConflict as exc:
+                state.invalidate_ontology()
+                raise HTTPException(409, str(exc)) from exc
+            except (sqlite3.Error, RuntimeError) as exc:
+                state.invalidate_ontology()
+                raise HTTPException(503, "Syllabus reference unavailable; reload later.") from exc
 
     @router.delete("/source-reference/{node_id}", status_code=204)
     def source_delete(node_id: str, body: source_reference.RemoveRef):
         with state.lock:
-            source_reference.clear(state.conn, node_id, body)
+            try:
+                with authority_write(state.conn):
+                    source_reference.clear(state.conn, node_id, body)
+            except (sqlite3.Error, RuntimeError) as exc:
+                raise HTTPException(503, "Could not clear mapping; refresh before retrying.") from exc
         return Response(status_code=204)
 
     @router.post("/reload", response_model=ReloadOut)

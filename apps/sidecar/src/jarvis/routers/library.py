@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sqlite3
 from pathlib import Path
 from threading import Lock
 
@@ -20,6 +21,8 @@ from jarvis.library.service import (
     set_position,
 )
 from jarvis.state import AppState
+from jarvis.syllabus import source_reference
+from jarvis.syllabus.active_ontology import authority_write
 
 
 class DocumentOut(BaseModel):
@@ -362,11 +365,21 @@ def build_router(state: AppState) -> APIRouter:
         response.headers["Cache-Control"] = "no-store"
         try:
             with state.lock:
-                return pyq_relevance.related(state.conn, doc_id, chunk_id)
+                try:
+                    with authority_write(state.conn):
+                        roster = source_reference.reference_roster(
+                            state.conn, available=state.ontology_available
+                        )
+                        return pyq_relevance.related(state.conn, doc_id, chunk_id, roster=roster)
+                except source_reference.RosterIntegrityConflict:
+                    state.invalidate_ontology()
+                    return pyq_relevance.related(state.conn, doc_id, chunk_id, roster=None)
         except KeyError as exc:
             raise HTTPException(404, "Selected paragraph not found.") from exc
         except annotations.AnnotationConflict as exc:
             raise HTTPException(409, "The selected source is no longer verified.") from exc
+        except (sqlite3.Error, RuntimeError) as exc:
+            raise HTTPException(503, "Current source relevance unavailable; reload before retrying.") from exc
 
     @router.get("/search", response_model=list[SearchHit])
     def search_chunks(q: str = Query(max_length=300), limit: int = Query(20, ge=1, le=100)) -> list[dict]:

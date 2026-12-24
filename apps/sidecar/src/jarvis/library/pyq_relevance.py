@@ -12,6 +12,7 @@ from jarvis.library.compare import ComparedPassage, Digest
 from jarvis.pyq.provenance import CHOICES, owner_answer, question_revision
 from jarvis.pyq.service import get_question
 from jarvis.syllabus import source_reference
+from jarvis.syllabus.active_ontology import CheckedRoster
 
 MAX_QUESTIONS = 8
 
@@ -38,15 +39,18 @@ class RelevanceOut(BaseModel):
 
 
 def _mapped_nodes(conn: sqlite3.Connection, doc_id: int, chunk_id: int) -> list[sqlite3.Row]:
-    # Filter by exact locator; malformed/non-text settings cannot become candidates.
-    # CASE prevents json_extract from reading invalid JSON.
+    # Historical locator settings must count toward ambiguity even after a
+    # node was pruned from syllabus_node. Never silently choose a replacement.
+    # CASE prevents json_extract from reading malformed or non-text values.
+    prefix = source_reference.PREFIX
     return conn.execute(
-        "select n.id,n.title from syllabus_node n join setting s on s.key=?||n.id "
-        "where case when typeof(s.value_json)='text' and json_valid(s.value_json) "
+        "select substr(s.key,?) as id,n.title from setting s "
+        "left join syllabus_node n on n.id=substr(s.key,?) "
+        "where substr(s.key,1,?)=? and case when typeof(s.value_json)='text' and json_valid(s.value_json) "
         "then json_extract(s.value_json,'$.document_id')=? "
         "and json_extract(s.value_json,'$.chunk_id')=? else 0 end "
-        "order by n.id limit 2",
-        (source_reference.PREFIX, doc_id, chunk_id),
+        "order by s.key limit 2",
+        (len(prefix) + 1, len(prefix) + 1, len(prefix), prefix, doc_id, chunk_id),
     ).fetchall()
 
 
@@ -87,7 +91,9 @@ def _questions(conn: sqlite3.Connection, node_id: str) -> list[LinkedQuestion]:
     return out
 
 
-def related(conn: sqlite3.Connection, doc_id: int, chunk_id: int) -> RelevanceOut:
+def related(
+    conn: sqlite3.Connection, doc_id: int, chunk_id: int, *, roster: CheckedRoster | None
+) -> RelevanceOut:
     source = ComparedPassage.model_validate(annotations.preview(conn, doc_id, chunk_id))
     nodes = _mapped_nodes(conn, doc_id, chunk_id)
     if not nodes:
@@ -95,7 +101,7 @@ def related(conn: sqlite3.Connection, doc_id: int, chunk_id: int) -> RelevanceOu
     if len(nodes) > 1:
         return RelevanceOut(status="ambiguous", source=source, questions=[])
     node = nodes[0]
-    current = source_reference.read(conn, node["id"])
+    current = source_reference.read(conn, node["id"], roster=roster)
     if (
         current.status != "owner-mapped"
         or current.source is None

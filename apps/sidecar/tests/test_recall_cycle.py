@@ -4,14 +4,20 @@ from datetime import UTC, datetime, timedelta
 
 from jarvis.pyq.tags import add_manual, decide
 from jarvis.review import fsrs_service as review
+from jarvis.syllabus.ontology import FlatNode
 from tests.test_pyq_review_binding import create_due, due, local, seed, verify  # noqa: F401
 
 
+def roster(client, *, root_title="Root", include_first=True):
+    nodes = [FlatNode("root", None, root_title, "topic", None, 0, None, True, "owner")]
+    if include_first:
+        nodes.append(FlatNode("micro-1", "root", "First", "microtheme", None, 0, None, True, "owner"))
+    nodes.append(FlatNode("micro-2", "root", "Second", "microtheme", None, 1, None, True, "owner"))
+    client.app.state.jarvis.apply_ontology(nodes)
+
+
 def prepare(client, db, qid, node="micro-1"):
-    db.execute(
-        "insert or ignore into syllabus_node(id,title,kind,reviewed) values (?,?,'microtheme',1)",
-        (node, node),
-    )
+    roster(client)
     seed(db, qid)
     verify(client, qid)
     add_manual(db, qid, node)
@@ -102,7 +108,6 @@ def test_preview_and_tag_change_cannot_create_current_anchor(local, monkeypatch)
     answer = client.post(f"/review/cards/{cid}/answer", json={"revision": row["revision"], "chosen_index": 1})
     assert answer.is_success
     decide(db, "cycle-tag", "micro-1", "reject")
-    db.execute("insert into syllabus_node(id,title,kind,reviewed) values ('micro-2','New','microtheme',1)")
     add_manual(db, "cycle-tag", "micro-2")
     rate = client.post(
         f"/review/cards/{cid}/rate",
@@ -133,6 +138,7 @@ def test_ambiguous_or_future_evidence_stays_unknown_and_same_schema_backup(local
     from jarvis.db.migrate import connect
     from jarvis.review.cycles import snapshot
     from jarvis.study_backup import create_backup, restore_backup
+    from jarvis.syllabus.active_ontology import checked_roster
 
     client, db = local
     cid = prepare(client, db, "cycle-backup")
@@ -145,8 +151,12 @@ def test_ambiguous_or_future_evidence_stays_unknown_and_same_schema_backup(local
     assert original["groups"][0]["stage_counts"] == [1, 0, 0, 0]
     changes = db.total_changes
     assert report(client) == original and db.total_changes == changes
-    assert snapshot(db, now[0] - timedelta(days=2))["groups"][0]["unknown_cards"] == 1
-    db.execute("insert into syllabus_node(id,title,kind,reviewed) values ('micro-2','Other','microtheme',1)")
+    assert (
+        snapshot(db, now[0] - timedelta(days=2), roster=checked_roster(db, available=True))["groups"][0][
+            "unknown_cards"
+        ]
+        == 1
+    )
     add_manual(db, "cycle-backup", "micro-2")
     assert report(client)["unassigned_cards"] == 1
     assert report(client)["groups"] == []
@@ -156,7 +166,8 @@ def test_ambiguous_or_future_evidence_stays_unknown_and_same_schema_backup(local
     create_backup(Path(db.execute("pragma database_list").fetchone()[2]), archive)
     restore_backup(archive, restored)
     with closing(connect(restored)) as copy:
-        assert snapshot(copy, now[0]) == original
+        assert snapshot(copy, now[0], roster=None)["unassigned_cards"] == 1
+        assert copy.execute("select count(*) from review_cycle_binding").fetchone()[0] == 2
     # Source edition mismatch fails closed rather than claiming historic stages as current.
     db.execute("update pyq set source_sha256=? where id='cycle-backup'", ("e" * 64,))
     assert report(client)["groups"] == []
@@ -215,3 +226,177 @@ def test_canonical_tag_link_must_exist_at_answer_rate_and_view(local, monkeypatc
         "values ('pyq','cycle-link','node','orphan','tag')"
     )
     assert report(client)["groups"] == []
+
+
+def test_roster_removal_ancestor_aba_and_stale_answer(local, monkeypatch):  # noqa: F811
+    client, db = local
+    cid = prepare(client, db, "cycle-roster")
+    now = [datetime(2027, 1, 1, 8, tzinfo=UTC)]
+    monkeypatch.setattr(review, "_utc", lambda supplied: supplied or now[0])
+    complete(client, db, cid)
+    now[0] += timedelta(days=1)
+    complete(client, db, cid)
+    assert report(client)["groups"][0]["stage_counts"] == [1, 0, 0, 0]
+    roster(client, include_first=False)
+    assert db.execute("select count(*) from syllabus_node where id='micro-1'").fetchone()[0] == 1
+    assert report(client)["unassigned_cards"] == 1
+    roster(client)
+    assert report(client)["groups"][0]["unknown_cards"] == 1
+    now[0] += timedelta(days=1)
+    complete(client, db, cid)
+    now[0] += timedelta(days=1)
+    db.execute("update card set due='2000-01-01T00:00:00+00:00' where id=?", (cid,))
+    row = due(client)[0]
+    route = f"/review/cards/{cid}"
+    answer = client.post(route + "/answer", json={"revision": row["revision"], "chosen_index": 1})
+    assert answer.is_success
+    roster(client, root_title="Renamed")
+    roster(client)
+    assert client.post(
+        route + "/rate",
+        json={"revision": row["revision"], "rating": 3, "answer_receipt": answer.json()["answer_receipt"]},
+    ).is_success
+    assert db.execute("select count(*) from review_cycle_binding").fetchone()[0] == 3
+    assert db.execute("select count(*) from review_objective_evidence").fetchone()[0] == 4
+    assert report(client)["groups"][0]["unknown_cards"] == 1
+
+
+def test_observed_unrelated_corruption_latches_but_reviews_continue(local, monkeypatch):  # noqa: F811
+    client, db = local
+    cid = prepare(client, db, "cycle-invalid")
+    now = [datetime(2027, 1, 1, 8, tzinfo=UTC)]
+    monkeypatch.setattr(review, "_utc", lambda supplied: supplied or now[0])
+    complete(client, db, cid)
+    now[0] += timedelta(days=1)
+    db.execute("update syllabus_node set title='Corrupt' where id='micro-2'")
+    complete(client, db, cid)
+    assert not client.app.state.jarvis.ontology_available
+    assert db.execute("select count(*) from ontology_loaded_state").fetchone()[0] == 0
+    assert db.execute("select count(*) from review_cycle_binding").fetchone()[0] == 1
+    assert db.execute("select count(*) from review_objective_evidence").fetchone()[0] == 2
+    db.execute("update syllabus_node set title='Second' where id='micro-2'")
+    assert report(client)["unassigned_cards"] == 1
+    roster(client)
+    assert report(client)["groups"][0]["unknown_cards"] == 1
+
+
+def test_legacy_cycle_receipt_is_not_retrofitted(local, monkeypatch):  # noqa: F811
+    import hashlib
+    import json
+
+    from jarvis.pyq.review_binding import bound_source
+
+    client, db = local
+    cid = prepare(client, db, "cycle-v1")
+    now = [datetime(2027, 1, 1, 8, tzinfo=UTC)]
+    monkeypatch.setattr(review, "_utc", lambda supplied: supplied or now[0])
+    complete(client, db, cid)
+    qid = db.execute("select question_id from card where id=?", (cid,)).fetchone()[0]
+    source = bound_source(db, qid)
+    tag = db.execute(
+        "select n.id,n.parent_id,n.title,n.source,n.paper,n.reviewed,t.source,t.created_at "
+        "from pyq_tag t join syllabus_node n on n.id=t.node_id where t.pyq_id=?",
+        (source["question_id"],),
+    ).fetchone()
+    old = hashlib.sha256(
+        json.dumps(
+            ["review-cycle-v1", qid, source["question_id"], source["revision"], list(tag)], ensure_ascii=False
+        ).encode()
+    ).hexdigest()
+    db.execute("update review_cycle_binding set fingerprint=?", (old,))
+    assert report(client)["groups"][0]["unknown_cards"] == 1
+    now[0] += timedelta(days=1)
+    complete(client, db, cid)
+    assert report(client)["groups"][0]["stage_counts"] == [0, 0, 0, 0]
+    assert (
+        db.execute("select count(*) from review_cycle_binding where fingerprint=?", (old,)).fetchone()[0] == 1
+    )
+
+
+def test_strict_startup_failure_retires_cycle_before_same_edition_restart(tmp_path, monkeypatch):
+    import pytest
+    from fastapi.testclient import TestClient
+
+    from jarvis.app import create_app
+    from jarvis.syllabus.ontology import PACKAGED_SYLLABUS_FILES, OntologyError
+    from tests.test_ca_roster_integrity import strict_roster
+    from tests.test_pyq_review_binding import TOKEN, H
+
+    directory, data = tmp_path / "syllabus", tmp_path / "profile"
+    strict_roster(directory)
+
+    def launch():
+        return create_app(
+            TOKEN, syllabus_dir=directory, data_dir=data, strict_config=True, provider_builder=lambda *_: {}
+        )
+
+    first = launch()
+    now = [datetime(2027, 1, 1, 8, tzinfo=UTC)]
+    monkeypatch.setattr(review, "_utc", lambda supplied: supplied or now[0])
+    with TestClient(first, headers=H) as client:
+        db = first.state.jarvis.conn
+        seed(db, "strict-cycle")
+        verify(client, "strict-cycle")
+        add_manual(db, "strict-cycle", "micro")
+        cid = create_due(client, db, "strict-cycle")
+        complete(client, db, cid)
+        now[0] += timedelta(days=1)
+        complete(client, db, cid)
+        assert report(client)["groups"][0]["stage_counts"] == [1, 0, 0, 0]
+    first.state.jarvis.conn.close()
+    (directory / PACKAGED_SYLLABUS_FILES[0]).unlink()
+    with pytest.raises(OntologyError):
+        launch()
+    strict_roster(directory)
+    second = launch()
+    with TestClient(second, headers=H) as client:
+        assert report(client)["groups"][0]["unknown_cards"] == 1
+        assert (
+            second.state.jarvis.conn.execute("select count(*) from review_cycle_binding").fetchone()[0] == 2
+        )
+        now[0] += timedelta(days=1)
+        complete(client, second.state.jarvis.conn, cid)
+        assert report(client)["groups"][0]["stage_counts"] == [0, 0, 0, 0]
+    second.state.jarvis.conn.close()
+
+
+def test_insights_and_rating_each_observe_one_roster_snapshot(local, monkeypatch):  # noqa: F811
+    from jarvis.routers import review as router
+
+    client, db = local
+    cid = prepare(client, db, "cycle-rating")
+    prepare(client, db, "cycle-neighbor")
+    now = [datetime(2027, 1, 1, 8, tzinfo=UTC)]
+    monkeypatch.setattr(review, "_utc", lambda supplied: supplied or now[0])
+    complete(client, db, cid)
+    original = router.checked_roster
+    calls = []
+
+    def checked(conn, *, available):
+        assert conn.in_transaction
+        calls.append(available)
+        return original(conn, available=available)
+
+    monkeypatch.setattr(router, "checked_roster", checked)
+    assert report(client)["groups"][0]["eligible_cards"] == 2
+    assert calls == [True]
+    calls.clear()
+    now[0] += timedelta(days=1)
+    db.execute("update card set due='2000-01-01T00:00:00+00:00' where id=?", (cid,))
+    row = next(item for item in due(client) if item["card_id"] == cid)
+    route = f"/review/cards/{cid}"
+    answer = client.post(route + "/answer", json={"revision": row["revision"], "chosen_index": 1})
+    assert answer.is_success and calls == [True]
+    calls.clear()
+    db.execute("update ontology_loaded_state set roster_sha256=?", ("a" * 64,))
+    assert client.post(
+        route + "/rate",
+        json={"revision": row["revision"], "rating": 3, "answer_receipt": answer.json()["answer_receipt"]},
+    ).is_success
+    assert calls == [True] and not client.app.state.jarvis.ontology_available
+    assert db.execute("select count(*) from review_cycle_binding").fetchone()[0] == 1
+    assert db.execute("select count(*) from review_objective_evidence").fetchone()[0] == 2
+    roster(client)
+    db.execute("update syllabus_node set title='Bad' where id='micro-2'")
+    assert report(client)["unassigned_cards"] == 2
+    assert not client.app.state.jarvis.ontology_available

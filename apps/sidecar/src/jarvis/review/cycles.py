@@ -8,12 +8,17 @@ import sqlite3
 from datetime import UTC, datetime, timedelta
 
 from jarvis.pyq.review_binding import bound_source
+from jarvis.syllabus.active_ontology import CheckedRoster, active_microtheme
 
 STAGE_DAYS = (1, 3, 7, 14)
 
 
-def current_binding(conn: sqlite3.Connection, question_id: int) -> dict | None:
+def current_binding(
+    conn: sqlite3.Connection, question_id: int, *, roster: CheckedRoster | None = None
+) -> dict | None:
     """Only owner-confirmed PYQ and one exact accepted, reviewed microtheme are supported."""
+    if roster is None:
+        return None
     source = bound_source(conn, question_id)
     if source is None:
         return None
@@ -39,9 +44,21 @@ def current_binding(conn: sqlite3.Connection, question_id: int) -> dict | None:
     }
     if linked != {node["id"]}:
         return None
+    active = active_microtheme(conn, node["id"], roster=roster)
+    if active is None:
+        return None
     fingerprint = hashlib.sha256(
         json.dumps(
-            ["review-cycle-v1", question_id, source["question_id"], source["revision"], list(node)],
+            [
+                "review-cycle-v2",
+                question_id,
+                source["question_id"],
+                source["revision"],
+                list(node),
+                active.generation,
+                active.roster_sha256,
+                active.lineage_sha256,
+            ],
             ensure_ascii=False,
         ).encode()
     ).hexdigest()
@@ -82,7 +99,7 @@ def _stage(conn: sqlite3.Connection, card_id: int, binding: dict, at: datetime) 
     return None if anchor is None else stage
 
 
-def snapshot(conn: sqlite3.Connection, now: datetime) -> dict:
+def snapshot(conn: sqlite3.Connection, now: datetime, *, roster: CheckedRoster | None = None) -> dict:
     at = now.astimezone(UTC)
     groups: dict[str, dict] = {}
     unknown = 0
@@ -90,7 +107,7 @@ def snapshot(conn: sqlite3.Connection, now: datetime) -> dict:
         "select k.id,k.question_id,q.source,q.pyq_id from card k join question q on q.id=k.question_id "
         "where k.suspended=0 and q.status='active' order by k.id"
     ):
-        binding = current_binding(conn, row["question_id"]) if row["source"] == "pyq" else None
+        binding = current_binding(conn, row["question_id"], roster=roster) if row["source"] == "pyq" else None
         if binding is None:
             unknown += 1
             continue
@@ -125,7 +142,10 @@ def snapshot(conn: sqlite3.Connection, now: datetime) -> dict:
             "Historical checkpoints per card, not microtheme mastery. One correct first app-tracked answer "
             "rated Hard/Good/Easy starts an anchor; each next checkpoint needs both the minimum delay since "
             "last logged practice and since the previous checkpoint. Only current exact, owner-confirmed "
-            "PYQ source editions with one accepted reviewed microtheme and its canonical graph link qualify. "
+            "PYQ source editions with one accepted reviewed microtheme, canonical graph link, and matching "
+            "current loaded ontology generation, roster and lineage qualify. Older or restored "
+            "cycle evidence "
+            "remains historical and does not advance current checkpoints. "
             "Legacy, previewed, wrong, unrated, Again and unbound answers do not advance. "
             "Counts are cumulative; multiple cards cannot combine their stages."
         ),

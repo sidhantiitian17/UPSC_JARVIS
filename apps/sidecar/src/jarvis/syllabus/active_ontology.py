@@ -164,8 +164,13 @@ class ActiveNode:
     path: list[dict]
 
 
-def active_microtheme(
-    conn: sqlite3.Connection, node_id: str, *, roster: CheckedRoster | None
+def active_node(
+    conn: sqlite3.Connection,
+    node_id: str,
+    *,
+    roster: CheckedRoster | None,
+    kind: str | None = None,
+    require_reviewed: bool = False,
 ) -> ActiveNode | None:
     if roster is None:
         return None
@@ -190,7 +195,9 @@ def active_microtheme(
         ).fetchone()
         if row is None:
             return None
-        if not path and (row["kind"] != "microtheme" or row["reviewed"] != 1):
+        if not path and (
+            (kind is not None and row["kind"] != kind) or (require_reviewed and row["reviewed"] != 1)
+        ):
             return None
         path.append(row)
         current = row["parent_id"]
@@ -209,3 +216,9 @@ def active_microtheme(
         lineage_sha256=lineage,
         path=[{"node_id": row["id"], "title": row["title"], "kind": row["kind"]} for row in reversed(path)],
     )
+
+
+def active_microtheme(
+    conn: sqlite3.Connection, node_id: str, *, roster: CheckedRoster | None
+) -> ActiveNode | None:
+    return active_node(conn, node_id, roster=roster, kind="microtheme", require_reviewed=True)

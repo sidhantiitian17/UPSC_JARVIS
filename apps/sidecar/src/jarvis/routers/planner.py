@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import sqlite3
+from contextlib import contextmanager
 from datetime import UTC, date, datetime
 from typing import Annotated
 
@@ -7,9 +9,10 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from jarvis.db.migrate import transaction
-from jarvis.planner import intention, mock_calendar, multiday, start_delay, topic_day
+from jarvis.planner import intention, long_range, mock_calendar, multiday, start_delay, topic_day
 from jarvis.planner.service import build_horizon, commit_plan, planner_status, preview_plan, recovery_preview
 from jarvis.state import AppState
+from jarvis.syllabus.active_ontology import authority_write
 
 
 class PlanIn(BaseModel):
@@ -111,13 +114,29 @@ def current_time() -> datetime:
     return datetime.now(UTC)
 
 
+@contextmanager
+def planner_access(state: AppState):
+    """Route boundary only: never inspect capacity in an unresolved transaction."""
+    with state.lock:
+        if not state.planner_snapshot_available():
+            raise HTTPException(503, "Local planner transaction unresolved; reopen the local engine.")
+        try:
+            yield
+        finally:
+            if state.conn.in_transaction:
+                # An authorized route has finished without closing its transaction.
+                # Even if an unrelated operation later clears it, do not revive
+                # capacity authority on this connection.
+                state.planner_authority_unavailable = True
+
+
 def build_router(state: AppState) -> APIRouter:
     router = APIRouter(prefix="/planner", tags=["planner"])
 
     @router.get("/intention", response_model=intention.IntentionSnapshot)
     def get_intention() -> intention.IntentionSnapshot:
         try:
-            with state.lock:
+            with planner_access(state):
                 return intention.snapshot(state.conn, current_time())
         except intention.IntentionConflict as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -125,7 +144,7 @@ def build_router(state: AppState) -> APIRouter:
     @router.put("/intention", response_model=intention.IntentionSnapshot)
     def put_intention(body: intention.SaveIntention) -> intention.IntentionSnapshot:
         try:
-            with state.lock, transaction(state.conn):
+            with planner_access(state), transaction(state.conn):
                 return intention.save(state.conn, body, current_time())
         except intention.IntentionConflict as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -135,20 +154,20 @@ def build_router(state: AppState) -> APIRouter:
     @router.post("/intention/clear", response_model=intention.IntentionSnapshot)
     def clear_intention(body: intention.ClearIntention) -> intention.IntentionSnapshot:
         try:
-            with state.lock, transaction(state.conn):
+            with planner_access(state), transaction(state.conn):
                 return intention.clear(state.conn, body, current_time())
         except intention.IntentionConflict as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @router.post("/recovery", response_model=RecoveryOut)
     def recovery(body: RecoveryIn) -> dict:
-        with state.lock:
+        with planner_access(state):
             return recovery_preview(state.conn, body.remaining_minutes, current_time())
 
     @router.post("/multiday-recovery", response_model=multiday.RecoveryDraft)
     def multiday_recovery(body: multiday.RecoveryRequest) -> multiday.RecoveryDraft:
         try:
-            with state.lock:
+            with planner_access(state):
                 # Bind a consistent read snapshot without persisting any plan or evidence.
                 state.conn.execute("begin")
                 try:
@@ -160,60 +179,140 @@ def build_router(state: AppState) -> APIRouter:
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+    @router.get("/long-range/eligible", response_model=long_range.Eligible)
+    def long_range_eligible() -> long_range.Eligible:
+        with planner_access(state):
+            try:
+                state.conn.execute("begin")
+                try:
+                    return long_range.eligible(state.conn, available=state.ontology_available)
+                finally:
+                    state.conn.execute("rollback")
+            except long_range.OntologyIntegrityConflict:
+                # Retirement is the only permitted write; healthy previews are read-only.
+                state.invalidate_ontology()
+                raise HTTPException(
+                    409, "Current syllabus roster integrity failed; reload before planning."
+                ) from None
+            except (long_range.Conflict, sqlite3.Error):
+                raise HTTPException(
+                    409, "Current syllabus roster unavailable; reload before planning."
+                ) from None
+
+    @router.post("/long-range", response_model=long_range.Draft)
+    def long_range_draft(body: long_range.LongRangeRequest) -> long_range.Draft:
+        with planner_access(state):
+            try:
+                state.conn.execute("begin")
+                try:
+                    return long_range.preview(
+                        state.conn, body, current_time(), available=state.ontology_available
+                    )
+                finally:
+                    state.conn.execute("rollback")
+            except long_range.OntologyIntegrityConflict:
+                state.invalidate_ontology()
+                raise HTTPException(
+                    409, "Current syllabus roster integrity failed; reload before planning."
+                ) from None
+            except (long_range.Conflict, topic_day.Conflict, mock_calendar.Conflict) as exc:
+                raise HTTPException(409, str(exc)) from None
+            except sqlite3.Error:
+                raise HTTPException(409, "Local planning evidence unavailable.") from None
+            except (ValueError, OverflowError) as exc:
+                raise HTTPException(422, str(exc)) from None
+
     @router.post("/horizon", response_model=HorizonOut)
     def horizon(body: HorizonIn) -> dict:
         try:
-            with state.lock:
+            with planner_access(state):
                 return build_horizon(state.conn, body.exam_date, body.weekdays, body.free_hours)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @router.post("/topic-day", response_model=topic_day.TopicDayOut)
     def topic_preview(body: topic_day.TopicDayIn) -> dict:
-        try:
-            with state.lock:
-                return topic_day.preview(state.conn, body, current_time())
-        except (mock_calendar.Conflict, topic_day.Conflict) as exc:
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
-        except ValueError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        with planner_access(state):
+            try:
+                state.conn.execute("begin")
+                try:
+                    roster = topic_day.current_roster(state.conn, available=state.ontology_available)
+                    return topic_day.preview(state.conn, body, current_time(), roster=roster)
+                finally:
+                    state.conn.execute("rollback")
+            except topic_day.OntologyIntegrityConflict as exc:
+                state.invalidate_ontology()
+                raise HTTPException(409, str(exc)) from None
+            except (mock_calendar.Conflict, topic_day.Conflict) as exc:
+                raise HTTPException(409, detail=str(exc)) from None
+            except sqlite3.Error:
+                raise HTTPException(503, "Local planning evidence unavailable.") from None
+            except ValueError as exc:
+                raise HTTPException(422, detail=str(exc)) from None
 
     @router.get("/topic-schedule", response_model=topic_day.TopicScheduleView)
     def topic_schedule(day: date) -> topic_day.TopicScheduleView:
-        try:
-            with state.lock:
-                return topic_day.schedule_view(state.conn, day)
-        except topic_day.Conflict as exc:
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        with planner_access(state):
+            try:
+                state.conn.execute("begin")
+                try:
+                    roster = (
+                        topic_day.current_roster(state.conn, available=True)
+                        if state.ontology_available
+                        else None
+                    )
+                    return topic_day.schedule_view(state.conn, day, roster=roster)
+                finally:
+                    state.conn.execute("rollback")
+            except topic_day.OntologyIntegrityConflict:
+                # Preserve the historical reservation even while authority is retired.
+                state.invalidate_ontology()
+                try:
+                    return topic_day.schedule_view(state.conn, day)
+                except topic_day.Conflict as exc:
+                    raise HTTPException(409, detail=str(exc)) from None
+            except topic_day.Conflict as exc:
+                raise HTTPException(409, detail=str(exc)) from None
+            except sqlite3.Error:
+                raise HTTPException(503, "Local planning evidence unavailable.") from None
 
     @router.post("/topic-schedule/confirm", response_model=topic_day.TopicScheduleView)
     def confirm_topic_day(body: topic_day.ConfirmTopicDay) -> topic_day.TopicScheduleView:
-        try:
-            with state.lock, transaction(state.conn):
-                return topic_day.confirm(state.conn, body, current_time())
-        except (mock_calendar.Conflict, topic_day.Conflict) as exc:
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
-        except ValueError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        with planner_access(state):
+            try:
+                with authority_write(state.conn):
+                    roster = topic_day.current_roster(state.conn, available=state.ontology_available)
+                    return topic_day.confirm(state.conn, body, current_time(), roster=roster)
+            except topic_day.OntologyIntegrityConflict as exc:
+                state.invalidate_ontology()
+                raise HTTPException(409, str(exc)) from None
+            except (mock_calendar.Conflict, topic_day.Conflict) as exc:
+                raise HTTPException(409, detail=str(exc)) from None
+            except sqlite3.Error:
+                raise HTTPException(503, "Local planner write unavailable; retry after recovery.") from None
+            except ValueError as exc:
+                raise HTTPException(422, detail=str(exc)) from None
 
     @router.post("/topic-schedule/clear", response_model=topic_day.TopicScheduleView)
     def clear_topic_day(body: topic_day.ClearTopicDay) -> topic_day.TopicScheduleView:
         try:
-            with state.lock, transaction(state.conn):
+            with planner_access(state), authority_write(state.conn):
                 return topic_day.clear(state.conn, body)
         except topic_day.Conflict as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except sqlite3.Error:
+            raise HTTPException(503, "Local planner write unavailable; retry after recovery.") from None
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @router.post("/plan", response_model=DailyPreview)
     def plan(body: PlanIn) -> dict:
-        with state.lock:
+        with planner_access(state):
             return preview_plan(state.conn, body.free_hours, current_time())
 
     @router.post("/commit", response_model=Committed)
     def commit(body: CommitIn) -> dict:
-        with state.lock, transaction(state.conn):
+        with planner_access(state), transaction(state.conn):
             now = current_time()
             try:
                 if topic_day.has_schedule(state.conn, now.astimezone().date()):
@@ -234,18 +333,18 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.get("/status", response_model=StatusOut)
     def status() -> dict:
-        with state.lock:
+        with planner_access(state):
             return planner_status(state.conn)
 
     @router.get("/start-delay", response_model=start_delay.StartDelayOut)
     def get_start_delay(day: date | None = None) -> start_delay.StartDelayOut:
-        with state.lock:
+        with planner_access(state):
             return start_delay.snapshot(state.conn, current_time(), day)
 
     @router.put("/start-delay", response_model=start_delay.StartDelayOut)
     def set_start_delay(body: start_delay.ScheduleRequest) -> start_delay.StartDelayOut:
         try:
-            with state.lock, transaction(state.conn):
+            with planner_access(state), transaction(state.conn):
                 return start_delay.schedule(state.conn, body, current_time())
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -253,7 +352,7 @@ def build_router(state: AppState) -> APIRouter:
     @router.post("/start-delay/link", response_model=start_delay.StartDelayOut)
     def link_start_delay(body: start_delay.LinkRequest) -> start_delay.StartDelayOut:
         try:
-            with state.lock, transaction(state.conn):
+            with planner_access(state), transaction(state.conn):
                 return start_delay.link_session(state.conn, body, current_time())
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc

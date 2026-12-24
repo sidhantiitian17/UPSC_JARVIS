@@ -1,0 +1,180 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, expect, it, vi, type Mock } from 'vitest'
+import { BackwardPlanner } from './backward-planner'
+import { localStudyDay } from '../today/daily-coach'
+
+const path = '/planner/long-range'
+const roster = {
+  ontology_generation: 'a'.repeat(64),
+  roster_sha256: 'b'.repeat(64),
+  nodes: [
+    {
+      node_id: 'gs1.fixture',
+      title: 'Fixture microtheme',
+      path: [
+        { node_id: 'gs1', title: 'Paper', kind: 'paper' },
+        { node_id: 'gs1.fixture', title: 'Fixture microtheme', kind: 'microtheme' }
+      ],
+      lineage_sha256: 'c'.repeat(64)
+    }
+  ]
+}
+const today = localStudyDay(new Date())
+const next = (day: string, count: number): string =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + count * 86400000).toISOString().slice(0, 10)
+const exam = next(today, 2)
+const request = {
+  start_day: today,
+  deadline_day: exam,
+  expected_generation: roster.ontology_generation,
+  targets: [{ node_id: 'gs1.fixture', remaining_minutes: 120, lineage_sha256: 'c'.repeat(64) }],
+  weekday_capacity: [60, null, null, null, null, null, null],
+  day_overrides: [
+    { day: today, capacity_minutes: 60 },
+    { day: next(today, 1), capacity_minutes: null }
+  ],
+  revision_buffer_days: 0,
+  review_reserve_minutes: 0
+}
+const day = {
+  day: today,
+  capacity_minutes: 60,
+  mock_booked_minutes: 0,
+  existing_commitment_minutes: 0,
+  recorded_focus_seconds: 0,
+  review_reserve_minutes: 0,
+  mock_reserved_minutes: 0,
+  commitment_reserved_minutes: 0,
+  elapsed_reserved_minutes: 0,
+  review_reserved_minutes: 0,
+  revision_reserved_minutes: 0,
+  study_available_minutes: 60,
+  allocated_minutes: 60,
+  unallocated_minutes: 0,
+  overbooked_minutes: 0,
+  status: 'ready',
+  allocations: [{ node_id: 'gs1.fixture', minutes: 60 }]
+}
+const unknown = {
+  ...day,
+  day: next(today, 1),
+  capacity_minutes: null,
+  mock_reserved_minutes: null,
+  commitment_reserved_minutes: null,
+  elapsed_reserved_minutes: null,
+  review_reserved_minutes: null,
+  revision_reserved_minutes: null,
+  study_available_minutes: null,
+  allocated_minutes: 0,
+  unallocated_minutes: null,
+  overbooked_minutes: null,
+  status: 'unknown',
+  allocations: []
+}
+const plan = {
+  today,
+  ontology_generation: roster.ontology_generation,
+  roster_sha256: roster.roster_sha256,
+  start_day: today,
+  deadline_day: exam,
+  days: [day, unknown],
+  targets: [
+    {
+      node_id: 'gs1.fixture',
+      title: 'Fixture microtheme',
+      requested_minutes: 120,
+      allocated_minutes: 60,
+      shortfall_minutes: 60
+    }
+  ],
+  total_requested_minutes: 120,
+  total_allocated_minutes: 60,
+  total_shortfall_minutes: 60,
+  unknown_days: 1,
+  preview_digest: 'd'.repeat(64),
+  preview_only: true,
+  notes: ['Owner workload only.']
+}
+type FixtureApi = (input: { method: string; path: string; body?: unknown }) => Promise<{
+  status: number
+  body: typeof roster | typeof plan
+}>
+
+function setup(): Mock<FixtureApi> {
+  const api = vi.fn(async (input: { method: string; path: string; body?: unknown }) => ({
+    status: 200,
+    body: input.method === 'GET' ? roster : plan
+  }))
+  vi.stubGlobal('jarvis', { api })
+  render(<BackwardPlanner />)
+  return api
+}
+afterEach(() => vi.unstubAllGlobals())
+async function prepare(): Promise<void> {
+  fireEvent.click(screen.getByRole('button', { name: 'Plan backward from exam date' }))
+  await screen.findByText(/1 locally reviewed active microthemes/)
+  fireEvent.change(screen.getByLabelText('Exam deadline date (excluded)'), {
+    target: { value: exam }
+  })
+  fireEvent.change(screen.getByLabelText('Monday minutes'), { target: { value: '60' } })
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Paper / Fixture microtheme' }))
+  expect(screen.getByRole('button', { name: 'Preview backward study plan' })).toBeDisabled()
+  fireEvent.change(screen.getByLabelText('Remaining minutes for Fixture microtheme'), {
+    target: { value: '120' }
+  })
+  fireEvent.click(screen.getByText('Optional one-day capacity overrides'))
+  fireEvent.click(screen.getByRole('button', { name: 'Add capacity override' }))
+  fireEvent.change(screen.getByLabelText('Override date 1'), { target: { value: today } })
+  fireEvent.change(screen.getByLabelText('Override minutes 1'), { target: { value: '60' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Add capacity override' }))
+  fireEvent.change(screen.getByLabelText('Override date 2'), { target: { value: next(today, 1) } })
+}
+it('requires owner-selected workload and exact capacity; weekly preview is read-only and distinguishes unknown capacity', async () => {
+  const api = setup()
+  expect(api).not.toHaveBeenCalled()
+  await prepare()
+  expect(api).toHaveBeenCalledExactlyOnceWith({
+    method: 'GET',
+    path: `${path}/eligible`,
+    body: undefined
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Preview backward study plan' }))
+  expect(await screen.findByRole('heading', { name: 'Read-only plan preview' })).toBeVisible()
+  expect(api).toHaveBeenLastCalledWith({ method: 'POST', path, body: request })
+  expect(screen.getByText(/Not enough known study capacity/)).toBeVisible()
+  expect(screen.getByText(/60\/120 min allocated/)).toBeVisible()
+  expect(screen.getAllByRole('button', { name: /Week of / }).length).toBeLessThanOrEqual(2)
+  expect(screen.queryByText(/Capacity Unknown/)).not.toBeInTheDocument()
+  const week = screen.getAllByRole('button', { name: /Week of / }).at(-1)
+  if (!week) throw Error('missing week')
+  fireEvent.click(week)
+  expect(screen.getByText(/Capacity Unknown/)).toBeVisible()
+  expect(screen.queryByRole('button', { name: /commit|apply|save plan/i })).not.toBeInTheDocument()
+  expect(api).toHaveBeenCalledTimes(2)
+  fireEvent.change(screen.getByLabelText('Monday minutes'), { target: { value: '45' } })
+  expect(screen.queryByRole('heading', { name: 'Read-only plan preview' })).not.toBeInTheDocument()
+})
+it('stale ontology rejection invalidates owner selection and never retries automatically', async () => {
+  const api = setup()
+  await prepare()
+  api.mockResolvedValueOnce({ status: 409, body: { detail: 'stale' } } as never)
+  fireEvent.click(screen.getByRole('button', { name: 'Preview backward study plan' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(/ontology changed or is unavailable/)
+  expect(
+    screen.queryByLabelText('Remaining minutes for Fixture microtheme')
+  ).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Preview backward study plan' })).toBeDisabled()
+  expect(api).toHaveBeenCalledTimes(2)
+})
+it('refuses a malformed capacity receipt instead of showing false feasibility', async () => {
+  const api = setup()
+  await prepare()
+  api.mockResolvedValueOnce({ status: 200, body: { ...plan, total_shortfall_minutes: 0 } })
+  fireEvent.click(screen.getByRole('button', { name: 'Preview backward study plan' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(/Could not verify this preview/)
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Preview backward study plan' })).toBeEnabled()
+  )
+  expect(screen.queryByRole('heading', { name: 'Read-only plan preview' })).not.toBeInTheDocument()
+  expect(api).toHaveBeenCalledTimes(2)
+})

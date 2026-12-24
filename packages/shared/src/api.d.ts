@@ -1802,6 +1802,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/planner/long-range": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Long Range Draft */
+        post: operations["long_range_draft_planner_long_range_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/planner/long-range/eligible": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Long Range Eligible */
+        get: operations["long_range_eligible_planner_long_range_eligible_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/planner/multiday-recovery": {
         parameters: {
             query?: never;
@@ -3534,6 +3568,13 @@ export interface components {
             /** Text */
             text?: string | null;
         };
+        /** Allocation */
+        Allocation: {
+            /** Minutes */
+            minutes: number;
+            /** Node Id */
+            node_id: string;
+        };
         /** AnnotationCreate */
         AnnotationCreate: {
             /** Confirmed */
@@ -4557,15 +4598,6 @@ export interface components {
             /** Revision */
             revision: string;
         };
-        /** Day */
-        Day: {
-            /** Claimed Hours */
-            claimed_hours: number;
-            /** Date */
-            date: string;
-            /** Verified Hours */
-            verified_hours: number;
-        };
         /** DayOut */
         DayOut: {
             /** Date */
@@ -4649,6 +4681,50 @@ export interface components {
             scanned: boolean;
             /** Title */
             title: string;
+        };
+        /** Draft */
+        Draft: {
+            /** Days */
+            days: components["schemas"]["jarvis__planner__long_range__Day"][];
+            /**
+             * Deadline Day
+             * Format: date
+             */
+            deadline_day: string;
+            /** Notes */
+            notes: string[];
+            /** Ontology Generation */
+            ontology_generation: string;
+            /** Preview Digest */
+            preview_digest: string;
+            /**
+             * Preview Only
+             * @default true
+             * @constant
+             */
+            preview_only: true;
+            /** Roster Sha256 */
+            roster_sha256: string;
+            /**
+             * Start Day
+             * Format: date
+             */
+            start_day: string;
+            /** Targets */
+            targets: components["schemas"]["TargetResult"][];
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /** Total Allocated Minutes */
+            total_allocated_minutes: number;
+            /** Total Requested Minutes */
+            total_requested_minutes: number;
+            /** Total Shortfall Minutes */
+            total_shortfall_minutes: number;
+            /** Unknown Days */
+            unknown_days: number;
         };
         /** DraftDay */
         DraftDay: {
@@ -4853,6 +4929,26 @@ export interface components {
              * @enum {string}
              */
             status: "owner_reconfirmed_current_loaded_edition" | "pending_reconfirmation";
+        };
+        /** Eligible */
+        Eligible: {
+            /** Nodes */
+            nodes: components["schemas"]["EligibleNode"][];
+            /** Ontology Generation */
+            ontology_generation: string;
+            /** Roster Sha256 */
+            roster_sha256: string;
+        };
+        /** EligibleNode */
+        EligibleNode: {
+            /** Lineage Sha256 */
+            lineage_sha256: string;
+            /** Node Id */
+            node_id: string;
+            /** Path */
+            path: components["schemas"]["PathNode"][];
+            /** Title */
+            title: string;
         };
         /** EndIn */
         EndIn: {
@@ -5384,6 +5480,31 @@ export interface components {
             library_path: string | null;
             /** Vault Path */
             vault_path: string | null;
+        };
+        /** LongRangeRequest */
+        LongRangeRequest: {
+            /** Day Overrides */
+            day_overrides: components["schemas"]["Capacity"][];
+            /**
+             * Deadline Day
+             * Format: date
+             */
+            deadline_day: string;
+            /** Expected Generation */
+            expected_generation: string;
+            /** Review Reserve Minutes */
+            review_reserve_minutes: number;
+            /** Revision Buffer Days */
+            revision_buffer_days: number;
+            /**
+             * Start Day
+             * Format: date
+             */
+            start_day: string;
+            /** Targets */
+            targets: components["schemas"]["Target"][];
+            /** Weekday Capacity */
+            weekday_capacity: (number | null)[];
         };
         /** MainsAnswerEdit */
         MainsAnswerEdit: {
@@ -6076,6 +6197,22 @@ export interface components {
              */
             limitations: string;
         };
+        /** OntologyStamp */
+        OntologyStamp: {
+            /** Lineages */
+            lineages: {
+                [key: string]: string;
+            };
+            /** Ontology Generation */
+            ontology_generation: string;
+            /** Roster Sha256 */
+            roster_sha256: string;
+            /**
+             * Version
+             * @constant
+             */
+            version: 1;
+        };
         /** OutlineDelete */
         OutlineDelete: {
             /** Confirm */
@@ -6226,6 +6363,15 @@ export interface components {
             /** Expected Revision */
             expected_revision: string | null;
             patch: components["schemas"]["Patch"];
+        };
+        /** PathNode */
+        PathNode: {
+            /** Kind */
+            kind: string;
+            /** Node Id */
+            node_id: string;
+            /** Title */
+            title: string;
         };
         /** PendingIntention */
         PendingIntention: {
@@ -8202,6 +8348,28 @@ export interface components {
             /** Node Ids */
             node_ids: string[];
         };
+        /** Target */
+        Target: {
+            /** Lineage Sha256 */
+            lineage_sha256: string;
+            /** Node Id */
+            node_id: string;
+            /** Remaining Minutes */
+            remaining_minutes: number;
+        };
+        /** TargetResult */
+        TargetResult: {
+            /** Allocated Minutes */
+            allocated_minutes: number;
+            /** Node Id */
+            node_id: string;
+            /** Requested Minutes */
+            requested_minutes: number;
+            /** Shortfall Minutes */
+            shortfall_minutes: number;
+            /** Title */
+            title: string;
+        };
         /** Theme */
         Theme: {
             /** Accent */
@@ -8454,6 +8622,7 @@ export interface components {
             mock_reserved_minutes: number;
             /** Notes */
             notes: string[];
+            ontology_stamp?: components["schemas"]["OntologyStamp"] | null;
             /** Preview Digest */
             preview_digest: string;
             /** Review Eligible Now */
@@ -8498,6 +8667,8 @@ export interface components {
             /** Revision */
             revision: string;
             saved: components["schemas"]["ConfirmedTopicPlan"] | null;
+            /** Saved Authority Matches */
+            saved_authority_matches?: boolean | null;
         };
         /** TotalsOut */
         TotalsOut: {
@@ -8706,7 +8877,7 @@ export interface components {
             /** Claimed Hours */
             claimed_hours: number;
             /** Days */
-            days: components["schemas"]["Day"][];
+            days: components["schemas"]["jarvis__routers__insights__Day"][];
             /** Verified Hours */
             verified_hours: number;
             /** Verified Share */
@@ -8759,12 +8930,68 @@ export interface components {
             /** Verified Minutes */
             verified_minutes: number;
         };
+        /** Day */
+        jarvis__planner__long_range__Day: {
+            /**
+             * Allocated Minutes
+             * @default 0
+             */
+            allocated_minutes: number;
+            /** Allocations */
+            allocations?: components["schemas"]["Allocation"][];
+            /** Capacity Minutes */
+            capacity_minutes: number | null;
+            /** Commitment Reserved Minutes */
+            commitment_reserved_minutes?: number | null;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Elapsed Reserved Minutes */
+            elapsed_reserved_minutes?: number | null;
+            /** Existing Commitment Minutes */
+            existing_commitment_minutes: number | null;
+            /** Mock Booked Minutes */
+            mock_booked_minutes: number;
+            /** Mock Reserved Minutes */
+            mock_reserved_minutes?: number | null;
+            /** Overbooked Minutes */
+            overbooked_minutes?: number | null;
+            /** Recorded Focus Seconds */
+            recorded_focus_seconds: number | null;
+            /** Review Reserve Minutes */
+            review_reserve_minutes: number;
+            /** Review Reserved Minutes */
+            review_reserved_minutes?: number | null;
+            /** Revision Reserved Minutes */
+            revision_reserved_minutes?: number | null;
+            /**
+             * Status
+             * @default unknown
+             * @enum {string}
+             */
+            status: "ready" | "unknown" | "overbooked" | "revision-buffer";
+            /** Study Available Minutes */
+            study_available_minutes?: number | null;
+            /** Unallocated Minutes */
+            unallocated_minutes?: number | null;
+        };
         /** Status */
         jarvis__routers__antigravity_pair__Status: {
             /** Active */
             active: boolean;
             /** Proposal */
             proposal?: ("today" | "study" | "syllabus" | "pyq" | "mains" | "ca" | "insights" | "settings") | null;
+        };
+        /** Day */
+        jarvis__routers__insights__Day: {
+            /** Claimed Hours */
+            claimed_hours: number;
+            /** Date */
+            date: string;
+            /** Verified Hours */
+            verified_hours: number;
         };
         /** Status */
         jarvis__syllabus__source_reference__Status: {
@@ -8780,6 +9007,11 @@ export interface components {
              * @default https://upsc.gov.in/uploads/2026/05/Civil-Services-Preliminary-Examination-2026-Notice-E.pdf
              */
             official_notice: string;
+            /**
+             * Pending Reconfirmation
+             * @default false
+             */
+            pending_reconfirmation: boolean;
             source?: components["schemas"]["SourceEvidence"] | null;
             /**
              * Status
@@ -12762,6 +12994,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    long_range_draft_planner_long_range_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LongRangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    long_range_eligible_planner_long_range_eligible_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Eligible"];
                 };
             };
         };

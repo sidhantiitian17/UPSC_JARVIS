@@ -52,10 +52,7 @@ def test_reader_relevance_requires_owner_mapping_and_exact_pyq_revision(tmp_path
             "values ('suggested',?,'suggested','keyword','x')",
             (node,),
         )
-        conn.execute(
-            "insert into syllabus_node(id,title,kind) values ('other-node','Other synthetic topic','topic')"
-        )
-        assert client.post("/pyq/questions/other/tags", json={"node_id": "other-node"}).is_success
+        assert client.post("/pyq/questions/other/tags", json={"node_id": "gs2.governance"}).is_success
         before = conn.total_changes
         result = client.get(base)
         assert result.is_success, result.text
@@ -88,13 +85,13 @@ def test_reader_relevance_requires_owner_mapping_and_exact_pyq_revision(tmp_path
         assert client.get(base).json()["questions"][0]["revision"] != q["revision"]
 
         # Two independently mapped nodes are ambiguous, not a reason to guess.
-        other_mapping = map_node("other-node")
+        other_mapping = map_node("gs2.governance")
         assert client.get(base).json()["status"] == "ambiguous"
         assert client.get(base).json()["questions"] == []
         assert (
             client.request(
                 "DELETE",
-                "/syllabus/source-reference/other-node",
+                "/syllabus/source-reference/gs2.governance",
                 json={"expected_mapping_revision": other_mapping["mapping_revision"]},
             ).status_code
             == 204
