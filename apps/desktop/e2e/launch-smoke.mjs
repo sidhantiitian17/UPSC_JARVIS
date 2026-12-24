@@ -657,6 +657,14 @@ try {
         minutes: progress.body.today_minutes
       }
     })
+  // A break starts when the recall gate closes; the warm-up needs an idle timer.
+  const skipBreak = win.getByRole('button', { name: 'Skip break' })
+  const breakStarted = await skipBreak
+    .waitFor({ timeout: 10000 })
+    .then(() => true)
+    .catch(() => false)
+  check('a break starts after the recall gate', breakStarted)
+  if (breakStarted) await skipBreak.click()
   const warmupBefore = await warmupReceipts()
   const warmup = win.getByRole('region', { name: 'Two-minute start ritual' })
   await warmup.getByRole('button', { name: 'Start 2-minute warm-up' }).click()
