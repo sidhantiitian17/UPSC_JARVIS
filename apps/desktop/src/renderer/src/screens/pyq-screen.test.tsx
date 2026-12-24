@@ -541,6 +541,15 @@ describe('PYQ screen', () => {
     expect(screen.getByRole('button', { name: 'Original booklet checker' })).toBeVisible()
   })
 
+  it('offers batch tag suggestions beside the paper list without calling on open', async () => {
+    const api = setup({ papers: [paper()] })
+    render(<PyqScreen />)
+    expect(
+      await screen.findByRole('button', { name: 'Suggest tags for untagged questions' })
+    ).toBeEnabled()
+    expect(api).not.toHaveBeenCalledWith(expect.objectContaining({ path: '/pyq/suggest-tags' }))
+  })
+
   it('starts with an empty state whose single primary action imports the dataset', async () => {
     const api = setup()
     render(<PyqScreen />)

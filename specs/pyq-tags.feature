@@ -37,3 +37,10 @@ Feature: Tagging PYQs to syllabus nodes
     Then the rest of the app keeps responding
     And a tag the owner adds meanwhile is kept
     And a suggestion for text that changed meanwhile is discarded
+
+  Scenario: The owner starts a batch suggestion from PYQ Lab
+    Given imported questions
+    When the owner presses the batch suggestion button
+    Then one batch of at most 20 questions is requested and the counts are reported
+    And nothing is requested before the button is pressed
+    And the screen says suggestions count only after the owner accepts them

@@ -20,6 +20,7 @@ import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { CsatPanel } from '../csat/csat-panel'
 import { AttemptStrategyPanel } from '../pyq/attempt-strategy-panel'
+import { BatchTagCard } from '../pyq/batch-tag-card'
 import { BookletShelf } from '../pyq/booklet-shelf'
 import { CandidateThemesPanel } from '../pyq/candidate-themes-panel'
 import { BouncerList, BouncerMark } from '../pyq/bouncer-list'
@@ -533,6 +534,8 @@ export function PyqScreen({
           </ul>
         </Card>
       )}
+
+      {papers && papers.length > 0 && !open && <BatchTagCard />}
 
       {open && (
         <Card className="flex flex-col gap-3">
