@@ -436,13 +436,16 @@ export function ReaderView({
         loadedEdition?.documentId === documentId &&
         !locked &&
         !gate.annotationsLocked && (
-          <ScannedPageOcr
-            key={`${documentId}:${documentGeneration}:${page}:${loadedEdition.digest}`}
-            documentId={documentId}
-            page={page}
-            bookSha256={loadedEdition.digest}
-            onOpenPage={goTo}
-          />
+          <details className="shrink-0 text-sm">
+            <summary className="cursor-pointer text-muted">Scanned page OCR and transcript</summary>
+            <ScannedPageOcr
+              key={`${documentId}:${documentGeneration}:${page}:${loadedEdition.digest}`}
+              documentId={documentId}
+              page={page}
+              bookSha256={loadedEdition.digest}
+              onOpenPage={goTo}
+            />
+          </details>
         )}
       <div
         className={
@@ -511,6 +514,7 @@ export function ReaderView({
           <BookmarkPanel
             documentId={documentId}
             page={page}
+            readingOnly={doc?.id === documentId && doc.scanned}
             loadedBookSha256={
               loadedEdition?.documentId === documentId ? loadedEdition.digest : undefined
             }

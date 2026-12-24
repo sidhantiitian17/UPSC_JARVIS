@@ -95,6 +95,25 @@ describe('ReaderView', () => {
     expect(screen.getByRole('heading', { name: /polity/i })).toBeInTheDocument()
   })
 
+  it('opens a textless scanned book for reading only', async () => {
+    const { api } = setup({ ...DOC, scanned: true, chunks: 0 })
+    const { engine, renders } = fakeEngine()
+    render(<ReaderView documentId={7} engine={engine} onBack={() => {}} />)
+    await waitFor(() => expect(lastPage(renders)).toBe(4))
+    expect(await screen.findByText(/^Reading only\./)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /set start bookmark/i })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: /next page/i }))
+    await waitFor(() => expect(lastPage(renders)).toBe(5))
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({ method: 'PUT', path: '/library/documents/7/position' })
+      )
+    )
+    expect(api).not.toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'POST', path: '/sessions' })
+    )
+  })
+
   it('goes to next and previous pages and stops at the ends', async () => {
     setup({ ...DOC, last_page: 10 })
     const { engine, renders } = fakeEngine()

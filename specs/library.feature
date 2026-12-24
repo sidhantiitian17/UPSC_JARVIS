@@ -25,6 +25,13 @@ Feature: Library
     Then the document is stored flagged as scanned with a warning
     And no chunks are created
 
+  Scenario: A scanned PDF without text opens for reading only
+    Given a document flagged as scanned
+    When the owner opens it from the library
+    Then its pages, zoom and last reading position work as in any other book
+    And the reader says it is for reading only
+    And no bookmark, study session, recall question or progress credit can start from it
+
   Scenario: Only real PDF files are accepted
     Given a path that does not exist, is a folder, or is not a PDF
     When the owner adds it

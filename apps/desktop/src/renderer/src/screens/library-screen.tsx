@@ -227,9 +227,8 @@ export function LibraryScreen(): React.JSX.Element {
                   <button
                     type="button"
                     aria-label={`Open ${d.title}`}
-                    disabled={d.scanned}
                     onClick={() => setReader({ documentId: d.id, revision: 0 })}
-                    className="text-left font-semibold underline-offset-4 hover:underline disabled:no-underline"
+                    className="text-left font-semibold underline-offset-4 hover:underline"
                   >
                     {d.title}
                   </button>
@@ -246,7 +245,7 @@ export function LibraryScreen(): React.JSX.Element {
                     {d.page_count} pages · {d.chunks} chunks
                     {d.scanned && (
                       <span className="ml-2 rounded border border-warning px-1.5 text-xs text-warning">
-                        Scanned
+                        Scanned · reading only
                       </span>
                     )}
                   </span>
