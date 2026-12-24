@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
 import { SyllabusScreen } from './syllabus-screen'
 
 type N = {
@@ -63,7 +64,11 @@ afterEach(() => {
 describe('Syllabus screen', () => {
   it('shows a tree with top levels open and deeper levels collapsed', async () => {
     mockApi({ status: 200, body: TREE })
-    render(<SyllabusScreen />)
+    render(
+      <MemoryRouter>
+        <SyllabusScreen />
+      </MemoryRouter>
+    )
     const tree = await screen.findByRole('tree', { name: /syllabus/i })
     expect(within(tree).getByText('GS Paper II')).toBeInTheDocument()
     expect(within(tree).getByText('Constitution and Polity')).toBeInTheDocument()
@@ -72,7 +77,11 @@ describe('Syllabus screen', () => {
 
   it('expands and collapses a node and exposes aria-expanded', async () => {
     mockApi({ status: 200, body: TREE })
-    render(<SyllabusScreen />)
+    render(
+      <MemoryRouter>
+        <SyllabusScreen />
+      </MemoryRouter>
+    )
     const toggle = await screen.findByRole('button', { name: /expand constitution and polity/i })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     await userEvent.click(toggle)
@@ -86,7 +95,11 @@ describe('Syllabus screen', () => {
 
   it('labels every node as draft or reviewed using text, not colour alone', async () => {
     mockApi({ status: 200, body: TREE })
-    render(<SyllabusScreen />)
+    render(
+      <MemoryRouter>
+        <SyllabusScreen />
+      </MemoryRouter>
+    )
     await screen.findByRole('tree')
     expect(screen.getAllByText('Draft').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('Reviewed')).toBeInTheDocument()
@@ -94,7 +107,11 @@ describe('Syllabus screen', () => {
 
   it('shows an empty state with a single primary action when there are no nodes', async () => {
     mockApi({ status: 200, body: [] })
-    render(<SyllabusScreen />)
+    render(
+      <MemoryRouter>
+        <SyllabusScreen />
+      </MemoryRouter>
+    )
     expect(await screen.findByTestId('empty-state')).toBeInTheDocument()
     const primary = screen
       .getAllByRole('button')
@@ -104,7 +121,11 @@ describe('Syllabus screen', () => {
 
   it('shows a friendly error when the sidecar fails', async () => {
     mockApi({ status: 500, body: null })
-    render(<SyllabusScreen />)
+    render(
+      <MemoryRouter>
+        <SyllabusScreen />
+      </MemoryRouter>
+    )
     expect(await screen.findByRole('alert')).toHaveTextContent(/could not load the syllabus/i)
   })
 
@@ -119,7 +140,11 @@ describe('Syllabus screen', () => {
       api,
       status: async () => ({ ready: true })
     }
-    render(<SyllabusScreen />)
+    render(
+      <MemoryRouter>
+        <SyllabusScreen />
+      </MemoryRouter>
+    )
     await screen.findByRole('tree')
     await userEvent.click(screen.getByRole('button', { name: /reload syllabus files/i }))
     await waitFor(() =>
@@ -148,7 +173,11 @@ describe('Syllabus screen', () => {
       cov('gs2', { verified_pages: 12.5, target_pages: 50, percent: 25, sessions: 3 }),
       cov('gs2.polity', { verified_pages: 4, target_pages: null, percent: null, sessions: 1 })
     ])
-    render(<SyllabusScreen />)
+    render(
+      <MemoryRouter>
+        <SyllabusScreen />
+      </MemoryRouter>
+    )
     await screen.findByRole('tree')
     const bar = await screen.findByRole('progressbar', { name: /GS Paper II verified/i })
     expect(bar).toHaveAttribute('aria-valuenow', '25')
@@ -156,5 +185,78 @@ describe('Syllabus screen', () => {
     expect(screen.getByText(/12.5 pages verified/i)).toBeInTheDocument()
     expect(screen.getByText(/4 pages verified/i)).toBeInTheDocument()
     expect(screen.queryAllByRole('progressbar')).toHaveLength(1)
+  })
+})
+
+describe('linked current affairs navigation', () => {
+  it('offers explicit local navigation to the exact node without fetching headlines', async () => {
+    mockApi({ status: 200, body: TREE })
+    render(
+      <MemoryRouter>
+        <SyllabusScreen />
+      </MemoryRouter>
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: /expand constitution and polity/i })
+    )
+    const link = screen.getByRole('link', { name: 'Linked headlines for Fundamental Rights' })
+    expect(link).toHaveAttribute('href', '/ca/topic/gs2.polity.fr')
+  })
+})
+
+describe('syllabus mind map', () => {
+  it('follows exact branch edges and closes without losing tree expansion or making writes', async () => {
+    mockApi({ status: 200, body: TREE })
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <SyllabusScreen />
+      </MemoryRouter>
+    )
+    await user.click(await screen.findByRole('button', { name: 'Expand Constitution and Polity' }))
+    await user.click(screen.getByRole('button', { name: 'Mind map for GS Paper II' }))
+    const map = screen.getByRole('region', { name: 'Syllabus mind map' })
+    expect(within(map).getByRole('heading', { name: 'GS Paper II' })).toHaveFocus()
+    expect(
+      within(map).queryByRole('button', { name: 'Fundamental Rights' })
+    ).not.toBeInTheDocument()
+    await user.click(within(map).getByRole('button', { name: 'Constitution and Polity' }))
+    expect(within(map).getByRole('heading', { name: 'Constitution and Polity' })).toHaveFocus()
+    expect(within(map).getByText('Reviewed')).toBeVisible()
+    await user.click(within(map).getByRole('button', { name: 'Fundamental Rights' }))
+    expect(within(map).getByText('Draft')).toBeVisible()
+    expect(within(map).getByText('No child topics in this branch.')).toBeVisible()
+    expect(within(map).queryByRole('progressbar')).not.toBeInTheDocument()
+    const breadcrumb = within(map).getByRole('navigation', { name: 'Syllabus branch' })
+    await user.click(within(breadcrumb).getByRole('button', { name: 'GS Paper II' }))
+    expect(within(map).getByRole('heading', { name: 'GS Paper II' })).toHaveFocus()
+    await user.click(within(map).getByRole('button', { name: 'Back to syllabus tree' }))
+    expect(screen.getByRole('tree')).toBeVisible()
+    expect(screen.getByText('Fundamental Rights')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Mind map for GS Paper II' })).toHaveFocus()
+    expect(window.jarvis.api).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not keep an active map after a successful reload removes that node', async () => {
+    let currentTree = TREE
+    const api = vi.fn(async (req: { method: string; path: string }) => {
+      if (req.path === '/syllabus/tree') return { status: 200, body: currentTree }
+      if (req.path === '/coverage/nodes') return { status: 200, body: [] }
+      currentTree = [n('gs1', 'GS Paper I', 'paper')]
+      return { status: 200, body: { upserted: 1, pruned: 3, kept_linked: 0 } }
+    })
+    ;(window as unknown as { jarvis: unknown }).jarvis = { api }
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <SyllabusScreen />
+      </MemoryRouter>
+    )
+    await user.click(await screen.findByRole('button', { name: 'Mind map for GS Paper II' }))
+    await user.click(screen.getByRole('button', { name: 'Reload syllabus files' }))
+    const tree = await screen.findByRole('tree')
+    expect(within(tree).getByText('GS Paper I')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Syllabus' })).toHaveFocus()
+    expect(screen.queryByRole('region', { name: 'Syllabus mind map' })).not.toBeInTheDocument()
   })
 })

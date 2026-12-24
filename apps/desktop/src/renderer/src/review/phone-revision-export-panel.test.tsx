@@ -1,0 +1,78 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
+import { PhoneRevisionExportPanel } from './phone-revision-export-panel'
+import { createHash, webcrypto } from 'node:crypto'
+const card = { card_id: 1, revision: 'a'.repeat(64) }
+const item = { ...card, label: 'Fictional question', due: '2000-01-01T00:00:00+00:00' }
+const inventory = {
+  format: 'anki-tsv',
+  scanned: 2,
+  skipped_unexposed: 1,
+  skipped_unsafe: 0,
+  omitted_eligible_queue: 0,
+  items: [item]
+}
+const row = {
+  ...card,
+  note_id: 'jarvis-' + 'd'.repeat(64),
+  front: 'Fictional question\n1. A\n2. B',
+  back: 'B',
+  source: 'Local source-linked recall',
+  due: item.due
+}
+const file =
+  '#separator:Tab\n#html:false\n#columns:Note ID\tFront\tBack\tDue at export (informational)\tSource label\n' +
+  '"' +
+  row.note_id +
+  '"\t"Fictional question\n1. A\n2. B"\t"B"\t"' +
+  row.due +
+  '"\t"Local source-linked recall"\n'
+const file_sha256 = createHash('sha256').update(file).digest('hex')
+const preview = {
+  format: 'anki-tsv',
+  preview_digest: createHash('sha256')
+    .update(JSON.stringify(['anki-tsv', [card], file_sha256]))
+    .digest('hex'),
+  file_sha256,
+  byte_count: Buffer.byteLength(file),
+  rows: [row]
+}
+afterEach(() => vi.unstubAllGlobals())
+it('requires explicit selection and exact reviewed private preview before native save', async () => {
+  const api = vi.fn(async (req: { path: string }) =>
+    req.path.endsWith('/eligible')
+      ? { status: 200, body: inventory }
+      : { status: 200, body: preview }
+  )
+  const exportPhoneRevision = vi.fn(async () => ({ kind: 'stale' }))
+  vi.stubGlobal('crypto', webcrypto)
+  vi.stubGlobal('jarvis', { api, exportPhoneRevision })
+  render(<PhoneRevisionExportPanel />)
+  expect(api).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Open phone revision export' }))
+  fireEvent.click(await screen.findByRole('checkbox', { name: /Fictional question/ }))
+  const button = screen.getByRole('button', { name: 'Preview selected phone cards' })
+  expect(button).toBeDisabled()
+  fireEvent.click(screen.getByRole('checkbox', { name: /confirm my private use/ }))
+  fireEvent.click(button)
+  await screen.findByText('Answer: B')
+  expect(api).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: '/review/phone-export/preview',
+    body: { cards: [card], private_use: true }
+  })
+  const save = screen.getByRole('button', { name: 'Save private revision TSV' })
+  expect(save).toBeDisabled()
+  fireEvent.click(screen.getByRole('checkbox', { name: /reviewed this exact private TSV/ }))
+  fireEvent.click(save)
+  await waitFor(() =>
+    expect(exportPhoneRevision).toHaveBeenCalledExactlyOnceWith({
+      cards: [card],
+      preview_digest: preview.preview_digest
+    })
+  )
+  expect(await screen.findByRole('alert')).toHaveTextContent(/Selected cards changed/)
+  expect(
+    screen.queryByRole('button', { name: 'Save private revision TSV' })
+  ).not.toBeInTheDocument()
+})

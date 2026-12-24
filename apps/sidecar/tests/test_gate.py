@@ -10,6 +10,7 @@ from jarvis.brain.context_pack import build_context_pack
 from jarvis.gate.generate import target_count
 from jarvis.gate.questions import validate_batch
 from jarvis.llm.types import ProviderError, ProviderResult
+from tests.local_routing import explicit_local_routing
 from tests.pdfgen import make_pdf
 
 TOKEN = "t" * 32
@@ -95,7 +96,12 @@ class FakeLLM:
 
 
 def make(tmp_path, llm):
-    app = create_app(TOKEN, data_dir=tmp_path / "d", provider_builder=lambda r, s: {"ollama": llm})
+    app = create_app(
+        TOKEN,
+        data_dir=tmp_path / "d",
+        routing_path=explicit_local_routing(tmp_path),
+        provider_builder=lambda r, s: {"ollama": llm},
+    )
     return TestClient(app)
 
 
@@ -187,7 +193,8 @@ def test_gate_is_grounded_validated_and_sized(tmp_path):
     r = client.post(f"/sessions/{sid}/gate", headers=H)
     body = r.json()
     assert r.status_code == 200 and 10 <= len(body["questions"]) <= 30
-    assert body["discarded"] >= 3 and body["fallback_used"] is False
+    assert body["discarded"] == 0 and body["fallback_used"] is True
+    assert all("Write exactly" not in call[-1].content for call in llm.calls)
     ids = [qq["id"] for qq in body["questions"]]
     assert all("answer_index" not in qq for qq in body["questions"])  # not revealed before answering
     rng = {
@@ -205,7 +212,11 @@ def test_gate_is_grounded_validated_and_sized(tmp_path):
     ).fetchall()
     assert len(rows) == len(ids)
     for row in rows:
-        assert row["source_chunk_id"] in rng and row["source"] == "generated"
+        assert (
+            row["source_chunk_id"] in rng
+            and row["source"] == "fallback"
+            and row["source_validation"] == "cloze-span-v1"
+        )
         assert " ".join(row["source_quote"].split()).casefold() in " ".join(row["ctext"].split()).casefold()
     assert state.conn.execute("select count(*) from question").fetchone()[0] == len(
         ids
@@ -237,7 +248,7 @@ def test_llm_failure_falls_back_to_offline_cloze(tmp_path):
     assert "_____" in one["stem"] and len(one["options"]) == 4
 
 
-def test_bank_questions_are_interleaved_and_reported_ones_are_excluded(tmp_path):
+def test_new_gate_uses_only_current_source_and_reported_ones_are_excluded(tmp_path):
     llm = FakeLLM()
     client = make(tmp_path, llm)
     sid1, _ = finished_session(client, tmp_path, "a")
@@ -250,10 +261,10 @@ def test_bank_questions_are_interleaved_and_reported_ones_are_excluded(tmp_path)
     assert client.post(f"/questions/{bad_id}/report", headers=H, json={"reason": "wrong"}).status_code == 200
     g2 = client.post(f"/sessions/{sid2}/gate", headers=H).json()
     inter = [x for x in g2["questions"] if x["interleaved"]]
-    n = len(g2["questions"])
-    assert 1 <= len(inter) <= round(0.2 * n) + 1
+    assert len(g2["questions"]) >= 10
+    assert not inter
     assert bad_id not in [x["id"] for x in g2["questions"]]
-    assert all(x["id"] in {y["id"] for y in g1["questions"]} for x in inter)
+    assert not ({x["id"] for x in g2["questions"]} & {y["id"] for y in g1["questions"]})
     state = client.app.state.jarvis
     assert (
         state.conn.execute("select status from question where id = ?", (bad_id,)).fetchone()[0] == "reported"
@@ -319,13 +330,13 @@ def test_empty_context_pack_is_still_valid(tmp_path):
     assert pack.startswith("STUDENT:") and "Prelims 2028" in pack and "no attempts yet" in pack.lower()
 
 
-def test_pack_is_part_of_the_generation_prompt(tmp_path):
+def test_study_profile_is_not_sent_to_a_model_when_building_a_scored_gate(tmp_path):
     llm = FakeLLM()
     client = make(tmp_path, llm)
     sid, _ = finished_session(client, tmp_path)
     client.post(f"/sessions/{sid}/gate", headers=H)
-    gen = [c for c in llm.calls if "Write exactly " in c[-1].content]
-    assert gen and all("STUDENT:" in c[0].content for c in gen)
+    assert llm.calls and all("Candidates:" in c[-1].content for c in llm.calls)
+    assert all("STUDENT:" not in message.content for call in llm.calls for message in call)
 
 
 def test_a_range_that_yields_no_questions_is_an_error_not_an_empty_gate(tmp_path):

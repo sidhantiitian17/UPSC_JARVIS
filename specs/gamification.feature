@@ -33,3 +33,9 @@ Feature: XP, levels, streaks and freezes
 
   Scenario: Every change is explained by an event log
     Then the response lists dated events: gate passed, level up, freeze earned or used, streak paused, comeback done
+
+  Scenario: Historical XP stays recorded without counting as source-checked time
+    Given the study log contains a legacy passing gate and a source-checked passing gate
+    Then both raw XP awards remain in the level total and legacy XP is identified
+    And only the source-checked gate earns evidence-backed streak minutes, coverage or time-share signals
+    And new vault summaries label the legacy result without rewriting it

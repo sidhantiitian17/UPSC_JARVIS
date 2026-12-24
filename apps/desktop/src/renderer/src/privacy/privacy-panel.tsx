@@ -2,33 +2,90 @@ import { useEffect, useState } from 'react'
 import { deletePrivacyCategory, getPrivacy, type PrivacySummary } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import { BackupPanel } from './backup-panel'
+import { RestorePanel } from './restore-panel'
+import { useGate } from '../gate/gate-host'
+import { FEED_KEY } from '../lecture/feed'
+import { clearPaperEditor } from '../mains/full-paper-draft-cache'
+import { clearNonGsEditor } from '../mains/non-gs-paper-draft-cache'
+import type { PrivacyDeleteRequest } from './privacy-delete-dialog'
 
 export function PrivacyPanel(): React.JSX.Element {
-  const [data, setData] = useState<PrivacySummary | null>(null)
+  const [summary, setSummary] = useState<{ revision: number; value: PrivacySummary } | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [pending, setPending] = useState<PrivacySummary['categories'][number] | null>(null)
+  const [retry, setRetry] = useState(0)
+  const { requestPrivacyDelete, privacyRevision, privacyPending, privacyUncertain } = useGate()
+  // Every admitted deletion settles at the host, even if this route remounts.
+  // Never expose counts fetched before that settlement as actionable evidence.
+  const data = !privacyPending && summary?.revision === privacyRevision ? summary.value : null
 
   useEffect(() => {
+    if (privacyPending) return
     let alive = true
     getPrivacy()
-      .then((d) => alive && setData(d))
-      .catch(
-        () => alive && setError('Could not load the privacy summary. Is the local service running?')
-      )
+      .then((d) => {
+        if (alive) {
+          setSummary({ revision: privacyRevision, value: d })
+          setError(null)
+        }
+      })
+      .catch(() => {
+        if (alive) {
+          setSummary(null)
+          setError(
+            privacyUncertain
+              ? 'Could not confirm the deletion outcome. Refresh the stored-data summary before trying again.'
+              : 'Could not load the privacy summary. Is the local service running?'
+          )
+        }
+      })
     return () => {
       alive = false
     }
-  }, [])
+  }, [privacyRevision, privacyPending, privacyUncertain, retry])
 
-  const confirmDelete = async (): Promise<void> => {
-    if (!pending) return
-    const id = pending.id
-    setPending(null)
+  const confirmDelete = async (id: PrivacyDeleteRequest['id']): Promise<boolean> => {
     try {
-      setData(await deletePrivacyCategory(id))
+      if (id === 'local_lecture_feed') return false
+      clearPaperEditor()
+      clearNonGsEditor()
+      await deletePrivacyCategory(id)
+      return true
     } catch {
-      setError('Could not delete that data. Nothing was changed.')
+      return false
     }
+  }
+
+  // A malformed saved list is still local data and can be cleared. Never infer a lecture count.
+  let lectureList: string | null = null
+  let lectureStorageAvailable = true
+  try {
+    lectureList = localStorage.getItem(FEED_KEY)
+  } catch {
+    lectureStorageAvailable = false
+  }
+
+  function clearLectureList(): void {
+    const expected = lectureList
+    if (expected === null || !lectureStorageAvailable) return
+    requestPrivacyDelete({
+      id: 'local_lecture_feed',
+      title: 'local lecture list',
+      count: 1,
+      warning:
+        'This removes the entire saved lecture list from this desktop profile only. Other study data and backups are unchanged.',
+      onConfirm: async () => {
+        try {
+          if (localStorage.getItem(FEED_KEY) !== expected) return false
+          clearPaperEditor()
+          clearNonGsEditor()
+          localStorage.removeItem(FEED_KEY)
+          return localStorage.getItem(FEED_KEY) === null
+        } catch {
+          return false
+        }
+      }
+    })
   }
 
   return (
@@ -38,6 +95,22 @@ export function PrivacyPanel(): React.JSX.Element {
         <div role="alert" className="rounded-lg border border-danger p-2 text-sm text-danger">
           {error}
         </div>
+      )}
+      {privacyUncertain && data && (
+        <p role="status" className="text-sm text-muted">
+          Deletion response was not confirmed. The stored-data summary has been refreshed; check the
+          current counts.
+        </p>
+      )}
+      {error && !data && !privacyPending && (
+        <Button
+          onClick={() => {
+            setError(null)
+            setRetry((attempt) => attempt + 1)
+          }}
+        >
+          Retry summary
+        </Button>
       )}
       {data && (
         <>
@@ -57,7 +130,15 @@ export function PrivacyPanel(): React.JSX.Element {
                 <Button
                   aria-label={`Delete ${c.title}`}
                   disabled={c.count === 0}
-                  onClick={() => setPending(c)}
+                  onClick={() =>
+                    requestPrivacyDelete({
+                      id: c.id,
+                      title: c.title,
+                      count: c.count,
+                      warning: c.warning,
+                      onConfirm: confirmDelete
+                    })
+                  }
                 >
                   Delete
                 </Button>
@@ -86,24 +167,25 @@ export function PrivacyPanel(): React.JSX.Element {
         </>
       )}
 
-      {pending && (
-        <div
-          role="alertdialog"
-          aria-label={`Delete ${pending.title}?`}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6"
-        >
-          <div className="flex max-w-md flex-col gap-4 rounded-card bg-surface p-6">
-            <p className="font-semibold">
-              Delete {pending.title}? {pending.count} items will be removed.
-            </p>
-            <p>{pending.warning}</p>
-            <div className="flex gap-2">
-              <Button onClick={() => void confirmDelete()}>Delete permanently</Button>
-              <Button onClick={() => setPending(null)}>Keep my data</Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <section className="flex flex-col items-start gap-2 rounded-lg border border-line p-4">
+        <h3 className="font-semibold">Local lecture list</h3>
+        <p className="text-sm text-muted">
+          Saved in this desktop profile only, not included in study backups or restored into a new
+          database. Clear it separately from study history.
+        </p>
+        <p role="status" className="text-sm text-muted">
+          {!lectureStorageAvailable
+            ? 'Local lecture storage is unavailable.'
+            : lectureList === null
+              ? 'No saved local lecture list.'
+              : 'A local lecture list is saved.'}
+        </p>
+        <Button disabled={lectureList === null || privacyPending} onClick={clearLectureList}>
+          Clear local lecture list
+        </Button>
+      </section>
+      <BackupPanel />
+      <RestorePanel />
     </Card>
   )
 }

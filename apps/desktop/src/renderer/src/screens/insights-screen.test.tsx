@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { InsightsScreen } from './insights-screen'
 
@@ -54,11 +55,47 @@ let pyqTrends: object = {
   questions_with_text: 0,
   tagged_pct: null
 }
-let pyqDrift: object = { enough_data: false, message: 'Not enough data yet.', alerts: [], rows: [] }
+const EMPTY_DRIFT_EVIDENCE = {
+  roster_available: true,
+  local_rows: 0,
+  readable_rows: 0,
+  duplicate_locator_rows: 0,
+  eligible_questions: 0,
+  tagged_questions: 0,
+  missing_tags: 0,
+  tagged_years: 0,
+  checked_sessions: 0,
+  mapped_sessions: 0,
+  unmapped_sessions: 0,
+  invalid_checked_sessions: 0,
+  checked_minutes: 0,
+  mapped_minutes: 0,
+  unmapped_minutes: 0
+}
+let pyqDrift: object = {
+  enough_data: false,
+  message: 'Not enough data yet.',
+  alerts: [],
+  rows: [],
+  evidence: EMPTY_DRIFT_EVIDENCE
+}
 function setup(res: Res, focus: object = FOCUS_OFF): void {
   ;(window as unknown as { jarvis: unknown }).jarvis = {
     platform: 'test',
     api: vi.fn(async (req: { path: string }) => {
+      if (req.path === '/review/weekly')
+        return {
+          status: 200,
+          body: {
+            as_of: '',
+            days: [],
+            logged_updates: 0,
+            distinct_cards: 0,
+            non_again_ratings: 0,
+            again_or_lapse: 0,
+            queue: { due_now: 0, overdue: 0, remaining_today: 0, by_source: [] }
+          }
+        }
       if (req.path.startsWith('/focus/summary')) return { status: 200, body: focus }
       if (req.path === '/pyq/trends') return { status: 200, body: pyqTrends }
       if (req.path === '/pyq/drift') return { status: 200, body: pyqDrift }
@@ -75,7 +112,11 @@ afterEach(() => {
 describe('Insights (Truth Dashboard)', () => {
   it('shows claimed next to verified hours with the share', async () => {
     setup({ status: 200, body: TRUTH })
-    render(<InsightsScreen />)
+    render(
+      <MemoryRouter>
+        <InsightsScreen />
+      </MemoryRouter>
+    )
     const card = await screen.findByRole('region', { name: /claimed versus verified/i })
     expect(within(card).getByText(/9 h claimed/i)).toBeInTheDocument()
     expect(within(card).getByText(/4 h verified/i)).toBeInTheDocument()
@@ -85,7 +126,11 @@ describe('Insights (Truth Dashboard)', () => {
 
   it('shows calibration per tag with accuracy, expected band and data warnings', async () => {
     setup({ status: 200, body: TRUTH })
-    render(<InsightsScreen />)
+    render(
+      <MemoryRouter>
+        <InsightsScreen />
+      </MemoryRouter>
+    )
     const table = await screen.findByRole('table', { name: /calibration/i })
     const rows = within(table).getAllByRole('row')
     expect(rows).toHaveLength(4)
@@ -97,7 +142,11 @@ describe('Insights (Truth Dashboard)', () => {
 
   it('shows the forecast and says when the exam date is assumed', async () => {
     setup({ status: 200, body: TRUTH })
-    render(<InsightsScreen />)
+    render(
+      <MemoryRouter>
+        <InsightsScreen />
+      </MemoryRouter>
+    )
     expect(await screen.findByText(/570 days left/i)).toBeInTheDocument()
     expect(screen.getByText(/60 verified min per day/i)).toBeInTheDocument()
     expect(screen.getByText(/assumed exam date/i)).toBeInTheDocument()
@@ -105,7 +154,11 @@ describe('Insights (Truth Dashboard)', () => {
 
   it('lists the weekly honesty report and never shows predicted marks', async () => {
     setup({ status: 200, body: TRUTH })
-    render(<InsightsScreen />)
+    render(
+      <MemoryRouter>
+        <InsightsScreen />
+      </MemoryRouter>
+    )
     expect(await screen.findByText(/verified 4 h of the 9 h you claimed/i)).toBeInTheDocument()
     expect(screen.getByText('Another kind sentence.')).toBeInTheDocument()
     expect(document.body.textContent?.toLowerCase()).not.toContain('predicted')
@@ -113,7 +166,11 @@ describe('Insights (Truth Dashboard)', () => {
 
   it('shows a friendly error when the data cannot load', async () => {
     setup({ status: 500, body: null })
-    render(<InsightsScreen />)
+    render(
+      <MemoryRouter>
+        <InsightsScreen />
+      </MemoryRouter>
+    )
     expect(await screen.findByRole('alert')).toHaveTextContent(/could not load/i)
   })
 
@@ -127,7 +184,11 @@ describe('Insights (Truth Dashboard)', () => {
         top_distraction_apps: [{ app: 'Steam', minutes: 20 }]
       }
     )
-    render(<InsightsScreen />)
+    render(
+      <MemoryRouter>
+        <InsightsScreen />
+      </MemoryRouter>
+    )
     const card = await screen.findByRole('region', { name: /during focus blocks/i })
     expect(within(card).getByText(/310.5 min study/i)).toBeInTheDocument()
     expect(within(card).getByText(/25.5 min distraction/i)).toBeInTheDocument()
@@ -136,7 +197,11 @@ describe('Insights (Truth Dashboard)', () => {
 
   it('says Focus Guard is off and where to turn it on', async () => {
     setup({ status: 200, body: TRUTH })
-    render(<InsightsScreen />)
+    render(
+      <MemoryRouter>
+        <InsightsScreen />
+      </MemoryRouter>
+    )
     expect(await screen.findByText(/focus guard is off/i)).toBeInTheDocument()
   })
 
@@ -166,6 +231,22 @@ describe('Insights (Truth Dashboard)', () => {
     pyqDrift = {
       enough_data: true,
       message: 'Compared over the last 4 weeks.',
+      evidence: {
+        ...EMPTY_DRIFT_EVIDENCE,
+        local_rows: 40,
+        readable_rows: 36,
+        eligible_questions: 32,
+        tagged_questions: 30,
+        missing_tags: 2,
+        tagged_years: 3,
+        checked_sessions: 4,
+        mapped_sessions: 3,
+        unmapped_sessions: 1,
+        checked_minutes: 350,
+        mapped_minutes: 300,
+        unmapped_minutes: 50,
+        duplicate_locator_rows: 2
+      },
       alerts: [
         {
           subject_id: 'gs2.polity',
@@ -193,9 +274,21 @@ describe('Insights (Truth Dashboard)', () => {
       ]
     }
     setup({ status: 200, body: TRUTH })
-    render(<InsightsScreen />)
+    render(
+      <MemoryRouter>
+        <InsightsScreen />
+      </MemoryRouter>
+    )
     const card = await screen.findByRole('region', { name: /pyq weightage versus your time/i })
-    expect(within(card).getByText(/50% of questions with text are tagged/i)).toBeInTheDocument()
+    expect(
+      within(card).getByText(/30 of 32 eligible owner-keyed questions tagged across 3 years/i)
+    ).toBeInTheDocument()
+    expect(within(card).getByText(/300 mapped of 350 checked minutes/i)).toBeInTheDocument()
+    expect(within(card).getByText(/50 minutes unmapped/i)).toBeInTheDocument()
+    expect(within(card).getByText(/semantic validity is not rechecked/i)).toBeInTheDocument()
+    expect(
+      within(card).getByText(/local Prelims GS-I sample, not official weightage/i)
+    ).toBeInTheDocument()
     const table = within(card).getByRole('table', { name: /weightage and time/i })
     const rows = within(table).getAllByRole('row')
     expect(within(rows[1]).getByText('Constitution and Polity')).toBeInTheDocument()
@@ -218,13 +311,19 @@ describe('Insights (Truth Dashboard)', () => {
     pyqDrift = {
       enough_data: false,
       message: 'Not enough data yet. Tag at least 30 PYQs.',
+      evidence: { ...EMPTY_DRIFT_EVIDENCE, roster_available: false },
       alerts: [],
       rows: []
     }
     setup({ status: 200, body: TRUTH })
-    render(<InsightsScreen />)
+    render(
+      <MemoryRouter>
+        <InsightsScreen />
+      </MemoryRouter>
+    )
     const card = await screen.findByRole('region', { name: /pyq weightage versus your time/i })
     expect(within(card).getByText(/not enough data yet/i)).toBeInTheDocument()
     expect(within(card).queryByRole('alert')).not.toBeInTheDocument()
+    expect(within(card).getByText(/current syllabus authority unavailable/i)).toBeInTheDocument()
   })
 })

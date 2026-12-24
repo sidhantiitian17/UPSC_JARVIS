@@ -132,3 +132,12 @@ PyYAML (MIT, already listed in G) is also used by the syllabus ontology loader (
 | `pypdfium2` 5.14.0 | BSD-3-Clause OR Apache-2.0 (bundles PDFium, BSD-3-Clause) | PDF page text extraction in the sidecar | P02-004 |
 | `pdfjs-dist` 6.5.438 | Apache-2.0 (npm `license` field; mozilla/pdf.js LICENSE is Apache-2.0) | PDF page rendering + text layer in the renderer (P02-005) | P02-005 |
 | `fsrs` (py-fsrs) 6.3.2 | MIT (PyPI classifier + LICENSE text) | FSRS spaced-repetition scheduling in the sidecar | P02-010 |
+
+
+## F. Current affairs sources and reuse (2026-12-23)
+
+| Source | Label | Verified scope | Decision |
+|---|---|---|---|
+| [CPython ElementTree](https://docs.python.org/3.12/library/xml.etree.elementtree.html) | Existing standard library | Python Software Foundation [license](https://docs.python.org/3/license.html); XML parsing without I/O | Reuse the existing runtime; UTF-8, bounded import, DTD disallowed |
+| [Feedparser](https://github.com/kurtmckee/feedparser) | REFERENCE | Upstream [BSD-2-Clause license](https://github.com/kurtmckee/feedparser/blob/main/LICENSE) verified | Not installed or copied; broader feed coverage is unnecessary for this bounded slice |
+| [PIB press releases](https://www.pib.gov.in/ViewRss.aspx?lang=1&reg=1) | PUBLISHER | [Reuse conditions](https://www.pib.gov.in/content/3604_2_CopyrightPolicy.aspx?lang=2&reg=6) require accurate attribution and exclude third-party content; robots permission not verified | Publisher metadata and user-supplied snapshots only, no automated fetch or archived content |

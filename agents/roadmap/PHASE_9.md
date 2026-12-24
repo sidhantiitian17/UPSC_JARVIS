@@ -38,5 +38,9 @@ Real-time AI speech, 'predicted UPSC marks'.
 | WU-P09-005 | Evaluator + report | Content rubric + metrics; practice score + range; timeline | sidecar interview | prev WU | scoped tests + manual check | planned | — |
 | WU-P09-006 | Home-state pack + opinion bank | Owner-verified facts; balanced pros/cons | sidecar + content | prev WU | scoped tests + manual check | planned | — |
 
+| WU-P09-007 | Offline text rehearsal | Optional short DAF topics, three distinct panel styles, next-question draft reset, clear-on-exit, static setup checklist | desktop only; no scoring, recording, persistence or AI | existing shell | Interview route and shell tests | ready-for-review | see Git history |
+
+WU-P09-007 is a bounded interim slice, not Phase 9 acceptance and not a replacement for its camera/audio, quality or owner-review gates. Use **Interview** in the desktop navigation. Do not enter personal identifiers: optional topics and typed drafts are held only while this screen is open.
+
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.

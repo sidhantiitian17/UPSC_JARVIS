@@ -1,0 +1,82 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError, type PyqSource } from '../api/client'
+import { SourcePanel } from './source-panel'
+
+const mock = vi.hoisted(() => ({
+  find: vi.fn(),
+  compare: vi.fn(),
+  openPage: vi.fn()
+}))
+vi.mock('../api/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/client')>()),
+  findPyqSources: mock.find,
+  comparePyqSources: mock.compare
+}))
+vi.mock('../gate/gate-host', () => ({ useGate: () => ({ requestReader: mock.openPage }) }))
+
+const citation = (id: number, title: string, page: number, text: string): PyqSource => ({
+  chunk_id: id,
+  document_id: id + 20,
+  title,
+  text,
+  page,
+  char_start: 4,
+  char_end: 4 + text.length,
+  matched_terms: ['shoreline'],
+  coverage: 0.5
+})
+const coast = citation(1, 'Coastal notes', 2, 'Coastal wetlands protect the shoreline.')
+const water = citation(2, 'Water survey', 3, 'The shoreline survey recorded muddy wetlands.')
+const unsaved = citation(3, 'Unsaved reading', 1, 'The shoreline eroded during storms.')
+const record = {
+  year: 2025,
+  tags: [{ node_id: 'pre.env', title: 'Environment', status: 'accepted', source: 'owner' }],
+  passages: [
+    { ...coast, book_sha256: 'a'.repeat(64) },
+    { ...water, book_sha256: 'b'.repeat(64) }
+  ]
+}
+
+async function loadSaved(): Promise<void> {
+  render(<SourcePanel questionId="sample-id" />)
+  await userEvent.click(await screen.findByRole('button', { name: /find local passages/i }))
+  const a = await screen.findByRole('checkbox', { name: /compare.*coastal notes.*page 2/i })
+  const b = screen.getByRole('checkbox', { name: /compare.*water survey.*page 3/i })
+  expect(screen.queryByRole('checkbox', { name: /unsaved reading/i })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /compare selected passages/i })).toBeDisabled()
+  await userEvent.click(a)
+  expect(screen.getByRole('button', { name: /compare selected passages/i })).toBeDisabled()
+  await userEvent.click(b)
+  await userEvent.click(screen.getByRole('button', { name: /compare selected passages/i }))
+}
+
+describe('saved local source comparison', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    mock.find.mockResolvedValue({ saved: [coast, water], suggestions: [unsaved] })
+  })
+
+  it('compares only two selected saved citations and opens their verified page in Reader', async () => {
+    mock.compare.mockResolvedValue(record)
+    await loadSaved()
+    const area = await screen.findByRole('region', { name: /saved source comparison/i })
+    expect(within(area).getByText(/2025.*environment/i)).toBeInTheDocument()
+    expect(within(area).getByText(coast.text)).toBeInTheDocument()
+    expect(within(area).getByText(water.text)).toBeInTheDocument()
+    expect(within(area).getByText(/indexed excerpt/i)).toBeInTheDocument()
+    await userEvent.click(within(area).getByRole('button', { name: /open water survey, page 3/i }))
+    expect(mock.compare).toHaveBeenCalledWith('sample-id', [1, 2])
+    expect(mock.openPage).toHaveBeenCalledWith({ documentId: 22, page: 3 })
+  })
+
+  it('shows the changed-file refusal and never presents the stale comparison', async () => {
+    mock.compare.mockRejectedValue(new ApiError(409, { detail: 'The saved PDF has changed.' }))
+    await loadSaved()
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/PDF has changed/i))
+    expect(
+      screen.queryByRole('region', { name: /saved source comparison/i })
+    ).not.toBeInTheDocument()
+  })
+})

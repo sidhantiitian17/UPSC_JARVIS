@@ -3,8 +3,28 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from datetime import UTC, datetime
+from urllib.parse import urlsplit
+
+from jarvis.db.migrate import transaction
+
+_OFFICIAL_HOSTS = {"upsc.gov.in", "www.upsc.gov.in"}
+
+
+def has_official_paper(url: str | None, digest: str | None) -> bool:
+    """Check declared paper provenance syntax; this cannot authenticate its contents."""
+    try:
+        source = urlsplit(url or "")
+    except ValueError:
+        return False
+    return bool(
+        source.scheme == "https"
+        and source.netloc.lower() in _OFFICIAL_HOSTS
+        and source.path.lower().endswith(".pdf")
+        and re.fullmatch(r"[a-fA-F0-9]{64}", digest or "")
+    )
 
 
 class PyqError(ValueError):
@@ -14,6 +34,11 @@ class PyqError(ValueError):
 def _row(r: sqlite3.Row) -> dict:
     d = dict(r)
     d["options"] = json.loads(d.pop("options_json"))
+    if d["answer_source"] == "official-key":
+        # Older versions accepted this label without separate key or edition evidence.
+        # Keep the underlying record intact; expose the letter only as an unscored suggestion.
+        d["suggested_answer"] = d["suggested_answer"] or d["answer"]
+        d["answer"], d["answer_source"] = None, "none"
     return d
 
 
@@ -73,6 +98,19 @@ def list_questions(
     return _attach_tags(conn, [_row(r) for r in conn.execute(sql, (*args, limit, offset))])
 
 
+def retire_practice_review(conn: sqlite3.Connection, qid: str) -> None:
+    """Invalidate the derived FSRS content without rewriting historical review records."""
+    current = conn.execute(
+        "select question_id from pyq_practice_review where pyq_id=? and retired=0", (qid,)
+    ).fetchone()
+    if current is None:
+        return
+    question_id = current["question_id"]
+    conn.execute("update question set status='retired' where id=?", (question_id,))
+    conn.execute("update card set suspended=1 where question_id=?", (question_id,))
+    conn.execute("update pyq_practice_review set retired=1 where question_id=?", (question_id,))
+
+
 def update_question(
     conn: sqlite3.Connection,
     qid: str,
@@ -99,15 +137,25 @@ def update_question(
         sets.append("options_json = ?")
         args.append(json.dumps([o.strip() for o in options]))
         content_changed = True
+    if content_changed:
+        sets += ["status = 'reviewed'", "suggested_answer = NULL"]
+        if answer is None:
+            sets += ["answer = NULL", "answer_source = 'none'"]
     if answer is not None:
         if answer == "":
             sets += ["answer = NULL", "answer_source = 'none'"]
         else:
             sets += ["answer = ?", "answer_source = 'owner-verified'"]
             args.append(answer)
-    if content_changed:
-        sets.append("status = 'reviewed'")  # any text edit needs a fresh verification
-    conn.execute(f"update pyq set {', '.join(sets)} where id = ?", (*args, qid))
+    with transaction(conn):
+        conn.execute(f"update pyq set {', '.join(sets)} where id = ?", (*args, qid))
+        if content_changed or (answer is not None and (answer or None) != current["answer"]):
+            retire_practice_review(conn, qid)
+        if content_changed:
+            conn.execute(
+                "delete from link where src_type='pyq' and src_id=? and dst_type='chunk' and kind='source'",
+                (qid,),
+            )
     return get_question(conn, qid)
 
 
@@ -119,8 +167,8 @@ def mark_verified(conn: sqlite3.Connection, qid: str) -> dict:
         raise PyqError("A verified question needs four options, all filled in.")
     if q["phase"] == "prelims" and q["page"] is None:
         raise PyqError("A verified Prelims question needs its page number.")
-    if not q["source_url"] or not q["source_sha256"]:
-        raise PyqError("A verified question needs its official source URL and source hash.")
+    if not has_official_paper(q["source_url"], q["source_sha256"]):
+        raise PyqError("Verification needs an official UPSC HTTPS PDF source URL and a SHA-256 digest.")
     conn.execute(
         "update pyq set status = 'verified', updated_at = ? where id = ?",
         (datetime.now(UTC).isoformat(), qid),

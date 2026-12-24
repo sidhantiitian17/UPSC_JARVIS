@@ -16,6 +16,7 @@ class ProviderResult:
     tokens_in: int | None
     tokens_out: int | None
     model: str
+    reported_model: str | None = None
 
 
 class ProviderError(Exception):

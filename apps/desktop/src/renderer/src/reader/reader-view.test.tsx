@@ -1,10 +1,20 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ReaderView } from './reader-view'
+import { LocaleProvider } from '../i18n/locale-context'
 import { TimerContext, type TimerApi } from '../timer/timer-context'
 import { IDLE } from '../timer/timer-machine'
 import type { PdfEngine } from './pdf-engine'
+
+// Every test supplies a fake engine; keep the unused production PDF worker out of this unit suite.
+vi.mock('./pdfjs-engine', () => ({
+  pdfjsEngine: {
+    open: () => {
+      throw new Error('Expected injected test engine')
+    }
+  }
+}))
 
 const DOC = {
   id: 7,
@@ -41,11 +51,13 @@ function fakeEngine(over: { open?: PdfEngine['open'] } = {}): {
 
 function setup(
   doc = DOC,
-  fileRes: { status: number; body: unknown } | null = null
+  fileRes: { status: number; body: unknown } | null = null,
+  mods: unknown = null
 ): {
   api: ReturnType<typeof vi.fn>
 } {
   const api = vi.fn(async (req: { method: string; path: string; body?: unknown }) => {
+    if (req.path === '/mods') return { status: 200, body: await mods }
     if (req.path === `/library/documents/${doc.id}`) return { status: 200, body: doc }
     if (req.path === `/library/documents/${doc.id}/file`)
       return fileRes ?? { status: 200, body: { contentType: 'application/pdf', base64: PDF_B64 } }
@@ -175,6 +187,15 @@ describe('ReaderView', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/moved or deleted/i)
   })
 
+  it('does not offer bookmarks when the local PDF changed since import', async () => {
+    setup(DOC, { status: 409, body: { detail: 'Add the new version to the library.' } })
+    const { engine } = fakeEngine()
+    render(<ReaderView documentId={7} engine={engine} onBack={() => {}} />)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/add the new version/i)
+    expect(screen.queryByRole('complementary', { name: /bookmarks/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /back to library/i })).toBeEnabled()
+  })
+
   it('locks the page area when the focus timer expired during a session, keeping bookmarks usable', async () => {
     setup()
     const { engine } = fakeEngine()
@@ -222,4 +243,395 @@ describe('ReaderView', () => {
     await waitFor(() => expect(renders.length).toBeGreaterThan(0))
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
+})
+
+it('does not persist PDF position changes from outside, modified, editable or inert keyboard events', async () => {
+  const { api } = setup()
+  const { engine, renders } = fakeEngine()
+  const layout = (inert = false): React.JSX.Element => (
+    <>
+      <button>Other navigation</button>
+      <div inert={inert}>
+        <ReaderView documentId={7} engine={engine} onBack={() => {}} />
+      </div>
+    </>
+  )
+  const { rerender } = render(layout())
+  await waitFor(() => expect(lastPage(renders)).toBe(4))
+  screen.getByRole('button', { name: 'Other navigation' }).focus()
+  await userEvent.keyboard('{ArrowRight}')
+  await new Promise((resolve) => setTimeout(resolve, 350))
+  expect(api.mock.calls.filter(([req]) => req.path.endsWith('/position'))).toHaveLength(0)
+  expect(lastPage(renders)).toBe(4)
+  const viewer = screen.getByRole('region', { name: 'PDF page viewer' })
+  viewer.focus()
+  for (const flags of [
+    { ctrlKey: true },
+    { altKey: true },
+    { metaKey: true },
+    { shiftKey: true },
+    { repeat: true },
+    { isComposing: true }
+  ]) {
+    fireEvent.keyDown(viewer, { key: 'ArrowRight', ...flags })
+  }
+  for (const tag of ['textarea', 'select', 'div']) {
+    const editable = document.createElement(tag)
+    if (tag === 'div') editable.setAttribute('contenteditable', 'true')
+    viewer.appendChild(editable)
+    editable.focus()
+    fireEvent.keyDown(editable, { key: 'PageDown' })
+    editable.remove()
+  }
+  rerender(layout(true))
+  fireEvent.keyDown(viewer, { key: 'ArrowRight' })
+  await new Promise((resolve) => setTimeout(resolve, 350))
+  expect(lastPage(renders)).toBe(4)
+  expect(api.mock.calls.filter(([req]) => req.path.endsWith('/position'))).toHaveLength(0)
+  rerender(layout())
+  viewer.focus()
+  await userEvent.keyboard('{ArrowRight}')
+  await waitFor(() => expect(lastPage(renders)).toBe(5))
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith({
+      method: 'PUT',
+      path: '/library/documents/7/position',
+      body: { page: 5 }
+    })
+  )
+})
+
+it('keeps native page scrolling until the PDF viewport reaches its edge', async () => {
+  setup()
+  const { engine, renders } = fakeEngine()
+  render(<ReaderView documentId={7} engine={engine} onBack={() => {}} />)
+  await waitFor(() => expect(lastPage(renders)).toBe(4))
+  const viewer = screen.getByRole('region', { name: 'PDF page viewer' })
+  viewer.focus()
+  Object.defineProperties(viewer, {
+    scrollHeight: { value: 800, configurable: true },
+    clientHeight: { value: 300, configurable: true }
+  })
+  expect(fireEvent.keyDown(viewer, { key: 'PageDown' })).toBe(true)
+  expect(lastPage(renders)).toBe(4)
+  viewer.scrollTop = 500
+  expect(fireEvent.keyDown(viewer, { key: 'PageDown' })).toBe(false)
+  await waitFor(() => expect(lastPage(renders)).toBe(5))
+})
+
+it('applies approved default zoom and compact density without losing reader controls', async () => {
+  setup(DOC, null, {
+    profile: {
+      today_priority: 'balanced',
+      reader_default_zoom: '125',
+      reader_density: 'compact',
+      theme: null
+    },
+    revision: 'a',
+    can_undo: false,
+    pending: null
+  })
+  const { engine, renders } = fakeEngine()
+  render(<ReaderView documentId={7} engine={engine} onBack={() => {}} />)
+  await waitFor(() => expect(renders.at(-1)?.scale).toBe(1.25))
+  expect(
+    screen.getByRole('region', { name: 'PDF page viewer' }).closest('section')
+  ).toHaveAttribute('data-reader-density', 'compact')
+  const viewer = screen.getByRole('region', { name: 'PDF page viewer' })
+  expect(viewer.closest('.reader-workspace')).toContainElement(
+    screen.getByRole('complementary', { name: 'Bookmarks' })
+  )
+  expect(viewer.closest('.reader-screen')).toContainElement(
+    screen.getByRole('button', { name: 'Fit width' })
+  )
+  expect(screen.getByRole('button', { name: 'Fit width' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Next page' })).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+  await waitFor(() => expect(renders.at(-1)?.scale).toBe(1.5))
+  window.dispatchEvent(new Event('jarvis:mods-changed'))
+  await waitFor(() => expect(renders.at(-1)?.scale).toBe(1.5))
+})
+
+it('does not overwrite a manual zoom while the initial profile is still loading', async () => {
+  let resolveProfile: (value: unknown) => void = () => {}
+  setup(
+    DOC,
+    null,
+    new Promise((resolve) => {
+      resolveProfile = resolve
+    })
+  )
+  const { engine, renders } = fakeEngine()
+  render(<ReaderView documentId={7} engine={engine} onBack={() => {}} />)
+  await waitFor(() => expect(renders.at(-1)?.scale).toBe(1))
+  await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+  await waitFor(() => expect(renders.at(-1)?.scale).toBe(1.25))
+  await act(async () =>
+    resolveProfile({
+      profile: {
+        today_priority: 'balanced',
+        reader_default_zoom: '100',
+        reader_density: 'compact',
+        theme: null
+      },
+      revision: 'a',
+      can_undo: false,
+      pending: null
+    })
+  )
+  await waitFor(() =>
+    expect(
+      screen.getByRole('region', { name: 'PDF page viewer' }).closest('section')
+    ).toHaveAttribute('data-reader-density', 'compact')
+  )
+  expect(renders.at(-1)?.scale).toBe(1.25)
+})
+
+it('opens an ordinary reader and bookmarks while edition hashing is still pending', async () => {
+  const { api } = setup()
+  const original = api.getMockImplementation()!
+  api.mockImplementation((req) =>
+    req.path.includes('/pages/') && req.path.endsWith('/chunks')
+      ? Promise.resolve({
+          status: 200,
+          body: [
+            { id: 1, page: 4, ordinal: 0, text: 'Synthetic paragraph', char_start: 0, char_end: 19 }
+          ]
+        })
+      : original(req)
+  )
+  let finish!: (value: ArrayBuffer) => void
+  vi.stubGlobal('crypto', {
+    subtle: {
+      digest: vi.fn(
+        () =>
+          new Promise<ArrayBuffer>((resolve) => {
+            finish = resolve
+          })
+      )
+    }
+  })
+  try {
+    const { engine, renders } = fakeEngine()
+    render(<ReaderView documentId={7} engine={engine} onBack={() => {}} />)
+    expect(await screen.findByRole('complementary', { name: /bookmarks/i })).toBeInTheDocument()
+    expect(await screen.findByText('Synthetic paragraph')).toBeInTheDocument()
+    expect(lastPage(renders)).toBe(4)
+    expect(
+      screen.queryByRole('button', { name: 'Related PYQs from paragraph 1' })
+    ).not.toBeInTheDocument()
+    finish(new Uint8Array(32).buffer)
+    expect(
+      await screen.findByRole('button', { name: 'Related PYQs from paragraph 1' })
+    ).toBeInTheDocument()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it('keeps ordinary bookmark controls available when WebCrypto refuses hashing', async () => {
+  const { api } = setup()
+  const original = api.getMockImplementation()!
+  api.mockImplementation((req) =>
+    req.path.includes('/pages/') && req.path.endsWith('/chunks')
+      ? Promise.resolve({
+          status: 200,
+          body: [
+            { id: 1, page: 4, ordinal: 0, text: 'Synthetic paragraph', char_start: 0, char_end: 19 }
+          ]
+        })
+      : original(req)
+  )
+  vi.stubGlobal('crypto', {
+    subtle: {
+      digest: vi.fn(async () => {
+        throw new Error('Hash unavailable')
+      })
+    }
+  })
+  try {
+    const { engine } = fakeEngine()
+    render(<ReaderView documentId={7} engine={engine} onBack={() => {}} />)
+    expect(await screen.findByRole('complementary', { name: /bookmarks/i })).toBeInTheDocument()
+    expect(await screen.findByText('Synthetic paragraph')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /set start bookmark/i })).toBeEnabled()
+    expect(
+      screen.queryByRole('button', { name: 'Related PYQs from paragraph 1' })
+    ).not.toBeInTheDocument()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it('opens a verified cited page, highlights only measured text, and clears on navigation', async () => {
+  const { api } = setup()
+  const original = api.getMockImplementation()!
+  const quote = 'target passage'
+  const citation = {
+    document_id: 7,
+    chunk_id: 3,
+    source_digest: 'a'.repeat(64),
+    book_sha256: '0'.repeat(64),
+    page: 2,
+    ordinal: 0,
+    char_start: 10,
+    char_end: 24,
+    quote
+  }
+  api.mockImplementation((req) =>
+    req.path === '/library/compare/recheck'
+      ? Promise.resolve({ status: 200, body: citation })
+      : original(req)
+  )
+  vi.stubGlobal('crypto', { subtle: { digest: vi.fn(async () => new Uint8Array(32).buffer) } })
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(10, 20, 300, 400)
+  )
+  const previous = Object.getOwnPropertyDescriptor(Range.prototype, 'getClientRects')
+  Object.defineProperty(Range.prototype, 'getClientRects', {
+    configurable: true,
+    writable: true,
+    value: vi.fn(() => [new DOMRect(20, 40, 80, 10)])
+  })
+  const { engine } = fakeEngine({
+    open: async () => ({
+      numPages: 10,
+      destroy: vi.fn(),
+      getPage: async (n) => ({
+        baseWidth: 600,
+        render: async (_canvas, text) => {
+          text.textContent = n === 2 ? 'Before target passage after' : 'Other page text'
+        }
+      })
+    })
+  })
+  try {
+    const timer: TimerApi = {
+      state: IDLE,
+      clock: '50:00',
+      focusedSeconds: 0,
+      minutes: { focus: 50, break: 10 },
+      startFocus: () => {},
+      startBreak: () => {},
+      pause: () => {},
+      resume: () => {},
+      stop: () => {}
+    }
+    const layout = (state: TimerApi['state']): React.JSX.Element => (
+      <TimerContext.Provider value={{ ...timer, state }}>
+        <ReaderView
+          documentId={7}
+          engine={engine}
+          onBack={() => {}}
+          initialPage={2}
+          initialCitation={citation}
+        />
+      </TimerContext.Provider>
+    )
+    const view = render(layout(IDLE))
+    expect(
+      await screen.findByRole('region', { name: 'Verified selected source' })
+    ).toBeInTheDocument()
+    expect(await screen.findByText(/unique on-page text-layer match/i)).toBeInTheDocument()
+    expect(screen.getByTestId('citation-highlight-rect')).toHaveStyle({
+      left: '10px',
+      top: '20px',
+      width: '80px',
+      height: '10px'
+    })
+    view.rerender(
+      layout({ status: 'expired', kind: 'focus', totalMs: 3_000_000, focusedMs: 3_000_000 })
+    )
+    expect(screen.queryByTestId('citation-highlight-rect')).not.toBeInTheDocument()
+    expect(screen.getByRole('alertdialog', { name: /time is up/i })).toBeInTheDocument()
+    view.rerender(layout(IDLE))
+    expect(await screen.findByTestId('citation-highlight-rect')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+    expect(screen.queryByTestId('citation-highlight-rect')).not.toBeInTheDocument()
+  } finally {
+    if (previous) Object.defineProperty(Range.prototype, 'getClientRects', previous)
+    else delete (Range.prototype as unknown as { getClientRects?: unknown }).getClientRects
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('ignores a stale cited-page render after navigation and abstains when its text repeats', async () => {
+  const { api } = setup()
+  const original = api.getMockImplementation()!
+  const citation = {
+    document_id: 7,
+    chunk_id: 3,
+    source_digest: 'a'.repeat(64),
+    book_sha256: '0'.repeat(64),
+    page: 2,
+    ordinal: 0,
+    char_start: 0,
+    char_end: 14,
+    quote: 'target passage'
+  }
+  api.mockImplementation((req) =>
+    req.path === '/library/compare/recheck'
+      ? Promise.resolve({ status: 200, body: citation })
+      : original(req)
+  )
+  vi.stubGlobal('crypto', { subtle: { digest: vi.fn(async () => new Uint8Array(32).buffer) } })
+  let release: (() => void) | undefined
+  let first = true
+  const { engine } = fakeEngine({
+    open: async () => ({
+      numPages: 10,
+      destroy: vi.fn(),
+      getPage: async (n) => ({
+        baseWidth: 600,
+        render: async (_canvas, text) => {
+          if (n === 2 && first) {
+            first = false
+            await new Promise<void>((resolve) => {
+              release = resolve
+            })
+          }
+          text.textContent = n === 2 ? 'target passage and target passage' : 'other page'
+        }
+      })
+    })
+  })
+  try {
+    render(
+      <ReaderView
+        documentId={7}
+        engine={engine}
+        onBack={() => {}}
+        initialPage={2}
+        initialCitation={citation}
+      />
+    )
+    await waitFor(() => expect(release).toBeDefined())
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+    await waitFor(() => expect(screen.getByText('other page')).toBeInTheDocument())
+    await act(async () => release!())
+    expect(screen.queryByText('target passage and target passage')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('citation-highlight-rect')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Previous page' }))
+    expect(await screen.findByText(/on-page text match unavailable/i)).toBeInTheDocument()
+    expect(screen.queryByTestId('citation-highlight-rect')).not.toBeInTheDocument()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it('Hindi reader controls preserve loaded title and navigate the same numeric page', async () => {
+  setup()
+  const { engine, renders } = fakeEngine()
+  render(
+    <LocaleProvider locale="hi">
+      <ReaderView documentId={7} engine={engine} onBack={() => {}} />
+    </LocaleProvider>
+  )
+  await waitFor(() => expect(lastPage(renders)).toBe(4))
+  expect(screen.getByRole('heading', { name: 'Polity' })).toBeVisible()
+  expect(screen.getByRole('spinbutton', { name: 'पृष्ठ संख्या' })).toHaveValue(4)
+  await userEvent.click(screen.getByRole('button', { name: 'अगला पृष्ठ' }))
+  await waitFor(() => expect(lastPage(renders)).toBe(5))
+  expect(screen.getByRole('spinbutton', { name: 'पृष्ठ संख्या' })).toHaveValue(5)
 })

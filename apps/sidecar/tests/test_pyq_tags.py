@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from jarvis.app import create_app
 from jarvis.llm.types import ProviderError, ProviderResult
+from tests.local_routing import explicit_local_routing
 
 FIXTURE = Path(__file__).parent / "fixtures" / "pyq"
 H = {"Authorization": "Bearer " + "t" * 32}
@@ -30,7 +31,10 @@ class FakeLLM:
 def make(tmp_path, llm=None):
     shutil.copytree(FIXTURE, tmp_path / "md")
     app = create_app(
-        "t" * 32, data_dir=tmp_path / "d", provider_builder=lambda r, s: {"ollama": llm or FakeLLM()}
+        "t" * 32,
+        data_dir=tmp_path / "d",
+        routing_path=explicit_local_routing(tmp_path),
+        provider_builder=lambda r, s: {"ollama": llm or FakeLLM()},
     )
     c = TestClient(app)
     assert c.post("/pyq/import", headers=H, json={"root": str(tmp_path / "md")}).status_code == 200

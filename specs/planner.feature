@@ -31,3 +31,31 @@ Feature: Daily planner and commitment contract
     Given yesterday's committed study minutes and fewer than 70 percent of them verified
     Then today's plan starts with a catch-up block and the status says so
     And meeting the commitment gives no catch-up block
+
+  Scenario: Preview an exam horizon without committing anything
+    Given an owner-entered future exam date, available weekdays, and hours per available day
+    When the owner explicitly previews the horizon
+    Then today is included and the exam date excluded from capacity
+    And the final 60 calendar days are distinguished from earlier dates
+    And only actual current review and verified coverage metrics are shown
+    And today's existing daily plan is previewed only if today is available
+    And no draft commitment, rank, mastery prediction or external calendar is produced
+  Scenario: Refresh a changing horizon
+    Given a previously previewed horizon and a missed day or changed queue
+    When the owner explicitly previews again on a later date
+    Then remaining capacity and current evidence are recalculated
+    And previous commitments remain unchanged
+
+  Scenario: Commit the exact plan the owner previewed
+    Given the owner has previewed a specific dated daily plan
+    When the available hours, evidence, or local date changes before committing
+    Then a stale preview cannot commit a different plan
+    And a new preview is required
+    And previous commitments remain intact
+
+  Scenario: Recommitting an identical current plan is a no-op
+    Given today's stored plan and a fresh matching preview
+    When the same preview is committed twice
+    Then both return the same commitment
+    And no duplicate database write occurs
+    And stale or competing different previews still require a new preview

@@ -105,23 +105,6 @@ export function TimerProvider({ children }: { children: React.ReactNode }): Reac
     setState((s) => resumeState(s, Date.now()))
   }, [])
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== ' ' || e.repeat) return
-      const tag = (e.target as HTMLElement | null)?.tagName
-      if (tag && ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(tag)) return
-      if (state.status === 'running') {
-        e.preventDefault()
-        doPause()
-      } else if (state.status === 'paused') {
-        e.preventDefault()
-        doResume()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [state.status, doPause, doResume])
-
   const api = useMemo<TimerApi>(
     () => ({
       state,

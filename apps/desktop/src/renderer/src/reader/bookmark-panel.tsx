@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ApiError,
   cancelSession,
@@ -14,6 +14,10 @@ import {
 } from '../api/client'
 import { Button } from '../components/ui/button'
 import { petEvent } from '../lib/pet'
+import { AnnotationPanel } from './annotation-panel'
+import { SourceAnswerPanel } from './source-answer-panel'
+import { StudyCardPanel } from './study-card-panel'
+import { PyqRelevancePanel } from './pyq-relevance-panel'
 
 function messageOf(e: unknown): string {
   if (e instanceof ApiError) {
@@ -34,7 +38,9 @@ const snippet = (t: string): string => (t.length > 140 ? `${t.slice(0, 140)}…`
 type Props = {
   documentId: number
   page: number
+  loadedBookSha256?: string
   /** focused seconds from the timer, sent with the end bookmark */
+  annotationsLocked?: boolean
   focusedSeconds?: number
   onStarted?: () => void
   onEnded?: (session: StudySession) => void
@@ -47,18 +53,31 @@ type Props = {
 export function BookmarkPanel({
   documentId,
   page,
+  loadedBookSha256,
   focusedSeconds,
+  annotationsLocked = false,
   onStarted,
   onEnded,
   onCancelled,
   onActive
 }: Props): React.JSX.Element {
-  const [chunks, setChunks] = useState<ChunkInfo[] | null>(null)
+  const [chunkResult, setChunkResult] = useState<
+    | { key: string; chunks: ChunkInfo[]; error?: never }
+    | { key: string; error: string; chunks?: never }
+    | null
+  >(null)
+  const [pageReloads, setPageReloads] = useState(0)
+  const [saving, setSaving] = useState(false)
+  const pendingWrite = useRef(false)
   const [active, setActive] = useState<StudySession | null>(null)
   const [saved, setSaved] = useState<StudySession | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [nodes, setNodes] = useState<SyllabusNode[]>([])
   const [pick, setPick] = useState('')
+  const [annotation, setAnnotation] = useState<{ key: string; chunkId: number } | null>(null)
+  const [ask, setAsk] = useState<{ key: string; chunkId: number } | null>(null)
+  const [practice, setPractice] = useState<{ key: string; chunkId: number } | null>(null)
+  const [related, setRelated] = useState<{ key: string; chunkId: number } | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -75,15 +94,41 @@ export function BookmarkPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- load the running session once per document
   }, [documentId])
 
+  const key = `${documentId}:${page}:${pageReloads}`
+  const [previousPageKey, setPreviousPageKey] = useState(key)
+  if (previousPageKey !== key) {
+    setPreviousPageKey(key)
+    setAsk(null)
+    setAnnotation(null)
+    setPractice(null)
+    setRelated(null)
+  }
+  if (annotationsLocked && annotation) setAnnotation(null)
+  if (annotationsLocked && practice) setPractice(null)
+  if ((annotationsLocked || !loadedBookSha256) && related) setRelated(null)
+  const visible = chunkResult?.key === key ? chunkResult : null
+  const chunks = visible?.chunks
   useEffect(() => {
     let alive = true
     listChunks(documentId, page)
-      .then((c) => alive && setChunks(c))
-      .catch((e) => alive && setError(messageOf(e)))
+      .then((chunks) => {
+        if (!alive) return
+        if (chunks.some((chunk) => chunk.page !== page)) {
+          setChunkResult({
+            key,
+            error: 'The local engine returned paragraphs from a different page.'
+          })
+        } else {
+          setChunkResult({ key, chunks })
+        }
+      })
+      .catch((e) => {
+        if (alive) setChunkResult({ key, error: `Could not load paragraphs. ${messageOf(e)}` })
+      })
     return () => {
       alive = false
     }
-  }, [documentId, page])
+  }, [documentId, page, key])
 
   useEffect(() => {
     if (!saved?.needs_tagging) return
@@ -97,11 +142,18 @@ export function BookmarkPanel({
   }, [saved?.needs_tagging, saved?.id])
 
   const run = async (fn: () => Promise<void>): Promise<void> => {
+    // Block a second click before React commits the disabled state.
+    if (pendingWrite.current) return
+    pendingWrite.current = true
+    setSaving(true)
     setError(null)
     try {
       await fn()
     } catch (e) {
       setError(messageOf(e))
+    } finally {
+      pendingWrite.current = false
+      setSaving(false)
     }
   }
 
@@ -111,7 +163,10 @@ export function BookmarkPanel({
     !!startPos && (c.page < startPos[0] || (c.page === startPos[0] && c.ordinal < startPos[1]))
 
   return (
-    <aside aria-label="Bookmarks" className="flex w-80 shrink-0 flex-col gap-3 overflow-auto">
+    <aside
+      aria-label="Bookmarks"
+      className="reader-bookmarks flex w-80 shrink-0 flex-col gap-3 overflow-auto"
+    >
       {error && (
         <div role="alert" className="rounded-lg border border-danger p-2 text-sm text-danger">
           {error}
@@ -126,6 +181,7 @@ export function BookmarkPanel({
           </p>
           <Button
             className="mt-2"
+            disabled={saving}
             onClick={() =>
               run(async () => {
                 await cancelSession(active.id)
@@ -172,7 +228,7 @@ export function BookmarkPanel({
                 ))}
               </select>
               <Button
-                disabled={!pick}
+                disabled={saving || !pick}
                 onClick={() => run(async () => setSaved(await setSessionTags(saved.id, [pick])))}
               >
                 Save tag
@@ -189,16 +245,31 @@ export function BookmarkPanel({
       )}
 
       <h2 className="text-sm font-semibold">Page {page} paragraphs</h2>
+      {!visible && (
+        <p aria-live="polite" className="text-sm text-muted">
+          Loading paragraphs for page {page}…
+        </p>
+      )}
+      {visible?.error && (
+        <div className="flex flex-col items-start gap-2 rounded-lg border border-danger p-2">
+          <p role="alert" className="text-sm text-danger">
+            {visible.error}
+          </p>
+          <Button onClick={() => setPageReloads((n) => n + 1)}>Retry paragraphs</Button>
+        </div>
+      )}
       {chunks && chunks.length === 0 && (
         <p className="text-sm text-muted">No readable text on this page (it may be an image).</p>
       )}
       <ol className="flex flex-col gap-2">
         {chunks?.map((c) => (
           <li key={c.id} className="rounded-lg border border-line p-2 text-sm">
-            <p className="mb-2 text-muted">{snippet(c.text)}</p>
+            {!(practice?.key === key && practice.chunkId === c.id) && (
+              <p className="mb-2 text-muted">{snippet(c.text)}</p>
+            )}
             {here ? (
               <Button
-                disabled={beforeStart(c)}
+                disabled={saving || beforeStart(c)}
                 aria-label={`Set end bookmark at paragraph ${c.ordinal + 1}`}
                 onClick={() =>
                   run(async () => {
@@ -215,7 +286,7 @@ export function BookmarkPanel({
             ) : (
               <Button
                 aria-label={`Set start bookmark at paragraph ${c.ordinal + 1}`}
-                disabled={!!active}
+                disabled={saving || !!active}
                 onClick={() =>
                   run(async () => {
                     setActive(await startSession(documentId, c.id))
@@ -227,6 +298,94 @@ export function BookmarkPanel({
               >
                 Start here
               </Button>
+            )}
+            <Button
+              variant="ghost"
+              aria-label={`Ask from paragraph ${c.ordinal + 1}`}
+              onClick={() => {
+                setPractice(null)
+                setRelated(null)
+                setAsk({ key, chunkId: c.id })
+              }}
+            >
+              Ask from this passage
+            </Button>
+            {!annotationsLocked && (
+              <Button
+                variant="ghost"
+                aria-label={`Annotate paragraph ${c.ordinal + 1}`}
+                onClick={() => {
+                  setPractice(null)
+                  setRelated(null)
+                  setAnnotation({ key, chunkId: c.id })
+                }}
+              >
+                Annotate paragraph
+              </Button>
+            )}
+            {!annotationsLocked && (
+              <Button
+                variant="ghost"
+                aria-label={`Practice recall from paragraph ${c.ordinal + 1}`}
+                onClick={() => {
+                  setAsk(null)
+                  setAnnotation(null)
+                  setRelated(null)
+                  setPractice({ key, chunkId: c.id })
+                }}
+              >
+                Practice recall
+              </Button>
+            )}
+            {!annotationsLocked && loadedBookSha256 && (
+              <Button
+                variant="ghost"
+                aria-label={`Related PYQs from paragraph ${c.ordinal + 1}`}
+                onClick={() => {
+                  setPractice(null)
+                  setAsk(null)
+                  setAnnotation(null)
+                  setRelated({ key, chunkId: c.id })
+                }}
+              >
+                Related PYQs
+              </Button>
+            )}
+            {!annotationsLocked &&
+              loadedBookSha256 &&
+              related?.key === key &&
+              related.chunkId === c.id && (
+                <PyqRelevancePanel
+                  key={`${loadedBookSha256}:${key}:${c.id}:${c.char_start}:${c.char_end}:${c.text}`}
+                  loadedBookSha256={loadedBookSha256}
+                  documentId={documentId}
+                  chunk={c}
+                  onClose={() => setRelated(null)}
+                />
+              )}
+            {!annotationsLocked && practice?.key === key && practice.chunkId === c.id && (
+              <StudyCardPanel
+                key={`${key}:${c.id}:${c.char_start}:${c.char_end}:${c.text}`}
+                documentId={documentId}
+                chunk={c}
+                onClose={() => setPractice(null)}
+              />
+            )}
+            {!annotationsLocked && annotation?.key === key && annotation.chunkId === c.id && (
+              <AnnotationPanel
+                key={`${key}:${c.id}:${c.char_start}:${c.char_end}:${c.text}`}
+                documentId={documentId}
+                chunk={c}
+                onClose={() => setAnnotation(null)}
+              />
+            )}
+            {ask?.key === key && ask.chunkId === c.id && (
+              <SourceAnswerPanel
+                key={`${key}:${c.id}`}
+                documentId={documentId}
+                chunk={c}
+                onClose={() => setAsk(null)}
+              />
             )}
           </li>
         ))}

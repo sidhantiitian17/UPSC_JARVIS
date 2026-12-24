@@ -1,0 +1,134 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, it, vi } from 'vitest'
+import { ValueBank } from './value-bank'
+
+const id = 'a'.repeat(32)
+const quote = 'A fictional local paragraph.'
+const passage = {
+  document_id: 7,
+  chunk_id: 21,
+  page: 2,
+  ordinal: 0,
+  char_start: 0,
+  char_end: quote.length,
+  quote,
+  source_digest: 'b'.repeat(64),
+  book_sha256: 'c'.repeat(64)
+}
+const metadata = {
+  id,
+  category: 'quote',
+  document_id: 7,
+  document_title: 'Local study book',
+  page: 2,
+  version: 1,
+  status: 'needs-check'
+}
+const reviewed = {
+  id,
+  version: 1,
+  category: 'quote',
+  document_title: metadata.document_title,
+  owner_note: 'Private note',
+  passage,
+  status: 'verified-local-edition'
+}
+function setup(stale = false): ReturnType<typeof vi.fn> {
+  const api = vi.fn(async ({ method, path }: { method: string; path: string }) => {
+    if (path === '/mains/value-bank' && method === 'GET') return { status: 200, body: [metadata] }
+    if (path === '/library/documents')
+      return { status: 200, body: [{ id: 7, title: metadata.document_title, page_count: 4 }] }
+    if (path === '/library/documents/7/pages/2/chunks')
+      return {
+        status: 200,
+        body: [{ id: 21, page: 2, ordinal: 0, text: quote, char_start: 0, char_end: quote.length }]
+      }
+    if (path.endsWith('/preview')) return { status: 200, body: passage }
+    if (path.endsWith('/review'))
+      return stale ? { status: 409, body: null } : { status: 200, body: reviewed }
+    if (path.endsWith('/use') || (method === 'POST' && path === '/mains/value-bank'))
+      return { status: 200, body: reviewed }
+    if (method === 'DELETE') return { status: 204, body: null }
+    return { status: 404, body: null }
+  })
+  Object.defineProperty(window, 'jarvis', { configurable: true, value: { api } })
+  return api
+}
+it('shows metadata only, requires exact source check and explicit use, then appends but never saves the draft', async () => {
+  const api = setup()
+  const insert = vi.fn()
+  render(<ValueBank onInsert={insert} remaining={1000} />)
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Open value-addition bank' }))
+  await screen.findByText(/needs source check/)
+  expect(screen.queryByText(quote)).not.toBeInTheDocument()
+  expect(screen.queryByText('Private note')).not.toBeInTheDocument()
+  const entry = screen.getByRole('group', { name: /Entry 1 · quote · Local study book · page 2/ })
+  expect(entry.textContent).not.toContain(id)
+  await user.click(within(entry).getByRole('button', { name: 'Review source' }))
+  await screen.findByText(quote)
+  expect(insert).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'Recheck and append to draft' }))
+  expect(api).toHaveBeenCalledWith({
+    method: 'POST',
+    path: `/mains/value-bank/${id}/use`,
+    body: { version: 1, source_digest: passage.source_digest, confirmed: true }
+  })
+  expect(insert).toHaveBeenCalledWith(`\n\n${quote}\n[Source: Local study book, p. 2]`)
+  expect(api.mock.calls.some(([request]) => request.path.includes('/attempts'))).toBe(false)
+})
+it('refuses stale review but allows separately confirmed deletion', async () => {
+  const api = setup(true)
+  const insert = vi.fn()
+  render(<ValueBank onInsert={insert} remaining={1000} />)
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Open value-addition bank' }))
+  const entry = await screen.findByRole('group', {
+    name: /Entry 1 · quote · Local study book · page 2/
+  })
+  await user.click(within(entry).getByRole('button', { name: 'Review source' }))
+  await screen.findByRole('alert')
+  expect(
+    screen.queryByRole('button', { name: 'Recheck and append to draft' })
+  ).not.toBeInTheDocument()
+  await user.click(within(entry).getByRole('button', { name: 'Delete entry' }))
+  expect(screen.queryByText(id, { exact: false })).not.toBeInTheDocument()
+  expect(api.mock.calls.some(([r]) => r.method === 'DELETE')).toBe(false)
+  await user.click(screen.getByRole('button', { name: 'Confirm delete bank entry' }))
+  expect(api).toHaveBeenCalledWith({
+    method: 'DELETE',
+    path: `/mains/value-bank/${id}`,
+    body: { version: 1, confirmed: true }
+  })
+  expect(insert).not.toHaveBeenCalled()
+})
+it('requires explicit save confirmation for a selected exact Library paragraph', async () => {
+  const api = setup()
+  render(<ValueBank />)
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Open value-addition bank' }))
+  await screen.findByText(/needs source check/)
+  await user.selectOptions(screen.getByLabelText('Authorized local PDF'), '7')
+  await user.clear(screen.getByLabelText('PDF page'))
+  await user.type(screen.getByLabelText('PDF page'), '2')
+  await user.click(screen.getByRole('button', { name: 'Choose paragraph' }))
+  await user.click(await screen.findByRole('button', { name: 'Preview paragraph 1' }))
+  await screen.findByText('Exact source preview')
+  await user.type(screen.getByLabelText('Private owner note'), 'Private note')
+  expect(screen.getByRole('button', { name: 'Confirm save entry' })).toBeDisabled()
+  await user.click(screen.getByRole('checkbox', { name: /reviewed this exact authorized passage/ }))
+  await user.click(screen.getByRole('button', { name: 'Confirm save entry' }))
+  expect(api).toHaveBeenCalledWith({
+    method: 'POST',
+    path: '/mains/value-bank',
+    body: {
+      document_id: 7,
+      chunk_id: 21,
+      source_digest: passage.source_digest,
+      category: 'quote',
+      owner_note: 'Private note',
+      confirmed: true
+    }
+  })
+})

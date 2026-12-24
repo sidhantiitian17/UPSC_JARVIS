@@ -119,7 +119,9 @@ def test_local_only_mode_never_touches_cloud_providers(conn):
     cfg = routing(
         ("cloud", "m"),
         ("local", "m2"),
-        extra_providers={"local": {"type": "openai_compat", "kind": "local", "base_url": "http://l/v1"}},
+        extra_providers={
+            "local": {"type": "openai_compat", "kind": "local", "base_url": "http://127.0.0.1:11434/v1"}
+        },
     )
     r = LLMClient(conn, cfg, {"cloud": cloud, "local": local}).complete("t", msgs(), local_only=True)
     assert r.provider == "local" and cloud.calls == []
@@ -257,7 +259,7 @@ def test_openai_compat_request_and_response_mapping():
 )
 def test_openai_compat_maps_http_errors(status, kind):
     p = OpenAICompatProvider(
-        "x", "http://x/v1", "local", client=http_client(lambda r: httpx.Response(status, text="no"))
+        "x", "http://127.0.0.1/v1", "local", client=http_client(lambda r: httpx.Response(status, text="no"))
     )
     with pytest.raises(ProviderError) as e:
         p.complete(msgs(), model="m")
@@ -268,7 +270,7 @@ def test_connection_failure_is_unavailable():
     def boom(request):
         raise httpx.ConnectError("refused")
 
-    p = OpenAICompatProvider("x", "http://x/v1", "local", client=http_client(boom))
+    p = OpenAICompatProvider("x", "http://127.0.0.1/v1", "local", client=http_client(boom))
     with pytest.raises(ProviderError) as e:
         p.complete(msgs(), model="m")
     assert e.value.kind == "unavailable"
@@ -319,6 +321,108 @@ def test_build_providers_skips_providers_without_their_secret():
         }
     )
     secrets = SecretStore()
-    assert set(build_providers(cfg, secrets)) == {"omniroute"}
+    assert set(
+        build_providers(
+            cfg, secrets, client=http_client(lambda _: pytest.fail("membership sends no requests"))
+        )
+    ) == {"omniroute"}
     secrets.set("gemini_key", "k")
-    assert set(build_providers(cfg, secrets)) == {"omniroute", "gemini"}
+    assert set(
+        build_providers(
+            cfg, secrets, client=http_client(lambda _: pytest.fail("membership sends no requests"))
+        )
+    ) == {"omniroute", "gemini"}
+
+
+@pytest.mark.parametrize(
+    "malformed",
+    [
+        '{"answer": 1, "answer": 2}',
+        r'{"answer": 1, "answ\u0065r": 2}',
+        '{"nested": [{"value": 1, "value": 2}]}',
+        '{"value": NaN}',
+        '{"value": Infinity}',
+        '{"value": -Infinity}',
+        '{"value": 1e999}',
+    ],
+)
+def test_ambiguous_or_nonfinite_json_is_invalid_even_if_schema_would_accept_it(conn, malformed):
+    provider = Fake("a", [malformed, malformed])
+    cfg = routing(("a", "m"))
+    with pytest.raises(AllProvidersFailed):
+        LLMClient(conn, cfg, {"a": provider}).complete("t", msgs(), json_schema={"type": "object"})
+    assert len(provider.calls) == 2
+    assert [row["status"] for row in usage(conn)] == ["schema_invalid"]
+    assert conn.execute("select count(*) from llm_cache").fetchone()[0] == 0
+
+
+def test_old_structured_cache_cannot_return_invalid_raw_text(conn):
+    provider = Fake("a", ['{"answer": 2}', '{"answer": 3}'])
+    gateway = LLMClient(conn, routing(("a", "m")), {"a": provider})
+    assert gateway.complete("t", msgs(), json_schema=SCHEMA).data == {"answer": 2}
+    raw = conn.execute("select response_json from llm_cache").fetchone()[0]
+    cache = json.loads(raw)
+    cache["text"] = '{"answer": 1, "answer": 2}'
+    conn.execute("update llm_cache set response_json = ?", (json.dumps(cache),))
+    fresh = gateway.complete("t", msgs(), json_schema=SCHEMA)
+    assert not fresh.cache_hit and fresh.data == {"answer": 3}
+    assert len(provider.calls) == 2
+
+
+def test_provider_envelope_does_not_accept_duplicate_response_fields():
+    raw = b'{"choices": [], "choices":[{"message":{"content":"last key survives"}}]}'
+    provider = OpenAICompatProvider(
+        "fixture",
+        "http://127.0.0.1/v1",
+        "local",
+        client=http_client(lambda r: httpx.Response(200, content=raw)),
+    )
+    with pytest.raises(ProviderError) as error:
+        provider.complete(msgs(), model="fixture")
+    assert error.value.kind == "bad_response"
+
+
+@pytest.mark.parametrize("provider_type", ["gemini", "openai_compat"])
+def test_missing_socks_adapter_is_visible_unavailable_without_direct_retry(conn, monkeypatch, provider_type):
+    cfg = routing(
+        ("a", "m"),
+        extra_providers={
+            "a": {
+                "type": provider_type,
+                "kind": "recurring_free",
+                "base_url": "http://example.invalid/v1",
+                "api_key_secret": "key",
+            }
+        },
+    )
+    secrets = SecretStore()
+    secrets.set("key", "fake")
+    calls = []
+
+    def missing_client(*args, **kwargs):
+        calls.append((args, kwargs))
+        try:
+            raise ModuleNotFoundError("No module named 'socksio'", name="socksio")
+        except ImportError:
+            raise ImportError(
+                "Using SOCKS proxy, but the 'socksio' package is not installed. "
+                "Make sure to install httpx using `pip install httpx[socks]`."
+            ) from None
+
+    monkeypatch.setattr(httpx, "Client", missing_client)
+    providers = build_providers(cfg, secrets)
+    with pytest.raises(AllProvidersFailed) as exc:
+        LLMClient(conn, cfg, providers).complete("t", msgs())
+    assert exc.value.attempts == ["a:unavailable"]
+    assert [row["status"] for row in usage(conn)] == ["unavailable"]
+    assert calls == [((), {})]
+    assert conn.execute("select count(*) from llm_cache").fetchone()[0] == 0
+
+
+def test_unrelated_provider_import_error_is_not_swallowed(monkeypatch):
+    def wrong_dependency(*args, **kwargs):
+        raise ImportError("Unexpected missing package")
+
+    monkeypatch.setattr(httpx, "Client", wrong_dependency)
+    with pytest.raises(ImportError, match="Unexpected missing package"):
+        build_providers(routing(("a", "m")), SecretStore())

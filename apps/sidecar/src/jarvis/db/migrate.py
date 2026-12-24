@@ -15,6 +15,8 @@ from pathlib import Path
 
 import sqlite_vec
 
+from jarvis.gate.cloze_proof import recall_cloze_proof
+
 MIGRATIONS_DIR = Path(__file__).parent / "migrations"
 _FILE = re.compile(r"^(\d{4})_([a-z0-9_]+)\.sql$")
 
@@ -31,6 +33,7 @@ def connect(path: str | Path = ":memory:") -> sqlite3.Connection:
     """Open a connection with foreign keys, WAL (file databases) and the sqlite-vec extension."""
     conn = sqlite3.connect(str(path), isolation_level=None, check_same_thread=False)
     conn.row_factory = sqlite3.Row
+    conn.create_function("recall_cloze_proof", 10, recall_cloze_proof, deterministic=True)
     conn.enable_load_extension(True)
     sqlite_vec.load(conn)
     conn.enable_load_extension(False)
@@ -104,6 +107,21 @@ def current_version(conn: sqlite3.Connection) -> int:
     return conn.execute("select coalesce(max(version), 0) from schema_migrations").fetchone()[0]
 
 
+def _validate_history(conn: sqlite3.Connection, migrations: list[Migration]) -> int:
+    """Refuse an incompatible branch/schema prefix rather than guessing from MAX(version)."""
+    _ensure_table(conn)
+    applied = [
+        tuple(row) for row in conn.execute("select version,name from schema_migrations order by version")
+    ]
+    expected = [(migration.version, migration.name) for migration in migrations[: len(applied)]]
+    if applied != expected:
+        raise ValueError(
+            "Incompatible migration history. Use the matching JARVIS version or restore a compatible backup; "
+            "no migrations were applied to this history."
+        )
+    return len(applied)
+
+
 def migrate(conn: sqlite3.Connection, target: int | None = None) -> int:
     """Move the database to `target` (default: latest). Each step is atomic. Returns the new version."""
     migrations = load_migrations()
@@ -111,13 +129,18 @@ def migrate(conn: sqlite3.Connection, target: int | None = None) -> int:
     target = latest if target is None else target
     if not 0 <= target <= latest:
         raise ValueError(f"unknown target version {target} (latest is {latest})")
-    cur = current_version(conn)
+    cur = _validate_history(conn, migrations)
     if target > cur:
         steps = [(m, m.up, True) for m in migrations if cur < m.version <= target]
     else:
         steps = [(m, m.down, False) for m in reversed(migrations) if target < m.version <= cur]
     for m, statements, going_up in steps:
         with transaction(conn):
+            expected_version = m.version - 1 if going_up else m.version
+            if _validate_history(conn, migrations) != expected_version:
+                raise ValueError(
+                    "Migration history changed during upgrade. Close other JARVIS processes and retry."
+                )
             for stmt in statements:
                 conn.execute(stmt)
             if going_up:

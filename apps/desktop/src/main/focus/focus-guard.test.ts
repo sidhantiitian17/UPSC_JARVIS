@@ -137,3 +137,28 @@ describe('Focus Guard', () => {
     expect(posted).toEqual([])
   })
 })
+
+it('discards an in-flight sample after session revocation even if a new session starts', async () => {
+  let complete: (window: Win) => void = () => undefined
+  const posted: Sample[][] = []
+  const guard = createFocusGuard({
+    activeWindow: () =>
+      new Promise((resolve) => {
+        complete = resolve
+      }),
+    postSamples: async (samples) => {
+      posted.push(samples)
+    },
+    onDistraction: vi.fn()
+  })
+  guard.setEnabled(true)
+  guard.setSessionActive(true)
+  const pending = guard.tick()
+  guard.setSessionActive(false)
+  guard.stop()
+  guard.setSessionActive(true)
+  complete({ app: 'Previous session only' })
+  await pending
+  await guard.flush()
+  expect(posted).toEqual([])
+})

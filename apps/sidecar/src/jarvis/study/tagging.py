@@ -1,4 +1,4 @@
-"""Tag a reading range with syllabus nodes: LLM first (task tag_chunk), deterministic keywords as fallback."""
+"""Tag syllabus nodes using an on-device model or deterministic keyword fallback."""
 
 from __future__ import annotations
 
@@ -83,7 +83,13 @@ def tag_passage_detailed(llm: LLMClient, conn: sqlite3.Connection, passage: str)
     ]
     try:
         result = llm.complete(
-            "tag_chunk", messages, json_schema=TAG_SCHEMA, prompt_version="tag-v1", timeout=20.0
+            "tag_chunk",
+            messages,
+            json_schema=TAG_SCHEMA,
+            prompt_version="tag-v1",
+            local_only=True,
+            queue_on_failure=False,
+            timeout=20.0,
         )
         ids = [i for i in (result.data or {}).get("node_ids", []) if i in valid]
         seen: list[str] = []

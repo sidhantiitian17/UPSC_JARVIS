@@ -5,7 +5,9 @@ from __future__ import annotations
 import sqlite3
 from datetime import UTC, datetime
 
+from jarvis.db.migrate import transaction
 from jarvis.llm.client import LLMClient
+from jarvis.study.session_range import capture_end
 from jarvis.study.tagging import tag_passage
 
 SOURCE_BUDGET_LIMIT = 3
@@ -153,10 +155,15 @@ def end_session(
     if focused_seconds is None:
         elapsed = datetime.now(UTC) - datetime.fromisoformat(row["started_at"])
         focused_seconds = max(0, int(elapsed.total_seconds()))
-    conn.execute(
-        "update study_session set end_chunk_id=?, ended_at=?, focused_seconds=?, status='gate' where id=?",
-        (end_chunk_id, _now(), focused_seconds, session_id),
-    )
+    with transaction(conn):
+        changed = conn.execute(
+            "update study_session set end_chunk_id=?, ended_at=?, focused_seconds=?, status='gate' "
+            "where id=? and status='running' and start_chunk_id=?",
+            (end_chunk_id, _now(), focused_seconds, session_id, row["start_chunk_id"]),
+        )
+        if changed.rowcount != 1:
+            raise SessionConflict(session_id, "This session's bookmarks changed. Reload the session.")
+        capture_end(conn, session_id)
     passage = _range_text(conn, row["document_id"], start, end)
     _set_tags(conn, session_id, tag_passage(llm, conn, passage))
     return session_view(conn, session_id)

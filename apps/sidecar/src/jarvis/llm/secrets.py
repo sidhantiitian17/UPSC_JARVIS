@@ -6,9 +6,14 @@ class SecretStore:
 
     def __init__(self) -> None:
         self._values: dict[str, str] = {}
+        self._generations: dict[str, int] = {}
 
     def set(self, name: str, value: str) -> None:
         self._values[name] = value
+        self._generations[name] = self.generation(name) + 1
+
+    def generation(self, name: str) -> int:
+        return self._generations.get(name, 0)
 
     def get(self, name: str) -> str | None:
         return self._values.get(name)

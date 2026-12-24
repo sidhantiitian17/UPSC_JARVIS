@@ -38,5 +38,9 @@ Any channel lists, any bypass of protections.
 | WU-P07-005 | Full vault: MOCs + backlinks | Notes link to nodes/books; idempotent regeneration | sidecar vault | prev WU | scoped tests + manual check | planned | — |
 | WU-P07-006 | Optional OCR for scanned PDFs | Surya (weights licence noted); only on user request | sidecar ocr | prev WU | scoped tests + manual check | planned | — |
 
+| WU-P07-007 | Explicit vault dashboard snapshot (M5.7 bounded) | Show exact aggregate Markdown before writing; bind preview to current metric values and vault identity; create without replacing owner files | Existing vault writer and study metrics, sidecar API and Settings | P02 vault mirror and P03 dashboard | Missing API/UI RED, focused actual FastAPI/SQLite/filesystem and rendered Settings GREEN; no Obsidian runtime or Windows sign-off | ready-for-review | this WU |
+
+| WU-P07-007a | Preserve vault publication result across cleanup failures | Report saved snapshot or original refusal accurately; retain and disclose staging if path fallback no longer points to original folder | Vault writer, Settings receipt and focused regressions | 007 | Three cleanup cases RED→GREEN, 23 backend + 18 Settings tests; no Windows claim | ready-for-review | this WU |
+
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.

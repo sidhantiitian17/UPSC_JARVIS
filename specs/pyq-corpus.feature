@@ -1,6 +1,6 @@
 Feature: PYQ corpus importer and review
   The Phase 0 dataset (generated Markdown with provenance) is imported into SQLite and reviewed by the owner.
-  Nothing becomes verified, and no answer key is ever filled, without the owner or the official key.
+  Standalone import never verifies a row or authenticates an answer key.
 
   Scenario: The dataset imports into SQLite
     Given the Phase 0 Markdown files
@@ -15,8 +15,8 @@ Feature: PYQ corpus importer and review
     And untouched questions are refreshed from the files
 
   Scenario: Answers never come from a model
-    Then an answer is stored only from the official key or from the owner
-    And a suggested answer is kept separate and is never used as the answer
+    Then an answer is stored only when the owner explicitly chooses it
+    And any imported answer is kept separate and is never used as the answer
 
   Scenario: The owner fixes a question and marks it verified
     When the owner edits the stem or options

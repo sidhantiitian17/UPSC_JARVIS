@@ -1,4 +1,5 @@
-import { join } from 'path'
+import { isAbsolute, join } from 'path'
+import { accessSync, constants, existsSync, statSync } from 'fs'
 
 export type ChildLike = {
   kill: () => void
@@ -24,6 +25,7 @@ export type SidecarConfig = {
   cwd?: string
   baseEnv?: Record<string, string>
   timeoutMs?: number
+  signal?: AbortSignal
 }
 
 export type RunningSidecar = { baseUrl: string; token: string; stop: () => void }
@@ -34,6 +36,7 @@ const POLL_MS = 250
 export async function startSidecar(cfg: SidecarConfig, deps: SidecarDeps): Promise<RunningSidecar> {
   const timeoutMs = cfg.timeoutMs ?? 30000
   const port = await deps.findFreePort()
+  if (cfg.signal?.aborted) throw new Error('sidecar startup cancelled')
   const token = deps.makeToken()
   const baseUrl = `http://127.0.0.1:${port}`
   const child = deps.spawn(cfg.command, cfg.args(port), {
@@ -45,24 +48,91 @@ export async function startSidecar(cfg: SidecarConfig, deps: SidecarDeps): Promi
     exited = code
   })
 
-  const start = deps.now()
-  for (;;) {
-    if (exited !== undefined) throw new Error(`sidecar exited with code ${exited}`)
-    if (await deps.fetchHealth(baseUrl, token)) break
-    if (deps.now() - start >= timeoutMs) {
-      child.kill()
-      throw new Error(`sidecar did not become healthy within ${timeoutMs} ms`)
-    }
-    await deps.sleep(POLL_MS)
+  let stopped = false
+  const stop = (): void => {
+    if (stopped) return
+    stopped = true
+    if (exited === undefined) child.kill()
   }
-  return { baseUrl, token, stop: () => child.kill() }
+  const checkCancelled = (): void => {
+    if (cfg.signal?.aborted) throw new Error('sidecar startup cancelled')
+  }
+  cfg.signal?.addEventListener('abort', stop, { once: true })
+  try {
+    const start = deps.now()
+    for (;;) {
+      checkCancelled()
+      if (exited !== undefined) throw new Error(`sidecar exited with code ${exited}`)
+      const healthy = await deps.fetchHealth(baseUrl, token)
+      checkCancelled()
+      if (healthy) break
+      if (deps.now() - start >= timeoutMs)
+        throw new Error(`sidecar did not become healthy within ${timeoutMs} ms`)
+      await deps.sleep(POLL_MS)
+    }
+    return { baseUrl, token, stop }
+  } catch (error) {
+    stop()
+    throw error
+  } finally {
+    cfg.signal?.removeEventListener('abort', stop)
+  }
 }
 
-/** Dev default: `uv run --project apps/sidecar python -m jarvis`. Packaged builds set JARVIS_SIDECAR_BIN. */
+type SidecarResources = { isPackaged: boolean; resourcesPath: string; platform: NodeJS.Platform }
+
+function requirePackagedFile(path: string): void {
+  if (!existsSync(path) || !statSync(path).isFile()) {
+    throw new Error(
+      `Missing packaged sidecar resource: ${path}. Reinstall a complete JARVIS package.`
+    )
+  }
+}
+
+/** Packaged launch cannot depend on a source checkout or uv on PATH. */
 export function resolveSidecarCommand(
   appDir: string,
-  env: Record<string, string | undefined>
-): Pick<SidecarConfig, 'command' | 'args'> {
+  env: Record<string, string | undefined>,
+  resources?: SidecarResources
+): Pick<SidecarConfig, 'command' | 'args' | 'baseEnv'> {
+  if (resources?.isPackaged) {
+    const root = resources.resourcesPath
+    if (!isAbsolute(root)) throw new Error('Packaged sidecar resources path must be absolute')
+    const command =
+      env.JARVIS_SIDECAR_BIN ||
+      join(root, 'jarvis-sidecar', resources.platform === 'win32' ? 'jarvis.exe' : 'jarvis')
+    if (!isAbsolute(command))
+      throw new Error('Packaged JARVIS_SIDECAR_BIN must be an absolute path')
+    requirePackagedFile(command)
+    if (resources.platform !== 'win32') {
+      try {
+        accessSync(command, constants.X_OK)
+      } catch {
+        throw new Error(
+          `Missing executable permission for packaged sidecar: ${command}. Reinstall a complete JARVIS package.`
+        )
+      }
+    }
+    const config = join(root, 'config')
+    const routing = join(config, 'routing.yaml')
+    const syllabus = join(config, 'syllabus')
+    const sources = join(config, 'current-affairs', 'sources.yaml')
+    requirePackagedFile(routing)
+    for (const name of ['essay', 'gs1', 'gs2', 'gs3', 'gs4', 'prelims', 'sociology']) {
+      requirePackagedFile(join(syllabus, name + '.yaml'))
+    }
+    requirePackagedFile(sources)
+    return {
+      command,
+      args: (p) => ['--port', String(p)],
+      baseEnv: {
+        JARVIS_PACKAGED_CONFIG: '1',
+        JARVIS_ROUTING: routing,
+        JARVIS_SYLLABUS_DIR: syllabus,
+        JARVIS_CA_SOURCES: sources
+      }
+    }
+  }
   if (env.JARVIS_SIDECAR_BIN) {
     return { command: env.JARVIS_SIDECAR_BIN, args: (p) => ['--port', String(p)] }
   }

@@ -12,3 +12,6 @@ node_modules/
 __pycache__/
 .pytest_cache/
 .ruff_cache/
+
+# Owner-authorized staged package only; never commit native runtime or manifest.
+apps/desktop/build/windows-x64-stage/

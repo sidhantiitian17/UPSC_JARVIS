@@ -30,6 +30,7 @@ export function createFocusGuard({
   start: () => void
   stop: () => void
 } {
+  let generation = 0
   let enabled = false
   let sessionActive = false
   let buffer: Sample[] = []
@@ -55,6 +56,7 @@ export function createFocusGuard({
 
   return {
     setEnabled(on) {
+      if (enabled !== on) generation++
       enabled = on
       if (!on) {
         buffer = []
@@ -63,19 +65,21 @@ export function createFocusGuard({
     },
     setSessionActive(on) {
       const ended = sessionActive && !on
+      if (sessionActive !== on) generation++
       sessionActive = on
       if (!on) resetStreak()
       if (ended) void flush()
     },
     async tick() {
       if (!enabled || !sessionActive) return
+      const started = generation
       let win: WindowInfo | undefined
       try {
         win = await activeWindow()
       } catch {
         return
       }
-      if (!win) return
+      if (!win || started !== generation || !enabled || !sessionActive) return
       const category = classifyWindow(win)
       if (category === null) return // JARVIS / OpenPets: not sampled, streak unchanged
       buffer.push({ ts: new Date(now()).toISOString(), category, app: win.app.slice(0, 80) })
@@ -96,6 +100,7 @@ export function createFocusGuard({
       timer = setInterval(() => void this.tick(), SAMPLE_INTERVAL_MS)
     },
     stop() {
+      generation++
       if (timer) clearInterval(timer)
       timer = null
       void flush()

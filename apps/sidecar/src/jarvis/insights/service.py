@@ -7,6 +7,8 @@ import sqlite3
 from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
 
+from jarvis.gate.evidence import SOURCE_TEXT_RESULT, checked_pass, frozen_membership
+
 DEFAULT_EXAM_DATE = "2028-05-28"  # assumed until the owner sets the real date in Settings
 MIN_CALIBRATION_ANSWERS = 5
 EXPECTED = {"G": "90%+", "A": "60-70%", "R": "10-30%"}
@@ -35,7 +37,7 @@ def _verified_by_day(conn: sqlite3.Connection) -> dict[date, float]:
     for r in conn.execute(
         "select g.finished_at, s.focused_seconds from gate_result g "
         "join study_session s on s.id = g.session_id "
-        "where g.passed = 1 and g.skipped = 0"
+        f"where {checked_pass('g')}"
     ):
         out[_local_date(r["finished_at"])] += r["focused_seconds"] / 3600
     return out
@@ -63,22 +65,30 @@ def _weekly(claimed: dict[date, float], verified: dict[date, float], today: date
 
 
 def _calibration(conn: sqlite3.Connection) -> list[dict]:
-    rows = {
-        r["confidence"]: r
-        for r in conn.execute(
-            "select confidence, count(*) as n, sum(correct) as ok from attempt "
-            "where confidence in ('G','A','R') group by confidence"
-        )
-    }
+    counts: dict[str, int] = defaultdict(int)
+    correct: dict[str, int] = defaultdict(int)
+    members: dict[int, set[int]] = {}
+    for row in conn.execute(
+        "select a.session_id,a.question_id,a.confidence,a.correct from attempt a "
+        "join gate_result r on r.session_id=a.session_id join study_session s on s.id=a.session_id "
+        "join gate_question g on g.session_id=a.session_id and g.question_id=a.question_id "
+        "where r.evidence_status=? and r.skipped=0 and s.status='done' and a.confidence in ('G','A','R')",
+        (SOURCE_TEXT_RESULT,),
+    ):
+        sid, tag = row["session_id"], row["confidence"]
+        if sid not in members:
+            members[sid] = set(frozen_membership(conn, sid) or ())
+        if row["question_id"] in members[sid]:
+            counts[tag] += 1
+            correct[tag] += row["correct"]
     out = []
     for tag in ("G", "A", "R"):
-        r = rows.get(tag)
-        n = r["n"] if r else 0
+        n = counts[tag]
         out.append(
             {
                 "tag": tag,
                 "answers": n,
-                "accuracy": round(100 * r["ok"] / n) if n else None,
+                "accuracy": round(100 * correct[tag] / n) if n else None,
                 "enough_data": n >= MIN_CALIBRATION_ANSWERS,
                 "expected": EXPECTED[tag],
             }
@@ -123,7 +133,8 @@ def _report(weekly: dict, calibration: list[dict], forecast: dict) -> list[str]:
     g = next(c for c in calibration if c["tag"] == "G")
     if g["enough_data"] and g["accuracy"] is not None and g["accuracy"] < 80:
         lines.append(
-            f"When you feel confident and tag an answer Green, you are right {g['accuracy']}% of the time. "
+            f"When you feel confident and tag an answer Green, you were right on {g['accuracy']}% "
+            "of these source-text questions. "
             "Slowing down on sure answers can help."
         )
     lines.append(

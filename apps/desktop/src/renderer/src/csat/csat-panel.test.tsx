@@ -1,0 +1,86 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
+import { CsatPanel } from './csat-panel'
+import { answerCsat, getCurrentCsat, startCsat, type CsatSession } from '../api/client'
+
+vi.mock('../api/client', () => ({
+  ApiError: Error,
+  answerCsat: vi.fn(),
+  getCsatReceipt: vi.fn(),
+  getCurrentCsat: vi.fn(),
+  startCsat: vi.fn()
+}))
+const session: CsatSession = {
+  session_id: 'synthetic-csat',
+  topic: 'percentages',
+  size: 5,
+  seconds_until_expiry: 2700,
+  items: [
+    {
+      position: 1,
+      topic: 'percentages',
+      prompt: 'Original exercise',
+      options: ['A', 'B', 'C', 'D'],
+      answered: false
+    }
+  ]
+}
+afterEach(() => {
+  vi.resetAllMocks()
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+})
+
+async function setup(): Promise<void> {
+  vi.mocked(getCurrentCsat).mockResolvedValue(null)
+  vi.mocked(startCsat).mockResolvedValue(session)
+  await act(async () => {
+    render(<CsatPanel onBack={() => undefined} />)
+  })
+}
+
+it('starts a whole-set timer only on an explicit timed start and rejects a late answer before the next tick', async () => {
+  vi.useFakeTimers()
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(1000)
+  await setup()
+  expect(screen.queryByRole('timer')).not.toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Practice time limit'), { target: { value: '60' } })
+  await act(async () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Start CSAT practice' }))
+  )
+  expect(screen.getByRole('timer')).toHaveTextContent('5:00')
+  fireEvent.click(screen.getByRole('radio', { name: 'B' }))
+  clock.mockReturnValue(301000)
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Check my answer' })))
+  expect(answerCsat).not.toHaveBeenCalled()
+  expect(screen.getByText(/time is up/i)).toBeVisible()
+  expect(screen.getByRole('radio', { name: 'B' })).toBeDisabled()
+})
+
+it('updates after a delayed tick and discards the timer on returning to setup', async () => {
+  vi.useFakeTimers()
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(100)
+  await setup()
+  fireEvent.change(screen.getByLabelText('Practice time limit'), { target: { value: '90' } })
+  await act(async () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Start CSAT practice' }))
+  )
+  clock.mockReturnValue(450100)
+  act(() => vi.advanceTimersByTime(250))
+  expect(screen.getByText(/time is up/i)).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Back to CSAT setup' }))
+  expect(screen.queryByRole('timer')).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Practice time limit')).toHaveValue('0')
+  expect(screen.getByLabelText('Practice time limit')).toBeEnabled()
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+it('requires a clear untimed continuation when reopening an existing receipt-bound set', async () => {
+  vi.mocked(getCurrentCsat).mockResolvedValue(session)
+  await act(async () => {
+    render(<CsatPanel onBack={() => undefined} />)
+  })
+  expect(screen.queryByText('Original exercise')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Continue untimed' }))
+  expect(screen.getByText('Original exercise')).toBeVisible()
+})

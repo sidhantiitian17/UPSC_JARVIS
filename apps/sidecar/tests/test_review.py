@@ -1,6 +1,7 @@
 """WU-P02-010: FSRS cards + review queue (specs/review.feature, specs/retention-fsrs.feature)."""
 
 import json
+import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -9,6 +10,7 @@ from fsrs import Card
 
 from jarvis.app import create_app
 from jarvis.db.migrate import connect, migrate
+from jarvis.gate.generate import _store
 from jarvis.review.fsrs_service import (
     DEFAULT_DAILY_LIMIT,
     create_or_lapse_card,
@@ -30,13 +32,33 @@ def conn():
 
 
 def question(conn, stem="Q?"):
-    cur = conn.execute(
-        "insert into question(kind,source,stem,options_json,answer_index,explanation,source_quote,"
-        "status,created_at) "
-        "values ('mcq','generated',?,?,1,'because','a verbatim quote here','active',?)",
-        (stem, json.dumps(["a", "b", "c", "d"]), NOW.isoformat()),
+    conn.execute(
+        "insert or ignore into document(sha256,path,title,page_count,added_at) "
+        "values ('test-fsrs-bound-recall','fixture','Recall source',1,'x')"
     )
-    return cur.lastrowid
+    doc = conn.execute("select id from document where sha256='test-fsrs-bound-recall'").fetchone()[0]
+    label = re.sub(r"[^a-zA-Z ]+", "", stem).strip() or "sample"
+    quote = f"The {label} inventory has 20 packets in total."
+    ordinal = conn.execute(
+        "select coalesce(max(ordinal)+1,0) from chunk where document_id=? and page=1", (doc,)
+    ).fetchone()[0]
+    source = conn.execute(
+        "insert into chunk(document_id,page,ordinal,text,char_start,char_end) values (?,1,?,?,0,?)",
+        (doc, ordinal, quote, len(quote)),
+    ).lastrowid
+    qid = _store(
+        conn,
+        {
+            "source_chunk_id": source,
+            "source_quote": quote,
+            "stem": "Fill in the blank: " + quote.replace("has 20 packets", "has _____ packets"),
+            "options": ["10", "20", "30", "40"],
+            "answer_index": 1,
+            "explanation": f"From the text: {quote}",
+        },
+    )
+    assert qid is not None
+    return qid
 
 
 def test_creating_a_card_schedules_it_with_fsrs(conn):
@@ -150,7 +172,7 @@ def test_queue_items_carry_what_a_review_needs(conn):
     seed_cards(conn, 1)
     item = queue(conn, NOW)[0]
     assert item["stem"] and len(item["options"]) == 4 and item["answer_index"] == 1
-    assert item["explanation"] == "because" and item["source_quote"]
+    assert item["explanation"] == f"From the text: {item['source_quote']}" and item["source_quote"]
 
 
 # ---------- end to end through the gate and the API ----------
@@ -185,14 +207,302 @@ def test_review_api(tmp_path):
     assert stats["due_now"] == len(g["questions"]) and stats["daily_limit"] == 40
     q = client.get("/review/queue", headers=H).json()
     assert len(q) == len(g["questions"])
-    r = client.post(f"/review/cards/{q[0]['card_id']}/rate", headers=H, json={"rating": 3})
+    route = f"/review/cards/{q[0]['card_id']}/rate"
+    # The receipt from the queue authorizes only this schedule generation.
+    revision = q[0]["revision"]
+    body = {"rating": 3, "revision": revision}
+    correct = state.conn.execute(
+        "select answer_index from question where id=?", (q[0]["question_id"],)
+    ).fetchone()[0]
+    recorded = client.post(
+        route.replace("/rate", "/answer"), headers=H, json={"chosen_index": correct, "revision": revision}
+    )
+    assert recorded.status_code == 200
+
+    body["answer_receipt"] = recorded.json()["answer_receipt"]
+    r = client.post(route, headers=H, json=body)
+    before = tuple(
+        state.conn.execute("select due,state_json from card where id=?", (q[0]["card_id"],)).fetchone()
+    )
+    assert client.post(route, headers=H, json=body).status_code == 409
+    assert (
+        state.conn.execute("select count(*) from review_log where card_id=?", (q[0]["card_id"],)).fetchone()[
+            0
+        ]
+        == 1
+    )
+    assert (
+        tuple(state.conn.execute("select due,state_json from card where id=?", (q[0]["card_id"],)).fetchone())
+        == before
+    )
     assert r.status_code == 200 and r.json()["interval_days"] >= 0
     assert (
-        client.post(f"/review/cards/{q[0]['card_id']}/rate", headers=H, json={"rating": 9}).status_code == 422
+        client.post(
+            f"/review/cards/{q[0]['card_id']}/rate", headers=H, json={"rating": 9, "revision": revision}
+        ).status_code
+        == 422
     )
-    assert client.post("/review/cards/999/rate", headers=H, json={"rating": 3}).status_code == 404
+    assert (
+        client.post("/review/cards/999/rate", headers=H, json={"rating": 3, "revision": "0" * 64}).status_code
+        == 404
+    )
     assert client.get("/review/stats", headers=H).json()["reviewed_today"] == 1
 
 
 def test_run_gate_helper_is_importable():
     assert run_gate and TestClient and create_app  # keep shared helpers referenced
+
+
+def test_review_generation_serializes_two_profile_connections(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    first = make(tmp_path, FakeLLM())
+    db = first.app.state.jarvis.conn
+    card_id = create_or_lapse_card(db, question(db), None, now=NOW)
+    db.execute("update card set due='2000-01-01T00:00:00+00:00' where id=?", (card_id,))
+    second = make(tmp_path, FakeLLM())
+    item = first.get("/review/queue", headers=H).json()[0]
+    assert second.get("/review/queue", headers=H).json()[0]["revision"] == item["revision"]
+    url = f"/review/cards/{card_id}/rate"
+    assert first.post(url, headers=H, json={"rating": 3}).status_code == 422
+    body = {"rating": 3, "revision": item["revision"]}
+    correct = db.execute("select answer_index from question where id=?", (item["question_id"],)).fetchone()[0]
+    recorded = first.post(
+        url.replace("/rate", "/answer"),
+        headers=H,
+        json={"chosen_index": correct, "revision": item["revision"]},
+    )
+    assert recorded.status_code == 200
+
+    body["answer_receipt"] = recorded.json()["answer_receipt"]
+    barrier = Barrier(2)
+
+    def submit(client):
+        barrier.wait(timeout=10)
+        return client.post(url, headers=H, json=body).status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(submit, (first, second)))
+    assert sorted(results) == [200, 409]
+    assert db.execute("select count(*) from review_log where card_id=?", (card_id,)).fetchone()[0] == 1
+    assert first.get("/review/stats", headers=H).json()["reviewed_today"] == 1
+    assert first.post(url, headers=H, json=body).status_code == 409
+    db.execute("update card set due='2001-01-01T00:00:00+00:00' where id=?", (card_id,))
+    fresh = first.get("/review/queue", headers=H).json()[0]
+    assert fresh["revision"] != item["revision"]
+    fresh_answer = second.post(
+        url.replace("/rate", "/answer"),
+        headers=H,
+        json={"chosen_index": correct, "revision": fresh["revision"]},
+    )
+    assert fresh_answer.status_code == 200
+
+    assert (
+        second.post(
+            url,
+            headers=H,
+            json={
+                "rating": 4,
+                "revision": fresh["revision"],
+                "answer_receipt": fresh_answer.json()["answer_receipt"],
+            },
+        ).status_code
+        == 200
+    )
+    assert db.execute("select count(*) from review_log where card_id=?", (card_id,)).fetchone()[0] == 2
+
+
+def test_answer_first_rejects_wrong_easy_and_early_rating(tmp_path):
+    client = make(tmp_path, FakeLLM())
+    db = client.app.state.jarvis.conn
+    cid = create_or_lapse_card(db, question(db), None, now=NOW)
+    db.execute("update card set due='2000-01-01T00:00:00+00:00' where id=?", (cid,))
+    item = client.get("/review/queue", headers=H).json()[0]
+    assert "answer_index" not in item and "source_quote" not in item and "explanation" not in item
+    route = f"/review/cards/{cid}"
+    revision = item["revision"]
+    assert (
+        client.post(route + "/rate", headers=H, json={"rating": 4, "revision": revision}).status_code == 409
+    )
+    actual = db.execute("select answer_index from question where id=?", (item["question_id"],)).fetchone()[0]
+    assert (
+        client.post(
+            route + "/rate", headers=H, json={"rating": 4, "revision": revision, "chosen_index": actual}
+        ).status_code
+        == 422
+    )
+    db.execute(
+        "insert into setting(key,value_json) values (?,?)",
+        (f"review_pending_answer:{cid}", json.dumps({"revision": revision, "chosen_index": 0})),
+    )
+    assert (
+        client.post(route + "/rate", headers=H, json={"rating": 4, "revision": revision}).status_code == 409
+    )
+    assert client.get("/review/queue", headers=H).json()[0]["answered_index"] is None
+    db.execute("delete from setting where key=?", (f"review_pending_answer:{cid}",))
+    preview = client.get(route + "/preview", headers=H, params={"revision": revision})
+    assert preview.status_code == 200 and preview.json()["answer_index"] == actual
+    assert (
+        db.execute("select count(*) from setting where key like 'review_pending_answer:%'").fetchone()[0] == 0
+    )
+    assert (
+        client.post(route + "/rate", headers=H, json={"rating": 3, "revision": revision}).status_code == 409
+    )
+    wrong = (actual + 1) % 4
+    answer = client.post(route + "/answer", headers=H, json={"chosen_index": wrong, "revision": revision})
+    assert answer.status_code == 200 and answer.json()["correct"] is False
+    assert client.get("/review/queue", headers=H).json()[0]["answered_index"] == wrong
+    assert (
+        client.post(route + "/answer", headers=H, json={"chosen_index": wrong, "revision": revision}).json()
+        == answer.json()
+    )
+    assert (
+        client.post(
+            route + "/answer", headers=H, json={"chosen_index": actual, "revision": revision}
+        ).status_code
+        == 409
+    )
+    assert (
+        client.post(
+            route + "/rate",
+            headers=H,
+            json={"rating": 4, "revision": revision, "answer_receipt": answer.json()["answer_receipt"]},
+        ).status_code
+        == 409
+    )
+    assert db.execute("select count(*) from review_log").fetchone()[0] == 0
+    assert (
+        client.post(
+            route + "/rate",
+            headers=H,
+            json={"rating": 1, "revision": revision, "answer_receipt": answer.json()["answer_receipt"]},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            route + "/rate",
+            headers=H,
+            json={"rating": 1, "revision": revision, "answer_receipt": answer.json()["answer_receipt"]},
+        ).status_code
+        == 409
+    )
+
+
+def test_daily_cap_is_checked_at_rate_across_profile_connections(tmp_path):
+    first = make(tmp_path, FakeLLM())
+    db = first.app.state.jarvis.conn
+    ids = [create_or_lapse_card(db, question(db), None, now=NOW) for _ in range(2)]
+    db.execute("update card set due='2000-01-01T00:00:00+00:00'")
+    second = make(tmp_path, FakeLLM())
+    cards = first.get("/review/queue", headers=H).json()
+    for item in cards:
+        correct = db.execute(
+            "select answer_index from question where id=?", (item["question_id"],)
+        ).fetchone()[0]
+        submitted = first.post(
+            f"/review/cards/{item['card_id']}/answer",
+            headers=H,
+            json={"chosen_index": correct, "revision": item["revision"]},
+        )
+        assert submitted.status_code == 200
+        item["answer_receipt"] = submitted.json()["answer_receipt"]
+    db.execute("insert or replace into setting(key,value_json) values ('review_daily_limit','1')")
+    from concurrent.futures import ThreadPoolExecutor
+
+    def rate(pair):
+        client, item = pair
+        return client.post(
+            f"/review/cards/{item['card_id']}/rate",
+            headers=H,
+            json={"rating": 3, "revision": item["revision"], "answer_receipt": item["answer_receipt"]},
+        ).status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(rate, zip([first, second], cards, strict=True)))
+    assert sorted(results) == [200, 409]
+    assert db.execute("select count(distinct card_id) from review_log").fetchone()[0] == 1
+    reviewed = db.execute("select card_id from review_log").fetchone()[0]
+    db.execute("update card set due='2000-01-01T00:00:00+00:00' where id=?", (reviewed,))
+    relearn = first.get("/review/queue", headers=H).json()
+    assert [c["card_id"] for c in relearn] == [reviewed]
+    item = relearn[0]
+    answer = db.execute("select answer_index from question where id=?", (item["question_id"],)).fetchone()[0]
+    relearn_answer = first.post(
+        f"/review/cards/{reviewed}/answer",
+        headers=H,
+        json={"chosen_index": answer, "revision": item["revision"]},
+    )
+    assert relearn_answer.status_code == 200
+
+    item["answer_receipt"] = relearn_answer.json()["answer_receipt"]
+    assert rate((first, item)) == 200
+    assert db.execute("select count(distinct card_id) from review_log").fetchone()[0] == 1
+    assert db.execute("select count(*) from review_log").fetchone()[0] == 2
+    assert set(ids) == {c["card_id"] for c in cards}
+
+
+@pytest.mark.parametrize("minutes, crosses_midnight", [(10, False), (7 * 24 * 60, False), (2, True)])
+def test_expired_pending_answer_cannot_be_rated_or_revived(tmp_path, monkeypatch, minutes, crosses_midnight):
+    from datetime import time
+
+    import jarvis.review.fsrs_service as service
+
+    initial = datetime.combine(
+        datetime.now().date(), time(23, 59) if crosses_midnight else time(9)
+    ).astimezone(UTC)
+    now = [initial]
+    monkeypatch.setattr(service, "_utc", lambda supplied: (supplied or now[0]).astimezone(UTC))
+    client = make(tmp_path, FakeLLM())
+    db = client.app.state.jarvis.conn
+    cid = create_or_lapse_card(db, question(db), None, now=initial)
+    db.execute("update card set due='2000-01-01T00:00:00+00:00' where id=?", (cid,))
+    item = client.get("/review/queue", headers=H).json()[0]
+    route = f"/review/cards/{cid}"
+    revision = item["revision"]
+    actual = db.execute("select answer_index from question where id=?", (item["question_id"],)).fetchone()[0]
+    old_answer = client.post(
+        route + "/answer", headers=H, json={"chosen_index": actual, "revision": revision}
+    ).json()
+    old_receipt = old_answer.get("answer_receipt", "0" * 64)
+    old = {"rating": 3, "revision": revision, "answer_receipt": old_receipt}
+    before = tuple(db.execute("select due,state_json from card where id=?", (cid,)).fetchone())
+    if minutes == 10:
+        now[0] = initial + timedelta(minutes=9)
+        replay = client.post(
+            route + "/answer", headers=H, json={"chosen_index": actual, "revision": revision}
+        )
+        assert replay.json() == old_answer
+        assert (
+            client.post(
+                route + "/answer", headers=H, json={"chosen_index": (actual + 1) % 4, "revision": revision}
+            ).status_code
+            == 409
+        )
+    now[0] = initial + timedelta(minutes=minutes)
+    assert client.get("/review/queue", headers=H).json()[0]["answered_index"] is None
+    assert client.post(route + "/rate", headers=H, json=old).status_code == 409
+    assert (
+        client.post(
+            route + "/answer", headers=H, json={"chosen_index": actual, "revision": revision, "resume": True}
+        ).status_code
+        == 409
+    )
+    wrong = (actual + 1) % 4
+    new_answer = client.post(
+        route + "/answer", headers=H, json={"chosen_index": wrong, "revision": revision}
+    ).json()
+    assert new_answer["answer_receipt"] != old_receipt
+    assert client.post(route + "/rate", headers=H, json=old).status_code == 409
+    assert tuple(db.execute("select due,state_json from card where id=?", (cid,)).fetchone()) == before
+    assert db.execute("select count(*) from review_log").fetchone()[0] == 0
+    assert (
+        client.post(
+            route + "/rate",
+            headers=H,
+            json={"rating": 1, "revision": revision, "answer_receipt": new_answer["answer_receipt"]},
+        ).status_code
+        == 200
+    )
+    assert db.execute("select count(*) from review_log").fetchone()[0] == 1

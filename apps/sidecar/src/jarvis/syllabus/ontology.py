@@ -11,7 +11,12 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
+from jarvis.syllabus.active_ontology import authority_write, loaded_intact, replace_loaded
+
 Kind = Literal["paper", "subject", "topic", "microtheme", "thinker", "concept"]
+PACKAGED_SYLLABUS_FILES = tuple(
+    f"{name}.yaml" for name in ("essay", "gs1", "gs2", "gs3", "gs4", "prelims", "sociology")
+)
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,79}$")
 
 
@@ -98,23 +103,56 @@ def _describe(e: ValidationError, file: str) -> str:
     return f"{file}: invalid ontology ({'; '.join(parts)})"
 
 
-def load_ontology(directory: Path) -> list[FlatNode]:
+def load_ontology(directory: Path, *, required_files: tuple[str, ...] = ()) -> list[FlatNode]:
     out: list[FlatNode] = []
     seen: dict[str, str] = {}
-    for path in sorted(Path(directory).glob("*.yaml")):
+    paths = sorted(Path(directory).glob("*.yaml"))
+    missing = set(required_files) - {path.name for path in paths if path.is_file()}
+    if missing:
+        raise OntologyError(f"Missing packaged syllabus file: {sorted(missing)[0]}")
+    for path in paths:
         try:
             raw = yaml.safe_load(path.read_text(encoding="utf-8"))
             parsed = OntologyFile.model_validate(raw)
+        except (OSError, UnicodeError) as e:
+            raise OntologyError(f"{path.name}: cannot read ontology ({e})") from e
         except yaml.YAMLError as e:
             raise OntologyError(f"{path.name}: not valid YAML ({e})") from e
         except ValidationError as e:
             raise OntologyError(_describe(e, path.name)) from e
+        if path.name in required_files and not parsed.nodes:
+            raise OntologyError(f"{path.name}: packaged syllabus must contain nodes")
         _flatten(parsed.nodes, None, None, out, seen, path.name)
     return out
 
 
-def sync_ontology(conn: sqlite3.Connection, nodes: list[FlatNode]) -> dict[str, int]:
-    """Upsert nodes (ids, hence links, persist). Prune absent nodes unless they or a descendant are linked."""
+def sync_ontology(
+    conn: sqlite3.Connection, nodes: list[FlatNode], *, force_generation: bool = False
+) -> dict[str, int]:
+    """Atomically update stored rows and the authoritative active local roster."""
+
+    def apply() -> dict[str, int]:
+        rotate = force_generation or not loaded_intact(conn)
+        stats = _sync_rows(conn, nodes)
+        replace_loaded(conn, nodes, force_generation=rotate)
+        return stats
+
+    if conn.in_transaction:
+        conn.execute("savepoint ontology_sync")
+        try:
+            stats = apply()
+        except BaseException:
+            conn.execute("rollback to ontology_sync")
+            conn.execute("release ontology_sync")
+            raise
+        conn.execute("release ontology_sync")
+        return stats
+    with authority_write(conn):
+        return apply()
+
+
+def _sync_rows(conn: sqlite3.Connection, nodes: list[FlatNode]) -> dict[str, int]:
+    """Upsert nodes; preserve absent linked rows but never admit them to the active roster."""
     for n in nodes:
         conn.execute(
             "insert into syllabus_node"

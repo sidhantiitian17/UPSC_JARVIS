@@ -62,3 +62,51 @@ Feature: Study Loop — bookmark a reading range, focus, then pass a recall gate
     When I click Report bad question
     Then the question is excluded from future gates
     And the report is stored for the evaluation harness
+
+  Scenario: Resuming today's pending gate uses the source book
+    Given Today's next block points to another document
+    And the local service returns a pending gate for a different document
+    When I choose Finish recall gate and then open a page for restudy
+    Then the reader request points to the pending session's document and restudy page
+
+  Scenario: Today reflects a completed gate without requiring navigation
+    Given Today is open with a pending gate
+    When I finish that gate and close its result
+    Then Today reloads the dashboard and shows the current revision queue
+
+  Scenario: Restudy can open another page in the book already open
+    Given the reader is already displaying a book
+    When I follow a restudy request to another page of that same book
+    Then the requested page is displayed
+    And the one-time request does not reopen the reader after I go back to the library
+
+  Scenario: A pending gate can be refreshed or retried when the local service changes
+    Given Today displays a pending gate
+    When fetching the pending session fails
+    Then an actionable error is shown and I can retry the request
+    When the local service no longer has a pending gate
+    Then Today refreshes rather than opening a stale gate
+
+  Scenario: A missed interleaved question opens its own source
+    Given the recall gate includes questions from this session and an earlier book
+    And both books have a paragraph at the same page and position
+    When I miss questions from both books and finish the gate
+    Then the score and coverage still reflect only the questions I retained
+    And each restudy item identifies the exact source book, page and paragraph
+    And the reader opens the book indicated by the selected restudy item
+    And the vault mirror keeps both source citations
+
+  Scenario: A historical answer with no source cannot open the session book by guess
+    Given the recorded source of a missed question is no longer available
+    When I see the failed result
+    Then the score is preserved
+    And the app says source pages are unavailable instead of linking to a guessed page
+
+  Scenario: A dashboard that is loading or unavailable is not an empty day
+    Given the local service has a pending gate
+    When Today is still waiting for the dashboard response
+    Then Today shows that it is loading, without a "No reading or revision queued" message
+    When the dashboard request fails
+    Then Today offers a retry without claiming the day has no plan
+    When the retry finds the pending gate
+    Then I can finish it and open the exact restudy source

@@ -217,7 +217,7 @@
 |---|---|---|---|---|---|
 | M14.1 | **Backward planner** (exam date se) | algorithm | N | P10 | 🟡 |
 | M14.2 | **Daily hour-wise plan** | planner | U | P3 | 🟡 |
-| M14.3 | **Missed-day rebalance** | algorithm | N | P10 | 🟡 |
+| M14.3 | **Missed-day rebalance** | Read-only one-day deficit and optional bounded general recovery comparison; no multi-day rescheduling | N | P3/P10 | 🟡 |
 | M14.4 | **Mock/test calendar** | calendar | N | P10 | 🟢 |
 | M14.5 | **Last-60-days mode** (revision + tests only) | mode | N | P10 | 🟢 |
 

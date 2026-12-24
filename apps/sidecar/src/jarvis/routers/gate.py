@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -27,10 +28,15 @@ class GateQuestion(BaseModel):
 
 class GateOut(BaseModel):
     session_id: int
+    composition_version: Literal["current-source-v2"] | None = None
     questions: list[GateQuestion]
+    answered_question_ids: list[int]
     discarded: int
     fallback_used: bool
     short_range: bool
+    practice_only_reason: (
+        Literal["legacy_saved_attempts", "insufficient_questions", "changed_evidence"] | None
+    ) = None
 
 
 class AnswerIn(BaseModel):
@@ -54,6 +60,7 @@ class AnswerOut(BaseModel):
 
 class RestudyItem(BaseModel):
     chunk_id: int
+    document_id: int
     book: str
     page: int
     ordinal: int
@@ -74,6 +81,15 @@ class ResultOut(BaseModel):
     skipped: bool
     xp: int
     pass_mark: int
+    evidence_status: Literal[
+        "legacy_unchecked",
+        "source_text_checked",
+        "practice_short",
+        "practice_legacy",
+        "practice_invalidated",
+        "not_scored",
+    ] = "legacy_unchecked"
+    source_proof_status: Literal["content_bound", "prior_source_check"] | None = None
     restudy: list[RestudyItem]
     nodes: list[NodeRef]
 
@@ -98,7 +114,7 @@ def build_router(state: AppState) -> APIRouter:
     def create_gate(session_id: int) -> dict:
         try:
             with state.lock:
-                return build_gate(state.conn, state.llm, session_id)
+                return build_gate(state.conn, session_id)
         except KeyError as e:
             raise HTTPException(status_code=404, detail="session not found") from e
         except SessionConflict as e:
@@ -148,7 +164,8 @@ def build_router(state: AppState) -> APIRouter:
     @router.post("/sessions/{session_id}/gate/finish", response_model=ResultOut)
     def finish(session_id: int) -> dict:
         result = run(lambda: finish_gate(state.conn, session_id))
-        mirror(session_id)
+        if result["evidence_status"] == "source_text_checked":
+            mirror(session_id)
         return result
 
     @router.post("/sessions/{session_id}/gate/skip", response_model=ResultOut)

@@ -1,0 +1,9 @@
+# Metadata only: the app never fetches these URLs. Review robots/terms before enabling automation.
+sources:
+  - id: pib-press-releases
+    name: Press Information Bureau (PIB)
+    feed_url: https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1
+    catalogue_url: https://www.pib.gov.in/ViewRss.aspx?lang=1&reg=1
+    copyright_url: https://www.pib.gov.in/content/3604_2_CopyrightPolicy.aspx?lang=2&reg=6
+    article_hosts: [pib.gov.in, www.pib.gov.in]
+    article_paths: [/PressReleasePage.aspx, /PressReleseDetailm.aspx]

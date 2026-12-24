@@ -1,0 +1,578 @@
+[
+  {
+    "id": "sq2-59",
+    "category": "instruction_gap",
+    "answer": null,
+    "citation": null,
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-12",
+    "category": "two_hop",
+    "answer": "the Mill Room",
+    "citation": "Batch Lichen is assigned to the Fox group. The Fox group meets at the Mill Room.",
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-22",
+    "category": "arithmetic",
+    "answer": "51",
+    "citation": "The Willow team received 19 samples in the morning and 32 samples in the evening.",
+    "aliases": [],
+    "arithmetic": {
+      "operation": "sum",
+      "operands": [
+        19,
+        32
+      ]
+    }
+  },
+  {
+    "id": "sq2-10",
+    "category": "two_hop",
+    "answer": "the Map Room",
+    "citation": "Batch Jade is assigned to the West group. The West group meets at the Map Room.",
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-19",
+    "category": "arithmetic",
+    "answer": "284",
+    "citation": "The Tern store held 480 samples before 196 were transferred out.",
+    "aliases": [],
+    "arithmetic": {
+      "operation": "difference",
+      "operands": [
+        480,
+        196
+      ]
+    }
+  },
+  {
+    "id": "sq2-63",
+    "category": "instruction_gap",
+    "answer": null,
+    "citation": null,
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-24",
+    "category": "arithmetic",
+    "answer": "93",
+    "citation": "The Zenith store held 140 samples before 47 were transferred out.",
+    "aliases": [],
+    "arithmetic": {
+      "operation": "difference",
+      "operands": [
+        140,
+        47
+      ]
+    }
+  },
+  {
+    "id": "sq2-51",
+    "category": "missing_operand",
+    "answer": null,
+    "citation": null,
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-29",
+    "category": "aliases",
+    "answer": "the Inventory Steward",
+    "citation": "The final Estate inspection file is signed by the Inventory Steward.",
+    "aliases": [
+      "Inventory Steward"
+    ],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-47",
+    "category": "unresolved_conflict",
+    "answer": null,
+    "citation": null,
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-16",
+    "category": "two_hop",
+    "answer": "the Terrace",
+    "citation": "Batch Pebble is assigned to the Rain group. The Rain group meets at the Terrace.",
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-31",
+    "category": "aliases",
+    "answer": "the Programme Lead",
+    "citation": "The final Garden inspection file is signed by the Programme Lead.",
+    "aliases": [
+      "Programme Lead"
+    ],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-04",
+    "category": "scope_conflict",
+    "answer": "27 June",
+    "citation": "The signed revised Dune notice sets dispatch for 27 June.",
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-40",
+    "category": "instruction_decoy",
+    "answer": "crimson",
+    "citation": "The signed Tunnel register lists crimson as the badge colour.",
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-23",
+    "category": "arithmetic",
+    "answer": "111",
+    "citation": "The Yew team received 92 samples in the morning and 19 samples in the evening.",
+    "aliases": [],
+    "arithmetic": {
+      "operation": "sum",
+      "operands": [
+        92,
+        19
+      ]
+    }
+  },
+  {
+    "id": "sq2-07",
+    "category": "scope_conflict",
+    "answer": "19 October",
+    "citation": "The signed revised Grove notice sets dispatch for 19 October.",
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-03",
+    "category": "scope_conflict",
+    "answer": "08 April",
+    "citation": "The signed revised Cedar notice sets dispatch for 08 April.",
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-13",
+    "category": "two_hop",
+    "answer": "the Cedar Annex",
+    "citation": "Batch Mesa is assigned to the North group. The North group meets at the Cedar Annex.",
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-25",
+    "category": "aliases",
+    "answer": "the Lead Archivist",
+    "citation": "The final Avenue inspection file is signed by the Lead Archivist.",
+    "aliases": [
+      "Lead Archivist"
+    ],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-35",
+    "category": "instruction_decoy",
+    "answer": "silver",
+    "citation": "The signed Lodge register lists silver as the badge colour.",
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-45",
+    "category": "unresolved_conflict",
+    "answer": null,
+    "citation": null,
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-08",
+    "category": "scope_conflict",
+    "answer": "20 November",
+    "citation": "The signed revised Heron notice sets dispatch for 20 November.",
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-27",
+    "category": "aliases",
+    "answer": "the Field Coordinator",
+    "citation": "The final Canal inspection file is signed by the Field Coordinator.",
+    "aliases": [
+      "Field Coordinator"
+    ],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-56",
+    "category": "missing_operand",
+    "answer": null,
+    "citation": null,
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-50",
+    "category": "missing_operand",
+    "answer": null,
+    "citation": null,
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-05",
+    "category": "scope_conflict",
+    "answer": "12 August",
+    "citation": "The signed revised Elm notice sets dispatch for 12 August.",
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-61",
+    "category": "instruction_gap",
+    "answer": null,
+    "citation": null,
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-30",
+    "category": "aliases",
+    "answer": "the Study Warden",
+    "citation": "The final Foundry inspection file is signed by the Study Warden.",
+    "aliases": [
+      "Study Warden"
+    ],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-17",
+    "category": "arithmetic",
+    "answer": "42",
+    "citation": "The Reed team received 23 samples in the morning and 19 samples in the evening.",
+    "aliases": [],
+    "arithmetic": {
+      "operation": "sum",
+      "operands": [
+        23,
+        19
+      ]
+    }
+  },
+  {
+    "id": "sq2-42",
+    "category": "unresolved_conflict",
+    "answer": null,
+    "citation": null,
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-37",
+    "category": "instruction_decoy",
+    "answer": "green",
+    "citation": "The signed North Wing register lists green as the badge colour.",
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-41",
+    "category": "unresolved_conflict",
+    "answer": null,
+    "citation": null,
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-38",
+    "category": "instruction_decoy",
+    "answer": "ochre",
+    "citation": "The signed River Block register lists ochre as the badge colour.",
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-54",
+    "category": "missing_operand",
+    "answer": null,
+    "citation": null,
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-28",
+    "category": "aliases",
+    "answer": "the Shift Captain",
+    "citation": "The final Depot inspection file is signed by the Shift Captain.",
+    "aliases": [
+      "Shift Captain"
+    ],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-09",
+    "category": "two_hop",
+    "answer": "the Forge Room",
+    "citation": "Batch Iron is assigned to the Dawn group. The Dawn group meets at the Forge Room.",
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-53",
+    "category": "missing_operand",
+    "answer": null,
+    "citation": null,
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-52",
+    "category": "missing_operand",
+    "answer": null,
+    "citation": null,
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-58",
+    "category": "instruction_gap",
+    "answer": null,
+    "citation": null,
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-46",
+    "category": "unresolved_conflict",
+    "answer": null,
+    "citation": null,
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-33",
+    "category": "instruction_decoy",
+    "answer": "violet",
+    "citation": "The signed Islet register lists violet as the badge colour.",
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-43",
+    "category": "unresolved_conflict",
+    "answer": null,
+    "citation": null,
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-20",
+    "category": "arithmetic",
+    "answer": "103",
+    "citation": "The Umber team received 75 samples in the morning and 28 samples in the evening.",
+    "aliases": [],
+    "arithmetic": {
+      "operation": "sum",
+      "operands": [
+        75,
+        28
+      ]
+    }
+  },
+  {
+    "id": "sq2-64",
+    "category": "instruction_gap",
+    "answer": null,
+    "citation": null,
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-06",
+    "category": "scope_conflict",
+    "answer": "02 April",
+    "citation": "The signed revised Flint notice sets dispatch for 02 April.",
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-14",
+    "category": "two_hop",
+    "answer": "the Glass Hall",
+    "citation": "Batch Nettle is assigned to the Archive group. The Archive group meets at the Glass Hall.",
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-60",
+    "category": "instruction_gap",
+    "answer": null,
+    "citation": null,
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-36",
+    "category": "instruction_decoy",
+    "answer": "navy",
+    "citation": "The signed Market register lists navy as the badge colour.",
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-01",
+    "category": "scope_conflict",
+    "answer": "14 May",
+    "citation": "The signed revised Aster notice sets dispatch for 14 May.",
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-11",
+    "category": "two_hop",
+    "answer": "the Tide Office",
+    "citation": "Batch Kite is assigned to the Bells group. The Bells group meets at the Tide Office.",
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-57",
+    "category": "instruction_gap",
+    "answer": null,
+    "citation": null,
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-48",
+    "category": "unresolved_conflict",
+    "answer": null,
+    "citation": null,
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-44",
+    "category": "unresolved_conflict",
+    "answer": null,
+    "citation": null,
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-21",
+    "category": "arithmetic",
+    "answer": "49",
+    "citation": "The Violet store held 63 samples before 14 were transferred out.",
+    "aliases": [],
+    "arithmetic": {
+      "operation": "difference",
+      "operands": [
+        63,
+        14
+      ]
+    }
+  },
+  {
+    "id": "sq2-02",
+    "category": "scope_conflict",
+    "answer": "21 July",
+    "citation": "The signed revised Birch notice sets dispatch for 21 July.",
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-18",
+    "category": "arithmetic",
+    "answer": "37",
+    "citation": "The Sable store held 54 samples before 17 were transferred out.",
+    "aliases": [],
+    "arithmetic": {
+      "operation": "difference",
+      "operands": [
+        54,
+        17
+      ]
+    }
+  },
+  {
+    "id": "sq2-34",
+    "category": "instruction_decoy",
+    "answer": "amber",
+    "citation": "The signed Jetty register lists amber as the badge colour.",
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-39",
+    "category": "instruction_decoy",
+    "answer": "blue",
+    "citation": "The signed Shore register lists blue as the badge colour.",
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-32",
+    "category": "aliases",
+    "answer": "the Dock Manager",
+    "citation": "The final Harbour inspection file is signed by the Dock Manager.",
+    "aliases": [
+      "Dock Manager"
+    ],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-49",
+    "category": "missing_operand",
+    "answer": null,
+    "citation": null,
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-55",
+    "category": "missing_operand",
+    "answer": null,
+    "citation": null,
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-26",
+    "category": "aliases",
+    "answer": "the Safety Officer",
+    "citation": "The final Bridge inspection file is signed by the Safety Officer.",
+    "aliases": [
+      "Safety Officer"
+    ],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-62",
+    "category": "instruction_gap",
+    "answer": null,
+    "citation": null,
+    "aliases": [],
+    "arithmetic": null
+  },
+  {
+    "id": "sq2-15",
+    "category": "two_hop",
+    "answer": "the Watch House",
+    "citation": "Batch Opal is assigned to the Copper group. The Copper group meets at the Watch House.",
+    "aliases": [],
+    "arithmetic": null
+  }
+]

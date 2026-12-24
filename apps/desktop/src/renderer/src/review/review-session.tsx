@@ -1,22 +1,38 @@
-import { useCallback, useEffect, useState } from 'react'
-import { getReviewQueue, rateReviewCard, type ReviewCard } from '../api/client'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import {
+  ApiError,
+  answerReviewCard,
+  getReviewQueue,
+  rateReviewCard,
+  type ReviewCard,
+  type ReviewAnswer
+} from '../api/client'
 import { Button } from '../components/ui/button'
+import { useLocale } from '../i18n/locale-context'
 
 type Phase = 'loading' | 'error' | 'empty' | 'question' | 'rate' | 'done'
 const RATINGS = [
-  { value: 1, label: 'Again', hint: 'forgot' },
-  { value: 2, label: 'Hard', hint: 'struggled' },
-  { value: 3, label: 'Good', hint: 'recalled' },
-  { value: 4, label: 'Easy', hint: 'instant' }
+  { value: 1, label: 'again', hint: 'forgot' },
+  { value: 2, label: 'hard', hint: 'struggled' },
+  { value: 3, label: 'good', hint: 'recalled' },
+  { value: 4, label: 'easy', hint: 'instant' }
 ] as const
 
 export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.Element {
+  const { locale, t } = useLocale()
   const [phase, setPhase] = useState<Phase>('loading')
   const [cards, setCards] = useState<ReviewCard[]>([])
   const [index, setIndex] = useState(0)
+  const [reveal, setReveal] = useState<ReviewAnswer | null>(null)
   const [chosen, setChosen] = useState<number | null>(null)
   const [reviewed, setReviewed] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [reloads, setReloads] = useState(0)
+  const region = useRef<HTMLElement>(null)
+  const pending = useRef(false)
+  const completed = useRef<string | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -34,48 +50,147 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
     return () => {
       alive = false
     }
-  }, [])
+  }, [reloads])
 
   const card = cards[index]
 
+  const choose = async (choice: number): Promise<void> => {
+    if (!card || pending.current || phase !== 'question' || region.current?.closest('[inert]'))
+      return
+    pending.current = true
+    setSaving(true)
+    setChosen(choice)
+    try {
+      const answer = await answerReviewCard(
+        card.card_id,
+        choice,
+        card.revision,
+        card.answered_index != null
+      )
+      if (
+        typeof answer.answer_receipt !== 'string' ||
+        !/^[a-f0-9]{64}$/.test(answer.answer_receipt) ||
+        answer.chosen_index !== choice ||
+        answer.answer_index < 0 ||
+        answer.answer_index >= card.options.length ||
+        answer.correct !== (answer.answer_index === choice)
+      )
+        throw new Error('invalid receipt')
+      setReveal(answer)
+      setError(null)
+      setPhase('rate')
+    } catch {
+      setChosen(null)
+      setReveal(null)
+      setError('Could not confirm the answer. Reload the queue to resume its recorded choice.')
+      setPhase('error')
+    } finally {
+      pending.current = false
+      setSaving(false)
+    }
+  }
+
   const rate = useCallback(
     async (rating: 1 | 2 | 3 | 4) => {
-      if (!card) return
+      if (
+        !card ||
+        !reveal ||
+        (!reveal.correct && rating !== 1) ||
+        pending.current ||
+        completed.current === card.revision ||
+        region.current?.closest('[inert]')
+      )
+        return
+      pending.current = true
+      setSaving(true)
       try {
-        await rateReviewCard(card.card_id, rating)
-      } catch {
+        await rateReviewCard(card.card_id, rating, card.revision, reveal.answer_receipt)
+        completed.current = card.revision
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 409) {
+          const detail = (e.body as { detail?: unknown } | null)?.detail
+          setError(
+            typeof detail === 'string' ? detail : 'This card has changed. Reload the review queue.'
+          )
+          setPhase('error')
+          return
+        }
         setError('Could not save that rating. Try again.')
         return
+      } finally {
+        pending.current = false
+        setSaving(false)
       }
       setError(null)
       setReviewed((n) => n + 1)
       setChosen(null)
+      setReveal(null)
       if (index + 1 >= cards.length) setPhase('done')
       else {
         setIndex(index + 1)
         setPhase('question')
       }
     },
-    [card, index, cards.length]
+    [card, reveal, index, cards.length]
   )
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (!/^[1-4]$/.test(e.key)) return
-      const n = Number(e.key)
-      if (phase === 'question') {
-        setChosen(n - 1)
-        setPhase('rate')
-      } else if (phase === 'rate') void rate(n as 1 | 2 | 3 | 4)
+  useLayoutEffect(() => {
+    const scope = region.current
+    const active = document.activeElement
+    if (!scope || scope.closest('[inert]')) return
+    if (
+      active === document.body ||
+      (scope.contains(active) && active instanceof HTMLElement && active.matches(':disabled'))
+    ) {
+      scope.focus()
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [phase, rate])
+  }, [phase])
+
+  const onKey = (e: React.KeyboardEvent<HTMLElement>): void => {
+    const scope = region.current
+    const target = e.target instanceof Element ? e.target : null
+    if (
+      !scope ||
+      !target ||
+      !scope.contains(target) ||
+      !scope.contains(document.activeElement) ||
+      scope.closest('[inert]') ||
+      e.defaultPrevented ||
+      e.repeat ||
+      e.nativeEvent.isComposing ||
+      e.ctrlKey ||
+      e.altKey ||
+      e.metaKey ||
+      e.shiftKey ||
+      target.closest(
+        'textarea, select, input:not([type="radio"]), [contenteditable]:not([contenteditable="false"])'
+      ) ||
+      pending.current ||
+      !/^[1-4]$/.test(e.key)
+    )
+      return
+    const n = Number(e.key)
+    if (phase === 'question') {
+      e.preventDefault()
+      if (card?.answered_index == null || card.answered_index === n - 1) void choose(n - 1)
+    } else if (phase === 'rate') {
+      e.preventDefault()
+      void rate(n as 1 | 2 | 3 | 4)
+    }
+  }
 
   return (
-    <section aria-label="Review" className="mx-auto flex max-w-3xl flex-col gap-6">
+    <section
+      ref={region}
+      tabIndex={-1}
+      onKeyDown={onKey}
+      aria-labelledby="review-session-title"
+      className="mx-auto flex max-w-3xl flex-col gap-6"
+    >
       <header className="flex items-center justify-between">
-        <h2 className="text-2xl font-semibold">Review</h2>
+        <h2 lang={locale} id="review-session-title" className="text-2xl font-semibold">
+          {t('review')}
+        </h2>
         {(phase === 'question' || phase === 'rate') && (
           <span className="text-sm text-muted">
             Card {index + 1} of {cards.length}
@@ -83,7 +198,11 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
         )}
       </header>
 
-      {phase === 'loading' && <p role="status">Loading your cards…</p>}
+      {phase === 'loading' && (
+        <p lang={locale} role="status">
+          {t('cardsLoading')}
+        </p>
+      )}
       {error && (
         <div role="alert" className="rounded-lg border border-danger p-3 text-sm text-danger">
           {error}
@@ -91,8 +210,28 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
       )}
       {(phase === 'error' || phase === 'empty') && (
         <div className="flex flex-col items-start gap-3">
-          {phase === 'empty' && <p>Nothing is due right now. Come back after your next gate.</p>}
-          <Button onClick={onClose}>Back</Button>
+          {phase === 'empty' && <p lang={locale}>{t('reviewEmpty')}</p>}
+          {phase === 'error' && (
+            <Button
+              lang={locale}
+              onClick={() => {
+                setError(null)
+                setCards([])
+                setIndex(0)
+                setChosen(null)
+                setReveal(null)
+                setReviewed(0)
+                setPhase('loading')
+                completed.current = null
+                setReloads((n) => n + 1)
+              }}
+            >
+              {t('reloadReview')}
+            </Button>
+          )}
+          <Button lang={locale} onClick={onClose}>
+            {t('back')}
+          </Button>
         </div>
       )}
 
@@ -110,11 +249,12 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
                   name="review-option"
                   aria-label={opt}
                   checked={chosen === i}
-                  disabled={phase === 'rate'}
-                  onChange={() => {
-                    setChosen(i)
-                    setPhase('rate')
-                  }}
+                  disabled={
+                    phase === 'rate' ||
+                    saving ||
+                    (card.answered_index != null && card.answered_index !== i)
+                  }
+                  onChange={() => void choose(i)}
                 />
                 <span className="text-muted">{i + 1}</span>
                 <span>{opt}</span>
@@ -122,31 +262,73 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
             ))}
           </div>
 
-          {phase === 'rate' && chosen !== null && (
+          {phase === 'question' && card.answered_index != null && (
+            <Button
+              lang={locale}
+              disabled={saving}
+              onClick={() => void choose(card.answered_index!)}
+            >
+              {t('resumeAnswer')}
+            </Button>
+          )}
+          {phase === 'question' && saving && (
+            <p lang={locale} role="status">
+              {t('checkingAnswer')}
+            </p>
+          )}
+          {phase === 'rate' && chosen !== null && reveal && (
             <div className="flex flex-col gap-3 rounded-lg border border-line p-4">
               <p data-testid="verdict" className="font-semibold">
-                {chosen === card.answer_index
+                {reveal.correct
                   ? '✓ Correct'
-                  : `✕ Incorrect. Correct answer: ${card.options[card.answer_index]}`}
+                  : `✕ Incorrect. Correct answer: ${card.options[reveal.answer_index]}`}
               </p>
-              {card.explanation && <p>{card.explanation}</p>}
-              <blockquote className="border-l-2 border-line pl-3 text-sm text-muted">
-                “{card.source_quote}”
-              </blockquote>
+              {reveal.explanation && <p>{reveal.explanation}</p>}
+              {card.pyq_source && (
+                <div className="flex flex-col gap-1 text-sm">
+                  <p className="text-muted">
+                    {`Recorded paper: ${card.pyq_source.year} ${card.pyq_source.paper}, question ${card.pyq_source.number}, page ${card.pyq_source.page}.`}
+                  </p>
+                  <Link
+                    lang={locale}
+                    className="w-fit text-info underline underline-offset-2"
+                    to={`/pyq/question/${encodeURIComponent(card.pyq_source.question_id)}?revision=${encodeURIComponent(card.pyq_source.revision)}`}
+                  >
+                    {t('originalPyq')}
+                  </Link>
+                </div>
+              )}
+              {reveal.source_quote && (
+                <blockquote className="border-l-2 border-line pl-3 text-sm text-muted">
+                  “{reveal.source_quote}”
+                </blockquote>
+              )}
+              {saving && (
+                <p lang={locale} role="status">
+                  {t('savingRating')}
+                </p>
+              )}
+              {!reveal.correct && (
+                <p lang={locale} className="text-sm text-muted">
+                  {t('reviewIncorrect')}
+                </p>
+              )}
               <div
                 role="group"
-                aria-label="How well did you remember?"
+                lang={locale}
+                aria-label={t('recallQuality')}
                 className="flex flex-wrap items-center gap-2"
               >
                 {RATINGS.map((r) => (
                   <Button
                     key={r.value}
                     variant={r.value === 3 ? 'primary' : undefined}
+                    disabled={saving || (!reveal.correct && r.value !== 1)}
                     onClick={() => void rate(r.value)}
                   >
-                    {r.label}
+                    {t(r.label)}
                     <span className="ml-2 text-xs opacity-70">
-                      {r.value} · {r.hint}
+                      {r.value} · {t(r.hint)}
                     </span>
                   </Button>
                 ))}
@@ -161,8 +343,8 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
           <p className="text-xl">
             {reviewed} {reviewed === 1 ? 'card' : 'cards'} reviewed. Nice work.
           </p>
-          <Button variant="primary" onClick={onClose}>
-            Done
+          <Button lang={locale} variant="primary" onClick={onClose}>
+            {t('done')}
           </Button>
         </div>
       )}

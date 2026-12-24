@@ -1,5 +1,7 @@
 """WU-P02-004: library add/extract/chunk/index/search (specs/library.feature)."""
 
+import hashlib
+
 import pytest
 
 from jarvis.db.migrate import connect, migrate
@@ -182,3 +184,47 @@ def test_position_is_saved_and_validated(tmp_path, pdf):
             == 422
         )
     assert client.put("/library/documents/99/position", headers=h, json={"page": 1}).status_code == 404
+
+
+def test_import_hashes_the_same_buffer_it_passes_to_extraction(conn, pdf, monkeypatch):
+    from jarvis.library import service
+
+    original = pdf.read_bytes()
+    captured = []
+    extract = service.extract_pages
+
+    def record(source):
+        captured.append(source)
+        return extract(source)
+
+    monkeypatch.setattr(service, "extract_pages", record)
+    document = add_pdf(conn, pdf)
+    assert captured == [original]
+    assert document["sha256"] == hashlib.sha256(original).hexdigest()
+    assert search(conn, "equality")[0]["document_id"] == document["id"]
+
+
+def test_file_endpoint_refuses_changed_pdf_without_replacing_original_source(tmp_path, pdf):
+    client, headers = _client(tmp_path)
+    original_bytes = pdf.read_bytes()
+    original_id = _add(client, headers, pdf)
+    path = f"/library/documents/{original_id}/file"
+    replacement = make_pdf(["Archaeology studies material remains from past societies."])
+    pdf.write_bytes(replacement)
+
+    changed = client.get(path, headers=headers)
+    assert changed.status_code == 409
+    assert "add the new version" in changed.json()["detail"].lower()
+    assert str(pdf) not in changed.text
+    assert replacement not in changed.content
+
+    matches = client.get("/library/search", headers=headers, params={"q": "equality"}).json()
+    assert matches[0]["document_id"] == original_id
+    new_id = _add(client, headers, pdf)
+    assert new_id != original_id
+    assert client.get(f"/library/documents/{new_id}/file", headers=headers).content == replacement
+
+    pdf.write_bytes(original_bytes)
+    restored = client.get(path, headers=headers)
+    assert restored.status_code == 200
+    assert restored.content == original_bytes

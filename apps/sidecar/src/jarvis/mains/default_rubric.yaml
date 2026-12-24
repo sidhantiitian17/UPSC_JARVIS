@@ -1,0 +1,27 @@
+# Original study rubric, not a UPSC marking scheme.
+schema_version: 1
+criteria:
+  - id: relevance
+    title: Question focus
+    weight: 25
+    guide: Address the directive and each part of the question.
+  - id: analysis
+    title: Reasoning and balance
+    weight: 25
+    guide: Connect reasons to consequences and consider relevant trade-offs.
+  - id: evidence
+    title: Evidence and accuracy
+    weight: 20
+    guide: Support claims with accurate examples or verifiable evidence.
+  - id: structure
+    title: Structure
+    weight: 15
+    guide: Use an informative opening and group points in a logical order.
+  - id: expression
+    title: Clarity and presentation
+    weight: 10
+    guide: Keep language precise and use a visual only if it improves the answer.
+  - id: conclusion
+    title: Conclusion
+    weight: 5
+    guide: Close with a direct synthesis or practical next step.

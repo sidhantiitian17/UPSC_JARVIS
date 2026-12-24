@@ -7,6 +7,8 @@
 /* Dark is the default theme; light via <html data-theme="light"> (values mirror design/tokens.ts). */
 :root {
   --app-bg: #0f1220;
+  --app-font: 'Inter Variable', 'Noto Sans Devanagari', system-ui, sans-serif;
+  --app-serif-font: 'Source Serif 4 Variable', Georgia, serif;
   --app-surface: #171b2e;
   --app-surface-2: #1f2440;
   --app-fg: #e8eaf2;
@@ -36,8 +38,8 @@
 }
 
 @theme inline {
-  --font-sans: 'Inter Variable', 'Noto Sans Devanagari', system-ui, sans-serif;
-  --font-serif: 'Source Serif 4 Variable', Georgia, serif;
+  --font-sans: var(--app-font);
+  --font-serif: var(--app-serif-font);
   --color-app-bg: var(--app-bg);
   --color-surface: var(--app-surface);
   --color-surface-2: var(--app-surface-2);
@@ -63,8 +65,8 @@ body {
   margin: 0;
   background: var(--app-bg);
   color: var(--app-fg);
-  font-family: var(--font-sans);
-  font-size: 16px;
+  font-family: var(--app-font);
+  font-size: 1rem;
   line-height: 1.5;
 }
 
@@ -82,7 +84,16 @@ body {
 
 /* pdf.js text layer: invisible but selectable text aligned over the page canvas. */
 .textLayer {
+  /* Keep PDF.js fallback text metrics independent of application font and rem scale. */
+  font-family: 'Inter Variable', 'Noto Sans Devanagari', system-ui, sans-serif;
+  font-size: 16px;
   line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
   overflow: clip;
   text-size-adjust: none;
   forced-color-adjust: none;
@@ -94,6 +105,242 @@ body {
   cursor: text;
   transform-origin: 0 0;
 }
+/* Required layout properties from pdfjs-dist 6.5.438 web/pdf_viewer.css,
+   Copyright Mozilla Foundation (Apache-2.0), adapted to this local reader. */
+.textLayer > :not(.markedContent),
+.textLayer .markedContent span:not(.markedContent) {
+  --font-height: 0;
+  --scale-x: 1;
+  --rotate: 0deg;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(calc(1 / var(--min-font-size)));
+}
+.textLayer .markedContent {
+  display: contents;
+}
 .textLayer ::selection {
   background: rgb(108 124 255 / 0.35);
+}
+
+/* Minimum desktop window: keep the 18px icons and a 44px+ target instead
+   of shrinking a padded wide navigation item into the 64px rail. */
+@media (width < 1200px) {
+  .shell-nav-rail {
+    width: 4rem;
+    padding: 0.5rem;
+  }
+
+  .shell-nav-link {
+    position: relative;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0;
+    gap: 0;
+  }
+
+  .shell-nav-label {
+    display: none;
+    position: absolute;
+    z-index: 30;
+    left: 100%;
+    top: 50%;
+    transform: translateY(-50%);
+    white-space: nowrap;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--app-line);
+    border-radius: 0.5rem;
+    color: var(--app-fg);
+    background: var(--app-surface-2);
+  }
+
+  /* The label touches its trigger, so it remains readable on hover.
+     Escape can dismiss it without moving either the pointer or focus. */
+  .shell-nav-link:not([data-label-dismissed='true']):is(:hover, :focus-visible) .shell-nav-label {
+    display: block;
+  }
+}
+
+/* One live timer stays visible in the compact rail, rather than vanishing
+   below 1200px. Keep the exact remaining clock and the existing action. */
+.timer-away-compact,
+.timer-study-link {
+  display: none;
+}
+
+@media (width < 1200px) {
+  .timer-chip {
+    padding: 0;
+    text-align: center;
+  }
+
+  .timer-kind,
+  .timer-pause,
+  .timer-expired {
+    padding: 0.15rem 0;
+    font-size: 0.6875rem;
+    line-height: 1.35;
+  }
+
+  .timer-clock {
+    font-size: 0.75rem;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+
+  .timer-chip .timer-control,
+  .timer-study-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    padding: 0;
+    margin-top: 0.25rem;
+    font-size: 0.6875rem;
+  }
+
+  .timer-away-wide {
+    display: none;
+  }
+
+  .timer-away-compact {
+    display: block;
+  }
+}
+
+/* At larger requested text sizes, all links remain reachable in a scrolling
+   rail. In compact windows, keep labels in the normal flow rather than
+   clipping hover/focus flyouts inside that scroll container. */
+:root[data-app-text-scale]:not([data-app-text-scale='100']) .shell-nav-rail {
+  overflow-y: auto;
+}
+
+@media (width < 1200px) {
+  :root[data-app-text-scale]:not([data-app-text-scale='100']) .shell-nav-rail {
+    width: min(10rem, 32vw);
+  }
+
+  :root[data-app-text-scale]:not([data-app-text-scale='100']) .shell-nav-link {
+    justify-content: flex-start;
+    gap: 0.5rem;
+    padding: 0.25rem;
+  }
+
+  :root[data-app-text-scale]:not([data-app-text-scale='100']) .shell-nav-label {
+    display: block;
+    position: static;
+    transform: none;
+    white-space: normal;
+    padding: 0;
+    border: 0;
+    color: inherit;
+    background: none;
+  }
+}
+
+/* A verified static palette does not prove arbitrary brightness filters.
+   Keep a full-contrast hover cue instead for customized themes. */
+:root[data-app-text-scale] .hover\:brightness-110:hover {
+  filter: none;
+  outline: 2px solid var(--app-info);
+  outline-offset: 2px;
+}
+
+:root[data-app-text-scale] [data-cell] {
+  border: 1px solid var(--app-line);
+}
+
+/* The viewer's fit-width computation subtracts 32 physical CSS pixels.
+   Keep this geometry fixed even when surrounding application rems grow. */
+:root[data-app-text-scale] [aria-label='PDF page viewer'] {
+  padding: 16px;
+}
+
+/* Large text reflow. Only explicit high-scale profiles opt into these changes;
+   do not alter browser zoom, PDF text-layer font metrics, or page rotation. */
+:root:is([data-app-text-scale='150'], [data-app-text-scale='175'], [data-app-text-scale='200']) {
+  .shell-main,
+  .study-gate-overlay {
+    padding: clamp(16px, 2vw, 32px);
+  }
+
+  .study-gate-overlay > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .study-gate-overlay header {
+    flex-wrap: wrap;
+  }
+
+  .study-confirm-overlay {
+    align-items: flex-start;
+    overflow: auto;
+    padding: clamp(12px, 2vw, 24px);
+  }
+
+  .study-confirm-content {
+    margin-block: auto;
+    width: 100%;
+    min-width: 0;
+    padding: clamp(16px, 2vw, 24px);
+    overflow-wrap: anywhere;
+  }
+
+  .study-confirm-actions {
+    flex-wrap: wrap;
+  }
+
+  .reader-screen {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (width < 1600px) {
+  :root:is([data-app-text-scale='150'], [data-app-text-scale='175'], [data-app-text-scale='200']) {
+    .reader-screen {
+      height: auto;
+      min-height: 100%;
+    }
+
+    .reader-workspace {
+      flex: none;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    /* Keep the existing physical 16px fit-width padding and only change
+       the available viewport. The canvas and text layer retain their metrics. */
+    .reader-workspace [aria-label='PDF page viewer'] {
+      flex: none;
+      min-width: 0;
+      min-height: 240px;
+      height: clamp(240px, 48vh, 540px);
+      width: 100%;
+    }
+
+    .reader-bookmarks {
+      width: 100%;
+      min-width: 0;
+      overflow: visible;
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  :focus-visible,
+  :root[data-app-text-scale] .hover\:brightness-110:hover {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .study-confirm-content {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* Paper slots reflow with actual available width; selected state also has aria-current. */
+.paper-question-navigator {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 4rem), 1fr));
 }

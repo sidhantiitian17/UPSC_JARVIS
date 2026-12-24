@@ -39,7 +39,14 @@ const providers: Provider[] = [
   }
 ]
 
-function setup(opts: { aiResult?: unknown; secretsError?: string; picked?: string | null } = {}): {
+function setup(
+  opts: {
+    aiResult?: unknown
+    secretsError?: string
+    picked?: string | null
+    dashboardSave?: { status: number; body: unknown }
+  } = {}
+): {
   api: Mock
   secrets: { set: Mock; delete: Mock; names: Mock }
   pickFolder: Mock
@@ -62,6 +69,15 @@ function setup(opts: { aiResult?: unknown; secretsError?: string; picked?: strin
     providers,
     db_version: 2
   }
+  let local = {
+    revision: 'none',
+    endpoint: 'http://127.0.0.1:11434/v1',
+    model: '',
+    saved: false,
+    study_enabled: false,
+    manual_local_active: false,
+    needs_repair: false
+  }
   const api = vi.fn(async (req: { method: string; path: string; body?: unknown }) => {
     if (req.method === 'GET' && req.path === '/privacy/summary')
       return {
@@ -71,6 +87,17 @@ function setup(opts: { aiResult?: unknown; secretsError?: string; picked?: strin
           locations: { data_dir: null, vault_path: null, library_path: null },
           notes: []
         }
+      }
+    if (req.method === 'GET' && req.path === '/settings/local-model')
+      return { status: 200, body: local }
+    if (req.method === 'PUT' && req.path === '/settings/local-model') {
+      local = { ...local, ...(req.body as object), saved: true, revision: local.revision + '-next' }
+      return { status: 200, body: local }
+    }
+    if (req.method === 'POST' && req.path === '/llm/test-local')
+      return {
+        status: 200,
+        body: { ok: true, provider: 'owner-local', model: local.model, text: 'pong' }
       }
     if (req.method === 'GET' && req.path === '/settings') return { status: 200, body: settings }
     if (req.method === 'PUT' && req.path === '/settings') {
@@ -82,6 +109,22 @@ function setup(opts: { aiResult?: unknown; secretsError?: string; picked?: strin
         status: 200,
         body: opts.aiResult ?? { ok: true, provider: 'ollama', model: 'm', text: 'pong' }
       }
+    if (req.method === 'GET' && req.path === '/vault/dashboard')
+      return {
+        status: 200,
+        body: {
+          revision: 'a'.repeat(64),
+          filename: 'JARVIS study dashboard.md',
+          markdown: '# <img src=bad>\nVerified retained minutes today: 30'
+        }
+      }
+    if (req.method === 'POST' && req.path === '/vault/dashboard')
+      return (
+        opts.dashboardSave ?? {
+          status: 409,
+          body: { detail: 'Study metrics or the vault folder changed. Preview again.' }
+        }
+      )
     return { status: 404, body: null }
   })
   const secrets = {
@@ -111,6 +154,30 @@ afterEach(() => {
 })
 
 describe('Settings screen', () => {
+  it('groups the intended study brain and its controls in an honest setup order', async () => {
+    const { api } = setup()
+    render(<SettingsScreen />)
+    const brain = within(screen.getByRole('region', { name: 'Study brain' }))
+    expect(await brain.findByRole('heading', { name: 'Study brain', level: 2 })).toBeVisible()
+    expect(brain.getByText(/secure worker is not connected/i)).toBeVisible()
+    expect(
+      brain.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
+    ).toEqual([
+      'Google Antigravity CLI',
+      'Proactive AI coaching',
+      'Daily study reminder',
+      'Study agent action review',
+      'Local model',
+      'AI providers',
+      'Pair Antigravity CLI',
+      'Experience mods',
+      'Customize with OpenCode or Antigravity'
+    ])
+    expect(brain.getByText(/open AI study chat in Today/i)).toBeVisible()
+    expect(brain.getByRole('button', { name: 'Choose CLI and check sign-in' })).toBeDisabled()
+    expect(api).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'POST' }))
+  })
+
   it('lists providers with an honest status for each', async () => {
     setup()
     render(<SettingsScreen />)
@@ -169,7 +236,10 @@ describe('Settings screen', () => {
   it('Test AI shows the provider and answer, or the failure reason', async () => {
     setup()
     const { unmount } = render(<SettingsScreen />)
-    await userEvent.click(await screen.findByRole('button', { name: /test ai/i }))
+    const testAi = await screen.findByRole('button', { name: /test ai/i })
+    expect(testAi).toHaveAccessibleDescription(/test ping.*online.*no study text or profile/i)
+    expect(screen.getByText(/recall and tagging.*on this computer/i)).toBeInTheDocument()
+    await userEvent.click(testAi)
     expect(await screen.findByText(/reachable via ollama/i)).toBeInTheDocument()
     unmount()
     setup({ aiResult: { ok: false, error: 'all providers failed for ping' } })
@@ -335,4 +405,118 @@ describe('Settings screen', () => {
     )
     expect(setEnabled).toHaveBeenCalledWith(true)
   })
+})
+
+it('local setup requires save before testing or enabling study use', async () => {
+  const user = userEvent.setup()
+  const { api } = setup()
+  render(<SettingsScreen />)
+  const tag = await screen.findByLabelText('Local model tag')
+  expect(screen.getByRole('button', { name: 'Test local model' })).toBeDisabled()
+  await user.type(tag, 'fixture:3b')
+  await user.click(screen.getByRole('button', { name: 'Save local model' }))
+  expect(api).toHaveBeenCalledWith({
+    method: 'PUT',
+    path: '/settings/local-model',
+    body: {
+      revision: 'none',
+      endpoint: 'http://127.0.0.1:11434/v1',
+      model: 'fixture:3b',
+      study_enabled: false
+    }
+  })
+  await user.click(await screen.findByRole('button', { name: 'Test local model' }))
+  expect(await screen.findByText(/owner-local.*pong/i)).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Enable local study use' }))
+  expect(api).toHaveBeenCalledWith({
+    method: 'PUT',
+    path: '/settings/local-model',
+    body: {
+      revision: 'none-next',
+      endpoint: 'http://127.0.0.1:11434/v1',
+      model: 'fixture:3b',
+      study_enabled: true
+    }
+  })
+  await user.clear(tag)
+  await user.type(tag, 'changed')
+  expect(screen.getByRole('button', { name: 'Test local model' })).toBeDisabled()
+  await user.click(screen.getByRole('button', { name: 'Save local model' }))
+  expect(api).toHaveBeenCalledWith({
+    method: 'PUT',
+    path: '/settings/local-model',
+    body: {
+      revision: 'none-next-next',
+      endpoint: 'http://127.0.0.1:11434/v1',
+      model: 'changed',
+      study_enabled: false
+    }
+  })
+})
+
+describe('vault dashboard snapshot', () => {
+  it('previews only after a configured vault and saves only the exact supplied revision', async () => {
+    const { api } = setup({ picked: '/synthetic/vault' })
+    const user = userEvent.setup()
+    render(<SettingsScreen />)
+    expect(await screen.findByRole('button', { name: 'Preview dashboard' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Choose vault folder' }))
+    const previewButton = screen.getByRole('button', { name: 'Preview dashboard' })
+    await waitFor(() => expect(previewButton).toBeEnabled())
+    expect(api.mock.calls.filter(([req]) => req.path === '/vault/dashboard')).toHaveLength(0)
+
+    await user.click(previewButton)
+    const panel = screen.getByRole('region', { name: 'Vault dashboard' })
+    expect(
+      await within(panel).findByText(/verified retained minutes today: 30/i)
+    ).toHaveTextContent('<img src=bad>')
+    expect(panel.querySelector('img')).toBeNull()
+    expect(within(panel).getByText(/plain markdown/i)).toBeVisible()
+    expect(
+      api.mock.calls.filter(([req]) => req.path === '/vault/dashboard').map(([req]) => req.method)
+    ).toEqual(['GET'])
+    await user.click(within(panel).getByRole('button', { name: 'Save dashboard to vault' }))
+    expect(api).toHaveBeenCalledWith({
+      method: 'POST',
+      path: '/vault/dashboard',
+      body: { revision: 'a'.repeat(64) }
+    })
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(/preview again/i)
+    expect(
+      within(panel).queryByRole('button', { name: 'Save dashboard to vault' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows a confirmed save and preserves a staging cleanup warning', async () => {
+    setup({
+      picked: '/synthetic/vault',
+      dashboardSave: {
+        status: 201,
+        body: {
+          filename: 'JARVIS study dashboard.md',
+          cleanup_warning: 'A temporary staging file may remain in the original vault.'
+        }
+      }
+    })
+    const user = userEvent.setup()
+    render(<SettingsScreen />)
+    await user.click(await screen.findByRole('button', { name: 'Choose vault folder' }))
+    const previewButton = screen.getByRole('button', { name: 'Preview dashboard' })
+    await waitFor(() => expect(previewButton).toBeEnabled())
+    await user.click(previewButton)
+    await user.click(await screen.findByRole('button', { name: 'Save dashboard to vault' }))
+    const receipt = await within(
+      screen.getByRole('region', { name: 'Vault dashboard' })
+    ).findByRole('status')
+    expect(receipt).toHaveTextContent('Saved to your vault: JARVIS study dashboard.md')
+    expect(receipt).toHaveTextContent('A temporary staging file may remain in the original vault.')
+  })
+})
+
+it('offers the manual NotebookLM handoff from Settings', async () => {
+  setup()
+  render(<SettingsScreen />)
+  const card = within(await screen.findByRole('region', { name: 'NotebookLM' }))
+  expect(card.getByRole('checkbox', { name: /only upload/i })).not.toBeChecked()
+  expect(card.queryByRole('link')).not.toBeInTheDocument()
 })

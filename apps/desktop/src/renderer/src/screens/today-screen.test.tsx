@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -6,10 +6,17 @@ import { TodayScreen } from './today-screen'
 
 const heat = (last = 0): object[] =>
   Array.from({ length: 84 }, (_, i) => ({
-    date: `2026-08-${String((i % 28) + 1).padStart(2, '0')}`,
+    date: new Date(Date.UTC(2026, 7, i + 1)).toISOString().slice(0, 10),
     minutes: i === 83 ? last : 0
   }))
-const dash = (over: object = {}): object => ({
+const dash = (
+  over: {
+    due_cards?: number
+    review_remaining_today?: number
+    review_eligible_today?: number
+    [key: string]: unknown
+  } = {}
+): object => ({
   verified_minutes_today: 0,
   verified_minutes_week: 0,
   heatmap: heat(),
@@ -17,6 +24,7 @@ const dash = (over: object = {}): object => ({
   awaiting_gate_session_id: null,
   due_cards: 0,
   review_remaining_today: 40,
+  review_eligible_today: Math.min(over.due_cards ?? 0, over.review_remaining_today ?? 40),
   ...over
 })
 
@@ -26,13 +34,30 @@ function setup(
   d: object,
   queue: object[] = [],
   prog: object | null = null,
-  g: object | null = null
+  g: object | null = null,
+  mods: unknown = null
 ): ReturnType<typeof vi.fn> {
   progress = prog
   guard = g
   const api = vi.fn(async (req: { path: string }) => {
+    if (req.path === '/mains/attempts/active') return { status: 200, body: null }
+    if (req.path === '/current-affairs/digest')
+      return { status: 200, body: { day: null, timezone: 'Asia/Kolkata', items: [] } }
+    if (req.path === '/mods') return { status: 200, body: mods }
     if (req.path === '/dashboard/today') return { status: 200, body: d }
     if (req.path === '/review/queue') return { status: 200, body: queue }
+    if (req.path.endsWith('/answer'))
+      return {
+        status: 200,
+        body: {
+          chosen_index: 0,
+          answer_receipt: 'a'.repeat(64),
+          correct: true,
+          answer_index: 0,
+          explanation: '',
+          source_quote: 'q'
+        }
+      }
     if (req.path === '/gamification/progress')
       return progress ? { status: 200, body: progress } : { status: 404, body: null }
     if (req.path === '/guard/status' || req.path === '/guard/bad-day')
@@ -124,10 +149,19 @@ describe('Today screen', () => {
     )
     renderToday()
     expect(await screen.findByText(/12 cards due/i)).toBeInTheDocument()
-    expect(screen.getByText(/30 left today/i)).toBeInTheDocument()
+    expect(screen.getByText(/30 distinct-card slots left today/i)).toBeInTheDocument()
     expect(primaries()).toHaveLength(1)
     expect(primaries()[0]).toHaveTextContent(/start review/i)
     expect(screen.getByRole('button', { name: /continue reading/i })).toBeInTheDocument()
+  })
+
+  it('offers Start review for eligible relearning even after distinct-card slots are exhausted', async () => {
+    setup(dash({ due_cards: 2, review_remaining_today: 0, review_eligible_today: 1 }))
+    renderToday()
+    expect(await screen.findByRole('button', { name: 'Start review' })).toBeVisible()
+    expect(screen.getByText(/1 eligible now.*0 distinct-card slots left today/i)).toBeVisible()
+    expect(primaries()).toHaveLength(1)
+    expect(primaries()[0]).toHaveTextContent('Start review')
   })
 
   it('offers Continue reading as the primary action when nothing is due', async () => {
@@ -150,14 +184,13 @@ describe('Today screen', () => {
     setup(dash({ due_cards: 1 }), [
       {
         card_id: 1,
+        revision: '1'.repeat(64),
         question_id: 1,
         subject: 's',
         due: 'x',
         stem: 'Due card?',
         options: ['a', 'b', 'c', 'd'],
-        answer_index: 0,
-        explanation: '',
-        source_quote: 'q'
+        answered_index: null
       }
     ])
     renderToday()
@@ -172,6 +205,13 @@ describe('Today screen', () => {
     )
   })
 
+  it('identifies retained historical XP without calling the old minutes verified', async () => {
+    setup(dash({ verified_minutes_today: 40 }), [], prog({ legacy_xp_total: 39 }))
+    renderToday()
+    expect(await screen.findByText(/includes 39 recorded historical xp/i)).toBeInTheDocument()
+    expect(screen.getByText('250 XP')).toBeInTheDocument()
+  })
+
   it('shows level, XP towards the next level, streak and freezes, with honest wording', async () => {
     setup(dash({ verified_minutes_today: 40 }), [], prog())
     renderToday()
@@ -182,9 +222,7 @@ describe('Today screen', () => {
     expect(screen.getByText(/5-day streak/i)).toBeInTheDocument()
     expect(screen.getByText(/1 streak freeze/i)).toBeInTheDocument()
     expect(screen.getByText(/40 of 60 min today/i)).toBeInTheDocument()
-    expect(
-      screen.getByText(/xp comes only from minutes that passed the recall gate/i)
-    ).toBeInTheDocument()
+    expect(screen.getByText(/new xp comes from scored source-text recall/i)).toBeInTheDocument()
   })
 
   it('is supportive, never shaming, when the streak is at risk or paused', async () => {
@@ -259,4 +297,120 @@ describe('Today screen', () => {
     await screen.findByRole('button', { name: /having a rough day/i })
     expect(primaries()).toHaveLength(1)
   })
+})
+
+it('fetches a fresh dashboard at midnight without remounting or reusing yesterday’s brief', async () => {
+  const day1 = new Date(2026, 11, 26, 23, 59, 45)
+  vi.useFakeTimers()
+  vi.setSystemTime(day1)
+  localStorage.setItem('jarvis.local-daily-coach.v1', '{"time":"00:00","dismissedDay":null}')
+  const api = setup(
+    dash({ verified_minutes_today: 12, heatmap: [{ date: '2026-12-26', minutes: 12 }] })
+  )
+  try {
+    await act(async () => {
+      renderToday()
+    })
+    expect(
+      screen.getByText(
+        '12 verified minutes today. Choose the next study block in your plan and finish it with recall.'
+      )
+    ).toBeInTheDocument()
+
+    let resolveToday: (value: { status: number; body: object }) => void = () => undefined
+    const previous = api.getMockImplementation()!
+    api.mockImplementation((req: { path: string }) => {
+      return req.path === '/dashboard/today'
+        ? new Promise((resolve) => {
+            resolveToday = resolve
+          })
+        : previous(req)
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000)
+    })
+    expect(screen.queryByText(/12 verified minutes today\. Choose/)).not.toBeInTheDocument()
+    expect(screen.getByText('Loading study dashboard…')).toBeInTheDocument()
+
+    await act(async () => {
+      resolveToday({ status: 200, body: dash({ heatmap: [{ date: '2026-12-27', minutes: 0 }] }) })
+    })
+    expect(screen.getByText(/0 verified minutes today\. Choose/)).toBeInTheDocument()
+  } finally {
+    localStorage.removeItem('jarvis.local-daily-coach.v1')
+    vi.useRealTimers()
+  }
+})
+
+it.each(['plan-first', 'review-first'] as const)(
+  'applies %s ordering without weakening mandatory gate and review CTA',
+  async (today_priority) => {
+    setup(dash({ due_cards: 2, awaiting_gate_session_id: 7 }), [], prog(), guardOf(), {
+      profile: {
+        today_priority,
+        reader_default_zoom: 'fit',
+        reader_density: 'comfortable',
+        theme: null
+      },
+      revision: 'a',
+      can_undo: false,
+      pending: null
+    })
+    renderToday()
+    const gate = await screen.findByRole('button', { name: 'Finish recall gate' })
+    const plan = screen.getByRole('heading', { name: 'Plan my day' })
+    const review = screen.getByRole('heading', { name: 'Review' })
+    await waitFor(() => {
+      const preferred = today_priority === 'plan-first' ? plan : review
+      const progress = screen.getByRole('heading', { name: 'Level 2' })
+      expect(
+        gate.compareDocumentPosition(preferred) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy()
+      expect(
+        preferred.compareDocumentPosition(progress) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy()
+    })
+    expect(gate).toHaveAttribute('data-variant', 'primary')
+    expect(screen.getByRole('button', { name: 'Start review' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Make plan' })).toBeVisible()
+  }
+)
+
+it('refreshes approved card priority without remounting or losing the owner plan draft', async () => {
+  const response: {
+    profile: {
+      today_priority: string
+      reader_default_zoom: string
+      reader_density: string
+      theme: null
+    }
+  } = {
+    profile: {
+      today_priority: 'balanced',
+      reader_default_zoom: 'fit',
+      reader_density: 'comfortable',
+      theme: null
+    }
+  }
+  setup(dash({ due_cards: 2 }), [], prog(), null, response)
+  renderToday()
+  const freeHours = await screen.findByRole('spinbutton', { name: 'Free hours' })
+  await userEvent.clear(freeHours)
+  await userEvent.type(freeHours, '6')
+  response.profile.today_priority = 'plan-first'
+  act(() => window.dispatchEvent(new Event('jarvis:mods-changed')))
+  await waitFor(() =>
+    expect(
+      screen
+        .getByRole('heading', { name: 'Plan my day' })
+        .compareDocumentPosition(screen.getByRole('heading', { name: 'Level 2' })) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  )
+  expect(screen.getByRole('spinbutton', { name: 'Free hours' })).toBe(freeHours)
+  expect(freeHours).toHaveValue(6)
+  expect(screen.getByRole('button', { name: 'Start review' })).toHaveAttribute(
+    'data-variant',
+    'primary'
+  )
 })

@@ -1,10 +1,19 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+import asyncio
+
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
+from starlette.requests import ClientDisconnect
 
 from jarvis.gate.scoring import awaiting_gate_session_id
+from jarvis.library import annotations, study_cards
+from jarvis.llm.json_wire import load_wire_json
+from jarvis.routers.review_access import review_access
 from jarvis.state import AppState
+from jarvis.study import session_flashcards
+from jarvis.study.session_range import RangeUnavailable
 from jarvis.study.sessions import (
     SessionConflict,
     SessionError,
@@ -63,6 +72,28 @@ class TagsIn(BaseModel):
     node_ids: list[str] = Field(max_length=10)
 
 
+_PRIVATE = {"Cache-Control": "no-store"}
+
+
+async def _strict_flashcard_save(request: Request) -> session_flashcards.SaveSessionFlashcard:
+    # No declared FastAPI body model on this route: actual wire bytes are
+    # bounded before JSON parsing, including otherwise valid whitespace.
+    raw = bytearray()
+    try:
+        if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
+            raise ValueError
+        async with asyncio.timeout(5):
+            async for chunk in request.stream():
+                if len(raw) + len(chunk) > 4096:
+                    raise ValueError
+                raw.extend(chunk)
+        return session_flashcards.SaveSessionFlashcard.model_validate(
+            load_wire_json(raw.decode("utf-8", errors="strict"))
+        )
+    except (ValueError, TypeError, RecursionError, TimeoutError, ClientDisconnect):
+        raise HTTPException(422, "Invalid or oversized flashcard confirmation.", headers=_PRIVATE) from None
+
+
 def build_router(state: AppState) -> APIRouter:
     router = APIRouter(prefix="/sessions", tags=["sessions"])
 
@@ -100,6 +131,63 @@ def build_router(state: AppState) -> APIRouter:
         return guarded(
             lambda: end_session(state.conn, state.llm, session_id, body.end_chunk_id, body.focused_seconds)
         )
+
+    @router.get("/{session_id}/flashcards", response_model=session_flashcards.SessionFlashcards)
+    def preview_flashcards(session_id: int, response: Response) -> session_flashcards.SessionFlashcards:
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            with review_access(state):
+                state.conn.execute("begin")
+                try:
+                    return session_flashcards.preview(state.conn, session_id)
+                finally:
+                    state.conn.execute("rollback")
+        except KeyError as exc:
+            raise HTTPException(404, "Session not found.", headers=_PRIVATE) from exc
+        except RangeUnavailable as exc:
+            raise HTTPException(409, str(exc), headers=_PRIVATE) from exc
+        except HTTPException as exc:
+            exc.headers = {**(exc.headers or {}), **_PRIVATE}
+            raise
+
+    @router.post(
+        "/{session_id}/flashcards/save",
+        response_model=study_cards.SavedStudyCard,
+        openapi_extra={
+            "requestBody": {
+                "required": True,
+                "content": {
+                    "application/json": {
+                        "schema": session_flashcards.SaveSessionFlashcard.model_json_schema()
+                    }
+                },
+            }
+        },
+    )
+    async def save_flashcard(
+        session_id: int, request: Request, response: Response
+    ) -> study_cards.SavedStudyCard:
+        response.headers.update(_PRIVATE)
+        body = await _strict_flashcard_save(request)
+        return await run_in_threadpool(run_save_flashcard, session_id, body)
+
+    def run_save_flashcard(
+        session_id: int, body: session_flashcards.SaveSessionFlashcard
+    ) -> study_cards.SavedStudyCard:
+        if body.confirmed is not True:
+            raise HTTPException(
+                400, "Explicit owner confirmation is required for this card.", headers=_PRIVATE
+            )
+        try:
+            with review_access(state):
+                return session_flashcards.save(state.conn, session_id, body)
+        except KeyError as exc:
+            raise HTTPException(404, "Session or source card not found.", headers=_PRIVATE) from exc
+        except (RangeUnavailable, annotations.AnnotationConflict, ValueError) as exc:
+            raise HTTPException(409, str(exc), headers=_PRIVATE) from exc
+        except HTTPException as exc:
+            exc.headers = {**(exc.headers or {}), **_PRIVATE}
+            raise
 
     @router.put("/{session_id}/tags", response_model=SessionOut)
     def tags(session_id: int, body: TagsIn) -> dict:

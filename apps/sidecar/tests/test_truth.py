@@ -1,5 +1,6 @@
 """WU-P03-008: Truth Dashboard metrics (specs/truth-dashboard.feature)."""
 
+import json
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
@@ -35,8 +36,9 @@ def add_session(conn, when, minutes, passed=None):
     ).lastrowid
     if passed is not None:
         conn.execute(
-            "insert into gate_result(session_id,total,correct,retention_pct,passed,skipped,xp,finished_at) "
-            "values (?,10,?,?,?,0,5,?)",
+            "insert into gate_result(session_id,total,correct,retention_pct,passed,skipped,xp,finished_at,"
+            "evidence_status) "
+            "values (?,10,?,?,?,0,5,?,'source_text_checked')",
             (sid, 9 if passed else 4, 90 if passed else 40, int(passed), when.astimezone(UTC).isoformat()),
         )
     return sid
@@ -77,6 +79,7 @@ def test_calibration_by_confidence_tag(client):
     add_attempts(conn, sid, "G", right=9, total=10)
     add_attempts(conn, sid, "A", right=3, total=10)
     add_attempts(conn, sid, "R", right=1, total=2)
+    freeze_fixture_membership(conn, sid)
     cal = {c["tag"]: c for c in truth(conn, NOW)["calibration"]}
     assert (cal["G"]["answers"], cal["G"]["accuracy"]) == (10, 90)
     assert (cal["A"]["answers"], cal["A"]["accuracy"]) == (10, 30)
@@ -115,6 +118,7 @@ def test_report_is_plain_and_kind(client):
     sid = add_session(conn, NOW, 120, passed=False)
     add_session(conn, NOW - timedelta(days=1), 60, passed=True)
     add_attempts(conn, sid, "G", right=2, total=10)  # overconfident
+    freeze_fixture_membership(conn, sid)
     rep = truth(conn, NOW)["report"]
     text = " ".join(rep).lower()
     assert "verified" in text and "claimed" in text and "confident" in text
@@ -139,3 +143,45 @@ def test_api(client):
     assert client.get("/insights/truth").status_code == 401
     body = client.get("/insights/truth", headers=H).json()
     assert set(body) == {"weekly", "calibration", "forecast", "report"}
+
+
+def freeze_fixture_membership(conn, sid):
+    ids = [
+        row[0]
+        for row in conn.execute("select question_id from attempt where session_id=? order by id", (sid,))
+    ]
+    conn.executemany(
+        "insert into gate_question(session_id,question_id,position) values (?,?,?)",
+        [(sid, qid, i) for i, qid in enumerate(ids)],
+    )
+    conn.execute(
+        "insert into setting(key,value_json) values (?,?)",
+        (f"gate_meta:{sid}", json.dumps({"source_checked_question_ids": ids})),
+    )
+
+
+def test_accuracy_counts_only_finalized_checked_membership_without_legacy_or_practice(client):
+    conn = conn_of(client)
+    checked = add_session(conn, NOW, 60, passed=False)
+    add_attempts(conn, checked, "G", right=9, total=10)
+    add_attempts(conn, checked, "A", right=5, total=10)
+    freeze_fixture_membership(conn, checked)
+    add_attempts(conn, checked, "G", right=0, total=10)  # not one of the frozen questions
+    old = add_session(conn, NOW, 70, passed=True)
+    conn.execute("update gate_result set evidence_status='legacy_unchecked' where session_id=?", (old,))
+    add_attempts(conn, old, "G", right=0, total=10)
+    add_attempts(conn, old, "A", right=10, total=10)
+    freeze_fixture_membership(conn, old)
+    short = add_session(conn, NOW, 15, passed=False)
+    conn.execute("update gate_result set evidence_status='practice_short' where session_id=?", (short,))
+    add_attempts(conn, short, "A", right=4, total=4)
+    freeze_fixture_membership(conn, short)
+    pending = add_session(conn, NOW, 30, passed=None)
+    add_attempts(conn, pending, "G", right=0, total=7)
+    freeze_fixture_membership(conn, pending)
+
+    before = [tuple(row) for row in conn.execute("select * from attempt order by id")]
+    calibration = {row["tag"]: row for row in truth(conn, NOW)["calibration"]}
+    assert (calibration["G"]["answers"], calibration["G"]["accuracy"]) == (10, 90)
+    assert (calibration["A"]["answers"], calibration["A"]["accuracy"]) == (10, 50)
+    assert [tuple(row) for row in conn.execute("select * from attempt order by id")] == before

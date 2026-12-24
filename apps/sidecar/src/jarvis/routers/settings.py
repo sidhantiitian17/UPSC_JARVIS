@@ -11,8 +11,13 @@ from pydantic import BaseModel, Field, field_validator
 
 from jarvis.db.migrate import current_version
 from jarvis.guards.service import sleep_config
+from jarvis.lecture_search import SECRET_NAME as YOUTUBE_SEARCH_KEY
+from jarvis.lecture_search import valid_key as valid_youtube_key
 from jarvis.llm.client import AllProvidersFailed
+from jarvis.llm.local_setup import LocalSetupIn, LocalSetupOut, SetupConflict, SetupRevision
 from jarvis.llm.types import Message
+from jarvis.routers.coach import allowed_coach_secret, secret_in_coach_route
+from jarvis.routers.speech import allowed_speech_secret, secret_in_speech_route
 from jarvis.state import AppState
 
 
@@ -140,7 +145,9 @@ def build_router(state: AppState) -> APIRouter:
         )
 
     def allowed_secret_names() -> set[str]:
-        return {s.api_key_secret for s in state.routing.providers.values() if s.api_key_secret}
+        return {s.api_key_secret for s in state.routing.providers.values() if s.api_key_secret} | {
+            YOUTUBE_SEARCH_KEY
+        }
 
     @router.get("/settings", response_model=SettingsOut)
     def get_settings() -> SettingsOut:
@@ -180,21 +187,74 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.put("/secrets/{name}", response_model=SecretOut)
     def put_secret(name: str, body: SecretIn) -> SecretOut:
-        if name not in allowed_secret_names():
-            raise HTTPException(status_code=404, detail="unknown secret name")
         with state.lock:
+            if (
+                name not in allowed_secret_names()
+                and not allowed_coach_secret(state, name)
+                and not allowed_speech_secret(state, name)
+            ):
+                raise HTTPException(status_code=404, detail="unknown secret name")
+            if name == YOUTUBE_SEARCH_KEY and not valid_youtube_key(body.value):
+                raise HTTPException(422, "Invalid YouTube search key")
+            if secret_in_coach_route(state, body.value) or secret_in_speech_route(state, body.value):
+                raise HTTPException(422, "Credential appears in router configuration")
             state.secrets.set(name, body.value)
             state.rebuild_llm()
         return SecretOut(name=name, set=True)
 
     @router.delete("/secrets/{name}", response_model=SecretOut)
     def delete_secret(name: str) -> SecretOut:
-        if name not in allowed_secret_names():
-            raise HTTPException(status_code=404, detail="unknown secret name")
         with state.lock:
+            if (
+                name not in allowed_secret_names()
+                and not allowed_coach_secret(state, name)
+                and not allowed_speech_secret(state, name)
+                and not (name.startswith(("coach_", "speech_")) and state.secrets.has(name))
+            ):
+                raise HTTPException(status_code=404, detail="unknown secret name")
             state.secrets.set(name, "")
             state.rebuild_llm()
         return SecretOut(name=name, set=False)
+
+    @router.get("/settings/local-model", response_model=LocalSetupOut)
+    def get_local_model() -> LocalSetupOut:
+        with state.lock:
+            return state.local_model
+
+    @router.put("/settings/local-model", response_model=LocalSetupOut)
+    def put_local_model(body: LocalSetupIn) -> LocalSetupOut:
+        with state.lock:
+            try:
+                return state.save_local_model(body)
+            except SetupConflict as e:
+                raise HTTPException(status_code=409, detail=str(e)) from e
+
+    @router.post("/llm/test-local", response_model=AiTestOut)
+    def test_local_model(body: SetupRevision) -> AiTestOut:
+        with state.lock:
+            try:
+                client = state.local_ping_client(body.revision)
+            except SetupConflict as e:
+                raise HTTPException(status_code=409, detail=str(e)) from e
+            try:
+                result = client.complete(
+                    "ping",
+                    [
+                        Message("system", "Connectivity test only. Reply: pong."),
+                        Message("user", f"ping {uuid.uuid4().hex}"),
+                    ],
+                    local_only=True,
+                    queue_on_failure=False,
+                    timeout=10,
+                )
+            except AllProvidersFailed:
+                return AiTestOut(
+                    ok=False,
+                    error="Local model unavailable; check the saved service and installed tag.",
+                )
+            return AiTestOut(
+                ok=True, provider=result.provider, model=result.model, text=result.text.strip()[:200]
+            )
 
     @router.post("/llm/test", response_model=AiTestOut)
     def llm_test() -> AiTestOut:

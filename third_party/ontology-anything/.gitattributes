@@ -1,0 +1,3 @@
+# Preserve exact pinned upstream and license bytes on every platform.
+upstream/** -text
+licenses/** -text

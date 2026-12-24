@@ -1,11 +1,63 @@
-import { app, shell, BrowserWindow, ipcMain, safeStorage, dialog, powerMonitor } from 'electron'
-import { existsSync } from 'fs'
+import {
+  app,
+  shell,
+  BrowserWindow,
+  ipcMain,
+  safeStorage,
+  dialog,
+  powerMonitor,
+  Tray,
+  Menu,
+  Notification,
+  session,
+  type WebContents,
+  type IpcMainInvokeEvent
+} from 'electron'
+import { existsSync, lstatSync, readFileSync, writeFileSync, renameSync, unlinkSync } from 'fs'
+import { randomBytes } from 'crypto'
 import { join } from 'path'
+import { pathToFileURL } from 'node:url'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
-import type { ApiRequest, SidecarState } from '@jarvis/shared'
+import type {
+  ApiRequest,
+  LocalDocumentInboxResult,
+  MainsOcrPdfResult,
+  SidecarState
+} from '@jarvis/shared'
+import {
+  createCoachReminder,
+  isReminderTime,
+  quitOnLastWindow,
+  reopenOrCreate
+} from './coach-reminder'
+import { createLoginReminder, packagedLoginTarget, LOGIN_FLAG, LOGIN_NAME } from './coach-login'
+import { createStatusCheck, inspectInstalledAgy, runAgyLoginStatus } from './antigravity-status'
 import { createApiProxy } from './api-proxy'
+import { createAgyBrain } from './agy/brain-provider'
+import { runStudyTurn } from './agy/acp-client'
+import { BACKUP_CONFIRM, BACKUP_SAVE, createBackupFlow, createBackupWriter } from './study-backup'
+import {
+  createBackupDialogLock,
+  createRestoreClient,
+  createRestoreFlow,
+  restoreConfirmation,
+  RESTORE_OPEN,
+  RESTORE_SAVE
+} from './study-restore'
+import {
+  createLocalDocumentInboxSession,
+  isLocalDocumentInboxMainFrame
+} from './local-document-inbox'
 import { createSecretStore } from './secret-store'
+import {
+  createPhoneExportFlow,
+  createPhoneMaterializer,
+  PHONE_EXPORT_CONFIRM,
+  PHONE_EXPORT_SAVE,
+  writeNewRevisionFile
+} from './phone-revision-export'
+import { readPickedMainsOcrPdf } from './mains-ocr-pdf'
 import { createFocusGuard } from './focus/focus-guard'
 import { readActiveWindow } from './focus/active-window'
 import { createPetService } from './pet/pet-service'
@@ -13,13 +65,67 @@ import { createOpenPetsTransport } from './pet/openpets-transport'
 import { resolveSidecarCommand, startSidecar, type RunningSidecar } from './sidecar'
 import { realSidecarDeps } from './sidecar-runtime'
 import { isTrustedSender } from './trusted-sender'
+import { existingPermissionAllowed, sameAppDocument } from './microphone-permission'
 import { isAllowedExternalUrl, secureWebPreferences } from './window-options'
 
+const ownsInstance = app.requestSingleInstanceLock()
+if (!ownsInstance) app.quit()
+const startupAbort = new AbortController()
+let quitting = false
+let reminder: ReturnType<typeof createCoachReminder> | null = null
 let sidecar: RunningSidecar | null = null
 let proxy: ReturnType<typeof createApiProxy> | null = null
+let restoreClient: ReturnType<typeof createRestoreClient> | null = null
+let backupWriter: ReturnType<typeof createBackupWriter> | null = null
 let sidecarState: SidecarState = { ready: false }
 let secretStore: ReturnType<typeof createSecretStore> | null = null
 let focusGuardRef: ReturnType<typeof createFocusGuard> | null = null
+// Track only BrowserWindows created here; permission callbacks never trust an arbitrary file:// URL.
+const permissionOwners = new WeakMap<WebContents, { window: BrowserWindow; documentUrl: string }>()
+function permissionAllowed(
+  contents: WebContents | null,
+  permission: string,
+  details: { isMainFrame: boolean; requestingUrl?: string }
+): boolean {
+  try {
+    if (permission !== 'clipboard-sanitized-write' || !contents || contents.isDestroyed())
+      return false
+    const owned = permissionOwners.get(contents)
+    if (
+      !owned ||
+      owned.window.isDestroyed() ||
+      !details.requestingUrl ||
+      !sameAppDocument(contents.getURL(), owned.documentUrl)
+    )
+      return false
+    const frame = contents.mainFrame
+    if (!sameAppDocument(frame.url, owned.documentUrl)) return false
+    return existingPermissionAllowed(
+      permission,
+      {
+        webContents: contents,
+        frame,
+        url: details.requestingUrl,
+        mainFrame: details.isMainFrame,
+        foreground: owned.window.isVisible() && owned.window.isFocused()
+      },
+      { webContents: contents, frame, documentUrl: owned.documentUrl }
+    )
+  } catch {
+    // Navigation/teardown may invalidate a WebFrameMain while inspecting it.
+    return false
+  }
+}
+
+// Deliberately no worker until an isolated Windows launcher passes its own native proof.
+const agyBrain = createAgyBrain({
+  runTurn: runStudyTurn,
+  readContext: async () => {
+    if (!proxy || !sidecarState.ready) return null
+    const res = await proxy({ method: 'GET', path: '/study-agent/context' })
+    return res.status === 200 ? res.body : null
+  }
+})
 
 async function pushSecretsToSidecar(): Promise<void> {
   if (!proxy || !secretStore) return
@@ -46,14 +152,37 @@ async function syncFocusGuardSetting(): Promise<void> {
 
 async function bootSidecar(): Promise<void> {
   try {
-    const baseEnv: Record<string, string> = { JARVIS_DATA_DIR: app.getPath('userData') }
-    const routing = join(app.getAppPath(), '..', '..', 'config', 'routing.yaml')
-    if (existsSync(routing)) baseEnv.JARVIS_ROUTING = routing
+    const backupToken = randomBytes(32).toString('hex')
+    const baseEnv: Record<string, string> = {
+      JARVIS_DATA_DIR: app.getPath('userData'),
+      JARVIS_BACKUP_TOKEN: backupToken
+    }
+    const launch = resolveSidecarCommand(app.getAppPath(), process.env, {
+      isPackaged: app.isPackaged,
+      resourcesPath: process.resourcesPath,
+      platform: process.platform
+    })
+    if (!app.isPackaged) {
+      const routing = join(app.getAppPath(), '..', '..', 'config', 'routing.yaml')
+      if (existsSync(routing)) baseEnv.JARVIS_ROUTING = routing
+    }
     sidecar = await startSidecar(
-      { ...resolveSidecarCommand(app.getAppPath(), process.env), baseEnv },
+      { ...launch, baseEnv: { ...baseEnv, ...launch.baseEnv }, signal: startupAbort.signal },
       realSidecarDeps()
     )
+    if (quitting) {
+      sidecar.stop()
+      return
+    }
     proxy = createApiProxy({ baseUrl: sidecar.baseUrl, token: sidecar.token, fetchImpl: fetch })
+    const backupOptions = {
+      baseUrl: sidecar.baseUrl,
+      token: sidecar.token,
+      backupToken,
+      fetchImpl: fetch
+    }
+    backupWriter = createBackupWriter(backupOptions)
+    restoreClient = createRestoreClient(backupOptions)
     await pushSecretsToSidecar()
     await syncFocusGuardSetting()
     sidecarState = { ready: true }
@@ -68,6 +197,7 @@ function assertTrusted(frameUrl: string | undefined): void {
 }
 
 function createWindow(): void {
+  focusGuardRef?.start()
   const mainWindow = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -80,7 +210,15 @@ function createWindow(): void {
     webPreferences: secureWebPreferences(join(__dirname, '../preload/index.js'))
   })
 
+  const rendererPath = join(__dirname, '../renderer/index.html')
+  const devUrl = is.dev ? process.env['ELECTRON_RENDERER_URL'] : undefined
+  permissionOwners.set(mainWindow.webContents, {
+    window: mainWindow,
+    documentUrl: devUrl ?? pathToFileURL(rendererPath).href
+  })
   mainWindow.on('ready-to-show', () => mainWindow.show())
+  const ownerId = mainWindow.webContents.id
+  mainWindow.webContents.on('destroyed', () => agyBrain.cancelOwner(ownerId))
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
     if (isAllowedExternalUrl(details.url)) shell.openExternal(details.url)
@@ -93,19 +231,221 @@ function createWindow(): void {
     if (url !== current && !url.startsWith(current.split('#')[0])) event.preventDefault()
   })
 
-  if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-    mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
+  if (devUrl) {
+    mainWindow.loadURL(devUrl)
   } else {
-    mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+    mainWindow.loadFile(rendererPath)
   }
 }
 
+function showMainWindow(): void {
+  if (!quitting) reopenOrCreate(BrowserWindow.getAllWindows(), createWindow)
+}
+
+app.on('second-instance', (_event, argv) => {
+  if (ownsInstance && !argv.includes(LOGIN_FLAG)) void app.whenReady().then(showMainWindow)
+})
+
 app.whenReady().then(() => {
+  if (!ownsInstance || quitting) return
   electronApp.setAppUserModelId('com.upscjarvis.app')
+  // No configured/verified microphone runtime exists. Deny media/screen capture, background and
+  // foreign permissions. Preserve the existing local clipboard-write action only.
+  session.defaultSession.setPermissionCheckHandler((contents, permission, _origin, details) =>
+    permissionAllowed(contents, permission, details)
+  )
+  session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) =>
+    callback(permissionAllowed(contents, permission, details))
+  )
+  session.defaultSession.setDisplayMediaRequestHandler((_request, callback) => callback(null), {
+    useSystemPicker: false
+  })
 
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
   })
+
+  let activeToast: Notification | null = null
+  let confirmationBusy = false
+  const loginPath = packagedLoginTarget({
+    packaged: app.isPackaged,
+    platform: process.platform,
+    exePath: process.execPath,
+    resourcesPath: process.resourcesPath,
+    appPath: app.getAppPath(),
+    isFile: (path) => {
+      try {
+        return lstatSync(path).isFile()
+      } catch {
+        return false
+      }
+    }
+  })
+  const loginOptions = loginPath ? { path: loginPath, args: [LOGIN_FLAG] } : null
+  const prefPath = join(app.getPath('userData'), 'coach-login-preference.json')
+  const login = createLoginReminder({
+    path: loginPath,
+    readItems: () => {
+      if (!loginOptions) return []
+      const receipt = app.getLoginItemSettings(loginOptions)
+      if (receipt.openAtLogin && !receipt.launchItems.some((item) => item.name === LOGIN_NAME))
+        throw new Error('Could not confirm the exact named login item')
+      return receipt.launchItems
+    },
+    setOwned: (enabled) => {
+      if (!loginOptions) throw new Error('Packaged login unavailable')
+      app.setLoginItemSettings({ ...loginOptions, name: LOGIN_NAME, openAtLogin: enabled, enabled })
+    },
+    load: () => {
+      if (!existsSync(prefPath)) return null
+      const stat = lstatSync(prefPath)
+      if (!stat.isFile() || stat.size > 4096) return null
+      return JSON.parse(readFileSync(prefPath, 'utf8'))
+    },
+    save: (pref) => {
+      if (!pref) {
+        if (existsSync(prefPath)) unlinkSync(prefPath)
+        return
+      }
+      const temp = prefPath + '.' + randomBytes(8).toString('hex') + '.tmp'
+      try {
+        writeFileSync(temp, JSON.stringify(pref), { mode: 0o600, flag: 'wx' })
+        renameSync(temp, prefPath)
+      } finally {
+        if (existsSync(temp)) unlinkSync(temp)
+      }
+    },
+    start: (time) => reminder?.start(time) ?? false,
+    stop: () => reminder?.stop(),
+    active: () => reminder?.keepRunning() ?? false
+  })
+  const loginLaunch = process.argv.includes(LOGIN_FLAG)
+  function stopAndRevoke(): void {
+    const cleared = login.disable()
+    if (!cleared)
+      void dialog
+        .showMessageBox({
+          type: 'warning',
+          buttons: ['OK'],
+          message: 'Reminder stopped, but Windows startup cleanup could not be confirmed.',
+          detail: 'Check Windows startup apps for JARVIS before logging in again.'
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          if (BrowserWindow.getAllWindows().length === 0) app.quit()
+        })
+    else if (BrowserWindow.getAllWindows().length === 0) app.quit()
+  }
+  reminder = createCoachReminder({
+    available: process.platform === 'win32' && Notification.isSupported(),
+    now: () => new Date(),
+    createTray: (time) => {
+      const tray = new Tray(icon)
+      try {
+        tray.setToolTip(`UPSC JARVIS · daily reminder ${time} IST`)
+        tray.setContextMenu(
+          Menu.buildFromTemplate([
+            { label: `Reminder active: ${time} IST`, enabled: false },
+            { label: 'Open JARVIS', click: showMainWindow },
+            {
+              label: 'Stop reminder and disable startup',
+              click: stopAndRevoke
+            },
+            { label: 'Quit JARVIS', click: () => app.quit() }
+          ])
+        )
+        tray.on('click', showMainWindow)
+        return () => {
+          activeToast?.close()
+          activeToast = null
+          if (!tray.isDestroyed()) tray.destroy()
+        }
+      } catch (error) {
+        tray.destroy()
+        throw error
+      }
+    },
+    startTimer: (job) => {
+      const timer = setInterval(job, 30_000)
+      return () => clearInterval(timer)
+    },
+    notify: () => {
+      activeToast?.close()
+      activeToast = new Notification({
+        title: 'UPSC JARVIS',
+        body: 'Your scheduled study check-in is due. Open JARVIS to review your plan.'
+      })
+      activeToast.on('click', showMainWindow)
+      activeToast.show()
+    }
+  })
+
+  function reminderWindow(event: IpcMainInvokeEvent): BrowserWindow | null {
+    assertTrusted(event.senderFrame?.url)
+    if (!isLocalDocumentInboxMainFrame(event.senderFrame, event.sender.mainFrame))
+      throw new Error('Reminder settings require the main frame')
+    return BrowserWindow.fromWebContents(event.sender)
+  }
+  ipcMain.handle('coachReminder:status', (event) => {
+    reminderWindow(event)
+    return { ...reminder?.status(), login: login.status() }
+  })
+  ipcMain.handle(
+    'coachReminder:start',
+    async (event, time: unknown, persistent: unknown = false) => {
+      const win = reminderWindow(event)
+      if (
+        !win ||
+        !win.isFocused() ||
+        quitting ||
+        confirmationBusy ||
+        !isReminderTime(time) ||
+        typeof persistent !== 'boolean' ||
+        (persistent && !loginPath) ||
+        !reminder?.status().available ||
+        reminder.keepRunning()
+      )
+        return false
+      confirmationBusy = true
+      try {
+        const response = await dialog.showMessageBox(win, {
+          type: 'question',
+          title: 'Keep JARVIS open for study reminders?',
+          message: persistent
+            ? `Daily local reminder at ${time} IST, also starting when you log into Windows.`
+            : `Daily local reminder at ${time} IST, until you quit JARVIS.`,
+          detail: persistent
+            ? 'Windows startup is optional and will use this installed JARVIS executable. A visible tray reminder will start at login only while this preference and Windows startup remain enabled. No automatic AI or uploads; no reminders while the PC is off. Stop disables startup; Quit stops this session only.'
+            : 'The app stays running in the Windows tray when its window closes. No automatic AI, uploads, or model calls. You can stop or quit from the tray; this setting resets on exit.',
+          buttons: ['Cancel', 'Start reminder'],
+          defaultId: 0,
+          cancelId: 0,
+          noLink: true
+        })
+        if (
+          response.response !== 1 ||
+          quitting ||
+          win.isDestroyed() ||
+          reminderWindow(event) !== win
+        )
+          return false
+        return persistent ? login.enable(time) : (reminder?.start(time) ?? false)
+      } finally {
+        confirmationBusy = false
+      }
+    }
+  )
+  ipcMain.handle('coachReminder:stop', (event) => {
+    reminderWindow(event)
+    if (!login.disable()) throw new Error('Startup cleanup unconfirmed')
+  })
+
+  const resumedLogin = login.resume()
+  if (loginLaunch && !resumedLogin) {
+    // A stale registry entry or explicitly disabled consent must not keep processes running.
+    app.quit()
+    return
+  }
 
   ipcMain.handle('api:request', async (event, req: ApiRequest) => {
     assertTrusted(event.senderFrame?.url)
@@ -115,6 +455,165 @@ app.whenReady().then(() => {
   ipcMain.handle('api:status', (event) => {
     assertTrusted(event.senderFrame?.url)
     return sidecarState
+  })
+
+  let antigravityOwner: BrowserWindow | null = null
+  const checkAntigravity = createStatusCheck({
+    choose: async () => {
+      const win = antigravityOwner
+      if (!win || win.isDestroyed() || process.platform !== 'win32') return null
+      const result = await dialog.showOpenDialog(win, {
+        title: 'Choose your installed official Antigravity CLI (agy.exe)',
+        properties: ['openFile'],
+        filters: [{ name: 'CLI executable', extensions: ['exe'] }]
+      })
+      return result.canceled ? null : (result.filePaths[0] ?? null)
+    },
+    confirm: async (file) => {
+      const win = antigravityOwner
+      if (!win || win.isDestroyed() || BrowserWindow.getFocusedWindow() !== win) return false
+      const result = await dialog.showMessageBox(win, {
+        type: 'warning',
+        buttons: ['Cancel', 'Check sign-in'],
+        defaultId: 0,
+        cancelId: 0,
+        message: 'Run the selected official Antigravity CLI status check?',
+        detail:
+          file +
+          '\nOnly login --status is run. Select only an executable from the official installation you trust. The CLI uses its own account settings; JARVIS receives only the exit status.'
+      })
+      return result.response === 1
+    },
+    inspect: inspectInstalledAgy,
+    run: runAgyLoginStatus
+  })
+  ipcMain.handle('antigravity:loginStatus', async (event) => {
+    assertTrusted(event.senderFrame?.url)
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (
+      !win ||
+      win !== BrowserWindow.getFocusedWindow() ||
+      event.senderFrame !== event.sender.mainFrame
+    ) {
+      return { kind: 'cancelled' }
+    }
+    if (antigravityOwner) return { kind: 'busy' }
+    antigravityOwner = win
+    try {
+      return await checkAntigravity()
+    } finally {
+      antigravityOwner = null
+    }
+  })
+
+  const assertAgySender = (event: IpcMainInvokeEvent): void => {
+    if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame)
+      throw new Error('Antigravity requires the active main frame')
+    assertTrusted(event.senderFrame.url)
+  }
+  ipcMain.handle('agy-brain:status', (event) => {
+    assertAgySender(event)
+    return agyBrain.status()
+  })
+  ipcMain.handle('agy-brain:ask', (event, request: unknown) => {
+    assertAgySender(event)
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win || win.isDestroyed() || !win.isFocused() || !win.isVisible())
+      return { kind: 'invalid_input' }
+    return agyBrain.ask(event.sender.id, request)
+  })
+  ipcMain.handle('agy-brain:cancel', (event, requestId: unknown) => {
+    assertAgySender(event)
+    return agyBrain.cancel(event.sender.id, requestId)
+  })
+
+  const backupDialog = createBackupDialogLock()
+  const exportBackup = createBackupFlow<BrowserWindow | null>({
+    confirm: async (win) => {
+      const res = win
+        ? await dialog.showMessageBox(win, BACKUP_CONFIRM)
+        : await dialog.showMessageBox(BACKUP_CONFIRM)
+      return res.response === 1
+    },
+    choose: async (win) => {
+      const res = win
+        ? await dialog.showSaveDialog(win, BACKUP_SAVE)
+        : await dialog.showSaveDialog(BACKUP_SAVE)
+      return res.canceled ? null : (res.filePath ?? null)
+    },
+    write: (path) => (backupWriter ? backupWriter(path) : Promise.resolve('unavailable'))
+  })
+  ipcMain.handle('backup:export', (event) => {
+    assertTrusted(event.senderFrame?.url)
+    if (!backupWriter || !sidecarState.ready) return { kind: 'unavailable' }
+    // No argument from the renderer is used to select source or destination.
+    return backupDialog(() => exportBackup(BrowserWindow.fromWebContents(event.sender)))
+  })
+
+  const phoneExport = createPhoneExportFlow<BrowserWindow>({
+    confirm: async (win) => {
+      if (win.isDestroyed() || !win.isFocused() || !win.isVisible()) return false
+      const result = await dialog.showMessageBox(win, PHONE_EXPORT_CONFIRM)
+      return result.response === 1 && !win.isDestroyed()
+    },
+    choose: async (win) => {
+      if (win.isDestroyed()) return null
+      const result = await dialog.showSaveDialog(win, PHONE_EXPORT_SAVE)
+      return result.canceled || win.isDestroyed() ? null : (result.filePath ?? null)
+    },
+    materialize: (body) =>
+      sidecar && sidecarState.ready
+        ? createPhoneMaterializer(sidecar.baseUrl, sidecar.token, fetch)(body)
+        : Promise.resolve({ status: 503, body: null }),
+    write: writeNewRevisionFile
+  })
+  ipcMain.handle('revision:export', (event, request: unknown) => {
+    assertTrusted(event.senderFrame?.url)
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (
+      !proxy ||
+      !sidecarState.ready ||
+      !win ||
+      win.isDestroyed() ||
+      !win.isFocused() ||
+      !win.isVisible()
+    )
+      return { kind: 'unavailable' }
+    return backupDialog(() => phoneExport(win, request))
+  })
+
+  const restoreBackup = createRestoreFlow<BrowserWindow | null>({
+    chooseArchive: async (win) => {
+      const res = win
+        ? await dialog.showOpenDialog(win, RESTORE_OPEN)
+        : await dialog.showOpenDialog(RESTORE_OPEN)
+      return res.canceled ? null : (res.filePaths[0] ?? null)
+    },
+    inspect: (archive) =>
+      restoreClient ? restoreClient.inspect(archive) : Promise.resolve({ kind: 'unavailable' }),
+    chooseOutput: async (win) => {
+      const res = win
+        ? await dialog.showSaveDialog(win, RESTORE_SAVE)
+        : await dialog.showSaveDialog(RESTORE_SAVE)
+      return res.canceled ? null : (res.filePath ?? null)
+    },
+    confirm: async (win, archive, output, preview) => {
+      const options = restoreConfirmation(archive, output, preview)
+      const res = win
+        ? await dialog.showMessageBox(win, options)
+        : await dialog.showMessageBox(options)
+      return res.response === 1
+    },
+    restore: (archive, output, preview) =>
+      restoreClient
+        ? restoreClient.restore(archive, output, preview)
+        : Promise.resolve('unavailable')
+  })
+  ipcMain.handle('backup:restore', (event) => {
+    assertTrusted(event.senderFrame?.url)
+    if (!restoreClient || !sidecarState.ready) return { kind: 'unavailable' }
+    // Only native dialogs select paths; arguments from the renderer are ignored.
+    return backupDialog(() => restoreBackup(BrowserWindow.fromWebContents(event.sender)))
   })
 
   secretStore = createSecretStore({ dir: app.getPath('userData'), safeStorage })
@@ -150,6 +649,74 @@ app.whenReady().then(() => {
     return res.canceled ? null : (res.filePaths[0] ?? null)
   })
 
+  const assertInboxSender = (event: IpcMainInvokeEvent): void => {
+    if (!isLocalDocumentInboxMainFrame(event.senderFrame, event.sender.mainFrame)) {
+      throw new Error('Inbox requires the active main frame')
+    }
+    assertTrusted(event.senderFrame?.url)
+  }
+  const inbox = createLocalDocumentInboxSession()
+  let inboxDialogBusy = false
+  let inboxOwner: BrowserWindow | null = null
+  const inboxLifecycleInstalled = new WeakSet<BrowserWindow>()
+  const ownerForeground = (win: BrowserWindow): boolean =>
+    inboxOwner === win && !win.isDestroyed() && win.isVisible() && win.isFocused()
+  const stopInbox = (): void => {
+    inbox.stop()
+    inboxOwner = null
+  }
+  app.on('before-quit', stopInbox)
+
+  ipcMain.handle(
+    'dialog:previewLocalDocumentInbox',
+    async (event): Promise<LocalDocumentInboxResult> => {
+      assertInboxSender(event)
+      if (inboxDialogBusy) return { status: 'busy' }
+      const win = BrowserWindow.fromWebContents(event.sender)
+      if (!win || !win.isFocused()) return { status: 'unavailable' }
+      if (inboxOwner !== win) {
+        stopInbox()
+        inboxOwner = win
+      }
+      if (!inboxLifecycleInstalled.has(win)) {
+        inboxLifecycleInstalled.add(win)
+        const revoke = (): void => {
+          if (inboxOwner === win) stopInbox()
+        }
+        win.once('closed', revoke)
+        win.webContents.on('did-finish-load', revoke)
+        win.webContents.on('render-process-gone', revoke)
+      }
+      inboxDialogBusy = true
+      try {
+        return await inbox.start(
+          async () => {
+            const res = await dialog.showOpenDialog(win, {
+              title: 'Watch a folder containing only PDFs you may use',
+              properties: ['openDirectory']
+            })
+            if (res.canceled || win.isDestroyed()) return null
+            assertInboxSender(event)
+            return res.filePaths[0] ?? null
+          },
+          () => ownerForeground(win)
+        )
+      } finally {
+        inboxDialogBusy = false
+      }
+    }
+  )
+  ipcMain.handle('documentInbox:refresh', (event): Promise<LocalDocumentInboxResult> => {
+    assertInboxSender(event)
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win || win !== inboxOwner) return Promise.resolve({ status: 'cancelled' })
+    return inbox.refresh(() => ownerForeground(win))
+  })
+  ipcMain.handle('documentInbox:stop', (event) => {
+    assertInboxSender(event)
+    if (inboxOwner && BrowserWindow.fromWebContents(event.sender) === inboxOwner) stopInbox()
+  })
+
   const pet = createPetService({ transport: createOpenPetsTransport() })
   ipcMain.handle(
     'pet:event',
@@ -177,7 +744,6 @@ app.whenReady().then(() => {
     },
     onDistraction: () => void pet.event('distraction')
   })
-  focus.start()
   focusGuardRef = focus
   ipcMain.handle('focus:setEnabled', (event, on: boolean) => {
     assertTrusted(event.senderFrame?.url)
@@ -191,6 +757,41 @@ app.whenReady().then(() => {
     assertTrusted(event.senderFrame?.url)
     return powerMonitor.getSystemIdleTime()
   })
+  let mainsOcrPickerBusy = false
+  ipcMain.handle('dialog:pickMainsOcrPdf', async (event): Promise<MainsOcrPdfResult> => {
+    if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame)
+      return { kind: 'unavailable' }
+    assertTrusted(event.senderFrame.url)
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win || win.isDestroyed() || !win.isVisible() || !win.isFocused())
+      return { kind: 'unavailable' }
+    if (mainsOcrPickerBusy) return { kind: 'busy' }
+    const frame = event.senderFrame
+    const frameUrl = frame.url
+    const ownerStillActive = (): boolean =>
+      !win.isDestroyed() &&
+      win.isVisible() &&
+      win.isFocused() &&
+      event.senderFrame === frame &&
+      event.sender.mainFrame === frame &&
+      frame.url === frameUrl
+    mainsOcrPickerBusy = true
+    try {
+      const result = await dialog.showOpenDialog(win, {
+        title: 'Choose your scanned answer PDF for local OCR',
+        properties: ['openFile'],
+        filters: [{ name: 'PDF documents', extensions: ['pdf'] }]
+      })
+      if (result.canceled || result.filePaths.length !== 1 || !ownerStillActive())
+        return { kind: 'cancelled' }
+      const chosen = await readPickedMainsOcrPdf(result.filePaths[0])
+      return ownerStillActive() ? chosen : { kind: 'cancelled' }
+    } catch {
+      return { kind: 'unavailable' }
+    } finally {
+      mainsOcrPickerBusy = false
+    }
+  })
   ipcMain.handle('dialog:pickPdf', async (event) => {
     assertTrusted(event.senderFrame?.url)
     const win = BrowserWindow.fromWebContents(event.sender)
@@ -203,15 +804,24 @@ app.whenReady().then(() => {
   })
 
   void bootSidecar()
-  createWindow()
+  if (!loginLaunch) createWindow()
 
   app.on('activate', function () {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    showMainWindow()
   })
 })
 
-app.on('before-quit', () => sidecar?.stop())
+app.on('before-quit', () => {
+  quitting = true
+  reminder?.stop()
+  focusGuardRef?.setSessionActive(false)
+  focusGuardRef?.stop()
+  startupAbort.abort()
+  sidecar?.stop()
+})
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit()
+  focusGuardRef?.setSessionActive(false)
+  focusGuardRef?.stop()
+  if (quitOnLastWindow(process.platform, reminder?.keepRunning() ?? false)) app.quit()
 })

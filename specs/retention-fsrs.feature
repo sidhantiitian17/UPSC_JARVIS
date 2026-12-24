@@ -31,3 +31,23 @@ Feature: Spaced repetition with FSRS
     When a new card is created
     Then a markdown file with the question, answer, source and node exists in the vault
     And the vault file never contains API keys or tokens
+
+  Scenario: Daily review allowance follows the actual local calendar date
+    Given the device clock changes its UTC offset during the day
+    When I review cards on either side of local midnight
+    Then only distinct cards logged from that local midnight through the current instant use today's limit
+    And DST fall-back does not erase earlier morning revisions
+    And DST spring-forward does not count the previous evening
+
+  Scenario: Future-dated scheduling receipts do not spend today's allowance
+    Given a retained scheduling receipt timestamp occurs after the device's current time
+    When I open the review queue
+    Then that receipt does not reduce the current day's allowance
+    And the receipt remains stored without modification
+
+  Scenario: A queued card permits one rating per schedule generation
+    Given one eligible card and its current queue-issued generation
+    When two ratings use that same generation
+    Then exactly one updates the schedule and review log
+    And later eligible repetitions use a new generation
+    And the UI cannot rate twice while a rating is pending

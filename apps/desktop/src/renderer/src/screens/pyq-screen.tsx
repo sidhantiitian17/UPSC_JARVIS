@@ -2,18 +2,66 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   ApiError,
   getPyqPapers,
+  getPyqQuestion,
   getPyqQuestions,
   importPyq,
   savePyq,
+  startPyqBouncer,
+  startPyqDrill,
+  startPyqPractice,
   verifyPyq,
   type PyqPaper,
+  type PyqDrill,
+  type PyqPractice,
   type PyqQuestion
 } from '../api/client'
 import { EmptyState } from '../components/empty-state'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import { CsatPanel } from '../csat/csat-panel'
+import { AttemptStrategyPanel } from '../pyq/attempt-strategy-panel'
+import { BookletShelf } from '../pyq/booklet-shelf'
+import { CandidateThemesPanel } from '../pyq/candidate-themes-panel'
+import { BouncerList, BouncerMark } from '../pyq/bouncer-list'
+import { DrillPanel } from '../pyq/drill-panel'
+import { PracticeInsights } from '../pyq/practice-insights'
+import { PracticePanel } from '../pyq/practice-panel'
+import { PrivateNotebook } from '../pyq/private-notebook'
+import { PrivateMockPanel } from '../pyq/private-mock-panel'
+import { PyqExplorer } from '../pyq/pyq-explorer'
+import { SectionalPanel } from '../pyq/sectional-panel'
+import { StatementCountPanel } from '../pyq/statement-count-panel'
+import { SourcePanel } from '../pyq/source-panel'
 import { TagPanel } from '../pyq/tag-panel'
+import { ThreePassPanel } from '../pyq/three-pass-panel'
+import { TrapLab } from '../pyq/trap-lab'
 import { SCREEN_META } from '../screens'
+
+function WorkspaceGroup({
+  label,
+  tools
+}: {
+  label: string
+  tools: { label: string; open: () => void }[]
+}): React.JSX.Element {
+  return (
+    <fieldset className="min-w-0 rounded-lg border border-line px-2 pb-2">
+      <legend className="mx-1 px-1 text-sm font-semibold text-fg">{label}</legend>
+      <div className="grid gap-0.5">
+        {tools.map(({ label, open }) => (
+          <Button
+            key={label}
+            variant="ghost"
+            className="w-full justify-start px-2 py-2 text-left leading-snug hover:bg-surface-2"
+            onClick={open}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
 
 const STATUS_LABEL: Record<string, string> = {
   parsed: 'Parsed',
@@ -46,12 +94,20 @@ function Editor({
     q.options.length === 4 ? q.options : ['', '', '', '']
   )
   const [answer, setAnswer] = useState(q.answer ?? '')
+  const [answerEdited, setAnswerEdited] = useState(false)
+
+  const clearAnswerForEdit = (): void => {
+    setAnswer('')
+    setAnswerEdited(false)
+  }
   const [error, setError] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
 
   const save = async (): Promise<PyqQuestion | null> => {
     try {
-      const saved = await savePyq(q.id, { stem, options, answer })
+      const saved = await savePyq(q.id, { stem, options, ...(answerEdited ? { answer } : {}) })
+      setAnswer(saved.answer ?? '')
+      setAnswerEdited(false)
       onChanged(saved)
       setError(null)
       setNote('Saved.')
@@ -103,7 +159,10 @@ function Editor({
         <textarea
           aria-label="Question text"
           value={stem}
-          onChange={(e) => setStem(e.target.value)}
+          onChange={(e) => {
+            setStem(e.target.value)
+            clearAnswerForEdit()
+          }}
           rows={6}
           className="rounded-lg border border-line bg-app-bg p-2"
         />
@@ -114,7 +173,10 @@ function Editor({
           <input
             aria-label={`Option ${String.fromCharCode(97 + i)}`}
             value={o}
-            onChange={(e) => setOptions(options.map((x, j) => (j === i ? e.target.value : x)))}
+            onChange={(e) => {
+              setOptions(options.map((x, j) => (j === i ? e.target.value : x)))
+              clearAnswerForEdit()
+            }}
             className="min-h-10 rounded-lg border border-line bg-app-bg px-3"
           />
         </label>
@@ -124,7 +186,10 @@ function Editor({
         <select
           aria-label="Answer"
           value={answer}
-          onChange={(e) => setAnswer(e.target.value)}
+          onChange={(e) => {
+            setAnswer(e.target.value)
+            setAnswerEdited(true)
+          }}
           className="min-h-10 w-40 rounded-lg border border-line bg-app-bg px-3"
         >
           <option value="">Unknown</option>
@@ -138,9 +203,21 @@ function Editor({
       <p className="text-xs text-muted">
         An answer is stored only from the official key or from you. No AI ever fills it.
         {q.answer_source !== 'none' && ` Current source: ${q.answer_source}.`}
+        {q.answer_source === 'none' && ' Unscored until an answer is reviewed.'}
+        {q.suggested_answer && ' Imported suggestions are unverified.'}
       </p>
       <p className="text-xs text-muted">Source: {q.source_url ?? 'unknown'}</p>
       <TagPanel q={q} />
+      {q.status === 'verified' &&
+        q.stem === stem.trim() &&
+        q.options.every((o, i) => o === options[i]?.trim()) && (
+          <>
+            {!answerEdited && q.phase === 'prelims' && q.paper === 'gs-paper-1' && (
+              <BouncerMark questionId={q.id} />
+            )}
+            <SourcePanel questionId={q.id} />
+          </>
+        )}
       <div className="flex gap-2">
         <Button variant="primary" onClick={() => void save()}>
           Save
@@ -151,7 +228,15 @@ function Editor({
   )
 }
 
-export function PyqScreen(): React.JSX.Element {
+export function PyqScreen({
+  originalQuestionId,
+  originalRevision,
+  onBackFromOriginal
+}: {
+  originalQuestionId?: string
+  originalRevision?: string
+  onBackFromOriginal?: () => void
+} = {}): React.JSX.Element {
   const m = SCREEN_META.pyq
   const [papers, setPapers] = useState<PyqPaper[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -161,9 +246,42 @@ export function PyqScreen(): React.JSX.Element {
   const [status, setStatus] = useState('')
   const [questions, setQuestions] = useState<PyqQuestion[]>([])
   const [editing, setEditing] = useState<PyqQuestion | null>(null)
+  const [notebook, setNotebook] = useState<{ questionId?: string } | null>(null)
+  const [bookletsOpen, setBookletsOpen] = useState(false)
+  const [privateMockOpen, setPrivateMockOpen] = useState(false)
+  const [explorerOpen, setExplorerOpen] = useState(false)
+  const [candidatesOpen, setCandidatesOpen] = useState(false)
+  const [openingOriginal, setOpeningOriginal] = useState(Boolean(originalQuestionId))
+  const [originalError, setOriginalError] = useState<string | null>(null)
+  const [practice, setPractice] = useState<PyqPractice | null>(null)
+  const [drill, setDrill] = useState<PyqDrill | null>(null)
+  const [trapsOpen, setTrapsOpen] = useState(false)
+  const [insightsOpen, setInsightsOpen] = useState(false)
+  const [sectionalOpen, setSectionalOpen] = useState(false)
+  const [bouncersOpen, setBouncersOpen] = useState(false)
+  const [csatOpen, setCsatOpen] = useState(false)
+  const [strategyOpen, setStrategyOpen] = useState(false)
+  const [threePass, setThreePass] = useState<{ questionId: string; baselineId?: string } | null>(
+    null
+  )
+  const [statementOpen, setStatementOpen] = useState(false)
+  const [starting, setStarting] = useState(false)
   const [reloads, setReloads] = useState(0)
 
   useEffect(() => {
+    if (!originalQuestionId) return
+    let alive = true
+    getPyqQuestion(originalQuestionId, originalRevision)
+      .then((q) => alive && setEditing(q))
+      .catch((e) => alive && setOriginalError(serverMessage(e, 'Could not open the original PYQ.')))
+      .finally(() => alive && setOpeningOriginal(false))
+    return () => {
+      alive = false
+    }
+  }, [originalQuestionId, originalRevision])
+
+  useEffect(() => {
+    if (originalQuestionId) return
     let alive = true
     getPyqPapers()
       .then((p) => alive && setPapers(p))
@@ -173,7 +291,7 @@ export function PyqScreen(): React.JSX.Element {
     return () => {
       alive = false
     }
-  }, [reloads])
+  }, [originalQuestionId, reloads])
 
   useEffect(() => {
     if (!open) return
@@ -192,7 +310,10 @@ export function PyqScreen(): React.JSX.Element {
     try {
       const r = await importPyq()
       setNotice(
-        `Imported ${r.questions} questions from ${r.files} files (${r.kept_owner_edits} of yours kept as they were).`
+        `Imported ${r.questions} questions from ${r.files} files (${r.kept_owner_edits} of yours kept as they were).` +
+          (r.edition_conflicts
+            ? ` ${r.edition_conflicts} source edition conflicts need review; old records were kept.`
+            : '')
       )
       setReloads((n) => n + 1)
     } catch (e) {
@@ -202,12 +323,111 @@ export function PyqScreen(): React.JSX.Element {
     }
   }, [])
 
+  async function start(id: string): Promise<void> {
+    setStarting(true)
+    setError(null)
+    try {
+      setPractice(await startPyqPractice(id))
+    } catch (e) {
+      setError(serverMessage(e, 'Could not start practice. Is the local service running?'))
+    } finally {
+      setStarting(false)
+    }
+  }
+
+  async function startDrill(id: string): Promise<void> {
+    setStarting(true)
+    setError(null)
+    try {
+      setDrill(await startPyqDrill(id))
+    } catch (e) {
+      setError(serverMessage(e, 'Could not open your drill. Is the local service running?'))
+    } finally {
+      setStarting(false)
+    }
+  }
+
+  if (notebook)
+    return (
+      <PrivateNotebook initialQuestionId={notebook.questionId} onBack={() => setNotebook(null)} />
+    )
+  if (candidatesOpen) return <CandidateThemesPanel onBack={() => setCandidatesOpen(false)} />
+  if (trapsOpen) return <TrapLab onBack={() => setTrapsOpen(false)} />
+  if (explorerOpen)
+    return (
+      <PyqExplorer
+        onBack={() => setExplorerOpen(false)}
+        onMockStarted={() => {
+          setExplorerOpen(false)
+          setSectionalOpen(true)
+        }}
+      />
+    )
+  if (bookletsOpen) return <BookletShelf onBack={() => setBookletsOpen(false)} />
+  if (privateMockOpen) return <PrivateMockPanel onBack={() => setPrivateMockOpen(false)} />
+  if (insightsOpen) return <PracticeInsights onBack={() => setInsightsOpen(false)} />
+  if (sectionalOpen) return <SectionalPanel onBack={() => setSectionalOpen(false)} />
+  if (statementOpen) return <StatementCountPanel onBack={() => setStatementOpen(false)} />
+  if (threePass)
+    return (
+      <ThreePassPanel key={threePass.questionId} {...threePass} onBack={() => setThreePass(null)} />
+    )
+  if (strategyOpen) return <AttemptStrategyPanel onBack={() => setStrategyOpen(false)} />
+  if (csatOpen) return <CsatPanel onBack={() => setCsatOpen(false)} />
+  if (bouncersOpen) {
+    return (
+      <BouncerList
+        onBack={() => setBouncersOpen(false)}
+        onPractise={async (id) => {
+          setPractice(await startPyqBouncer(id))
+          setBouncersOpen(false)
+        }}
+        onOpen={async (id) => {
+          setEditing(await getPyqQuestion(id))
+          setBouncersOpen(false)
+        }}
+      />
+    )
+  }
+
+  if (drill)
+    return <DrillPanel key={drill.drill_id} initial={drill} onBack={() => setDrill(null)} />
+
+  if (practice)
+    return (
+      <PracticePanel
+        key={practice.attempt_id}
+        attempt={practice}
+        onThreePass={(receipt) => {
+          setPractice(null)
+          setThreePass({ questionId: receipt.question_id, baselineId: receipt.attempt_id })
+        }}
+        onBack={() => setPractice(null)}
+      />
+    )
+
+  if (openingOriginal) return <p role="status">Opening original PYQ…</p>
+  if (originalError) {
+    return (
+      <Card className="max-w-xl">
+        <p role="alert" className="mb-3 text-danger">
+          {originalError}
+        </p>
+        <Button onClick={onBackFromOriginal}>Back to PYQ Lab</Button>
+      </Card>
+    )
+  }
+
   if (editing)
     return (
       <Editor
         key={editing.id}
         q={editing}
         onBack={() => {
+          if (originalQuestionId && onBackFromOriginal) {
+            onBackFromOriginal()
+            return
+          }
           setEditing(null)
           setReloads((n) => n + 1)
         }}
@@ -217,17 +437,50 @@ export function PyqScreen(): React.JSX.Element {
 
   return (
     <section className="flex max-w-3xl flex-col gap-6">
-      <header className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">{m.label}</h1>
-          <p className="mt-1 text-muted">{m.description}</p>
+      <header className="@container grid gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h1 className="text-3xl font-semibold tracking-tight">{m.label}</h1>
+            <p className="mt-1 text-muted">{m.description}</p>
+          </div>
+          {papers && papers.length > 0 && !open && (
+            <Button onClick={() => void runImport()} disabled={busy}>
+              Import dataset
+            </Button>
+          )}
         </div>
-        {papers && papers.length > 0 && !open && (
-          <Button onClick={() => void runImport()} disabled={busy}>
-            Import dataset
-          </Button>
-        )}
+        <div className="grid gap-2 @min-[36rem]:grid-cols-[minmax(0,0.85fr)_minmax(0,1.25fr)_minmax(0,1fr)]">
+          <WorkspaceGroup
+            label="Explore"
+            tools={[
+              { label: 'Explore past questions', open: () => setExplorerOpen(true) },
+              { label: 'Retrospective candidate themes', open: () => setCandidatesOpen(true) },
+              { label: 'Original booklet checker', open: () => setBookletsOpen(true) }
+            ]}
+          />
+          <WorkspaceGroup
+            label="Practice"
+            tools={[
+              { label: 'Private custom mock', open: () => setPrivateMockOpen(true) },
+              { label: 'Sectional mini-mock', open: () => setSectionalOpen(true) },
+              { label: 'Statement count trainer', open: () => setStatementOpen(true) },
+              { label: 'CSAT numeracy, reasoning & reading', open: () => setCsatOpen(true) }
+            ]}
+          />
+          <WorkspaceGroup
+            label="Analysis"
+            tools={[
+              { label: 'Trap Lab', open: () => setTrapsOpen(true) },
+              { label: 'Bouncer set', open: () => setBouncersOpen(true) },
+              { label: 'Attempt strategy', open: () => setStrategyOpen(true) },
+              { label: 'Practice Insights', open: () => setInsightsOpen(true) }
+            ]}
+          />
+        </div>
       </header>
+      <div>
+        <Button onClick={() => setNotebook({})}>Private PYQ notebook</Button>
+      </div>
 
       {error && (
         <div role="alert" className="rounded-lg border border-danger p-3 text-sm text-danger">
@@ -314,9 +567,48 @@ export function PyqScreen(): React.JSX.Element {
                     {q.stem || '(text not parsed: open to fix it)'}
                   </p>
                 </div>
-                <Button aria-label={`Open question ${q.number}`} onClick={() => setEditing(q)}>
-                  Open
-                </Button>
+                <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                  {q.phase === 'prelims' &&
+                    q.paper === 'gs-paper-1' &&
+                    q.status !== 'failed' &&
+                    q.stem.trim() &&
+                    q.options.length === 4 &&
+                    q.options.every((option) => option.trim()) && (
+                      <>
+                        <Button
+                          aria-label={`Practise question ${q.number}`}
+                          disabled={starting}
+                          onClick={() => void start(q.id)}
+                        >
+                          Practise
+                        </Button>
+                        <Button
+                          aria-label={`9-minute drill question ${q.number}`}
+                          disabled={starting}
+                          onClick={() => void startDrill(q.id)}
+                        >
+                          9-minute drill
+                        </Button>
+                      </>
+                    )}
+                  {q.phase === 'prelims' && q.paper === 'gs-paper-1' && (
+                    <Button
+                      aria-label={`Three-pass plan question ${q.number}`}
+                      onClick={() => setThreePass({ questionId: q.id })}
+                    >
+                      Three-pass plan
+                    </Button>
+                  )}
+                  <Button
+                    aria-label={`Bookmark question ${q.number}`}
+                    onClick={() => setNotebook({ questionId: q.id })}
+                  >
+                    Bookmark
+                  </Button>
+                  <Button aria-label={`Open question ${q.number}`} onClick={() => setEditing(q)}>
+                    Open
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>

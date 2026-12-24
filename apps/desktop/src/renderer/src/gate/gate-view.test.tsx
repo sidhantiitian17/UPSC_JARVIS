@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GateView } from './gate-view'
@@ -17,6 +17,7 @@ const Q = (id: number, stem: string): object => ({
 const gate = (over: object = {}): object => ({
   session_id: 3,
   questions: [Q(1, 'First question?'), Q(2, 'Second question?')],
+  answered_question_ids: [],
   discarded: 0,
   fallback_used: false,
   short_range: false,
@@ -62,17 +63,21 @@ function setup(opts: {
       if (req.path === '/sessions/3/gate/finish')
         return {
           status: 200,
-          body: opts.result ?? {
-            session_id: 3,
-            total: 2,
-            correct: 2,
-            retention_pct: 100,
-            passed: true,
-            skipped: false,
-            xp: 42,
-            pass_mark: 70,
-            restudy: [],
-            nodes: [{ id: 'gs2.polity', title: 'Constitution and Polity' }]
+          body: {
+            evidence_status: 'source_text_checked',
+            source_proof_status: 'content_bound',
+            ...(opts.result ?? {
+              session_id: 3,
+              total: 2,
+              correct: 2,
+              retention_pct: 100,
+              passed: true,
+              skipped: false,
+              xp: 42,
+              pass_mark: 70,
+              restudy: [],
+              nodes: [{ id: 'gs2.polity', title: 'Constitution and Polity' }]
+            })
           }
         }
       if (req.path === '/sessions/3/gate/skip')
@@ -172,9 +177,12 @@ describe('GateView', () => {
   })
 
   it('walks through all questions and shows a passing result without any "predicted marks" claim', async () => {
-    setup({})
+    const api = setup({})
     open()
     await screen.findByText('First question?')
+    expect(
+      screen.queryByRole('button', { name: /preview session flashcards/i })
+    ).not.toBeInTheDocument()
     await userEvent.keyboard('2g')
     await screen.findByTestId('verdict')
     await userEvent.keyboard('{Enter}')
@@ -188,6 +196,10 @@ describe('GateView', () => {
     expect(within(result).getByText(/passed/i)).toBeInTheDocument()
     expect(within(result).getByText(/\+42 xp/i)).toBeInTheDocument()
     expect(within(result).getByText('Constitution and Polity')).toBeInTheDocument()
+    expect(
+      within(result).getByRole('button', { name: /preview session flashcards/i })
+    ).toBeInTheDocument()
+    expect(api.mock.calls.some(([request]) => request.path.includes('/flashcards'))).toBe(false)
     expect(document.body.textContent?.toLowerCase()).not.toContain('predicted')
   })
 
@@ -205,6 +217,7 @@ describe('GateView', () => {
         restudy: [
           {
             chunk_id: 10,
+            document_id: 7,
             book: 'Laxmikanth',
             page: 141,
             ordinal: 1,
@@ -231,6 +244,58 @@ describe('GateView', () => {
     expect(within(result).getByText(/paragraph 2/i)).toBeInTheDocument()
     await userEvent.click(within(result).getByRole('button', { name: /review page 141/i }))
     expect(onClose).toHaveBeenCalledWith({ openPage: { documentId: 7, page: 141 } })
+  })
+
+  it('resumes at the first unanswered question without replaying saved attempts', async () => {
+    const api = setup({
+      gate: gate({
+        questions: [Q(1, 'First question?'), Q(2, 'Second question?'), Q(3, 'Third question?')],
+        answered_question_ids: [1, 3]
+      })
+    })
+    open()
+    await screen.findByText('Second question?')
+    expect(screen.queryByText('First question?')).not.toBeInTheDocument()
+    expect(screen.getByText(/2 previously submitted answers stay saved/i)).toBeInTheDocument()
+    expect(screen.getByText(/question 3 of 3/i)).toBeInTheDocument()
+    await userEvent.keyboard('1a')
+    await screen.findByTestId('verdict')
+    await userEvent.keyboard('{Enter}')
+    await screen.findByRole('region', { name: /gate result/i })
+    const submissions = api.mock.calls.filter(([req]) => req.path.endsWith('/answer'))
+    expect(submissions).toHaveLength(1)
+    expect(submissions[0][0].body).toEqual(expect.objectContaining({ question_id: 2 }))
+  })
+
+  it('shows an explicit scoring action when all saved answers survived restart', async () => {
+    const api = setup({ gate: gate({ answered_question_ids: [1, 2] }) })
+    open()
+    const score = await screen.findByRole('button', { name: /score saved answers/i })
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
+    expect(api).not.toHaveBeenCalledWith(
+      expect.objectContaining({ path: '/sessions/3/gate/finish' })
+    )
+    act(() => {
+      fireEvent.click(score)
+      fireEvent.click(score)
+    })
+    await screen.findByRole('region', { name: /gate result/i })
+    expect(api.mock.calls.filter(([req]) => req.path.endsWith('/finish'))).toHaveLength(1)
+    expect(api.mock.calls.filter(([req]) => req.path.endsWith('/answer'))).toHaveLength(0)
+  })
+
+  it('keeps saved answers as practice after the original question set changes', async () => {
+    const api = setup({ gate: gate({ answered_question_ids: [1] }) })
+    open()
+    await screen.findByText('Second question?')
+    await userEvent.click(screen.getByRole('button', { name: /report bad question/i }))
+    expect(
+      await screen.findByRole('button', { name: /finish saved practice/i })
+    ).toBeInTheDocument()
+    expect(api).toHaveBeenCalledWith(expect.objectContaining({ path: '/questions/2/report' }))
+    expect(api).not.toHaveBeenCalledWith(
+      expect.objectContaining({ path: '/sessions/3/gate/finish' })
+    )
   })
 
   it('reporting a bad question removes it from the gate', async () => {
@@ -266,6 +331,7 @@ describe('GateView', () => {
     setup({ gate: gate({ fallback_used: true }) })
     open()
     expect(await screen.findByText(/built offline/i)).toBeInTheDocument()
+    expect(screen.getByText(/without sending study text to online providers/i)).toBeInTheDocument()
   })
 
   it('shows a friendly error with a way out when the gate cannot be built', async () => {
@@ -373,4 +439,176 @@ describe('GateView', () => {
     await screen.findByRole('region', { name: /gate result/i })
     await waitFor(() => expect(pet).toHaveBeenCalledWith('level_up', { level: 3 }))
   })
+})
+
+describe('source-text evidence labels', () => {
+  it('archives legacy answers as practice without grading any additional question', async () => {
+    const api = setup({
+      gate: gate({
+        questions: [Q(1, 'Saved unchecked question')],
+        answered_question_ids: [1],
+        practice_only_reason: 'legacy_saved_attempts'
+      }),
+      result: {
+        evidence_status: 'practice_legacy',
+        total: 1,
+        correct: 0,
+        retention_pct: 0,
+        passed: false,
+        xp: 0,
+        restudy: [],
+        nodes: [],
+        pass_mark: 70
+      }
+    })
+    open()
+    await userEvent.click(await screen.findByRole('button', { name: /finish saved practice/i }))
+    expect(await screen.findByRole('heading', { name: /saved practice/i })).toBeInTheDocument()
+    expect(screen.getByText(/no new xp, coverage or review cards/i)).toBeInTheDocument()
+    expect(api).not.toHaveBeenCalledWith(
+      expect.objectContaining({ path: '/sessions/3/gate/answer' })
+    )
+  })
+
+  it('labels a short source-text set clearly even when all answers are correct', async () => {
+    setup({
+      gate: gate({ questions: [Q(1, 'First question?')], short_range: true }),
+      result: {
+        evidence_status: 'practice_short',
+        total: 1,
+        correct: 1,
+        retention_pct: 100,
+        passed: false,
+        xp: 0,
+        restudy: [],
+        nodes: [],
+        pass_mark: 70
+      }
+    })
+    open()
+    expect(await screen.findByText(/fewer than 10 source-checked questions/i)).toBeInTheDocument()
+    await userEvent.keyboard('2g')
+    await userEvent.click(await screen.findByRole('button', { name: /see result/i }))
+    expect(await screen.findByRole('heading', { name: /practice only/i })).toBeInTheDocument()
+    expect(screen.queryByText(/pass mark/i)).not.toBeInTheDocument()
+  })
+})
+
+it('preserves recorded source-checked XP on older receipts without announcing a new award', async () => {
+  setup({
+    gate: gate({ answered_question_ids: [1, 2] }),
+    result: {
+      evidence_status: 'source_text_checked',
+      source_proof_status: 'prior_source_check',
+      total: 2,
+      correct: 2,
+      retention_pct: 100,
+      passed: true,
+      xp: 35,
+      nodes: [],
+      restudy: [],
+      pass_mark: 70
+    }
+  })
+  open()
+  await userEvent.click(await screen.findByRole('button', { name: /score saved answers/i }))
+  expect(await screen.findByRole('heading', { name: /historical result/i })).toBeInTheDocument()
+  expect(screen.getByText(/before full question fingerprints/i)).toBeInTheDocument()
+  expect(screen.getByText(/35 previously recorded xp/i)).toBeInTheDocument()
+  expect(screen.queryByText(/xp for source-text recall/i)).not.toBeInTheDocument()
+})
+
+it('ignores global, modified, repeating and composing shortcuts but retains ordinary local shortcuts', async () => {
+  const api = setup({})
+  open()
+  const dialog = await screen.findByRole('dialog', { name: /recall gate/i })
+  await screen.findByText('First question?')
+  fireEvent.keyDown(document.body, { key: '2' })
+  for (const flags of [
+    { ctrlKey: true },
+    { altKey: true },
+    { metaKey: true },
+    { repeat: true },
+    { isComposing: true }
+  ]) {
+    fireEvent.keyDown(dialog, { key: '2', ...flags })
+  }
+  expect(screen.queryByRole('group', { name: 'How sure are you?' })).not.toBeInTheDocument()
+  fireEvent.keyDown(dialog, { key: '2' })
+  expect(screen.getByRole('group', { name: 'How sure are you?' })).toBeVisible()
+  for (const flags of [
+    { ctrlKey: true },
+    { altKey: true },
+    { metaKey: true },
+    { repeat: true },
+    { isComposing: true }
+  ]) {
+    fireEvent.keyDown(dialog, { key: 'g', ...flags })
+  }
+  expect(api.mock.calls.filter(([req]) => req.path.endsWith('/answer'))).toHaveLength(0)
+  fireEvent.keyDown(dialog, { key: 'g' })
+  await screen.findByTestId('verdict')
+  for (const flags of [
+    { ctrlKey: true },
+    { altKey: true },
+    { repeat: true },
+    { isComposing: true }
+  ]) {
+    fireEvent.keyDown(dialog, { key: 'Enter', ...flags })
+  }
+  expect(screen.getByText('First question?')).toBeVisible()
+  const next = screen.getByRole('button', { name: /next question/i })
+  next.focus()
+  await userEvent.keyboard('{Enter}')
+  expect(await screen.findByText('Second question?')).toBeVisible()
+})
+
+it('isolates the nested skip confirmation and keeps the underlying gate inert until dismissed', async () => {
+  const api = setup({})
+  open()
+  const dialog = await screen.findByRole('dialog', { name: /recall gate/i })
+  await screen.findByText('First question?')
+  const backgroundOption = screen.getAllByRole('radio')[0]
+  await userEvent.click(screen.getByRole('button', { name: 'Emergency skip' }))
+  const confirmation = screen.getByRole('alertdialog', { name: 'Confirm emergency skip' })
+  expect(confirmation).toHaveClass('study-confirm-overlay')
+  expect(confirmation.querySelector('.study-confirm-content')).toContainElement(
+    screen.getByRole('button', { name: 'Keep going' })
+  )
+  expect(confirmation).toHaveFocus()
+  expect(backgroundOption.closest('[inert]')).not.toBeNull()
+  await userEvent.tab({ shift: true })
+  expect(screen.getByRole('button', { name: 'Keep going' })).toHaveFocus()
+  await userEvent.tab()
+  expect(screen.getByRole('button', { name: 'Skip anyway' })).toHaveFocus()
+  await userEvent.click(screen.getByRole('button', { name: 'Keep going' }))
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  expect(backgroundOption.closest('[inert]')).toBeNull()
+  expect(dialog).toHaveFocus()
+  expect(api.mock.calls.filter(([req]) => req.path.endsWith('/skip'))).toHaveLength(0)
+})
+
+it('wraps Shift+Tab from the selected radio, the first native Tab stop', async () => {
+  setup({})
+  open()
+  const radio = await screen.findByRole('radio', { name: 'Gamma' })
+  await userEvent.click(radio)
+  expect(radio).toHaveFocus()
+  await userEvent.tab({ shift: true })
+  expect(screen.getByRole('button', { name: 'Emergency skip' })).toHaveFocus()
+})
+
+it('optional due review controls do not trigger scored-gate keyboard shortcuts', async () => {
+  const api = setup({ gate: gate({ composition_version: 'current-source-v2' }) })
+  open()
+  await screen.findByText('First question?')
+  await userEvent.keyboard('2g')
+  const supplemental = await screen.findByRole('button', { name: 'Check related due reviews' })
+  supplemental.focus()
+  fireEvent.keyDown(supplemental, { key: 'Enter' })
+  expect(screen.getByText('First question?')).toBeInTheDocument()
+  expect(screen.queryByText('Second question?')).not.toBeInTheDocument()
+  expect(
+    api.mock.calls.filter(([request]) => request.path === '/sessions/3/gate/answer')
+  ).toHaveLength(1)
 })

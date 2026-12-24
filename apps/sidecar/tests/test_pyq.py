@@ -71,7 +71,14 @@ def test_import_stores_every_question_with_provenance(imported):
 
 def test_import_returns_counts_and_is_idempotent(conn):
     first = import_dataset(conn, FIXTURE)
-    assert first == {"files": 1, "questions": 3, "inserted": 3, "updated": 0, "kept_owner_edits": 0}
+    assert first == {
+        "files": 1,
+        "questions": 3,
+        "inserted": 3,
+        "updated": 0,
+        "kept_owner_edits": 0,
+        "edition_conflicts": 0,
+    }
     second = import_dataset(conn, FIXTURE)
     assert second["inserted"] == 0 and second["updated"] == 3
     assert conn.execute("select count(*) from pyq").fetchone()[0] == 3
@@ -97,8 +104,10 @@ def test_reimport_never_overwrites_owner_edits(imported):
     assert get_question(imported, "PRE-2023-GS1-003")["stem"].startswith("Which one of the following")
 
 
-def test_official_key_answer_is_kept_but_owner_answer_wins(imported):
-    assert get_question(imported, "PRE-2023-GS1-003")["answer_source"] == "official-key"
+def test_unproven_imported_key_is_unscored_but_owner_answer_wins(imported):
+    imported_answer = get_question(imported, "PRE-2023-GS1-003")
+    assert (imported_answer["answer"], imported_answer["answer_source"]) == (None, "none")
+    assert imported_answer["suggested_answer"] == "b"
     update_question(imported, "PRE-2023-GS1-003", stem=None, options=None, answer="c")
     q = get_question(imported, "PRE-2023-GS1-003")
     assert (q["answer"], q["answer_source"]) == ("c", "owner-verified")

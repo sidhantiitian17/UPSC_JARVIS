@@ -37,6 +37,7 @@ class TodayOut(BaseModel):
     awaiting_gate_session_id: int | None
     due_cards: int
     review_remaining_today: int
+    review_eligible_today: int
 
 
 def build_router(state: AppState) -> APIRouter:

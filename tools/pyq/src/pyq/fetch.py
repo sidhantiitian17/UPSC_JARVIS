@@ -52,7 +52,13 @@ class HttpxClient:
     def __init__(self, timeout: float = 60.0):
         import httpx
 
-        self._c = httpx.Client(timeout=timeout, follow_redirects=True)
+        try:
+            self._c = httpx.Client(timeout=timeout, follow_redirects=True)
+        except ImportError as exc:
+            # Never bypass the configured proxy if its optional transport is absent.
+            if "SOCKS proxy" not in str(exc) or "socksio" not in str(exc):
+                raise
+            raise FetchError("Configured SOCKS proxy transport unavailable (socksio missing); no download attempted.") from exc
 
     def get(self, url: str, headers: dict | None = None) -> Response:
         r = self._c.get(url, headers=headers)

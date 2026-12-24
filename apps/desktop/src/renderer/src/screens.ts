@@ -28,8 +28,8 @@ export const SCREEN_META: Record<ScreenId, ScreenMeta> = {
     label: 'Today',
     icon: Compass,
     description: 'Your next block, due cards and honest progress.',
-    emptyTitle: 'Nothing planned yet',
-    emptyBody: 'Add a PDF to your library and start a focus block. Your day will appear here.',
+    emptyTitle: 'No reading or revision queued',
+    emptyBody: 'Open a PDF to start another focus block, or import a book into your library.',
     primaryAction: 'Start a study block'
   },
   study: {
@@ -67,18 +67,18 @@ export const SCREEN_META: Record<ScreenId, ScreenMeta> = {
   ca: {
     label: 'Current Affairs',
     icon: Newspaper,
-    description: 'Daily digest linked to your static syllabus.',
+    description: 'Offline headline digest from publisher feed snapshots.',
     emptyTitle: 'No digest yet',
-    emptyBody: 'Fetch today’s public sources to build your 35-minute digest.',
-    primaryAction: 'Fetch today’s digest'
+    emptyBody: 'Import a local publisher feed snapshot to build your digest.',
+    primaryAction: 'Import local snapshot'
   },
   interview: {
     label: 'Interview',
     icon: Mic,
-    description: 'Silent mock interview with a practice score.',
-    emptyTitle: 'No interview recorded',
-    emptyBody: 'Fill your DAF and start a silent mock. Video is not stored by default.',
-    primaryAction: 'Start a mock interview'
+    description: 'Private text-only interview rehearsal.',
+    emptyTitle: 'No text practice started',
+    emptyBody: 'Choose optional DAF topics or start with general prompts. No recording.',
+    primaryAction: 'Start text practice'
   },
   browser: {
     label: 'Focus Browser',

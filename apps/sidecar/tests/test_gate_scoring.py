@@ -131,11 +131,156 @@ def test_below_seventy_fails_with_restudy_advice_for_wrong_answers_only(gate):
     assert status == "done"
 
 
+def test_historical_prepared_interleaved_restudy_resolves_both_source_books_in_result_and_vault(tmp_path):
+    client = make(tmp_path, FakeLLM())
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    assert client.put("/settings", headers=H, json={"vault_path": str(vault)}).status_code == 200
+
+    older, older_doc = finished_session(client, tmp_path, "Earlier book")
+    earlier_gate = client.post(f"/sessions/{older}/gate", headers=H).json()
+    assert run_gate(client, older, earlier_gate, len(earlier_gate["questions"])).status_code == 200
+    current, current_doc = finished_session(
+        client, tmp_path, "Current book", pages=[PAGES[0] + "\nExtra Constitution sentence.", PAGES[1]]
+    )
+    g = client.post(f"/sessions/{current}/gate", headers=H).json()
+    # Recreate the earlier prepared frozen composition (historical version).
+    # The new generator never introduces these bank rows, but previously
+    # prepared receipts and their cross-book restudy must remain readable.
+    import json
+
+    from jarvis.gate.evidence import read_proof
+
+    conn = client.app.state.jarvis.conn
+    old_ids = [q["id"] for q in earlier_gate["questions"][:2]]
+    current_ids = [q["id"] for q in g["questions"][:-2]]
+    conn.execute("delete from gate_question where session_id=?", (current,))
+    for position, qid in enumerate(old_ids + current_ids):
+        conn.execute(
+            "insert into gate_question(session_id,question_id,position,interleaved) values(?,?,?,?)",
+            (current, qid, position, int(qid in old_ids)),
+        )
+    meta = json.loads(
+        conn.execute("select value_json from setting where key=?", (f"gate_meta:{current}",)).fetchone()[0]
+    )
+    meta.pop("composition_version")
+    meta.pop("supplement_target")
+    meta["source_checked_question_ids"] = old_ids + current_ids
+    meta["source_checked_fingerprints"] = {str(qid): read_proof(conn, qid) for qid in old_ids + current_ids}
+    conn.execute("update setting set value_json=? where key=?", (json.dumps(meta), f"gate_meta:{current}"))
+    g = client.get(f"/sessions/{current}/gate", headers=H).json()
+    earlier_chunks = {q["chunk_id"] for q in g["questions"] if q["interleaved"]}
+    current_chunks = {q["chunk_id"] for q in g["questions"] if not q["interleaved"]}
+    assert earlier_chunks and current_chunks and not earlier_chunks & current_chunks
+
+    response = run_gate(client, current, g, 0)
+    assert response.status_code == 200
+    result = response.json()
+    assert (result["passed"], result["correct"], result["xp"], result["nodes"]) == (False, 0, 0, [])
+    restudy = {r["chunk_id"]: r for r in result["restudy"]}
+    assert set(restudy) == earlier_chunks | current_chunks
+    assert {(restudy[x].get("document_id"), restudy[x]["book"]) for x in earlier_chunks} == {
+        (older_doc, "Earlier book")
+    }
+    assert {(restudy[x].get("document_id"), restudy[x]["book"]) for x in current_chunks} == {
+        (current_doc, "Current book")
+    }
+
+    earlier_locations = {(restudy[x]["page"], restudy[x]["ordinal"]) for x in earlier_chunks}
+    current_locations = {(restudy[x]["page"], restudy[x]["ordinal"]) for x in current_chunks}
+    shared_locations = earlier_locations & current_locations
+    assert shared_locations, "fixture must exercise identical page/paragraph in two books"
+    content = next(
+        p.read_text(encoding="utf-8")
+        for p in (vault / "JARVIS" / "Sessions").glob("*.md")
+        if "# Study session: Current book" in p.read_text(encoding="utf-8")
+    )
+    for book in ("Earlier book", "Current book"):
+        for page, ordinal in shared_locations:
+            assert f"- {book} · page {page}, paragraph {ordinal + 1}:" in content
+
+    again = client.post(f"/sessions/{current}/gate/finish", headers=H)
+    assert again.status_code == 200 and again.json() == result
+
+
+def test_history_without_source_keeps_score_and_does_not_guess_restudy(gate):
+    client, sid, g, _ = gate
+    baseline = run_gate(client, sid, g, 0).json()
+    assert baseline["restudy"]
+
+    conn = client.app.state.jarvis.conn
+    # Exercise the nullable source relationship used when historical chunks are removed.
+    conn.execute("update question set source_chunk_id = null")
+    conn.commit()
+    again = client.post(f"/sessions/{sid}/gate/finish", headers=H)
+    assert again.status_code == 200
+    assert again.json() == dict(baseline, restudy=[])
+
+
 def test_finishing_twice_returns_the_same_result(gate):
     client, sid, g, _ = gate
     first = run_gate(client, sid, g, len(g["questions"])).json()
     again = client.post(f"/sessions/{sid}/gate/finish", headers=H)
     assert again.status_code == 200 and again.json() == first
+
+
+@pytest.mark.parametrize("pass_target", [True, False])
+def test_durable_gate_resume_after_database_reopen(tmp_path, pass_target):
+    initial = make(tmp_path, FakeLLM())
+    sid, _ = finished_session(initial, tmp_path, "Restart fixture")
+    first = initial.post(f"/sessions/{sid}/gate", headers=H).json()
+    ids = [q["id"] for q in first["questions"]]
+    assert len(ids) >= 10
+    # Record a non-prefix choice too; resume must use exact IDs, not just an answered count.
+    saved_indexes = (0, 2)
+    for idx in saved_indexes:
+        assert answer(initial, sid, ids[idx], pass_target).status_code == 200
+    initial.app.state.jarvis.conn.close()
+    initial.close()
+
+    llm = FakeLLM()
+    restarted = make(tmp_path, llm)
+    assert restarted.get("/sessions/awaiting-gate", headers=H).json()["id"] == sid
+    for method in (restarted.get, restarted.post):
+        response = method(f"/sessions/{sid}/gate", headers=H)
+        assert response.status_code == 200
+        body = response.json()
+        assert body["questions"] == first["questions"]
+        assert body.get("answered_question_ids") == [ids[i] for i in saved_indexes]
+        assert all(
+            not ({"answer_index", "chosen_index", "correct", "explanation", "source_quote"} & set(q))
+            for q in body["questions"]
+        )
+    assert not llm.calls, "resuming must not make a new model call"
+    assert restarted.post(f"/sessions/{sid}/gate/finish", headers=H).status_code == 409
+    # Conflicting resubmission is idempotent, not a new choice or schedule.
+    replay = answer(restarted, sid, ids[0], not pass_target).json()
+    assert replay["correct"] is pass_target
+
+    for idx, qid in enumerate(ids):
+        if idx not in saved_indexes:
+            assert answer(restarted, sid, qid, pass_target).status_code == 200
+    restarted.app.state.jarvis.conn.close()
+    restarted.close()
+
+    all_saved = make(tmp_path, FakeLLM())
+    view = all_saved.post(f"/sessions/{sid}/gate", headers=H).json()
+    assert view["answered_question_ids"] == ids
+    conn = all_saved.app.state.jarvis.conn
+    assert conn.execute("select count(*) from gate_result where session_id=?", (sid,)).fetchone()[0] == 0
+    assert conn.execute("select count(*) from attempt where session_id=?", (sid,)).fetchone()[0] == len(ids)
+    assert conn.execute("select count(*) from card").fetchone()[0] == 0
+    result = all_saved.post(f"/sessions/{sid}/gate/finish", headers=H).json()
+    assert result["passed"] is pass_target
+    assert (result["xp"] > 0) is pass_target
+    assert result["correct"] == (len(ids) if pass_target else 0)
+    cards = [tuple(c) for c in conn.execute("select * from card order by id")]
+    assert len(cards) == (0 if pass_target else len(ids))
+    again = all_saved.post(f"/sessions/{sid}/gate/finish", headers=H).json()
+    assert again == result
+    assert conn.execute("select count(*) from gate_result where session_id=?", (sid,)).fetchone()[0] == 1
+    assert [tuple(c) for c in conn.execute("select * from card order by id")] == cards
+    assert all_saved.get("/sessions/awaiting-gate", headers=H).json() is None
 
 
 def test_confidence_tags_are_kept_for_calibration(gate):
@@ -172,11 +317,11 @@ def test_emergency_skip_costs_a_double_gate_tomorrow_only_once(tmp_path):
 
     sid3, _ = finished_session(client, tmp_path, "c")
     tomorrow = date.today() + timedelta(days=1)
-    big = build_gate(state.conn, state.llm, sid3, today=tomorrow)
+    big = build_gate(state.conn, sid3, today=tomorrow)
     assert len(big["questions"]) == min(30, base * 2)
 
     sid4, _ = finished_session(client, tmp_path, "d")
-    after = build_gate(state.conn, state.llm, sid4, today=tomorrow)
+    after = build_gate(state.conn, sid4, today=tomorrow)
     assert len(after["questions"]) == base  # the penalty was used up by one gate
 
 

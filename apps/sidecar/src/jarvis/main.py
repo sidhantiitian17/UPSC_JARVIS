@@ -10,6 +10,8 @@ from pathlib import Path
 import uvicorn
 
 from jarvis.app import MIN_TOKEN_LENGTH, create_app
+from jarvis.syllabus.ontology import PACKAGED_SYLLABUS_FILES
+from jarvis.syllabus.strict_authority import note_failed_preflight
 
 LOOPBACK = "127.0.0.1"
 
@@ -31,7 +33,33 @@ def build_uvicorn_config(port: int, token: str, env: Mapping[str, str] | None = 
     env = os.environ if env is None else env
     data_dir = Path(env["JARVIS_DATA_DIR"]) if env.get("JARVIS_DATA_DIR") else None
     routing = Path(env["JARVIS_ROUTING"]) if env.get("JARVIS_ROUTING") else None
-    app = create_app(token, data_dir=data_dir, routing_path=routing)
+    packaged = env.get("JARVIS_PACKAGED_CONFIG") == "1"
+    syllabus = Path(env["JARVIS_SYLLABUS_DIR"]) if packaged and env.get("JARVIS_SYLLABUS_DIR") else None
+    sources = Path(env["JARVIS_CA_SOURCES"]) if packaged and env.get("JARVIS_CA_SOURCES") else None
+    if packaged:
+        for label, path in (("routing.yaml", routing), ("syllabus", syllabus), ("sources.yaml", sources)):
+            if path is None or not path.is_absolute():
+                error = ValueError(f"Missing absolute packaged config path: {label}")
+                if label == "syllabus" and len(token) >= MIN_TOKEN_LENGTH:
+                    note_failed_preflight(data_dir, error)
+                raise error
+        assert syllabus is not None
+        syllabus_files = tuple(syllabus / name for name in PACKAGED_SYLLABUS_FILES)
+        for path in (routing, sources, *syllabus_files):
+            if path is None or not path.is_file():
+                error = ValueError(f"Missing packaged config file: {path}")
+                if path in syllabus_files and len(token) >= MIN_TOKEN_LENGTH:
+                    note_failed_preflight(data_dir, error)
+                raise error
+    app = create_app(
+        token,
+        data_dir=data_dir,
+        routing_path=routing,
+        backup_token=env.get("JARVIS_BACKUP_TOKEN"),
+        syllabus_dir=syllabus,
+        current_affairs_sources=sources,
+        strict_config=packaged,
+    )
     return uvicorn.Config(app, host=LOOPBACK, port=port, log_level="warning")
 
 
