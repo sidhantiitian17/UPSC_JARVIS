@@ -63,6 +63,7 @@ class AppState:
         self.conn = conn
         self.data_dir: Path | None = None  # set by create(); None for in-memory databases
         self.lock = threading.RLock()
+        self.upgrades = None  # brain/upgrades/service.py puts its one UpgradeService here
         self.paper_clock: PaperClock | None = None
         self.ontology_available = False
         self.planner_authority_unavailable = False

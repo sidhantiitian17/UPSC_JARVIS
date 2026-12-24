@@ -250,6 +250,19 @@ def _write(path: Path, text: str) -> None:
     os.replace(temp, path)
 
 
+def _write_package(folder: Path, manifest: Manifest, package: Package) -> None:
+    _write(folder / MANIFEST_NAME, manifest.model_dump_json(indent=1, exclude_none=True))
+    if manifest.entry:
+        _write(folder / manifest.entry, package.script)
+    if manifest.style:
+        _write(folder / manifest.style, package.style)
+
+
+def _number(version: str) -> tuple[int, int, int]:
+    major, minor, patch = (int(part) for part in version.split("."))
+    return major, minor, patch
+
+
 class ModStore:
     """All mod files for one profile. Has its own lock; never touches SQLite."""
 
@@ -412,6 +425,52 @@ class ModStore:
             raise ModError(f'mod.json: id "{package.manifest.id}" must match the folder name', 422)
         return package
 
+    def files_of(self, mod_id: str) -> Package:
+        """The installed version of a mod, or the one waiting in the drop folder."""
+        with self._lock:
+            state, _ = self._load()
+            entry = state.mods.get(mod_id)
+            return self._installed(mod_id, entry.current) if entry else self._source("drop", mod_id)
+
+    def propose(self, folder: Path, update: str | None = None) -> Package:
+        """Put a checked mod in the drop folder for the owner to review. Never installs or allows it."""
+        package = load_package(folder)
+        manifest = package.manifest
+        with self._lock:
+            state, _ = self._load()
+            drop = self.root / "drop"
+            if update is not None:
+                if manifest.id != update:
+                    raise ModError(f'mod.json: id must stay "{update}"', 422)
+                old = self.files_of(update).manifest.version
+                if _number(manifest.version) <= _number(old):
+                    major, minor, patch = _number(old)
+                    if patch == 9999:
+                        raise ModError(f"mod.json: version must be higher than {old}", 422)
+                    manifest = manifest.model_copy(update={"version": f"{major}.{minor}.{patch + 1}"})
+            else:
+                taken = {
+                    *state.mods,
+                    *(p.name for base in (drop, EXAMPLES) if base.is_dir() for p in base.iterdir()),
+                }
+                base, n = manifest.id, 1
+                while manifest.id in taken:
+                    n += 1
+                    if n > 99:
+                        raise ModError("There are too many mods with this name.")
+                    manifest = manifest.model_copy(update={"id": f"{base[:37].rstrip('-')}-{n}"})
+            manifest = Manifest.model_validate(manifest.model_dump())
+            target, fresh = drop / manifest.id, drop / f".{manifest.id}.new"
+            try:
+                shutil.rmtree(fresh, ignore_errors=True)
+                _write_package(fresh, manifest, package)
+                if target.exists():
+                    shutil.rmtree(target)
+                fresh.rename(target)
+            except OSError:
+                raise ModError("The mods folder could not be written.", 503) from None
+            return self._source("drop", manifest.id)
+
     def install(self, source: Literal["drop", "example"], name: str) -> ModsView:
         with self._lock:
             return self._install(self._source(source, name))
@@ -431,12 +490,7 @@ class ModStore:
         store = self.root / "installed" / mod_id
         target = store / package.digest
         try:
-            manifest = package.manifest
-            _write(target / MANIFEST_NAME, manifest.model_dump_json(indent=1, exclude_none=True))
-            if manifest.entry:
-                _write(target / manifest.entry, package.script)
-            if manifest.style:
-                _write(target / manifest.style, package.style)
+            _write_package(target, package.manifest, package)
         except OSError:
             raise ModError("The mods folder could not be written.", 503) from None
         if same:  # also repairs damaged files; the owner's choice for this content stands

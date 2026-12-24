@@ -2880,6 +2880,29 @@
         "title": "ChatIn",
         "type": "object"
       },
+      "CheckResult": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "output": {
+            "default": "",
+            "title": "Output",
+            "type": "string"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "passed"
+        ],
+        "title": "CheckResult",
+        "type": "object"
+      },
       "ChunkOut": {
         "properties": {
           "char_end": {
@@ -3573,6 +3596,30 @@
           "history_days"
         ],
         "title": "CompletionRangeRequest",
+        "type": "object"
+      },
+      "Config": {
+        "additionalProperties": false,
+        "properties": {
+          "developer_mode": {
+            "default": false,
+            "title": "Developer Mode",
+            "type": "boolean"
+          },
+          "engine": {
+            "default": "off",
+            "enum": [
+              "off",
+              "local",
+              "router",
+              "omniroute",
+              "gemini"
+            ],
+            "title": "Engine",
+            "type": "string"
+          }
+        },
+        "title": "Config",
         "type": "object"
       },
       "ConfirmAction": {
@@ -7629,6 +7676,144 @@
           "signals"
         ],
         "title": "InterviewTopic",
+        "type": "object"
+      },
+      "JobView": {
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CheckResult"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination"
+          },
+          "diff_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diff Digest"
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "mod",
+              "source"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "mod_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mod Id"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "refused": {
+            "title": "Refused",
+            "type": "integer"
+          },
+          "requirement": {
+            "title": "Requirement",
+            "type": "string"
+          },
+          "result_mod": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Mod"
+          },
+          "startable": {
+            "title": "Startable",
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "draft",
+              "running",
+              "ready",
+              "review",
+              "checking",
+              "checked",
+              "checks_failed",
+              "applied",
+              "rolled_back",
+              "failed",
+              "cancelled"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "steps": {
+            "title": "Steps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "requirement",
+          "mod_id",
+          "state",
+          "message",
+          "created_at",
+          "destination",
+          "steps",
+          "refused",
+          "result_mod",
+          "files",
+          "diff_digest",
+          "checks",
+          "startable",
+          "plan"
+        ],
+        "title": "JobView",
         "type": "object"
       },
       "JsonValue": {},
@@ -12905,6 +13090,36 @@
           "items"
         ],
         "title": "PlacesOut",
+        "type": "object"
+      },
+      "Plan": {
+        "properties": {
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "digest",
+          "problem"
+        ],
+        "title": "Plan",
         "type": "object"
       },
       "PlanIn": {
@@ -18244,6 +18459,28 @@
         "title": "SectionalTopicOut",
         "type": "object"
       },
+      "SeenIn": {
+        "additionalProperties": false,
+        "description": "The owner's tap, bound to the exact plan or diff that was on the screen.",
+        "properties": {
+          "confirmed": {
+            "const": true,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "digest",
+          "confirmed"
+        ],
+        "title": "SeenIn",
+        "type": "object"
+      },
       "SessionCandidate": {
         "properties": {
           "id": {
@@ -22364,6 +22601,147 @@
           }
         },
         "title": "UndoIn",
+        "type": "object"
+      },
+      "UpgradeDiffOut": {
+        "properties": {
+          "diff": {
+            "title": "Diff",
+            "type": "string"
+          }
+        },
+        "required": [
+          "diff"
+        ],
+        "title": "UpgradeDiffOut",
+        "type": "object"
+      },
+      "UpgradeRequestIn": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "default": "mod",
+            "enum": [
+              "mod",
+              "source"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "mod_id": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 2,
+                "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mod Id"
+          },
+          "requirement": {
+            "maxLength": 2000,
+            "minLength": 5,
+            "title": "Requirement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requirement"
+        ],
+        "title": "UpgradeRequestIn",
+        "type": "object"
+      },
+      "UpgradesView": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "busy": {
+            "title": "Busy",
+            "type": "boolean"
+          },
+          "config": {
+            "$ref": "#/components/schemas/Config"
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination"
+          },
+          "engine_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine Problem"
+          },
+          "install_hint": {
+            "title": "Install Hint",
+            "type": "string"
+          },
+          "installed": {
+            "title": "Installed",
+            "type": "boolean"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/JobView"
+            },
+            "title": "Jobs",
+            "type": "array"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          },
+          "source_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why source changes are not possible here, if so",
+            "title": "Source Problem"
+          }
+        },
+        "required": [
+          "available",
+          "installed",
+          "program",
+          "install_hint",
+          "config",
+          "engine_problem",
+          "destination",
+          "source_problem",
+          "busy",
+          "jobs"
+        ],
+        "title": "UpgradesView",
         "type": "object"
       },
       "UpscNoticeImportOut": {
@@ -42933,6 +43311,458 @@
         "summary": "Tree",
         "tags": [
           "syllabus"
+        ]
+      }
+    },
+    "/upgrades": {
+      "get": {
+        "operationId": "list_upgrades_upgrades_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Upgrades",
+        "tags": [
+          "upgrades"
+        ]
+      },
+      "post": {
+        "operationId": "request_upgrade_upgrades_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpgradeRequestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Upgrade",
+        "tags": [
+          "upgrades"
+        ]
+      }
+    },
+    "/upgrades/config": {
+      "put": {
+        "operationId": "configure_upgrades_upgrades_config_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Config"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Configure Upgrades",
+        "tags": [
+          "upgrades"
+        ]
+      }
+    },
+    "/upgrades/{job_id}": {
+      "delete": {
+        "operationId": "forget_upgrade_upgrades__job_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keep_applied",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Keep Applied",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Forget Upgrade",
+        "tags": [
+          "upgrades"
+        ]
+      }
+    },
+    "/upgrades/{job_id}/apply": {
+      "post": {
+        "operationId": "apply_upgrade_upgrades__job_id__apply_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply Upgrade",
+        "tags": [
+          "upgrades"
+        ]
+      }
+    },
+    "/upgrades/{job_id}/cancel": {
+      "post": {
+        "operationId": "cancel_upgrade_upgrades__job_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Upgrade",
+        "tags": [
+          "upgrades"
+        ]
+      }
+    },
+    "/upgrades/{job_id}/checks": {
+      "post": {
+        "operationId": "check_upgrade_upgrades__job_id__checks_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Upgrade",
+        "tags": [
+          "upgrades"
+        ]
+      }
+    },
+    "/upgrades/{job_id}/diff": {
+      "get": {
+        "operationId": "upgrade_diff_upgrades__job_id__diff_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradeDiffOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upgrade Diff",
+        "tags": [
+          "upgrades"
+        ]
+      }
+    },
+    "/upgrades/{job_id}/rollback": {
+      "post": {
+        "operationId": "roll_back_upgrade_upgrades__job_id__rollback_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Roll Back Upgrade",
+        "tags": [
+          "upgrades"
+        ]
+      }
+    },
+    "/upgrades/{job_id}/start": {
+      "post": {
+        "operationId": "start_upgrade_upgrades__job_id__start_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Upgrade",
+        "tags": [
+          "upgrades"
         ]
       }
     },

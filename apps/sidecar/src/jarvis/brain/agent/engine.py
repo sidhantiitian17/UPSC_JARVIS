@@ -83,7 +83,7 @@ class AskFailed(Exception):
         self.kind = kind
 
 
-def _find(state: AppState, engine: EngineName) -> Route | str:
+def find_route(state: AppState, engine: EngineName) -> Route | str:
     """The route the owner configured elsewhere, or the reason there is none."""
     if engine == "local":
         setup = state.local_model
@@ -114,7 +114,7 @@ def resolve(state: AppState, config: Config) -> Resolved:
     """Caller holds the lock."""
     if config.engine == "off":
         return Resolved(None, False, None)
-    found = _find(state, config.engine)
+    found = find_route(state, config.engine)
     if isinstance(found, str):
         return Resolved(None, False, found)
     if reason := state.ai_policy.blocked():

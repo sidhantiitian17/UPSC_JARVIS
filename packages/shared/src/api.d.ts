@@ -5447,6 +5447,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/upgrades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Upgrades */
+        get: operations["list_upgrades_upgrades_get"];
+        put?: never;
+        /** Request Upgrade */
+        post: operations["request_upgrade_upgrades_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/upgrades/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Configure Upgrades */
+        put: operations["configure_upgrades_upgrades_config_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/upgrades/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget Upgrade */
+        delete: operations["forget_upgrade_upgrades__job_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/upgrades/{job_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply Upgrade */
+        post: operations["apply_upgrade_upgrades__job_id__apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/upgrades/{job_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Upgrade */
+        post: operations["cancel_upgrade_upgrades__job_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/upgrades/{job_id}/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Upgrade */
+        post: operations["check_upgrade_upgrades__job_id__checks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/upgrades/{job_id}/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Upgrade Diff */
+        get: operations["upgrade_diff_upgrades__job_id__diff_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/upgrades/{job_id}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Roll Back Upgrade */
+        post: operations["roll_back_upgrade_upgrades__job_id__rollback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/upgrades/{job_id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Upgrade */
+        post: operations["start_upgrade_upgrades__job_id__start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/vault/dashboard": {
         parameters: {
             query?: never;
@@ -6477,6 +6631,18 @@ export interface components {
             message: string;
             ui?: components["schemas"]["UiState"];
         };
+        /** CheckResult */
+        CheckResult: {
+            /** Name */
+            name: string;
+            /**
+             * Output
+             * @default
+             */
+            output: string;
+            /** Passed */
+            passed: boolean;
+        };
         /** ChunkOut */
         ChunkOut: {
             /** Char End */
@@ -6718,6 +6884,20 @@ export interface components {
             /** History Days */
             history_days: number;
             plan: components["schemas"]["LongRangeRequest"];
+        };
+        /** Config */
+        Config: {
+            /**
+             * Developer Mode
+             * @default false
+             */
+            developer_mode: boolean;
+            /**
+             * Engine
+             * @default off
+             * @enum {string}
+             */
+            engine: "off" | "local" | "router" | "omniroute" | "gemini";
         };
         /** ConfirmAction */
         ConfirmAction: {
@@ -8181,6 +8361,46 @@ export interface components {
             signals: components["schemas"]["InterviewSignal"][];
             /** Title */
             title: string;
+        };
+        /** JobView */
+        JobView: {
+            /** Checks */
+            checks: components["schemas"]["CheckResult"][];
+            /** Created At */
+            created_at: string;
+            /** Destination */
+            destination: string | null;
+            /** Diff Digest */
+            diff_digest: string | null;
+            /** Files */
+            files: string[];
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "mod" | "source";
+            /** Message */
+            message: string;
+            /** Mod Id */
+            mod_id: string | null;
+            plan: components["schemas"]["Plan"];
+            /** Refused */
+            refused: number;
+            /** Requirement */
+            requirement: string;
+            /** Result Mod */
+            result_mod: string | null;
+            /** Startable */
+            startable: boolean;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "draft" | "running" | "ready" | "review" | "checking" | "checked" | "checks_failed" | "applied" | "rolled_back" | "failed" | "cancelled";
+            /** Steps */
+            steps: number;
         };
         JsonValue: unknown;
         /** LabAttempt */
@@ -10001,6 +10221,15 @@ export interface components {
         PlacesOut: {
             /** Items */
             items: components["schemas"]["PlaceView"][];
+        };
+        /** Plan */
+        Plan: {
+            /** Digest */
+            digest: string;
+            /** Problem */
+            problem: string | null;
+            /** Text */
+            text: string;
         };
         /** PlanIn */
         PlanIn: {
@@ -11846,6 +12075,19 @@ export interface components {
             /** Topic Id */
             topic_id: string;
         };
+        /**
+         * SeenIn
+         * @description The owner's tap, bound to the exact plan or diff that was on the screen.
+         */
+        SeenIn: {
+            /**
+             * Confirmed
+             * @constant
+             */
+            confirmed: true;
+            /** Digest */
+            digest: string;
+        };
         /** SessionCandidate */
         SessionCandidate: {
             /** Id */
@@ -13171,6 +13413,49 @@ export interface components {
         /** UndoIn */
         UndoIn: {
             ui?: components["schemas"]["UiState"];
+        };
+        /** UpgradeDiffOut */
+        UpgradeDiffOut: {
+            /** Diff */
+            diff: string;
+        };
+        /** UpgradeRequestIn */
+        UpgradeRequestIn: {
+            /**
+             * Kind
+             * @default mod
+             * @enum {string}
+             */
+            kind: "mod" | "source";
+            /** Mod Id */
+            mod_id?: string | null;
+            /** Requirement */
+            requirement: string;
+        };
+        /** UpgradesView */
+        UpgradesView: {
+            /** Available */
+            available: boolean;
+            /** Busy */
+            busy: boolean;
+            config: components["schemas"]["Config"];
+            /** Destination */
+            destination: string | null;
+            /** Engine Problem */
+            engine_problem: string | null;
+            /** Install Hint */
+            install_hint: string;
+            /** Installed */
+            installed: boolean;
+            /** Jobs */
+            jobs: components["schemas"]["JobView"][];
+            /** Program */
+            program: string | null;
+            /**
+             * Source Problem
+             * @description Why source changes are not possible here, if so
+             */
+            source_problem: string | null;
         };
         /** UpscNoticeImportOut */
         UpscNoticeImportOut: {
@@ -26047,6 +26332,327 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SyllabusNodeOut"][];
+                };
+            };
+        };
+    };
+    list_upgrades_upgrades_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpgradesView"];
+                };
+            };
+        };
+    };
+    request_upgrade_upgrades_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpgradeRequestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpgradesView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    configure_upgrades_upgrades_config_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Config"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpgradesView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forget_upgrade_upgrades__job_id__delete: {
+        parameters: {
+            query?: {
+                keep_applied?: boolean;
+            };
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpgradesView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_upgrade_upgrades__job_id__apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpgradesView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_upgrade_upgrades__job_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpgradesView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_upgrade_upgrades__job_id__checks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpgradesView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upgrade_diff_upgrades__job_id__diff_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpgradeDiffOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    roll_back_upgrade_upgrades__job_id__rollback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpgradesView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_upgrade_upgrades__job_id__start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpgradesView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
