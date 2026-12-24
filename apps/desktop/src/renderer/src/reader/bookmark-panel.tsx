@@ -14,6 +14,7 @@ import {
 } from '../api/client'
 import { Button } from '../components/ui/button'
 import { petEvent } from '../lib/pet'
+import { LateNightNotice } from '../timer/late-night-notice'
 import { AnnotationPanel } from './annotation-panel'
 import { SourceAnswerPanel } from './source-answer-panel'
 import { StudyCardPanel } from './study-card-panel'
@@ -285,6 +286,7 @@ export function BookmarkPanel({
         </section>
       )}
 
+      {!active && <LateNightNotice />}
       <h2 className="text-sm font-semibold">Page {page} paragraphs</h2>
       {!visible && (
         <p aria-live="polite" className="text-sm text-muted">

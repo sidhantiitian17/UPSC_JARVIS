@@ -14,9 +14,11 @@ import {
   tick,
   type TimerState
 } from './timer-machine'
+import { restoreTimer, saveTimer } from './timer-persist'
 
 export const IDLE_LIMIT_SECONDS = 120
 const IDLE_POLL_MS = 5000
+const SAVE_MS = 5000
 
 export type TimerApi = {
   state: TimerState
@@ -48,7 +50,7 @@ export const TimerContext = createContext<TimerApi>(INERT)
 export const useTimer = (): TimerApi => useContext(TimerContext)
 
 export function TimerProvider({ children }: { children: React.ReactNode }): React.JSX.Element {
-  const [state, setState] = useState<TimerState>(IDLE)
+  const [state, setState] = useState<TimerState>(restoreTimer)
   const [now, setNow] = useState(() => Date.now())
   const [minutes, setMinutes] = useState({ focus: 50, break: 10 })
 
@@ -61,6 +63,19 @@ export function TimerProvider({ children }: { children: React.ReactNode }): Reac
       alive = false
     }
   }, [])
+
+  useEffect(() => {
+    const save = (): void => saveTimer(state, Date.now())
+    save()
+    if (state.status !== 'running') return
+    const id = setInterval(save, SAVE_MS)
+    window.addEventListener('pagehide', save)
+    return () => {
+      clearInterval(id)
+      window.removeEventListener('pagehide', save)
+      save()
+    }
+  }, [state])
 
   const running = state.status === 'running'
   const focusRunning = running && state.kind === 'focus'

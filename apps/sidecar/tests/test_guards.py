@@ -161,10 +161,9 @@ def test_break_reminders_are_off_until_the_owner_switches_them_on(client):
 
 
 def test_a_bad_day_needs_ten_cards_or_all_due_ones(client):
-    from tests.test_review import NOW, seed_cards
-
     from jarvis.guards.service import set_bad_day, status
     from jarvis.review.fsrs_service import rate_card
+    from tests.test_review import NOW, seed_cards
 
     conn = client.app.state.jarvis.conn
     ids = seed_cards(conn, 12)
@@ -177,9 +176,8 @@ def test_a_bad_day_needs_ten_cards_or_all_due_ones(client):
 
 
 def test_a_bad_day_with_few_due_cards_needs_all_of_them(client):
-    from tests.test_review import NOW, seed_cards
-
     from jarvis.guards.service import set_bad_day
+    from tests.test_review import NOW, seed_cards
 
     conn = client.app.state.jarvis.conn
     seed_cards(conn, 4)

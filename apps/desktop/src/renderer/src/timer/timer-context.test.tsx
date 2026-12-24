@@ -48,6 +48,7 @@ const advance = (ms: number): Promise<void> =>
   })
 
 beforeEach(() => {
+  localStorage.clear()
   vi.useFakeTimers({ shouldAdvanceTime: false })
 })
 afterEach(() => {
