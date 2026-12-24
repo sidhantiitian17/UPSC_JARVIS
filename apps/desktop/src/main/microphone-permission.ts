@@ -31,7 +31,7 @@ export function sameAppDocument(requested: string, expected: string): boolean {
   app.hash = ''
   return url.href === app.href
 }
-function exactOwner(target: Target, owner: Owner): boolean {
+export function exactOwner(target: Target, owner: Owner): boolean {
   return (
     target.webContents === owner.webContents &&
     target.frame === owner.frame &&
@@ -49,13 +49,14 @@ function validTurn(turn: Turn): boolean {
   )
 }
 
-/** Non-microphone policy installed today: retain existing explicit clipboard writes only. */
+/** Non-microphone policy installed today: explicit clipboard writes and the app's own full screen only. */
 export function existingPermissionAllowed(
   permission: string,
   target: Target,
   owner: Owner | null
 ): boolean {
-  return permission === 'clipboard-sanitized-write' && !!owner && exactOwner(target, owner)
+  const allowed = permission === 'clipboard-sanitized-write' || permission === 'fullscreen'
+  return allowed && !!owner && exactOwner(target, owner)
 }
 
 /**

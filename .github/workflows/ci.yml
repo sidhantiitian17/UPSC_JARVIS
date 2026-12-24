@@ -79,3 +79,15 @@ jobs:
 
       - name: Launch the real app under a virtual display
         run: xvfb-run -a pnpm --filter desktop e2e
+
+      - name: Navigation smoke
+        working-directory: apps/desktop
+        run: xvfb-run -a node e2e/navigation-smoke.mjs
+
+      - name: External mock import smoke
+        working-directory: apps/desktop
+        run: xvfb-run -a node e2e/external-mock-import-smoke.mjs
+
+      - name: Mod isolation smoke
+        working-directory: apps/desktop
+        run: xvfb-run -a node e2e/mods-smoke.mjs

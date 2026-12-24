@@ -139,8 +139,8 @@ def add_pdf(conn: sqlite3.Connection, path: Path) -> dict:
     text_chars = sum(len(re.sub(r"\s", "", p)) for p in pages)
     scanned = len(pages) == 0 or text_chars < SCANNED_MIN_CHARS_PER_PAGE * len(pages)
     warning = (
-        "This looks like a scanned PDF (no readable text). It was added. You can make it searchable below; "
-        "until then it cannot be searched, tagged or used for recall questions."
+        "This looks like a scanned PDF (no readable text). You can open it to read. You can also make it "
+        "searchable; until then it cannot be searched, tagged or used for recall questions."
         if scanned
         else None
     )

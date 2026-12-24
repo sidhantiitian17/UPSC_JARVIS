@@ -11,6 +11,12 @@ export const steps = [
   { name: 'js-lint', cmd: 'pnpm', args: ['lint'], cwd: root },
   { name: 'js-typecheck', cmd: 'pnpm', args: ['typecheck'], cwd: root },
   { name: 'js-test', cmd: 'pnpm', args: ['test'], cwd: root },
+  {
+    name: 'node-test',
+    cmd: 'node',
+    args: ['--test', 'apps/desktop/src/**/*.node-test.mjs'],
+    cwd: root
+  },
   { name: 'sidecar-lint', cmd: 'uv', args: ['run', 'ruff', 'check', '.'], cwd: path.join(root, 'apps/sidecar') },
   { name: 'sidecar-test', cmd: 'uv', args: ['run', 'pytest', '-q'], cwd: path.join(root, 'apps/sidecar') },
   { name: 'workflows', cmd: 'node', args: ['tools/check-workflows.mjs'], cwd: root },

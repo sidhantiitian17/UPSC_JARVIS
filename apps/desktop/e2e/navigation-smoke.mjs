@@ -34,9 +34,9 @@ try {
       return { w: box.width, h: box.height, iw: icon.width, ih: icon.height }
     })
   )
-  assert.equal(rail.length, 10)
+  assert.equal(rail.length, 12)
   assert(rail.every(({ w, h, iw, ih }) => w >= 44 && h >= 44 && iw === 18 && ih === 18))
-  console.log('PASS compact rail: ten 44px+ targets, all icons 18px', JSON.stringify(rail[0]))
+  console.log('PASS compact rail: twelve 44px+ targets, all icons 18px', JSON.stringify(rail[0]))
   const label = ca.locator('.shell-nav-label')
   await win.mouse.move(500, 50)
   assert.equal(await label.isVisible(), false)
@@ -65,6 +65,9 @@ try {
   assert.equal(await study.locator('.shell-nav-label').isVisible(), true)
   if (process.argv[2]) await win.screenshot({ path: process.argv[2] })
   await win.keyboard.press('Enter')
+  // The route change lands after the key event; wait for it before asserting.
+  await win.waitForFunction(() => location.hash.startsWith('#/study'))
+  await nav.locator('[aria-current="page"]').filter({ hasText: 'Study' }).waitFor()
   assert.equal(await study.getAttribute('aria-current'), 'page')
   assert.equal(await today.getAttribute('aria-current'), null)
   console.log('PASS compact keyboard: current route, focus label, Escape, next entry')

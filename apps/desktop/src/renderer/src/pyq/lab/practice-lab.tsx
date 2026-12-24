@@ -14,6 +14,7 @@ import {
   infer,
   keyFor,
   matches,
+  mockResult,
   nowMs,
   paperKind,
   recover,
@@ -22,6 +23,7 @@ import {
   score,
   type Attempt,
   type Choice,
+  type MockResult,
   type Picks
 } from './lab-model'
 import { OriginalPapers } from './original-papers'
@@ -672,6 +674,35 @@ function QuestionCard({
   )
 }
 
+function MockLine({
+  result,
+  total,
+  tr
+}: {
+  result: MockResult
+  total: number
+  tr: (en: string, hi: string) => string
+}): React.JSX.Element {
+  const { correct, wrong, blank, seconds, marks, max, qualifying } = result
+  const time = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map((part, i) => (i === 0 ? String(part) : String(part).padStart(2, '0')))
+    .join(':')
+  return (
+    <span className="block text-sm">
+      {marks === null
+        ? `${tr('Answered', 'उत्तर दिए')} ${total - blank}`
+        : `${tr('Marks', 'अंक')} ${marks}/${max} · ${correct} ${tr('correct', 'सही')} · ${wrong} ${tr('wrong', 'गलत')}`}
+      {' · '}
+      {blank} {tr('blank', 'खाली')} · {tr('Time', 'समय')} {time}
+      {qualifying !== null &&
+        marks !== null &&
+        ` · ${tr('Qualifying', 'अर्हक')} 33% = ${qualifying}/${max}: ${
+          marks >= qualifying ? tr('cleared', 'पार') : tr('below', 'कम')
+        }`}
+    </span>
+  )
+}
+
 function History({
   history,
   hindi,
@@ -707,6 +738,7 @@ function History({
       )}
       {rows.map((a) => {
         const s = score(a)
+        const mock = mockResult(a)
         return (
           <Card key={a.at} className="flex flex-col gap-2">
             <details>
@@ -717,6 +749,7 @@ function History({
                   : tr('Not scored', 'अंक नहीं')}{' '}
                 · {s.skipped} {tr('skipped', 'छोड़े गए')} · {s.unscored}{' '}
                 {tr('unscored', 'बिना अंक')}
+                {mock && <MockLine result={mock} total={a.ids.length} tr={tr} />}
               </summary>
               <SheetReview attempt={a} hindi={hindi} />
             </details>

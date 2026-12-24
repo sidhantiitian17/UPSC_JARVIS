@@ -33,6 +33,11 @@ Feature: PDF reader
     Then the page image is visible, using decoders bundled with the app
     And no decoder is fetched from the internet
 
+  Scenario: Turning pages during a slow render
+    Given a large scanned page is still being drawn
+    When the owner turns to another page
+    Then the unfinished page is dropped and the newest page is drawn without an error
+
   Scenario: A broken PDF shows a friendly error
     Given the file cannot be opened
     Then the reader shows what went wrong and a way back to the library

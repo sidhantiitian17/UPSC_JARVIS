@@ -1,6 +1,6 @@
 {
   "extends": "@electron-toolkit/tsconfig/tsconfig.node.json",
-  "include": ["electron.vite.config.*", "pdf-decoders.vite.ts", "vitest.config.ts", "src/main/**/*", "src/preload/**/*"],
+  "include": ["electron.vite.config.*", "pdf-decoders.vite.ts", "vitest.config.ts", "src/main/**/*", "src/preload/**/*", "../../packages/shared/src/ipc-ext/*.ts"],
   "compilerOptions": {
     "composite": true,
     "types": ["electron-vite/node"]

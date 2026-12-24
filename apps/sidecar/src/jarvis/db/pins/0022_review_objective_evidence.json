@@ -1,0 +1,7 @@
+{
+  "sha256": "03ab6ed4fa5e506b10b1f17318879bdeebc45c7462857f8dffb64eafa2a8b6d0",
+  "tables": [
+    "review_generation_exposure",
+    "review_objective_evidence"
+  ]
+}

@@ -10,9 +10,10 @@ from datetime import UTC, datetime
 
 import jsonschema
 
-from jarvis.llm.config import RoutingConfig
+from jarvis.llm.config import ProviderSpec, RoutingConfig, Step
 from jarvis.llm.json_wire import load_wire_json
-from jarvis.llm.types import Message, Provider, ProviderError
+from jarvis.llm.policy import REASONS, GatewayPolicy
+from jarvis.llm.types import Message, Provider, ProviderError, check_images
 
 
 class AllProvidersFailed(RuntimeError):
@@ -24,6 +25,17 @@ class AllProvidersFailed(RuntimeError):
             else f"all providers failed for {task!r}: {detail}"
         )
         self.task, self.attempts = task, attempts
+
+
+class AIUnavailable(AllProvidersFailed):
+    """The one error a study feature handles: show `message` and give the result that needs no AI."""
+
+    def __init__(
+        self, task: str, reason: str, attempts: list[str] | None = None, queue_id: int | None = None
+    ):
+        super().__init__(task, attempts or [])
+        self.reason, self.queue_id = reason, queue_id
+        self.message = REASONS[reason]
 
 
 @dataclass
@@ -38,6 +50,11 @@ class LLMResult:
 
 def _canon(obj: object) -> str:
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def _key_part(m: Message) -> list:
+    # Text-only messages keep their original key, so an existing cache stays valid.
+    return [m.role, m.content] + [[i.mime, hashlib.sha256(i.data).hexdigest()] for i in m.images]
 
 
 def _now() -> str:
@@ -75,15 +92,29 @@ class LLMClient:
         providers: Mapping[str, Provider],
         *,
         record_lock: AbstractContextManager | None = None,
+        policy: GatewayPolicy | None = None,
     ) -> None:
         self._conn, self._routing, self._providers = conn, routing, providers
         self._record_lock = record_lock
+        self._policy = policy
+
+    def _db(self) -> AbstractContextManager:
+        return self._record_lock if self._record_lock is not None else nullcontext()
+
+    def _check(self, task: str) -> None:
+        if self._policy is not None and (reason := self._policy.blocked()):
+            raise AIUnavailable(task, reason)
+
+    def _reads_images(self, step: Step, spec: ProviderSpec) -> bool:
+        if self._policy is not None and self._policy.reads_images(step.provider):
+            return True
+        return spec.type == "gemini" if step.vision is None else step.vision
 
     def _record(
         self, provider: str, model: str, task: str, tin: int | None, tout: int | None, status: str, hit: int
     ) -> None:
         # The ledger holds metadata only: never prompt text and never keys.
-        with self._record_lock if self._record_lock is not None else nullcontext():
+        with self._db():
             self._conn.execute(
                 "insert into llm_usage(ts,provider,model,task,tokens_in,tokens_out,status,cache_hit) "
                 "values (?,?,?,?,?,?,?,?)",
@@ -104,72 +135,98 @@ class LLMClient:
         cache_enabled: bool = True,
     ) -> LLMResult:
         ladder = self._routing.tasks[task].ladder  # KeyError for unknown tasks
+        has_images = check_images(messages)
+        self._check(task)
         key = None
         if cache_enabled and not local_only:
             key = hashlib.sha256(
                 _canon(
                     {
                         "task": task,
-                        "messages": [[m.role, m.content] for m in messages],
+                        "messages": [_key_part(m) for m in messages],
                         "schema": json_schema,
                         "v": prompt_version,
                     }
                 ).encode()
             ).hexdigest()
 
-            row = self._conn.execute("select response_json from llm_cache where key = ?", (key,)).fetchone()
+            with self._db():
+                row = self._conn.execute(
+                    "select response_json from llm_cache where key = ?", (key,)
+                ).fetchone()
             if row:
                 cached = json.loads(row["response_json"])
                 data, error = (cached["data"], None)
                 if json_schema is not None:
                     data, error = _validate(cached["text"], json_schema)
                 if error is None:
-                    self._conn.execute("update llm_cache set hits = hits + 1 where key = ?", (key,))
+                    with self._db():
+                        self._conn.execute("update llm_cache set hits = hits + 1 where key = ?", (key,))
                     self._record("cache", "-", task, None, None, "ok", 1)
                     return LLMResult(cached["text"], data, cached["provider"], cached["model"], True)
-                self._conn.execute("delete from llm_cache where key = ?", (key,))
+                with self._db():
+                    self._conn.execute("delete from llm_cache where key = ?", (key,))
 
         attempts: list[str] = []
+        blind = remote = False
         for step in ladder:
             spec = self._routing.providers[step.provider]
             provider = self._providers.get(step.provider)
             if provider is None or not spec.is_enabled:
                 continue
             if local_only and (not spec.allows_local_only or provider.kind != "local"):
+                remote = True
                 continue
+            if has_images and not self._reads_images(step, spec):
+                blind = True
+                continue
+            if self._policy is not None:
+                self._check(task)  # the owner may have switched AI off since the last attempt
+                if not self._policy.allows(task, spec):
+                    remote = True
+                    continue
+                if not self._policy.within_limit(step.provider):
+                    attempts.append(f"{step.provider}:daily_limit")
+                    continue
             outcome = self._try(provider, step.model, task, messages, json_schema, timeout, repair_schema)
             if isinstance(outcome, LLMResult):
                 if key is not None:
-                    self._conn.execute(
-                        "insert or replace into llm_cache(key,response_json,created_at,hits) "
-                        "values (?,?,?,0)",
-                        (
-                            key,
-                            json.dumps(
-                                {
-                                    "text": outcome.text,
-                                    "data": outcome.data,
-                                    "provider": outcome.provider,
-                                    "model": outcome.model,
-                                }
-                            ),
-                            _now(),
-                        ),
-                    )
+                    saved = {
+                        "text": outcome.text,
+                        "data": outcome.data,
+                        "provider": outcome.provider,
+                        "model": outcome.model,
+                    }
+                    with self._db():
+                        self._conn.execute(
+                            "insert or replace into llm_cache(key,response_json,created_at,hits) "
+                            "values (?,?,?,0)",
+                            (key, json.dumps(saved), _now()),
+                        )
                 return outcome
             attempts.append(f"{step.provider}:{outcome}")
 
-        if queue_on_failure and not local_only:
+        queue_id = None
+        # Images are not kept on disk, so a request with one is never queued.
+        if queue_on_failure and not local_only and not has_images:
             request = {
                 "messages": [{"role": m.role, "content": m.content} for m in messages],
                 "json_schema": json_schema,
                 "prompt_version": prompt_version,
             }
-            self._conn.execute(
-                "insert into llm_queue(task,request_json,created_at) values (?,?,?)",
-                (task, json.dumps(request), _now()),
-            )
-        raise AllProvidersFailed(task, attempts)
+            with self._db():
+                queue_id = self._conn.execute(
+                    "insert into llm_queue(task,request_json,created_at) values (?,?,?)",
+                    (task, json.dumps(request), _now()),
+                ).lastrowid
+        if self._policy is None:
+            raise AllProvidersFailed(task, attempts)
+        if attempts:
+            limited = all(a.endswith(":daily_limit") for a in attempts)
+            reason = "daily_limit" if limited else "failed"
+        else:
+            reason = self._policy.why_not_online() if remote else "no_vision" if blind else "no_provider"
+        raise AIUnavailable(task, reason, attempts, queue_id)
 
     def _try(
         self,
@@ -194,6 +251,11 @@ class LLMClient:
                 self._record(provider.name, model, task, tin, tout, "schema_invalid", 0)
                 return "schema_invalid"
             if err:  # one repair attempt on the same provider
+                try:
+                    self._check(task)
+                except AIUnavailable:
+                    self._record(provider.name, model, task, tin, tout, "schema_invalid", 0)
+                    raise
                 repair = messages + [
                     Message("assistant", res.text),
                     Message(

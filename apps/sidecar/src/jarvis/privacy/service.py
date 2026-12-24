@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 
+from jarvis.brain.agent import store as agent_store
 from jarvis.current_affairs import notices
 from jarvis.current_affairs.mixed_epoch import rotate as rotate_mixed_epoch
 from jarvis.current_affairs.places import clear as clear_place_pins
@@ -27,6 +28,7 @@ from jarvis.mains.practice import clear_outline_origins
 from jarvis.mains.timed_sets import clear as clear_mains_timed_set
 from jarvis.mains.timed_sets import count as count_mains_timed_sets
 from jarvis.planner import intention, mock_calendar, start_delay, topic_day
+from jarvis.privacy.ext import Category, PrivacyExtension, load_privacy_extensions
 from jarvis.pyq import lab_journal
 from jarvis.pyq.bouncers import clear_marks, count_saved
 
@@ -92,7 +94,7 @@ _CATEGORIES = {
     },
     "ai_cache": {
         "title": "AI cache and usage log",
-        "description": "Saved AI answers (these can contain passages from your books), a metadata-only usage log and queued AI work.",
+        "description": "Saved AI answers (these can contain passages from your books), a metadata-only usage log, queued AI work and the study agent's activity log.",
         "warning": "AI answers will be requested again next time.",
     },
 }
@@ -101,8 +103,18 @@ NOTES = [
     "Saved app data stays on this PC except for AI requests you choose to send to configured providers.",
     "Original PYQ papers are fetched from upsc.gov.in only when you press download. The public PDFs stay in the booklets folder of your JARVIS data folder.",
     "Opening a publisher link uses your browser. Current affairs snapshots are imported offline.",
+    "Before an app update changes the database, one copy of the old database is kept beside it (its name contains pre-migration). Deletes here do not change that copy; you can remove it yourself.",
     "These deletes preserve your syllabus and unrelated preferences. Separate AI cache, Obsidian vault files and existing backups may retain private text; logical deletion is not secure erasure.",
 ]
+
+
+def extensions() -> list[PrivacyExtension]:
+    return load_privacy_extensions(CATEGORY_IDS)
+
+
+def category_ids() -> tuple[str, ...]:
+    """The built-in categories, then the ones declared in `privacy/ext`."""
+    return CATEGORY_IDS + tuple(e.category_id for e in extensions() if isinstance(e.category, Category))
 
 
 def _count(conn: sqlite3.Connection, sql: str) -> int:
@@ -110,7 +122,7 @@ def _count(conn: sqlite3.Connection, sql: str) -> int:
 
 
 def _counts(conn: sqlite3.Connection) -> dict[str, int]:
-    return {
+    counts = {
         "library": _count(conn, "select count(*) from document")
         + _count(conn, "select count(*) from paragraph_annotation")
         + _count(conn, "select count(*) from mains_value_addition")
@@ -141,7 +153,8 @@ def _counts(conn: sqlite3.Connection) -> dict[str, int]:
         "review": _count(conn, "select count(*) from card"),
         "ai_cache": _count(conn, "select count(*) from llm_cache")
         + _count(conn, "select count(*) from llm_usage")
-        + _count(conn, "select count(*) from llm_queue"),
+        + _count(conn, "select count(*) from llm_queue")
+        + agent_store.log_count(conn),
         "focus": _count(conn, "select count(*) from focus_sample"),
         "current_affairs": _count(conn, "select count(*) from current_affairs_entry")
         + count_window_and_reviews(conn)
@@ -151,24 +164,31 @@ def _counts(conn: sqlite3.Connection) -> dict[str, int]:
         + ca_source_binding.count(conn),
         "external_mocks": _count(conn, "select count(*) from external_mock_result"),
     }
+    for ext in extensions():
+        counts[ext.category_id] = counts.get(ext.category_id, 0) + ext.count(conn)
+    return counts
 
 
 def summary(
     conn: sqlite3.Connection, data_dir: str | None, vault_path: str | None, library_path: str | None
 ) -> dict:
     counts = _counts(conn)
+    texts = {
+        **_CATEGORIES,
+        **{e.category_id: vars(e.category) for e in extensions() if isinstance(e.category, Category)},
+    }
     return {
         "categories": [
             {
                 "id": cid,
-                "title": _CATEGORIES[cid]["title"],
-                "description": _CATEGORIES[cid]["description"],
-                "warning": _CATEGORIES[cid]["warning"],
+                "title": texts[cid]["title"],
+                "description": texts[cid]["description"],
+                "warning": texts[cid]["warning"],
                 "count": counts[cid],
                 "where": "The database file in your JARVIS data folder (this PC only).",
                 "retention": RETENTION,
             }
-            for cid in CATEGORY_IDS
+            for cid in texts
         ],
         "locations": {"data_dir": data_dir, "vault_path": vault_path, "library_path": library_path},
         "notes": NOTES,
@@ -197,10 +217,14 @@ def _delete_study_history(conn: sqlite3.Connection) -> None:
 
 
 def delete_category(conn: sqlite3.Connection, category: str) -> None:
-    if category not in CATEGORY_IDS:
+    declared = extensions()
+    if category not in category_ids():
         raise KeyError(category)
     conn.execute("begin")
     try:
+        for ext in declared:
+            if category in (ext.category_id, *ext.also_cleared_by):
+                ext.clear(conn)
         if category == "study_history":
             _delete_study_history(conn)
             conn.execute("delete from pyq_practice_attempt")
@@ -266,10 +290,12 @@ def delete_category(conn: sqlite3.Connection, category: str) -> None:
             notices.clear(conn)
         elif category == "external_mocks":
             clear_external_mocks(conn)
-        else:
+        elif category == "ai_cache":
             conn.execute("delete from llm_cache")
             conn.execute("delete from llm_usage")
             conn.execute("delete from llm_queue")
+            agent_store.clear_log(conn)
+        agent_store.forget_undo(conn)
         conn.execute("commit")
     except Exception:
         conn.execute("rollback")

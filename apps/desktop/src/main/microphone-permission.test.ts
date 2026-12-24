@@ -32,6 +32,8 @@ describe('exact owner document and existing browser permission policy', () => {
   })
   it('keeps only focused exact-owner sanitized clipboard write; denies capture and reads even for owner', () => {
     expect(existingPermissionAllowed('clipboard-sanitized-write', target, owner)).toBe(true)
+    expect(existingPermissionAllowed('fullscreen', target, owner)).toBe(true)
+    expect(existingPermissionAllowed('fullscreen', target, null)).toBe(false)
     for (const permission of [
       'media',
       'display-capture',
