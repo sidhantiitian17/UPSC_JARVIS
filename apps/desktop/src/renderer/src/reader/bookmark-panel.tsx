@@ -40,6 +40,8 @@ type Props = {
   documentId: number
   page: number
   loadedBookSha256?: string
+  /** a scanned book without indexed text: nothing here can be bookmarked or credited */
+  readingOnly?: boolean
   /** focused seconds from the timer, sent with the end bookmark */
   annotationsLocked?: boolean
   focusedSeconds?: number
@@ -57,6 +59,7 @@ export function BookmarkPanel({
   documentId,
   page,
   loadedBookSha256,
+  readingOnly = false,
   focusedSeconds,
   annotationsLocked = false,
   timeUp = false,
@@ -302,7 +305,11 @@ export function BookmarkPanel({
         </div>
       )}
       {chunks && chunks.length === 0 && (
-        <p className="text-sm text-muted">No readable text on this page (it may be an image).</p>
+        <p className="text-sm text-muted">
+          {readingOnly
+            ? 'Reading only. This scanned book has no readable text, so bookmarks, study sessions, recall questions and progress credit are not available.'
+            : 'No readable text on this page (it may be an image).'}
+        </p>
       )}
       {here && fallbackChunks && (
         <div className="rounded-lg border border-line p-2 text-sm">

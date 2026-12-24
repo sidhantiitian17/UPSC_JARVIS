@@ -66,10 +66,29 @@ const JPX = [
   'bGVyCjw8IC9TaXplIDcgL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjI1MzgKJSVFT0YK'
 ].join('')
 
+// The same page image with no text at all, so the library flags it as scanned.
+const NO_TEXT = [
+  'JVBERi0xLjUKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwg',
+  'L1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2Ug',
+  'L1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA2MTIgNzkyXSAvQ29udGVudHMgNCAwIFIgL1Jlc291cmNlcyA8PCAv',
+  'WE9iamVjdCA8PCAvSSA1IDAgUiA+PiAvRm9udCA8PCAvRjEgNiAwIFIgPj4gPj4gPj4KZW5kb2JqCjQgMCBvYmoKPDwg',
+  'L0xlbmd0aCAzMiA+PgpzdHJlYW0KcSA0MDAgMCAwIDIwMCAxMDAgNDAwIGNtIC9JIERvIFEKZW5kc3RyZWFtCmVuZG9i',
+  'ago1IDAgb2JqCjw8IC9UeXBlIC9YT2JqZWN0IC9TdWJ0eXBlIC9JbWFnZSAvV2lkdGggMTYwIC9IZWlnaHQgODAgL0Nv',
+  'bG9yU3BhY2UgL0RldmljZUdyYXkgL0JpdHNQZXJDb21wb25lbnQgMSAvRmlsdGVyIC9DQ0lUVEZheERlY29kZSAvRGVj',
+  'b2RlUGFybXMgPDwgL0sgLTEgL0NvbHVtbnMgMTYwIC9Sb3dzIDgwIC9CbGFja0lzMSBmYWxzZSA+PiAvTGVuZ3RoIDQ0',
+  'ID4+CnN0cmVhbQomoZANX////yGja1/////////////////////////////////4////8AEAEAplbmRzdHJlYW0KZW5k',
+  'b2JqCjYgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhID4+CmVu',
+  'ZG9iagp4cmVmCjAgNwowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMDkgMDAwMDAgbiAKMDAwMDAwMDA1OCAwMDAw',
+  'MCBuIAowMDAwMDAwMTE1IDAwMDAwIG4gCjAwMDAwMDAyNjUgMDAwMDAgbiAKMDAwMDAwMDM0NyAwMDAwMCBuIAowMDAw',
+  'MDAwNjI1IDAwMDAwIG4gCnRyYWlsZXIKPDwgL1NpemUgNyAvUm9vdCAxIDAgUiA+PgpzdGFydHhyZWYKNjk1CiUlRU9G',
+  'Cg=='
+].join('')
+
 export async function scannedReaderSmoke(win, userData, check) {
   for (const [encoding, base64] of [
     ['CCITT', CCITT],
-    ['JPEG 2000', JPX]
+    ['JPEG 2000', JPX],
+    ['textless CCITT', NO_TEXT]
   ]) {
     const title = `e2e-scan-${encoding.replace(/\W/g, '').toLowerCase()}`
     const file = path.join(userData, `${title}.pdf`)
@@ -103,5 +122,23 @@ export async function scannedReaderSmoke(win, userData, check) {
       .then(() => true)
       .catch(() => false)
     check(`Study reader draws a ${encoding} scanned page`, drawn)
+    if (base64 !== NO_TEXT) continue
+    const panel = win.getByRole('complementary', { name: 'Bookmarks' })
+    const told = await panel
+      .getByText(/^Reading only\./)
+      .waitFor({ timeout: 8000 })
+      .then(() => true)
+      .catch(() => false)
+    const active = await win.evaluate(() =>
+      window.jarvis.api({ method: 'GET', path: '/sessions/active' })
+    )
+    check(
+      'textless scanned book opens for reading only, with no way to start a session',
+      added.body.scanned === true &&
+        told &&
+        (await panel.getByRole('button', { name: /Set start bookmark/ }).count()) === 0 &&
+        active.status === 200 &&
+        active.body === null
+    )
   }
 }

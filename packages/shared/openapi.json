@@ -6725,6 +6725,16 @@
             "title": "Keys",
             "type": "object"
           },
+          "mock": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MockInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "picks": {
             "additionalProperties": {
               "enum": [
@@ -8843,6 +8853,40 @@
           "items"
         ],
         "title": "MockCalendarSnapshot",
+        "type": "object"
+      },
+      "MockInfo": {
+        "additionalProperties": false,
+        "description": "How a full paper was sat. Marks are derived from the keys, never stored.",
+        "properties": {
+          "paper": {
+            "enum": [
+              "gs",
+              "csat",
+              "other"
+            ],
+            "title": "Paper",
+            "type": "string"
+          },
+          "penalty": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Penalty",
+            "type": "number"
+          },
+          "seconds": {
+            "maximum": 86400.0,
+            "minimum": 0.0,
+            "title": "Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "paper",
+          "penalty",
+          "seconds"
+        ],
+        "title": "MockInfo",
         "type": "object"
       },
       "MockPreview": {

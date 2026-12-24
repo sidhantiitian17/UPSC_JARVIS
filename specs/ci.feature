@@ -21,3 +21,13 @@ Feature: Continuous integration
     Then its GITHUB_TOKEN permissions are read-only for contents
     And checkout does not persist the token in the git config
     And the workflow does not use the pull_request_target trigger
+
+  Scenario: No test file is left unrun
+    Given node:test files in the desktop app
+    When the repository is verified
+    Then they run as their own verification step
+
+  Scenario: More of the built app is exercised on Linux
+    Given the CI workflow runs on ubuntu
+    When the app has been built
+    Then the navigation and external mock import smoke tests also run under a virtual display

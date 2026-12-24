@@ -22,6 +22,16 @@ class JournalTooLarge(ValueError):
     """The whole journal exceeds its storage bound."""
 
 
+class MockInfo(BaseModel):
+    """How a full paper was sat. Marks are derived from the keys, never stored."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    paper: Literal["gs", "csat", "other"]
+    penalty: float = Field(ge=0, le=1)  # fraction of a question's marks lost per wrong answer
+    seconds: int = Field(ge=0, le=86_400)
+
+
 class LabAttempt(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -30,6 +40,7 @@ class LabAttempt(BaseModel):
     ids: list[ItemId] = Field(min_length=1, max_length=200)
     picks: dict[ItemId, Choice] = Field(max_length=200)
     keys: dict[ItemId, Choice] = Field(max_length=200)
+    mock: MockInfo | None = None
 
 
 class LabJournal(BaseModel):
@@ -62,7 +73,8 @@ def read(conn: sqlite3.Connection) -> LabJournal:
 def save(conn: sqlite3.Connection, journal: LabJournal) -> int:
     """`journal.version` is the version the window loaded; the stored one must still equal it."""
     version = journal.version + 1
-    payload = journal.model_copy(update={"version": version}).model_dump_json()
+    # Omit absent mock details so attempts saved without them keep their old shape.
+    payload = journal.model_copy(update={"version": version}).model_dump_json(exclude_none=True)
     if len(payload.encode()) > MAX_BYTES:
         raise JournalTooLarge("Practice history is full. Delete old attempts or notes first.")
     if journal.version == 0:
