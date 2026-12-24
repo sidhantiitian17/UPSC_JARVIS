@@ -12,7 +12,7 @@ source_sha256: fa319c291c1a07ef011b75da47f4a1bd941ca082348f2d1a74c058fc0f226383
 retrieved_at: '2026-11-01T10:27:27Z'
 page_count: 40
 parser: pyq-tools 0.1.0
-question_count: 88
+question_count: 69
 expected_question_count: 100
 verified_count: 0
 ---
@@ -170,29 +170,7 @@ is the absence of
 (b) Restraints
 (c) Competition
 (d) Ideology
-```
 
-## Q5
-```yaml
-id: PRE-2017-GS1-005
-phase: prelims
-year: 2017
-paper: gs-paper-1
-number: 5
-page: 3
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 3. Consider the following statements in respect
 of Trade Related Analysis of Fauna and Flora
 in Commerce (TRAFFIC) :
@@ -639,7 +617,8 @@ for any appellate mechanism.
 Which of the statements given above is/are
 correct ?
 (a) lonly
-. (b) 2only
+.
+(b) 2only
 land
 (d) 2and3 only
 A)
@@ -893,29 +872,7 @@ correct ?
 |
 (c). 2and3 only
 (d) 1,2and3
-```
 
-## Q29
-```yaml
-id: PRE-2017-GS1-029
-phase: prelims
-year: 2017
-paper: gs-paper-1
-number: 29
-page: 11
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 1. Consider the following statements :
 In tropical regions, Zika virus disease is
 transmitted by the same mosquito that
@@ -930,15 +887,17 @@ disease is possible.
 (b) 2only
 (c)
 (d) Neither 1 nor 2
+
+4)
 ```
 
-## Q30
+## Q32
 ```yaml
-id: PRE-2017-GS1-030
+id: PRE-2017-GS1-032
 phase: prelims
 year: 2017
 paper: gs-paper-1
-number: 30
+number: 32
 page: 11
 marks: null
 negative_marks: null
@@ -953,8 +912,6 @@ tags: []
 
 **Raw text (unparsed):**
 ```text
-4)
-
 32. Consider the following statements : 35
 -The Standard Mark of Bureau of Indian
 Standards (BIS) is mandatory for
@@ -969,29 +926,7 @@ correct ?
 (c) Both 1
 (d) Neither 1 nor 2
 |
-```
 
-## Q31
-```yaml
-id: PRE-2017-GS1-031
-phase: prelims
-year: 2017
-paper: gs-paper-1
-number: 31
-page: 13
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 883. What is/are the advantage/advantages of
 _
 implementing the ‘National Agriculture 36
@@ -1011,13 +946,13 @@ below :
 a
 ```
 
-## Q32
+## Q34
 ```yaml
-id: PRE-2017-GS1-032
+id: PRE-2017-GS1-034
 phase: prelims
 year: 2017
 paper: gs-paper-1
-number: 32
+number: 34
 page: 13
 marks: null
 negative_marks: null
@@ -1047,29 +982,7 @@ Which of the above statements is/are correct ?
 (b) 2only
 (c) Both 1 and 2
 (d) —
-```
 
-## Q33
-```yaml
-id: PRE-2017-GS1-033
-phase: prelims
-year: 2017
-paper: gs-paper-1
-number: 33
-page: 13
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 3. According to the Wildlife (Protection) Act,
 1972, which of the following animals cannot
 be hunted by any person except under some
@@ -1095,29 +1008,7 @@ below :
 (b) 2only _!
 (c) Both
 (d) Neither 1 nor 2
-```
 
-## Q34
-```yaml
-id: PRE-2017-GS1-034
-phase: prelims
-year: 2017
-paper: gs-paper-1
-number: 34
-page: 13
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 7. Consider the following pairs :
 1. Radhakanta Deb —
 First President of the British Indian
@@ -1448,29 +1339,7 @@ the advancement of the personality of
 the citizen.
 (d) Duties, not Rights, are important for
 the stability of the State.
-```
 
-## Q48
-```yaml
-id: PRE-2017-GS1-048
-phase: prelims
-year: 2017
-paper: gs-paper-1
-number: 48
-page: 17
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 3. The mind of the makers of the Constitution of
 India is reflected in which of the following ?
 (a) The Preamble
@@ -1478,29 +1347,7 @@ India is reflected in which of the following ?
 (b) The Fundamental Rights
 (c) The Directive Principles of State Policy
 (d) The Fundamental Duties
-```
 
-## Q49
-```yaml
-id: PRE-2017-GS1-049
-phase: prelims
-year: 2017
-paper: gs-paper-1
-number: 49
-page: 17
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 9. If you travel by road from Kohima to
 Kottayam, what is the minimum number of
 States within India through which you can
@@ -1511,29 +1358,7 @@ destination ?
 (b) 7
 (c) 8
 (d) 9
-```
 
-## Q50
-```yaml
-id: PRE-2017-GS1-050
-phase: prelims
-year: 2017
-paper: gs-paper-1
-number: 50
-page: 17
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 0. The Parliament of India exercises control over
 the functions of the Council of Ministers
 through
@@ -1547,29 +1372,7 @@ below :
 (c) only
 (d) 1,2and3
 \)
-```
 
-## Q51
-```yaml
-id: PRE-2017-GS1-051
-phase: prelims
-year: 2017
-paper: gs-paper-1
-number: 51
-page: 19
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 51. Which one of the following was a very | 54
 important seaport in the Kakatiya kingdom ?
 (a) Kakinada
@@ -1653,29 +1456,7 @@ correct ?
 (b) 2only
 (c) Bothland2 .
 (d)
-```
 
-## Q54
-```yaml
-id: PRE-2017-GS1-054
-phase: prelims
-year: 2017
-paper: gs-paper-1
-number: 54
-page: 19
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 4. Mediterranean Sea is a border of which of the:
 following countries ?
 1, Jordan
@@ -1701,29 +1482,7 @@ below :
 |
 (c) Both 1
 (d) Neither 1 nor 2
-```
 
-## Q55
-```yaml
-id: PRE-2017-GS1-055
-phase: prelims
-year: 2017
-paper: gs-paper-1
-number: 55
-page: 19
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 6. The Global Infrastructure Facility is a/an
 (a) ASEAN initiative to upgrade
 infrastructure in Asia and financed by
@@ -2027,29 +1786,7 @@ correct ?
 (b)
 (c) Both 1and2
 (d) Neither 1 nor 2
-```
 
-## Q66
-```yaml
-id: PRE-2017-GS1-066
-phase: prelims
-year: 2017
-paper: gs-paper-1
-number: 66
-page: 23
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 6. With reference to ‘Indian Ocean Dipole (IODY .
 sometimes mentioned in the news while
 forecasting Indian monsoon, which of the
@@ -2066,29 +1803,7 @@ below :
 (b) 2only .
 (c)
 (d) Neither 1 nor 2
-```
 
-## Q67
-```yaml
-id: PRE-2017-GS1-067
-phase: prelims
-year: 2017
-paper: gs-paper-1
-number: 67
-page: 23
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 37. If you want to see gharials in their natural
 habitat, which one of the following is the best
 place to visit ?
@@ -2151,11 +1866,18 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** The painting of Bodhisattva Padmapani is
+one of the most famous and oft-illustrated
+paintings at
+
+- (a) Ajanta
+- (b) Badami
+- (c) Bagh
+- (d) Ellora
 
 **Raw text (unparsed):**
 ```text
@@ -2233,29 +1955,7 @@ below : |
 (b) 3only
 (c)
 (d) 1,2and3
-```
 
-## Q72
-```yaml
-id: PRE-2017-GS1-072
-phase: prelims
-year: 2017
-paper: gs-paper-1
-number: 72
-page: 25
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 2. Consider the following statements :
 The nation-wide ‘Soil Health Card Scheme’
 aims at
@@ -2271,29 +1971,7 @@ Which of the above statements is/are correct ?
 (b)
 (c) 2and83 only
 (d) 1,2and3
-```
 
-## Q73
-```yaml
-id: PRE-2017-GS1-073
-phase: prelims
-year: 2017
-paper: gs-paper-1
-number: 73
-page: 25
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 '8. Consider the following pairs :
 Commonly. used / Unwanted or
 consumed materials controversial
@@ -2438,29 +2116,7 @@ given below :
 (b) 2,3 and 4 only
 (c) 2and3 only
 (d) 1,2,3 and4
-```
 
-## Q77
-```yaml
-id: PRE-2017-GS1-077
-phase: prelims
-year: 2017
-paper: gs-paper-1
-number: 77
-page: 27
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 8. What is the application of Somatic Cell
 Nuclear Transfer Technology ?
 |
@@ -2614,29 +2270,7 @@ correct ?
 (b) only
 (c) 2and3 only
 (d) .1,2and3
-```
 
-## Q85
-```yaml
-id: PRE-2017-GS1-085
-phase: prelims
-year: 2017
-paper: gs-paper-1
-number: 85
-page: 31
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 85. In India, it is legally mandatory for which of
 the following to report on cyber security
 incidents ?
@@ -2758,11 +2392,17 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** What is the aim of the programme ‘Unnat
+Bharat Abhiyan’ ?
+
+- (a) Achieving 100% literacy by promoting collaboration between voluntary organizations and government’s education system and local communities.
+- (b) Connecting institutions of higher education with local communities to address development challenges through appropriate technologies.
+- (c) Strengthening India’s scientific research institutions in order to make India a scientific and technological power.
+- (d) Developing human capital by allocating special funds for health care and education of rural and urban poor, and organizing skill development programmes and vocational training for
 
 **Raw text (unparsed):**
 ```text
@@ -2886,29 +2526,7 @@ are assented to by the President.
 (d) the power of the Judiciary to review its
 own judgements given in similar
 or different cases.
-```
 
-## Q93
-```yaml
-id: PRE-2017-GS1-093
-phase: prelims
-year: 2017
-paper: gs-paper-1
-number: 93
-page: 33
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 3. With reference to Indian freedom struggle,
 consider the following events :
 ds Mutiny in Royal Indian Navy
@@ -3084,29 +2702,7 @@ people.
 (d) A device for strengthening the hands of
 the head of the Government -whose hold
 over the people is in a state of decline.
-```
 
-## Q99
-```yaml
-id: PRE-2017-GS1-099
-phase: prelims
-year: 2017
-paper: gs-paper-1
-number: 99
-page: 35
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 00. Which one of the following is not a feature of
 Indian federalism ?
 (a) There is an independent judiciary in

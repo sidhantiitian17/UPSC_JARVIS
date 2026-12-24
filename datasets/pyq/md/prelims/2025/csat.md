@@ -12,7 +12,7 @@ source_sha256: 3460ec564c041873eda241230f8e8b1db3ac2c5d46c71986d9455f267e029eb6
 retrieved_at: '2026-11-01T10:25:15Z'
 page_count: 48
 parser: pyq-tools 0.1.0
-question_count: 59
+question_count: 67
 expected_question_count: 80
 verified_count: 0
 ---
@@ -970,6 +970,29 @@ saa Faery FS Ser BE 2
 (c) et
 (dd)
 A)
+```
+
+## Q32
+```yaml
+id: PRE-2025-CSAT-032
+phase: prelims
+year: 2025
+paper: csat
+number: 32
+page: 17
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 32. With reference to the above passage, the
 following assumptions have been made :
 if Higher education is a _ constantly
@@ -1166,29 +1189,7 @@ tags: []
 (b) QRPS
 (c) QRSP
 (d) SPQR
-```
 
-## Q39
-```yaml
-id: PRE-2025-CSAT-039
-phase: prelims
-year: 2025
-paper: csat
-number: 39
-page: 21
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 ». A tram overtakes 2 persons X and Y walking
 at an average speed of 3 km/hr and 4 km/hr in
 the same direction and completely passes
@@ -1390,7 +1391,29 @@ Cs ee
 (b) Q
 or OR
 : (d) Cannot be concluded
+```
 
+## Q50
+```yaml
+id: PRE-2025-CSAT-050
+phase: prelims
+year: 2025
+paper: csat
+number: 50
+page: 25
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 50. Three teams P, Q, R participated in a
 tournament in which the teams play with one
 another exactly once. A win fetches a team
@@ -1411,33 +1434,62 @@ correct ?
 (c) BothI and II
 (d) Neither I nor II
 LVPK -T-PST ( 27 -
-Directions for the following 4 (four) items :
-Read the following two passages and answer the
-items that follow the passages. Your answer to these
 ```
 
-## Q46
+## Q51
 ```yaml
-id: PRE-2025-CSAT-046
+id: PRE-2025-CSAT-051
 phase: prelims
 year: 2025
 paper: csat
-number: 46
+number: 51
 page: 27
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
+review_flags:
+- page-unconfirmed
 ```
 
-**Question.** 
+**Question.** Directions for the following 4 (four) items :
+Read the following two passages and answer the
+items that follow the passages. Your answer to these
+items should be based on the passages only.
+
+Passage - 1
+
+It is hard to predict how changes in the
+climate and the atmosphere’s chemistry will
+affect the prevalence and _ virulence of
+agricultural diseases. But there is a risk that
+such changes will make some plant infections
+more common in all climatic zones, perhaps
+catastrophically so. Part of the problem is that
+centuries of selective breeding have refined the
+genomes of most high-value crops. They are
+spectacular at growing in today’s conditions but
+genetic variations that are not immediately
+useful to them have been bred out. This is good
+for yields but bad for coping with changes. A
+minor disease or even an unknown one could
+suddenly rampage through a genetically honed
+crop.
+
+Which one of the following statements best
+reflects the central idea conveyed by the
+passage ?
+
+- (a) Global climate change adversely affects the productivity of crops.
+- (b) Our total dependence on genetically honed crops entails possible food insecurity.
+- (c) Our food security should not depend on agricultural productivity alone.
+- (d) Genetically honed crops should be replaced with their wild varieties in our present cultivation practices.
 
 **Raw text (unparsed):**
 ```text
-LVPK -T-PST ( 27 -
 Directions for the following 4 (four) items :
 Read the following two passages and answer the
 items that follow the passages. Your answer to these
@@ -1478,13 +1530,13 @@ replaced with their wild varieties in our
 present cultivation practices.
 ```
 
-## Q47
+## Q52
 ```yaml
-id: PRE-2025-CSAT-047
+id: PRE-2025-CSAT-052
 phase: prelims
 year: 2025
 paper: csat
-number: 47
+number: 52
 page: 28
 marks: null
 negative_marks: null
@@ -1514,24 +1566,51 @@ Which of the above assumptions is/are valid ?
 (d) Neither I nor II
 ```
 
-## Q48
+## Q53
 ```yaml
-id: PRE-2025-CSAT-048
+id: PRE-2025-CSAT-053
 phase: prelims
 year: 2025
 paper: csat
-number: 48
+number: 53
 page: 29
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** Passage — 2
+
+“A good statesman, like any other sensible
+human being, learns more from his opponents
+than from his fervent supporters. For his
+supporters will push him to disaster unless his
+opponents show him where the dangers are. So if
+he is wise he will often pray to be delivered from
+his friends, because they will ruin him. But,
+though it hurts, he ought also to pray never to be
+left without opponents; for they keep him on the
+path of reason and good sense. The national
+unity of free people depends upon a sufficiently
+even balance of political power to make it
+impracticable for the administration to be
+arbitrary and for opposition to be revolutionary
+and irreconcilable.”
+
+LVPK -T-PST (29 -
+
+Which one of the following statements best
+reflects the critical message conveyed by the
+author of the passage ?
+
+- (a) Without opposition parties, the administration in a democracy gets to become more responsible.
+- (b) Democracy needs to have revolutionaries in opposition to keep the government alert.
+- (c) Rulers in a democracy need the support of opposition for their political survival.
+- (d) In a democracy, the opposition is indispensable for the balance of political power and good governance.
 
 **Raw text (unparsed):**
 ```text
@@ -1572,24 +1651,37 @@ indispensable for the balance of political
 power and good governance.
 ```
 
-## Q49
+## Q54
 ```yaml
-id: PRE-2025-CSAT-049
+id: PRE-2025-CSAT-054
 phase: prelims
 year: 2025
 paper: csat
-number: 49
+number: 54
 page: 29
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** With reference to the above passage, the
+following assumptions have been made :
+I, In a democracy, a strong opposition is
+|
+required only if the Head of Government
+is indifferent.
+II. The more aggressive the opposition, the
+better is the governance in a democracy.
+Which of the above assumptions is/are valid ?
+
+- (a) Loply
+- (b) II only
+- (c) BothI
+- (d) Neither I nor II
 
 **Raw text (unparsed):**
 ```text
@@ -1608,13 +1700,13 @@ Which of the above assumptions is/are valid ?
 (d) Neither I nor II
 ```
 
-## Q50
+## Q55
 ```yaml
-id: PRE-2025-CSAT-050
+id: PRE-2025-CSAT-055
 phase: prelims
 year: 2025
 paper: csat
-number: 50
+number: 55
 page: 29
 marks: null
 negative_marks: null
@@ -1629,8 +1721,6 @@ tags: []
 
 **Raw text (unparsed):**
 ```text
--A)
-
 55. P is the brother of Q and R. S is R’s mother. T | 58
 is P’s father. How many of the following
 statements are definitely true ?
@@ -1648,27 +1738,36 @@ below : 59
 (d) Only five
 ```
 
-## Q51
+## Q56
 ```yaml
-id: PRE-2025-CSAT-051
+id: PRE-2025-CSAT-056
 phase: prelims
 year: 2025
 paper: csat
-number: 51
+number: 56
 page: 31
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** If NO is coded as 210, NOT is coded as 4200
+and NOTE is coded as 21000, then how is
+NOTES coded ?
+
+- (a) 3899000
+- (b) 420000
+- (c) 440000
+- (d) 680000
 
 **Raw text (unparsed):**
 ```text
+-A)
+
 56. If NO is coded as 210, NOT is coded as 4200
 and NOTE is coded as 21000, then how is
 NOTES coded ?
@@ -1678,24 +1777,31 @@ NOTES coded ?
 (d) 680000
 ```
 
-## Q52
+## Q57
 ```yaml
-id: PRE-2025-CSAT-052
+id: PRE-2025-CSAT-057
 phase: prelims
 year: 2025
 paper: csat
-number: 52
+number: 57
 page: 31
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** If FRANCE is coded as 654321 and|60
+GERMANY is coded as 9158437, then how is
+YEMEN coded ?
+
+- (a) 54321
+- (b) 81913
+- (c) 71913
+- (d) 71813
 
 **Raw text (unparsed):**
 ```text
@@ -1708,13 +1814,13 @@ YEMEN coded ?
 (d) 71813
 ```
 
-## Q53
+## Q58
 ```yaml
-id: PRE-2025-CSAT-053
+id: PRE-2025-CSAT-058
 phase: prelims
 year: 2025
 paper: csat
-number: 53
+number: 58
 page: 31
 marks: null
 negative_marks: null
@@ -1783,7 +1889,29 @@ revenues for the State — which in turn, can be
 used for greater welfare for the marginalized and
 creating a more level playing field in terms of
 opportunities.
+```
 
+## Q61
+```yaml
+id: PRE-2025-CSAT-061
+phase: prelims
+year: 2025
+paper: csat
+number: 61
+page: 31
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 61. Which one of the following statements best
 reflects the critical message conveyed by the
 author of the passage ?
@@ -1799,15 +1927,17 @@ corporate capitalism.
 (d) Corporate capitalism and democracy
 have mutual dependence for their
 continued existence.
+
+LVPK -T-PST
 ```
 
-## Q54
+## Q62
 ```yaml
-id: PRE-2025-CSAT-054
+id: PRE-2025-CSAT-062
 phase: prelims
 year: 2025
 paper: csat
-number: 54
+number: 62
 page: 33
 marks: null
 negative_marks: null
@@ -1822,7 +1952,6 @@ tags: []
 
 **Raw text (unparsed):**
 ```text
-LVPK -T-PST
 62. With reference to the above passage, the
 following assumptions have been made :
 L Corporate capitalism promotes the
@@ -1837,15 +1966,19 @@ Which of the above assumptions is/are valid ?
 (c) BothIand II
 (d) Neither I nor II
 Passage —- 2
+
+“A network of voluntary associations stands
+as a ‘buffer’ between the relatively powerless
+individual and the potentially powerful State.”
 ```
 
-## Q55
+## Q63
 ```yaml
-id: PRE-2025-CSAT-055
+id: PRE-2025-CSAT-063
 phase: prelims
 year: 2025
 paper: csat
-number: 55
+number: 63
 page: 33
 marks: null
 negative_marks: null
@@ -1860,10 +1993,6 @@ tags: []
 
 **Raw text (unparsed):**
 ```text
-“A network of voluntary associations stands
-as a ‘buffer’ between the relatively powerless
-individual and the potentially powerful State.”
-
 63. Which one of the following statements reflects
 the best explanation of the above passage ?
 (a) It emphasizes the inability of the State
@@ -1880,7 +2009,29 @@ participate in the common endeavour.
 loyalties and allegiance.
 
 -A)
+```
 
+## Q64
+```yaml
+id: PRE-2025-CSAT-064
+phase: prelims
+year: 2025
+paper: csat
+number: 64
+page: 33
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 64. Consider the following statements :
 I. There exists a natural number which
 when increased by 50% can have its
@@ -1896,13 +2047,13 @@ correct ?
 (d) Neither I nor II
 ```
 
-## Q56
+## Q65
 ```yaml
-id: PRE-2025-CSAT-056
+id: PRE-2025-CSAT-065
 phase: prelims
 year: 2025
 paper: csat
-number: 56
+number: 65
 page: 35
 marks: null
 negative_marks: null
@@ -1929,7 +2080,38 @@ covered by the person ?
 (b) 25km
 (c) 31km
 37km
+```
 
+## Q66
+```yaml
+id: PRE-2025-CSAT-066
+phase: prelims
+year: 2025
+paper: csat
+number: 66
+page: 35
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+review_flags:
+- number-unconfirmed
+```
+
+**Question.** In a certain code if 64 is written as 343 and
+216 is written as 729, then how is 512 written
+in that code ?
+
+- (a) 1000
+- (b) 1831
+- (c) 1728
+- (d) 2197
+
+**Raw text (unparsed):**
+```text
 66. In a certain code if 64 is written as 343 and
 216 is written as 729, then how is 512 written
 in that code ?
@@ -1939,13 +2121,13 @@ in that code ?
 (d) 2197
 ```
 
-## Q57
+## Q67
 ```yaml
-id: PRE-2025-CSAT-057
+id: PRE-2025-CSAT-067
 phase: prelims
 year: 2025
 paper: csat
-number: 57
+number: 67
 page: 35
 marks: null
 negative_marks: null
@@ -1960,7 +2142,6 @@ tags: []
 
 **Raw text (unparsed):**
 ```text
-LVPK -T-PST (35-
 67. What is the remainder when
 93 + 944954964... + 9100
 is divided by 6 ?
@@ -1969,6 +2150,46 @@ is divided by 6 ?
 
 2
 2
+```
+
+## Q68
+```yaml
+id: PRE-2025-CSAT-068
+phase: prelims
+year: 2025
+paper: csat
+number: 68
+page: 35
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+```
+
+**Question.** A question is given followed by two
+Statements I and II. Consider the Question
+and the Statements and mark the correct
+option.
+Question :
+|
+What is the smallest 1-digit number having
+exactly 4 distinct factors ?
+StatementI: 2 is one of the factors.
+Statement II: 3 is one of the factors.
+Which one of the following is correct in respect
+of the above Question and the Statements ?
+
+- (a) The Question can be answered by using one of the Statements alone, but cannot be using the other statement alone.
+- (b) The Question can be answered by using either Statement alone.
+- (c) The Question can be answered by using both the Statements together, but cannot be answered using either Statement alone.
+- (d) The Question can be answered even without using any of the Statements.
+
+**Raw text (unparsed):**
+```text
+LVPK -T-PST (35-
 
 68. A question is given followed by two
 Statements I and II. Consider the Question
@@ -1996,24 +2217,43 @@ Statement alone.
 without using any of the Statements.
 ```
 
-## Q58
+## Q69
 ```yaml
-id: PRE-2025-CSAT-058
+id: PRE-2025-CSAT-069
 phase: prelims
 year: 2025
 paper: csat
-number: 58
+number: 69
 page: 35
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
+review_flags:
+- page-unconfirmed
 ```
 
-**Question.** 
+**Question.** A question is given followed by two
+Statements I and II. Consider the Question
+| and the Statements and mark the correct
+|
+option.
+Question :
+Let P, Q, R, S be distinct non-zero digits. If
+PP x PQ = RRSS, where P < 3 and Q < 4,
+then what is Q equal to ?
+StatementI: R=1.
+Statement IT: S=2.
+Which one of the following is correct in respect
+of the above Question and the Statements ?
+
+- (a) The Question can be answered by using one of the Statements alone, but cannot be answered using the other statement alone.
+- (b) The Question can be answered by using either Statement alone.
+- (c) The Question can be answered by using both the Statements together, but cannot be answered using either Statement alone.
+- (d) The Question can be answered even without using any of the Statements.
 
 **Raw text (unparsed):**
 ```text
@@ -2046,28 +2286,45 @@ Statement alone.
 without using any of the Statements.
 ```
 
-## Q59
+## Q70
 ```yaml
-id: PRE-2025-CSAT-059
+id: PRE-2025-CSAT-070
 phase: prelims
 year: 2025
 paper: csat
-number: 59
+number: 70
 page: 37
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** A question is given followed by two
+Statements I and II. Consider the Question
+and the Statements and mark the correct
+option.
+|
+Question :
+How is Q related to P?
+StatementI: Phas two sisters, R and S.
+Statement II: R’s father is the brother of Q.
+|
+Which one of the following is correct in respect
+of the above Question and the Statements ?
+
+- (a) The Question can be answered by using one of the Statements alone, but cannot be answered using the other statement alone.
+- (b) The Question can be answered by using either Statement alone.
+- (c) The Question can be answered by using both the Statements together, but cannot be answered using either Statement alone.
+- (d) The Question cannot be answered even using any of the Statements.
 
 **Raw text (unparsed):**
 ```text
 LVPK -T-PST (37-
+
 70. A question is given followed by two
 Statements I and II. Consider the Question
 and the Statements and mark the correct
@@ -2094,24 +2351,54 @@ Statement alone.
 using any of the Statements.
 ```
 
-## Q60
+## Q71
 ```yaml
-id: PRE-2025-CSAT-060
+id: PRE-2025-CSAT-071
 phase: prelims
 year: 2025
 paper: csat
-number: 60
+number: 71
 page: 37
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
+review_flags:
+- page-unconfirmed
 ```
 
-**Question.** 
+**Question.** -A)
+
+Directions for the following 2 (two) items :
+Read the following two passages and answer the
+items that follow the passages. Your answers to these
+items should be based on the passages only.
+Passage - 1
+A single number for inflation is an
+aggregate across different commodities and
+services — the price rise differs for different
+items of consumption. So, the single number is
+arrived at by assigning weights to different
+commodities and services. For WPI, the weights
+in production are used; for CPI, the consumption
+basket is used. But people are not homogeneous.
+The consumption basket is vastly different for
+the poor, the middle classes, and the rich. Hence,
+the CPI is different for each of these classes and
+a composite index requires averaging the
+baskets.
+
+Which one of the following statements best
+reflects the most logical, rational and crucial
+message conveyed by the passage ?
+
+- (a) We must use WPI exclusively in measuring price rise and CPI should be done away with.
+- (b) The present calculation of inflation rate does not correctly measure price rise of individual item/commodity.
+- (c) Inflation data under-presents services in the consumption basket.
+- (d) Knowledge of inflation rate is not really of any use to anybody in the country.
 
 **Raw text (unparsed):**
 ```text
@@ -2151,24 +2438,48 @@ the consumption basket.
 of any use to anybody in the country.
 ```
 
-## Q61
+## Q72
 ```yaml
-id: PRE-2025-CSAT-061
+id: PRE-2025-CSAT-072
 phase: prelims
 year: 2025
 paper: csat
-number: 61
+number: 72
 page: 39
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
+review_flags:
+- page-unconfirmed
 ```
 
-**Question.** 
+**Question.** LVPK -T-PST (39.
+Passage - 2
+Trust stands commonly defined
+as being vulnerable to others.
+Entrepreneurship implies trust in others
+and willingness to expose oneself to
+betrayal. Trust in expert systems is the
+essence of globalizing behaviour; trust itself
+emerges as a super-commodity in the social
+market and defines the characteristics of
+goods and services in a global market.
+Trusting conduct also means holding others
+in good esteem, and an optimism that they
+are, or will be, competent in certain
+respects.
+
+Which one of the following statements best
+reflects the crux of the passage ?
+
+- (a) Trustworthiness cannot be expected in entrepreneurship.
+- (b) Trustworthy people. are the most vulnerable people.
+- (c) No economic activity is possible without being exposed to betrayal.
+- (d) Trust is important though it entails risk. fh.)
 
 **Raw text (unparsed):**
 ```text
@@ -2201,24 +2512,45 @@ risk.
 fh.)
 ```
 
-## Q62
+## Q73
 ```yaml
-id: PRE-2025-CSAT-062
+id: PRE-2025-CSAT-073
 phase: prelims
 year: 2025
 paper: csat
-number: 62
+number: 73
 page: 40
 marks: null
 negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
 ```
 
-**Question.** 
+**Question.** A question is given followed by two|'
+Statements I and II. Consider the Question
+and the Statements and mark the correct
+option.
+Question :
+In a football match, team P playing against Q
+was behind by 3 goals with 10 minutes
+remaining. Does team P win the match ?
+StatementI: Team P scored 4 goals in the
+last 10 minutes.
+
+Statement II: Team Q scored a total of
+4 goals in the match.
+
+Which one of the following is correct in respect
+:
+of the above Question and the Statements ?
+
+- (a) The Question can be answered by using one of the Statements alone, but cannot be answered using the other statement alone.
+- (b) The Question can be answered by using either Statement alone.
+- (c) The Question can be answered by using both the Statements together, but cannot be answered using either Statement alone.
+- (d) The Question cannot be answered even using any of the Statements.
 
 **Raw text (unparsed):**
 ```text
@@ -2256,13 +2588,13 @@ Statement alone.
 using any of the Statements.
 ```
 
-## Q63
+## Q74
 ```yaml
-id: PRE-2025-CSAT-063
+id: PRE-2025-CSAT-074
 phase: prelims
 year: 2025
 paper: csat
-number: 63
+number: 74
 page: 41
 marks: null
 negative_marks: null
@@ -2277,7 +2609,6 @@ tags: []
 
 **Raw text (unparsed):**
 ```text
-LVPK -T-PST (41.
 74. A question is given followed by two
 Statements I and II. Consider the Question
 and the Statements and mark the correct
@@ -2296,7 +2627,8 @@ be answered using the other statement
 alone.
 (b) The Question can be answered by using
 either Statement alone.
-| (c) The Question can be answered by using
+|
+(c) The Question can be answered by using
 both the Statements together, but
 cannot be answered using either
 Statement alone.
@@ -2304,13 +2636,13 @@ Statement alone.
 without using any of the Statements.
 ```
 
-## Q64
+## Q75
 ```yaml
-id: PRE-2025-CSAT-064
+id: PRE-2025-CSAT-075
 phase: prelims
 year: 2025
 paper: csat
-number: 64
+number: 75
 page: 41
 marks: null
 negative_marks: null
@@ -2342,13 +2674,13 @@ Which one of the following is correct ?
 insufficient data
 ```
 
-## Q65
+## Q76
 ```yaml
-id: PRE-2025-CSAT-065
+id: PRE-2025-CSAT-076
 phase: prelims
 year: 2025
 paper: csat
-number: 65
+number: 76
 page: 42
 marks: null
 negative_marks: null
@@ -2375,6 +2707,45 @@ Value-I = Value-II
 (d) Cannot be determined due to insufficient
 data
 
+LVPK -T-PST (41.
+```
+
+## Q77
+```yaml
+id: PRE-2025-CSAT-077
+phase: prelims
+year: 2025
+paper: csat
+number: 77
+page: 42
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+review_flags:
+- number-unconfirmed
+```
+
+**Question.** Consider a set of 11 numbers :
+Value-I = Minimum value of the average of
+the numbers of the set when they
+are consecutive integers = — 5.
+Value-II = Minimum value of the product
+of the numbers of the set when
+they are consecutive non-negative
+integers.
+Which one of the following is correct ?
+
+- (a) Value-I < Value-II ;
+- (b) Value-II < Value-I
+- (c) Value-I = Value-II
+- (d) Cannot be determined due to insufficient data ; LVPK -T-PST (43.
+
+**Raw text (unparsed):**
+```text
 77. Consider a set of 11 numbers :
 Value-I = Minimum value of the average of
 the numbers of the set when they
@@ -2393,13 +2764,13 @@ data
 LVPK -T-PST (43.
 ```
 
-## Q66
+## Q78
 ```yaml
-id: PRE-2025-CSAT-066
+id: PRE-2025-CSAT-078
 phase: prelims
 year: 2025
 paper: csat
-number: 66
+number: 78
 page: 43
 marks: null
 negative_marks: null
@@ -2421,7 +2792,29 @@ less than the average. What is the value of r ?
 (b) k-1
 (c)
 (d) k/2
+```
 
+## Q79
+```yaml
+id: PRE-2025-CSAT-079
+phase: prelims
+year: 2025
+paper: csat
+number: 79
+page: 43
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: failed
+tags: []
+```
+
+**Question.** 
+
+**Raw text (unparsed):**
+```text
 79. Let x be a real number between 0 and 1.
 Which of the following statements is/are
 correct ?
@@ -2435,7 +2828,39 @@ Tlonly |
 |
 (c) BothI and II
 (d) Neither I nor II
+```
 
+## Q80
+```yaml
+id: PRE-2025-CSAT-080
+phase: prelims
+year: 2025
+paper: csat
+number: 80
+page: 43
+marks: null
+negative_marks: null
+answer: null
+answer_source: none
+suggested_answer: null
+status: parsed
+tags: []
+review_flags:
+- page-unconfirmed
+```
+
+**Question.** The difference between any two natural
+numbers is 10. What can be said about the
+natural numbers which are divisible by 5 and
+lie between these two numbers ?
+
+- (a) There is only one such number.
+- (b) There are only two such numbers.
+- (c) There can be more than one such number.
+- (d) Nosuch number exists. LVPK -T-PST cod Hie feu we SPACE FOR ROUGH WORK
+
+**Raw text (unparsed):**
+```text
 80. The difference between any two natural
 numbers is 10. What can be said about the
 natural numbers which are divisible by 5 and

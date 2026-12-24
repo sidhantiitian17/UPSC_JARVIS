@@ -123,3 +123,9 @@ def test_faults_are_flagged(stem, options, flag):
 
 def test_clean_question_has_no_flag():
     assert text_flags("Which metal was used first here ?", OPTIONS) == []
+
+
+def test_a_question_whose_first_words_were_not_read_stays_failed():
+    raw = "33. strikes once at one o'clock and twice at two ?\n(a) 20\n(b) 24\n(c) 28\n(d) 30"
+    [seg] = repair_paper([Block(33, 9, raw)], {32, 34}, 80)
+    assert not seg.parsed and seg.raw == raw

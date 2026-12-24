@@ -12,7 +12,7 @@ source_sha256: ac6e2a110b93787b8442e325cd69553b8001f5e200617b0c97cd06428cf148e0
 retrieved_at: '2026-11-01T10:25:54Z'
 page_count: 48
 parser: pyq-tools 0.1.0
-question_count: 70
+question_count: 61
 expected_question_count: 80
 verified_count: 0
 ---
@@ -60,11 +60,38 @@ negative_marks: null
 answer: null
 answer_source: none
 suggested_answer: null
-status: failed
+status: parsed
 tags: []
+review_flags:
+- number-from-position
 ```
 
-**Question.** 
+**Question.** Passage — 2
+More than half of Indian women and almost
+a quarter of Indian men of working age suffer
+from anaemia. According to studies, they are
+anywhere from 5 — 15% less productive than they
+could be, as a result thereof. India also has the
+largest tuberculosis burden in the world, costing
+170 million workdays to the country annually.
+But what is just as important as lost productivity
+now is lost potential in the future. It is becoming
+increasingly clear that on many measures of
+cognitive ability, malnourished Indian children
+perform two or three times worse than their
+adequately nourished peers. For an economy that
+will be more dependent on highly skilled
+workers, this poses a significant challenge. And it
+is one that really should be addressed given
+India’s demographic outlook.
+
+. Which one of the following statements best
+reflects what is implied by the passage? _—.
+
+- (a) Education system must be strengthened in rural areas.
+- (b) Large scale and effective implementation of skill development ; programme is the need of the hour.
+- (c) For economic development, health and nutrition of only skilled workers needs special attention.
+- (d) For rapid economic growth as envisaged by us, attention should be paid to health and nutrition of the people.
 
 **Raw text (unparsed):**
 ```text
@@ -355,29 +382,7 @@ numbers| 2gainst the threat of uncertain outcomes fail. The
 1 F are| World cannot afford such recklessness on climate
 h that| change.
 2 value of
-```
 
-## Q11
-```yaml
-id: PRE-2023-CSAT-011
-phase: prelims
-year: 2023
-paper: csat
-number: 11
-page: 7
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 11. Which one of the following statements best
 reflects the crucial message conveyed by the
 author of the passage ?
@@ -608,29 +613,7 @@ surrounded by other cubes from each side ?
 (b) 25
 (c) 21
 (d) 18
-```
 
-## Q18
-```yaml
-id: PRE-2023-CSAT-018
-phase: prelims
-year: 2023
-paper: csat
-number: 18
-page: 11
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 9. How many distinct 8-digit numbers can be
 formed by rearranging the digits of the
 number 11223344 such that odd digits occupy
@@ -640,33 +623,6 @@ positions ?
 (b)
 (c) 36
 (d) 72
-). A, B, C working independently can do a piece
-of work in 8, 16 and 12 days respectively. A
-alone works on Monday, B alone works on
-Tuesday, C alone works on Wednesday; A
-```
-
-## Q19
-```yaml
-id: PRE-2023-CSAT-019
-phase: prelims
-year: 2023
-paper: csat
-number: 19
-page: 11
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 ). A, B, C working independently can do a piece
 of work in 8, 16 and 12 days respectively. A
 alone works on Monday, B alone works on
@@ -855,29 +811,7 @@ digits of the resulting number ?
 (b) 80
 (c) 81
 (d) 100
-```
 
-## Q27
-```yaml
-id: PRE-2023-CSAT-027
-phase: prelims
-year: 2023
-paper: csat
-number: 27
-page: 15
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 ‘9. What is the sum of all digits which appear in
 all the integers from 10 to 100 ?
 (a) 855
@@ -1257,29 +1191,7 @@ correct ?
 (b) 2only
 (c)
 (d) Neither 1 nor 2
-```
 
-## Q42
-```yaml
-id: PRE-2023-CSAT-042
-phase: prelims
-year: 2023
-paper: csat
-number: 42
-page: 23
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 a.
 Passage - 2
 A global analysis of nitrogen use efficiency —
@@ -2212,29 +2124,7 @@ goal of the state ?
 (b) Health of body and mind
 (c) Communal harmony
 (d) Liberty
-```
 
-## Q74
-```yaml
-id: PRE-2023-CSAT-074
-phase: prelims
-year: 2023
-paper: csat
-number: 74
-page: 41
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 4. What is the remainder if 219 is divided by
 67
 (a) 0O
@@ -2251,15 +2141,28 @@ sequence ?
 (b) CDAB
 (c) DCCA
 (d) DDCA
+
+76. AB and CD are 2-digit numbers. Multiplying | 78
+AB with CD results in a 3-digit number DEF.
+Adding DEF to another 3-digit number GHI
+results in 975. Further A, B, C, D, E, F, G, H, I
+are distinct digits. If E = 0, F = 8, then what is
+A+B+C equal to?
+(a) 6
+7
+ic) 8
+9
+
+79
 ```
 
-## Q75
+## Q77
 ```yaml
-id: PRE-2023-CSAT-075
+id: PRE-2023-CSAT-077
 phase: prelims
 year: 2023
 paper: csat
-number: 75
+number: 77
 page: 42
 marks: null
 negative_marks: null
@@ -2274,18 +2177,6 @@ tags: []
 
 **Raw text (unparsed):**
 ```text
-76. AB and CD are 2-digit numbers. Multiplying | 78
-AB with CD results in a 3-digit number DEF.
-Adding DEF to another 3-digit number GHI
-results in 975. Further A, B, C, D, E, F, G, H, I
-are distinct digits. If E = 0, F = 8, then what is
-A+B+C equal to?
-(a) 6
-7
-ic) 8
-9
-
-79
 77. Consider the following statements in respect
 of five candidates P, Q, R, S and T. Two
 statements are true and one statement is
@@ -2307,29 +2198,7 @@ below :
 (b) 2only
 (c) Both1land2
 (d) Neither 1 nor 2
-```
 
-## Q76
-```yaml
-id: PRE-2023-CSAT-076
-phase: prelims
-year: 2023
-paper: csat
-number: 76
-page: 43
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 3. Let P, Q, R, S and T be five statements such
 that :
 I. IfPis true, then both Q and S are true.
@@ -2344,33 +2213,6 @@ below :
 (b) 2only
 (c) 2
 (d) Neither 1 nor 2
-of dimensions 7 cm x 5 cm x 3 cm is
-painted red, green and blue colour on each
-pair of opposite faces of dimensions
-7-cm x 5-em, 5 cm x 3 cm, 7 cm x 3 cm
-```
-
-## Q77
-```yaml
-id: PRE-2023-CSAT-077
-phase: prelims
-year: 2023
-paper: csat
-number: 77
-page: 43
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 of dimensions 7 cm x 5 cm x 3 cm is
 painted red, green and blue colour on each
 pair of opposite faces of dimensions
@@ -2390,33 +2232,6 @@ below :
 (b) 2only
 (c) Both1and2
 (d) Neither 1 nor 2
-). The letters of the word
-are arranged
-alphabetically in reverse order. How many
-positions of the letter/letters will remain
-```
-
-## Q78
-```yaml
-id: PRE-2023-CSAT-078
-phase: prelims
-year: 2023
-paper: csat
-number: 78
-page: 43
-marks: null
-negative_marks: null
-answer: null
-answer_source: none
-suggested_answer: null
-status: failed
-tags: []
-```
-
-**Question.** 
-
-**Raw text (unparsed):**
-```text
 ). The letters of the word
 are arranged
 alphabetically in reverse order. How many

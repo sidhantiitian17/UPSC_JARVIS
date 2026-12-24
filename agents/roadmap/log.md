@@ -112,3 +112,4 @@ Append-only. One line per event. Never edit past entries.
 | 2026-12-25 | WU-P09-212 ready-for-review | Joined batch 1 (seams, AI gateway, timer guards, UI mods, control agent). The control agent now obeys the gateway off and offline switches and daily limits, knows the Mods screen, and smoke link counts are twelve. |
 | 2026-12-25 | WU-P09-213 ready-for-review | Real-window check of batch 1: tightened the compact sidebar so the timer fits with twelve links, and the launch smoke skips the new after-gate break. |
 | 2026-12-25 | WU-P09-214 ready-for-review | Shared screen-count test now expects twelve (Mods and Agent screens). |
+| 2026-12-25 | WU-P04-410 ready-for-review | Prelims records cut again from their stored raw text: readable questions 820 to 1,062, failed 767 to 550. Nothing filled in; unclear text stays failed; no parsed question changed. |

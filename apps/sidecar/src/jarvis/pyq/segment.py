@@ -224,7 +224,9 @@ def _list_problem(lines: list[str]) -> tuple[str | None, int]:
 
 def problem(stem_lines: list[str], options: list[str]) -> str | None:
     """Why this cut cannot be trusted, or None. Never tries to mend it."""
-    if _words(stem_lines) < 3:
+    first = next((x for x in stem_lines if not _JUNK_LINE.match(x)), "")
+    # A lower-case start means that the words before it were not read.
+    if _words(stem_lines) < 3 or re.match(r"\W*[a-z]{2,}", first):
         return "stem"
     if any(not re.search(r"\w", o) or len(o) > _MAX_OPTION for o in options):
         return "empty-option"
@@ -394,8 +396,8 @@ def _with_leftovers(blocks, lines, owner, found, picks, lo, hi) -> list[Segment]
 
 
 NUMBER_FLAGS = frozenset({"number-unconfirmed", "number-from-position"})
-# These stop a question from being scored or keyed until the owner has settled them.
-HOLD_FLAGS = NUMBER_FLAGS | {"duplicate-options", "merged-question"}
+# These stop a question from being verified, scored or keyed until the owner has compared it with the booklet.
+HOLD_FLAGS = NUMBER_FLAGS | {"duplicate-options", "merged-question", "recovered"}
 
 _NOISE_LINE = re.compile(r"^(?:[\s|_~.,;:'‘’`)\-—>*°]+|\w)$")
 _NOISE_TEXT = re.compile(
