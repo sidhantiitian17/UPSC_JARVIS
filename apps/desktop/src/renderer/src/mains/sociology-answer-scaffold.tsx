@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { Button } from '../components/ui/button'
+import { SociologyGroundedPanel } from './sociology-grounded-panel'
 import { detectDirective, GUIDES, type Directive } from './directive-guide'
 import {
   composeSociologyNotes,
@@ -16,12 +17,16 @@ export function SociologyAnswerScaffold({
   prompt,
   disabled,
   remaining,
-  onAppend
+  onAppend,
+  draft,
+  onGroundedAppend
 }: {
   prompt?: unknown
   disabled: boolean
   remaining: number
   onAppend: (text: string) => void
+  draft?: string
+  onGroundedAppend?: (note: string, expectedDraft: string) => void
 }): React.JSX.Element {
   const id = useId()
   const [paper, setPaper] = useState<SociologyPaper>('I')
@@ -96,6 +101,16 @@ export function SociologyAnswerScaffold({
             ? `Possible leading directive: ${suggestion}. Confirm it yourself; text matching is not semantic interpretation.`
             : 'Choose the directive manually; no clear single leading directive was detected.'}
         </p>
+        {draft !== undefined && onGroundedAppend && (
+          <SociologyGroundedPanel
+            key={paper}
+            paper={paper}
+            draft={draft}
+            disabled={disabled}
+            remaining={remaining}
+            onAppend={onGroundedAppend}
+          />
+        )}
         <fieldset disabled={disabled} className="flex flex-col gap-3">
           <legend className="sr-only">Your optional notes</legend>
           {SECTIONS.map(([key, label]) => (

@@ -951,6 +951,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/interview/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Context */
+        get: operations["context_interview_context_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/route": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Route */
+        get: operations["route_interview_route_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/turn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turn */
+        post: operations["turn_interview_turn_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/lecture-search/approve": {
         parameters: {
             query?: never;
@@ -2229,6 +2280,57 @@ export interface paths {
         put?: never;
         /** Next Timed Set Question */
         post: operations["next_timed_set_question_mains_sets_current_next_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/sociology/grounded/append-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Append */
+        post: operations["append_mains_sociology_grounded_append_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/sociology/grounded/catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catalogue */
+        get: operations["catalogue_mains_sociology_grounded_catalogue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/sociology/grounded/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["preview_mains_sociology_grounded_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4518,6 +4620,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/syllabus/custom-optional/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Custom Optional */
+        post: operations["preview_custom_optional_syllabus_custom_optional_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/syllabus/reload": {
         parameters: {
             query?: never;
@@ -4642,6 +4761,37 @@ export interface components {
             title: string;
             /** Warning */
             warning?: string | null;
+        };
+        /** AddedNode */
+        AddedNode: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "paper" | "subject" | "topic" | "microtheme";
+            /**
+             * Paper
+             * @enum {string}
+             */
+            paper: "CUSTOM-OPT1" | "CUSTOM-OPT2";
+            /** Parent Id */
+            parent_id: string | null;
+            /**
+             * Reviewed
+             * @default false
+             * @constant
+             */
+            reviewed: false;
+            /**
+             * Source
+             * @default owner
+             * @constant
+             */
+            source: "owner";
+            /** Title */
+            title: string;
         };
         /** AiTestOut */
         AiTestOut: {
@@ -4815,6 +4965,17 @@ export interface components {
             app: string;
             /** Minutes */
             minutes: number;
+        };
+        /** AppendOut */
+        AppendOut: {
+            /** Append Text */
+            append_text: string;
+            /**
+             * Status
+             * @default owner-note-only
+             * @constant
+             */
+            status: "owner-note-only";
         };
         /** Approve */
         Approve: {
@@ -5335,6 +5496,11 @@ export interface components {
             stakeholders: components["schemas"]["Stakeholder"][];
             /** Tradeoffs */
             tradeoffs: string;
+        };
+        /** Catalogue */
+        Catalogue: {
+            /** Nodes */
+            nodes: components["schemas"]["Node"][];
         };
         /** CategoryOut */
         CategoryOut: {
@@ -6384,6 +6550,28 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** Evidence */
+        Evidence: {
+            /** Kind */
+            kind: string;
+            /** Node Id */
+            node_id: string;
+            /**
+             * Paper
+             * @enum {string}
+             */
+            paper: "I" | "II";
+            /** Reviewed */
+            reviewed: boolean;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "theory" | "counterpoint" | "indian-context";
+            source: components["schemas"]["SourceEvidence"];
+            /** Title */
+            title: string;
+        };
         /** EvidenceAttach */
         EvidenceAttach: {
             /** Char End */
@@ -6795,6 +6983,21 @@ export interface components {
             review_remaining_today: number;
             today_preview: components["schemas"]["PlanOut"] | null;
         };
+        /** Impact */
+        Impact: {
+            /** Active Node Links */
+            active_node_links: number;
+            /** Active Nodes */
+            active_nodes: number;
+            /** Stored Ca Approval Records */
+            stored_ca_approval_records: number;
+            /** Stored Ca Practice Bindings */
+            stored_ca_practice_bindings: number;
+            /** Stored Source Reference Records */
+            stored_source_reference_records: number;
+            /** Stored Topic Schedule Collections */
+            stored_topic_schedule_collections: number;
+        };
         /** ImportIn */
         ImportIn: {
             /** Root */
@@ -6845,6 +7048,54 @@ export interface components {
             tomorrow: components["schemas"]["IntentionOut"] | null;
             /** Tomorrow Date */
             tomorrow_date: string;
+        };
+        /** InterviewContext */
+        InterviewContext: {
+            /** Context Revision */
+            context_revision: string;
+            /** Evidence */
+            evidence: components["schemas"]["InterviewEvidence"][];
+            /** Omitted Topics */
+            omitted_topics: number;
+            /** Roster Available */
+            roster_available: boolean;
+            /** Topics */
+            topics: components["schemas"]["InterviewTopic"][];
+            /** Window Days */
+            window_days: number;
+        };
+        /** InterviewEvidence */
+        InterviewEvidence: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "checked_study" | "pyq_mistakes" | "due_reviews" | "mains_submissions";
+            /** Mapped */
+            mapped: number;
+            /** Observed */
+            observed: number;
+            /** Unmapped */
+            unmapped: number;
+        };
+        /** InterviewSignal */
+        InterviewSignal: {
+            /** Count */
+            count: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "checked_study" | "pyq_mistakes" | "due_reviews" | "mains_submissions";
+        };
+        /** InterviewTopic */
+        InterviewTopic: {
+            /** Id */
+            id: string;
+            /** Signals */
+            signals: components["schemas"]["InterviewSignal"][];
+            /** Title */
+            title: string;
         };
         /** LectureHit */
         LectureHit: {
@@ -7709,6 +7960,22 @@ export interface components {
             unassigned_cards: number;
             /** Unknown Cards */
             unknown_cards: number;
+        };
+        /** Node */
+        Node: {
+            /** Kind */
+            kind: string;
+            /** Node Id */
+            node_id: string;
+            /**
+             * Paper
+             * @enum {string}
+             */
+            paper: "I" | "II";
+            /** Reviewed */
+            reviewed: boolean;
+            /** Title */
+            title: string;
         };
         /** NodeCoverage */
         NodeCoverage: {
@@ -8666,20 +8933,6 @@ export interface components {
              */
             text_scale: 100 | 112 | 125 | 150 | 175 | 200;
         };
-        /** PreviewOut */
-        PreviewOut: {
-            manifest: components["schemas"]["PaperFormatIn"];
-            /** Preview Digest */
-            preview_digest: string;
-            /**
-             * Preview Only
-             * @default true
-             * @constant
-             */
-            preview_only: true;
-            /** Slots */
-            slots: components["schemas"]["PreviewSlot"][];
-        };
         /** PreviewRef */
         PreviewRef: {
             /** Preview Id */
@@ -9400,6 +9653,36 @@ export interface components {
             /** Quote */
             quote: string;
         };
+        /** Result */
+        Result: {
+            /** Context Revision */
+            context_revision: string;
+            /** Follow Up Of */
+            follow_up_of: number | null;
+            /**
+             * Panel Role
+             * @enum {string}
+             */
+            panel_role: "chair" | "policy" | "ethics" | "subject" | "experience";
+            /** Question */
+            question: string;
+            /** Revision */
+            revision: number;
+            /** Route Revision */
+            route_revision: string;
+            /** Session Id */
+            session_id: string;
+            /**
+             * Status
+             * @default question
+             * @constant
+             */
+            status: "question";
+            /** Topic Id */
+            topic_id: string | null;
+            /** Turn Id */
+            turn_id: string;
+        };
         /** ResultOut */
         ResultOut: {
             /** Correct */
@@ -9662,6 +9945,22 @@ export interface components {
             target_retention: number;
             /** Total Cards */
             total_cards: number;
+        };
+        /** Route */
+        Route: {
+            /** Endpoint */
+            endpoint?: string | null;
+            /** Model */
+            model?: string | null;
+            /** Provider */
+            provider?: "owner-local" | null;
+            /** Revision */
+            revision?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ready" | "not_connected";
         };
         /** Row */
         Row: {
@@ -11538,6 +11837,20 @@ export interface components {
         jarvis__mains__ethics_case__View: {
             draft: components["schemas"]["jarvis__mains__ethics_case__Draft"] | null;
         };
+        /** PreviewOut */
+        jarvis__mains__non_gs_paper_artifact__PreviewOut: {
+            manifest: components["schemas"]["PaperFormatIn"];
+            /** Preview Digest */
+            preview_digest: string;
+            /**
+             * Preview Only
+             * @default true
+             * @constant
+             */
+            preview_only: true;
+            /** Slots */
+            slots: components["schemas"]["PreviewSlot"][];
+        };
         /** Confirm */
         jarvis__mains__opinion_bank__Confirm: {
             /** Confirmed */
@@ -11613,6 +11926,18 @@ export interface components {
             chunk_id: number;
             /** Document Id */
             document_id: number;
+        };
+        /** PreviewOut */
+        jarvis__mains__sociology_grounded__PreviewOut: {
+            /**
+             * Paper
+             * @enum {string}
+             */
+            paper: "I" | "II";
+            /** Receipt */
+            receipt: string;
+            /** Sources */
+            sources: components["schemas"]["Evidence"][];
         };
         /** Create */
         jarvis__mains__value_bank__Create: {
@@ -11955,6 +12280,36 @@ export interface components {
         jarvis__routers__pyq__CalibrationOut: {
             first: components["schemas"]["CalibrationCohort"];
             repeats: components["schemas"]["CalibrationCohort"];
+        };
+        /** Preview */
+        jarvis__syllabus__custom_optional__Preview: {
+            /** Added */
+            added: components["schemas"]["AddedNode"][];
+            /** Added Count */
+            added_count: number;
+            /** Canonical Artifact */
+            canonical_artifact: string;
+            /** Current Generation */
+            current_generation: string;
+            /** Current Roster Digest */
+            current_roster_digest: string;
+            impact: components["schemas"]["Impact"];
+            /** Overlay Digest */
+            overlay_digest: string;
+            /**
+             * Removed Count
+             * @default 0
+             * @constant
+             */
+            removed_count: 0;
+            /**
+             * Status
+             * @default preview-only
+             * @constant
+             */
+            status: "preview-only";
+            /** Unchanged Count */
+            unchanged_count: number;
         };
         /** Status */
         jarvis__syllabus__source_reference__Status: {
@@ -14104,6 +14459,101 @@ export interface operations {
             };
         };
     };
+    context_interview_context_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewContext"];
+                };
+            };
+        };
+    };
+    route_interview_route_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Route"];
+                };
+            };
+        };
+    };
+    turn_interview_turn_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Angle
+                     * @enum {string}
+                     */
+                    angle: "general" | "policy" | "judgment" | "ethics" | "experience";
+                    /** Approved */
+                    approved: boolean;
+                    /** Context Revision */
+                    context_revision: string;
+                    /** Current Answer */
+                    current_answer: string;
+                    /** Current Question */
+                    current_question: string;
+                    /** History */
+                    history: {
+                        /** Answer */
+                        answer: string;
+                        /** Question */
+                        question: string;
+                    }[];
+                    /** Revision */
+                    revision: number;
+                    /** Route Revision */
+                    route_revision: string;
+                    /** Session Id */
+                    session_id: string;
+                    /** Topic Id */
+                    topic_id: string | null;
+                    /** Turn Id */
+                    turn_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Result"];
+                };
+            };
+        };
+    };
     approve_lecture_search_approve_post: {
         parameters: {
             query?: never;
@@ -16238,7 +16688,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PreviewOut"];
+                    "application/json": components["schemas"]["jarvis__mains__non_gs_paper_artifact__PreviewOut"];
                 };
             };
         };
@@ -17302,6 +17752,114 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    append_mains_sociology_grounded_append_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Confirmed */
+                    confirmed: boolean;
+                    /** Nodes */
+                    nodes: {
+                        /** Node Id */
+                        node_id: string;
+                        /**
+                         * Role
+                         * @enum {string}
+                         */
+                        role: "theory" | "counterpoint" | "indian-context";
+                    }[];
+                    /** Note */
+                    note: string;
+                    /**
+                     * Paper
+                     * @enum {string}
+                     */
+                    paper: "I" | "II";
+                    /** Receipt */
+                    receipt: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppendOut"];
+                };
+            };
+        };
+    };
+    catalogue_mains_sociology_grounded_catalogue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Catalogue"];
+                };
+            };
+        };
+    };
+    preview_mains_sociology_grounded_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Confirmed */
+                    confirmed: boolean;
+                    /** Nodes */
+                    nodes: {
+                        /** Node Id */
+                        node_id: string;
+                        /**
+                         * Role
+                         * @enum {string}
+                         */
+                        role: "theory" | "counterpoint" | "indian-context";
+                    }[];
+                    /**
+                     * Paper
+                     * @enum {string}
+                     */
+                    paper: "I" | "II";
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["jarvis__mains__sociology_grounded__PreviewOut"];
                 };
             };
         };
@@ -22080,6 +22638,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_custom_optional_syllabus_custom_optional_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format
+                     * @enum {string}
+                     */
+                    format: "json" | "yaml";
+                    /** Text */
+                    text: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["jarvis__syllabus__custom_optional__Preview"];
                 };
             };
         };

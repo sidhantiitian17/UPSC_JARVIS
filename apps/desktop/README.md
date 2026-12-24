@@ -69,3 +69,16 @@ A PDF signature check is not a guarantee that a document is valid or safe.
 Folder identity checks are a best-effort safety measure for normal local use,
 not an atomic confinement guarantee against a hostile process replacing paths.
 Do not choose folders controlled by other users or untrusted processes.
+
+### Upstream document converter source (candidate, not running)
+
+The original production source of [Ontology Anything / oa-convert](https://github.com/gogoymh/ontology-anything)
+by Minhyeong Yu, pinned at `23f64a2c986e772e331168e204ef5b048a91cb8d`, is retained
+without modification in [third_party/ontology-anything](../../third_party/ontology-anything/README.md).
+Apache-2.0 and Adobe CMap BSD licensing notices accompany the imported files.
+`python third_party/ontology-anything/verify_vendor.py` from the repository root
+checks source integrity. JARVIS does not run the upstream cloud extraction engine.
+The provisional DOCX boundary is fixture-tested only; actual Rust compilation,
+transitive licensing review, runtime isolation, owner file chooser and real document
+conversion are not yet verified. Existing study tracking continues to use its own
+checked SQLite receipts, not inferred ontology facts.

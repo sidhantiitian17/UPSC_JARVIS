@@ -25,6 +25,8 @@ from jarvis.routers import gate as gate_router
 from jarvis.routers import gate_supplements as gate_supplements_router
 from jarvis.routers import guards as guards_router
 from jarvis.routers import insights as insights_router
+from jarvis.routers import interview_context as interview_context_router
+from jarvis.routers import interview_turn as interview_turn_router
 from jarvis.routers import lecture_search as lecture_search_router
 from jarvis.routers import library as library_router
 from jarvis.routers import mains as mains_router
@@ -37,6 +39,7 @@ from jarvis.routers import pyq_explore as pyq_explore_router
 from jarvis.routers import review as review_router
 from jarvis.routers import sessions as sessions_router
 from jarvis.routers import settings as settings_router
+from jarvis.routers import sociology_grounded as sociology_grounded_router
 from jarvis.routers import speech as speech_router
 from jarvis.routers import study_agent as study_agent_router
 from jarvis.routers import syllabus as syllabus_router
@@ -93,6 +96,7 @@ def create_app(
 
     app.include_router(antigravity_pair.build_router(state, require_token))
     app.include_router(coach_router.build_router(state), dependencies=[Depends(require_token)])
+    app.include_router(interview_turn_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(speech_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(settings_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(lecture_search_router.build_router(state), dependencies=[Depends(require_token)])
@@ -111,6 +115,7 @@ def create_app(
     app.include_router(planner_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(mock_calendar_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(insights_router.build_router(state), dependencies=[Depends(require_token)])
+    app.include_router(interview_context_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(external_mocks_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(
         privacy_router.build_router(state, backup_token=backup_token), dependencies=[Depends(require_token)]
@@ -120,6 +125,7 @@ def create_app(
     app.include_router(pyq_explore_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(csat_router.build_router(), dependencies=[Depends(require_token)])
     app.include_router(mains_router.build_router(state), dependencies=[Depends(require_token)])
+    app.include_router(sociology_grounded_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(archive_association_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(opinions_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(value_bank_router.build_router(state), dependencies=[Depends(require_token)])

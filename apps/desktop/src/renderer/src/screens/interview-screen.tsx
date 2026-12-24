@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { OpinionBank } from '../opinions/opinion-bank'
+import { HomeStateInterviewPack } from '../interview/home-state-pack'
+import { AdaptiveInterviewPanel } from '../interview/adaptive-panel'
 import {
   buildPracticeQuestions,
   PANEL_STYLES,
@@ -18,6 +20,7 @@ const quietButton =
 type Rehearsal = { questions: PracticeQuestion[]; position: number }
 
 export function InterviewScreen(): React.JSX.Element {
+  const [adaptive, setAdaptive] = useState(false)
   const [rehearsal, setRehearsal] = useState<Rehearsal>()
   const [checklist, setChecklist] = useState(false)
   const [cleared, setCleared] = useState(false)
@@ -52,11 +55,28 @@ export function InterviewScreen(): React.JSX.Element {
         </p>
       </header>
       <p className="max-w-prose text-sm text-muted">
-        Original practice questions, not predictions. Rehearsal topics and drafts are not saved or
-        sent. Leaving this screen discards them. No score is assigned.
+        Original practice questions, not predictions. Rehearsal topics and drafts are not saved.
+        Classic and scripted practice stay local; optional model turns require explicit approval.
+        Leaving this screen discards them. No score is assigned.
       </p>
 
-      {rehearsal && question ? (
+      <div>
+        <button
+          type="button"
+          className={quietButton}
+          aria-expanded={adaptive}
+          onClick={() => {
+            setRehearsal(undefined)
+            setCleared(false)
+            setAdaptive(!adaptive)
+          }}
+        >
+          {adaptive ? 'Leave adaptive panel (clears transcript)' : 'Open adaptive two-way panel'}
+        </button>
+      </div>
+      {adaptive ? (
+        <AdaptiveInterviewPanel />
+      ) : rehearsal && question ? (
         <section
           aria-labelledby="interview-question"
           className="min-w-0 border-l-4 border-accent pl-5"
@@ -182,6 +202,7 @@ export function InterviewScreen(): React.JSX.Element {
           <li>If rehearsing in interview clothes, check comfort and freedom to sit upright.</li>
         </ul>
       </aside>
+      <HomeStateInterviewPack />
       <OpinionBank />
     </section>
   )

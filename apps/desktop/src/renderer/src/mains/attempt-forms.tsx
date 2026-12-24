@@ -117,6 +117,12 @@ export function DraftAnswer({
         prompt={attempt.prompt}
         disabled={busy}
         remaining={sociologyRemaining(answer)}
+        draft={answer}
+        onGroundedAppend={(text, expectedDraft) =>
+          setAnswer((previous) =>
+            previous === expectedDraft ? appendSociologyDraft(previous, text) : previous
+          )
+        }
         onAppend={(text) => setAnswer((previous) => appendSociologyDraft(previous, text))}
       />
       <OcrPreview draft={answer} disabled={busy} onUse={setAnswer} />

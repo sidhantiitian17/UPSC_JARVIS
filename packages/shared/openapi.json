@@ -103,6 +103,68 @@
         "title": "AddDocumentOut",
         "type": "object"
       },
+      "AddedNode": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "paper",
+              "subject",
+              "topic",
+              "microtheme"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "paper": {
+            "enum": [
+              "CUSTOM-OPT1",
+              "CUSTOM-OPT2"
+            ],
+            "title": "Paper",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "reviewed": {
+            "const": false,
+            "default": false,
+            "title": "Reviewed",
+            "type": "boolean"
+          },
+          "source": {
+            "const": "owner",
+            "default": "owner",
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "parent_id",
+          "title",
+          "kind",
+          "paper"
+        ],
+        "title": "AddedNode",
+        "type": "object"
+      },
       "AiTestOut": {
         "properties": {
           "error": {
@@ -632,6 +694,28 @@
           "minutes"
         ],
         "title": "AppMinutes",
+        "type": "object"
+      },
+      "AppendOut": {
+        "additionalProperties": false,
+        "properties": {
+          "append_text": {
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Append Text",
+            "type": "string"
+          },
+          "status": {
+            "const": "owner-note-only",
+            "default": "owner-note-only",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "append_text"
+        ],
+        "title": "AppendOut",
         "type": "object"
       },
       "Approve": {
@@ -2126,6 +2210,23 @@
           "tradeoffs"
         ],
         "title": "Case",
+        "type": "object"
+      },
+      "Catalogue": {
+        "properties": {
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/Node"
+            },
+            "maxItems": 400,
+            "title": "Nodes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "nodes"
+        ],
+        "title": "Catalogue",
         "type": "object"
       },
       "CategoryOut": {
@@ -5010,6 +5111,59 @@
         "title": "Event",
         "type": "object"
       },
+      "Evidence": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "node_id": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+            "title": "Node Id",
+            "type": "string"
+          },
+          "paper": {
+            "enum": [
+              "I",
+              "II"
+            ],
+            "title": "Paper",
+            "type": "string"
+          },
+          "reviewed": {
+            "title": "Reviewed",
+            "type": "boolean"
+          },
+          "role": {
+            "enum": [
+              "theory",
+              "counterpoint",
+              "indian-context"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceEvidence"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "title",
+          "paper",
+          "kind",
+          "reviewed",
+          "role",
+          "source"
+        ],
+        "title": "Evidence",
+        "type": "object"
+      },
       "EvidenceAttach": {
         "additionalProperties": false,
         "properties": {
@@ -6135,6 +6289,44 @@
         "title": "HorizonOut",
         "type": "object"
       },
+      "Impact": {
+        "properties": {
+          "active_node_links": {
+            "title": "Active Node Links",
+            "type": "integer"
+          },
+          "active_nodes": {
+            "title": "Active Nodes",
+            "type": "integer"
+          },
+          "stored_ca_approval_records": {
+            "title": "Stored Ca Approval Records",
+            "type": "integer"
+          },
+          "stored_ca_practice_bindings": {
+            "title": "Stored Ca Practice Bindings",
+            "type": "integer"
+          },
+          "stored_source_reference_records": {
+            "title": "Stored Source Reference Records",
+            "type": "integer"
+          },
+          "stored_topic_schedule_collections": {
+            "title": "Stored Topic Schedule Collections",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "active_nodes",
+          "active_node_links",
+          "stored_source_reference_records",
+          "stored_ca_approval_records",
+          "stored_topic_schedule_collections",
+          "stored_ca_practice_bindings"
+        ],
+        "title": "Impact",
+        "type": "object"
+      },
       "ImportIn": {
         "properties": {
           "root": {
@@ -6306,6 +6498,134 @@
           "subjects"
         ],
         "title": "IntentionSnapshot",
+        "type": "object"
+      },
+      "InterviewContext": {
+        "properties": {
+          "context_revision": {
+            "title": "Context Revision",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/InterviewEvidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "omitted_topics": {
+            "title": "Omitted Topics",
+            "type": "integer"
+          },
+          "roster_available": {
+            "title": "Roster Available",
+            "type": "boolean"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/InterviewTopic"
+            },
+            "title": "Topics",
+            "type": "array"
+          },
+          "window_days": {
+            "title": "Window Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "context_revision",
+          "roster_available",
+          "window_days",
+          "topics",
+          "evidence",
+          "omitted_topics"
+        ],
+        "title": "InterviewContext",
+        "type": "object"
+      },
+      "InterviewEvidence": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "checked_study",
+              "pyq_mistakes",
+              "due_reviews",
+              "mains_submissions"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "mapped": {
+            "title": "Mapped",
+            "type": "integer"
+          },
+          "observed": {
+            "title": "Observed",
+            "type": "integer"
+          },
+          "unmapped": {
+            "title": "Unmapped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "observed",
+          "mapped",
+          "unmapped"
+        ],
+        "title": "InterviewEvidence",
+        "type": "object"
+      },
+      "InterviewSignal": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "checked_study",
+              "pyq_mistakes",
+              "due_reviews",
+              "mains_submissions"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "count"
+        ],
+        "title": "InterviewSignal",
+        "type": "object"
+      },
+      "InterviewTopic": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/InterviewSignal"
+            },
+            "title": "Signals",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "signals"
+        ],
+        "title": "InterviewTopic",
         "type": "object"
       },
       "LectureHit": {
@@ -8692,6 +9012,45 @@
           "groups"
         ],
         "title": "NextFocusOut",
+        "type": "object"
+      },
+      "Node": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "node_id": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+            "title": "Node Id",
+            "type": "string"
+          },
+          "paper": {
+            "enum": [
+              "I",
+              "II"
+            ],
+            "title": "Paper",
+            "type": "string"
+          },
+          "reviewed": {
+            "title": "Reviewed",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "title",
+          "paper",
+          "kind",
+          "reviewed"
+        ],
+        "title": "Node",
         "type": "object"
       },
       "NodeCoverage": {
@@ -11540,39 +11899,6 @@
         "title": "PresetTheme",
         "type": "object"
       },
-      "PreviewOut": {
-        "additionalProperties": false,
-        "properties": {
-          "manifest": {
-            "$ref": "#/components/schemas/PaperFormatIn"
-          },
-          "preview_digest": {
-            "pattern": "^[a-f0-9]{64}$",
-            "title": "Preview Digest",
-            "type": "string"
-          },
-          "preview_only": {
-            "const": true,
-            "default": true,
-            "title": "Preview Only",
-            "type": "boolean"
-          },
-          "slots": {
-            "items": {
-              "$ref": "#/components/schemas/PreviewSlot"
-            },
-            "title": "Slots",
-            "type": "array"
-          }
-        },
-        "required": [
-          "manifest",
-          "preview_digest",
-          "slots"
-        ],
-        "title": "PreviewOut",
-        "type": "object"
-      },
       "PreviewRef": {
         "additionalProperties": false,
         "properties": {
@@ -13627,6 +13953,96 @@
         "title": "RestudyItem",
         "type": "object"
       },
+      "Result": {
+        "additionalProperties": false,
+        "properties": {
+          "context_revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Context Revision",
+            "type": "string"
+          },
+          "follow_up_of": {
+            "anyOf": [
+              {
+                "maximum": 4.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up Of"
+          },
+          "panel_role": {
+            "enum": [
+              "chair",
+              "policy",
+              "ethics",
+              "subject",
+              "experience"
+            ],
+            "title": "Panel Role",
+            "type": "string"
+          },
+          "question": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "route_revision": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Route Revision",
+            "type": "string"
+          },
+          "session_id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "status": {
+            "const": "question",
+            "default": "question",
+            "title": "Status",
+            "type": "string"
+          },
+          "topic_id": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic Id"
+          },
+          "turn_id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Turn Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "panel_role",
+          "question",
+          "topic_id",
+          "follow_up_of",
+          "turn_id",
+          "session_id",
+          "revision",
+          "route_revision",
+          "context_revision"
+        ],
+        "title": "Result",
+        "type": "object"
+      },
       "ResultOut": {
         "properties": {
           "correct": {
@@ -14376,6 +14792,69 @@
           "groups"
         ],
         "title": "RiskOut",
+        "type": "object"
+      },
+      "Route": {
+        "properties": {
+          "endpoint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endpoint"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "const": "owner-local",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "status": {
+            "enum": [
+              "ready",
+              "not_connected"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Route",
         "type": "object"
       },
       "Row": {
@@ -20113,6 +20592,39 @@
         "title": "View",
         "type": "object"
       },
+      "jarvis__mains__non_gs_paper_artifact__PreviewOut": {
+        "additionalProperties": false,
+        "properties": {
+          "manifest": {
+            "$ref": "#/components/schemas/PaperFormatIn"
+          },
+          "preview_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Preview Digest",
+            "type": "string"
+          },
+          "preview_only": {
+            "const": true,
+            "default": true,
+            "title": "Preview Only",
+            "type": "boolean"
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewSlot"
+            },
+            "title": "Slots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "manifest",
+          "preview_digest",
+          "slots"
+        ],
+        "title": "PreviewOut",
+        "type": "object"
+      },
       "jarvis__mains__opinion_bank__Confirm": {
         "additionalProperties": false,
         "properties": {
@@ -20354,6 +20866,40 @@
           "chunk_id"
         ],
         "title": "Select",
+        "type": "object"
+      },
+      "jarvis__mains__sociology_grounded__PreviewOut": {
+        "additionalProperties": false,
+        "properties": {
+          "paper": {
+            "enum": [
+              "I",
+              "II"
+            ],
+            "title": "Paper",
+            "type": "string"
+          },
+          "receipt": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Receipt",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "paper",
+          "receipt",
+          "sources"
+        ],
+        "title": "PreviewOut",
         "type": "object"
       },
       "jarvis__mains__value_bank__Create": {
@@ -21292,6 +21838,68 @@
           "repeats"
         ],
         "title": "CalibrationOut",
+        "type": "object"
+      },
+      "jarvis__syllabus__custom_optional__Preview": {
+        "properties": {
+          "added": {
+            "items": {
+              "$ref": "#/components/schemas/AddedNode"
+            },
+            "title": "Added",
+            "type": "array"
+          },
+          "added_count": {
+            "title": "Added Count",
+            "type": "integer"
+          },
+          "canonical_artifact": {
+            "title": "Canonical Artifact",
+            "type": "string"
+          },
+          "current_generation": {
+            "title": "Current Generation",
+            "type": "string"
+          },
+          "current_roster_digest": {
+            "title": "Current Roster Digest",
+            "type": "string"
+          },
+          "impact": {
+            "$ref": "#/components/schemas/Impact"
+          },
+          "overlay_digest": {
+            "title": "Overlay Digest",
+            "type": "string"
+          },
+          "removed_count": {
+            "const": 0,
+            "default": 0,
+            "title": "Removed Count",
+            "type": "integer"
+          },
+          "status": {
+            "const": "preview-only",
+            "default": "preview-only",
+            "title": "Status",
+            "type": "string"
+          },
+          "unchanged_count": {
+            "title": "Unchanged Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "current_generation",
+          "current_roster_digest",
+          "overlay_digest",
+          "added",
+          "added_count",
+          "unchanged_count",
+          "impact",
+          "canonical_artifact"
+        ],
+        "title": "Preview",
         "type": "object"
       },
       "jarvis__syllabus__source_reference__Status": {
@@ -24674,6 +25282,189 @@
         "summary": "Get Truth",
         "tags": [
           "insights"
+        ]
+      }
+    },
+    "/interview/context": {
+      "get": {
+        "operationId": "context_interview_context_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewContext"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Context",
+        "tags": [
+          "interview"
+        ]
+      }
+    },
+    "/interview/route": {
+      "get": {
+        "operationId": "route_interview_route_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Route"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Route",
+        "tags": [
+          "interview"
+        ]
+      }
+    },
+    "/interview/turn": {
+      "post": {
+        "operationId": "turn_interview_turn_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "angle": {
+                    "enum": [
+                      "general",
+                      "policy",
+                      "judgment",
+                      "ethics",
+                      "experience"
+                    ],
+                    "title": "Angle",
+                    "type": "string"
+                  },
+                  "approved": {
+                    "title": "Approved",
+                    "type": "boolean"
+                  },
+                  "context_revision": {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "title": "Context Revision",
+                    "type": "string"
+                  },
+                  "current_answer": {
+                    "maxLength": 1200,
+                    "minLength": 1,
+                    "title": "Current Answer",
+                    "type": "string"
+                  },
+                  "current_question": {
+                    "maxLength": 500,
+                    "minLength": 1,
+                    "title": "Current Question",
+                    "type": "string"
+                  },
+                  "history": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "answer": {
+                          "maxLength": 1200,
+                          "minLength": 1,
+                          "title": "Answer",
+                          "type": "string"
+                        },
+                        "question": {
+                          "maxLength": 500,
+                          "minLength": 1,
+                          "title": "Question",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "question",
+                        "answer"
+                      ],
+                      "title": "History",
+                      "type": "object"
+                    },
+                    "maxItems": 4,
+                    "title": "History",
+                    "type": "array"
+                  },
+                  "revision": {
+                    "maximum": 10.0,
+                    "minimum": 0.0,
+                    "title": "Revision",
+                    "type": "integer"
+                  },
+                  "route_revision": {
+                    "pattern": "^[0-9a-f]{32}$",
+                    "title": "Route Revision",
+                    "type": "string"
+                  },
+                  "session_id": {
+                    "pattern": "^[0-9a-f]{32}$",
+                    "title": "Session Id",
+                    "type": "string"
+                  },
+                  "topic_id": {
+                    "anyOf": [
+                      {
+                        "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Topic Id"
+                  },
+                  "turn_id": {
+                    "pattern": "^[0-9a-f]{32}$",
+                    "title": "Turn Id",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "turn_id",
+                  "session_id",
+                  "revision",
+                  "route_revision",
+                  "context_revision",
+                  "approved",
+                  "topic_id",
+                  "angle",
+                  "current_question",
+                  "current_answer",
+                  "history"
+                ],
+                "title": "Turn",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Turn",
+        "tags": [
+          "interview"
         ]
       }
     },
@@ -28208,7 +28999,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PreviewOut"
+                  "$ref": "#/components/schemas/jarvis__mains__non_gs_paper_artifact__PreviewOut"
                 }
               }
             },
@@ -29838,6 +30629,206 @@
           }
         },
         "summary": "Next Timed Set Question",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/sociology/grounded/append-check": {
+      "post": {
+        "operationId": "append_mains_sociology_grounded_append_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirmed": {
+                    "title": "Confirmed",
+                    "type": "boolean"
+                  },
+                  "nodes": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "node_id": {
+                          "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+                          "title": "Node Id",
+                          "type": "string"
+                        },
+                        "role": {
+                          "enum": [
+                            "theory",
+                            "counterpoint",
+                            "indian-context"
+                          ],
+                          "title": "Role",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "role",
+                        "node_id"
+                      ],
+                      "title": "Selection",
+                      "type": "object"
+                    },
+                    "maxItems": 3,
+                    "minItems": 2,
+                    "title": "Nodes",
+                    "type": "array"
+                  },
+                  "note": {
+                    "maxLength": 600,
+                    "minLength": 1,
+                    "title": "Note",
+                    "type": "string"
+                  },
+                  "paper": {
+                    "enum": [
+                      "I",
+                      "II"
+                    ],
+                    "title": "Paper",
+                    "type": "string"
+                  },
+                  "receipt": {
+                    "pattern": "^[a-f0-9]{64}$",
+                    "title": "Receipt",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "paper",
+                  "nodes",
+                  "confirmed",
+                  "receipt",
+                  "note"
+                ],
+                "title": "AppendIn",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppendOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Append",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/sociology/grounded/catalogue": {
+      "get": {
+        "operationId": "catalogue_mains_sociology_grounded_catalogue_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Catalogue"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Catalogue",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/sociology/grounded/preview": {
+      "post": {
+        "operationId": "preview_mains_sociology_grounded_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirmed": {
+                    "title": "Confirmed",
+                    "type": "boolean"
+                  },
+                  "nodes": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "node_id": {
+                          "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+                          "title": "Node Id",
+                          "type": "string"
+                        },
+                        "role": {
+                          "enum": [
+                            "theory",
+                            "counterpoint",
+                            "indian-context"
+                          ],
+                          "title": "Role",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "role",
+                        "node_id"
+                      ],
+                      "title": "Selection",
+                      "type": "object"
+                    },
+                    "maxItems": 3,
+                    "minItems": 2,
+                    "title": "Nodes",
+                    "type": "array"
+                  },
+                  "paper": {
+                    "enum": [
+                      "I",
+                      "II"
+                    ],
+                    "title": "Paper",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "paper",
+                  "nodes",
+                  "confirmed"
+                ],
+                "title": "PreviewIn",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/jarvis__mains__sociology_grounded__PreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Preview",
         "tags": [
           "mains"
         ]
@@ -36815,6 +37806,59 @@
         "summary": "Set Proactive Consent",
         "tags": [
           "study-agent"
+        ]
+      }
+    },
+    "/syllabus/custom-optional/preview": {
+      "post": {
+        "operationId": "preview_custom_optional_syllabus_custom_optional_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "format": {
+                    "enum": [
+                      "json",
+                      "yaml"
+                    ],
+                    "title": "Format",
+                    "type": "string"
+                  },
+                  "text": {
+                    "maxLength": 65536,
+                    "minLength": 1,
+                    "title": "Text",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "format",
+                  "text"
+                ],
+                "title": "Input",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/jarvis__syllabus__custom_optional__Preview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Preview Custom Optional",
+        "tags": [
+          "syllabus"
         ]
       }
     },

@@ -3,12 +3,14 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
 
+from jarvis.routers.mains import _closed_request_schema, _streamed_body
 from jarvis.state import AppState
-from jarvis.syllabus import source_reference
-from jarvis.syllabus.active_ontology import authority_write
+from jarvis.syllabus import custom_optional, source_reference
+from jarvis.syllabus.active_ontology import authority_write, checked_roster
 from jarvis.syllabus.ontology import (
     PACKAGED_SYLLABUS_FILES,
     OntologyError,
@@ -36,6 +38,48 @@ class ReloadOut(BaseModel):
 
 def build_router(state: AppState, syllabus_dir: Path, *, strict_config: bool = False) -> APIRouter:
     router = APIRouter(prefix="/syllabus", tags=["syllabus"])
+
+    def custom_preview(body: custom_optional.Input):
+        headers = {"Cache-Control": "no-store"}
+        with state.lock:
+            if state.conn.in_transaction:
+                raise HTTPException(503, "Local syllabus preview unavailable.", headers=headers)
+            state.conn.execute("begin")
+            try:
+                roster = checked_roster(state.conn, available=state.ontology_available)
+                if roster is None:
+                    raise custom_optional.Conflict(
+                        "Current loaded ontology unavailable; reload before review."
+                    )
+                return custom_optional.preview(state.conn, body, roster=roster)
+            except custom_optional.Conflict as exc:
+                raise HTTPException(409, str(exc), headers=headers) from exc
+            except (ValueError, TypeError, RecursionError) as exc:
+                raise HTTPException(
+                    422, "Invalid bounded custom optional syllabus.", headers=headers
+                ) from exc
+            finally:
+                state.conn.execute("rollback")
+
+    @router.post(
+        "/custom-optional/preview",
+        response_model=custom_optional.Preview,
+        openapi_extra=_closed_request_schema(custom_optional.Input),
+    )
+    async def preview_custom_optional(request: Request, response: Response):
+        response.headers["Cache-Control"] = "no-store"
+        body = await _streamed_body(
+            request,
+            custom_optional.Input,
+            max_bytes=6 * custom_optional.MAX_TEXT + 1024,
+            error="Invalid custom optional preview request.",
+        )
+        try:
+            return await run_in_threadpool(custom_preview, body)
+        except sqlite3.Error as exc:
+            raise HTTPException(
+                503, "Local syllabus preview unavailable.", headers={"Cache-Control": "no-store"}
+            ) from exc
 
     @router.get("/tree", response_model=list[SyllabusNodeOut])
     def tree() -> list[dict]:

@@ -27,6 +27,7 @@ import { mainsNonGsSmoke } from './mains-non-gs-smoke.mjs'
 import { mainsEssaySmoke } from './mains-essay-smoke.mjs'
 import { modsLocaleSmoke } from './mods-locale-smoke.mjs'
 import { upscNoticeSmoke } from './upsc-notice-smoke.mjs'
+import { adaptiveInterviewSmoke } from './adaptive-interview-smoke.mjs'
 import { phoneRevisionTsvSmoke } from './phone-revision-tsv-smoke.mjs'
 import { mainsArchiveSmoke } from './mains-archive-smoke.mjs'
 import { mainsArchiveAssociationSmoke } from './mains-archive-association-smoke.mjs'
@@ -2294,6 +2295,7 @@ try {
 
   await modsLocaleSmoke(win, check)
   await upscNoticeSmoke(win, check)
+  await adaptiveInterviewSmoke(win, check)
   await citationHighlightSmoke(win, userData, tinyPdf, check)
   await win.click('text=Syllabus')
   const banner = await win.locator('[role=alert]').count()

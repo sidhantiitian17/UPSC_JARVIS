@@ -51,6 +51,7 @@ class AppState:
         self.intention_actions = IntentionActionBroker()
         self.mods = ModBroker()
         self.ca_prompt_broker = PromptBroker()
+        self.interview_privacy_revision = 0
         self.base_routing = routing
         self._local_model = load_setup(conn, routing)
         self._routing = effective_routing(routing, self._local_model)

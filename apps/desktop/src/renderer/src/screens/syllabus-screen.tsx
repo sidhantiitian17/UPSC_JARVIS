@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { CustomOptionalPreview } from '../syllabus/custom-optional-preview'
 import { Link } from 'react-router-dom'
 import {
   ApiError,
@@ -213,6 +214,7 @@ export function SyllabusScreen(): React.JSX.Element {
         )}
       </header>
 
+      {!mappedNode && <CustomOptionalPreview disabled={reloading} />}
       {error && (
         <div role="alert" className="rounded-lg border border-danger p-3 text-sm text-danger">
           {error}
