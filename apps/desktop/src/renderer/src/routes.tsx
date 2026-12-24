@@ -1,6 +1,8 @@
 import { Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { SCREENS } from '@jarvis/shared'
 import { Shell } from './Shell'
+import { ScreenSlots } from './screen-slots'
+import { buildSlots, type SlotLoader } from './slot-files'
 import { NotFound } from './screens/not-found'
 import { ScreenView } from './screens/screen-view'
 import { CurrentAffairsScreen } from './screens/current-affairs-screen'
@@ -25,6 +27,11 @@ const SCREEN_ELEMENT: Partial<Record<(typeof SCREENS)[number], React.JSX.Element
   settings: <SettingsScreen />,
   syllabus: <SyllabusScreen />
 }
+
+// New features drop a panel into slots/ (see slots/README.md) instead of editing a screen.
+const SLOTS = buildSlots(
+  import.meta.glob(['./slots/*.tsx', '!./slots/*.test.tsx']) as Record<string, SlotLoader>
+)
 
 function OriginalPyq(): React.JSX.Element {
   const { questionId } = useParams()
@@ -52,7 +59,15 @@ export function AppRoutes(): React.JSX.Element {
       <Route element={<Shell />}>
         <Route index element={<Navigate to="/today" replace />} />
         {SCREENS.map((id) => (
-          <Route key={id} path={id} element={SCREEN_ELEMENT[id] ?? <ScreenView id={id} />} />
+          <Route
+            key={id}
+            path={id}
+            element={
+              <ScreenSlots slots={SLOTS} screen={id}>
+                {SCREEN_ELEMENT[id] ?? <ScreenView id={id} />}
+              </ScreenSlots>
+            }
+          />
         ))}
         <Route path="pyq/question/:questionId" element={<OriginalPyq />} />
         <Route path="ca/topic/:nodeId" element={<TopicHeadlines />} />

@@ -1,0 +1,8 @@
+{
+  "sha256": "f011bcb9fca37b8e463a70532b60966984cba28f7885cafadb9d96f3f424be27",
+  "tables": [
+    "ca_edition_binding",
+    "ontology_loaded_node",
+    "ontology_loaded_state"
+  ]
+}

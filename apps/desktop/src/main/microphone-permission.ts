@@ -31,7 +31,7 @@ export function sameAppDocument(requested: string, expected: string): boolean {
   app.hash = ''
   return url.href === app.href
 }
-function exactOwner(target: Target, owner: Owner): boolean {
+export function exactOwner(target: Target, owner: Owner): boolean {
   return (
     target.webContents === owner.webContents &&
     target.frame === owner.frame &&

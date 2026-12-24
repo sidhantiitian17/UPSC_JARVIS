@@ -20,33 +20,14 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile
 from zlib import error as DeflateError
 
 from jarvis.db.migrate import load_migrations, migrate
+from jarvis.db.pins import load_pin, pins_match
 from jarvis.mains.ca_source_binding import PATTERN as CA_MAINS_BINDING_PATTERN
 
 DATABASE = "jarvis.db"
 MANIFEST = "manifest.json"
 FORMAT_VERSION = 1
-UPGRADE_SCHEMA = 27
-# Exact parsed migration rosters independently pinned from v21, 539f6e0 (v22)
-# reserved 9f006047 migration23, revised exact 5eadb7e migration24 and joint
-# 7c60f0a migration25, exact 01522e9 migration26 and the ported PR #1
-# lab journal migration27; not inferred from input archive.
-ROSTERS = {
-    21: "efe1c826b6114a3daa2ba7a9637624b9e9e9c1854828a0ad97afbdd601ddc12d",
-    22: "10657ad57cefdad68d9375a66d7f507f68dd63f5c9701904dccf4667fa8617b7",
-    23: "bc757a9aef6c6df2767aa21695df9e1e0f728be1914b9f3ea85164e10916a9ad",
-    24: "d67bf857df940fbb31d189e89204ddde848a3c777bcce50370da328784efac3f",
-    25: "76294e698dbfda44cde2a436f0257b463a0c3e3a6d6b994658b3d08d55a06279",
-    26: "af5b68831ae80be600d5447b47d52c5b4720f60a07fa0e9118ef920d49d925f5",
-    27: "7de40fcb2cd1f5b70f7898b011ac2aa0356d26cec7e4f562d4c040f337d7838e",
-}
-NEW_TABLES = {
-    22: {"review_objective_evidence", "review_generation_exposure"},
-    23: {"review_cycle_binding"},
-    24: {"ontology_loaded_state", "ontology_loaded_node", "ca_edition_binding"},
-    25: {"mains_value_addition", "mains_full_paper", "mains_full_paper_slot"},
-    26: {"mains_non_gs_paper", "mains_non_gs_paper_slot"},
-    27: {"pyq_lab_journal"},
-}
+# Older schemas were never pinned. Every migration's SQL and new tables are pinned in jarvis/db/pins.
+OLDEST_UPGRADABLE_SCHEMA = 21
 
 MAX_DATABASE = 512 << 20
 MAX_ARCHIVE = 513 << 20
@@ -71,6 +52,29 @@ LOCAL_KEY_PLACEHOLDERS = ",".join("?" for _ in LOCAL_PATH_KEYS)
 # Exact source bindings (manual_recall_source:*) are intentionally retained.
 PENDING_REVIEW_PATTERN = "review_pending_answer:*"
 EOCD = struct.Struct("<4s4H2IH")
+
+
+def _excluded_tables(conn: sqlite3.Connection) -> list[str]:
+    """Built-in and declared transient tables that exist in this copy's schema."""
+    from jarvis.privacy.service import extensions
+
+    names = {*TRANSIENT_TABLES}
+    for ext in extensions():
+        names |= {table for table, handling in ext.tables.items() if handling == "transient"}
+    present = {row[1] for row in _schema(conn) if row[0] == "table"}
+    return sorted(names & present)
+
+
+def _excluded_settings() -> tuple[str, tuple[str, ...]]:
+    """SQL condition and parameters for the setting rows that must never be in a backup."""
+    from jarvis.privacy.service import extensions
+
+    keys = [key for ext in extensions() for key in ext.local_settings]
+    globs = (PENDING_REVIEW_PATTERN, *keys)
+    condition = f"key in ({LOCAL_KEY_PLACEHOLDERS}) or cast(key as text) glob ?" + " or key glob ?" * len(
+        globs
+    )
+    return condition, (*LOCAL_PATH_KEYS, CA_MAINS_BINDING_PATTERN, *globs)
 
 
 class BackupError(ValueError):
@@ -108,16 +112,7 @@ def _schema(conn: sqlite3.Connection) -> list[tuple]:
 
 def _legacy_upgrade_available(version: int) -> bool:
     migrations = load_migrations()
-    if len(migrations) != UPGRADE_SCHEMA or version not in (21, 22, 23, 24, 25, 26):
-        return False
-    for count, expected in ROSTERS.items():
-        prefix = [(m.version, m.name, m.up, m.down) for m in migrations[:count]]
-        digest = hashlib.sha256(
-            json.dumps(prefix, ensure_ascii=True, separators=(",", ":")).encode()
-        ).hexdigest()
-        if digest != expected:
-            return False
-    return True
+    return OLDEST_UPGRADABLE_SCHEMA <= version < len(migrations) and pins_match(migrations)
 
 
 def _validate_snapshot(path: Path, *, scrubbed: bool, schema_version: int | None = None) -> None:
@@ -145,13 +140,10 @@ def _validate_snapshot(path: Path, *, scrubbed: bool, schema_version: int | None
             raise BackupError("The study snapshot is damaged.")
         if db.execute("pragma foreign_key_check").fetchone() is not None:
             raise BackupError("The backup has broken links between study records.")
+        local_rows, local_keys = _excluded_settings()
         if scrubbed and (
-            any(db.execute(f"select 1 from {table} limit 1").fetchone() for table in TRANSIENT_TABLES)
-            or db.execute(
-                f"select 1 from setting where key in ({LOCAL_KEY_PLACEHOLDERS}) "
-                "or key glob ? or cast(key as text) glob ?",
-                (*LOCAL_PATH_KEYS, PENDING_REVIEW_PATTERN, CA_MAINS_BINDING_PATTERN),
-            ).fetchone()
+            any(db.execute(f"select 1 from {table} limit 1").fetchone() for table in _excluded_tables(db))
+            or db.execute(f"select 1 from setting where {local_rows}", local_keys).fetchone()
         ):
             raise BackupError("The backup contains excluded local state.")
         if (
@@ -265,13 +257,10 @@ def _snapshot(source: Path, destination: Path) -> None:
         from jarvis.review.fsrs_service import preserve_pending_exposures
 
         preserve_pending_exposures(copy)
-        for table in TRANSIENT_TABLES:
+        for table in _excluded_tables(copy):
             copy.execute(f"delete from {table}")
-        copy.execute(
-            f"delete from setting where key in ({LOCAL_KEY_PLACEHOLDERS}) "
-            "or key glob ? or cast(key as text) glob ?",
-            (*LOCAL_PATH_KEYS, PENDING_REVIEW_PATTERN, CA_MAINS_BINDING_PATTERN),
-        )
+        local_rows, local_keys = _excluded_settings()
+        copy.execute(f"delete from setting where {local_rows}", local_keys)
         # Active ontology generations and pending approval tokens are device-local
         # authority, not portable study history. Keep the reviewed receipt fields,
         # but force a fresh active generation when a restored profile opens.
@@ -416,6 +405,14 @@ def _archive_fingerprint(file: BinaryIO) -> str:
     return digest.hexdigest()
 
 
+def _preview(manifest: dict, fingerprint: str) -> dict:
+    return {
+        **manifest,
+        "archive_sha256": fingerprint,
+        "current_schema_version": len(load_migrations()),
+    }
+
+
 def inspect_backup(archive: Path) -> dict:
     """Read declared bounded metadata and archive fingerprint, without extracting or writing."""
     if not archive.is_file():
@@ -424,7 +421,7 @@ def inspect_backup(archive: Path) -> dict:
         _check_archive_envelope(file)
         with ZipFile(file) as z:
             manifest = _manifest(z)
-        return {**manifest, "archive_sha256": _archive_fingerprint(file)}
+        return _preview(manifest, _archive_fingerprint(file))
 
 
 def restore_backup(
@@ -432,13 +429,9 @@ def restore_backup(
     output: Path,
     *,
     preview: dict | None = None,
-    upgrade_v21_to_v27: bool = False,
-    upgrade_v22_to_v27: bool = False,
-    upgrade_v23_to_v27: bool = False,
-    upgrade_v24_to_v27: bool = False,
-    upgrade_v25_to_v27: bool = False,
-    upgrade_v26_to_v27: bool = False,
+    upgrade: tuple[int, int] | None = None,
 ) -> None:
+    """Restore to a new file. An older archive needs `upgrade=(its schema, the current schema)`."""
     _absent(output, database=True)
     if not archive.is_file():
         raise BackupError("The backup ZIP does not exist.")
@@ -451,23 +444,17 @@ def restore_backup(
             with ZipFile(file) as z:
                 manifest = _manifest(z)
                 version = manifest["schema_version"]
-                approved = {
-                    21: upgrade_v21_to_v27 is True,
-                    22: upgrade_v22_to_v27 is True,
-                    23: upgrade_v23_to_v27 is True,
-                    24: upgrade_v24_to_v27 is True,
-                    25: upgrade_v25_to_v27 is True,
-                    26: upgrade_v26_to_v27 is True,
-                }
-                if version in approved and not approved[version]:
+                latest = len(load_migrations())
+                if version != latest and upgrade is None:
                     raise BackupError(
-                        f"Schema {version} needs explicit permission to upgrade the isolated restore to 27."
+                        f"Schema {version} needs explicit permission to upgrade the isolated restore "
+                        f"to {latest}."
                     )
-                if any(flag and source_version != version for source_version, flag in approved.items()):
+                if upgrade is not None and (version == latest or upgrade != (version, latest)):
                     raise BackupError("Upgrade approval does not match the backup source version.")
                 if preview is not None:
                     fingerprint = _archive_fingerprint(file)
-                    if preview != {**manifest, "archive_sha256": fingerprint}:
+                    if preview != _preview(manifest, fingerprint):
                         raise BackupError("The backup changed since its preview.")
                 with z.open(DATABASE) as source, snapshot.open("xb") as copy:
                     while block := source.read(BLOCK_SIZE):
@@ -484,7 +471,7 @@ def restore_backup(
             raise BackupError("The study database does not match the backup manifest.")
         version = manifest["schema_version"]
         _validate_snapshot(snapshot, scrubbed=True, schema_version=version)
-        if version in (21, 22, 23, 24, 25, 26):
+        if version != len(load_migrations()):
             _upgrade_previous_snapshot(snapshot, version)
         # Rotate only in the isolated, fully validated restore staging DB.
         # An archive never carries current CAS authority into a new profile.
@@ -518,8 +505,10 @@ def _upgrade_previous_snapshot(snapshot: Path, version: int) -> None:
     """Migrate only the digest-checked exact staging copy, one pinned schema at a time."""
     if not _legacy_upgrade_available(version):
         raise BackupError("The known schema upgrade is unavailable.")
+    migrations = load_migrations()
     try:
-        for target in range(version + 1, UPGRADE_SCHEMA + 1):
+        for migration in migrations[version:]:
+            target, pin = migration.version, load_pin(migration)
             with closing(sqlite3.connect(snapshot, isolation_level=None)) as copy:
                 copy.execute("pragma foreign_keys=on")
                 copy.execute("pragma trusted_schema=off")
@@ -527,7 +516,7 @@ def _upgrade_previous_snapshot(snapshot: Path, version: int) -> None:
                 migrate(copy, target=target)
                 after_tables = {row[1] for row in _schema(copy) if row[0] == "table"}
                 gained = after_tables - before_tables
-                if gained != NEW_TABLES[target] or before_tables - after_tables:
+                if pin is None or gained != pin.tables or before_tables - after_tables:
                     raise BackupError("Unexpected table changes during isolated upgrade.")
                 for name in gained:
                     quoted = '"' + name.replace('"', '""') + '"'
@@ -538,7 +527,7 @@ def _upgrade_previous_snapshot(snapshot: Path, version: int) -> None:
                 raise BackupError("Upgraded database is larger than this backup format permits.")
             _validate_snapshot(snapshot, scrubbed=True, schema_version=target)
     except (sqlite3.Error, OSError, ValueError, RuntimeError) as exc:
-        raise BackupError(f"The isolated schema {version} to 27 upgrade failed.") from exc
+        raise BackupError(f"The isolated schema {version} to {len(migrations)} upgrade failed.") from exc
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -555,13 +544,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     restore.add_argument("--archive", type=Path, required=True)
     restore.add_argument("--output", type=Path, required=True)
-    for version in (21, 22, 23, 24, 25, 26):
-        restore.add_argument(
-            f"--upgrade-v{version}-to-v27",
-            action="store_true",
-            help=f"Authorize upgrading an exact schema {version} archive sequentially to 27 in the new copy.",
-        )
+    restore.add_argument("--upgrade-from", type=int, help="The older schema this archive was made on.")
+    restore.add_argument(
+        "--upgrade-to", type=int, help="The current schema you authorize the new copy to be upgraded to."
+    )
     args = parser.parse_args(argv)
+    if args.command == "restore" and (args.upgrade_from is None) != (args.upgrade_to is None):
+        parser.error("--upgrade-from and --upgrade-to are needed together")
 
     try:
         if args.command == "create":
@@ -571,12 +560,7 @@ def main(argv: list[str] | None = None) -> int:
             restore_backup(
                 args.archive,
                 args.output,
-                upgrade_v21_to_v27=args.upgrade_v21_to_v27,
-                upgrade_v22_to_v27=args.upgrade_v22_to_v27,
-                upgrade_v23_to_v27=args.upgrade_v23_to_v27,
-                upgrade_v24_to_v27=args.upgrade_v24_to_v27,
-                upgrade_v25_to_v27=args.upgrade_v25_to_v27,
-                upgrade_v26_to_v27=args.upgrade_v26_to_v27,
+                upgrade=None if args.upgrade_from is None else (args.upgrade_from, args.upgrade_to),
             )
             print("Study database restored to a new path. Your live profile was not changed.")
     except BackupError as error:

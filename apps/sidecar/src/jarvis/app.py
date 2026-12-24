@@ -18,6 +18,7 @@ from jarvis.routers import coach as coach_router
 from jarvis.routers import coverage as coverage_router
 from jarvis.routers import csat as csat_router
 from jarvis.routers import current_affairs as current_affairs_router
+from jarvis.routers import ext as routers_ext
 from jarvis.routers import external_mocks as external_mocks_router
 from jarvis.routers import focus as focus_router
 from jarvis.routers import gamification as gamification_router
@@ -48,6 +49,7 @@ from jarvis.routers import transcripts as transcript_router
 from jarvis.routers import ui_mods as ui_mods_router
 from jarvis.routers import value_bank as value_bank_router
 from jarvis.routers import vault_dashboard as vault_dashboard_router
+from jarvis.routers.ext import include_ext_routers
 from jarvis.security import MIN_TOKEN_LENGTH, make_token_dependency
 from jarvis.state import DEFAULT_SYLLABUS, AppState, ProviderBuilder
 from jarvis.syllabus.ontology import PACKAGED_SYLLABUS_FILES, OntologyError, load_ontology
@@ -147,4 +149,6 @@ def create_app(
         syllabus_router.build_router(state, syl_dir, strict_config=strict_config),
         dependencies=[Depends(require_token)],
     )
+    # New features drop a module into routers/ext instead of adding a line above.
+    include_ext_routers(app, state, [Depends(require_token)], routers_ext)
     return app

@@ -5098,6 +5098,8 @@ export interface components {
             archive_sha256: string;
             /** Bytes */
             bytes: number;
+            /** Current Schema Version */
+            current_schema_version: number;
             /** Format Version */
             format_version: number;
             /** Schema Version */
@@ -5107,41 +5109,16 @@ export interface components {
         };
         /** BackupRestoreIn */
         BackupRestoreIn: {
+            /**
+             * Approve Upgrade
+             * @default false
+             */
+            approve_upgrade: boolean;
             /** Archive */
             archive: string;
             /** Output */
             output: string;
             preview: components["schemas"]["BackupPreview"];
-            /**
-             * Upgrade Schema 21 To 27
-             * @default false
-             */
-            upgrade_schema_21_to_27: boolean;
-            /**
-             * Upgrade Schema 22 To 27
-             * @default false
-             */
-            upgrade_schema_22_to_27: boolean;
-            /**
-             * Upgrade Schema 23 To 27
-             * @default false
-             */
-            upgrade_schema_23_to_27: boolean;
-            /**
-             * Upgrade Schema 24 To 27
-             * @default false
-             */
-            upgrade_schema_24_to_27: boolean;
-            /**
-             * Upgrade Schema 25 To 27
-             * @default false
-             */
-            upgrade_schema_25_to_27: boolean;
-            /**
-             * Upgrade Schema 26 To 27
-             * @default false
-             */
-            upgrade_schema_26_to_27: boolean;
         };
         /** BackupRestoreOut */
         BackupRestoreOut: {
