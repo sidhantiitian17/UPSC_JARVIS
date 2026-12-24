@@ -23,6 +23,12 @@ Feature: Honest coverage and the Today dashboard
     Given a parent node whose children have verified pages and targets
     Then the parent's verified pages and percent come from its descendants
 
+  Scenario: A target covers the topics below it that have none
+    Given a topic with a target and micro-themes without targets
+    When pages are verified on the micro-themes
+    Then they count towards the topic's target, each page once
+    And percentages roll up from micro-theme to paper
+
   Scenario: Today shows verified retained minutes, a heatmap and the next block
     When the owner opens Today
     Then it shows verified minutes today and this week from passed gates

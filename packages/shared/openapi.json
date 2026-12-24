@@ -1636,6 +1636,88 @@
         "title": "BouncerOut",
         "type": "object"
       },
+      "BranchNode": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "reviewed": {
+            "title": "Reviewed",
+            "type": "boolean"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "target_pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Pages"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "parent_id",
+          "title",
+          "kind",
+          "reviewed",
+          "source",
+          "target_pages"
+        ],
+        "title": "BranchNode",
+        "type": "object"
+      },
+      "BranchOut": {
+        "properties": {
+          "impact": {
+            "$ref": "#/components/schemas/ReviewImpact"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/BranchNode"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "roster_sha256": {
+            "title": "Roster Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "roster_sha256",
+          "nodes",
+          "impact"
+        ],
+        "title": "BranchOut",
+        "type": "object"
+      },
       "BreakReminders": {
         "additionalProperties": false,
         "properties": {
@@ -7373,6 +7455,62 @@
         "title": "LabVersionOut",
         "type": "object"
       },
+      "LapsedChoice": {
+        "properties": {
+          "current_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Title"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "title-changed",
+              "node-removed"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "saved_title": {
+            "title": "Saved Title",
+            "type": "string"
+          },
+          "target_pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Pages"
+          },
+          "was_reviewed": {
+            "title": "Was Reviewed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "saved_title",
+          "current_title",
+          "reason",
+          "was_reviewed",
+          "target_pages"
+        ],
+        "title": "LapsedChoice",
+        "type": "object"
+      },
       "LectureHit": {
         "properties": {
           "channel": {
@@ -11153,6 +11291,89 @@
         "title": "Option",
         "type": "object"
       },
+      "OptionalStatusOut": {
+        "properties": {
+          "active": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active"
+          },
+          "active_damaged": {
+            "title": "Active Damaged",
+            "type": "boolean"
+          },
+          "can_roll_back": {
+            "title": "Can Roll Back",
+            "type": "boolean"
+          },
+          "damaged": {
+            "title": "Damaged",
+            "type": "integer"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/VersionOut"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "active",
+          "active_damaged",
+          "previous",
+          "can_roll_back",
+          "versions",
+          "damaged"
+        ],
+        "title": "OptionalStatusOut",
+        "type": "object"
+      },
+      "OptionalSwitchIn": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_roster_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Expected Roster Sha256",
+            "type": "string"
+          },
+          "overlay_digest": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overlay Digest"
+          }
+        },
+        "required": [
+          "overlay_digest",
+          "expected_roster_sha256"
+        ],
+        "title": "OptionalSwitchIn",
+        "type": "object"
+      },
       "OutlineDelete": {
         "additionalProperties": false,
         "properties": {
@@ -11331,6 +11552,54 @@
           "draft"
         ],
         "title": "OutlineView",
+        "type": "object"
+      },
+      "OwnerStatus": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "damaged": {
+            "title": "Damaged",
+            "type": "integer"
+          },
+          "lapsed": {
+            "items": {
+              "$ref": "#/components/schemas/LapsedChoice"
+            },
+            "title": "Lapsed",
+            "type": "array"
+          },
+          "reviewed_nodes": {
+            "title": "Reviewed Nodes",
+            "type": "integer"
+          },
+          "roster_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roster Sha256"
+          },
+          "total_nodes": {
+            "title": "Total Nodes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "available",
+          "roster_sha256",
+          "total_nodes",
+          "reviewed_nodes",
+          "lapsed",
+          "damaged"
+        ],
+        "title": "OwnerStatus",
         "type": "object"
       },
       "PageSuggestion": {
@@ -15611,6 +15880,61 @@
         "title": "ReviewCard",
         "type": "object"
       },
+      "ReviewImpact": {
+        "description": "Saved records tied to the current syllabus version; any review change asks for them again.",
+        "properties": {
+          "current_affairs_approvals": {
+            "title": "Current Affairs Approvals",
+            "type": "integer"
+          },
+          "source_references": {
+            "title": "Source References",
+            "type": "integer"
+          },
+          "topic_schedules": {
+            "title": "Topic Schedules",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "current_affairs_approvals",
+          "source_references",
+          "topic_schedules"
+        ],
+        "title": "ReviewImpact",
+        "type": "object"
+      },
+      "ReviewIn": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_roster_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Expected Roster Sha256",
+            "type": "string"
+          },
+          "node_ids": {
+            "items": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Node Ids",
+            "type": "array"
+          },
+          "reviewed": {
+            "title": "Reviewed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "node_ids",
+          "reviewed",
+          "expected_roster_sha256"
+        ],
+        "title": "ReviewIn",
+        "type": "object"
+      },
       "ReviewPreviewOut": {
         "properties": {
           "answer_index": {
@@ -16122,6 +16446,34 @@
           "groups"
         ],
         "title": "RiskOut",
+        "type": "object"
+      },
+      "RollbackIn": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_active": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Active"
+          },
+          "expected_roster_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Expected Roster Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_active",
+          "expected_roster_sha256"
+        ],
+        "title": "RollbackIn",
         "type": "object"
       },
       "Route": {
@@ -19664,6 +20016,17 @@
             "title": "Source",
             "type": "string"
           },
+          "target_pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Pages"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -19677,6 +20040,7 @@
           "paper",
           "reviewed",
           "source",
+          "target_pages",
           "children"
         ],
         "title": "SyllabusNodeOut",
@@ -19744,6 +20108,35 @@
           "lineage_sha256"
         ],
         "title": "Target",
+        "type": "object"
+      },
+      "TargetIn": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_roster_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Expected Roster Sha256",
+            "type": "string"
+          },
+          "target_pages": {
+            "anyOf": [
+              {
+                "maximum": 5000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Pages"
+          }
+        },
+        "required": [
+          "target_pages",
+          "expected_roster_sha256"
+        ],
+        "title": "TargetIn",
         "type": "object"
       },
       "TargetResult": {
@@ -21654,6 +22047,42 @@
           "truncated"
         ],
         "title": "VerifiedLocalPassage",
+        "type": "object"
+      },
+      "VersionOut": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "node_count": {
+            "title": "Node Count",
+            "type": "integer"
+          },
+          "overlay_digest": {
+            "title": "Overlay Digest",
+            "type": "string"
+          },
+          "saved_at": {
+            "title": "Saved At",
+            "type": "string"
+          },
+          "titles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Titles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "overlay_digest",
+          "saved_at",
+          "titles",
+          "node_count",
+          "active"
+        ],
+        "title": "VersionOut",
         "type": "object"
       },
       "Wake": {
@@ -23874,8 +24303,6 @@
             "type": "string"
           },
           "removed_count": {
-            "const": 0,
-            "default": 0,
             "title": "Removed Count",
             "type": "integer"
           },
@@ -23896,6 +24323,7 @@
           "overlay_digest",
           "added",
           "added_count",
+          "removed_count",
           "unchanged_count",
           "impact",
           "canonical_artifact"
@@ -41252,6 +41680,68 @@
         ]
       }
     },
+    "/syllabus/custom-optional": {
+      "get": {
+        "operationId": "optional_status_syllabus_custom_optional_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionalStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Optional Status",
+        "tags": [
+          "syllabus"
+        ]
+      }
+    },
+    "/syllabus/custom-optional/active": {
+      "put": {
+        "operationId": "optional_switch_syllabus_custom_optional_active_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptionalSwitchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionalStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Optional Switch",
+        "tags": [
+          "syllabus"
+        ]
+      }
+    },
     "/syllabus/custom-optional/preview": {
       "post": {
         "operationId": "preview_custom_optional_syllabus_custom_optional_preview_post",
@@ -41300,6 +41790,344 @@
           }
         },
         "summary": "Preview Custom Optional",
+        "tags": [
+          "syllabus"
+        ]
+      }
+    },
+    "/syllabus/custom-optional/rollback": {
+      "post": {
+        "operationId": "optional_rollback_syllabus_custom_optional_rollback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RollbackIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionalStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Optional Rollback",
+        "tags": [
+          "syllabus"
+        ]
+      }
+    },
+    "/syllabus/custom-optional/versions": {
+      "post": {
+        "operationId": "optional_save_syllabus_custom_optional_versions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "expected_overlay_digest": {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "title": "Expected Overlay Digest",
+                    "type": "string"
+                  },
+                  "format": {
+                    "enum": [
+                      "json",
+                      "yaml"
+                    ],
+                    "title": "Format",
+                    "type": "string"
+                  },
+                  "text": {
+                    "maxLength": 65536,
+                    "minLength": 1,
+                    "title": "Text",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "format",
+                  "text",
+                  "expected_overlay_digest"
+                ],
+                "title": "SaveIn",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionalStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Optional Save",
+        "tags": [
+          "syllabus"
+        ]
+      }
+    },
+    "/syllabus/custom-optional/versions/{overlay_digest}": {
+      "delete": {
+        "operationId": "optional_remove_syllabus_custom_optional_versions__overlay_digest__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "overlay_digest",
+            "required": true,
+            "schema": {
+              "title": "Overlay Digest",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionalStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Optional Remove",
+        "tags": [
+          "syllabus"
+        ]
+      }
+    },
+    "/syllabus/owner-review": {
+      "get": {
+        "operationId": "review_status_syllabus_owner_review_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Review Status",
+        "tags": [
+          "syllabus"
+        ]
+      },
+      "post": {
+        "operationId": "review_syllabus_owner_review_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review",
+        "tags": [
+          "syllabus"
+        ]
+      }
+    },
+    "/syllabus/owner-review/branch/{node_id}": {
+      "get": {
+        "operationId": "review_branch_syllabus_owner_review_branch__node_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "title": "Node Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BranchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review Branch",
+        "tags": [
+          "syllabus"
+        ]
+      }
+    },
+    "/syllabus/owner-review/lapsed/{node_id}": {
+      "delete": {
+        "operationId": "forget_syllabus_owner_review_lapsed__node_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "title": "Node Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Forget",
+        "tags": [
+          "syllabus"
+        ]
+      }
+    },
+    "/syllabus/owner-review/targets/{node_id}": {
+      "put": {
+        "operationId": "target_syllabus_owner_review_targets__node_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "title": "Node Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TargetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Target",
         "tags": [
           "syllabus"
         ]

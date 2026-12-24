@@ -1,10 +1,14 @@
-"""Read-only owner-supplied custom optional overlay preview; never loads an active roster."""
+"""Owner-supplied custom optional overlay: strict parsing and a read-only preview.
+
+Saving, using and switching back live in `optional_store`.
+"""
 
 from __future__ import annotations
 
 import json
 import re
 import sqlite3
+from collections.abc import Collection
 from typing import Literal
 
 import yaml
@@ -104,7 +108,7 @@ class Preview(BaseModel):
     overlay_digest: str
     added: list[AddedNode]
     added_count: int
-    removed_count: Literal[0] = 0
+    removed_count: int  # topics of the optional subject in use now that this document drops
     unchanged_count: int
     impact: Impact
     canonical_artifact: str
@@ -225,12 +229,22 @@ def parse(body: Input) -> tuple[list[AddedNode], str]:
     return added, artifact
 
 
-def preview(conn: sqlite3.Connection, body: Input, *, roster: CheckedRoster) -> Preview:
+def preview(
+    conn: sqlite3.Connection,
+    body: Input,
+    *,
+    roster: CheckedRoster,
+    owned_ids: Collection[str] = (),
+    active_ids: Collection[str] = (),
+) -> Preview:
+    """`owned_ids` belong to versions the owner saved here; `active_ids` to the one in use now."""
     added, artifact = parse(body)
-    # No existing base/retained identity may be claimed by a preview.
-    if conn.execute(
-        "select 1 from syllabus_node where cast(id as text) glob 'custom-opt.*' limit 1"
-    ).fetchone():
+    # No existing base/retained identity may be claimed by a preview, except the owner's own versions.
+    occupied = {
+        row[0]
+        for row in conn.execute("select id from syllabus_node where cast(id as text) glob 'custom-opt.*'")
+    }
+    if occupied - set(owned_ids):
         raise Conflict(
             "Existing custom optional namespace is occupied. Automatic replacement is not supported."
         )
@@ -269,7 +283,8 @@ def preview(conn: sqlite3.Connection, body: Input, *, roster: CheckedRoster) -> 
         overlay_digest=digest(["custom-optional-overlay-v1", json.loads(artifact)]),
         added=added,
         added_count=len(added),
-        unchanged_count=active_nodes,
+        removed_count=len(set(active_ids) - {n.id for n in added}),
+        unchanged_count=active_nodes - len(active_ids),
         impact=impacts,
         canonical_artifact=artifact,
     )

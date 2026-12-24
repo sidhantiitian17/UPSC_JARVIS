@@ -21,6 +21,7 @@ it('shows the official historical notice and never invents a local page', async 
           paper: null,
           reviewed: false,
           source: 'draft',
+          target_pages: null,
           children: []
         }
       ]}
@@ -74,6 +75,7 @@ it('passes the exact owner-mapped citation through the ReaderRequest rather than
           paper: null,
           reviewed: false,
           source: 'draft',
+          target_pages: null,
           children: []
         }
       ]}
@@ -126,6 +128,7 @@ it('requires owner confirmation and the exact invalid mapping revision to clear 
           paper: null,
           reviewed: false,
           source: 'draft',
+          target_pages: null,
           children: []
         }
       ]}
@@ -175,6 +178,7 @@ it('offers explicit revision-bound removal of a historical pending mapping witho
           paper: null,
           reviewed: false,
           source: 'draft',
+          target_pages: null,
           children: []
         }
       ]}

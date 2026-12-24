@@ -103,7 +103,7 @@ it('explicitly previews the exact proposed overlay and offers canonical text but
   const mock = setup()
   expect(mock).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Preview validated optional overlay' }))
-  await screen.findByText(/6 proposed additions/)
+  await screen.findByText(/6 proposed items/)
   expect(screen.getByLabelText('Copyable canonical JSON preview (not applied)')).toHaveValue(
     canonical_artifact
   )
@@ -136,4 +136,21 @@ it('refuses a mismatched artifact or collision without showing source text', asy
   ).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Close optional preview' }))
   expect(screen.queryByLabelText('Optional syllabus document text')).not.toBeInTheDocument()
+})
+it('saves exactly the previewed document and says that it is not in use yet', async () => {
+  const mock = setup()
+  fireEvent.click(screen.getByRole('button', { name: 'Preview validated optional overlay' }))
+  mock.mockResolvedValueOnce({ status: 200, body: { versions: [] } })
+  fireEvent.click(await screen.findByRole('button', { name: 'Save this version' }))
+  expect(await screen.findByText(/Saved, not in use yet/)).toBeVisible()
+  expect(mock).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: '/syllabus/custom-optional/versions',
+    body: {
+      format: 'json',
+      text: canonical_artifact,
+      expected_overlay_digest: preview.overlay_digest
+    }
+  })
+  expect(screen.getByRole('button', { name: 'Save this version' })).toBeDisabled()
 })

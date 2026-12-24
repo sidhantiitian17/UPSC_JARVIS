@@ -167,3 +167,27 @@ def test_coverage_api(tmp_path):
     assert any(n["id"] == "gs2.polity" and n["verified_pages"] == 0 for n in nodes)
     d = client.get("/dashboard/today", headers=h).json()
     assert d["verified_minutes_today"] == 0 and len(d["heatmap"]) == 84 and d["next_block"] is None
+
+
+def test_a_target_covers_untargeted_topics_below_it_once_per_page(conn):
+    conn.executemany(
+        "insert into syllabus_node(id,parent_id,title,kind) values (?,?,?,'microtheme')",
+        [("s.a.1", "s.a", "One"), ("s.a.2", "s.a", "Two")],
+    )
+    session(conn, 1, 4, "s.a.1", retention=100)
+    session(conn, 3, 6, "s.a.2", retention=100)
+    rows = {r["id"]: r for r in coverage_nodes(conn)}
+    assert rows["s.a"]["percent"] == 60  # pages 1-6 of 10; pages 3-4 are not counted twice
+    assert rows["s.a.1"]["percent"] is None and rows["s.a.1"]["verified_pages"] == 4
+    assert rows["s"]["percent"] == 20  # 6 of 30
+
+
+def test_percentages_roll_up_from_microtheme_targets(conn):
+    conn.execute("update syllabus_node set target_pages=null")
+    conn.execute(
+        "insert into syllabus_node(id,parent_id,title,kind,target_pages) "
+        "values ('s.a.1','s.a','One','microtheme',8)"
+    )
+    session(conn, 1, 4, "s.a.1", retention=100)
+    rows = {r["id"]: r for r in coverage_nodes(conn)}
+    assert [rows[i]["percent"] for i in ("s.a.1", "s.a", "s")] == [50, 50, 50]

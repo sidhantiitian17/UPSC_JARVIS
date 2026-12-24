@@ -47,11 +47,40 @@ const TREE: N[] = [
   ])
 ]
 
+const OWNER: Record<string, { status: number; body: unknown }> = {
+  '/syllabus/owner-review': {
+    status: 200,
+    body: {
+      available: true,
+      roster_sha256: 'a'.repeat(64),
+      total_nodes: 3,
+      reviewed_nodes: 1,
+      lapsed: [],
+      damaged: 0
+    }
+  },
+  '/syllabus/custom-optional': {
+    status: 200,
+    body: {
+      active: null,
+      active_damaged: false,
+      previous: null,
+      can_roll_back: false,
+      versions: [],
+      damaged: 0
+    }
+  }
+}
+
 function mockApi(res: { status: number; body: unknown }, coverage: object[] = []): void {
   ;(window as unknown as { jarvis: unknown }).jarvis = {
     platform: 'test',
     api: vi.fn(async (req: { path: string }) =>
-      req.path === '/coverage/nodes' ? { status: 200, body: coverage } : res
+      req.path === '/coverage/nodes'
+        ? { status: 200, body: coverage }
+        : req.path === '/syllabus/tree'
+          ? res
+          : (OWNER[req.path] ?? { status: 404, body: null })
     ),
     status: async () => ({ ready: true })
   }
@@ -133,6 +162,7 @@ describe('Syllabus screen', () => {
     const api = vi.fn(async (req: { method: string; path: string }) => {
       if (req.path === '/syllabus/tree') return { status: 200, body: TREE }
       if (req.path === '/coverage/nodes') return { status: 200, body: [] }
+      if (OWNER[req.path]) return OWNER[req.path]
       return { status: 422, body: { detail: 'a.yaml: invalid ontology (kind)' } }
     })
     ;(window as unknown as { jarvis: unknown }).jarvis = {
@@ -234,7 +264,9 @@ describe('syllabus mind map', () => {
     expect(screen.getByRole('tree')).toBeVisible()
     expect(screen.getByText('Fundamental Rights')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Mind map for GS Paper II' })).toHaveFocus()
-    expect(window.jarvis.api).toHaveBeenCalledTimes(2)
+    const calls = vi.mocked(window.jarvis.api).mock.calls.map(([request]) => request)
+    expect(calls.every((request) => request.method === 'GET')).toBe(true)
+    expect(calls).toHaveLength(4)
   })
 
   it('does not keep an active map after a successful reload removes that node', async () => {
@@ -242,6 +274,7 @@ describe('syllabus mind map', () => {
     const api = vi.fn(async (req: { method: string; path: string }) => {
       if (req.path === '/syllabus/tree') return { status: 200, body: currentTree }
       if (req.path === '/coverage/nodes') return { status: 200, body: [] }
+      if (OWNER[req.path]) return OWNER[req.path]
       currentTree = [n('gs1', 'GS Paper I', 'paper')]
       return { status: 200, body: { upserted: 1, pruned: 3, kept_linked: 0 } }
     })
