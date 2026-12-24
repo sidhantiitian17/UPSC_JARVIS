@@ -43,7 +43,10 @@ class Web:
 
     def put(self, url, body="", status=200, **headers):
         self.pages[url] = lambda _req: httpx.Response(
-            status, content=body, headers={k.replace("_", "-"): v for k, v in headers.items()}
+            status,
+            # An unread stream, as from a socket; `content=` would arrive already consumed.
+            stream=httpx.ByteStream(body.encode() if isinstance(body, str) else body),
+            headers={k.replace("_", "-"): v for k, v in headers.items()},
         )
 
     def handle(self, request):
@@ -307,6 +310,7 @@ def test_size_encoding_and_time_limits(web, monkeypatch):
     web.put(feed, b"\x1f\x8b", content_encoding="gzip")
     with pytest.raises(fetcher.FetchError, match="compressed"):
         web.build().get(source, None, None)
+    web.put(feed, RSS)
     ticks = iter(range(0, 10_000, 15))
     slow = fetcher.Fetcher(
         transport=httpx.MockTransport(web.handle), resolver=web.resolve, sleep=lambda _s: None,
@@ -333,7 +337,7 @@ def test_bill_suggestions_wait_for_the_owner(setup, web):
     assert [i["title"] for i in items] == ["The Fictional Rivers Bill, 2026"]
     assert c.get(f"{BASE}/tracker/bill").json()["items"] == [] and digest(c) == []
     ident = items[0]["id"]
-    assert c.post(f"{path}/{ident}", json={"action": "add", "confirm": False}).status_code == 400
+    assert c.post(f"{path}/{ident}", json={"action": "add", "confirm": False}).status_code == 422
     assert c.get(f"{BASE}/tracker/bill").json()["items"] == []
     added = c.post(f"{path}/{ident}", json={"action": "add", "confirm": True})
     assert added.status_code == 200 and added.json()["items"] == []

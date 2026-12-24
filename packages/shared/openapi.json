@@ -1856,6 +1856,72 @@
         "title": "BillSnapshot",
         "type": "object"
       },
+      "BillSuggestionOut": {
+        "properties": {
+          "first_seen": {
+            "title": "First Seen",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source_id",
+          "source_name",
+          "title",
+          "url",
+          "published_at",
+          "first_seen"
+        ],
+        "title": "BillSuggestionOut",
+        "type": "object"
+      },
+      "BillSuggestionsOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BillSuggestionOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "BillSuggestionsOut",
+        "type": "object"
+      },
       "Block": {
         "properties": {
           "ends": {
@@ -4639,7 +4705,10 @@
       "CurrentAffairsEntryOut": {
         "properties": {
           "provenance": {
-            "const": "owner_supplied_snapshot",
+            "enum": [
+              "owner_supplied_snapshot",
+              "publisher_feed"
+            ],
             "title": "Provenance",
             "type": "string"
           },
@@ -4654,6 +4723,17 @@
           "source_name": {
             "title": "Source Name",
             "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
           },
           "title": {
             "title": "Title",
@@ -4708,34 +4788,77 @@
             "type": "string"
           },
           "copyright_url": {
-            "format": "uri",
-            "maxLength": 2083,
-            "minLength": 1,
-            "title": "Copyright Url",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uri",
+                "maxLength": 2083,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copyright Url"
           },
           "feed_url": {
-            "format": "uri",
-            "maxLength": 2083,
-            "minLength": 1,
-            "title": "Feed Url",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uri",
+                "maxLength": 2083,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feed Url"
           },
           "id": {
             "title": "Id",
             "type": "string"
           },
+          "kind": {
+            "enum": [
+              "feed",
+              "page",
+              "manual"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "licence_note": {
+            "title": "Licence Note",
+            "type": "string"
+          },
+          "live": {
+            "$ref": "#/components/schemas/LiveStatus"
+          },
           "name": {
             "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "news",
+              "bills",
+              "notices"
+            ],
+            "title": "Role",
             "type": "string"
           }
         },
         "required": [
           "id",
           "name",
+          "kind",
+          "role",
           "feed_url",
           "catalogue_url",
-          "copyright_url"
+          "copyright_url",
+          "licence_note",
+          "live"
         ],
         "title": "CurrentAffairsSourceOut",
         "type": "object"
@@ -4743,8 +4866,6 @@
       "CurrentAffairsSourcesOut": {
         "properties": {
           "live_fetch_enabled": {
-            "const": false,
-            "default": false,
             "title": "Live Fetch Enabled",
             "type": "boolean"
           },
@@ -4757,6 +4878,7 @@
           }
         },
         "required": [
+          "live_fetch_enabled",
           "sources"
         ],
         "title": "CurrentAffairsSourcesOut",
@@ -7836,6 +7958,63 @@
         "title": "ImportOut",
         "type": "object"
       },
+      "InboxNotice": {
+        "additionalProperties": false,
+        "description": "A name and link from the official list page. No date is read or guessed.",
+        "properties": {
+          "first_seen": {
+            "title": "First Seen",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "notification",
+              "calendar",
+              "admit-card",
+              "result",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "status": {
+            "default": "unconfirmed",
+            "enum": [
+              "unconfirmed",
+              "opened"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "pattern": "^https://",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "url",
+          "first_seen"
+        ],
+        "title": "InboxNotice",
+        "type": "object"
+      },
       "InputExcerpt": {
         "properties": {
           "id": {
@@ -8679,6 +8858,117 @@
           "source_sha256"
         ],
         "title": "LinkedQuestion",
+        "type": "object"
+      },
+      "LiveFetchIn": {
+        "additionalProperties": false,
+        "properties": {
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          }
+        },
+        "title": "LiveFetchIn",
+        "type": "object"
+      },
+      "LiveStatus": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "last_attempt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Attempt"
+          },
+          "last_success": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success"
+          },
+          "new_items": {
+            "title": "New Items",
+            "type": "integer"
+          },
+          "next_check": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Check"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "last_attempt",
+          "last_success",
+          "next_check",
+          "error",
+          "new_items",
+          "skipped"
+        ],
+        "title": "LiveStatus",
+        "type": "object"
+      },
+      "LiveSwitchIn": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "terms_read": {
+            "default": false,
+            "title": "Terms Read",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "LiveSwitchIn",
         "type": "object"
       },
       "LocalSetupIn": {
@@ -11957,6 +12247,13 @@
             "title": "As Of Ist",
             "type": "string"
           },
+          "inbox": {
+            "items": {
+              "$ref": "#/components/schemas/InboxNotice"
+            },
+            "title": "Inbox",
+            "type": "array"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/NoticeView"
@@ -11965,7 +12262,6 @@
             "type": "array"
           },
           "live_fetch_enabled": {
-            "const": false,
             "default": false,
             "title": "Live Fetch Enabled",
             "type": "boolean"
@@ -14300,7 +14596,10 @@
             "type": "integer"
           },
           "provenance": {
-            "const": "owner_supplied_snapshot",
+            "enum": [
+              "owner_supplied_snapshot",
+              "publisher_feed"
+            ],
             "title": "Provenance",
             "type": "string"
           },
@@ -14315,6 +14614,17 @@
           "source_name": {
             "title": "Source Name",
             "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
           },
           "title": {
             "title": "Title",
@@ -21446,6 +21756,29 @@
         "title": "Suggestion",
         "type": "object"
       },
+      "SuggestionDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "add",
+              "dismiss"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "confirm": {
+            "title": "Confirm",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "action",
+          "confirm"
+        ],
+        "title": "SuggestionDecision",
+        "type": "object"
+      },
       "SwitchIn": {
         "additionalProperties": false,
         "properties": {
@@ -27356,6 +27689,47 @@
         ]
       }
     },
+    "/current-affairs/fetch": {
+      "post": {
+        "operationId": "check_sources_current_affairs_fetch_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveFetchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentAffairsSourcesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Sources",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
     "/current-affairs/import/{source_id}": {
       "post": {
         "operationId": "import_snapshot_current_affairs_import__source_id__post",
@@ -28691,6 +29065,58 @@
         ]
       }
     },
+    "/current-affairs/sources/{source_id}/live": {
+      "put": {
+        "operationId": "switch_source_current_affairs_sources__source_id__live_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveSwitchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentAffairsSourcesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Switch Source",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
     "/current-affairs/study-brief": {
       "get": {
         "operationId": "daily_study_brief_current_affairs_study_brief_get",
@@ -29368,6 +29794,79 @@
         ]
       }
     },
+    "/current-affairs/tracker/bill/suggestions": {
+      "get": {
+        "operationId": "bill_suggestions_current_affairs_tracker_bill_suggestions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillSuggestionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Bill Suggestions",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
+    "/current-affairs/tracker/bill/suggestions/{suggestion_id}": {
+      "post": {
+        "operationId": "decide_bill_suggestion_current_affairs_tracker_bill_suggestions__suggestion_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "suggestion_id",
+            "required": true,
+            "schema": {
+              "title": "Suggestion Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestionDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillSuggestionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Bill Suggestion",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
     "/current-affairs/tracker/bill/use": {
       "post": {
         "operationId": "use_bill_current_affairs_tracker_bill_use_post",
@@ -29686,6 +30185,49 @@
           }
         },
         "summary": "Import Upsc Notices",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
+    "/current-affairs/upsc-notices/inbox/{notice_id}/opened": {
+      "post": {
+        "operationId": "open_inbox_notice_current_affairs_upsc_notices_inbox__notice_id__opened_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notice_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{64}$",
+              "title": "Notice Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Inbox Notice",
         "tags": [
           "current-affairs"
         ]
