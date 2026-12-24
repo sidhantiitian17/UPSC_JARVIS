@@ -147,7 +147,7 @@ def checks(files: list[str]) -> list[Check]:
         python = [sys.executable, "-m"]
         out += [
             Check("Python lint", [*python, "ruff", "check", "."], "apps/sidecar", 5),
-            Check("Python tests", [*python, "pytest", "-q", "-x"], "apps/sidecar"),
+            Check("Python tests", [*python, "pytest", "-q", "-x"], "apps/sidecar", 90),
         ]
     if any(f.startswith(("apps/desktop/", "packages/shared/")) for f in files):
         pnpm = shutil.which("pnpm")
