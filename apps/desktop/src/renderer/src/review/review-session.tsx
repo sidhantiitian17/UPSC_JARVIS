@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ApiError, getReviewQueue, rateReviewCard, type ReviewCard } from '../api/client'
+import {
+  ApiError,
+  answerReviewCard,
+  getReviewQueue,
+  rateReviewCard,
+  type ReviewCard,
+  type ReviewAnswer
+} from '../api/client'
 import { Button } from '../components/ui/button'
 
 type Phase = 'loading' | 'error' | 'empty' | 'question' | 'rate' | 'done'
@@ -15,6 +22,7 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
   const [phase, setPhase] = useState<Phase>('loading')
   const [cards, setCards] = useState<ReviewCard[]>([])
   const [index, setIndex] = useState(0)
+  const [reveal, setReveal] = useState<ReviewAnswer | null>(null)
   const [chosen, setChosen] = useState<number | null>(null)
   const [reviewed, setReviewed] = useState(0)
   const [error, setError] = useState<string | null>(null)
@@ -44,10 +52,48 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
 
   const card = cards[index]
 
+  const choose = async (choice: number): Promise<void> => {
+    if (!card || pending.current || phase !== 'question' || region.current?.closest('[inert]'))
+      return
+    pending.current = true
+    setSaving(true)
+    setChosen(choice)
+    try {
+      const answer = await answerReviewCard(
+        card.card_id,
+        choice,
+        card.revision,
+        card.answered_index != null
+      )
+      if (
+        typeof answer.answer_receipt !== 'string' ||
+        !/^[a-f0-9]{64}$/.test(answer.answer_receipt) ||
+        answer.chosen_index !== choice ||
+        answer.answer_index < 0 ||
+        answer.answer_index >= card.options.length ||
+        answer.correct !== (answer.answer_index === choice)
+      )
+        throw new Error('invalid receipt')
+      setReveal(answer)
+      setError(null)
+      setPhase('rate')
+    } catch {
+      setChosen(null)
+      setReveal(null)
+      setError('Could not confirm the answer. Reload the queue to resume its recorded choice.')
+      setPhase('error')
+    } finally {
+      pending.current = false
+      setSaving(false)
+    }
+  }
+
   const rate = useCallback(
     async (rating: 1 | 2 | 3 | 4) => {
       if (
         !card ||
+        !reveal ||
+        (!reveal.correct && rating !== 1) ||
         pending.current ||
         completed.current === card.revision ||
         region.current?.closest('[inert]')
@@ -56,7 +102,7 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
       pending.current = true
       setSaving(true)
       try {
-        await rateReviewCard(card.card_id, rating, card.revision)
+        await rateReviewCard(card.card_id, rating, card.revision, reveal.answer_receipt)
         completed.current = card.revision
       } catch (e) {
         if (e instanceof ApiError && e.status === 409) {
@@ -76,13 +122,14 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
       setError(null)
       setReviewed((n) => n + 1)
       setChosen(null)
+      setReveal(null)
       if (index + 1 >= cards.length) setPhase('done')
       else {
         setIndex(index + 1)
         setPhase('question')
       }
     },
-    [card, index, cards.length]
+    [card, reveal, index, cards.length]
   )
 
   useLayoutEffect(() => {
@@ -123,8 +170,7 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
     const n = Number(e.key)
     if (phase === 'question') {
       e.preventDefault()
-      setChosen(n - 1)
-      setPhase('rate')
+      if (card?.answered_index == null || card.answered_index === n - 1) void choose(n - 1)
     } else if (phase === 'rate') {
       e.preventDefault()
       void rate(n as 1 | 2 | 3 | 4)
@@ -164,6 +210,7 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
                 setCards([])
                 setIndex(0)
                 setChosen(null)
+                setReveal(null)
                 setReviewed(0)
                 setPhase('loading')
                 completed.current = null
@@ -191,11 +238,12 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
                   name="review-option"
                   aria-label={opt}
                   checked={chosen === i}
-                  disabled={phase === 'rate'}
-                  onChange={() => {
-                    setChosen(i)
-                    setPhase('rate')
-                  }}
+                  disabled={
+                    phase === 'rate' ||
+                    saving ||
+                    (card.answered_index != null && card.answered_index !== i)
+                  }
+                  onChange={() => void choose(i)}
                 />
                 <span className="text-muted">{i + 1}</span>
                 <span>{opt}</span>
@@ -203,14 +251,20 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
             ))}
           </div>
 
-          {phase === 'rate' && chosen !== null && (
+          {phase === 'question' && card.answered_index != null && (
+            <Button disabled={saving} onClick={() => void choose(card.answered_index!)}>
+              Resume recorded answer
+            </Button>
+          )}
+          {phase === 'question' && saving && <p role="status">Checking answer…</p>}
+          {phase === 'rate' && chosen !== null && reveal && (
             <div className="flex flex-col gap-3 rounded-lg border border-line p-4">
               <p data-testid="verdict" className="font-semibold">
-                {chosen === card.answer_index
+                {reveal.correct
                   ? '✓ Correct'
-                  : `✕ Incorrect. Correct answer: ${card.options[card.answer_index]}`}
+                  : `✕ Incorrect. Correct answer: ${card.options[reveal.answer_index]}`}
               </p>
-              {card.explanation && <p>{card.explanation}</p>}
+              {reveal.explanation && <p>{reveal.explanation}</p>}
               {card.pyq_source && (
                 <div className="flex flex-col gap-1 text-sm">
                   <p className="text-muted">
@@ -224,12 +278,15 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
                   </Link>
                 </div>
               )}
-              {card.source_quote && (
+              {reveal.source_quote && (
                 <blockquote className="border-l-2 border-line pl-3 text-sm text-muted">
-                  “{card.source_quote}”
+                  “{reveal.source_quote}”
                 </blockquote>
               )}
               {saving && <p role="status">Saving rating…</p>}
+              {!reveal.correct && (
+                <p className="text-sm text-muted">Incorrect answers must be rated Again.</p>
+              )}
               <div
                 role="group"
                 aria-label="How well did you remember?"
@@ -239,7 +296,7 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
                   <Button
                     key={r.value}
                     variant={r.value === 3 ? 'primary' : undefined}
-                    disabled={saving}
+                    disabled={saving || (!reveal.correct && r.value !== 1)}
                     onClick={() => void rate(r.value)}
                   >
                     {r.label}

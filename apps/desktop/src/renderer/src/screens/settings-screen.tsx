@@ -4,9 +4,14 @@ import { ApiError, getSettings, putSettings, testAi } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { LocalModelCard } from './local-model-card'
+import { CoachReminderCard } from './coach-reminder-card'
 import { LocalDocumentInboxCard } from './local-document-inbox-card'
+import { AntigravityPairCard } from './antigravity-pair-card'
 import { NotebookLmHandoffCard } from './notebooklm-handoff-card'
 import { CustomizationWorkOrderCard } from './customization-workorder-card'
+import { AntigravityCard } from './antigravity-card'
+import { ProactiveConsentCard } from './proactive-consent-card'
+import { AgentActionCard } from './agent-action-card'
 import { PrivacyPanel } from '../privacy/privacy-panel'
 import { VaultDashboardCard } from '../vault/vault-dashboard-card'
 
@@ -527,6 +532,65 @@ export function SettingsScreen(): React.JSX.Element {
         </div>
       )}
 
+      <section aria-labelledby="study-brain-heading" className="flex flex-col gap-4">
+        <header className="border-l-4 border-accent py-1 pl-4">
+          <h2 id="study-brain-heading" className="text-2xl font-semibold">
+            Study brain
+          </h2>
+          <p className="mt-1 max-w-prose text-sm text-muted">
+            Antigravity is the intended primary brain. Its secure worker is not connected in this
+            build. Local study support remains available; no automatic provider switch occurs.
+          </p>
+        </header>
+        <AntigravityCard />
+        <ProactiveConsentCard />
+        <CoachReminderCard />
+        <AgentActionCard />
+        <p className="max-w-prose text-sm text-muted">
+          For a manual alternative, open AI study chat in Today and configure your own router.
+          Speech is a separate, explicitly approved request from a text reply.
+        </p>
+        <LocalModelCard onSaved={load} />
+        <Card>
+          <h3 className="mb-2 text-xl font-semibold">AI providers</h3>
+          <p className="mb-3 text-sm text-muted">
+            Recall and tagging stay on this computer. Recall uses source-text blanks; tagging uses a
+            local model or keyword suggestions.
+          </p>
+          <ul aria-label="AI providers">
+            {settings?.providers.map((p) => (
+              <ProviderRow key={p.name} p={p} onChanged={load} onError={setError} />
+            ))}
+          </ul>
+          <p id="test-ai-description" className="mt-4 text-sm text-muted">
+            Test AI sends a test ping to configured providers, which may be online. It sends no study
+            text or profile.
+          </p>
+          <div className="mt-2 flex items-center gap-4">
+            <Button
+              variant="primary"
+              onClick={runTest}
+              disabled={testing}
+              aria-describedby="test-ai-description"
+            >
+              Test AI
+            </Button>
+            {ai && (
+              <p role="status" className={ai.ok ? 'text-sm text-success' : 'text-sm text-danger'}>
+                {ai.ok
+                  ? `AI reachable via ${ai.provider} (${ai.model}): ${ai.text}`
+                  : (ai.error ?? 'Test failed')}
+              </p>
+            )}
+          </div>
+        </Card>
+        <p className="max-w-prose text-sm text-muted">
+          Advanced setup: temporary study-tool pairing and reviewed code-only customization.
+        </p>
+        <AntigravityPairCard />
+        <CustomizationWorkOrderCard />
+      </section>
+
       <Card className="flex flex-col gap-4">
         <h2 className="text-xl font-semibold">Folders</h2>
         {(
@@ -612,42 +676,6 @@ export function SettingsScreen(): React.JSX.Element {
         />
       )}
 
-      <LocalModelCard onSaved={load} />
-      <Card>
-        <h2 className="mb-2 text-xl font-semibold">AI providers</h2>
-        <p className="mb-3 text-sm text-muted">
-          Recall and tagging stay on this computer. Recall uses source-text blanks; tagging uses a
-          local model or keyword suggestions.
-        </p>
-        <ul aria-label="AI providers">
-          {settings?.providers.map((p) => (
-            <ProviderRow key={p.name} p={p} onChanged={load} onError={setError} />
-          ))}
-        </ul>
-        <p id="test-ai-description" className="mt-4 text-sm text-muted">
-          Test AI sends a test ping to configured providers, which may be online. It sends no study
-          text or profile.
-        </p>
-        <div className="mt-2 flex items-center gap-4">
-          <Button
-            variant="primary"
-            onClick={runTest}
-            disabled={testing}
-            aria-describedby="test-ai-description"
-          >
-            Test AI
-          </Button>
-          {ai && (
-            <p role="status" className={ai.ok ? 'text-sm text-success' : 'text-sm text-danger'}>
-              {ai.ok
-                ? `AI reachable via ${ai.provider} (${ai.model}): ${ai.text}`
-                : (ai.error ?? 'Test failed')}
-            </p>
-          )}
-        </div>
-      </Card>
-
-      <CustomizationWorkOrderCard />
       <PrivacyPanel />
     </section>
   )

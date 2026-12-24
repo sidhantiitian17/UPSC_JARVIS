@@ -79,7 +79,14 @@ def test_exact_original_revision_is_returned_then_refused_on_key_correction(loca
         422,
     )
     new_id = create_due(client, conn, qid)
-    assert new_id != cid and due(client)[0]["answer_index"] == 0
+    item = due(client)[0]
+    assert new_id != cid
+    assert (
+        client.get(f"/review/cards/{new_id}/preview", params={"revision": item["revision"]}).json()[
+            "answer_index"
+        ]
+        == 0
+    )
 
 
 @pytest.mark.parametrize("damage", ["deleted_mapping", "copied_options", "copied_key", "source_digest"])
@@ -114,4 +121,11 @@ def test_invalid_binding_does_not_consume_daily_quota_or_rate(local, damage):
     if damage == "copied_key":
         repaired = create_due(client, conn, "stale", due="1999-01-01T00:00:00+00:00")
         assert repaired != stale
-        assert due(client)[0]["card_id"] == repaired and due(client)[0]["answer_index"] == 1
+        item = due(client)[0]
+        assert item["card_id"] == repaired
+        assert (
+            client.get(f"/review/cards/{repaired}/preview", params={"revision": item["revision"]}).json()[
+                "answer_index"
+            ]
+            == 1
+        )

@@ -36,10 +36,10 @@ export function isBriefDue(schedule: CoachSchedule | null, now: Date): boolean {
   return localTime >= schedule.time
 }
 
-export type CoachMetrics = { waiting: boolean; due: number; allowance: number; verified: number }
+export type CoachMetrics = { waiting: boolean; eligible: number; verified: number }
 
-export function makeBrief({ waiting, due, allowance, verified }: CoachMetrics): string {
-  const reviews = Math.min(due, allowance)
+export function makeBrief({ waiting, eligible, verified }: CoachMetrics): string {
+  const reviews = eligible
   const next = waiting
     ? 'Finish the waiting recall gate before starting a new block.'
     : reviews > 0

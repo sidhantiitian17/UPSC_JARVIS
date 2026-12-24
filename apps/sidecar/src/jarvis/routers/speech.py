@@ -6,6 +6,7 @@ import base64
 import hashlib
 import json
 import secrets
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
@@ -24,6 +25,7 @@ class SpeechSetupIn(BaseModel):
     base_url: str = Field(max_length=256)
     model: str = Field(max_length=128)
     voice: str = Field(max_length=64)
+    response_format: Literal["mp3", "wav"] = "mp3"
 
 
 class SpeechSetupOut(SpeechSetupIn):
@@ -61,7 +63,7 @@ def _snapshot(state: AppState) -> SpeechSetupOut | None:
         return None
     try:
         body = SpeechSetupIn.model_validate_json(row["value_json"])
-        validate_speech_route(SpeechRoute(body.base_url, body.model, body.voice))
+        validate_speech_route(SpeechRoute(body.base_url, body.model, body.voice, body.response_format))
     except ValueError:
         return None
     if any(
@@ -70,10 +72,13 @@ def _snapshot(state: AppState) -> SpeechSetupOut | None:
         for field in (body.base_url, body.model, body.voice)
     ):
         return None
+    route_identity = (
+        body.model_dump_json()
+        if "response_format" in json.loads(row["value_json"])
+        else body.model_dump_json(exclude={"response_format"})
+    )
     row = state.conn.execute("select value_json from setting where key=?", (_REVISION,)).fetchone()
-    digest = hashlib.sha256(
-        (body.model_dump_json() + (row["value_json"] if row else "")).encode()
-    ).hexdigest()
+    digest = hashlib.sha256((route_identity + (row["value_json"] if row else "")).encode()).hexdigest()
     name = "speech_" + digest[:56]
     return SpeechSetupOut(
         **body.model_dump(), revision=digest, secret_name=name, key_set=state.secrets.has(name)
@@ -97,7 +102,9 @@ def build_router(state: AppState) -> APIRouter:
     def put_setup(body: SpeechSetupIn) -> SpeechSetupOut:
         with state.lock:
             try:
-                validate_speech_route(SpeechRoute(body.base_url, body.model, body.voice))
+                validate_speech_route(
+                    SpeechRoute(body.base_url, body.model, body.voice, body.response_format)
+                )
             except ValueError:
                 raise HTTPException(422, "Invalid speech router configuration") from None
             current = _snapshot(state)
@@ -110,14 +117,15 @@ def build_router(state: AppState) -> APIRouter:
             if (
                 current
                 and current.key_set
-                and (current.base_url, current.model, current.voice)
-                != (body.base_url, body.model, body.voice)
+                and (current.base_url, current.model, current.voice, current.response_format)
+                != (body.base_url, body.model, body.voice, body.response_format)
             ):
                 raise HTTPException(409, "Remove the old speech key before changing the route")
-            if current and (current.base_url, current.model, current.voice) == (
+            if current and (current.base_url, current.model, current.voice, current.response_format) == (
                 body.base_url,
                 body.model,
                 body.voice,
+                body.response_format,
             ):
                 return current
             with transaction(state.conn):
@@ -150,7 +158,9 @@ def build_router(state: AppState) -> APIRouter:
                 raise HTTPException(422, "Text contains a configured secret")
         # Do not hold the application database lock across speech network I/O.
         try:
-            data = speak(SpeechRoute(setup.base_url, setup.model, setup.voice), key, body.text)
+            data = speak(
+                SpeechRoute(setup.base_url, setup.model, setup.voice, setup.response_format), key, body.text
+            )
         except (ValueError, ProviderError):
             raise HTTPException(502, "Speech router unavailable; check setup or quota") from None
         with state.lock:
@@ -162,6 +172,9 @@ def build_router(state: AppState) -> APIRouter:
                 or state.secrets.generation(current.secret_name) != generation
             ):
                 raise HTTPException(409, "Speech router settings changed")
-        return SpeechOut(content_type="audio/mpeg", base64=base64.b64encode(data).decode("ascii"))
+        return SpeechOut(
+            content_type="audio/mpeg" if setup.response_format == "mp3" else "audio/wav",
+            base64=base64.b64encode(data).decode("ascii"),
+        )
 
     return router

@@ -16,6 +16,7 @@ const criteria = [
 function setup(): ReturnType<typeof vi.fn> {
   let rubric = {
     revision: 0,
+    late_penalty_pct: 0,
     schema_version: 1,
     label: 'Practice rubric',
     criteria: criteria.map(([id, title, weight]) => ({
@@ -26,20 +27,25 @@ function setup(): ReturnType<typeof vi.fn> {
     }))
   }
   const api = vi.fn(async (req: { method: string; path: string; body?: unknown }) => {
-    if (req.path !== '/mains/rubric') return { status: 404, body: null }
-    if (req.method === 'PUT') {
-      const { revision, weights } = req.body as {
+    if (!['/mains/rubric', '/mains/rubric/preview'].includes(req.path))
+      return { status: 404, body: null }
+    if (req.method === 'PUT' || req.method === 'POST') {
+      const { revision, weights, late_penalty_pct } = req.body as {
         revision: number
         weights: Record<string, number>
+        late_penalty_pct: number
       }
-      rubric = {
+      const proposed = {
         ...rubric,
-        revision: revision + 1,
+        revision: req.method === 'PUT' ? revision + 1 : revision,
+        late_penalty_pct,
         criteria: rubric.criteria.map((criterion) => ({
           ...criterion,
           weight: weights[criterion.id] as (typeof criteria)[number][2]
         }))
       }
+      if (req.method === 'POST') return { status: 200, body: proposed }
+      rubric = proposed
     }
     return { status: 200, body: rubric }
   })
@@ -73,6 +79,12 @@ describe('Mains practice rubric', () => {
     expect(screen.getByRole('button', { name: 'Save rubric' })).toBeDisabled()
     await owner.clear(second)
     await owner.type(second, '24')
+    const penalty = screen.getByRole('spinbutton', { name: 'Late submission deduction (%)' })
+    await owner.clear(penalty)
+    await owner.type(penalty, '10')
+    await owner.click(screen.getByRole('button', { name: 'Preview rubric' }))
+    expect(await screen.findByText(/late deduction: 10 percentage points/i)).toBeInTheDocument()
+    expect(api.mock.calls.some(([req]) => req.method === 'PUT')).toBe(false)
     await owner.click(screen.getByRole('button', { name: 'Save rubric' }))
     await waitFor(() =>
       expect(api).toHaveBeenCalledWith({
@@ -80,6 +92,7 @@ describe('Mains practice rubric', () => {
         path: '/mains/rubric',
         body: {
           revision: 0,
+          late_penalty_pct: 10,
           weights: {
             relevance: 26,
             analysis: 24,

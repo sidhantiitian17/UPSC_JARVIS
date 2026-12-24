@@ -2,13 +2,20 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import sqlite3
 import unicodedata
 from collections.abc import Iterator
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
+from jarvis.db.migrate import transaction
+from jarvis.gate.evidence import SOURCE_CHECKED
+from jarvis.gate.fallback import cloze_questions
+from jarvis.gate.generate import _store
 from jarvis.library import annotations
+from jarvis.review.fsrs_service import enroll_source_card
 
 _MAX_CARDS = 3
 _MIN_LETTERS = 6
@@ -22,6 +29,26 @@ class StudyCard(BaseModel):
     after: str
 
 
+class SchedulableCard(BaseModel):
+    preview_id: str
+    stem: str
+    options: list[str]
+    answer_index: int
+    source_quote: str
+
+
+class SaveStudyCard(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source_digest: str = Field(pattern=r"^[a-f0-9]{64}$")
+    preview_id: str = Field(pattern=r"^[a-f0-9]{64}$")
+    confirmed: StrictBool
+
+
+class SavedStudyCard(BaseModel):
+    card_id: int
+    question_id: int
+
+
 class StudyCards(BaseModel):
     document_id: int
     chunk_id: int
@@ -29,6 +56,7 @@ class StudyCards(BaseModel):
     ordinal: int
     source_digest: str
     cards: list[StudyCard]
+    schedulable: list[SchedulableCard]
 
 
 def _word_spans(text: str) -> Iterator[tuple[int, int]]:
@@ -65,6 +93,19 @@ def _cards(quote: str) -> list[StudyCard]:
     return [card for _, _, card in sorted(candidates, key=lambda item: (-item[0], item[1]))[:_MAX_CARDS]]
 
 
+def _candidates(source: dict) -> list[dict]:
+    candidates = cloze_questions(
+        [{"id": source["chunk_id"], "text": source["quote"]}],
+        _MAX_CARDS,
+        set(),
+        int(source["source_digest"][:16], 16),
+    )
+    for candidate in candidates:
+        raw = json.dumps([source["source_digest"], candidate], ensure_ascii=False, sort_keys=True)
+        candidate["preview_id"] = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    return candidates
+
+
 def preview(conn: sqlite3.Connection, doc_id: int, chunk_id: int) -> StudyCards:
     source = annotations.preview(conn, doc_id, chunk_id)
     return StudyCards(
@@ -74,4 +115,53 @@ def preview(conn: sqlite3.Connection, doc_id: int, chunk_id: int) -> StudyCards:
         ordinal=source["ordinal"],
         source_digest=source["source_digest"],
         cards=_cards(source["quote"]),
+        schedulable=[SchedulableCard(**candidate) for candidate in _candidates(source)],
     )
+
+
+def save(conn: sqlite3.Connection, doc_id: int, chunk_id: int, body: SaveStudyCard) -> SavedStudyCard:
+    if body.confirmed is not True:
+        raise ValueError("Explicit confirmation is required.")
+    with transaction(conn):
+        source = annotations.preview(conn, doc_id, chunk_id)
+        if source["source_digest"] != body.source_digest:
+            raise annotations.AnnotationConflict("The selected paragraph changed. Review it again.")
+        selected = next((q for q in _candidates(source) if q["preview_id"] == body.preview_id), None)
+        if selected is None:
+            raise annotations.AnnotationConflict("The selected cloze changed. Review it again.")
+        # Prefer an equivalent, currently proven question rather than duplicating a card.
+        rows = conn.execute(
+            "select q.id,q.status,q.options_json,q.answer_index,p.value_json as edition "
+            "from question q join chunk c on c.id=q.source_chunk_id "
+            "left join setting p on p.key='manual_recall_source:'||q.id "
+            "where q.source_chunk_id=? and q.stem=? and q.source_quote=? "
+            f"and ({SOURCE_CHECKED}) order by q.id",
+            (chunk_id, selected["stem"], selected["source_quote"]),
+        ).fetchall()
+        identity = json.dumps(
+            {"document_id": doc_id, "chunk_id": chunk_id, "source_digest": body.source_digest}
+        )
+        qid = None
+        for row in rows:
+            if row["edition"] not in (None, identity):
+                continue
+            if row["status"] != "active":
+                raise annotations.AnnotationConflict("An equivalent cloze is no longer active.")
+            if (
+                json.loads(row["options_json"]) != selected["options"]
+                or row["answer_index"] != selected["answer_index"]
+            ):
+                raise annotations.AnnotationConflict(
+                    "An equivalent cloze already exists with different choices."
+                )
+            qid = row["id"]
+            break
+        if qid is None:
+            qid = _store(conn, selected)
+        if qid is None:
+            raise annotations.AnnotationConflict("The cloze proof could not be confirmed.")
+        conn.execute(
+            "insert or ignore into setting(key,value_json) values (?,?)",
+            (f"manual_recall_source:{qid}", identity),
+        )
+        return SavedStudyCard(question_id=qid, card_id=enroll_source_card(conn, qid))

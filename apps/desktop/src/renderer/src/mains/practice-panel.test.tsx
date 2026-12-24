@@ -22,6 +22,7 @@ const rubric: AttemptFixture['rubric'] = {
   revision: 0,
   schema_version: 1,
   label: 'Practice rubric',
+  late_penalty_pct: 0,
   criteria: [
     { id: 'relevance', title: 'Question focus', guide: 'Address the directive.', weight: 25 },
     { id: 'structure', title: 'Structure', guide: 'Group related points.', weight: 75 }

@@ -4,16 +4,20 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
+import secrets
 import sqlite3
 from collections import defaultdict
-from datetime import UTC, datetime, time
+from datetime import UTC, datetime, time, timedelta
 
 from fsrs import Card, Rating, Scheduler
 
 from jarvis.gate.evidence import SOURCE_CHECKED
+from jarvis.library.annotations import AnnotationConflict, preview
 from jarvis.pyq.review_binding import bound_source, require_bound_source
 
 DEFAULT_DAILY_LIMIT = 40
+ANSWER_WINDOW = timedelta(minutes=10)
 _scheduler = Scheduler()
 REVIEW_EVIDENCE = f"q.source='pyq' or ({SOURCE_CHECKED})"
 
@@ -51,6 +55,53 @@ def subject_for_session(conn: sqlite3.Connection, session_id: int) -> str:
             return n["id"]
         node_id = n["parent_id"]
     return tag["dst_id"]
+
+
+def _manual_source_valid(conn: sqlite3.Connection, question_id: int) -> bool:
+    row = conn.execute(
+        "select value_json from setting where key=?", (f"manual_recall_source:{question_id}",)
+    ).fetchone()
+    if not row:
+        return True
+    try:
+        identity = json.loads(row["value_json"])
+        question = conn.execute(
+            "select q.source_chunk_id,c.document_id from question q "
+            "join chunk c on c.id=q.source_chunk_id where q.id=?",
+            (question_id,),
+        ).fetchone()
+        if not question or (question["source_chunk_id"], question["document_id"]) != (
+            identity["chunk_id"],
+            identity["document_id"],
+        ):
+            return False
+        source = preview(conn, identity["document_id"], identity["chunk_id"])
+        return source["source_digest"] == identity["source_digest"]
+    except (KeyError, TypeError, ValueError, AnnotationConflict):
+        return False
+
+
+def enroll_source_card(conn: sqlite3.Connection, question_id: int, now: datetime | None = None) -> int:
+    """Explicitly saved, source-checked card. No review or rating is invented."""
+    accepted = conn.execute(
+        "select q.id from question q join chunk c on c.id=q.source_chunk_id "
+        f"where q.id=? and q.status='active' and ({SOURCE_CHECKED})",
+        (question_id,),
+    ).fetchone()
+    if accepted is None:
+        raise KeyError(question_id)
+    row = conn.execute("select id, suspended from card where question_id=?", (question_id,)).fetchone()
+    if row is not None:
+        if row["suspended"]:
+            raise ValueError("This card is suspended.")
+        return row["id"]
+    at = _utc(now)
+    card = Card(due=at)
+    cur = conn.execute(
+        "insert into card(question_id,due,state_json,created_at,subject_id) values (?,?,?,?,?)",
+        (question_id, at.isoformat(), json.dumps(card.to_dict()), at.isoformat(), None),
+    )
+    return cur.lastrowid
 
 
 def create_or_lapse_card(
@@ -96,7 +147,19 @@ class StaleReview(ValueError):
 def _revision(conn: sqlite3.Connection, row: sqlite3.Row | dict) -> str:
     card_id = row["card_id"]
     latest = conn.execute("select max(id) from review_log where card_id=?", (card_id,)).fetchone()[0]
-    generation = [card_id, row["question_id"], row["due"], row["created_at"], row["state_json"], latest]
+    question = conn.execute(
+        "select stem,options_json,answer_index,explanation,source_quote from question where id=?",
+        (row["question_id"],),
+    ).fetchone()
+    generation = [
+        card_id,
+        row["question_id"],
+        row["due"],
+        row["created_at"],
+        row["state_json"],
+        latest,
+        list(question) if question else None,
+    ]
     return hashlib.sha256(json.dumps(generation, ensure_ascii=False).encode()).hexdigest()
 
 
@@ -121,7 +184,7 @@ def rate_card(
         raise KeyError(card_id)
     if row["suspended"] or row["question_status"] != "active":
         raise ValueError("This review card is no longer active.")
-    if not row["evidence_ok"]:
+    if not row["evidence_ok"] or not _manual_source_valid(conn, row["question_id"]):
         raise KeyError(card_id)
     if row["source"] == "pyq":
         require_bound_source(conn, row["question_id"])
@@ -169,6 +232,8 @@ def _due_rows(conn: sqlite3.Connection, at: datetime) -> list[dict]:
     rows = []
     for row in due:
         item = dict(row)
+        if not _manual_source_valid(conn, item["question_id"]):
+            continue
         item["pyq_source"] = None
         if item["source"] == "pyq":
             bound = bound_source(conn, item["question_id"])
@@ -199,10 +264,27 @@ def _interleave(rows: list[dict]) -> list[dict]:
     return out
 
 
-def queue(conn: sqlite3.Connection, now: datetime | None = None) -> list[dict]:
-    at = _utc(now)
+def _eligible_due_rows(conn: sqlite3.Connection, at: datetime) -> list[dict]:
     allowance = max(0, daily_limit(conn) - reviewed_today(conn, at))
-    rows = _interleave(_due_rows(conn, at)[:allowance])
+    # Distinct card cap: due relearning cards already counted today do not consume another slot.
+    today_ids = _reviewed_ids(conn, at)
+    rows = []
+    for row in _due_rows(conn, at):
+        if row["card_id"] in today_ids:
+            rows.append(row)
+        elif allowance > 0:
+            rows.append(row)
+            allowance -= 1
+    return rows
+
+
+def eligible_queue_count(conn: sqlite3.Connection, now: datetime | None = None) -> int:
+    """Count the same currently admitted due rows as the queue, without revealing evidence."""
+    return len(_eligible_due_rows(conn, _utc(now)))
+
+
+def queue(conn: sqlite3.Connection, now: datetime | None = None) -> list[dict]:
+    rows = _interleave(_eligible_due_rows(conn, _utc(now)))
     return [
         {
             "card_id": r["card_id"],
@@ -232,3 +314,147 @@ def stats(conn: sqlite3.Connection, now: datetime | None = None) -> dict:
         "remaining_today": max(0, limit - done),
         "total_cards": conn.execute("select count(*) from card").fetchone()[0],
     }
+
+
+def _reviewed_ids(conn: sqlite3.Connection, at: datetime) -> set[int]:
+    return {
+        row[0]
+        for row in conn.execute(
+            "select distinct card_id from review_log where reviewed_at between ? and ?",
+            (_day_start(at).isoformat(), at.isoformat()),
+        )
+    }
+
+
+def _answer_key(card_id: int) -> str:
+    return f"review_pending_answer:{card_id}"
+
+
+def _answer_record(conn: sqlite3.Connection, card_id: int, revision: str, at: datetime) -> dict | None:
+    row = conn.execute("select value_json from setting where key=?", (_answer_key(card_id),)).fetchone()
+    if row is None:
+        return None
+    try:
+        data = json.loads(row[0])
+        if data["revision"] != revision:
+            return None
+        if type(data["chosen_index"]) is not int or not 0 <= data["chosen_index"] < 4:
+            return None
+        receipt = data["answer_receipt"]
+        if not isinstance(receipt, str) or not re.fullmatch(r"[0-9a-f]{64}", receipt):
+            return None
+        answered = datetime.fromisoformat(data["answered_at"])
+        if answered.utcoffset() is None or not timedelta(0) <= at - answered < ANSWER_WINDOW:
+            return None
+        if data["local_day"] != at.astimezone().date().isoformat():
+            return None
+        return data
+    except (ValueError, TypeError, KeyError, OverflowError):
+        # Legacy/malformed pending answers were never fresh authority.
+        return None
+
+
+def _answer_index(conn: sqlite3.Connection, card_id: int, revision: str, at: datetime) -> int | None:
+    record = _answer_record(conn, card_id, revision, at)
+    return record["chosen_index"] if record is not None else None
+
+
+def public_queue(conn: sqlite3.Connection, now: datetime | None = None) -> list[dict]:
+    at = _utc(now)
+    rows = queue(conn, at)
+    return [
+        {
+            **{
+                key: value
+                for key, value in row.items()
+                if key not in {"answer_index", "explanation", "source_quote"}
+            },
+            "answered_index": _answer_index(conn, row["card_id"], row["revision"], at),
+        }
+        for row in rows
+    ]
+
+
+def _eligible_row(conn: sqlite3.Connection, card_id: int, revision: str, at: datetime) -> dict:
+    card = conn.execute(
+        "select k.due,k.question_id,q.source from card k join question q on q.id=k.question_id where k.id=?",
+        (card_id,),
+    ).fetchone()
+    if card is None:
+        raise KeyError(card_id)
+    if card["source"] == "pyq":
+        require_bound_source(conn, card["question_id"])
+    if card["due"] > at.isoformat():
+        raise StaleReview("This card is not due yet. Reload the review queue.")
+    row = next((r for r in _due_rows(conn, at) if r["card_id"] == card_id), None)
+    if row is None:
+        raise KeyError(card_id)
+    if _revision(conn, row) != revision:
+        raise StaleReview("This card has changed. Reload the review queue.")
+    today = _reviewed_ids(conn, at)
+    if card_id not in today and len(today) >= daily_limit(conn):
+        raise StaleReview("Today's distinct-card review limit is reached.")
+    return row
+
+
+def _reveal_fields(row: dict) -> dict:
+    return {
+        "answer_index": row["answer_index"],
+        "explanation": row["explanation"] or "",
+        "source_quote": row["source_quote"] or "",
+    }
+
+
+def reveal_preview(conn: sqlite3.Connection, card_id: int, revision: str) -> dict:
+    """No-credit preview; does not establish an answer or permit rating."""
+    row = _eligible_row(conn, card_id, revision, _utc(None))
+    return _reveal_fields(row)
+
+
+def submit_review_answer(
+    conn: sqlite3.Connection, card_id: int, revision: str, chosen: int, *, resume: bool = False
+) -> dict:
+    at = _utc(None)
+    row = _eligible_row(conn, card_id, revision, at)
+    options = json.loads(row["options_json"])
+    if type(chosen) is not int or not 0 <= chosen < len(options):
+        raise ValueError("Choose a valid option.")
+    existing = _answer_record(conn, card_id, revision, at)
+    if existing is None and resume:
+        raise StaleReview("Your answer expired. Reload the queue and answer again.")
+    if existing is not None and existing["chosen_index"] != chosen:
+        raise StaleReview("Your first answer is already recorded for this card.")
+    if existing is None:
+        existing = {
+            "revision": revision,
+            "chosen_index": chosen,
+            "answered_at": at.isoformat(),
+            "local_day": at.astimezone().date().isoformat(),
+            "answer_receipt": secrets.token_hex(32),
+        }
+        conn.execute(
+            "insert into setting(key,value_json) values (?,?) "
+            "on conflict(key) do update set value_json=excluded.value_json",
+            (_answer_key(card_id), json.dumps(existing)),
+        )
+    return {
+        "chosen_index": chosen,
+        "answer_receipt": existing["answer_receipt"],
+        "correct": chosen == row["answer_index"],
+        **_reveal_fields(row),
+    }
+
+
+def rate_answered_card(
+    conn: sqlite3.Connection, card_id: int, revision: str, rating: int, answer_receipt: str | None
+) -> dict:
+    at = _utc(None)
+    row = _eligible_row(conn, card_id, revision, at)
+    record = _answer_record(conn, card_id, revision, at)
+    if record is None or record["answer_receipt"] != answer_receipt:
+        raise StaleReview("Your answer expired or changed. Reload the queue and answer again.")
+    if record["chosen_index"] != row["answer_index"] and rating != 1:
+        raise StaleReview("An incorrect objective answer must be rated Again.")
+    result = rate_card(conn, card_id, rating, at, expected_revision=revision)
+    conn.execute("delete from setting where key=?", (_answer_key(card_id),))
+    return result

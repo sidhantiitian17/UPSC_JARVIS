@@ -6,15 +6,28 @@ import {
   safeStorage,
   dialog,
   powerMonitor,
+  Tray,
+  Menu,
+  Notification,
   type IpcMainInvokeEvent
 } from 'electron'
-import { existsSync } from 'fs'
+import { existsSync, lstatSync, readFileSync, writeFileSync, renameSync, unlinkSync } from 'fs'
 import { randomBytes } from 'crypto'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import type { ApiRequest, LocalDocumentInboxResult, SidecarState } from '@jarvis/shared'
+import {
+  createCoachReminder,
+  isReminderTime,
+  quitOnLastWindow,
+  reopenOrCreate
+} from './coach-reminder'
+import { createLoginReminder, packagedLoginTarget, LOGIN_FLAG, LOGIN_NAME } from './coach-login'
+import { createStatusCheck, inspectInstalledAgy, runAgyLoginStatus } from './antigravity-status'
 import { createApiProxy } from './api-proxy'
+import { createAgyBrain } from './agy/brain-provider'
+import { runStudyTurn } from './agy/acp-client'
 import { BACKUP_CONFIRM, BACKUP_SAVE, createBackupFlow, createBackupWriter } from './study-backup'
 import {
   createBackupDialogLock,
@@ -38,6 +51,11 @@ import { realSidecarDeps } from './sidecar-runtime'
 import { isTrustedSender } from './trusted-sender'
 import { isAllowedExternalUrl, secureWebPreferences } from './window-options'
 
+const ownsInstance = app.requestSingleInstanceLock()
+if (!ownsInstance) app.quit()
+const startupAbort = new AbortController()
+let quitting = false
+let reminder: ReturnType<typeof createCoachReminder> | null = null
 let sidecar: RunningSidecar | null = null
 let proxy: ReturnType<typeof createApiProxy> | null = null
 let restoreClient: ReturnType<typeof createRestoreClient> | null = null
@@ -45,6 +63,16 @@ let backupWriter: ReturnType<typeof createBackupWriter> | null = null
 let sidecarState: SidecarState = { ready: false }
 let secretStore: ReturnType<typeof createSecretStore> | null = null
 let focusGuardRef: ReturnType<typeof createFocusGuard> | null = null
+
+// Deliberately no worker until an isolated Windows launcher passes its own native proof.
+const agyBrain = createAgyBrain({
+  runTurn: runStudyTurn,
+  readContext: async () => {
+    if (!proxy || !sidecarState.ready) return null
+    const res = await proxy({ method: 'GET', path: '/study-agent/context' })
+    return res.status === 200 ? res.body : null
+  }
+})
 
 async function pushSecretsToSidecar(): Promise<void> {
   if (!proxy || !secretStore) return
@@ -86,9 +114,13 @@ async function bootSidecar(): Promise<void> {
       if (existsSync(routing)) baseEnv.JARVIS_ROUTING = routing
     }
     sidecar = await startSidecar(
-      { ...launch, baseEnv: { ...baseEnv, ...launch.baseEnv } },
+      { ...launch, baseEnv: { ...baseEnv, ...launch.baseEnv }, signal: startupAbort.signal },
       realSidecarDeps()
     )
+    if (quitting) {
+      sidecar.stop()
+      return
+    }
     proxy = createApiProxy({ baseUrl: sidecar.baseUrl, token: sidecar.token, fetchImpl: fetch })
     const backupOptions = {
       baseUrl: sidecar.baseUrl,
@@ -112,6 +144,7 @@ function assertTrusted(frameUrl: string | undefined): void {
 }
 
 function createWindow(): void {
+  focusGuardRef?.start()
   const mainWindow = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -125,6 +158,8 @@ function createWindow(): void {
   })
 
   mainWindow.on('ready-to-show', () => mainWindow.show())
+  const ownerId = mainWindow.webContents.id
+  mainWindow.webContents.on('destroyed', () => agyBrain.cancelOwner(ownerId))
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
     if (isAllowedExternalUrl(details.url)) shell.openExternal(details.url)
@@ -144,12 +179,203 @@ function createWindow(): void {
   }
 }
 
+function showMainWindow(): void {
+  if (!quitting) reopenOrCreate(BrowserWindow.getAllWindows(), createWindow)
+}
+
+app.on('second-instance', (_event, argv) => {
+  if (ownsInstance && !argv.includes(LOGIN_FLAG)) void app.whenReady().then(showMainWindow)
+})
+
 app.whenReady().then(() => {
+  if (!ownsInstance || quitting) return
   electronApp.setAppUserModelId('com.upscjarvis.app')
 
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
   })
+
+  let activeToast: Notification | null = null
+  let confirmationBusy = false
+  const loginPath = packagedLoginTarget({
+    packaged: app.isPackaged,
+    platform: process.platform,
+    exePath: process.execPath,
+    resourcesPath: process.resourcesPath,
+    appPath: app.getAppPath(),
+    isFile: (path) => {
+      try {
+        return lstatSync(path).isFile()
+      } catch {
+        return false
+      }
+    }
+  })
+  const loginOptions = loginPath ? { path: loginPath, args: [LOGIN_FLAG] } : null
+  const prefPath = join(app.getPath('userData'), 'coach-login-preference.json')
+  const login = createLoginReminder({
+    path: loginPath,
+    readItems: () => {
+      if (!loginOptions) return []
+      const receipt = app.getLoginItemSettings(loginOptions)
+      if (receipt.openAtLogin && !receipt.launchItems.some((item) => item.name === LOGIN_NAME))
+        throw new Error('Could not confirm the exact named login item')
+      return receipt.launchItems
+    },
+    setOwned: (enabled) => {
+      if (!loginOptions) throw new Error('Packaged login unavailable')
+      app.setLoginItemSettings({ ...loginOptions, name: LOGIN_NAME, openAtLogin: enabled, enabled })
+    },
+    load: () => {
+      if (!existsSync(prefPath)) return null
+      const stat = lstatSync(prefPath)
+      if (!stat.isFile() || stat.size > 4096) return null
+      return JSON.parse(readFileSync(prefPath, 'utf8'))
+    },
+    save: (pref) => {
+      if (!pref) {
+        if (existsSync(prefPath)) unlinkSync(prefPath)
+        return
+      }
+      const temp = prefPath + '.' + randomBytes(8).toString('hex') + '.tmp'
+      try {
+        writeFileSync(temp, JSON.stringify(pref), { mode: 0o600, flag: 'wx' })
+        renameSync(temp, prefPath)
+      } finally {
+        if (existsSync(temp)) unlinkSync(temp)
+      }
+    },
+    start: (time) => reminder?.start(time) ?? false,
+    stop: () => reminder?.stop(),
+    active: () => reminder?.keepRunning() ?? false
+  })
+  const loginLaunch = process.argv.includes(LOGIN_FLAG)
+  function stopAndRevoke(): void {
+    const cleared = login.disable()
+    if (!cleared)
+      void dialog
+        .showMessageBox({
+          type: 'warning',
+          buttons: ['OK'],
+          message: 'Reminder stopped, but Windows startup cleanup could not be confirmed.',
+          detail: 'Check Windows startup apps for JARVIS before logging in again.'
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          if (BrowserWindow.getAllWindows().length === 0) app.quit()
+        })
+    else if (BrowserWindow.getAllWindows().length === 0) app.quit()
+  }
+  reminder = createCoachReminder({
+    available: process.platform === 'win32' && Notification.isSupported(),
+    now: () => new Date(),
+    createTray: (time) => {
+      const tray = new Tray(icon)
+      try {
+        tray.setToolTip(`UPSC JARVIS · daily reminder ${time} IST`)
+        tray.setContextMenu(
+          Menu.buildFromTemplate([
+            { label: `Reminder active: ${time} IST`, enabled: false },
+            { label: 'Open JARVIS', click: showMainWindow },
+            {
+              label: 'Stop reminder and disable startup',
+              click: stopAndRevoke
+            },
+            { label: 'Quit JARVIS', click: () => app.quit() }
+          ])
+        )
+        tray.on('click', showMainWindow)
+        return () => {
+          activeToast?.close()
+          activeToast = null
+          if (!tray.isDestroyed()) tray.destroy()
+        }
+      } catch (error) {
+        tray.destroy()
+        throw error
+      }
+    },
+    startTimer: (job) => {
+      const timer = setInterval(job, 30_000)
+      return () => clearInterval(timer)
+    },
+    notify: () => {
+      activeToast?.close()
+      activeToast = new Notification({
+        title: 'UPSC JARVIS',
+        body: 'Your scheduled study check-in is due. Open JARVIS to review your plan.'
+      })
+      activeToast.on('click', showMainWindow)
+      activeToast.show()
+    }
+  })
+
+  function reminderWindow(event: IpcMainInvokeEvent): BrowserWindow | null {
+    assertTrusted(event.senderFrame?.url)
+    if (!isLocalDocumentInboxMainFrame(event.senderFrame, event.sender.mainFrame))
+      throw new Error('Reminder settings require the main frame')
+    return BrowserWindow.fromWebContents(event.sender)
+  }
+  ipcMain.handle('coachReminder:status', (event) => {
+    reminderWindow(event)
+    return { ...reminder?.status(), login: login.status() }
+  })
+  ipcMain.handle(
+    'coachReminder:start',
+    async (event, time: unknown, persistent: unknown = false) => {
+      const win = reminderWindow(event)
+      if (
+        !win ||
+        !win.isFocused() ||
+        quitting ||
+        confirmationBusy ||
+        !isReminderTime(time) ||
+        typeof persistent !== 'boolean' ||
+        (persistent && !loginPath) ||
+        !reminder?.status().available ||
+        reminder.keepRunning()
+      )
+        return false
+      confirmationBusy = true
+      try {
+        const response = await dialog.showMessageBox(win, {
+          type: 'question',
+          title: 'Keep JARVIS open for study reminders?',
+          message: persistent
+            ? `Daily local reminder at ${time} IST, also starting when you log into Windows.`
+            : `Daily local reminder at ${time} IST, until you quit JARVIS.`,
+          detail: persistent
+            ? 'Windows startup is optional and will use this installed JARVIS executable. A visible tray reminder will start at login only while this preference and Windows startup remain enabled. No automatic AI or uploads; no reminders while the PC is off. Stop disables startup; Quit stops this session only.'
+            : 'The app stays running in the Windows tray when its window closes. No automatic AI, uploads, or model calls. You can stop or quit from the tray; this setting resets on exit.',
+          buttons: ['Cancel', 'Start reminder'],
+          defaultId: 0,
+          cancelId: 0,
+          noLink: true
+        })
+        if (
+          response.response !== 1 ||
+          quitting ||
+          win.isDestroyed() ||
+          reminderWindow(event) !== win
+        )
+          return false
+        return persistent ? login.enable(time) : (reminder?.start(time) ?? false)
+      } finally {
+        confirmationBusy = false
+      }
+    }
+  )
+  ipcMain.handle('coachReminder:stop', (event) => {
+    reminderWindow(event)
+    if (!login.disable()) throw new Error('Startup cleanup unconfirmed')
+  })
+
+  const resumedLogin = login.resume()
+  if (loginLaunch && !resumedLogin) {
+    // A stale registry entry or explicitly disabled consent must not keep processes running.
+    app.quit()
+    return
+  }
 
   ipcMain.handle('api:request', async (event, req: ApiRequest) => {
     assertTrusted(event.senderFrame?.url)
@@ -159,6 +385,76 @@ app.whenReady().then(() => {
   ipcMain.handle('api:status', (event) => {
     assertTrusted(event.senderFrame?.url)
     return sidecarState
+  })
+
+  let antigravityOwner: BrowserWindow | null = null
+  const checkAntigravity = createStatusCheck({
+    choose: async () => {
+      const win = antigravityOwner
+      if (!win || win.isDestroyed() || process.platform !== 'win32') return null
+      const result = await dialog.showOpenDialog(win, {
+        title: 'Choose your installed official Antigravity CLI (agy.exe)',
+        properties: ['openFile'],
+        filters: [{ name: 'CLI executable', extensions: ['exe'] }]
+      })
+      return result.canceled ? null : (result.filePaths[0] ?? null)
+    },
+    confirm: async (file) => {
+      const win = antigravityOwner
+      if (!win || win.isDestroyed() || BrowserWindow.getFocusedWindow() !== win) return false
+      const result = await dialog.showMessageBox(win, {
+        type: 'warning',
+        buttons: ['Cancel', 'Check sign-in'],
+        defaultId: 0,
+        cancelId: 0,
+        message: 'Run the selected official Antigravity CLI status check?',
+        detail:
+          file +
+          '\nOnly login --status is run. Select only an executable from the official installation you trust. The CLI uses its own account settings; JARVIS receives only the exit status.'
+      })
+      return result.response === 1
+    },
+    inspect: inspectInstalledAgy,
+    run: runAgyLoginStatus
+  })
+  ipcMain.handle('antigravity:loginStatus', async (event) => {
+    assertTrusted(event.senderFrame?.url)
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (
+      !win ||
+      win !== BrowserWindow.getFocusedWindow() ||
+      event.senderFrame !== event.sender.mainFrame
+    ) {
+      return { kind: 'cancelled' }
+    }
+    if (antigravityOwner) return { kind: 'busy' }
+    antigravityOwner = win
+    try {
+      return await checkAntigravity()
+    } finally {
+      antigravityOwner = null
+    }
+  })
+
+  const assertAgySender = (event: IpcMainInvokeEvent): void => {
+    if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame)
+      throw new Error('Antigravity requires the active main frame')
+    assertTrusted(event.senderFrame.url)
+  }
+  ipcMain.handle('agy-brain:status', (event) => {
+    assertAgySender(event)
+    return agyBrain.status()
+  })
+  ipcMain.handle('agy-brain:ask', (event, request: unknown) => {
+    assertAgySender(event)
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win || win.isDestroyed() || !win.isFocused() || !win.isVisible())
+      return { kind: 'invalid_input' }
+    return agyBrain.ask(event.sender.id, request)
+  })
+  ipcMain.handle('agy-brain:cancel', (event, requestId: unknown) => {
+    assertAgySender(event)
+    return agyBrain.cancel(event.sender.id, requestId)
   })
 
   const backupDialog = createBackupDialogLock()
@@ -346,7 +642,6 @@ app.whenReady().then(() => {
     },
     onDistraction: () => void pet.event('distraction')
   })
-  focus.start()
   focusGuardRef = focus
   ipcMain.handle('focus:setEnabled', (event, on: boolean) => {
     assertTrusted(event.senderFrame?.url)
@@ -372,15 +667,24 @@ app.whenReady().then(() => {
   })
 
   void bootSidecar()
-  createWindow()
+  if (!loginLaunch) createWindow()
 
   app.on('activate', function () {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    showMainWindow()
   })
 })
 
-app.on('before-quit', () => sidecar?.stop())
+app.on('before-quit', () => {
+  quitting = true
+  reminder?.stop()
+  focusGuardRef?.setSessionActive(false)
+  focusGuardRef?.stop()
+  startupAbort.abort()
+  sidecar?.stop()
+})
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit()
+  focusGuardRef?.setSessionActive(false)
+  focusGuardRef?.stop()
+  if (quitOnLastWindow(process.platform, reminder?.keepRunning() ?? false)) app.quit()
 })

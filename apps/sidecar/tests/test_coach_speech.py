@@ -162,3 +162,122 @@ def test_provider_result_is_discarded_after_speech_revocation(tmp_path, monkeypa
     )
     assert out.status_code == 409
     assert "base64" not in out.json()
+
+
+def _synthetic_wav_envelope() -> bytes:
+    """Protocol fixture only: header plus arbitrary sentinel bytes, never played or saved."""
+    import struct
+
+    sentinel = b"TEST"
+    return (
+        b"RIFF"
+        + struct.pack("<I", 36 + len(sentinel))
+        + b"WAVEfmt "
+        + struct.pack("<IHHIIHH", 16, 1, 1, 16000, 32000, 2, 16)
+        + b"data"
+        + struct.pack("<I", len(sentinel))
+        + sentinel
+    )
+
+
+def test_explicit_wav_transport_validates_format_and_bounds():
+    route = SpeechRoute(ROUTE.base_url, ROUTE.model, ROUTE.voice, "wav")
+    sample = _synthetic_wav_envelope()
+
+    def mock(req):
+        assert json.loads(req.content)["response_format"] == "wav"
+        return httpx.Response(200, headers={"Content-Type": "audio/wav"}, content=sample)
+
+    assert speak(route, "mock-key", "Study now.", transport=httpx.MockTransport(mock)) == sample
+    for invalid in (
+        sample[:43],
+        sample[:20] + b"\x03\x00" + sample[22:],
+        sample[:28] + b"\x00" * 4 + sample[32:],
+        sample[:4] + b"\x00" * 4 + sample[8:],
+        sample[:40] + b"\xff" * 4 + sample[44:],
+    ):
+        with pytest.raises(ProviderError):
+            speak(
+                route,
+                "mock-key",
+                "Study now.",
+                transport=httpx.MockTransport(
+                    lambda _, body=invalid: httpx.Response(
+                        200, headers={"Content-Type": "audio/wav"}, content=body
+                    )
+                ),
+            )
+    with pytest.raises(ProviderError):
+        speak(
+            route,
+            "mock-key",
+            "Study now.",
+            transport=httpx.MockTransport(
+                lambda _: httpx.Response(200, headers={"Content-Type": "audio/mpeg"}, content=sample)
+            ),
+        )
+
+
+def test_speech_format_is_bound_to_key_and_revision(tmp_path, monkeypatch):
+    token = "x" * 32
+    c = TestClient(create_app(token, data_dir=tmp_path))
+    h = {"Authorization": f"Bearer {token}"}
+    route = {"base_url": ROUTE.base_url, "model": ROUTE.model, "voice": ROUTE.voice}
+    mp3 = c.put("/speech/setup", headers=h, json=route).json()
+    assert mp3["response_format"] == "mp3"
+    assert c.put(f"/secrets/{mp3['secret_name']}", headers=h, json={"value": "mock-key"}).status_code == 200
+    assert c.put("/speech/setup", headers=h, json={**route, "response_format": "wav"}).status_code == 409
+    assert c.delete(f"/secrets/{mp3['secret_name']}", headers=h).status_code == 200
+    wav = c.put("/speech/setup", headers=h, json={**route, "response_format": "wav"}).json()
+    assert wav["revision"] != mp3["revision"] and wav["secret_name"] != mp3["secret_name"]
+    assert c.put(f"/secrets/{wav['secret_name']}", headers=h, json={"value": "mock-key"}).status_code == 200
+    calls = []
+
+    def mock(route, key, text):
+        calls.append(route)
+        return _synthetic_wav_envelope()
+
+    monkeypatch.setattr("jarvis.routers.speech.speak", mock)
+    assert (
+        c.post(
+            "/speech/synthesize",
+            headers=h,
+            json={"revision": mp3["revision"], "approved": True, "text": "Study now."},
+        ).status_code
+        == 409
+    )
+    out = c.post(
+        "/speech/synthesize",
+        headers=h,
+        json={"revision": wav["revision"], "approved": True, "text": "Study now."},
+    )
+    assert (
+        out.status_code == 200
+        and out.json()["content_type"] == "audio/wav"
+        and calls[0].response_format == "wav"
+    )
+
+
+def test_legacy_mp3_route_preserves_exact_key_identity(tmp_path):
+    import hashlib
+
+    token = "x" * 32
+    app = create_app(token, data_dir=tmp_path)
+    c = TestClient(app)
+    h = {"Authorization": f"Bearer {token}"}
+    original = json.dumps(
+        {"base_url": ROUTE.base_url, "model": ROUTE.model, "voice": ROUTE.voice}, separators=(",", ":")
+    )
+    generation = json.dumps("legacy")
+    db = app.state.jarvis.conn
+    db.execute("insert into setting(key,value_json) values ('study_speech_route',?)", (original,))
+    db.execute("insert into setting(key,value_json) values ('study_speech_revision',?)", (generation,))
+    digest = hashlib.sha256((original + generation).encode()).hexdigest()
+    key = "speech_" + digest[:56]
+    assert c.put(f"/secrets/{key}", headers=h, json={"value": "mock-legacy"}).status_code == 200
+    setup = c.get("/speech/setup", headers=h).json()
+    assert setup["revision"] == digest and setup["response_format"] == "mp3" and setup["key_set"]
+    assert (
+        c.put("/speech/setup", headers=h, json={**json.loads(original), "response_format": "mp3"}).json()
+        == setup
+    )

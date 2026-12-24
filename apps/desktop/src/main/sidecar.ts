@@ -25,6 +25,7 @@ export type SidecarConfig = {
   cwd?: string
   baseEnv?: Record<string, string>
   timeoutMs?: number
+  signal?: AbortSignal
 }
 
 export type RunningSidecar = { baseUrl: string; token: string; stop: () => void }
@@ -35,6 +36,7 @@ const POLL_MS = 250
 export async function startSidecar(cfg: SidecarConfig, deps: SidecarDeps): Promise<RunningSidecar> {
   const timeoutMs = cfg.timeoutMs ?? 30000
   const port = await deps.findFreePort()
+  if (cfg.signal?.aborted) throw new Error('sidecar startup cancelled')
   const token = deps.makeToken()
   const baseUrl = `http://127.0.0.1:${port}`
   const child = deps.spawn(cfg.command, cfg.args(port), {
@@ -46,17 +48,35 @@ export async function startSidecar(cfg: SidecarConfig, deps: SidecarDeps): Promi
     exited = code
   })
 
-  const start = deps.now()
-  for (;;) {
-    if (exited !== undefined) throw new Error(`sidecar exited with code ${exited}`)
-    if (await deps.fetchHealth(baseUrl, token)) break
-    if (deps.now() - start >= timeoutMs) {
-      child.kill()
-      throw new Error(`sidecar did not become healthy within ${timeoutMs} ms`)
-    }
-    await deps.sleep(POLL_MS)
+  let stopped = false
+  const stop = (): void => {
+    if (stopped) return
+    stopped = true
+    if (exited === undefined) child.kill()
   }
-  return { baseUrl, token, stop: () => child.kill() }
+  const checkCancelled = (): void => {
+    if (cfg.signal?.aborted) throw new Error('sidecar startup cancelled')
+  }
+  cfg.signal?.addEventListener('abort', stop, { once: true })
+  try {
+    const start = deps.now()
+    for (;;) {
+      checkCancelled()
+      if (exited !== undefined) throw new Error(`sidecar exited with code ${exited}`)
+      const healthy = await deps.fetchHealth(baseUrl, token)
+      checkCancelled()
+      if (healthy) break
+      if (deps.now() - start >= timeoutMs)
+        throw new Error(`sidecar did not become healthy within ${timeoutMs} ms`)
+      await deps.sleep(POLL_MS)
+    }
+    return { baseUrl, token, stop }
+  } catch (error) {
+    stop()
+    throw error
+  } finally {
+    cfg.signal?.removeEventListener('abort', stop)
+  }
 }
 
 type SidecarResources = { isPackaged: boolean; resourcesPath: string; platform: NodeJS.Platform }

@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 from typing import Literal, TypeVar
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, HttpUrl
 
-from jarvis.current_affairs import monthly, passage, reading, revision, tracker
+from jarvis.current_affairs import monthly, passage, places, reading, revision, tracker
 from jarvis.current_affairs import related as study_links
 from jarvis.current_affairs.feeds import MAX_FEED_BYTES, FeedError, load_sources, parse_snapshot
 from jarvis.current_affairs.service import list_entries, practice_queue, save_entries, syllabus_headlines
@@ -108,6 +109,22 @@ async def _snapshot(request: Request) -> bytes:
     if len(payload) > MAX_FEED_BYTES:
         raise HTTPException(413, "snapshot exceeds 512 KiB")
     return payload
+
+
+def _finite_json_number(value: str) -> float:
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("Nonfinite coordinates")
+    return number
+
+
+async def _strict_place_json(request: Request) -> None:
+    # FastAPI's standard validation error serialization cannot encode malformed
+    # JSON number tokens (NaN, Infinity, overflow). Reject them before model validation.
+    try:
+        json.loads(await request.body(), parse_float=_finite_json_number, parse_constant=_finite_json_number)
+    except (ValueError, RecursionError) as exc:
+        raise HTTPException(422, "Submit finite JSON coordinates.") from exc
 
 
 def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter:
@@ -268,6 +285,35 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
     @router.delete("/reading", status_code=204)
     def discard_reading(body: reading.ReadingDelete) -> Response:
         perform_reading(lambda: reading.discard(state.conn, body))
+        return Response(status_code=204)
+
+    def perform_places(action: Callable[[], T]) -> T:
+        try:
+            with state.lock:
+                return action()
+        except places.PlaceConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except places.PlaceError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        except KeyError as exc:
+            raise HTTPException(404, "Saved source or place pin no longer exists.") from exc
+
+    @router.get("/places", response_model=places.PlacesOut)
+    def get_places() -> places.PlacesOut:
+        return perform_places(lambda: places.list_places(state.conn, sources))
+
+    @router.post(
+        "/places",
+        response_model=places.PlaceView,
+        status_code=201,
+        dependencies=[Depends(_strict_place_json)],
+    )
+    def add_place(body: places.PlaceAdd) -> places.PlaceView:
+        return perform_places(lambda: places.add(state.conn, sources, body))
+
+    @router.delete("/places/{pin_id}", status_code=204)
+    def remove_place(pin_id: str, body: places.PlaceRemove) -> Response:
+        perform_places(lambda: places.remove(state.conn, pin_id, body))
         return Response(status_code=204)
 
     def perform_tracker(action: Callable[[], T]) -> T:

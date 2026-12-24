@@ -7,7 +7,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from jarvis.db.migrate import transaction
 from jarvis.pyq.review_binding import ReviewBindingError
-from jarvis.review.fsrs_service import StaleReview, queue, rate_card, stats
+from jarvis.review.fsrs_service import (
+    StaleReview,
+    public_queue,
+    rate_answered_card,
+    reveal_preview,
+    stats,
+    submit_review_answer,
+)
 from jarvis.review.risk import risk_snapshot
 from jarvis.review.weekly import weekly_summary
 from jarvis.state import AppState
@@ -32,9 +39,7 @@ class ReviewCard(BaseModel):
     revision: str
     stem: str
     options: list[str]
-    answer_index: int
-    explanation: str
-    source_quote: str
+    answered_index: int | None = None
     pyq_source: ReviewPyqSource | None = None
 
 
@@ -95,9 +100,29 @@ class RiskOut(BaseModel):
     groups: list[RiskGroup]
 
 
+class ReviewAnswerIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    chosen_index: int = Field(ge=0, le=3)
+    resume: bool = False
+    revision: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class ReviewPreviewOut(BaseModel):
+    answer_index: int
+    explanation: str
+    source_quote: str
+
+
+class ReviewAnswerOut(ReviewPreviewOut):
+    answer_receipt: str
+    chosen_index: int
+    correct: bool
+
+
 class RateIn(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     rating: int = Field(ge=1, le=4)
+    answer_receipt: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     revision: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
@@ -113,7 +138,7 @@ def build_router(state: AppState) -> APIRouter:
     @router.get("/queue", response_model=list[ReviewCard])
     def get_queue() -> list[dict]:
         with state.lock:
-            return queue(state.conn)
+            return public_queue(state.conn)
 
     @router.get("/stats", response_model=ReviewStats)
     def get_stats() -> dict:
@@ -130,11 +155,37 @@ def build_router(state: AppState) -> APIRouter:
         with state.lock:
             return weekly_summary(state.conn)
 
+    @router.post("/cards/{card_id}/answer", response_model=ReviewAnswerOut)
+    def answer(card_id: int, body: ReviewAnswerIn) -> dict:
+        try:
+            with state.lock, transaction(state.conn):
+                return submit_review_answer(
+                    state.conn, card_id, body.revision, body.chosen_index, resume=body.resume
+                )
+        except KeyError as e:
+            raise HTTPException(404, "Card not found.") from e
+        except (ReviewBindingError, StaleReview) as e:
+            raise HTTPException(409, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+
+    @router.get("/cards/{card_id}/preview", response_model=ReviewPreviewOut)
+    def preview(card_id: int, revision: str) -> dict:
+        try:
+            with state.lock:
+                return reveal_preview(state.conn, card_id, revision)
+        except KeyError as e:
+            raise HTTPException(404, "Card not found.") from e
+        except (ReviewBindingError, StaleReview) as e:
+            raise HTTPException(409, str(e)) from e
+
     @router.post("/cards/{card_id}/rate", response_model=RateOut)
     def rate(card_id: int, body: RateIn) -> dict:
         try:
             with state.lock, transaction(state.conn):
-                return rate_card(state.conn, card_id, body.rating, expected_revision=body.revision)
+                return rate_answered_card(
+                    state.conn, card_id, body.revision, body.rating, body.answer_receipt
+                )
         except KeyError as e:
             raise HTTPException(status_code=404, detail="card not found") from e
         except (ReviewBindingError, StaleReview) as e:

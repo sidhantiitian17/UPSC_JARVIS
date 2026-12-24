@@ -22,9 +22,10 @@ test('dismissal survives serialization, but only through the current local day',
 })
 
 test('guide prioritizes waiting recall, then allowed reviews, then owning next block', () => {
-  const baseline = { waiting: true, due: 8, allowance: 3, verified: 12 }
+  const baseline = { waiting: true, eligible: 3, verified: 12 }
   assert.match(makeBrief(baseline), /recall gate/)
   assert.match(makeBrief({ ...baseline, waiting: false }), /Review up to 3/)
-  assert.match(makeBrief({ ...baseline, waiting: false, allowance: 0 }), /next study block/)
+  assert.match(makeBrief({ ...baseline, waiting: false, eligible: 0 }), /next study block/)
+  assert.match(makeBrief({ ...baseline, waiting: false, eligible: 1 }), /Review up to 1 due card/)
   assert.match(makeBrief(baseline), /12 verified minutes/)
 })

@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 Area = Literal["reader", "revision", "pyq", "mains", "planner", "current-affairs", "coach", "appearance"]
 Commit = str
+CodeProvider = Literal["opencode", "antigravity"]
 
 
 class CustomizationRequest(BaseModel):
@@ -17,6 +18,7 @@ class CustomizationRequest(BaseModel):
     area: Area
     requirement: str = Field(min_length=1, max_length=2000)
     base_commit: Commit = Field(pattern=r"^[a-f0-9]{40}$")
+    provider: CodeProvider = "opencode"
 
 
 class CustomizationWorkOrder(CustomizationRequest):
@@ -29,7 +31,9 @@ class CustomizationWorkOrder(CustomizationRequest):
 
 def prepare_work_order(request: CustomizationRequest) -> CustomizationWorkOrder:
     """No read of DB, files, env, Git or provider; only an owner-authored description."""
-    digest = hashlib.sha256(request.model_dump_json().encode("utf-8")).hexdigest()
+    # The implicit legacy provider was already OpenCode; retain its branch identity.
+    excluded = {"provider"} if request.provider == "opencode" else set()
+    digest = hashlib.sha256(request.model_dump_json(exclude=excluded).encode("utf-8")).hexdigest()
     return CustomizationWorkOrder(
         **request.model_dump(),
         branch=f"custom/{request.area}-{digest[:20]}",
@@ -37,7 +41,7 @@ def prepare_work_order(request: CustomizationRequest) -> CustomizationWorkOrder:
 
 
 def main() -> None:
-    """Explicit invocation by owner: JSON on stdin, inert JSON on stdout. Never invokes OpenCode."""
+    """Explicit invocation by owner: JSON on stdin, inert JSON on stdout. Never invokes a coding provider."""
     import sys
 
     payload = sys.stdin.buffer.read(16385)

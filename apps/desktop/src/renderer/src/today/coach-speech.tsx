@@ -6,6 +6,7 @@ type Setup = {
   base_url: string
   model: string
   voice: string
+  response_format?: 'mp3' | 'wav'
   revision: string
   secret_name: string
   key_set: boolean
@@ -17,12 +18,18 @@ export function CoachSpeech({ text }: { text: string }): React.JSX.Element {
   const [url, setUrl] = useState('')
   const [model, setModel] = useState('')
   const [voice, setVoice] = useState('')
+  const [format, setFormat] = useState<'mp3' | 'wav'>('mp3')
   const [key, setKey] = useState('')
   const [consent, setConsent] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
   const [audio, setAudio] = useState<string | null>(null)
-  const matches = setup?.base_url === url && setup?.model === model && setup?.voice === voice
+  const matches =
+    setup?.base_url === url &&
+    setup?.model === model &&
+    setup?.voice === voice &&
+    (setup?.response_format ?? 'mp3') === format
+  const textFits = text.length <= 1200 && new TextEncoder().encode(text).length <= 4000
   const alive = useRef(true)
   const objectUrl = useRef<string | null>(null)
   const replaceAudio = (next: string | null): void => {
@@ -45,6 +52,7 @@ export function CoachSpeech({ text }: { text: string }): React.JSX.Element {
     setUrl(current?.base_url ?? '')
     setModel(current?.model ?? '')
     setVoice(current?.voice ?? '')
+    setFormat(current?.response_format ?? 'mp3')
     setConsent(false)
   }
   const run = async (work: () => Promise<void>): Promise<void> => {
@@ -81,8 +89,8 @@ export function CoachSpeech({ text }: { text: string }): React.JSX.Element {
       {open && (
         <>
           <p className="text-sm text-muted">
-            Set a separate speech router and key. Generating speech uses your provider credits. It
-            does not play until you press play.
+            Set a separate FreeLLMAPI-compatible speech router and key. Generating speech uses your
+            provider credits. It does not play until you press play.
           </p>
           <label className="flex flex-col gap-1 text-sm">
             Speech base URL
@@ -114,6 +122,22 @@ export function CoachSpeech({ text }: { text: string }): React.JSX.Element {
               onChange={(e) => update(setVoice, e.target.value)}
             />
           </label>
+          <label className="flex flex-col gap-1 text-sm">
+            Speech output format
+            <select
+              className="rounded border border-line bg-surface-2 p-2"
+              value={format}
+              disabled={busy || !!setup?.key_set}
+              onChange={(e) => {
+                setFormat(e.target.value === 'wav' ? 'wav' : 'mp3')
+                setConsent(false)
+                replaceAudio(null)
+              }}
+            >
+              <option value="mp3">MP3</option>
+              <option value="wav">WAV (PCM16)</option>
+            </select>
+          </label>
           <Button
             disabled={busy || !!setup?.key_set || !url.trim() || !model.trim() || !voice.trim()}
             onClick={() =>
@@ -121,7 +145,8 @@ export function CoachSpeech({ text }: { text: string }): React.JSX.Element {
                 await api<Setup>('PUT', '/speech/setup', {
                   base_url: url.trim(),
                   model: model.trim(),
-                  voice: voice.trim()
+                  voice: voice.trim(),
+                  response_format: format
                 })
                 await load()
               })
@@ -183,11 +208,17 @@ export function CoachSpeech({ text }: { text: string }): React.JSX.Element {
                   disabled={busy}
                   onChange={(e) => setConsent(e.target.checked)}
                 />
-                Send exactly the above reply to {setup.base_url} for speech with voice {setup.voice}
-                .
+                Send exactly the above reply to {setup.base_url} for speech with voice {setup.voice}{' '}
+                in {format.toUpperCase()}.
               </label>
+              {!textFits && (
+                <p className="text-sm text-muted">
+                  This reply exceeds the speech text limit. Ask for a shorter text reply; no text is
+                  silently truncated.
+                </p>
+              )}
               <Button
-                disabled={!consent || !setup.key_set || !text.trim() || busy}
+                disabled={!consent || !setup.key_set || !text.trim() || !textFits || busy}
                 onClick={() =>
                   void run(async () => {
                     replaceAudio(null)
@@ -200,12 +231,13 @@ export function CoachSpeech({ text }: { text: string }): React.JSX.Element {
                         approved: true
                       }
                     )
-                    if (out.content_type !== 'audio/mpeg' || out.base64.length > 5_592_408)
+                    const expectedType = format === 'wav' ? 'audio/wav' : 'audio/mpeg'
+                    if (out.content_type !== expectedType || out.base64.length > 5_592_408)
                       throw Error('invalid speech')
                     const bytes = Uint8Array.from(atob(out.base64), (c) => c.charCodeAt(0))
                     if (bytes.length > 4 * 1024 * 1024) throw Error('invalid speech')
                     if (alive.current)
-                      replaceAudio(URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' })))
+                      replaceAudio(URL.createObjectURL(new Blob([bytes], { type: expectedType })))
                   })
                 }
               >

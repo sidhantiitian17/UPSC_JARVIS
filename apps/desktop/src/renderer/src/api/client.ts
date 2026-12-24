@@ -126,11 +126,32 @@ export type ReviewCard = Schemas['ReviewCard']
 export type ReviewStats = Schemas['ReviewStats']
 export const getReviewQueue = (): Promise<ReviewCard[]> => api('GET', '/review/queue')
 export const getReviewStats = (): Promise<ReviewStats> => api('GET', '/review/stats')
+export type ReviewPreview = { answer_index: number; explanation: string; source_quote: string }
+export type ReviewAnswer = ReviewPreview & {
+  chosen_index: number
+  correct: boolean
+  answer_receipt: string
+}
+export const answerReviewCard = (
+  cardId: number,
+  chosenIndex: number,
+  revision: string,
+  resume = false
+): Promise<ReviewAnswer> =>
+  api('POST', `/review/cards/${cardId}/answer`, {
+    chosen_index: chosenIndex,
+    revision,
+    ...(resume ? { resume: true } : {})
+  })
+export const revealReviewPreview = (cardId: number, revision: string): Promise<ReviewPreview> =>
+  api('GET', `/review/cards/${cardId}/preview?revision=${encodeURIComponent(revision)}`)
 export const rateReviewCard = (
   cardId: number,
   rating: 1 | 2 | 3 | 4,
-  revision: string
-): Promise<Schemas['RateOut']> => api('POST', `/review/cards/${cardId}/rate`, { rating, revision })
+  revision: string,
+  answerReceipt: string
+): Promise<Schemas['RateOut']> =>
+  api('POST', `/review/cards/${cardId}/rate`, { rating, revision, answer_receipt: answerReceipt })
 
 export type NodeCoverage = Schemas['NodeCoverage']
 export type TodayDashboard = Schemas['TodayOut']

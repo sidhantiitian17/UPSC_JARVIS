@@ -11,6 +11,8 @@ from pydantic import BaseModel, Field, field_validator
 
 from jarvis.db.migrate import current_version
 from jarvis.guards.service import sleep_config
+from jarvis.lecture_search import SECRET_NAME as YOUTUBE_SEARCH_KEY
+from jarvis.lecture_search import valid_key as valid_youtube_key
 from jarvis.llm.client import AllProvidersFailed
 from jarvis.llm.local_setup import LocalSetupIn, LocalSetupOut, SetupConflict, SetupRevision
 from jarvis.llm.types import Message
@@ -143,7 +145,9 @@ def build_router(state: AppState) -> APIRouter:
         )
 
     def allowed_secret_names() -> set[str]:
-        return {s.api_key_secret for s in state.routing.providers.values() if s.api_key_secret}
+        return {s.api_key_secret for s in state.routing.providers.values() if s.api_key_secret} | {
+            YOUTUBE_SEARCH_KEY
+        }
 
     @router.get("/settings", response_model=SettingsOut)
     def get_settings() -> SettingsOut:
@@ -190,6 +194,8 @@ def build_router(state: AppState) -> APIRouter:
                 and not allowed_speech_secret(state, name)
             ):
                 raise HTTPException(status_code=404, detail="unknown secret name")
+            if name == YOUTUBE_SEARCH_KEY and not valid_youtube_key(body.value):
+                raise HTTPException(422, "Invalid YouTube search key")
             if secret_in_coach_route(state, body.value) or secret_in_speech_route(state, body.value):
                 raise HTTPException(422, "Credential appears in router configuration")
             state.secrets.set(name, body.value)

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DailyCoachCard } from './daily-coach-card'
 import { COACH_KEY } from './daily-coach'
 
-const metrics = { waiting: false, due: 9, allowance: 3, verified: 12 }
+const metrics = { waiting: false, eligible: 3, verified: 12 }
 
 afterEach(() => {
   vi.useRealTimers()

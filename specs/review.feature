@@ -27,3 +27,8 @@ Feature: Review queue (FSRS)
   Scenario: Suspended cards and reported questions never appear
     Given a suspended card or a question reported as bad
     Then it is excluded from the queue
+
+  Scenario: Today's review action remains available for due relearning at the distinct-card cap
+    Given the distinct-card allowance is exhausted and an already-rated card is due again
+    Then the dashboard exposes the authoritative eligible queue count independently of remaining slots
+    And the Today action still opens Review, without crediting another distinct card

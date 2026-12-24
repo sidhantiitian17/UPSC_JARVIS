@@ -348,3 +348,99 @@ def test_rejects_forged_restore_with_any_local_transport_setting(tmp_path, key):
     with pytest.raises(study_backup.BackupError, match="excluded local state"):
         study_backup.restore_backup(forged, output)
     assert not output.exists()
+
+
+def test_pending_review_is_scrubbed_but_real_manual_source_binding_survives(tmp_path, study):
+    from tests.pdfgen import make_pdf
+
+    client, path, _ = study
+    pdf = tmp_path / "fictional-review.pdf"
+    pdf.write_bytes(
+        make_pdf(
+            [
+                "The invented garden allocated 12 units to the first irrigation channel.\n"
+                "The fictional farmer recorded 23 units for the second irrigation channel.\n"
+                "The third imaginary irrigation plot consumed 34 units during the trial.\n"
+                "The simulated final irrigation channel consumed 45 units over the season."
+            ]
+        )
+    )
+    doc = client.post("/library/documents", headers=H, json={"path": str(pdf)}).json()["id"]
+    chunk = client.get(f"/library/documents/{doc}/pages/1/chunks", headers=H).json()[0]["id"]
+    route = f"/library/documents/{doc}/chunks/{chunk}/study-cards"
+    preview = client.get(route, headers=H).json()
+    first = preview["schedulable"][0]
+    saved = client.post(
+        route + "/save",
+        headers=H,
+        json={
+            "source_digest": preview["source_digest"],
+            "preview_id": first["preview_id"],
+            "confirmed": True,
+        },
+    ).json()
+    card = next(
+        row for row in client.get("/review/queue", headers=H).json() if row["card_id"] == saved["card_id"]
+    )
+    assert (
+        client.post(
+            f"/review/cards/{card['card_id']}/answer",
+            headers=H,
+            json={"revision": card["revision"], "chosen_index": first["answer_index"]},
+        ).status_code
+        == 200
+    )
+    pending = f"review_pending_answer:{saved['card_id']}"
+    binding = f"manual_recall_source:{saved['question_id']}"
+    conn = client.app.state.jarvis.conn
+    binding_value = conn.execute("select value_json from setting where key=?", (binding,)).fetchone()[0]
+    assert conn.execute("select 1 from setting where key=?", (pending,)).fetchone()
+    archive = tmp_path / "review.zip"
+    create_zip(path, archive)
+    copied = contents(archive)
+    assert pending.encode() not in copied["jarvis.db"]
+    restored_dir = tmp_path / "restored-review"
+    restored_dir.mkdir()
+    output = restored_dir / "jarvis.db"
+    assert restore(archive, output).returncode == 0
+    with sqlite3.connect(output) as restored:
+        assert (
+            restored.execute("select 1 from setting where key glob 'review_pending_answer:*'").fetchone()
+            is None
+        )
+        assert (
+            restored.execute("select value_json from setting where key=?", (binding,)).fetchone()[0]
+            == binding_value
+        )
+        assert restored.execute("select 1 from card where id=?", (saved["card_id"],)).fetchone()
+    restored_client = TestClient(create_app(TOKEN, data_dir=restored_dir, provider_builder=lambda *_: {}))
+    restored_card = next(
+        row
+        for row in restored_client.get("/review/queue", headers=H).json()
+        if row["card_id"] == saved["card_id"]
+    )
+    assert restored_card["answered_index"] is None
+    assert (
+        restored_client.post(
+            f"/review/cards/{saved['card_id']}/rate",
+            headers=H,
+            json={"rating": 3, "revision": restored_card["revision"]},
+        ).status_code
+        == 409
+    )
+    assert conn.execute("select 1 from setting where key=?", (pending,)).fetchone()
+
+    forged = tmp_path / "forged.db"
+    forged.write_bytes(copied["jarvis.db"])
+    with sqlite3.connect(forged) as db:
+        db.execute(
+            "insert into setting(key,value_json) values (?,?)",
+            (pending, json.dumps({"revision": card["revision"], "chosen_index": 0})),
+        )
+    copied["jarvis.db"] = forged.read_bytes()
+    copied["manifest.json"] = make_manifest(copied["manifest.json"], copied["jarvis.db"])
+    forged_archive = tmp_path / "forged.zip"
+    repack(forged_archive, **copied)
+    not_created = tmp_path / "refuse.db"
+    assert restore(forged_archive, not_created).returncode != 0
+    assert not not_created.exists()

@@ -1,18 +1,42 @@
+import json
 from collections.abc import Callable
 from threading import Lock
 from typing import Annotated, TypeVar
 
-from fastapi import APIRouter, HTTPException, Path, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 
 from jarvis.db.migrate import transaction
 from jarvis.llm.client import LLMClient
 from jarvis.mains import evidence, feedback, local_feedback, outline, practice, question_bank, timed_sets
-from jarvis.mains.rubric import MainsRubricEdit, MainsRubricOut, StaleRubric, read_rubric, save_rubric
+from jarvis.mains.rubric import (
+    MainsRubricEdit,
+    MainsRubricOut,
+    StaleRubric,
+    preview_rubric,
+    read_rubric,
+    save_rubric,
+)
 from jarvis.state import AppState
 
 T = TypeVar("T")
 AttemptId = Annotated[int, Path(ge=1, le=2**63 - 1)]
 CitationId = Annotated[str, Path(pattern=r"^[0-9a-f]{32}$")]
+
+
+def _unique_pairs(pairs: list[tuple]) -> dict:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate rubric field.")
+        result[key] = value
+    return result
+
+
+async def reject_duplicate_rubric_fields(request: Request) -> None:
+    try:
+        json.loads(await request.body(), object_pairs_hook=_unique_pairs)
+    except (ValueError, UnicodeError) as exc:
+        raise HTTPException(422, "Malformed or duplicate rubric fields.") from exc
 
 
 def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None = None) -> APIRouter:
@@ -52,7 +76,23 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
         with state.lock:
             return read_rubric(state.conn)
 
-    @router.put("/rubric", response_model=MainsRubricOut)
+    @router.post(
+        "/rubric/preview",
+        response_model=MainsRubricOut,
+        dependencies=[Depends(reject_duplicate_rubric_fields)],
+    )
+    def preview_mains_rubric(body: MainsRubricEdit) -> MainsRubricOut:
+        try:
+            with state.lock:
+                return preview_rubric(state.conn, body)
+        except StaleRubric as exc:
+            raise HTTPException(409, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(422, detail=str(exc)) from exc
+
+    @router.put(
+        "/rubric", response_model=MainsRubricOut, dependencies=[Depends(reject_duplicate_rubric_fields)]
+    )
     def put_mains_rubric(body: MainsRubricEdit) -> MainsRubricOut:
         try:
             with state.lock:

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
+import { AgyBrainChat } from './agy-brain-chat'
 import { CoachSpeech } from './coach-speech'
 
 type Setup = {
@@ -223,6 +224,7 @@ export function CoachChat(): React.JSX.Element {
           )}
         </div>
       )}
+      <AgyBrainChat />
     </section>
   )
 }

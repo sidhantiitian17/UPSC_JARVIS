@@ -185,6 +185,9 @@ def commit_plan(conn: sqlite3.Connection, plan: dict, now: datetime | None = Non
     existing = _setting(conn, f"plan:{day}")
     if existing == record:
         return existing
+    from jarvis.planner.start_delay import invalidate
+
+    invalidate(conn, day)
     conn.execute(
         "insert into setting(key,value_json) values (?,?) "
         "on conflict(key) do update set value_json = excluded.value_json",

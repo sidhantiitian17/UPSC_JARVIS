@@ -30,6 +30,7 @@ const DRAFT: components['schemas']['MainsAttemptOut'] = {
     revision: 0,
     schema_version: 1,
     label: 'Practice rubric',
+    late_penalty_pct: 0,
     criteria: [{ id: 'structure', title: 'Structure', guide: 'Organise points.', weight: 100 }]
   }
 }
@@ -50,6 +51,7 @@ const routes = (over: Record<string, Route> = {}): ReturnType<typeof vi.fn> => {
         next_block: { document_id: 7, title: 'Nearby reading', page: 9 },
         due_cards: 2,
         review_remaining_today: 40,
+        review_eligible_today: 2,
         verified_minutes_today: 0,
         verified_minutes_week: 0,
         heatmap: [],
@@ -155,6 +157,7 @@ describe('Daily study desk route', () => {
           next_block: null,
           due_cards: 0,
           review_remaining_today: 40,
+          review_eligible_today: 0,
           verified_minutes_today: 50,
           verified_minutes_week: 120,
           heatmap: [],

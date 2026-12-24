@@ -70,9 +70,7 @@ function setup(awaiting: object | null): ReturnType<typeof vi.fn> {
             revision: 'a'.repeat(64),
             stem: 'Background review?',
             options: ['One', 'Two', 'Three', 'Four'],
-            answer_index: 1,
-            explanation: 'Synthetic',
-            source_quote: 'Synthetic'
+            answered_index: null
           }
         ]
       }

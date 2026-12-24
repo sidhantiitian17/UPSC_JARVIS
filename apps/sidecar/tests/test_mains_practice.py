@@ -125,3 +125,36 @@ def test_delete_needs_explicit_confirmation(client):
     assert client.delete(f"{url}?confirm=yes").status_code == 204
     assert client.get(url).status_code == 404
     assert client.get(f"{BASE}/active").json() is None
+
+
+def test_late_penalty_bound_to_new_attempt_and_floored(client, monkeypatch):
+    from jarvis.mains import practice
+
+    clock = [10_000_000]
+    monkeypatch.setattr(practice, "now_ms", lambda: clock[0])
+    old = _start(client)
+    rubric = client.get("/mains/rubric").json()
+    weights = {item["id"]: item["weight"] for item in rubric["criteria"]}
+    assert client.put(
+        "/mains/rubric", json={"revision": 0, "weights": weights, "late_penalty_pct": 10}
+    ).is_success
+
+    def review(attempt, late, value):
+        clock[0] = attempt["deadline_ms"] + (1 if late else 0)
+        path = f"{BASE}/{attempt['id']}"
+        assert client.post(path + "/submit", json={"revision": 0, "answer": ANSWER}).is_success
+        response = client.put(
+            path + "/review", json={"revision": 1, "ratings": {key: value for key in weights}}
+        )
+        assert response.is_success, response.text
+        return response.json()
+
+    old_result = review(old, True, 4)
+    assert old_result["review"]["score_pct"] == 100
+    late = review(_start(client), True, 4)
+    assert late["review"]["score_pct"] == 90 and late["review"]["deduction_pct"] == 10
+    on_time = review(_start(client), False, 4)
+    assert on_time["review"]["score_pct"] == 100
+    zero = review(_start(client), True, 0)
+    assert zero["review"]["score_pct"] == 0 and zero["review"]["deduction_pct"] == 0
+    assert client.get(f"{BASE}/{old['id']}").json() == old_result

@@ -10,6 +10,7 @@ import {
   type Truth
 } from '../api/client'
 import { ExternalMockImport } from '../insights/external-mock-import'
+import { MockCalendar } from '../insights/mock-calendar'
 import { ForgettingRisk } from '../insights/forgetting-risk'
 import { WeeklyRevision } from '../insights/weekly-revision'
 import { Card } from '../components/ui/card'
@@ -80,6 +81,7 @@ export function InsightsScreen(): React.JSX.Element {
       <WeeklyRevision />
       <ForgettingRisk />
       <ExternalMockImport />
+      <MockCalendar />
 
       {data && (
         <>

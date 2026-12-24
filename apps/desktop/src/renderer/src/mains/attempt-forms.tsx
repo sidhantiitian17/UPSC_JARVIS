@@ -144,13 +144,21 @@ export function SelfReview({
   const [ratings, setRatings] = useState<Record<string, number>>({})
   const [note, setNote] = useState('')
   const complete = attempt.rubric.criteria.every(({ id }) => Number.isInteger(ratings[id]))
-  const review = attempt.review
+  const review = attempt.review as
+    (NonNullable<typeof attempt.review> & { deduction_pct?: number }) | null
+  const penalty =
+    (attempt.rubric as typeof attempt.rubric & { late_penalty_pct?: number }).late_penalty_pct ?? 0
   return (
     <div className="mt-3 flex flex-col gap-3">
       <p className="text-sm text-muted">
         {attempt.word_count}/{attempt.target_words} words ·{' '}
         {attempt.late ? 'Submitted after the time limit' : 'Submitted within the time limit'}.
       </p>
+      {attempt.late && penalty > 0 && (
+        <p className="text-sm text-muted">
+          This attempt’s saved rubric has a late deduction of up to {penalty} percentage points.
+        </p>
+      )}
       <p className="whitespace-pre-wrap break-words rounded-lg border border-line bg-surface-2 p-3 text-sm">
         {attempt.answer}
       </p>
@@ -162,6 +170,11 @@ export function SelfReview({
           <p className="text-sm text-muted">
             Based on your ratings, not official or predicted UPSC marks.
           </p>
+          {!!review.deduction_pct && (
+            <p className="text-sm text-muted">
+              Late deduction applied: {review.deduction_pct} percentage points.
+            </p>
+          )}
           {review.note && <p className="whitespace-pre-wrap break-words text-sm">{review.note}</p>}
         </>
       ) : (

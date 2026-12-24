@@ -40,8 +40,12 @@ LOCAL_PATH_KEYS = (
     "study_coach_revision",
     "study_speech_route",
     "study_speech_revision",
+    "proactive_provider_v1",
 )
 LOCAL_KEY_PLACEHOLDERS = ",".join("?" for _ in LOCAL_PATH_KEYS)
+# An unfinished UI answer is authority for one live review, not a saved study record.
+# Exact source bindings (manual_recall_source:*) are intentionally retained.
+PENDING_REVIEW_PATTERN = "review_pending_answer:*"
 EOCD = struct.Struct("<4s4H2IH")
 
 
@@ -102,7 +106,8 @@ def _validate_snapshot(path: Path, *, scrubbed: bool) -> None:
         if scrubbed and (
             any(db.execute(f"select 1 from {table} limit 1").fetchone() for table in TRANSIENT_TABLES)
             or db.execute(
-                f"select 1 from setting where key in ({LOCAL_KEY_PLACEHOLDERS})", LOCAL_PATH_KEYS
+                f"select 1 from setting where key in ({LOCAL_KEY_PLACEHOLDERS}) or key glob ?",
+                (*LOCAL_PATH_KEYS, PENDING_REVIEW_PATTERN),
             ).fetchone()
         ):
             raise BackupError("The backup contains excluded local state.")
@@ -132,7 +137,10 @@ def _snapshot(source: Path, destination: Path) -> None:
         copy.execute("pragma secure_delete=on")
         for table in TRANSIENT_TABLES:
             copy.execute(f"delete from {table}")
-        copy.execute(f"delete from setting where key in ({LOCAL_KEY_PLACEHOLDERS})", LOCAL_PATH_KEYS)
+        copy.execute(
+            f"delete from setting where key in ({LOCAL_KEY_PLACEHOLDERS}) or key glob ?",
+            (*LOCAL_PATH_KEYS, PENDING_REVIEW_PATTERN),
+        )
         copy.execute("vacuum")
     _validate_snapshot(destination, scrubbed=True)
 

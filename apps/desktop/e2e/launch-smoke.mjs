@@ -1743,6 +1743,18 @@ try {
       }
     })
   const reviewKeyboardBefore = await previewReceipts()
+  const testedCard = reviewKeyboardBefore.queue[0]
+  const objectiveFixture = await win.evaluate(
+    (card) =>
+      window.jarvis.api({
+        method: 'GET',
+        path: `/review/cards/${card.card_id}/preview?revision=${encodeURIComponent(card.revision)}`
+      }),
+    testedCard
+  )
+  if (objectiveFixture.status !== 200 || testedCard.answered_index != null)
+    throw new Error('Expected a fresh due objective card')
+  const wrongIndex = (objectiveFixture.body.answer_index + 1) % testedCard.options.length
   // Enter normal Review via the always-available evening preview action.
   const entry = win.getByRole('region', { name: 'Evening review preview' })
   await entry.getByRole('button', { name: 'Evening review preview' }).click()
@@ -1766,8 +1778,11 @@ try {
   const noBackgroundChoice =
     (await reviewRegion.locator('input[type=radio]:checked').count()) === 0 &&
     (await reviewRegion.getByTestId('verdict').count()) === 0
-  await win.keyboard.press('1')
+  await win.keyboard.press(String(wrongIndex + 1))
   await reviewRegion.getByTestId('verdict').waitFor()
+  const wrongBound =
+    (await reviewRegion.getByTestId('verdict').innerText()).includes('Incorrect') &&
+    (await reviewRegion.getByRole('button', { name: /^Easy/i }).isDisabled())
   await todayLink.focus()
   await win.keyboard.press('3')
   await reviewRegion.focus()
@@ -1799,8 +1814,15 @@ try {
       (await reviewRegion.getByRole('group', { name: 'How well did you remember?' }).isVisible()) &&
       reviewKeyboardBefore.statuses.every((status) => status === 200) &&
       reviewKeyboardAfter.statuses.every((status) => status === 200) &&
+      wrongBound &&
       reviewKeyboardBefore.queue.every((card) =>
-        reviewKeyboardAfter.queue.some((other) => JSON.stringify(other) === JSON.stringify(card))
+        reviewKeyboardAfter.queue.some(
+          (other) =>
+            JSON.stringify(other) ===
+            JSON.stringify(
+              card.card_id === testedCard.card_id ? { ...card, answered_index: wrongIndex } : card
+            )
+        )
       ) &&
       reviewKeyboardAfter.weekly.logged_updates === reviewKeyboardBefore.weekly.logged_updates &&
       reviewKeyboardAfter.reviewed === reviewKeyboardBefore.reviewed &&
@@ -1813,12 +1835,13 @@ try {
   const toggleEvening = evening.getByRole('button', { name: 'Evening review preview' })
   const previewBefore = await previewReceipts()
   eligibleCard = previewBefore.queue[0]
+  if (eligibleCard.card_id !== testedCard.card_id) throw new Error('Due-card fixture changed')
   await toggleEvening.click()
   await evening.getByText(eligibleCard.stem, { exact: true }).waitFor()
   const reveal = evening.getByRole('button', { name: 'Reveal recorded answer' })
   await reveal.waitFor()
   const recorded = evening.getByText(
-    `Recorded answer: ${eligibleCard.options[eligibleCard.answer_index]}`,
+    `Recorded answer: ${eligibleCard.options[objectiveFixture.body.answer_index]}`,
     { exact: true }
   )
   const hiddenRecorded = (await recorded.count()) === 0
@@ -1851,27 +1874,47 @@ try {
     const api = window.jarvis.api
     const get = (path) => api({ method: 'GET', path })
     const before = await get('/review/weekly')
-    const rate = () =>
+    const resumed = await api({
+      method: 'POST',
+      path: `/review/cards/${card.card_id}/answer`,
+      body: { chosen_index: card.answered_index, revision: card.revision, resume: true }
+    })
+    if (resumed.status !== 200 || !/^[a-f0-9]{64}$/.test(resumed.body.answer_receipt))
+      throw new Error('Review answer receipt could not be resumed')
+    const noToken = await api({
+      method: 'POST',
+      path: `/review/cards/${card.card_id}/rate`,
+      body: { rating: 1, revision: card.revision }
+    })
+    const rate = (rating) =>
       api({
         method: 'POST',
         path: `/review/cards/${card.card_id}/rate`,
-        body: { rating: 3, revision: card.revision }
+        body: { rating, revision: card.revision, answer_receipt: resumed.body.answer_receipt }
       })
-    const results = await Promise.all([rate(), rate()])
+    const invalid = await rate(4)
+    const afterInvalid = await get('/review/weekly')
+    const results = await Promise.all([rate(1), rate(1)])
     const after = await get('/review/weekly')
-    return { before, after, results, card }
+    return { before, noToken: noToken.status, invalid, afterInvalid, after, results, card }
   }, eligibleCard)
   check(
-    'actual bridge review CAS consumes one receipt and adds one weekly rating',
-    reviewBinding.results
-      .map((r) => r.status)
-      .sort()
-      .join(',') === '200,409' &&
+    'actual bridge rejects objectively wrong Easy; CAS consumes one Again receipt',
+    reviewBinding.noToken === 409 &&
+      reviewBinding.invalid.status === 409 &&
+      reviewBinding.afterInvalid.body.logged_updates === reviewBinding.before.body.logged_updates &&
+      reviewBinding.afterInvalid.body.non_again_ratings ===
+        reviewBinding.before.body.non_again_ratings &&
+      reviewBinding.results
+        .map((r) => r.status)
+        .sort()
+        .join(',') === '200,409' &&
       reviewBinding.results.some(
         (r) => r.status === 200 && r.body.card_id === reviewBinding.card.card_id
       ) &&
       reviewBinding.after.body.logged_updates === reviewBinding.before.body.logged_updates + 1 &&
-      reviewBinding.after.body.non_again_ratings === reviewBinding.before.body.non_again_ratings + 1
+      reviewBinding.after.body.non_again_ratings === reviewBinding.before.body.non_again_ratings &&
+      reviewBinding.after.body.again_or_lapse === reviewBinding.before.body.again_or_lapse + 1
   )
   const staleBefore = await previewReceipts()
   await reveal.click()

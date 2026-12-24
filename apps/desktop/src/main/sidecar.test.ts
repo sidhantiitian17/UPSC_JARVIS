@@ -89,6 +89,41 @@ describe('startSidecar', () => {
     await expect(startSidecar(cfg, d)).rejects.toThrow(/exited with code 3/)
   })
 
+  it('aborts startup and kills the child while health is still in flight', async () => {
+    const controller = new AbortController()
+    let health: (value: boolean) => void = () => undefined
+    const { d, child } = deps({
+      fetchHealth: () =>
+        new Promise((resolve) => {
+          health = resolve
+        })
+    })
+    const pending = startSidecar({ ...cfg, signal: controller.signal }, d)
+    const rejected = expect(pending).rejects.toThrow(/cancelled/)
+    await vi.waitFor(() => expect(d.spawn).toHaveBeenCalled())
+    controller.abort()
+    expect(child.killed).toBe(true)
+    health(true)
+    await rejected
+  })
+
+  it('does not spawn a sidecar if quitting before port allocation completes', async () => {
+    const controller = new AbortController()
+    let port: (value: number) => void = () => undefined
+    const { d, spawn } = deps({
+      findFreePort: () =>
+        new Promise((resolve) => {
+          port = resolve
+        })
+    })
+    const pending = startSidecar({ ...cfg, signal: controller.signal }, d)
+    const rejected = expect(pending).rejects.toThrow(/cancelled/)
+    controller.abort()
+    port(40123)
+    await rejected
+    expect(spawn).not.toHaveBeenCalled()
+  })
+
   it('stop() kills the child', async () => {
     const { d, child } = deps()
     const s = await startSidecar(cfg, d)

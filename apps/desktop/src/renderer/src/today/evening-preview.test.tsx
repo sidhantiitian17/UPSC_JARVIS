@@ -2,12 +2,12 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 import { EveningPreview } from './evening-preview'
-import { getReviewQueue } from '../api/client'
+import { getReviewQueue, revealReviewPreview } from '../api/client'
 import type { ReviewCard } from '../api/client'
 import { TimerContext, type TimerApi } from '../timer/timer-context'
 import { IDLE, start } from '../timer/timer-machine'
 
-vi.mock('../api/client', () => ({ getReviewQueue: vi.fn() }))
+vi.mock('../api/client', () => ({ getReviewQueue: vi.fn(), revealReviewPreview: vi.fn() }))
 vi.mock('../api/intention', () => ({
   readIntention: async () => ({
     local_date: '2026-11-01',
@@ -26,9 +26,7 @@ const card = (i: number): ReviewCard => ({
   revision: String(i).padStart(64, '0'),
   stem: `Question ${i}`,
   options: [`Choice A ${i}`, `Choice B ${i}`],
-  answer_index: 1,
-  explanation: `Explanation ${i}`,
-  source_quote: `Source passage ${i}`,
+  answered_index: null,
   pyq_source: null
 })
 const hooks = vi.fn()
@@ -50,7 +48,19 @@ const view = (onReview = hooks, value = timer): React.JSX.Element => (
     </TimerContext.Provider>
   </MemoryRouter>
 )
-afterEach(() => vi.clearAllMocks())
+afterEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(revealReviewPreview).mockImplementation(async (i) => ({
+    answer_index: 1,
+    explanation: `Explanation ${i}`,
+    source_quote: `Source passage ${i}`
+  }))
+})
+vi.mocked(revealReviewPreview).mockImplementation(async (i) => ({
+  answer_index: 1,
+  explanation: `Explanation ${i}`,
+  source_quote: `Source passage ${i}`
+}))
 
 it('opens explicitly, caps the read-only snapshot at five in existing order, and reveals exact evidence', async () => {
   vi.mocked(getReviewQueue).mockResolvedValue(Array.from({ length: 7 }, (_, i) => card(i + 1)))
@@ -71,6 +81,7 @@ it('opens explicitly, caps the read-only snapshot at five in existing order, and
   expect(screen.getByRole('status')).toHaveTextContent(/preview ended.*nothing recorded/i)
   expect(screen.queryByText('Question 6')).not.toBeInTheDocument()
   expect(getReviewQueue).toHaveBeenCalledTimes(6)
+  expect(revealReviewPreview).toHaveBeenCalledTimes(5)
   expect(hooks).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Open normal Review' }))
   expect(hooks).toHaveBeenCalledTimes(1)
@@ -125,8 +136,7 @@ it('reveals bound PYQ provenance only on request and never invents a missing ans
   vi.mocked(getReviewQueue).mockResolvedValue([
     {
       ...card(1),
-      answer_index: 99,
-      source_quote: '',
+
       pyq_source: {
         question_id: 'synthetic/q1',
         revision: 'rev 1',
@@ -139,6 +149,11 @@ it('reveals bound PYQ provenance only on request and never invents a missing ans
       }
     }
   ])
+  vi.mocked(revealReviewPreview).mockResolvedValueOnce({
+    answer_index: 99,
+    explanation: '',
+    source_quote: ''
+  })
   render(view())
   fireEvent.click(screen.getByRole('button', { name: 'Evening review preview' }))
   await screen.findByText('Question 1')
@@ -155,8 +170,8 @@ it('reveals bound PYQ provenance only on request and never invents a missing ans
 it.each([
   ['missing eligibility', []],
   ['changed revision', [{ ...card(1), revision: 'f'.repeat(64) }]],
-  ['changed answer identity', [{ ...card(1), answer_index: 0 }]],
-  ['changed source evidence', [{ ...card(1), source_quote: 'Changed evidence' }]],
+  ['changed answer identity', [{ ...card(1), revision: 'a'.repeat(64) }]],
+  ['changed source evidence', [{ ...card(1), revision: 'b'.repeat(64) }]],
   ['changed prompt', [{ ...card(1), stem: 'Changed question' }]]
 ])('refuses a reveal with %s, without displaying stale answer evidence', async (_, changed) => {
   vi.mocked(getReviewQueue)

@@ -81,7 +81,7 @@ export function LocalModelCard({ onSaved }: { onSaved: () => void }): React.JSX.
   return (
     <Card className="flex flex-col gap-3">
       <div>
-        <h2 className="text-xl font-semibold">Local model</h2>
+        <h3 className="text-xl font-semibold">Local model</h3>
         <p className="mt-1 text-sm text-muted">
           Use an installed, OpenAI-compatible model service on this computer. No keys, downloads or
           automatic discovery.

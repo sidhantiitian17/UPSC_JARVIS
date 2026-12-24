@@ -60,3 +60,24 @@ def test_local_preview_requires_auth_and_does_not_write(tmp_path):
     assert response.json() == prepare_work_order(CustomizationRequest(**body)).model_dump()
     assert c.post(path, json={**body, "command": "git push"}, headers=headers).status_code == 422
     assert conn.total_changes == before
+
+
+def test_provider_choice_is_closed_and_preserves_legacy_default_branch():
+    import hashlib
+
+    body = {"area": "revision", "requirement": "Add a keyboard shortcut", "base_commit": "b" * 40}
+    old_branch = (
+        "custom/revision-"
+        + hashlib.sha256(json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()[
+            :20
+        ]
+    )
+    legacy = prepare_work_order(CustomizationRequest(**body))
+    explicit = prepare_work_order(CustomizationRequest(**body, provider="opencode"))
+    antigravity = prepare_work_order(CustomizationRequest(**body, provider="antigravity"))
+    assert legacy == explicit
+    assert legacy.provider == "opencode" and legacy.branch == old_branch
+    assert antigravity.provider == "antigravity" and antigravity.branch != legacy.branch
+    for invalid in ["agy", "shell", "https://external.test", True, None]:
+        with pytest.raises(ValidationError):
+            CustomizationRequest(**body, provider=invalid)

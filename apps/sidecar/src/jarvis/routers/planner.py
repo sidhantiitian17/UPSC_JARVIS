@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from jarvis.db.migrate import transaction
-from jarvis.planner import intention
+from jarvis.planner import intention, start_delay
 from jarvis.planner.service import build_horizon, commit_plan, planner_status, preview_plan, recovery_preview
 from jarvis.state import AppState
 
@@ -176,5 +176,26 @@ def build_router(state: AppState) -> APIRouter:
     def status() -> dict:
         with state.lock:
             return planner_status(state.conn)
+
+    @router.get("/start-delay", response_model=start_delay.StartDelayOut)
+    def get_start_delay(day: date | None = None) -> start_delay.StartDelayOut:
+        with state.lock:
+            return start_delay.snapshot(state.conn, current_time(), day)
+
+    @router.put("/start-delay", response_model=start_delay.StartDelayOut)
+    def set_start_delay(body: start_delay.ScheduleRequest) -> start_delay.StartDelayOut:
+        try:
+            with state.lock, transaction(state.conn):
+                return start_delay.schedule(state.conn, body, current_time())
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @router.post("/start-delay/link", response_model=start_delay.StartDelayOut)
+    def link_start_delay(body: start_delay.LinkRequest) -> start_delay.StartDelayOut:
+        try:
+            with state.lock, transaction(state.conn):
+                return start_delay.link_session(state.conn, body, current_time())
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     return router

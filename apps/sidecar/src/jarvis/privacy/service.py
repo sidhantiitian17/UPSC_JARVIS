@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import sqlite3
 
+from jarvis.current_affairs.places import clear as clear_place_pins
+from jarvis.current_affairs.places import count as count_place_pins
 from jarvis.current_affairs.reading import clear as clear_reading_window
 from jarvis.current_affairs.reading import count_window_and_reviews
 from jarvis.current_affairs.tracker import clear as clear_headline_tracker
@@ -16,7 +18,7 @@ from jarvis.mains.outline import count as count_mains_outlines
 from jarvis.mains.practice import clear_outline_origins
 from jarvis.mains.timed_sets import clear as clear_mains_timed_set
 from jarvis.mains.timed_sets import count as count_mains_timed_sets
-from jarvis.planner import intention
+from jarvis.planner import intention, mock_calendar, start_delay
 from jarvis.pyq.bouncers import clear_marks, count_saved
 
 CATEGORY_IDS = (
@@ -40,8 +42,8 @@ _CATEGORIES = {
     },
     "study_history": {
         "title": "Study history",
-        "description": "Reading sessions, recall answers and confidence, results, syllabus tags, PYQ practice, private drill notes, sectional mini-mocks, Bouncer labels, three-pass plans with private owner analysis, and the saved study-intention record (including expired intentions).",
-        "warning": "Your coverage and streak are rebuilt from this, so they reset. Three-pass plans, private analysis and saved study intentions are removed. Existing backups may retain copies. Private distractor reasons and PYQ notebook bookmarks and notes are also removed. Review cards stay until separately deleted.",
+        "description": "Reading sessions, recall answers and confidence, results, syllabus tags, PYQ practice, private drill notes, sectional mini-mocks, Bouncer labels, three-pass plans with private owner analysis, saved study intentions, source-bound planned starts and owner-entered mock calendar events.",
+        "warning": "Your coverage and streak are rebuilt from this, so they reset. Three-pass plans, private analysis, saved study intentions, planned starts and mock calendar events are removed. Existing backups may retain copies. Private distractor reasons and PYQ notebook bookmarks and notes are also removed. Review cards stay until separately deleted.",
     },
     "mains_practice": {
         "title": "Mains practice",
@@ -65,8 +67,8 @@ _CATEGORIES = {
     },
     "current_affairs": {
         "title": "Current affairs headlines",
-        "description": "Saved headlines, study links, manual tracker entries and your most recent reading window with private reviews.",
-        "warning": "This removes headlines, their links, the reading window, tracker and private notes. Local files stay.",
+        "description": "Saved headlines, study links, manual tracker entries, owner-entered place pins and your most recent reading window with private reviews.",
+        "warning": "This removes headlines, their links, the reading window, tracker, place pins and private notes. Local files stay.",
     },
     "external_mocks": {
         "title": "External mock results",
@@ -102,7 +104,9 @@ def _counts(conn: sqlite3.Connection) -> dict[str, int]:
         + _count(conn, "select count(*) from pyq_distractor_notes where notes_json != '{}'")
         + _count(conn, "select count(*) from pyq_notebook")
         + count_saved(conn)
-        + intention.privacy_count(conn),
+        + intention.privacy_count(conn)
+        + start_delay.privacy_count(conn)
+        + mock_calendar.privacy_count(conn),
         "mains_practice": _count(conn, "select count(*) from mains_attempt")
         + count_mains_outlines(conn)
         + count_mains_citations(conn)
@@ -115,7 +119,8 @@ def _counts(conn: sqlite3.Connection) -> dict[str, int]:
         "focus": _count(conn, "select count(*) from focus_sample"),
         "current_affairs": _count(conn, "select count(*) from current_affairs_entry")
         + count_window_and_reviews(conn)
-        + count_headline_tracker(conn),
+        + count_headline_tracker(conn)
+        + count_place_pins(conn),
         "external_mocks": _count(conn, "select count(*) from external_mock_result"),
     }
 
@@ -156,6 +161,7 @@ def _delete_study_history(conn: sqlite3.Connection) -> None:
     conn.execute("delete from gate_question")
     conn.execute("delete from gate_result")
     conn.execute("delete from study_session")
+    start_delay.privacy_clear(conn)
     conn.execute("delete from setting where key like 'gate_meta:%' or key = 'gate_penalty'")
     _delete_unused_recall_proofs(conn)
 
@@ -172,6 +178,7 @@ def delete_category(conn: sqlite3.Connection, category: str) -> None:
             conn.execute("delete from pyq_sectional")
             clear_marks(conn)
             intention.privacy_clear(conn)
+            mock_calendar.privacy_clear(conn)
         elif category == "library":
             _delete_study_history(conn)
             conn.execute("delete from link where src_type='pyq' and dst_type='chunk' and kind='source'")
@@ -181,7 +188,13 @@ def delete_category(conn: sqlite3.Connection, category: str) -> None:
             clear_mains_citations(conn)
             conn.execute("delete from question where source in ('generated','fallback')")
             conn.execute("delete from document")
-            conn.execute("delete from setting where key glob 'recall_proof:*'")
+            conn.execute(
+                "delete from setting where key glob 'recall_proof:*' or key glob 'manual_recall_source:*'"
+            )
+            conn.execute(
+                "delete from setting where key glob 'review_pending_answer:*' "
+                "and not exists (select 1 from card k where setting.key='review_pending_answer:'||k.id)"
+            )
         elif category == "mains_practice":
             clear_mains_citations(conn)
             conn.execute("delete from mains_attempt")
@@ -193,6 +206,9 @@ def delete_category(conn: sqlite3.Connection, category: str) -> None:
         elif category == "review":
             conn.execute("delete from review_log")
             conn.execute("delete from card")
+            conn.execute(
+                "delete from setting where key glob 'review_pending_answer:*' or key glob 'manual_recall_source:*'"
+            )
             _delete_unused_recall_proofs(conn)
         elif category == "focus":
             conn.execute("delete from focus_sample")
@@ -201,6 +217,7 @@ def delete_category(conn: sqlite3.Connection, category: str) -> None:
             conn.execute("delete from current_affairs_entry")
             clear_reading_window(conn)
             clear_headline_tracker(conn)
+            clear_place_pins(conn)
         elif category == "external_mocks":
             clear_external_mocks(conn)
         else:

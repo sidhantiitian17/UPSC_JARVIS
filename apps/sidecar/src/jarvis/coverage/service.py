@@ -7,6 +7,7 @@ from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
 
 from jarvis.gate.evidence import checked_pass
+from jarvis.review.fsrs_service import eligible_queue_count
 from jarvis.review.fsrs_service import stats as review_stats
 
 HEATMAP_DAYS = 84
@@ -163,4 +164,5 @@ def dashboard_today(conn: sqlite3.Connection, now: datetime | None = None) -> di
         "awaiting_gate_session_id": waiting["id"] if waiting else None,
         "due_cards": rv["due_now"],
         "review_remaining_today": rv["remaining_today"],
+        "review_eligible_today": eligible_queue_count(conn, at),
     }

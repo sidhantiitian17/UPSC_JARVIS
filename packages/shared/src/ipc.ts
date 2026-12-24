@@ -45,3 +45,39 @@ export type LocalDocumentInboxResult =
       limited: boolean
     }
   | { status: 'cancelled' | 'busy' | 'unavailable' }
+
+/** Session-only local notification control. No settings, keys or model payloads. */
+export type CoachReminderApi = {
+  status: () => Promise<{
+    available: boolean
+    active: boolean
+    time: string | null
+    login?: { supported: boolean; enabled: boolean; savedTime: string | null; cleanupNeeded: boolean }
+  }>
+  start: (time: string, persistent?: boolean) => Promise<boolean>
+  stop: () => Promise<void>
+}
+
+/** Status only, no CLI stdout, account identity, token, path or study context. */
+export type AntigravityStatusResult = {
+  kind: 'signed-in' | 'signed-out' | 'cancelled' | 'busy' | 'unavailable'
+}
+
+/** Native Antigravity study chat. No executable paths, context, or credentials accepted from UI. */
+export type AgyBrainApi = {
+  status: () => Promise<{ kind: 'not_connected' | 'ready' | 'busy' | 'auth_required' }>
+  ask: (request: { requestId: string; question: string; approved: true }) => Promise<
+    | { kind: 'answer'; text: string }
+    | {
+        kind:
+          | 'not_connected'
+          | 'busy'
+          | 'auth_required'
+          | 'invalid_input'
+          | 'context_unavailable'
+          | 'cancelled'
+          | 'failed'
+      }
+  >
+  cancel: (requestId: string) => Promise<boolean>
+}

@@ -11,7 +11,7 @@ from datetime import datetime
 from fsrs import Card
 
 from jarvis.pyq.review_binding import bound_source
-from jarvis.review.fsrs_service import REVIEW_EVIDENCE, _scheduler, _utc
+from jarvis.review.fsrs_service import REVIEW_EVIDENCE, _manual_source_valid, _scheduler, _utc
 
 
 def _estimate(raw: str, at: datetime) -> float | None:
@@ -44,6 +44,8 @@ def risk_snapshot(conn: sqlite3.Connection, now: datetime | None = None) -> dict
         "from card k join question q on q.id=k.question_id left join chunk c on c.id=q.source_chunk_id "
         f"where k.suspended=0 and q.status='active' and ({REVIEW_EVIDENCE}) order by k.id"
     ):
+        if not _manual_source_valid(conn, row["question_id"]):
+            continue
         if row["source"] == "pyq" and bound_source(conn, row["question_id"]) is None:
             continue
         node_id = row["subject_id"] if row["subject_id"] in nodes else None

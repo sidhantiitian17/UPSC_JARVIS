@@ -13,6 +13,7 @@ import { PracticeQueue } from '../current-affairs/practice-queue'
 import { MonthlyPanel } from '../current-affairs/monthly-panel'
 import { ReadingPanel } from '../current-affairs/reading-panel'
 import { StudyLinks } from '../current-affairs/study-links'
+import { PlacesPanel } from '../current-affairs/places-panel'
 import { TrackerPanel } from '../current-affairs/tracker-panel'
 
 const MAX_FEED_BYTES = 512 * 1024
@@ -273,6 +274,7 @@ export function CurrentAffairsScreen(): React.JSX.Element {
           )}
         </Card>
       </div>
+      <PlacesPanel key={`places-${revision}`} entries={digest?.items ?? []} />
       <TrackerPanel entries={digest?.items ?? []} />
       <MonthlyPanel key={revision} />
       <PracticeQueue key={`practice-${revision}`} />

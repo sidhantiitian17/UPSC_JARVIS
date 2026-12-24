@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from jarvis import __version__
 from jarvis.llm.providers import build_providers
+from jarvis.routers import antigravity_pair
 from jarvis.routers import coach as coach_router
 from jarvis.routers import coverage as coverage_router
 from jarvis.routers import csat as csat_router
@@ -21,8 +22,10 @@ from jarvis.routers import gamification as gamification_router
 from jarvis.routers import gate as gate_router
 from jarvis.routers import guards as guards_router
 from jarvis.routers import insights as insights_router
+from jarvis.routers import lecture_search as lecture_search_router
 from jarvis.routers import library as library_router
 from jarvis.routers import mains as mains_router
+from jarvis.routers import mock_calendar as mock_calendar_router
 from jarvis.routers import planner as planner_router
 from jarvis.routers import privacy as privacy_router
 from jarvis.routers import pyq as pyq_router
@@ -75,9 +78,11 @@ def create_app(
     def health() -> Health:
         return Health(status="ok", version=__version__)
 
+    app.include_router(antigravity_pair.build_router(state, require_token))
     app.include_router(coach_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(speech_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(settings_router.build_router(state), dependencies=[Depends(require_token)])
+    app.include_router(lecture_search_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(library_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(sessions_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(study_agent_router.build_router(state), dependencies=[Depends(require_token)])
@@ -88,6 +93,7 @@ def create_app(
     app.include_router(gamification_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(guards_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(planner_router.build_router(state), dependencies=[Depends(require_token)])
+    app.include_router(mock_calendar_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(insights_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(external_mocks_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(

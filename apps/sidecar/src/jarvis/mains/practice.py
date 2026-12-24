@@ -52,6 +52,7 @@ class MainsSelfReview(BaseModel):
     method: Literal["self-review"] = "self-review"
     label: Literal["Self-reviewed practice score"] = "Self-reviewed practice score"
     score_pct: float = Field(ge=0, le=100)
+    deduction_pct: float = Field(default=0, ge=0, le=25)
     ratings: dict[str, Rating]
     note: str
 
@@ -261,7 +262,17 @@ def self_review(conn: sqlite3.Connection, attempt_id: int, edit: MainsReviewEdit
         if edit.ratings.keys() != {c.id for c in rubric.criteria}:
             raise ValueError("Rate each of the six rubric criteria.")
         score_pct = sum(c.weight * edit.ratings[c.id] for c in rubric.criteria) / 4
-        review = MainsSelfReview(score_pct=score_pct, ratings=edit.ratings, note=edit.note.strip())
+        late = (
+            row["finished_ms"] is not None
+            and 0 <= row["started_ms"] < row["deadline_ms"] < row["finished_ms"]
+        )
+        deduction = min(score_pct, rubric.late_penalty_pct) if late else 0
+        review = MainsSelfReview(
+            score_pct=score_pct - deduction,
+            deduction_pct=deduction,
+            ratings=edit.ratings,
+            note=edit.note.strip(),
+        )
         conn.execute(
             "update mains_attempt set review_json=?, revision=revision+1 where id=?",
             (review.model_dump_json(), attempt_id),

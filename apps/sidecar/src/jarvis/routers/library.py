@@ -267,6 +267,16 @@ def build_router(state: AppState) -> APIRouter:
         except annotations.AnnotationConflict as exc:
             raise HTTPException(409, str(exc)) from exc
 
+    @router.post(
+        "/documents/{doc_id}/chunks/{chunk_id}/study-cards/save", response_model=study_cards.SavedStudyCard
+    )
+    def save_study_card(
+        doc_id: int, chunk_id: int, body: study_cards.SaveStudyCard
+    ) -> study_cards.SavedStudyCard:
+        if not body.confirmed:
+            raise HTTPException(400, "Explicit owner confirmation is required.")
+        return annotation_action(lambda: study_cards.save(state.conn, doc_id, chunk_id, body))
+
     @router.get("/documents/{doc_id}/chunks/{chunk_id}/qa", response_model=source_answers.LocalSourcePreview)
     def preview_qa(doc_id: int, chunk_id: int) -> source_answers.LocalSourcePreview:
         try:

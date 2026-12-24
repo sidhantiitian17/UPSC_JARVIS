@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import re
+import struct
 from dataclasses import dataclass
 from time import monotonic
+from typing import Literal
 
 import httpx
 
@@ -19,9 +21,12 @@ class SpeechRoute:
     base_url: str
     model: str
     voice: str
+    response_format: Literal["mp3", "wav"] = "mp3"
 
 
 def validate_speech_route(route: SpeechRoute) -> bool:
+    if route.response_format not in {"mp3", "wav"}:
+        raise ValueError("invalid speech format")
     local = validate_route(CoachRoute(route.base_url, route.model))
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,63}", route.voice):
         raise ValueError("invalid voice")
@@ -51,6 +56,29 @@ def _has_mp3_envelope(data: bytes | bytearray) -> bool:
     )
 
 
+def _has_wav_pcm_envelope(data: bytes | bytearray) -> bool:
+    # Strict canonical PCM16 RIFF (no opaque chunks, extension codecs or trailing bytes).
+    # Envelope validation is not a decoder or playback proof.
+    if len(data) < 46 or data[:4] != b"RIFF" or data[8:16] != b"WAVEfmt " or data[36:40] != b"data":
+        return False
+    riff_size = struct.unpack_from("<I", data, 4)[0]
+    fmt_size, encoding, channels, rate, byte_rate, align, depth = struct.unpack_from("<IHHIIHH", data, 16)
+    data_size = struct.unpack_from("<I", data, 40)[0]
+    return (
+        riff_size == len(data) - 8
+        and fmt_size == 16
+        and encoding == 1
+        and channels in (1, 2)
+        and 8000 <= rate <= 48000
+        and depth == 16
+        and align == channels * 2
+        and byte_rate == rate * align
+        and data_size > 0
+        and data_size == len(data) - 44
+        and data_size % align == 0
+    )
+
+
 def speak(route: SpeechRoute, key: str, text: str, *, transport: httpx.BaseTransport | None = None) -> bytes:
     local = validate_speech_route(route)
     if not re.fullmatch(r"[!-~]{1,512}", key) or not text.strip() or len(text.encode("utf-8")) > 4000:
@@ -64,7 +92,12 @@ def speak(route: SpeechRoute, key: str, text: str, *, transport: httpx.BaseTrans
                 "POST",
                 route.base_url.rstrip("/") + "/audio/speech",
                 headers={"Authorization": f"Bearer {key}", "Accept-Encoding": "identity"},
-                json={"model": route.model, "voice": route.voice, "input": text, "response_format": "mp3"},
+                json={
+                    "model": route.model,
+                    "voice": route.voice,
+                    "input": text,
+                    "response_format": route.response_format,
+                },
                 timeout=15,
                 follow_redirects=False,
             ) as resp:
@@ -72,8 +105,9 @@ def speak(route: SpeechRoute, key: str, text: str, *, transport: httpx.BaseTrans
                     raise ProviderError("bad_response", f"HTTP {resp.status_code}")
                 mime = resp.headers.get("content-type", "").split(";")[0].strip().lower()
                 encoding = resp.headers.get("content-encoding", "identity").strip().lower()
-                if mime != "audio/mpeg" or encoding != "identity":
-                    raise ProviderError("bad_response", "expected uncompressed MP3")
+                expected = {"audio/mpeg"} if route.response_format == "mp3" else {"audio/wav", "audio/x-wav"}
+                if mime not in expected or encoding != "identity":
+                    raise ProviderError("bad_response", "unexpected audio type or content encoding")
                 size = resp.headers.get("content-length")
                 if size is not None and (
                     not size.isascii() or not size.isdigit() or len(size) > 10 or int(size) > MAX_BYTES
@@ -88,6 +122,7 @@ def speak(route: SpeechRoute, key: str, text: str, *, transport: httpx.BaseTrans
         raise ProviderError("unavailable", type(exc).__name__) from exc
     if monotonic() > deadline or (size is not None and int(size) != len(data)):
         raise ProviderError("bad_response", "speech response exceeds time budget or size mismatch")
-    if not _has_mp3_envelope(data):
-        raise ProviderError("bad_response", "unexpected MP3 header")
+    valid = _has_mp3_envelope(data) if route.response_format == "mp3" else _has_wav_pcm_envelope(data)
+    if not valid:
+        raise ProviderError("bad_response", "unexpected audio envelope")
     return bytes(data)

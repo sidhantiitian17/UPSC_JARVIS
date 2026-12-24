@@ -157,9 +157,24 @@ def test_legacy_card_hidden_but_current_bound_pyq_remains_rateable(tmp_path):
         ).status_code
         == 404
     )
+    correct = conn.execute(
+        "select answer_index from question where id=?", (rows[0]["question_id"],)
+    ).fetchone()[0]
+    recorded = client.post(
+        f"/review/cards/{ids[1]}/answer",
+        headers=H,
+        json={"chosen_index": correct, "revision": rows[0]["revision"]},
+    )
+    assert recorded.status_code == 200
     assert (
         client.post(
-            f"/review/cards/{ids[1]}/rate", headers=H, json={"rating": 3, "revision": rows[0]["revision"]}
+            f"/review/cards/{ids[1]}/rate",
+            headers=H,
+            json={
+                "rating": 3,
+                "revision": rows[0]["revision"],
+                "answer_receipt": recorded.json()["answer_receipt"],
+            },
         ).status_code
         == 200
     )

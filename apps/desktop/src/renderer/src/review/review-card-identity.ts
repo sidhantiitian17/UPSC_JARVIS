@@ -1,6 +1,6 @@
 import type { ReviewCard } from '../api/client'
 
-/** Scheduling metadata and the exact prompt, answer and source receipt shown to the learner. */
+/** Scheduling metadata and the exact prompt and source receipt shown to the learner. */
 export function reviewCardIdentity(card: ReviewCard): string {
   const p = card.pyq_source
   return JSON.stringify([
@@ -11,9 +11,7 @@ export function reviewCardIdentity(card: ReviewCard): string {
     card.subject,
     card.stem,
     card.options,
-    card.answer_index,
-    card.explanation,
-    card.source_quote,
+    card.answered_index ?? null,
     p
       ? [
           p.question_id,

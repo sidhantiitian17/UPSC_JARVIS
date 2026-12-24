@@ -154,6 +154,29 @@ afterEach(() => {
 })
 
 describe('Settings screen', () => {
+  it('groups the intended study brain and its controls in an honest setup order', async () => {
+    const { api } = setup()
+    render(<SettingsScreen />)
+    const brain = within(screen.getByRole('region', { name: 'Study brain' }))
+    expect(await brain.findByRole('heading', { name: 'Study brain', level: 2 })).toBeVisible()
+    expect(brain.getByText(/secure worker is not connected/i)).toBeVisible()
+    expect(
+      brain.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
+    ).toEqual([
+      'Google Antigravity CLI',
+      'Proactive AI coaching',
+      'Daily study reminder',
+      'Study agent action review',
+      'Local model',
+      'AI providers',
+      'Pair Antigravity CLI',
+      'Customize with OpenCode or Antigravity'
+    ])
+    expect(brain.getByText(/open AI study chat in Today/i)).toBeVisible()
+    expect(brain.getByRole('button', { name: 'Choose CLI and check sign-in' })).toBeDisabled()
+    expect(api).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'POST' }))
+  })
+
   it('lists providers with an honest status for each', async () => {
     setup()
     render(<SettingsScreen />)

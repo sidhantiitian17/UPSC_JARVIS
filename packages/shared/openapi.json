@@ -1,6 +1,27 @@
 {
   "components": {
     "schemas": {
+      "ActionRef": {
+        "additionalProperties": false,
+        "properties": {
+          "digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "nonce": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Nonce",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nonce",
+          "digest"
+        ],
+        "title": "ActionRef",
+        "type": "object"
+      },
       "AddDocumentIn": {
         "properties": {
           "path": {
@@ -593,6 +614,26 @@
           "minutes"
         ],
         "title": "AppMinutes",
+        "type": "object"
+      },
+      "Approve": {
+        "additionalProperties": false,
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "boolean"
+          },
+          "preview_id": {
+            "pattern": "^[A-Za-z0-9_-]{32}$",
+            "title": "Preview Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preview_id",
+          "approved"
+        ],
+        "title": "Approve",
         "type": "object"
       },
       "BackupExportIn": {
@@ -1381,6 +1422,156 @@
         "title": "Committed",
         "type": "object"
       },
+      "ConfirmAction": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "nonce": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Nonce",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nonce",
+          "digest",
+          "confirmed"
+        ],
+        "title": "ConfirmAction",
+        "type": "object"
+      },
+      "Consent": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "expected_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Revision"
+          },
+          "provider": {
+            "enum": [
+              "antigravity",
+              "freellmapi"
+            ],
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "provider",
+          "enabled",
+          "confirmed"
+        ],
+        "title": "Consent",
+        "type": "object"
+      },
+      "ConsentView": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "last_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Day"
+          },
+          "last_result": {
+            "anyOf": [
+              {
+                "enum": [
+                  "reserved",
+                  "dispatched",
+                  "failed",
+                  "delivered",
+                  "revoked"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Result"
+          },
+          "max_output_chars": {
+            "const": 1200,
+            "default": 1200,
+            "title": "Max Output Chars",
+            "type": "integer"
+          },
+          "max_requests_per_day": {
+            "const": 1,
+            "default": 1,
+            "title": "Max Requests Per Day",
+            "type": "integer"
+          },
+          "provider": {
+            "enum": [
+              "antigravity",
+              "freellmapi"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "worker_connected": {
+            "const": false,
+            "default": false,
+            "title": "Worker Connected",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "provider",
+          "enabled",
+          "revision",
+          "last_day",
+          "last_result"
+        ],
+        "title": "ConsentView",
+        "type": "object"
+      },
       "CsatChoiceIn": {
         "additionalProperties": false,
         "properties": {
@@ -1767,6 +1958,15 @@
             "title": "Base Commit",
             "type": "string"
           },
+          "provider": {
+            "default": "opencode",
+            "enum": [
+              "opencode",
+              "antigravity"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
           "requirement": {
             "maxLength": 2000,
             "minLength": 1,
@@ -1812,6 +2012,15 @@
             "const": "manual-isolated-review-only",
             "default": "manual-isolated-review-only",
             "title": "Execution",
+            "type": "string"
+          },
+          "provider": {
+            "default": "opencode",
+            "enum": [
+              "opencode",
+              "antigravity"
+            ],
+            "title": "Provider",
             "type": "string"
           },
           "repository": {
@@ -3408,6 +3617,29 @@
         "title": "IntentionSnapshot",
         "type": "object"
       },
+      "LectureHit": {
+        "properties": {
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "video_id": {
+            "title": "Video Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id",
+          "title",
+          "channel"
+        ],
+        "title": "LectureHit",
+        "type": "object"
+      },
       "LinkEdit": {
         "additionalProperties": false,
         "properties": {
@@ -3449,6 +3681,26 @@
           "confirm"
         ],
         "title": "LinkEdit",
+        "type": "object"
+      },
+      "LinkRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "title": "Expected Revision",
+            "type": "string"
+          },
+          "session_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Session Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "session_id"
+        ],
+        "title": "LinkRequest",
         "type": "object"
       },
       "LocalSetupIn": {
@@ -4625,6 +4877,19 @@
       "MainsRubricEdit": {
         "additionalProperties": false,
         "properties": {
+          "late_penalty_pct": {
+            "anyOf": [
+              {
+                "maximum": 25.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Late Penalty Pct"
+          },
           "revision": {
             "exclusiveMaximum": 9.223372036854776e+18,
             "minimum": 0.0,
@@ -4665,6 +4930,13 @@
             "title": "Label",
             "type": "string"
           },
+          "late_penalty_pct": {
+            "default": 0,
+            "maximum": 25.0,
+            "minimum": 0.0,
+            "title": "Late Penalty Pct",
+            "type": "integer"
+          },
           "revision": {
             "title": "Revision",
             "type": "integer"
@@ -4685,6 +4957,13 @@
       },
       "MainsSelfReview": {
         "properties": {
+          "deduction_pct": {
+            "default": 0,
+            "maximum": 25.0,
+            "minimum": 0.0,
+            "title": "Deduction Pct",
+            "type": "number"
+          },
           "label": {
             "const": "Self-reviewed practice score",
             "default": "Self-reviewed practice score",
@@ -4761,6 +5040,167 @@
           "node_id"
         ],
         "title": "ManualTagIn",
+        "type": "object"
+      },
+      "MockCalendarEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "duration_minutes": {
+            "maximum": 360.0,
+            "minimum": 15.0,
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "mock",
+              "test"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "local_date": {
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "title": "Local Date",
+            "type": "string"
+          },
+          "local_time": {
+            "pattern": "^[0-9]{2}:[0-9]{2}$",
+            "title": "Local Time",
+            "type": "string"
+          },
+          "starts_utc": {
+            "title": "Starts Utc",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "utc_offset": {
+            "pattern": "^[+-][0-9]{2}:[0-9]{2}$",
+            "title": "Utc Offset",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind",
+          "local_date",
+          "local_time",
+          "utc_offset",
+          "duration_minutes",
+          "id",
+          "starts_utc"
+        ],
+        "title": "MockCalendarEvent",
+        "type": "object"
+      },
+      "MockCalendarRemove": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "expected_revision": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Expected Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "confirmed"
+        ],
+        "title": "MockCalendarRemove",
+        "type": "object"
+      },
+      "MockCalendarSave": {
+        "additionalProperties": false,
+        "properties": {
+          "duration_minutes": {
+            "maximum": 360.0,
+            "minimum": 15.0,
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "expected_revision": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Expected Revision",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "mock",
+              "test"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "local_date": {
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "title": "Local Date",
+            "type": "string"
+          },
+          "local_time": {
+            "pattern": "^[0-9]{2}:[0-9]{2}$",
+            "title": "Local Time",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "utc_offset": {
+            "pattern": "^[+-][0-9]{2}:[0-9]{2}$",
+            "title": "Utc Offset",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "kind",
+          "local_date",
+          "local_time",
+          "utc_offset",
+          "duration_minutes",
+          "expected_revision"
+        ],
+        "title": "MockCalendarSave",
+        "type": "object"
+      },
+      "MockCalendarSnapshot": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MockCalendarEvent"
+            },
+            "maxItems": 100,
+            "title": "Items",
+            "type": "array"
+          },
+          "revision": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "items"
+        ],
+        "title": "MockCalendarSnapshot",
         "type": "object"
       },
       "MockPreview": {
@@ -5478,6 +5918,48 @@
         "title": "OutlineView",
         "type": "object"
       },
+      "PairIn": {
+        "additionalProperties": false,
+        "properties": {
+          "allow_intention": {
+            "default": false,
+            "title": "Allow Intention",
+            "type": "boolean"
+          },
+          "approved": {
+            "title": "Approved",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "approved"
+        ],
+        "title": "PairIn",
+        "type": "object"
+      },
+      "PairOut": {
+        "properties": {
+          "capability": {
+            "title": "Capability",
+            "type": "string"
+          },
+          "expires_in_seconds": {
+            "title": "Expires In Seconds",
+            "type": "integer"
+          },
+          "server_url": {
+            "title": "Server Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "capability",
+          "server_url",
+          "expires_in_seconds"
+        ],
+        "title": "PairOut",
+        "type": "object"
+      },
       "PaperOut": {
         "properties": {
           "failed": {
@@ -5579,6 +6061,231 @@
           "target_id"
         ],
         "title": "PassageRequest",
+        "type": "object"
+      },
+      "PendingIntention": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/SaveIntention"
+          },
+          "digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "kind": {
+            "const": "tomorrow-intention",
+            "default": "tomorrow-intention",
+            "title": "Kind",
+            "type": "string"
+          },
+          "nonce": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Nonce",
+            "type": "string"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IntentionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subject_title": {
+            "title": "Subject Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nonce",
+          "digest",
+          "action",
+          "subject_title",
+          "previous",
+          "expires_at"
+        ],
+        "title": "PendingIntention",
+        "type": "object"
+      },
+      "PlaceAdd": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "title": "Confirm",
+            "type": "boolean"
+          },
+          "latitude": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude",
+            "type": "number"
+          },
+          "longitude": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude",
+            "type": "number"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "published_at": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Published At",
+            "type": "string"
+          },
+          "source_id": {
+            "pattern": "^[a-z][a-z0-9-]{0,63}$",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "url",
+          "title",
+          "published_at",
+          "name",
+          "latitude",
+          "longitude",
+          "confirm"
+        ],
+        "title": "PlaceAdd",
+        "type": "object"
+      },
+      "PlaceRemove": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "title": "Confirm",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "confirm"
+        ],
+        "title": "PlaceRemove",
+        "type": "object"
+      },
+      "PlaceView": {
+        "additionalProperties": false,
+        "properties": {
+          "classification": {
+            "const": "owner-entered",
+            "default": "owner-entered",
+            "title": "Classification",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "latitude": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude",
+            "type": "number"
+          },
+          "longitude": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude",
+            "type": "number"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "provenance": {
+            "const": "owner_supplied_snapshot",
+            "default": "owner_supplied_snapshot",
+            "title": "Provenance",
+            "type": "string"
+          },
+          "published_at": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Published At",
+            "type": "string"
+          },
+          "source_current": {
+            "title": "Source Current",
+            "type": "boolean"
+          },
+          "source_id": {
+            "pattern": "^[a-z][a-z0-9-]{0,63}$",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "url",
+          "title",
+          "published_at",
+          "name",
+          "latitude",
+          "longitude",
+          "id",
+          "source_current"
+        ],
+        "title": "PlaceView",
+        "type": "object"
+      },
+      "PlacesOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceView"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "PlacesOut",
         "type": "object"
       },
       "PlanIn": {
@@ -6385,6 +7092,57 @@
         "title": "PracticeTrapsOut",
         "type": "object"
       },
+      "Preview": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "enum": [
+              "en",
+              "hi"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "preview_id": {
+            "pattern": "^[A-Za-z0-9_-]{32}$",
+            "title": "Preview Id",
+            "type": "string"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "topic_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Topic Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic_id",
+          "language",
+          "preview_id",
+          "query"
+        ],
+        "title": "Preview",
+        "type": "object"
+      },
+      "PreviewRef": {
+        "additionalProperties": false,
+        "properties": {
+          "preview_id": {
+            "pattern": "^[A-Za-z0-9_-]{32}$",
+            "title": "Preview Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preview_id"
+        ],
+        "title": "PreviewRef",
+        "type": "object"
+      },
       "PrivacyOut": {
         "properties": {
           "categories": {
@@ -6501,6 +7259,30 @@
           "events"
         ],
         "title": "ProgressOut",
+        "type": "object"
+      },
+      "ProposeIntention": {
+        "additionalProperties": false,
+        "properties": {
+          "available_minutes": {
+            "maximum": 960.0,
+            "minimum": 60.0,
+            "multipleOf": 15.0,
+            "title": "Available Minutes",
+            "type": "integer"
+          },
+          "subject_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Subject Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "available_minutes",
+          "subject_id"
+        ],
+        "title": "ProposeIntention",
         "type": "object"
       },
       "ProviderInfo": {
@@ -6908,6 +7690,18 @@
       "RateIn": {
         "additionalProperties": false,
         "properties": {
+          "answer_receipt": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Receipt"
+          },
           "rating": {
             "maximum": 4.0,
             "minimum": 1.0,
@@ -6948,6 +7742,21 @@
           "interval_days"
         ],
         "title": "RateOut",
+        "type": "object"
+      },
+      "ReadResults": {
+        "additionalProperties": false,
+        "properties": {
+          "receipt": {
+            "pattern": "^[A-Za-z0-9_-]{32}$",
+            "title": "Receipt",
+            "type": "string"
+          }
+        },
+        "required": [
+          "receipt"
+        ],
+        "title": "ReadResults",
         "type": "object"
       },
       "ReadingDelete": {
@@ -7648,11 +8457,106 @@
         "title": "ResultOut",
         "type": "object"
       },
-      "ReviewCard": {
+      "Results": {
+        "additionalProperties": false,
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/LectureHit"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "source": {
+            "const": "YouTube",
+            "default": "YouTube",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "title": "Results",
+        "type": "object"
+      },
+      "ReviewAnswerIn": {
+        "additionalProperties": false,
+        "properties": {
+          "chosen_index": {
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Chosen Index",
+            "type": "integer"
+          },
+          "resume": {
+            "default": false,
+            "title": "Resume",
+            "type": "boolean"
+          },
+          "revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chosen_index",
+          "revision"
+        ],
+        "title": "ReviewAnswerIn",
+        "type": "object"
+      },
+      "ReviewAnswerOut": {
         "properties": {
           "answer_index": {
             "title": "Answer Index",
             "type": "integer"
+          },
+          "answer_receipt": {
+            "title": "Answer Receipt",
+            "type": "string"
+          },
+          "chosen_index": {
+            "title": "Chosen Index",
+            "type": "integer"
+          },
+          "correct": {
+            "title": "Correct",
+            "type": "boolean"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "source_quote": {
+            "title": "Source Quote",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer_index",
+          "explanation",
+          "source_quote",
+          "answer_receipt",
+          "chosen_index",
+          "correct"
+        ],
+        "title": "ReviewAnswerOut",
+        "type": "object"
+      },
+      "ReviewCard": {
+        "properties": {
+          "answered_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered Index"
           },
           "card_id": {
             "title": "Card Id",
@@ -7660,10 +8564,6 @@
           },
           "due": {
             "title": "Due",
-            "type": "string"
-          },
-          "explanation": {
-            "title": "Explanation",
             "type": "string"
           },
           "options": {
@@ -7691,10 +8591,6 @@
             "title": "Revision",
             "type": "string"
           },
-          "source_quote": {
-            "title": "Source Quote",
-            "type": "string"
-          },
           "stem": {
             "title": "Stem",
             "type": "string"
@@ -7711,12 +8607,32 @@
           "due",
           "revision",
           "stem",
-          "options",
+          "options"
+        ],
+        "title": "ReviewCard",
+        "type": "object"
+      },
+      "ReviewPreviewOut": {
+        "properties": {
+          "answer_index": {
+            "title": "Answer Index",
+            "type": "integer"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "source_quote": {
+            "title": "Source Quote",
+            "type": "string"
+          }
+        },
+        "required": [
           "answer_index",
           "explanation",
           "source_quote"
         ],
-        "title": "ReviewCard",
+        "title": "ReviewPreviewOut",
         "type": "object"
       },
       "ReviewPyqSource": {
@@ -8147,6 +9063,45 @@
         "title": "RiskOut",
         "type": "object"
       },
+      "Rpc": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "maxLength": 80,
+                "type": "string"
+              }
+            ],
+            "title": "Id"
+          },
+          "jsonrpc": {
+            "const": "2.0",
+            "title": "Jsonrpc",
+            "type": "string"
+          },
+          "method": {
+            "maxLength": 60,
+            "title": "Method",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "jsonrpc",
+          "id",
+          "method"
+        ],
+        "title": "Rpc",
+        "type": "object"
+      },
       "RubricCriterion": {
         "additionalProperties": false,
         "properties": {
@@ -8313,6 +9268,130 @@
           "subject_id"
         ],
         "title": "SaveIntention",
+        "type": "object"
+      },
+      "SaveStudyCard": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "preview_id": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Preview Id",
+            "type": "string"
+          },
+          "source_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Source Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_digest",
+          "preview_id",
+          "confirmed"
+        ],
+        "title": "SaveStudyCard",
+        "type": "object"
+      },
+      "SavedStudyCard": {
+        "properties": {
+          "card_id": {
+            "title": "Card Id",
+            "type": "integer"
+          },
+          "question_id": {
+            "title": "Question Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "card_id",
+          "question_id"
+        ],
+        "title": "SavedStudyCard",
+        "type": "object"
+      },
+      "SchedulableCard": {
+        "properties": {
+          "answer_index": {
+            "title": "Answer Index",
+            "type": "integer"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "preview_id": {
+            "title": "Preview Id",
+            "type": "string"
+          },
+          "source_quote": {
+            "title": "Source Quote",
+            "type": "string"
+          },
+          "stem": {
+            "title": "Stem",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preview_id",
+          "stem",
+          "options",
+          "answer_index",
+          "source_quote"
+        ],
+        "title": "SchedulableCard",
+        "type": "object"
+      },
+      "ScheduleRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "chunk_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Chunk Id",
+            "type": "integer"
+          },
+          "document_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "expected_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Revision"
+          },
+          "plan_revision": {
+            "title": "Plan Revision",
+            "type": "string"
+          },
+          "planned_start": {
+            "format": "date-time",
+            "title": "Planned Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_revision",
+          "expected_revision",
+          "planned_start",
+          "document_id",
+          "chunk_id"
+        ],
+        "title": "ScheduleRequest",
         "type": "object"
       },
       "SearchHit": {
@@ -8780,6 +9859,25 @@
           "eligible"
         ],
         "title": "SectionalTopicOut",
+        "type": "object"
+      },
+      "SessionCandidate": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "started_at"
+        ],
+        "title": "SessionCandidate",
         "type": "object"
       },
       "SessionOut": {
@@ -9323,6 +10421,25 @@
         "title": "SettingsOut",
         "type": "object"
       },
+      "Setup": {
+        "additionalProperties": false,
+        "properties": {
+          "key_set": {
+            "title": "Key Set",
+            "type": "boolean"
+          },
+          "remaining_today": {
+            "title": "Remaining Today",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key_set",
+          "remaining_today"
+        ],
+        "title": "Setup",
+        "type": "object"
+      },
       "SetupRevision": {
         "additionalProperties": false,
         "properties": {
@@ -9447,6 +10564,15 @@
             "title": "Model",
             "type": "string"
           },
+          "response_format": {
+            "default": "mp3",
+            "enum": [
+              "mp3",
+              "wav"
+            ],
+            "title": "Response Format",
+            "type": "string"
+          },
           "voice": {
             "maxLength": 64,
             "title": "Voice",
@@ -9478,6 +10604,15 @@
             "title": "Model",
             "type": "string"
           },
+          "response_format": {
+            "default": "mp3",
+            "enum": [
+              "mp3",
+              "wav"
+            ],
+            "title": "Response Format",
+            "type": "string"
+          },
           "revision": {
             "title": "Revision",
             "type": "string"
@@ -9501,6 +10636,129 @@
           "key_set"
         ],
         "title": "SpeechSetupOut",
+        "type": "object"
+      },
+      "StartDelayOut": {
+        "properties": {
+          "actual_start": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Start"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/SessionCandidate"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "chunk_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chunk Id"
+          },
+          "delay_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delay Seconds"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "local_date": {
+            "format": "date",
+            "title": "Local Date",
+            "type": "string"
+          },
+          "plan_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Revision"
+          },
+          "planned_start": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Start"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "status": {
+            "enum": [
+              "unplanned",
+              "unavailable",
+              "scheduled",
+              "unconfirmed",
+              "linked"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "local_date"
+        ],
+        "title": "StartDelayOut",
         "type": "object"
       },
       "StartIn": {
@@ -9566,6 +10824,40 @@
           "direct_recorded_sessions"
         ],
         "title": "StaticEvidence",
+        "type": "object"
+      },
+      "Status": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "enum": [
+                  "today",
+                  "study",
+                  "syllabus",
+                  "pyq",
+                  "mains",
+                  "ca",
+                  "insights",
+                  "settings"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposal"
+          }
+        },
+        "required": [
+          "active"
+        ],
+        "title": "Status",
         "type": "object"
       },
       "StatusOut": {
@@ -9664,6 +10956,13 @@
             "title": "Page",
             "type": "integer"
           },
+          "schedulable": {
+            "items": {
+              "$ref": "#/components/schemas/SchedulableCard"
+            },
+            "title": "Schedulable",
+            "type": "array"
+          },
           "source_digest": {
             "title": "Source Digest",
             "type": "string"
@@ -9675,7 +10974,8 @@
           "page",
           "ordinal",
           "source_digest",
-          "cards"
+          "cards",
+          "schedulable"
         ],
         "title": "StudyCards",
         "type": "object"
@@ -10321,6 +11621,10 @@
               }
             ]
           },
+          "review_eligible_today": {
+            "title": "Review Eligible Today",
+            "type": "integer"
+          },
           "review_remaining_today": {
             "title": "Review Remaining Today",
             "type": "integer"
@@ -10341,9 +11645,50 @@
           "next_block",
           "awaiting_gate_session_id",
           "due_cards",
-          "review_remaining_today"
+          "review_remaining_today",
+          "review_eligible_today"
         ],
         "title": "TodayOut",
+        "type": "object"
+      },
+      "ToolArguments": {
+        "additionalProperties": false,
+        "properties": {
+          "approval_id": {
+            "pattern": "^[A-Za-z0-9_-]{32}$",
+            "title": "Approval Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "approval_id"
+        ],
+        "title": "ToolArguments",
+        "type": "object"
+      },
+      "TopicIn": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "enum": [
+              "en",
+              "hi"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "topic_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Topic Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic_id",
+          "language"
+        ],
+        "title": "TopicIn",
         "type": "object"
       },
       "TotalsOut": {
@@ -11068,6 +12413,82 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/antigravity/pair": {
+      "post": {
+        "operationId": "pair_antigravity_pair_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PairIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pair",
+        "tags": [
+          "antigravity"
+        ]
+      }
+    },
+    "/antigravity/revoke": {
+      "post": {
+        "operationId": "revoke_antigravity_revoke_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Revoke",
+        "tags": [
+          "antigravity"
+        ]
+      }
+    },
+    "/antigravity/status": {
+      "get": {
+        "operationId": "status_antigravity_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Status",
+        "tags": [
+          "antigravity"
+        ]
+      }
+    },
     "/coach/ask": {
       "post": {
         "operationId": "ask_coach_ask_post",
@@ -11609,6 +13030,111 @@
           }
         },
         "summary": "Monthly Review",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
+    "/current-affairs/places": {
+      "get": {
+        "operationId": "get_places_current_affairs_places_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Places",
+        "tags": [
+          "current-affairs"
+        ]
+      },
+      "post": {
+        "operationId": "add_place_current_affairs_places_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Place",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
+    "/current-affairs/places/{pin_id}": {
+      "delete": {
+        "operationId": "remove_place_current_affairs_places__pin_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pin_id",
+            "required": true,
+            "schema": {
+              "title": "Pin Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceRemove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Place",
         "tags": [
           "current-affairs"
         ]
@@ -12707,6 +14233,228 @@
         ]
       }
     },
+    "/lecture-search/approve": {
+      "post": {
+        "operationId": "approve_lecture_search_approve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Approve"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolArguments"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve",
+        "tags": [
+          "lecture-search"
+        ]
+      }
+    },
+    "/lecture-search/cancel": {
+      "post": {
+        "operationId": "cancel_lecture_search_cancel_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewRef"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel",
+        "tags": [
+          "lecture-search"
+        ]
+      }
+    },
+    "/lecture-search/mcp": {
+      "post": {
+        "description": "JSON-RPC dispatched internally to the single narrow MCP tool over trusted app IPC.",
+        "operationId": "mcp_lecture_search_mcp_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Rpc"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Mcp Lecture Search Mcp Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mcp",
+        "tags": [
+          "lecture-search"
+        ]
+      }
+    },
+    "/lecture-search/preview": {
+      "post": {
+        "operationId": "preview_lecture_search_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TopicIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview",
+        "tags": [
+          "lecture-search"
+        ]
+      }
+    },
+    "/lecture-search/results": {
+      "post": {
+        "operationId": "read_lecture_search_results_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadResults"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Results"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read",
+        "tags": [
+          "lecture-search"
+        ]
+      }
+    },
+    "/lecture-search/setup": {
+      "get": {
+        "operationId": "setup_lecture_search_setup_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Setup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Setup",
+        "tags": [
+          "lecture-search"
+        ]
+      }
+    },
     "/library/documents": {
       "get": {
         "operationId": "documents_library_documents_get",
@@ -13266,6 +15014,67 @@
           }
         },
         "summary": "Preview Study Cards",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/documents/{doc_id}/chunks/{chunk_id}/study-cards/save": {
+      "post": {
+        "operationId": "save_study_card_library_documents__doc_id__chunks__chunk_id__study_cards_save_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chunk_id",
+            "required": true,
+            "schema": {
+              "title": "Chunk Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveStudyCard"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedStudyCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Study Card",
         "tags": [
           "library"
         ]
@@ -14871,6 +16680,47 @@
         ]
       }
     },
+    "/mains/rubric/preview": {
+      "post": {
+        "operationId": "preview_mains_rubric_mains_rubric_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MainsRubricEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MainsRubricOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Mains Rubric",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
     "/mains/sets": {
       "post": {
         "operationId": "create_timed_set_mains_sets_post",
@@ -15011,6 +16861,170 @@
         "summary": "Next Timed Set Question",
         "tags": [
           "mains"
+        ]
+      }
+    },
+    "/mock-calendar": {
+      "get": {
+        "operationId": "read_mock_calendar_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MockCalendarSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read",
+        "tags": [
+          "mock-calendar"
+        ]
+      },
+      "post": {
+        "operationId": "add_mock_calendar_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MockCalendarSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MockCalendarSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add",
+        "tags": [
+          "mock-calendar"
+        ]
+      }
+    },
+    "/mock-calendar/{event_id}": {
+      "delete": {
+        "operationId": "delete_mock_calendar__event_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MockCalendarRemove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MockCalendarSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete",
+        "tags": [
+          "mock-calendar"
+        ]
+      },
+      "put": {
+        "operationId": "update_mock_calendar__event_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MockCalendarSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MockCalendarSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update",
+        "tags": [
+          "mock-calendar"
         ]
       }
     },
@@ -15274,6 +17288,136 @@
           }
         },
         "summary": "Recovery",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
+    "/planner/start-delay": {
+      "get": {
+        "operationId": "get_start_delay_planner_start_delay_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartDelayOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Start Delay",
+        "tags": [
+          "planner"
+        ]
+      },
+      "put": {
+        "operationId": "set_start_delay_planner_start_delay_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartDelayOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Start Delay",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
+    "/planner/start-delay/link": {
+      "post": {
+        "operationId": "link_start_delay_planner_start_delay_link_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartDelayOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Link Start Delay",
         "tags": [
           "planner"
         ]
@@ -18133,6 +20277,109 @@
         ]
       }
     },
+    "/review/cards/{card_id}/answer": {
+      "post": {
+        "operationId": "answer_review_cards__card_id__answer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "card_id",
+            "required": true,
+            "schema": {
+              "title": "Card Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewAnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewAnswerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/review/cards/{card_id}/preview": {
+      "get": {
+        "operationId": "preview_review_cards__card_id__preview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "card_id",
+            "required": true,
+            "schema": {
+              "title": "Card Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision",
+            "required": true,
+            "schema": {
+              "title": "Revision",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewPreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview",
+        "tags": [
+          "review"
+        ]
+      }
+    },
     "/review/cards/{card_id}/rate": {
       "post": {
         "operationId": "rate_review_cards__card_id__rate_post",
@@ -19047,6 +21294,162 @@
         "summary": "Synthesize"
       }
     },
+    "/study-agent/actions/cancel": {
+      "post": {
+        "operationId": "cancel_action_study_agent_actions_cancel_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActionRef"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "title": "Response Cancel Action Study Agent Actions Cancel Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Action",
+        "tags": [
+          "study-agent"
+        ]
+      }
+    },
+    "/study-agent/actions/confirm": {
+      "post": {
+        "operationId": "confirm_action_study_agent_actions_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmAction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntentionSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Action",
+        "tags": [
+          "study-agent"
+        ]
+      }
+    },
+    "/study-agent/actions/pending": {
+      "get": {
+        "operationId": "pending_action_study_agent_actions_pending_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PendingIntention"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Pending Action Study Agent Actions Pending Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Pending Action",
+        "tags": [
+          "study-agent"
+        ]
+      }
+    },
+    "/study-agent/actions/propose/intention": {
+      "post": {
+        "operationId": "propose_intention_study_agent_actions_propose_intention_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposeIntention"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingIntention"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Propose Intention",
+        "tags": [
+          "study-agent"
+        ]
+      }
+    },
     "/study-agent/context": {
       "get": {
         "operationId": "study_activity_study_agent_context_get",
@@ -19104,6 +21507,66 @@
           }
         },
         "summary": "Customization Preview",
+        "tags": [
+          "study-agent"
+        ]
+      }
+    },
+    "/study-agent/proactive/consent": {
+      "get": {
+        "operationId": "proactive_consent_study_agent_proactive_consent_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Proactive Consent",
+        "tags": [
+          "study-agent"
+        ]
+      },
+      "put": {
+        "operationId": "set_proactive_consent_study_agent_proactive_consent_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Consent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Proactive Consent",
         "tags": [
           "study-agent"
         ]

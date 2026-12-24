@@ -1,6 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getReviewQueue, type ReviewCard } from '../api/client'
+import {
+  getReviewQueue,
+  revealReviewPreview,
+  type ReviewPreview,
+  type ReviewCard
+} from '../api/client'
 import { Button } from '../components/ui/button'
 import { useGate } from '../gate/gate-host'
 import { reviewCardIdentity } from '../review/review-card-identity'
@@ -35,7 +40,7 @@ function practiceCards(queue: ReviewCard[]): ReviewCard[] {
         ids.get(card.card_id) === 1 &&
         questions.get(card.question_id) === 1 &&
         card.options.length > 1 &&
-        choiceExists(card, card.answer_index)
+        card.options.every((_, index) => choiceExists(card, index))
     )
     .slice(0, CAP)
 }
@@ -82,7 +87,7 @@ function PracticeRound(): React.JSX.Element {
   const [index, setIndex] = useState(0)
   const [retry, setRetry] = useState(0)
   const [chosen, setChosen] = useState<number | null>(null)
-  const [verified, setVerified] = useState<ReviewCard | null>(null)
+  const [verified, setVerified] = useState<(ReviewCard & ReviewPreview) | null>(null)
   const [correct, setCorrect] = useState(0)
   const [checking, setChecking] = useState(false)
   const request = useRef(0)
@@ -148,8 +153,11 @@ function PracticeRound(): React.JSX.Element {
         })
         return
       }
-      setVerified(fresh[0])
-      if (chosen === fresh[0].answer_index) setCorrect((n) => n + 1)
+      const revealed = await revealReviewPreview(card.card_id, card.revision)
+      if (ticket !== request.current || region.current?.closest('[inert]')) return
+      const checked = { ...fresh[0], ...revealed }
+      setVerified(checked)
+      if (chosen === revealed.answer_index) setCorrect((n) => n + 1)
     } catch {
       if (ticket === request.current) {
         setSnapshot({

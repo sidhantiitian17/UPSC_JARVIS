@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ReviewSession } from './review-session'
 
-const card = (id: number, stem: string, answer = 1): object => ({
+const card = (id: number, stem: string): object => ({
   card_id: id,
   question_id: id + 100,
   subject: 'gs2.polity',
@@ -12,16 +12,36 @@ const card = (id: number, stem: string, answer = 1): object => ({
   revision: String(id).repeat(64),
   stem,
   options: ['Alpha', 'Beta', 'Gamma', 'Delta'],
-  answer_index: answer,
-  explanation: `Because ${stem}`,
-  source_quote: `Quote for ${stem}`
+  answered_index: null
 })
 
+const RECEIPT = 'a'.repeat(64)
 type Res = { status: number; body: unknown }
+function answer(req: { body?: unknown }, stem = 'First?'): Res {
+  const choice = (req.body as { chosen_index: number }).chosen_index
+  return {
+    status: 200,
+    body: {
+      chosen_index: choice,
+      answer_receipt: RECEIPT,
+      correct: choice === 1,
+      answer_index: 1,
+      explanation: `Because ${stem}`,
+      source_quote: `Quote for ${stem}`
+    }
+  }
+}
 function setup(queue: object[] | Res): ReturnType<typeof vi.fn> {
   const api = vi.fn(async (req: { method: string; path: string; body?: unknown }): Promise<Res> => {
     if (req.path === '/review/queue')
       return Array.isArray(queue) ? { status: 200, body: queue } : queue
+    if (req.path.endsWith('/answer')) {
+      const id = Number(req.path.split('/')[3])
+      const item = Array.isArray(queue)
+        ? queue.find((item) => (item as { card_id: number }).card_id === id)
+        : undefined
+      return answer(req, (item as { stem: string } | undefined)?.stem)
+    }
     if (req.path.endsWith('/rate'))
       return { status: 200, body: { card_id: 1, due: '2026-11-05T00:00:00Z', interval_days: 3.2 } }
     return { status: 404, body: null }
@@ -57,12 +77,20 @@ describe('ReviewSession', () => {
     expect(verdict).toHaveTextContent(/beta/i)
     expect(screen.getByText(/because first\?/i)).toBeInTheDocument()
     expect(screen.getByText(/quote for first\?/i)).toBeInTheDocument()
+    expect(api).toHaveBeenCalledWith({
+      method: 'POST',
+      path: '/review/cards/1/answer',
+      body: { chosen_index: 2, revision: '1'.repeat(64) }
+    })
+    const before = api.mock.calls.filter(([req]) => req.path.endsWith('/rate')).length
+    await userEvent.keyboard('4') // objectively wrong cannot select Easy
+    expect(api.mock.calls.filter(([req]) => req.path.endsWith('/rate'))).toHaveLength(before)
     await userEvent.keyboard('1') // rate: Again
     await waitFor(() =>
       expect(api).toHaveBeenCalledWith({
         method: 'POST',
         path: '/review/cards/1/rate',
-        body: { rating: 1, revision: '1'.repeat(64) }
+        body: { rating: 1, revision: '1'.repeat(64), answer_receipt: RECEIPT }
       })
     )
     expect(await screen.findByText('Second?')).toBeInTheDocument()
@@ -112,14 +140,16 @@ describe('ReviewSession', () => {
     render(<ReviewSession onClose={() => {}} />)
     await userEvent.click(await screen.findByRole('radio', { name: /beta/i }))
     for (const name of ['Again', 'Hard', 'Good', 'Easy']) {
-      expect(screen.getByRole('button', { name: new RegExp(`^${name}`, 'i') })).toBeInTheDocument()
+      expect(
+        await screen.findByRole('button', { name: new RegExp(`^${name}`, 'i') })
+      ).toBeInTheDocument()
     }
     await userEvent.click(screen.getByRole('button', { name: /^good/i }))
     await waitFor(() =>
       expect(api).toHaveBeenCalledWith({
         method: 'POST',
         path: '/review/cards/1/rate',
-        body: { rating: 3, revision: '1'.repeat(64) }
+        body: { rating: 3, revision: '1'.repeat(64), answer_receipt: RECEIPT }
       })
     )
   })
@@ -130,13 +160,14 @@ describe('ReviewSession', () => {
     api.mockImplementation(async (req) => {
       if (req.path === '/review/queue')
         return { status: 200, body: [card(1, 'First?'), card(2, 'Second?')] }
+      if (req.path.endsWith('/answer')) return answer(req)
       return new Promise<Res>((done) => {
         resolve = done
       })
     })
     render(<ReviewSession onClose={() => {}} />)
     await userEvent.click(await screen.findByRole('radio', { name: 'Beta' }))
-    const good = screen.getByRole('button', { name: /^Good/i })
+    const good = await screen.findByRole('button', { name: /^Good/i })
     await act(async () => {
       fireEvent.click(good)
       fireEvent.click(good)
@@ -161,6 +192,7 @@ describe('ReviewSession', () => {
         loads++
         return { status: 200, body: loads === 1 ? [card(1, 'First?')] : [] }
       }
+      if (req.path.endsWith('/answer')) return answer(req)
       calls++
       return calls === 1
         ? { status: 503, body: null }
@@ -168,18 +200,55 @@ describe('ReviewSession', () => {
     })
     render(<ReviewSession onClose={() => {}} />)
     await userEvent.click(await screen.findByRole('radio', { name: 'Beta' }))
-    await userEvent.click(screen.getByRole('button', { name: /^Good/i }))
+    await userEvent.click(await screen.findByRole('button', { name: /^Good/i }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/try again/i)
-    await userEvent.click(screen.getByRole('button', { name: /^Good/i }))
+    await userEvent.click(await screen.findByRole('button', { name: /^Good/i }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/already been rated/i)
     await userEvent.click(screen.getByRole('button', { name: 'Reload review queue' }))
     expect(await screen.findByText(/nothing is due/i)).toBeInTheDocument()
     expect(
       api.mock.calls.filter(([req]) => req.path.endsWith('/rate')).map(([req]) => req.body)
     ).toEqual([
-      { rating: 3, revision: '1'.repeat(64) },
-      { rating: 3, revision: '1'.repeat(64) }
+      { rating: 3, revision: '1'.repeat(64), answer_receipt: RECEIPT },
+      { rating: 3, revision: '1'.repeat(64), answer_receipt: RECEIPT }
     ])
+  })
+
+  it('resumes an existing answer with its bound receipt, without silently selecting a replacement', async () => {
+    const api = setup([{ ...card(1, 'First?'), answered_index: 1 }])
+    render(<ReviewSession onClose={() => {}} />)
+    const resume = await screen.findByRole('button', { name: 'Resume recorded answer' })
+    expect(screen.getByRole('radio', { name: 'Alpha' })).toBeDisabled()
+    await userEvent.click(resume)
+    await screen.findByTestId('verdict')
+    expect(api).toHaveBeenCalledWith({
+      method: 'POST',
+      path: '/review/cards/1/answer',
+      body: { chosen_index: 1, revision: '1'.repeat(64), resume: true }
+    })
+    await userEvent.click(screen.getByRole('button', { name: /^Good/i }))
+    expect(api).toHaveBeenCalledWith({
+      method: 'POST',
+      path: '/review/cards/1/rate',
+      body: { rating: 3, revision: '1'.repeat(64), answer_receipt: RECEIPT }
+    })
+  })
+
+  it('never offers a rating for an answer acknowledgment missing the bound token', async () => {
+    const api = setup([card(1, 'First?')])
+    api.mockImplementation(async (req) => {
+      if (req.path === '/review/queue') return { status: 200, body: [card(1, 'First?')] }
+      if (req.path.endsWith('/answer')) {
+        const reply = answer(req)
+        return { ...reply, body: { ...(reply.body as object), answer_receipt: undefined } }
+      }
+      return { status: 404, body: null }
+    })
+    render(<ReviewSession onClose={() => {}} />)
+    await userEvent.click(await screen.findByRole('radio', { name: 'Beta' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/could not confirm the answer/i)
+    expect(screen.queryByRole('button', { name: /^Good/i })).not.toBeInTheDocument()
+    expect(api.mock.calls.filter(([req]) => req.path.endsWith('/rate'))).toHaveLength(0)
   })
 
   it('finishes with a summary and a close button', async () => {

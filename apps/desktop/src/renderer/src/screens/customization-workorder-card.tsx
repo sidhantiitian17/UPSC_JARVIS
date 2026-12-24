@@ -4,8 +4,9 @@ import { api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 
-type Request = components['schemas']['CustomizationRequest']
-type WorkOrder = components['schemas']['CustomizationWorkOrder']
+type CodeProvider = 'opencode' | 'antigravity'
+type Request = components['schemas']['CustomizationRequest'] & { provider?: CodeProvider }
+type WorkOrder = components['schemas']['CustomizationWorkOrder'] & { provider?: CodeProvider }
 
 const areas: Request['area'][] = [
   'reader',
@@ -19,6 +20,7 @@ const areas: Request['area'][] = [
 ]
 
 export function CustomizationWorkOrderCard(): React.JSX.Element {
+  const [provider, setProvider] = useState<CodeProvider>('opencode')
   const [area, setArea] = useState<Request['area']>('reader')
   const [requirement, setRequirement] = useState('')
   const [commit, setCommit] = useState('')
@@ -42,10 +44,22 @@ export function CustomizationWorkOrderCard(): React.JSX.Element {
     try {
       const result = await api<WorkOrder>('POST', '/study-agent/customization/preview', {
         area,
+        provider,
         requirement: requirement.trim(),
         base_commit: commit.trim()
       } satisfies Request)
-      if (generation.current === current) setPreview(result)
+      if (generation.current === current) {
+        if (
+          (result.provider ?? 'opencode') !== provider ||
+          result.area !== area ||
+          result.requirement !== requirement.trim() ||
+          result.base_commit !== commit.trim()
+        ) {
+          setError(true)
+          return
+        }
+        setPreview(result)
+      }
     } catch {
       if (generation.current === current) setError(true)
     } finally {
@@ -55,12 +69,26 @@ export function CustomizationWorkOrderCard(): React.JSX.Element {
 
   return (
     <Card className="flex flex-col gap-3">
-      <h2 className="text-xl font-semibold">Customize with OpenCode</h2>
+      <h3 className="text-xl font-semibold">Customize with OpenCode or Antigravity</h3>
       <p className="text-sm text-muted">
         Manual code-only handoff. Prepare a work order for independent review in an isolated
-        environment. JARVIS does not run OpenCode, create a GitHub branch, modify itself or send
-        study history. Windows isolated execution is not enabled.
+        environment. JARVIS does not run either coding agent, create a GitHub branch, modify itself
+        or send study history. Windows isolated execution is not enabled.
       </p>
+      <label className="flex flex-col gap-1 text-sm">
+        Coding provider
+        <select
+          className="rounded border border-line bg-app-bg p-2"
+          value={provider}
+          onChange={(e) => {
+            clear()
+            setProvider(e.currentTarget.value as CodeProvider)
+          }}
+        >
+          <option value="opencode">OpenCode</option>
+          <option value="antigravity">Google Antigravity</option>
+        </select>
+      </label>
       <label className="flex flex-col gap-1 text-sm">
         Customization area
         <select

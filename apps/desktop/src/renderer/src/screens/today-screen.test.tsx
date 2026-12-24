@@ -9,7 +9,14 @@ const heat = (last = 0): object[] =>
     date: new Date(Date.UTC(2026, 7, i + 1)).toISOString().slice(0, 10),
     minutes: i === 83 ? last : 0
   }))
-const dash = (over: object = {}): object => ({
+const dash = (
+  over: {
+    due_cards?: number
+    review_remaining_today?: number
+    review_eligible_today?: number
+    [key: string]: unknown
+  } = {}
+): object => ({
   verified_minutes_today: 0,
   verified_minutes_week: 0,
   heatmap: heat(),
@@ -17,6 +24,7 @@ const dash = (over: object = {}): object => ({
   awaiting_gate_session_id: null,
   due_cards: 0,
   review_remaining_today: 40,
+  review_eligible_today: Math.min(over.due_cards ?? 0, over.review_remaining_today ?? 40),
   ...over
 })
 
@@ -36,6 +44,18 @@ function setup(
       return { status: 200, body: { day: null, timezone: 'Asia/Kolkata', items: [] } }
     if (req.path === '/dashboard/today') return { status: 200, body: d }
     if (req.path === '/review/queue') return { status: 200, body: queue }
+    if (req.path.endsWith('/answer'))
+      return {
+        status: 200,
+        body: {
+          chosen_index: 0,
+          answer_receipt: 'a'.repeat(64),
+          correct: true,
+          answer_index: 0,
+          explanation: '',
+          source_quote: 'q'
+        }
+      }
     if (req.path === '/gamification/progress')
       return progress ? { status: 200, body: progress } : { status: 404, body: null }
     if (req.path === '/guard/status' || req.path === '/guard/bad-day')
@@ -127,10 +147,19 @@ describe('Today screen', () => {
     )
     renderToday()
     expect(await screen.findByText(/12 cards due/i)).toBeInTheDocument()
-    expect(screen.getByText(/30 left today/i)).toBeInTheDocument()
+    expect(screen.getByText(/30 distinct-card slots left today/i)).toBeInTheDocument()
     expect(primaries()).toHaveLength(1)
     expect(primaries()[0]).toHaveTextContent(/start review/i)
     expect(screen.getByRole('button', { name: /continue reading/i })).toBeInTheDocument()
+  })
+
+  it('offers Start review for eligible relearning even after distinct-card slots are exhausted', async () => {
+    setup(dash({ due_cards: 2, review_remaining_today: 0, review_eligible_today: 1 }))
+    renderToday()
+    expect(await screen.findByRole('button',{name: 'Start review'})).toBeVisible()
+    expect(screen.getByText(/1 eligible now.*0 distinct-card slots left today/i)).toBeVisible()
+    expect(primaries()).toHaveLength(1)
+    expect(primaries()[0]).toHaveTextContent('Start review')
   })
 
   it('offers Continue reading as the primary action when nothing is due', async () => {
@@ -159,9 +188,7 @@ describe('Today screen', () => {
         due: 'x',
         stem: 'Due card?',
         options: ['a', 'b', 'c', 'd'],
-        answer_index: 0,
-        explanation: '',
-        source_quote: 'q'
+        answered_index: null
       }
     ])
     renderToday()

@@ -15,6 +15,7 @@ from jarvis.db.migrate import transaction
 
 SETTING_KEY = "mains_rubric_v1"
 Weight = Annotated[int, Field(strict=True, ge=1, le=100)]
+Penalty = Annotated[int, Field(strict=True, ge=0, le=25)]
 
 
 class RubricCriterion(BaseModel):
@@ -35,11 +36,13 @@ class MainsRubricEdit(BaseModel):
     model_config = ConfigDict(extra="forbid")
     revision: int = Field(strict=True, ge=0, lt=2**63 - 1)
     weights: dict[str, Weight] = Field(max_length=6)
+    late_penalty_pct: Penalty | None = None
 
 
 class MainsRubricOut(RubricDefinition):
     label: Literal["Practice rubric"] = "Practice rubric"
     revision: int
+    late_penalty_pct: Penalty = 0
 
 
 class StaleRubric(ValueError):
@@ -66,6 +69,7 @@ def read_rubric(conn: sqlite3.Connection) -> MainsRubricOut:
     return MainsRubricOut(
         schema_version=base.schema_version,
         revision=saved.revision,
+        late_penalty_pct=saved.late_penalty_pct or 0,
         criteria=[c.model_copy(update={"weight": saved.weights[c.id]}) for c in base.criteria],
     )
 
@@ -77,15 +81,31 @@ def _check_weights(weights: dict[str, int]) -> None:
         raise ValueError("Practice rubric weights must total 100.")
 
 
-def save_rubric(conn: sqlite3.Connection, edit: MainsRubricEdit) -> MainsRubricOut:
+def preview_rubric(conn: sqlite3.Connection, edit: MainsRubricEdit) -> MainsRubricOut:
     _check_weights(edit.weights)
+    current = read_rubric(conn)
+    if edit.revision != current.revision:
+        raise StaleRubric("Rubric changed. Reload it before saving your edit.")
+    penalty = current.late_penalty_pct if edit.late_penalty_pct is None else edit.late_penalty_pct
+    return current.model_copy(
+        update={
+            "late_penalty_pct": penalty,
+            "criteria": [c.model_copy(update={"weight": edit.weights[c.id]}) for c in current.criteria],
+        }
+    )
+
+
+def save_rubric(conn: sqlite3.Connection, edit: MainsRubricEdit) -> MainsRubricOut:
     with transaction(conn):
+        proposal = preview_rubric(conn, edit)
         current = read_rubric(conn)
-        if edit.revision != current.revision:
-            raise StaleRubric("Rubric changed. Reload it before saving your edit.")
-        if all(edit.weights[c.id] == c.weight for c in current.criteria):
+        if proposal == current:
             return current
-        saved = {"revision": current.revision + 1, "weights": edit.weights}
+        saved = {
+            "revision": current.revision + 1,
+            "weights": edit.weights,
+            "late_penalty_pct": proposal.late_penalty_pct,
+        }
         conn.execute(
             "insert into setting(key,value_json) values (?,?) "
             "on conflict(key) do update set value_json = excluded.value_json",

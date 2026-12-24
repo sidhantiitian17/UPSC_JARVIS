@@ -15,6 +15,7 @@ import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { useGate } from '../gate/gate-host'
 import { PlanCard } from '../planner/plan-card'
+import { StartDelayCard } from '../planner/start-delay-card'
 import { RecoveryCard } from '../planner/recovery-card'
 import { HorizonCard } from '../planner/horizon-card'
 import { ReviewSession } from '../review/review-session'
@@ -186,7 +187,7 @@ export function TodayScreen(): React.JSX.Element {
       />
     )
 
-  const dueToday = data ? Math.min(data.due_cards, data.review_remaining_today) : 0
+  const dueToday = data?.review_eligible_today ?? 0
   const waiting = data?.awaiting_gate_session_id ?? null
   const next = data?.next_block ?? null
   const resumeGate = async (): Promise<void> => {
@@ -259,14 +260,14 @@ export function TodayScreen(): React.JSX.Element {
           data
             ? {
                 waiting: waiting !== null,
-                due: data.due_cards,
-                allowance: data.review_remaining_today,
+                eligible: dueToday,
                 verified: data.verified_minutes_today
               }
             : null
         }
       />
       <PlanCard />
+      <StartDelayCard />
       <HorizonCard />
       <RecoveryCard />
       {data && waiting === null && <StartRitual />}
@@ -304,7 +305,8 @@ export function TodayScreen(): React.JSX.Element {
         <Card className="flex flex-col items-start gap-3">
           <h2 className="text-xl font-semibold">Review</h2>
           <p>
-            {data!.due_cards} cards due · {data!.review_remaining_today} left today
+            {data!.due_cards} cards due · {dueToday} eligible now · {data!.review_remaining_today}{' '}
+            distinct-card slots left today
           </p>
           <Button variant={variant('review')} onClick={() => setReviewing(true)}>
             Start review

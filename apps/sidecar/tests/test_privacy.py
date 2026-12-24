@@ -219,3 +219,24 @@ def test_library_wipe_removes_generated_source_copies_but_keeps_independent_pyq(
     assert conn.execute("select count(*) from llm_cache").fetchone()[0] == 1
     assert conn.execute("pragma foreign_key_check").fetchall() == []
     assert "recall questions" in cats["library"]["warning"]
+
+
+@pytest.mark.parametrize("category", ["library", "review"])
+def test_review_authority_settings_follow_deletion(client, category):
+    conn = conn_of(client)
+    seed_everything(conn)
+    cid = conn.execute("select id from card").fetchone()[0]
+    qid = conn.execute("select question_id from card").fetchone()[0]
+    conn.execute(
+        "insert into setting(key,value_json) values (?,?)",
+        (f"review_pending_answer:{cid}", '{"revision":"legacy","chosen_index":0}'),
+    )
+    conn.execute("insert into setting(key,value_json) values (?,?)", (f"manual_recall_source:{qid}", "{}"))
+    delete_category(conn, category)
+    assert (
+        conn.execute(
+            "select count(*) from setting where key glob 'review_pending_answer:*' "
+            "or key glob 'manual_recall_source:*'"
+        ).fetchone()[0]
+        == 0
+    )

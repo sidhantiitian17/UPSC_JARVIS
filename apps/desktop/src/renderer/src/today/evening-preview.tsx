@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getReviewQueue, type ReviewCard } from '../api/client'
+import {
+  getReviewQueue,
+  revealReviewPreview,
+  type ReviewPreview,
+  type ReviewCard
+} from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { reviewCardIdentity } from '../review/review-card-identity'
@@ -40,7 +45,7 @@ function PreviewBody({ onReview }: { onReview: () => void }): React.JSX.Element 
   const [snapshot, setSnapshot] = useState<QueueSnapshot>({ kind: 'loading' })
   const [retry, setRetry] = useState(0)
   const [index, setIndex] = useState(0)
-  const [revealed, setRevealed] = useState(false)
+  const [revealed, setRevealed] = useState<ReviewPreview | null>(null)
   const [checking, setChecking] = useState(false)
   const generation = useRef(0)
   const revealPending = useRef(false)
@@ -63,8 +68,7 @@ function PreviewBody({ onReview }: { onReview: () => void }): React.JSX.Element 
   }, [retry])
 
   const card = snapshot.kind === 'ready' ? snapshot.cards[index] : undefined
-  const recordedAnswer =
-    card && Number.isInteger(card.answer_index) ? card.options[card.answer_index] : undefined
+  const recordedAnswer = card && revealed ? card.options[revealed.answer_index] : undefined
   const reveal = async (): Promise<void> => {
     if (!card || revealPending.current || revealed) return
     revealPending.current = true
@@ -74,17 +78,19 @@ function PreviewBody({ onReview }: { onReview: () => void }): React.JSX.Element 
       const current = (await getReviewQueue()).filter((item) => item.card_id === card.card_id)
       if (ticket !== generation.current) return
       if (current.length !== 1 || reviewCardIdentity(current[0]) !== reviewCardIdentity(card)) {
-        setRevealed(false)
+        setRevealed(null)
         setSnapshot({
           kind: 'error',
           message: 'This card changed or is no longer eligible. Retry the queue before revealing.'
         })
         return
       }
-      setRevealed(true)
+      const reveal = await revealReviewPreview(card.card_id, card.revision)
+      if (ticket !== generation.current) return
+      setRevealed(reveal)
     } catch {
       if (ticket === generation.current) {
-        setRevealed(false)
+        setRevealed(null)
         setSnapshot({
           kind: 'error',
           message: 'Could not recheck the current review queue. Retry before revealing.'
@@ -114,7 +120,7 @@ function PreviewBody({ onReview }: { onReview: () => void }): React.JSX.Element 
             onClick={() => {
               setSnapshot({ kind: 'loading' })
               setIndex(0)
-              setRevealed(false)
+              setRevealed(null)
               setRetry((n) => n + 1)
             }}
           >
@@ -156,10 +162,10 @@ function PreviewBody({ onReview }: { onReview: () => void }): React.JSX.Element 
                     ? 'Recorded answer unavailable.'
                     : `Recorded answer: ${recordedAnswer}`}
                 </p>
-                {card.explanation && <p className="text-sm">{card.explanation}</p>}
-                {card.source_quote && (
+                {revealed.explanation && <p className="text-sm">{revealed.explanation}</p>}
+                {revealed.source_quote && (
                   <blockquote className="border-l-2 border-line pl-3 text-sm text-muted">
-                    {card.source_quote}
+                    {revealed.source_quote}
                   </blockquote>
                 )}
                 {card.pyq_source && (
@@ -178,7 +184,7 @@ function PreviewBody({ onReview }: { onReview: () => void }): React.JSX.Element 
               <Button
                 onClick={() => {
                   setIndex((n) => n + 1)
-                  setRevealed(false)
+                  setRevealed(null)
                 }}
               >
                 {snapshot.kind === 'ready' && index + 1 >= snapshot.cards.length

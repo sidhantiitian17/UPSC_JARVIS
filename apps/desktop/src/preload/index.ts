@@ -1,15 +1,24 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type {
+  AgyBrainApi,
   ApiRequest,
+  AntigravityStatusResult,
   ApiResponse,
   BackupExportResult,
   BackupRestoreResult,
+  CoachReminderApi,
   FocusApi,
   LocalDocumentInboxResult,
   PetApi,
   SecretsApi,
   SidecarState
 } from '@jarvis/shared'
+
+const agyBrain: AgyBrainApi = {
+  status: () => ipcRenderer.invoke('agy-brain:status'),
+  ask: (request) => ipcRenderer.invoke('agy-brain:ask', request),
+  cancel: (requestId) => ipcRenderer.invoke('agy-brain:cancel', requestId)
+}
 
 // Sandbox-safe bridge. The renderer never sees the sidecar URL or token: main proxies every call.
 // Secrets are write-only from the renderer: main stores them encrypted and forwards them to the sidecar.
@@ -31,12 +40,22 @@ const focus: FocusApi = {
   setSession: (on) => ipcRenderer.invoke('focus:setSession', on)
 }
 
+const coachReminder: CoachReminderApi = {
+  status: () => ipcRenderer.invoke('coachReminder:status'),
+  start: (time, persistent = false) => ipcRenderer.invoke('coachReminder:start', time, persistent),
+  stop: () => ipcRenderer.invoke('coachReminder:stop')
+}
+
 contextBridge.exposeInMainWorld('jarvis', {
+  coachReminder,
+  agyBrain,
   pet,
   focus,
   platform: process.platform,
   api: (req: ApiRequest): Promise<ApiResponse> => ipcRenderer.invoke('api:request', req),
   status: (): Promise<SidecarState> => ipcRenderer.invoke('api:status'),
+  checkAntigravityLogin: (): Promise<AntigravityStatusResult> =>
+    ipcRenderer.invoke('antigravity:loginStatus'),
   secrets,
   exportStudyBackup: (): Promise<BackupExportResult> => ipcRenderer.invoke('backup:export'),
   restoreStudyBackup: (): Promise<BackupRestoreResult> => ipcRenderer.invoke('backup:restore'),

@@ -112,7 +112,8 @@ function setup(
         heatmap: [],
         awaiting_gate_session_id: completed ? null : SESSION.id,
         due_cards: completed && !options.noPending ? 2 : 0,
-        review_remaining_today: 40
+        review_remaining_today: 40,
+        review_eligible_today: completed && !options.noPending ? 2 : 0
       })
     }
     if (req.path === '/sessions/awaiting-gate') {

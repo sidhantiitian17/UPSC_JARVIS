@@ -48,6 +48,17 @@ function setup(reply: () => Res, cards?: () => object[]): ReturnType<typeof vi.f
   const api = vi.fn(async ({ path }: { path: string }) => {
     if (path === '/review/weekly') return reply()
     if (path === '/review/queue') return { status: 200, body: cards?.() ?? [] }
+    if (path.includes('/preview?revision=')) {
+      const n = Number(path.split('/')[3])
+      return {
+        status: 200,
+        body: {
+          answer_index: 1,
+          explanation: `Recorded explanation ${n}`,
+          source_quote: `Recorded source ${n}`
+        }
+      }
+    }
     if (path === '/dashboard/today') {
       return {
         status: 200,
@@ -58,6 +69,7 @@ function setup(reply: () => Res, cards?: () => object[]): ReturnType<typeof vi.f
           awaiting_gate_session_id: 8,
           due_cards: 3,
           review_remaining_today: 2,
+        review_eligible_today: 2,
           heatmap: []
         }
       }
@@ -147,9 +159,7 @@ const practiceCard = (n: number): object => ({
   revision: `rev-${n}`,
   stem: `Recorded question ${n}?`,
   options: [`Option A${n}`, `Option B${n}`],
-  answer_index: 1,
-  explanation: `Recorded explanation ${n}`,
-  source_quote: `Recorded source ${n}`,
+  answered_index: null,
   pyq_source: null
 })
 
@@ -181,15 +191,16 @@ describe('Weekly consolidation in Insights', () => {
     expect(within(practice).getByText(/no scheduling ratings, study credit or xp/i)).toBeVisible()
     const requests = api.mock.calls.map(([req]) => req)
     expect(requests.filter((req) => req.path === '/review/queue')).toHaveLength(3)
+    expect(requests.filter((req) => req.path.includes('/preview?revision='))).toHaveLength(2)
     expect(requests.every((req) => req.method === 'GET')).toBe(true)
   })
 
-  it('does not reveal stale evidence even when the scheduling revision is unchanged', async () => {
+  it('does not reveal stale evidence after the content-bound revision changes', async () => {
     const card = practiceCard(1)
     let read = 0
     setup(
       () => ({ status: 200, body: WEEK }),
-      () => (++read === 1 ? [card] : [{ ...card, source_quote: 'changed evidence' }])
+      () => (++read === 1 ? [card] : [{ ...card, revision: 'changed-evidence' }])
     )
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Start consolidation practice' }))

@@ -16,11 +16,14 @@ export const SCREENS = [
 export type ScreenId = (typeof SCREENS)[number]
 
 export type {
+  AgyBrainApi,
   ApiMethod,
+  AntigravityStatusResult,
   ApiRequest,
   ApiResponse,
   BackupExportResult,
   BackupRestoreResult,
+  CoachReminderApi,
   FocusApi,
   LocalDocumentInboxResult,
   PetApi,

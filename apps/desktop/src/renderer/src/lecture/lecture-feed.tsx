@@ -3,6 +3,7 @@ import { getCoverage, getReviewQueue, getSyllabusTree, type SyllabusNode } from 
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { AiRankPanel } from './ai-rank-panel'
+import { LectureDiscovery } from './lecture-discovery'
 import { candidate, FEED_KEY, MAX_LECTURES, parseFeed, rank, watchUrl, type Lecture } from './feed'
 
 type Topic = { id: string; title: string; subject: string }
@@ -122,6 +123,14 @@ export function LectureFeed(): React.JSX.Element {
               ))}
             </select>
           </label>
+          <LectureDiscovery
+            topics={topics}
+            onChoose={(link, selectedTopic) => {
+              setUrl(link)
+              setTopic(selectedTopic)
+              setTitle('')
+            }}
+          />
           <form
             className="grid gap-2"
             onSubmit={(event) => {
