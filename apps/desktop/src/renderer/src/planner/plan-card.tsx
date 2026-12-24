@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   ApiError,
+  api,
   commitPlan,
   getPlannerStatus,
   makePlan,
@@ -10,16 +11,41 @@ import {
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { TodayIntention } from '../today/intention-handoff'
+import { localStudyDay } from '../today/daily-coach'
 import { useLocale } from '../i18n/locale-context'
+import { CatchUpGate } from './catch-up-gate'
+import { StudyWindows } from './study-windows'
+
+/** Coming back from the answers records a finished catch-up gate without another click. */
+async function readStatus(): Promise<PlannerStatus> {
+  const status = await getPlannerStatus()
+  const gate = status.catch_up
+  if (gate?.status !== 'started' || gate.needed == null || gate.done_count < gate.needed)
+    return status
+  try {
+    await api('POST', '/planner/catch-up/check')
+    return await getPlannerStatus()
+  } catch {
+    return status // the owner can still press the check button
+  }
+}
 
 const LABEL: Record<string, string> = {
   review: 'Review',
   study: 'Study',
+  revision: 'Revision',
+  test: 'Practice test',
   break: 'Break',
   catch_up: 'Catch-up gate'
 }
 
-export function PlanCard(): React.JSX.Element {
+export function PlanCard({
+  onReview,
+  onRead
+}: {
+  onReview?: () => void
+  onRead?: () => void
+} = {}): React.JSX.Element {
   const { locale, t } = useLocale()
   const [hours, setHours] = useState('4')
   const [plan, setPlan] = useState<DayPlan | null>(null)
@@ -32,7 +58,7 @@ export function PlanCard(): React.JSX.Element {
 
   useEffect(() => {
     let alive = true
-    getPlannerStatus()
+    readStatus()
       .then((s) => alive && setStatus(s))
       .catch(() => undefined)
     return () => {
@@ -78,14 +104,11 @@ export function PlanCard(): React.JSX.Element {
       const saved = await commitPlan({
         free_hours: n,
         preview_date: plan.preview_date,
-        preview_digest: plan.preview_digest
+        preview_digest: plan.preview_digest,
+        clock_from: plan.clock_from
       })
       setCommitted(true)
-      setStatus((previous) => ({
-        committed_today: saved,
-        yesterday: previous?.yesterday ?? null,
-        catch_up_due: previous?.catch_up_due ?? false
-      }))
+      setStatus((previous) => previous && { ...previous, committed_today: saved })
     } catch (err) {
       setPlan(null)
       setCommitted(false)
@@ -100,6 +123,33 @@ export function PlanCard(): React.JSX.Element {
     }
   }
 
+  const stale = (): void => {
+    edit.current++
+    setPlan(null)
+    setCommitted(false)
+    setError(null)
+  }
+
+  const setNormalPlan = async (normal: boolean): Promise<void> => {
+    if (lock.current) return
+    stale()
+    lock.current = true
+    setBusy(true)
+    try {
+      const last_60 = await api<NonNullable<PlannerStatus['last_60']>>('PUT', '/planner/last-60', {
+        day: localStudyDay(new Date()),
+        normal_plan: normal
+      })
+      setStatus((previous) => previous && { ...previous, last_60 })
+    } catch {
+      setError('Could not change today’s plan mode. Reload this screen and try again.')
+    } finally {
+      lock.current = false
+      setBusy(false)
+    }
+  }
+
+  const last60 = status?.last_60
   const prepareIntention = (): ((minutes: number) => boolean) => {
     const before = edit.current
     return (minutes) => {
@@ -131,6 +181,48 @@ export function PlanCard(): React.JSX.Element {
         </p>
       )}
 
+      {status?.committed_today?.source === 'topic_calendar' && (
+        <p className="text-sm text-muted">
+          From your topic calendar:{' '}
+          {status.committed_today.blocks
+            .filter((b) => b.topic)
+            .map((b) => `${b.topic} (${b.minutes} min)`)
+            .join(', ')}
+          .
+        </p>
+      )}
+      {status?.catch_up && (
+        <CatchUpGate
+          gate={status.catch_up}
+          onReview={onReview}
+          onRead={onRead}
+          onChange={(gate) => {
+            setStatus(
+              (previous) =>
+                previous && {
+                  ...previous,
+                  catch_up: gate,
+                  catch_up_due: previous.catch_up_due && gate.status !== 'done'
+                }
+            )
+            if (gate.status === 'done') stale()
+          }}
+        />
+      )}
+      {last60?.in_last_60 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line p-3 text-sm">
+          <p>
+            {last60.days_left} days to your exam.{' '}
+            {last60.active
+              ? 'Today’s plan has revision and tests only.'
+              : 'You chose a normal plan for today.'}
+          </p>
+          <Button disabled={busy} onClick={() => void setNormalPlan(last60.active)}>
+            {last60.active ? 'Use a normal plan today' : 'Back to revision and tests'}
+          </Button>
+        </div>
+      )}
+
       <TodayIntention disabled={busy} prepareApply={prepareIntention} />
 
       <div className="flex items-end gap-3">
@@ -159,6 +251,8 @@ export function PlanCard(): React.JSX.Element {
         </Button>
       </div>
 
+      <StudyWindows disabled={busy} onSaved={stale} />
+
       {error && (
         <div role="alert" className="rounded-lg border border-danger p-2 text-sm text-danger">
           {error}
@@ -179,11 +273,17 @@ export function PlanCard(): React.JSX.Element {
                 className="flex items-baseline justify-between gap-4 border-b border-line py-1 text-sm last:border-0"
               >
                 <span>
+                  {b.starts && b.ends && (
+                    <span className="mr-2 tabular-nums">
+                      {b.starts} to {b.ends}
+                    </span>
+                  )}
                   <span className="font-semibold">{LABEL[b.kind] ?? b.kind}</span>
                   {b.subject && <span>: {b.subject}</span>}
+                  {b.topic && <span>, {b.topic}</span>}
                   <span className="ml-2 text-muted">{b.reason}</span>
                 </span>
-                <span>{b.minutes} min</span>
+                <span className="shrink-0">{b.minutes} min</span>
               </li>
             ))}
           </ol>

@@ -241,3 +241,116 @@ it('compares selected workload scenarios explicitly and abstains on missing capa
     screen.queryByRole('heading', { name: 'Conditional completion range' })
   ).not.toBeInTheDocument()
 })
+
+const savedPlan = {
+  state: 'current',
+  plan: {
+    revision: 'e'.repeat(32),
+    saved_at: `${today}T00:00:00Z`,
+    request,
+    targets: plan.targets,
+    days: {},
+    total_requested_minutes: 120,
+    total_allocated_minutes: 60,
+    total_shortfall_minutes: 60
+  },
+  today: [
+    {
+      node_id: 'gs1.fixture',
+      title: 'Fixture microtheme',
+      subject_id: null,
+      subject: null,
+      minutes: 60
+    }
+  ]
+}
+const none = { state: 'none', plan: null, today: [] }
+function serve(replies: Record<string, unknown>): Mock {
+  const api = vi.fn(async (input: { method: string; path: string }) => {
+    const body = replies[`${input.method} ${input.path}`]
+    return body === undefined ? { status: 404, body: null } : { status: 200, body }
+  })
+  vi.stubGlobal('jarvis', { api })
+  render(<BackwardPlanner />)
+  return api
+}
+const base = { [`GET ${path}/eligible`]: roster, [`POST ${path}`]: plan }
+
+it('saves exactly the previewed plan and can remove it again', async () => {
+  const api = serve({
+    ...base,
+    'GET /planner/backward-plan': none,
+    'POST /planner/backward-plan/save': savedPlan,
+    'POST /planner/backward-plan/withdraw': none
+  })
+  await prepare()
+  fireEvent.click(screen.getByRole('button', { name: 'Preview backward study plan' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Save this exam plan' }))
+  expect(await screen.findByText(/Exam plan saved/)).toBeVisible()
+  expect(api).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: '/planner/backward-plan/save',
+    body: {
+      request,
+      preview_digest: plan.preview_digest,
+      expected_revision: null,
+      confirmed: true
+    }
+  })
+  expect(screen.getByText(/Today: Fixture microtheme \(60 min\)/)).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Remove my exam plan' }))
+  expect(await screen.findByText(/Exam plan removed/)).toBeVisible()
+  expect(api).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: '/planner/backward-plan/withdraw',
+    body: { expected_revision: savedPlan.plan.revision, confirmed: true }
+  })
+})
+
+it('asks before replacing a saved plan and names its revision', async () => {
+  const api = serve({
+    ...base,
+    'GET /planner/backward-plan': savedPlan,
+    'POST /planner/backward-plan/save': savedPlan
+  })
+  await prepare()
+  fireEvent.click(screen.getByRole('button', { name: 'Preview backward study plan' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Save this exam plan' }))
+  const replace = await screen.findByRole('button', { name: 'Replace saved plan' })
+  expect(api.mock.calls.some(([r]) => r.path.endsWith('/save'))).toBe(false)
+  fireEvent.click(replace)
+  await screen.findByText(/Exam plan saved/)
+  expect(api.mock.calls.at(-1)?.[0]).toMatchObject({
+    body: { expected_revision: savedPlan.plan.revision }
+  })
+})
+
+it('loads the saved plan back into the form for revision', async () => {
+  serve({ ...base, 'GET /planner/backward-plan': savedPlan })
+  fireEvent.click(screen.getByRole('button', { name: 'Plan backward from exam date' }))
+  await screen.findByText(/1 locally reviewed active microthemes/)
+  fireEvent.click(screen.getByRole('button', { name: 'Open my exam plan' }))
+  expect(await screen.findByLabelText('Remaining minutes for Fixture microtheme')).toHaveValue(120)
+  expect(screen.getByLabelText('Exam deadline date (excluded)')).toHaveValue(exam)
+  expect(screen.getByLabelText('Monday minutes')).toHaveValue(60)
+  expect(screen.getByRole('button', { name: 'Preview backward study plan' })).toBeEnabled()
+})
+
+it('fills blank minutes from measured speed and says when evidence is thin', async () => {
+  const items = [
+    { node_id: 'gs1.fixture', target_pages: 40, remaining_pages: 30, minutes: 90 as number | null }
+  ]
+  const estimates = { minutes_per_page: null as number | null, sessions: 1, pages: 4, items }
+  serve({ ...base, 'GET /planner/backward-plan/estimates': estimates })
+  await prepare()
+  const field = screen.getByLabelText('Remaining minutes for Fixture microtheme')
+  fireEvent.change(field, { target: { value: '' } })
+  const ask = screen.getByRole('button', { name: 'Suggest minutes from my reading speed' })
+  fireEvent.click(ask)
+  expect(await screen.findByText(/Not enough reading evidence yet: 1/)).toBeVisible()
+  expect(field).toHaveValue(null)
+  estimates.minutes_per_page = 3
+  fireEvent.click(ask)
+  await waitFor(() => expect(field).toHaveValue(90))
+  expect(screen.getByText(/1 of 1 topics filled at your measured 3 min per page/)).toBeVisible()
+})

@@ -12126,7 +12126,7 @@ export interface components {
             /** Catch Up Due */
             catch_up_due: boolean;
             committed_today: components["schemas"]["Committed"] | null;
-            last_60: components["schemas"]["LastSixtyOut"];
+            last_60?: components["schemas"]["LastSixtyOut"] | null;
             yesterday: components["schemas"]["Yesterday"] | null;
         };
         /** StepOut */

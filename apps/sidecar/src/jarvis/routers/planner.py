@@ -97,7 +97,7 @@ class StatusOut(BaseModel):
     yesterday: Yesterday | None
     catch_up_due: bool
     catch_up: CatchUpOut | None = None
-    last_60: last_sixty.LastSixtyOut
+    last_60: last_sixty.LastSixtyOut | None = None
 
 
 class RecoveryIn(BaseModel):

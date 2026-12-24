@@ -19295,7 +19295,14 @@
             ]
           },
           "last_60": {
-            "$ref": "#/components/schemas/LastSixtyOut"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastSixtyOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "yesterday": {
             "anyOf": [
@@ -19311,8 +19318,7 @@
         "required": [
           "committed_today",
           "yesterday",
-          "catch_up_due",
-          "last_60"
+          "catch_up_due"
         ],
         "title": "StatusOut",
         "type": "object"
