@@ -18,7 +18,7 @@ export function SociologyAnswerScaffold({
   remaining,
   onAppend
 }: {
-  prompt: string
+  prompt?: unknown
   disabled: boolean
   remaining: number
   onAppend: (text: string) => void
@@ -28,7 +28,7 @@ export function SociologyAnswerScaffold({
   const [directive, setDirective] = useState<Directive | ''>('')
   const [notes, setNotes] = useState<Notes>(EMPTY_NOTES)
   const [approved, setApproved] = useState(false)
-  const suggestion = detectDirective(prompt).suggestion
+  const suggestion = typeof prompt === 'string' ? detectDirective(prompt).suggestion : null
   const guidance = scaffoldGuidance(directive, paper)
   const preview = composeSociologyNotes(notes)
   const fits = preview.length <= Math.max(0, remaining)
