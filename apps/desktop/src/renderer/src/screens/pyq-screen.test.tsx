@@ -497,6 +497,7 @@ describe('PYQ screen', () => {
         'Original booklet checker'
       ],
       Practice: [
+        'Practice lab & original papers',
         'Private custom mock',
         'Sectional mini-mock',
         'Statement count trainer',

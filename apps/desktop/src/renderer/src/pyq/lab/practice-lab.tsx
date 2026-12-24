@@ -1,0 +1,751 @@
+import { useEffect, useMemo, useState } from 'react'
+import {
+  getPyqPapers,
+  getPyqQuestions,
+  getSyllabusTree,
+  type PyqQuestion,
+  type SyllabusNode
+} from '../../api/client'
+import { Button } from '../../components/ui/button'
+import { Card } from '../../components/ui/card'
+import { Clock } from './clock'
+import {
+  CHOICES,
+  infer,
+  keyFor,
+  matches,
+  nowMs,
+  paperKind,
+  recover,
+  sample,
+  sampleSize,
+  score,
+  type Attempt,
+  type Choice,
+  type Picks
+} from './lab-model'
+import { OriginalPapers } from './original-papers'
+import { SheetMock, type Sheet } from './sheet-mock'
+import { SheetReview } from './sheet-review'
+import { useJournal } from './use-journal'
+
+type LabQuestion = PyqQuestion & {
+  recovered: boolean
+  inferred: boolean
+  usable: boolean
+  paths: string[][]
+  search: string
+}
+type View = 'Papers' | 'Practice' | 'Bookmarks' | 'Progress' | 'Archive' | 'History'
+type Test = { rows: LabQuestion[]; end: number; picks: Picks; reviewing: boolean }
+
+const VIEWS: [View, string, string][] = [
+  ['Papers', 'Original papers', 'मूल प्रश्नपत्र'],
+  ['Practice', 'Question practice', 'प्रश्न अभ्यास'],
+  ['Bookmarks', 'Bookmarks', 'सहेजे गए'],
+  ['Progress', 'Progress', 'प्रगति'],
+  ['Archive', 'Archive', 'संग्रह'],
+  ['History', 'History', 'इतिहास']
+]
+const FACETS: [string, string][] = [
+  ['Year', 'वर्ष'],
+  ['Subject', 'विषय'],
+  ['Theme', 'थीम'],
+  ['Microtheme', 'उपविषय']
+]
+const NO_FILTERS = ['', '', '', '']
+const PAGE = 20
+const field = 'min-h-10 min-w-0 rounded-lg border border-line bg-app-bg px-2'
+
+async function loadBank(): Promise<LabQuestion[]> {
+  const [papers, tree] = await Promise.all([getPyqPapers(), getSyllabusTree()])
+  const groups = await Promise.all(
+    papers
+      .filter((p) => p.phase === 'prelims')
+      .map((p) => getPyqQuestions(p.phase, p.year, p.paper))
+  )
+  const index = new Map<string, string[]>()
+  const visit = (nodes: SyllabusNode[], parent: string[]): void => {
+    for (const node of nodes) {
+      const path = [...parent, node.title]
+      index.set(node.id, path.slice(-3))
+      visit(node.children, path)
+    }
+  }
+  visit(tree, [])
+  return groups.flat().map((source) => {
+    const draft = source.status === 'failed' ? recover(source.raw_text) : null
+    const q = draft ? { ...source, ...draft } : source
+    const accepted = (q.tags ?? [])
+      .filter((tag) => tag.status === 'accepted')
+      .map((tag) => index.get(tag.node_id) ?? [tag.title])
+    const paths = accepted.length ? accepted : [infer(q.stem || q.raw_text || '', q.paper)]
+    return {
+      ...q,
+      recovered: draft !== null,
+      inferred: accepted.length === 0,
+      usable:
+        draft !== null ||
+        (q.status !== 'failed' && q.options.length === 4 && q.stem.trim().length > 0),
+      paths,
+      search: [q.id, q.raw_text, q.stem, ...q.options, ...paths.flat()].join(' ').toLowerCase()
+    }
+  })
+}
+
+const without = (picks: Picks, id: string): Picks => {
+  const next = { ...picks }
+  delete next[id]
+  return next
+}
+
+export function PracticeLab({ onBack }: { onBack: () => void }): React.JSX.Element {
+  const { data, error, update, reload } = useJournal()
+  const [bank, setBank] = useState<LabQuestion[] | null>(null)
+  const [bankError, setBankError] = useState(false)
+  const [bankTry, setBankTry] = useState(0)
+  const [view, setView] = useState<View>('Papers')
+  const [sheet, setSheet] = useState<Sheet | null>(null)
+  const [paper, setPaper] = useState('GS')
+  const [query, setQuery] = useState('')
+  const [filters, setFilters] = useState(NO_FILTERS)
+  const [random, setRandom] = useState<LabQuestion[] | null>(null)
+  const [test, setTest] = useState<Test | null>(null)
+  const [size, setSize] = useState('25')
+  const [minutes, setMinutes] = useState('30')
+  const [limit, setLimit] = useState(PAGE)
+
+  useEffect(() => {
+    let active = true
+    loadBank()
+      .then((rows) => {
+        if (!active) return
+        setBank(rows)
+        setBankError(false)
+      })
+      .catch(() => active && setBankError(true))
+    return () => {
+      active = false
+    }
+  }, [bankTry])
+
+  const hindi = data?.hindi ?? false
+  const tr = (en: string, hi: string): string => (hindi ? hi : en)
+  const running = test !== null && !test.reviewing
+
+  const pool = useMemo(
+    () =>
+      (bank ?? []).filter(
+        (q) =>
+          paperKind(q.paper) === paper && (view === 'Archive' || view === 'Bookmarks' || q.usable)
+      ),
+    [bank, paper, view]
+  )
+
+  if (!data)
+    return (
+      <Card className="flex max-w-xl flex-col gap-3">
+        {error ? <p role="alert">{error}</p> : <p role="status">Loading your practice history…</p>}
+        <div className="flex gap-2">
+          {error && <Button onClick={reload}>Try again</Button>}
+          <Button onClick={onBack}>Back to PYQ Lab</Button>
+        </div>
+      </Card>
+    )
+  const journal = data
+
+  if (sheet)
+    return (
+      <SheetMock
+        sheet={sheet}
+        hindi={hindi}
+        onDone={(attempt) => {
+          setSheet(null)
+          if (!attempt) return
+          update((j) => ({ history: [attempt, ...j.history] }))
+          setView('History')
+        }}
+      />
+    )
+
+  function reset(): void {
+    setRandom(null)
+    setTest(null)
+    setLimit(PAGE)
+  }
+
+  function clearFilters(): void {
+    reset()
+    setFilters(NO_FILTERS)
+    setQuery('')
+  }
+
+  const [year, ...topics] = filters
+  const term = query.trim().toLowerCase()
+  const selected = term !== '' || filters.some(Boolean)
+  const filtered = pool.filter(
+    (q) =>
+      (!year || String(q.year) === year) &&
+      matches(q.paths, topics) &&
+      (q.search.includes(term) || (journal.notes[q.id] ?? '').toLowerCase().includes(term))
+  )
+  function listed(): LabQuestion[] {
+    if (test) return test.rows
+    if (random) return random
+    if (view === 'Bookmarks') return filtered.filter((q) => journal.saved.includes(q.id))
+    if (view === 'Progress') return filtered.filter((q) => journal.answers[q.id])
+    return selected || view === 'Archive' ? filtered : []
+  }
+  const results = listed()
+  const picks = test?.picks ?? journal.answers
+  const attempted = results.filter((q) => picks[q.id])
+  const graded = attempted.filter((q) => keyFor(q))
+  const correct = graded.filter((q) => picks[q.id] === keyFor(q)).length
+
+  function startTest(): void {
+    const rows = results.length ? results : pool
+    if (!rows.length) return
+    const n = Math.max(1, Math.min(200, Math.floor(Number(size)) || 1))
+    const mins = Math.max(1, Math.min(240, Math.floor(Number(minutes)) || 1))
+    setTest({
+      rows: sampleSize(rows, n),
+      end: nowMs() + mins * 60_000,
+      picks: {},
+      reviewing: false
+    })
+    setLimit(n)
+  }
+
+  function finishTest(): void {
+    if (!test || test.reviewing) return
+    const keys: Picks = {}
+    for (const q of test.rows) {
+      const key = CHOICES.find((c) => c === keyFor(q))
+      if (key) keys[q.id] = key
+    }
+    const attempt: Attempt = {
+      title: paper === 'GS' ? 'GS Paper I practice' : 'CSAT practice',
+      at: nowMs(),
+      ids: test.rows.map((q) => q.id),
+      picks: test.picks,
+      keys
+    }
+    update((j) => ({
+      answers: { ...j.answers, ...attempt.picks },
+      history: [attempt, ...j.history]
+    }))
+    setTest({ ...test, reviewing: true })
+  }
+
+  function answer(q: LabQuestion, choice: Choice): void {
+    if (!test) {
+      update((j) => ({ answers: { ...j.answers, [q.id]: choice } }))
+      return
+    }
+    if (nowMs() >= test.end) {
+      finishTest()
+      return
+    }
+    setTest({
+      ...test,
+      picks:
+        test.picks[q.id] === choice ? without(test.picks, q.id) : { ...test.picks, [q.id]: choice }
+    })
+  }
+
+  return (
+    <section aria-label="PYQ practice lab" className="flex max-w-5xl min-w-0 flex-col gap-4">
+      <header className="flex flex-wrap items-center gap-2">
+        <h1 className="mr-auto text-2xl font-semibold">
+          {tr('PYQ practice lab', 'पीवाईक्यू अभ्यास')}
+        </h1>
+        <Button onClick={() => update((j) => ({ hindi: !j.hindi }))}>
+          {hindi ? 'English' : 'हिन्दी'}
+        </Button>
+        <Button disabled={running} onClick={onBack}>
+          {tr('Back to PYQ Lab', 'पीवाईक्यू लैब पर वापस')}
+        </Button>
+      </header>
+      {error && (
+        <div role="alert" className="flex items-center gap-3 rounded-lg border border-danger p-3">
+          <p className="mr-auto text-sm text-danger">{error}</p>
+          <Button onClick={reload}>{tr('Reload saved history', 'सहेजा इतिहास फिर खोलें')}</Button>
+        </div>
+      )}
+      <nav aria-label={tr('Practice views', 'अभ्यास दृश्य')} className="flex flex-wrap gap-1">
+        {VIEWS.map(([name, en, hi]) => (
+          <Button
+            key={name}
+            variant={view === name ? 'secondary' : 'ghost'}
+            aria-current={view === name ? 'page' : undefined}
+            disabled={running}
+            onClick={() => {
+              clearFilters()
+              setView(name)
+            }}
+          >
+            {tr(en, hi)}
+          </Button>
+        ))}
+      </nav>
+
+      {view === 'Papers' && <OriginalPapers hindi={hindi} onOpen={setSheet} />}
+      {view === 'History' && (
+        <History
+          history={journal.history}
+          hindi={hindi}
+          onDelete={(at) => update((j) => ({ history: j.history.filter((a) => a.at !== at) }))}
+        />
+      )}
+      {view !== 'Papers' && view !== 'History' && (
+        <>
+          {bankError ? (
+            <div className="flex items-center gap-3">
+              <p role="alert">{tr('Could not load the questions.', 'प्रश्न नहीं खुले।')}</p>
+              <Button onClick={() => setBankTry((n) => n + 1)}>
+                {tr('Try again', 'फिर कोशिश करें')}
+              </Button>
+            </div>
+          ) : !bank ? (
+            <p role="status">{tr('Loading questions…', 'प्रश्न खुल रहे हैं…')}</p>
+          ) : bank.length === 0 ? (
+            <p>
+              {tr(
+                'No Prelims questions yet. Import the dataset in PYQ Lab first.',
+                'अभी प्रीलिम्स के प्रश्न नहीं हैं। पहले पीवाईक्यू लैब में डेटासेट आयात करें।'
+              )}
+            </p>
+          ) : (
+            <>
+              <fieldset disabled={test !== null} className="min-w-0">
+                <Card className="flex flex-col gap-3">
+                  <div className="flex flex-wrap gap-2">
+                    {['GS', 'CSAT'].map((kind) => (
+                      <Button
+                        key={kind}
+                        aria-pressed={paper === kind}
+                        variant={paper === kind ? 'secondary' : 'ghost'}
+                        onClick={() => {
+                          clearFilters()
+                          setPaper(kind)
+                        }}
+                      >
+                        {kind === 'GS' ? 'GS Paper I' : 'CSAT Paper II'}
+                      </Button>
+                    ))}
+                  </div>
+                  <input
+                    type="search"
+                    className={field}
+                    aria-label={tr(
+                      'Search questions, notes or topics',
+                      'प्रश्न, नोट्स या विषय खोजें'
+                    )}
+                    placeholder={tr(
+                      'Search questions, notes or topics',
+                      'प्रश्न, नोट्स या विषय खोजें'
+                    )}
+                    value={query}
+                    onChange={(e) => {
+                      reset()
+                      setQuery(e.target.value)
+                    }}
+                  />
+                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                    {FACETS.map(([en, hi], i) => {
+                      const choices =
+                        i === 0
+                          ? pool.map((q) => String(q.year))
+                          : pool
+                              .filter((q) => !year || year === String(q.year))
+                              .flatMap((q) => q.paths)
+                              .filter((path) => matches([path], topics.slice(0, i - 1)))
+                              .map((path) => path[i - 1])
+                              .filter(Boolean)
+                      return (
+                        <select
+                          key={en}
+                          className={field}
+                          aria-label={tr(en, hi)}
+                          value={filters[i]}
+                          onChange={(e) => {
+                            reset()
+                            setFilters(
+                              filters.map((v, j) => (j < i ? v : j === i ? e.target.value : ''))
+                            )
+                          }}
+                        >
+                          <option value="">{tr(en, hi)}</option>
+                          {Array.from(new Set(choices))
+                            .sort()
+                            .map((c) => (
+                              <option key={c}>{c}</option>
+                            ))}
+                        </select>
+                      )
+                    })}
+                  </div>
+                  {view === 'Practice' && (
+                    <div className="flex flex-wrap items-end gap-3 text-sm">
+                      <label className="grid gap-1">
+                        {tr('Questions', 'प्रश्न')}
+                        <input
+                          className={`${field} w-24`}
+                          type="number"
+                          min={1}
+                          max={200}
+                          value={size}
+                          onChange={(e) => setSize(e.target.value)}
+                        />
+                      </label>
+                      <label className="grid gap-1">
+                        {tr('Minutes', 'मिनट')}
+                        <input
+                          className={`${field} w-24`}
+                          type="number"
+                          min={1}
+                          max={240}
+                          value={minutes}
+                          onChange={(e) => setMinutes(e.target.value)}
+                        />
+                      </label>
+                      <Button
+                        variant="primary"
+                        disabled={selected ? !results.length : !pool.length}
+                        onClick={startTest}
+                      >
+                        {tr('Start timed test', 'समयबद्ध टेस्ट शुरू करें')}
+                      </Button>
+                      <Button
+                        disabled={!pool.length}
+                        onClick={() => {
+                          clearFilters()
+                          setRandom(sample(pool))
+                        }}
+                      >
+                        {tr('Try random questions', 'यादृच्छिक प्रश्न देखें')}
+                      </Button>
+                    </div>
+                  )}
+                </Card>
+              </fieldset>
+
+              {test && (
+                <div className="sticky top-0 z-10 flex items-center gap-3 rounded-lg border border-line bg-surface p-2">
+                  {running ? (
+                    <>
+                      <Clock end={test.end} onEnd={finishTest} />
+                      <span className="mr-auto text-sm">
+                        {attempted.length}/{results.length} {tr('answered', 'उत्तर दिए')}
+                      </span>
+                      <Button onClick={reset}>{tr('Discard', 'रद्द करें')}</Button>
+                      <Button variant="primary" onClick={finishTest}>
+                        {tr('Submit', 'जमा करें')}
+                      </Button>
+                    </>
+                  ) : (
+                    <Button onClick={reset}>{tr('Finish review', 'समीक्षा समाप्त करें')}</Button>
+                  )}
+                </div>
+              )}
+
+              {view === 'Progress' && attempted.length > 0 && (
+                <SubjectProgress rows={graded} picks={picks} hindi={hindi} />
+              )}
+              <p role="status" className="text-sm text-muted">
+                {results.length} {tr('questions', 'प्रश्न')}
+                {!running &&
+                  attempted.length > 0 &&
+                  ` · ${tr('Practice score', 'अभ्यास अंक')}: ${correct}/${graded.length} · ${
+                    attempted.length - graded.length
+                  } ${tr('unscored', 'बिना अंक')}`}
+                {test?.reviewing &&
+                  ` · ${results.length - attempted.length} ${tr('skipped', 'छोड़े गए')}`}
+              </p>
+              {view === 'Practice' && !selected && !random && !test && (
+                <p className="text-muted">
+                  {tr(
+                    'Choose a filter, search, or try random questions.',
+                    'फ़िल्टर चुनें, खोजें, या यादृच्छिक प्रश्न देखें।'
+                  )}
+                </p>
+              )}
+              {results.slice(0, limit).map((q) => (
+                <QuestionCard
+                  key={q.id}
+                  q={q}
+                  pick={picks[q.id]}
+                  running={running}
+                  reviewing={test?.reviewing ?? false}
+                  hindi={hindi}
+                  saved={journal.saved.includes(q.id)}
+                  note={journal.notes[q.id] ?? ''}
+                  onAnswer={(choice) => answer(q, choice)}
+                  onRetry={() => update((j) => ({ answers: without(j.answers, q.id) }))}
+                  onSave={() =>
+                    update((j) => ({
+                      saved: j.saved.includes(q.id)
+                        ? j.saved.filter((id) => id !== q.id)
+                        : [...j.saved, q.id]
+                    }))
+                  }
+                  onNote={(text) =>
+                    update((j) => {
+                      const notes = { ...j.notes }
+                      if (text.trim()) notes[q.id] = text
+                      else delete notes[q.id]
+                      return { notes }
+                    })
+                  }
+                />
+              ))}
+              {limit < results.length && (
+                <Button onClick={() => setLimit(limit + PAGE)}>
+                  {tr('Show more', 'और दिखाएँ')}
+                </Button>
+              )}
+            </>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
+function SubjectProgress({
+  rows,
+  picks,
+  hindi
+}: {
+  rows: LabQuestion[]
+  picks: Picks
+  hindi: boolean
+}): React.JSX.Element {
+  const subjects = Array.from(new Set(rows.map((q) => q.paths[0][0]))).sort()
+  return (
+    <Card className="flex flex-col gap-2 text-sm">
+      <h2 className="font-semibold">
+        {hindi ? 'विषय के अनुसार अभ्यास अंक' : 'Practice score by subject'}
+      </h2>
+      {subjects.length === 0 && (
+        <p className="text-muted">
+          {hindi
+            ? 'अभी कोई उत्तर अंकित नहीं है। केवल आपके सत्यापित उत्तरों पर अंक मिलते हैं।'
+            : 'Nothing is scored yet. Only questions whose answer you verified are scored.'}
+        </p>
+      )}
+      {subjects.map((subject) => {
+        const own = rows.filter((q) => q.paths[0][0] === subject)
+        return (
+          <p key={subject}>
+            {subject}: {own.filter((q) => picks[q.id] === keyFor(q)).length}/{own.length}
+          </p>
+        )
+      })}
+    </Card>
+  )
+}
+
+function QuestionCard({
+  q,
+  pick,
+  running,
+  reviewing,
+  hindi,
+  saved,
+  note,
+  onAnswer,
+  onRetry,
+  onSave,
+  onNote
+}: {
+  q: LabQuestion
+  pick?: Choice
+  running: boolean
+  reviewing: boolean
+  hindi: boolean
+  saved: boolean
+  note: string
+  onAnswer: (choice: Choice) => void
+  onRetry: () => void
+  onSave: () => void
+  onNote: (text: string) => void
+}): React.JSX.Element {
+  const tr = (en: string, hi: string): string => (hindi ? hi : en)
+  const key = keyFor(q)
+  const reveal = !running && (reviewing || pick !== undefined)
+  const name = `${paperKind(q.paper)} ${q.year} Q${q.number}`
+  return (
+    <article
+      aria-label={name}
+      className="flex min-w-0 flex-col gap-3 rounded-card border border-line bg-surface p-4"
+    >
+      <div className="flex items-start gap-2">
+        <p className="mr-auto text-sm text-muted">
+          <b className="text-fg">{name}</b>
+          {' · '}
+          {q.inferred && `${tr('Suggested topic', 'सुझाया विषय')}: `}
+          {q.paths.map((path) => path.join(' › ')).join(' · ')}
+          {q.recovered && ` · ${tr('OCR draft, check the source', 'ओसीआर मसौदा, स्रोत देखें')}`}
+        </p>
+        <Button
+          aria-label={`${tr('Bookmark', 'सहेजें')} ${name}`}
+          aria-pressed={saved}
+          onClick={onSave}
+        >
+          {saved ? '★' : '☆'}
+        </Button>
+      </div>
+      {q.usable ? (
+        <>
+          <p className="whitespace-pre-line break-words font-medium">{q.stem}</p>
+          <div className="grid gap-2">
+            {q.options.map((option, i) => {
+              const choice = CHOICES[i]
+              return (
+                <Button
+                  key={choice}
+                  aria-pressed={pick === choice}
+                  disabled={reveal}
+                  className={`justify-start whitespace-pre-line py-2 text-left font-normal disabled:opacity-100 ${
+                    reveal && key === choice
+                      ? 'border-success'
+                      : pick === choice
+                        ? 'border-accent'
+                        : ''
+                  }`}
+                  onClick={() => onAnswer(choice)}
+                >
+                  <b>{choice.toUpperCase()}</b> {option}
+                </Button>
+              )
+            })}
+          </div>
+          {reveal && (
+            <p className="text-sm">
+              {pick === undefined && `${tr('Skipped', 'छोड़ा गया')}. `}
+              {!key
+                ? tr(
+                    'No verified key, so this is unscored.',
+                    'सत्यापित कुंजी नहीं है, इसलिए अंक नहीं।'
+                  )
+                : pick === key
+                  ? tr('Correct', 'सही')
+                  : `${tr('Your verified answer', 'आपका सत्यापित उत्तर')}: ${key.toUpperCase()}`}
+            </p>
+          )}
+          {reveal && !reviewing && (
+            <div>
+              <Button onClick={onRetry}>{tr('Try again', 'फिर हल करें')}</Button>
+            </div>
+          )}
+        </>
+      ) : (
+        <p className="whitespace-pre-wrap break-words text-sm">
+          {q.raw_text || q.stem || tr('No readable text.', 'पढ़ने योग्य पाठ नहीं।')}
+          <br />
+          <b>{tr('Needs review before practice.', 'अभ्यास से पहले समीक्षा ज़रूरी है।')}</b>
+        </p>
+      )}
+      {!running && (
+        <details className="text-sm">
+          <summary className="cursor-pointer">
+            {tr('My notes and source', 'मेरे नोट्स और स्रोत')}
+          </summary>
+          <textarea
+            aria-label={`${tr('Notes for', 'नोट्स')} ${name}`}
+            className="mt-2 w-full rounded-lg border border-line bg-app-bg p-2"
+            rows={3}
+            maxLength={4000}
+            defaultValue={note}
+            onBlur={(e) => {
+              if (e.target.value !== note) onNote(e.target.value)
+            }}
+          />
+          <p className="break-all text-muted">
+            {tr('Page', 'पृष्ठ')} {q.page ?? '?'} ·{' '}
+            {q.source_url ?? tr('unknown source', 'स्रोत अज्ञात')}
+          </p>
+        </details>
+      )}
+    </article>
+  )
+}
+
+function History({
+  history,
+  hindi,
+  onDelete
+}: {
+  history: Attempt[]
+  hindi: boolean
+  onDelete: (at: number) => void
+}): React.JSX.Element {
+  const [ranked, setRanked] = useState(false)
+  const [asking, setAsking] = useState<number | null>(null)
+  const tr = (en: string, hi: string): string => (hindi ? hi : en)
+  const accuracy = (a: Attempt): number => {
+    const s = score(a)
+    return s.correct / s.graded
+  }
+  const rows = ranked
+    ? history.filter((a) => score(a).graded > 0).sort((a, b) => accuracy(b) - accuracy(a))
+    : history
+  return (
+    <div className="flex flex-col gap-3">
+      <div>
+        <Button aria-pressed={ranked} onClick={() => setRanked(!ranked)}>
+          {tr('Rank by accuracy', 'सटीकता के क्रम में')}
+        </Button>
+      </div>
+      {rows.length === 0 && (
+        <p className="text-muted">
+          {ranked
+            ? tr('No scored attempts yet.', 'अभी कोई अंकित प्रयास नहीं।')
+            : tr('No attempts yet.', 'अभी कोई प्रयास नहीं।')}
+        </p>
+      )}
+      {rows.map((a) => {
+        const s = score(a)
+        return (
+          <Card key={a.at} className="flex flex-col gap-2">
+            <details>
+              <summary className="cursor-pointer">
+                <b>{a.title}</b> · {new Date(a.at).toLocaleString()} ·{' '}
+                {s.graded
+                  ? `${tr('Practice score', 'अभ्यास अंक')} ${s.correct}/${s.graded}`
+                  : tr('Not scored', 'अंक नहीं')}{' '}
+                · {s.skipped} {tr('skipped', 'छोड़े गए')} · {s.unscored}{' '}
+                {tr('unscored', 'बिना अंक')}
+              </summary>
+              <SheetReview attempt={a} hindi={hindi} />
+            </details>
+            <div>
+              {asking === a.at ? (
+                <div className="flex gap-2">
+                  <Button
+                    variant="danger"
+                    onClick={() => {
+                      setAsking(null)
+                      onDelete(a.at)
+                    }}
+                  >
+                    {tr('Delete permanently', 'हमेशा के लिए हटाएँ')}
+                  </Button>
+                  <Button onClick={() => setAsking(null)}>{tr('Keep', 'रखें')}</Button>
+                </div>
+              ) : (
+                <Button
+                  aria-label={`${tr('Delete attempt', 'प्रयास हटाएँ')}: ${a.title}`}
+                  onClick={() => setAsking(a.at)}
+                >
+                  {tr('Delete attempt', 'प्रयास हटाएँ')}
+                </Button>
+              )}
+            </div>
+          </Card>
+        )
+      })}
+    </div>
+  )
+}

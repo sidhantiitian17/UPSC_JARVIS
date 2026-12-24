@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import ccittDecoderUrl from 'pdfjs-dist/wasm/jbig2_nowasm_fallback.js?url'
 import { Button } from '../components/ui/button'
 
 const MAX_PAGES = 300
@@ -8,7 +9,9 @@ const MAX_EDGE = 1_800
 const MAX_PIXELS = 2_000_000
 const MAX_BYTES = 64 * 1024 * 1024
 const PREVIEW_TIMEOUT = 15_000
-const SCRATCH_PIXELS = 8_000_000
+// Official 300 dpi scans reach 8.65 million pixels a page, and PDF.js holds a scaled copy
+// beside the full image. A lower budget refuses or silently drops real UPSC pages.
+const SCRATCH_PIXELS = 16_000_000
 const SCRATCH_EDGE = 4_096
 
 type CanvasBuffer = {
@@ -71,10 +74,12 @@ const PAGE_FAILED = 'Could not render this page within local preview limits.'
 
 export default function BookletViewer({
   bytes,
-  unverified = false
+  unverified = false,
+  note = 'No links, selection, or scoring. Unsupported content may be omitted.'
 }: {
   bytes: ArrayBuffer
   unverified?: boolean
+  note?: string
 }): React.JSX.Element {
   const [document, setDocument] = useState<PDFDocumentProxy | null>(null)
   const [pageNumber, setPageNumber] = useState(1)
@@ -106,10 +111,13 @@ export default function BookletViewer({
         pdf.GlobalWorkerOptions.workerSrc = workerUrl
         // The worker package ships with the app. The document is byte data only;
         // no URL, external font/CMap/WASM URLs, links or executable viewer are supplied.
+        // CCITT/JBIG2 scans (the 2019 papers) need PDF.js's own bundled plain-JS decoder.
+        // PDF.js appends a fixed filename to a directory; the query keeps our hashed asset.
         task = pdf.getDocument({
           data: new Uint8Array(bytes.slice(0)),
           useWorkerFetch: false,
           useWasm: false,
+          wasmUrl: `${new URL(ccittDecoderUrl, window.document.baseURI).href}?file=/`,
           isOffscreenCanvasSupported: false,
           isImageDecoderSupported: false,
           CanvasFactory: PreviewCanvasFactory,
@@ -118,7 +126,7 @@ export default function BookletViewer({
           enableXfa: false,
           stopAtErrors: true,
           maxImageSize: SCRATCH_PIXELS,
-          canvasMaxAreaInBytes: 32_000_000
+          canvasMaxAreaInBytes: SCRATCH_PIXELS * 4
         })
         const opened = await task.promise
         if (!active) return
@@ -247,7 +255,7 @@ export default function BookletViewer({
         {unverified
           ? 'Edition unverified. Private local canvas preview only.'
           : 'Local canvas preview only.'}{' '}
-        No links, selection, or scoring. Unsupported content may be omitted.
+        {note}
       </p>
       {document && (
         <div className="flex flex-wrap gap-2">

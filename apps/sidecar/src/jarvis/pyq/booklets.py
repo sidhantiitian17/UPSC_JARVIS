@@ -3,7 +3,12 @@
 import hashlib
 import os
 import stat
+from contextlib import suppress
+from http.client import HTTPException
 from pathlib import Path
+from tempfile import NamedTemporaryFile
+from threading import Lock
+from urllib.request import HTTPRedirectHandler, build_opener
 
 BASE = "https://www.upsc.gov.in/uploads/"
 LIMIT = 64 * 1024 * 1024
@@ -129,3 +134,62 @@ def read_cached_booklet(root: Path, paper: str) -> bytes:
     if len(data) > LIMIT or not data.startswith(b"%PDF-") or hashlib.sha256(data).hexdigest() != digest:
         raise BookletUnavailable("Booklet does not match the pinned edition.")
     return data
+
+
+def is_saved(root: Path, paper: str) -> bool:
+    """Cheap listing hint only. Opening still re-checks the exact bytes."""
+    _, digest = PAPERS[paper]
+    try:
+        return stat.S_ISREG((root / "booklets" / (digest + ".pdf")).lstat().st_mode)
+    except OSError:
+        return False
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001, ANN201
+        return None
+
+
+def _fetch(path: str) -> bytes:
+    with build_opener(_NoRedirect).open(BASE + path, timeout=60) as response:
+        return response.read(LIMIT + 1)
+
+
+_download_lock = Lock()
+
+
+def download_booklet(root: Path, paper: str) -> None:
+    """Fetch one pinned official paper after an explicit owner request, and keep only exact bytes."""
+    if paper not in PAPERS:
+        raise BookletUnavailable("Unknown booklet.")
+    path, digest = PAPERS[paper]
+    with _download_lock:
+        with suppress(BookletUnavailable):
+            read_cached_booklet(root, paper)
+            return
+        folder = root / "booklets"
+        if folder.is_symlink():
+            raise BookletUnavailable("Booklet cache entries must not be symbolic links.")
+        try:
+            data = _fetch(path)
+        except (OSError, HTTPException) as exc:  # URLError and timeouts are OSError
+            raise BookletUnavailable("Could not download this paper from UPSC. Check the internet.") from exc
+        if (
+            len(data) > LIMIT
+            or not data.startswith(b"%PDF-")
+            or hashlib.sha256(data).hexdigest() != digest
+        ):
+            raise BookletUnavailable("UPSC now serves a different file. Nothing was saved.")
+        staged: Path | None = None
+        try:
+            folder.mkdir(exist_ok=True)
+            with NamedTemporaryFile(dir=folder, suffix=".part", delete=False) as stream:
+                staged = Path(stream.name)
+                stream.write(data)
+            os.replace(staged, folder / (digest + ".pdf"))
+        except OSError as exc:
+            raise BookletUnavailable("Could not save this paper in the JARVIS data folder.") from exc
+        finally:
+            if staged is not None:
+                with suppress(OSError):
+                    staged.unlink(missing_ok=True)

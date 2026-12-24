@@ -54,6 +54,9 @@ it('loads only bytes, bounds the canvas, disables annotations, and keeps one pag
     stopAtErrors: true
   })
   expect(config.data.buffer).not.toBe(bytes)
+  // PDF.js requires a directory-like value; this one resolves to the app's own asset.
+  expect(config.wasmUrl).toMatch(/jbig2_nowasm_fallback.*\?file=\/$/)
+  expect(new URL(config.wasmUrl).origin).toBe(window.location.origin)
   expect(config).not.toHaveProperty('url')
   expect(config).not.toHaveProperty('cMapUrl')
   expect(config).not.toHaveProperty('standardFontDataUrl')
@@ -119,12 +122,17 @@ it('caps aggregate PDF.js scratch canvases and reclaims their budget', async () 
     const { CanvasFactory } = pdf.getDocument.mock.calls[0][0]
     const factory = new CanvasFactory()
     expect(() => factory.create(4097, 1)).toThrow(/limit/)
-    const a = factory.create(2000, 2000)
-    const b = factory.create(2000, 2000)
+    // One full official scan page plus its half-size copy must fit.
+    const scan = factory.create(2593, 3333)
+    const half = factory.create(1297, 1667)
+    factory.destroy(scan)
+    factory.destroy(half)
+    const a = factory.create(4000, 2000)
+    const b = factory.create(4000, 2000)
     expect(() => factory.create(1, 1)).toThrow(/budget/)
     factory.destroy(a)
     expect(a.canvas).toBeNull()
-    const c = factory.create(2000, 2000)
+    const c = factory.create(4000, 2000)
     factory.destroy(b)
     factory.destroy(c)
   } finally {

@@ -3,7 +3,7 @@ Feature: Find PYQ tools by study intent
   Scenario: All existing tools are visible in labelled groups
     Given the owner opens PYQ Lab
     Then Explore contains the explorer and original booklet checker
-    And Practice contains private custom mocks, sectional mini-mocks, the statement count trainer and CSAT
+    And Practice contains the practice lab with original papers, private custom mocks, sectional mini-mocks, the statement count trainer and CSAT
     And Analysis contains Trap Lab, Bouncer set, attempt strategy and practice insights
     And Import dataset remains a separate action with its existing visibility and busy rules
     And navigation does not change any tool name, workflow or data request

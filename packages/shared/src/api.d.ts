@@ -3248,6 +3248,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pyq/lab/booklets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Booklets */
+        get: operations["list_booklets_pyq_lab_booklets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pyq/lab/booklets/{paper}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download */
+        post: operations["download_pyq_lab_booklets__paper__download_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pyq/lab/booklets/{paper}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Booklet File */
+        get: operations["booklet_file_pyq_lab_booklets__paper__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pyq/lab/journal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Journal */
+        get: operations["read_journal_pyq_lab_journal_get"];
+        /** Save Journal */
+        put: operations["save_journal_pyq_lab_journal_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pyq/notebook": {
         parameters: {
             query?: never;
@@ -5044,30 +5113,35 @@ export interface components {
             output: string;
             preview: components["schemas"]["BackupPreview"];
             /**
-             * Upgrade Schema 21 To 26
+             * Upgrade Schema 21 To 27
              * @default false
              */
-            upgrade_schema_21_to_26: boolean;
+            upgrade_schema_21_to_27: boolean;
             /**
-             * Upgrade Schema 22 To 26
+             * Upgrade Schema 22 To 27
              * @default false
              */
-            upgrade_schema_22_to_26: boolean;
+            upgrade_schema_22_to_27: boolean;
             /**
-             * Upgrade Schema 23 To 26
+             * Upgrade Schema 23 To 27
              * @default false
              */
-            upgrade_schema_23_to_26: boolean;
+            upgrade_schema_23_to_27: boolean;
             /**
-             * Upgrade Schema 24 To 26
+             * Upgrade Schema 24 To 27
              * @default false
              */
-            upgrade_schema_24_to_26: boolean;
+            upgrade_schema_24_to_27: boolean;
             /**
-             * Upgrade Schema 25 To 26
+             * Upgrade Schema 25 To 27
              * @default false
              */
-            upgrade_schema_25_to_26: boolean;
+            upgrade_schema_25_to_27: boolean;
+            /**
+             * Upgrade Schema 26 To 27
+             * @default false
+             */
+            upgrade_schema_26_to_27: boolean;
         };
         /** BackupRestoreOut */
         BackupRestoreOut: {
@@ -5174,6 +5248,13 @@ export interface components {
             status: "candidate" | "no-match" | "no-text" | "missing" | "unverified";
             /** Title */
             title: string | null;
+        };
+        /** BookletOut */
+        BookletOut: {
+            /** Id */
+            id: string;
+            /** Saved */
+            saved: boolean;
         };
         /** BouncerMarkOut */
         BouncerMarkOut: {
@@ -7096,6 +7177,47 @@ export interface components {
             signals: components["schemas"]["InterviewSignal"][];
             /** Title */
             title: string;
+        };
+        /** LabAttempt */
+        LabAttempt: {
+            /** At */
+            at: number;
+            /** Ids */
+            ids: string[];
+            /** Keys */
+            keys: {
+                [key: string]: "a" | "b" | "c" | "d";
+            };
+            /** Picks */
+            picks: {
+                [key: string]: "a" | "b" | "c" | "d";
+            };
+            /** Title */
+            title: string;
+        };
+        /** LabJournal */
+        LabJournal: {
+            /** Answers */
+            answers: {
+                [key: string]: "a" | "b" | "c" | "d";
+            };
+            /** Hindi */
+            hindi: boolean;
+            /** History */
+            history: components["schemas"]["LabAttempt"][];
+            /** Notes */
+            notes: {
+                [key: string]: string;
+            };
+            /** Saved */
+            saved: string[];
+            /** Version */
+            version: number;
+        };
+        /** LabVersionOut */
+        LabVersionOut: {
+            /** Version */
+            version: number;
         };
         /** LectureHit */
         LectureHit: {
@@ -19853,6 +19975,139 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_booklets_pyq_lab_booklets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookletOut"][];
+                };
+            };
+        };
+    };
+    download_pyq_lab_booklets__paper__download_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookletOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    booklet_file_pyq_lab_booklets__paper__file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_journal_pyq_lab_journal_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabJournal"];
+                };
+            };
+        };
+    };
+    save_journal_pyq_lab_journal_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabJournal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabVersionOut"];
                 };
             };
             /** @description Validation Error */

@@ -1,0 +1,205 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { Journal } from './use-journal'
+import { PracticeLab } from './practice-lab'
+
+vi.mock('../booklet-viewer', () => ({ default: () => <div aria-label="Synthetic pages" /> }))
+
+type Req = { method: string; path: string; body?: unknown }
+type Res = { status: number; body: unknown }
+
+const question = (number: number, over: object = {}): object => ({
+  id: `PRE-2024-GS1-00${number}`,
+  phase: 'prelims',
+  year: 2024,
+  paper: 'gs-paper-1',
+  number,
+  page: 3,
+  marks: 2,
+  negative_marks: 0.67,
+  stem: `Which rivers meet at place ${number}?`,
+  options: ['One only', 'Two only', 'Three only', 'None'],
+  raw_text: null,
+  answer: 'a',
+  answer_source: 'owner-verified',
+  suggested_answer: null,
+  status: 'verified',
+  source_url: 'https://www.upsc.gov.in/x.pdf',
+  source_sha256: 'a'.repeat(64),
+  tags: [],
+  ...over
+})
+
+let journal: Journal
+let saved: Set<string>
+let calls: Req[]
+let override: ((req: Req) => Res | undefined) | undefined
+
+beforeEach(() => {
+  journal = { version: 0, saved: [], answers: {}, notes: {}, history: [], hindi: false }
+  saved = new Set()
+  calls = []
+  override = undefined
+  const api = async (req: Req): Promise<Res> => {
+    calls.push(req)
+    const special = override?.(req)
+    if (special) return special
+    if (req.path === '/pyq/lab/journal') {
+      if (req.method === 'GET') return { status: 200, body: journal }
+      const body = req.body as Journal
+      if (body.version !== journal.version)
+        return { status: 409, body: { detail: 'Practice changed in another window.' } }
+      journal = { ...body, version: body.version + 1 }
+      return { status: 200, body: { version: journal.version } }
+    }
+    if (req.path === '/pyq/lab/booklets')
+      return { status: 200, body: ['gs25', 'gs24'].map((id) => ({ id, saved: saved.has(id) })) }
+    const booklet = /^\/pyq\/lab\/booklets\/(\w+)\/(download|file)$/.exec(req.path)
+    if (booklet?.[2] === 'download') {
+      saved.add(booklet[1])
+      return { status: 200, body: { id: booklet[1], saved: true } }
+    }
+    if (booklet) return { status: 200, body: { base64: btoa('%PDF-1.4 synthetic') } }
+    if (req.path === '/pyq/papers')
+      return { status: 200, body: [{ phase: 'prelims', year: 2024, paper: 'gs-paper-1' }] }
+    if (req.path.startsWith('/pyq/questions'))
+      return {
+        status: 200,
+        body: [question(1), question(2, { answer_source: 'official-key', status: 'parsed' })]
+      }
+    if (req.path === '/syllabus/tree') return { status: 200, body: [] }
+    return { status: 404, body: null }
+  }
+  ;(window as unknown as { jarvis: object }).jarvis = { api }
+})
+
+afterEach(() => {
+  delete (window as unknown as { jarvis?: unknown }).jarvis
+  vi.useRealTimers()
+})
+
+const click = async (name: string | RegExp): Promise<void> => {
+  await userEvent.click(await screen.findByRole('button', { name }))
+}
+
+it('downloads only when asked, then scores the 2025 sheet and restores it after reopening', async () => {
+  const view = render(<PracticeLab onBack={() => undefined} />)
+  await screen.findByRole('button', { name: 'Download 2025 GS I' })
+  expect(calls.filter((c) => c.path.includes('/booklets/'))).toEqual([])
+  await click('Download 2025 GS I')
+  await click('Open 2025 GS I')
+  expect(await screen.findByRole('button', { name: '1 A' })).toBeDisabled()
+  await click(/^Start · 120 min/)
+  await click('1 B') // official key: B
+  await click('2 B') // official key: A
+  expect(screen.queryByText(/Correct/)).toBeNull()
+  await click(/^Submit/)
+  expect(await screen.findByText(/Practice score 1\/2/)).toHaveTextContent('98 skipped')
+  await waitFor(() => expect(journal.history).toHaveLength(1))
+  view.unmount()
+  render(<PracticeLab onBack={() => undefined} />)
+  await click('History')
+  expect(await screen.findByText(/Practice score 1\/2/)).toBeInTheDocument()
+})
+
+it('never scores a booklet without an official key', async () => {
+  saved.add('gs24')
+  render(<PracticeLab onBack={() => undefined} />)
+  await userEvent.selectOptions(await screen.findByLabelText('Year'), '2024')
+  await click('Open 2024 GS I')
+  await click(/^Start/)
+  await click('1 B')
+  await click(/^Submit/)
+  await waitFor(() => expect(journal.history[0]?.keys).toEqual({}))
+  expect(screen.getByText(/Not scored/)).toBeInTheDocument()
+})
+
+it('offers download again when the saved copy no longer matches', async () => {
+  saved.add('gs25')
+  override = (r) =>
+    r.path.endsWith('/file')
+      ? { status: 404, body: { detail: 'Booklet does not match the pinned edition.' } }
+      : undefined
+  render(<PracticeLab onBack={() => undefined} />)
+  await click('Open 2025 GS I')
+  expect(await screen.findByRole('alert')).toHaveTextContent('does not match')
+  expect(screen.getByRole('button', { name: 'Download 2025 GS I' })).toBeEnabled()
+})
+
+it('hides feedback during a timed test and scores owner-verified answers only', async () => {
+  render(<PracticeLab onBack={() => undefined} />)
+  await click('Question practice')
+  await click('Start timed test')
+  for (const n of [1, 2]) {
+    const card = await screen.findByRole('article', { name: `GS 2024 Q${n}` })
+    await userEvent.click(within(card).getByRole('button', { name: /One only/ }))
+  }
+  expect(screen.queryByText('Correct')).toBeNull()
+  expect(screen.queryByText(/No verified key/)).toBeNull()
+  await click('Submit')
+  expect(await screen.findByText('Correct')).toBeInTheDocument()
+  expect(screen.getByText(/No verified key/)).toBeInTheDocument()
+  expect(screen.getByText(/Practice score: 1\/1 · 1 unscored · 0 skipped/)).toBeInTheDocument()
+  await waitFor(() => expect(journal.history[0].keys).toEqual({ 'PRE-2024-GS1-001': 'a' }))
+})
+
+it('submits exactly once when the timer runs out', async () => {
+  saved.add('gs25')
+  render(<PracticeLab onBack={() => undefined} />)
+  await click('Open 2025 GS I')
+  await screen.findByRole('button', { name: /^Start/ })
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+  act(() => screen.getByRole('button', { name: /^Start/ }).click())
+  act(() => screen.getByRole('button', { name: '1 B' }).click())
+  act(() => vi.advanceTimersByTime(120 * 60_000 + 5_000))
+  vi.useRealTimers()
+  await waitFor(() => expect(journal.history).toHaveLength(1))
+  expect(journal.history[0].picks).toEqual({ 'gs25-1': 'b' })
+  expect(await screen.findByText(/Practice score 1\/1/)).toBeInTheDocument()
+})
+
+it('keeps notes and bookmarks, and stops writing after a stale-window refusal', async () => {
+  render(<PracticeLab onBack={() => undefined} />)
+  await click('Question practice')
+  await userEvent.type(await screen.findByRole('searchbox'), 'place 1')
+  await click('Bookmark GS 2024 Q1')
+  await userEvent.click(await screen.findByText('My notes and source'))
+  await userEvent.type(screen.getByLabelText('Notes for GS 2024 Q1'), 'Prayag')
+  await userEvent.tab()
+  await waitFor(() => expect(journal.notes).toEqual({ 'PRE-2024-GS1-001': 'Prayag' }))
+  expect(journal.saved).toEqual(['PRE-2024-GS1-001'])
+
+  journal = { ...journal, version: 50 } // another window saved
+  await click('Bookmark GS 2024 Q1')
+  expect(await screen.findByRole('alert')).toHaveTextContent('was not saved')
+  const writes = calls.filter((c) => c.method === 'PUT').length
+  await click('Bookmark GS 2024 Q1')
+  expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(writes)
+  await click('Reload saved history')
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  await click('Bookmark GS 2024 Q1')
+  await waitFor(() => expect(journal.version).toBe(51))
+})
+
+it('shows labelled bilingual working and deletes an attempt after confirmation', async () => {
+  saved.add('gs24')
+  journal.history = [{ title: 'Old', at: 5, ids: ['PDF-1'], picks: {}, keys: {} }]
+  render(<PracticeLab onBack={() => undefined} />)
+  await click('हिन्दी')
+  await click('मूल प्रश्नपत्र')
+  await click('English')
+  await userEvent.selectOptions(await screen.findByLabelText('Year'), '2025')
+  saved.add('cs25')
+  await click('Download 2025 CSAT')
+  await click('Open 2025 CSAT')
+  await click('Study & review')
+  expect(screen.getByText(/unofficial and may contain mistakes/)).toBeInTheDocument()
+  expect(screen.getAllByText('Worked solution').length).toBeGreaterThan(0)
+  await click('Back')
+  await click('History')
+  await click('Delete attempt: Old')
+  expect(journal.history).toHaveLength(1)
+  await click('Delete permanently')
+  await waitFor(() => expect(journal.history).toEqual([]))
+})

@@ -53,14 +53,14 @@ def test_v22_upgrade_preserves_objective_and_exposure(tmp_path):
     with pytest.raises(BackupError, match="explicit"):
         restore_backup(archive, target)
     assert not target.exists()
-    restore_backup(archive, target, preview=preview, upgrade_v22_to_v26=True)
+    restore_backup(archive, target, preview=preview, upgrade_v22_to_v27=True)
     with closing(sqlite3.connect(source)) as old, closing(sqlite3.connect(target)) as restored:
         for table in ("review_log", "review_objective_evidence", "review_generation_exposure"):
             assert (
                 restored.execute(f"select * from {table}").fetchall()
                 == old.execute(f"select * from {table}").fetchall()
             )
-        assert restored.execute("select max(version) from schema_migrations").fetchone()[0] == 26
+        assert restored.execute("select max(version) from schema_migrations").fetchone()[0] == 27
         assert restored.execute("select count(*) from review_cycle_binding").fetchone()[0] == 0
     assert archive.read_bytes() == original
 
@@ -70,7 +70,7 @@ def test_v22_rejects_inexact_or_pending(tmp_path, mutation):
     archive, _ = archive22(tmp_path, mutation)
     target = tmp_path / "no.db"
     with pytest.raises(BackupError):
-        restore_backup(archive, target, upgrade_v22_to_v26=True)
+        restore_backup(archive, target, upgrade_v22_to_v27=True)
     assert not target.exists()
 
 
@@ -82,12 +82,12 @@ def test_wrong_upgrade_flag_and_changed_target_roster_refused(tmp_path, monkeypa
     archive, _ = archive22(tmp_path)
     target = tmp_path / "no.db"
     with pytest.raises(BackupError):
-        restore_backup(archive, target, upgrade_v21_to_v26=True)
+        restore_backup(archive, target, upgrade_v21_to_v27=True)
     with pytest.raises(BackupError, match="approval"):
-        restore_backup(archive, target, upgrade_v21_to_v26=True, upgrade_v22_to_v26=True)
+        restore_backup(archive, target, upgrade_v21_to_v27=True, upgrade_v22_to_v27=True)
     migrations = study_backup.load_migrations()
     migrations[-1] = replace(migrations[-1], up=[*migrations[-1].up, "select 1"])
     monkeypatch.setattr(study_backup, "load_migrations", lambda: migrations)
     with pytest.raises(BackupError, match="schema version"):
-        restore_backup(archive, target, upgrade_v22_to_v26=True)
+        restore_backup(archive, target, upgrade_v22_to_v27=True)
     assert not target.exists()

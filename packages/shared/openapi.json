@@ -896,29 +896,34 @@
           "preview": {
             "$ref": "#/components/schemas/BackupPreview"
           },
-          "upgrade_schema_21_to_26": {
+          "upgrade_schema_21_to_27": {
             "default": false,
-            "title": "Upgrade Schema 21 To 26",
+            "title": "Upgrade Schema 21 To 27",
             "type": "boolean"
           },
-          "upgrade_schema_22_to_26": {
+          "upgrade_schema_22_to_27": {
             "default": false,
-            "title": "Upgrade Schema 22 To 26",
+            "title": "Upgrade Schema 22 To 27",
             "type": "boolean"
           },
-          "upgrade_schema_23_to_26": {
+          "upgrade_schema_23_to_27": {
             "default": false,
-            "title": "Upgrade Schema 23 To 26",
+            "title": "Upgrade Schema 23 To 27",
             "type": "boolean"
           },
-          "upgrade_schema_24_to_26": {
+          "upgrade_schema_24_to_27": {
             "default": false,
-            "title": "Upgrade Schema 24 To 26",
+            "title": "Upgrade Schema 24 To 27",
             "type": "boolean"
           },
-          "upgrade_schema_25_to_26": {
+          "upgrade_schema_25_to_27": {
             "default": false,
-            "title": "Upgrade Schema 25 To 26",
+            "title": "Upgrade Schema 25 To 27",
+            "type": "boolean"
+          },
+          "upgrade_schema_26_to_27": {
+            "default": false,
+            "title": "Upgrade Schema 26 To 27",
             "type": "boolean"
           }
         },
@@ -1281,6 +1286,24 @@
           "status"
         ],
         "title": "BookCandidate",
+        "type": "object"
+      },
+      "BookletOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "saved": {
+            "title": "Saved",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "saved"
+        ],
+        "title": "BookletOut",
         "type": "object"
       },
       "BouncerMarkOut": {
@@ -6628,6 +6651,166 @@
           "signals"
         ],
         "title": "InterviewTopic",
+        "type": "object"
+      },
+      "LabAttempt": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "At",
+            "type": "integer"
+          },
+          "ids": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          },
+          "keys": {
+            "additionalProperties": {
+              "enum": [
+                "a",
+                "b",
+                "c",
+                "d"
+              ],
+              "type": "string"
+            },
+            "maxProperties": 200,
+            "propertyNames": {
+              "maxLength": 64,
+              "minLength": 1
+            },
+            "title": "Keys",
+            "type": "object"
+          },
+          "picks": {
+            "additionalProperties": {
+              "enum": [
+                "a",
+                "b",
+                "c",
+                "d"
+              ],
+              "type": "string"
+            },
+            "maxProperties": 200,
+            "propertyNames": {
+              "maxLength": 64,
+              "minLength": 1
+            },
+            "title": "Picks",
+            "type": "object"
+          },
+          "title": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "at",
+          "ids",
+          "picks",
+          "keys"
+        ],
+        "title": "LabAttempt",
+        "type": "object"
+      },
+      "LabJournal": {
+        "additionalProperties": false,
+        "properties": {
+          "answers": {
+            "additionalProperties": {
+              "enum": [
+                "a",
+                "b",
+                "c",
+                "d"
+              ],
+              "type": "string"
+            },
+            "maxProperties": 5000,
+            "propertyNames": {
+              "maxLength": 64,
+              "minLength": 1
+            },
+            "title": "Answers",
+            "type": "object"
+          },
+          "hindi": {
+            "title": "Hindi",
+            "type": "boolean"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/LabAttempt"
+            },
+            "maxItems": 500,
+            "title": "History",
+            "type": "array"
+          },
+          "notes": {
+            "additionalProperties": {
+              "maxLength": 4000,
+              "type": "string"
+            },
+            "maxProperties": 5000,
+            "propertyNames": {
+              "maxLength": 64,
+              "minLength": 1
+            },
+            "title": "Notes",
+            "type": "object"
+          },
+          "saved": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "title": "Saved",
+            "type": "array"
+          },
+          "version": {
+            "exclusiveMaximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "saved",
+          "answers",
+          "notes",
+          "history",
+          "hindi"
+        ],
+        "title": "LabJournal",
+        "type": "object"
+      },
+      "LabVersionOut": {
+        "properties": {
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "LabVersionOut",
         "type": "object"
       },
       "LectureHit": {
@@ -33786,6 +33969,168 @@
           }
         },
         "summary": "Import ",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/lab/booklets": {
+      "get": {
+        "operationId": "list_booklets_pyq_lab_booklets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BookletOut"
+                  },
+                  "title": "Response List Booklets Pyq Lab Booklets Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Booklets",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/lab/booklets/{paper}/download": {
+      "post": {
+        "operationId": "download_pyq_lab_booklets__paper__download_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper",
+            "required": true,
+            "schema": {
+              "title": "Paper",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookletOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/lab/booklets/{paper}/file": {
+      "get": {
+        "operationId": "booklet_file_pyq_lab_booklets__paper__file_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "paper",
+            "required": true,
+            "schema": {
+              "title": "Paper",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Booklet File",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/lab/journal": {
+      "get": {
+        "operationId": "read_journal_pyq_lab_journal_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabJournal"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Journal",
+        "tags": [
+          "pyq"
+        ]
+      },
+      "put": {
+        "operationId": "save_journal_pyq_lab_journal_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabJournal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabVersionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Journal",
         "tags": [
           "pyq"
         ]

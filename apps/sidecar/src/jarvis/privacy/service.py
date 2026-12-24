@@ -27,6 +27,7 @@ from jarvis.mains.practice import clear_outline_origins
 from jarvis.mains.timed_sets import clear as clear_mains_timed_set
 from jarvis.mains.timed_sets import count as count_mains_timed_sets
 from jarvis.planner import intention, mock_calendar, start_delay, topic_day
+from jarvis.pyq import lab_journal
 from jarvis.pyq.bouncers import clear_marks, count_saved
 
 CATEGORY_IDS = (
@@ -51,8 +52,8 @@ _CATEGORIES = {
     },
     "study_history": {
         "title": "Study history",
-        "description": "Reading sessions, recall answers and confidence, results, syllabus tags, PYQ practice, private drill notes, sectional mini-mocks, Bouncer labels, three-pass plans with private owner analysis, saved study intentions, source-bound planned starts and owner-entered mock calendar events, confirmed topic schedules and explicit whole-allocation recovery records.",
-        "warning": "Your coverage and streak are rebuilt from this, so they reset. Three-pass plans, private analysis, saved study intentions, planned starts, mock calendar events, topic schedules and their recovery records are removed. Existing backups may retain copies. Private distractor reasons and PYQ notebook bookmarks and notes are also removed. Review cards stay until separately deleted.",
+        "description": "Reading sessions, recall answers and confidence, results, syllabus tags, PYQ practice, practice lab answers, notes and attempts, private drill notes, sectional mini-mocks, Bouncer labels, three-pass plans with private owner analysis, saved study intentions, source-bound planned starts and owner-entered mock calendar events, confirmed topic schedules and explicit whole-allocation recovery records.",
+        "warning": "Your coverage and streak are rebuilt from this, so they reset. Three-pass plans, private analysis, saved study intentions, planned starts, mock calendar events, topic schedules and their recovery records are removed. Existing backups may retain copies. Private distractor reasons, PYQ notebook bookmarks and notes, and practice lab answers, notes, bookmarks and attempts are also removed. Review cards stay until separately deleted.",
     },
     "mains_practice": {
         "title": "Mains practice",
@@ -98,6 +99,7 @@ _CATEGORIES = {
 NOTES = [
     "API keys are stored encrypted by your operating system on this PC only, never in the database or the vault.",
     "Saved app data stays on this PC except for AI requests you choose to send to configured providers.",
+    "Original PYQ papers are fetched from upsc.gov.in only when you press download. The public PDFs stay in the booklets folder of your JARVIS data folder.",
     "Opening a publisher link uses your browser. Current affairs snapshots are imported offline.",
     "These deletes preserve your syllabus and unrelated preferences. Separate AI cache, Obsidian vault files and existing backups may retain private text; logical deletion is not secure erasure.",
 ]
@@ -122,6 +124,7 @@ def _counts(conn: sqlite3.Connection) -> dict[str, int]:
         + _count(conn, "select count(*) from pyq_three_pass")
         + _count(conn, "select count(*) from pyq_distractor_notes where notes_json != '{}'")
         + _count(conn, "select count(*) from pyq_notebook")
+        + lab_journal.count(conn)
         + count_saved(conn)
         + intention.privacy_count(conn)
         + start_delay.privacy_count(conn)
@@ -202,6 +205,7 @@ def delete_category(conn: sqlite3.Connection, category: str) -> None:
             _delete_study_history(conn)
             conn.execute("delete from pyq_practice_attempt")
             conn.execute("delete from pyq_notebook")
+            lab_journal.clear(conn)
             conn.execute("delete from pyq_sectional")
             clear_marks(conn)
             intention.privacy_clear(conn)

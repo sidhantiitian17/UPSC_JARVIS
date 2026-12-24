@@ -29,6 +29,7 @@ import { modsLocaleSmoke } from './mods-locale-smoke.mjs'
 import { upscNoticeSmoke } from './upsc-notice-smoke.mjs'
 import { adaptiveInterviewSmoke } from './adaptive-interview-smoke.mjs'
 import { phoneRevisionTsvSmoke } from './phone-revision-tsv-smoke.mjs'
+import { pyqLabSmoke } from './pyq-lab-smoke.mjs'
 import { mainsArchiveSmoke } from './mains-archive-smoke.mjs'
 import { mainsArchiveAssociationSmoke } from './mains-archive-association-smoke.mjs'
 
@@ -1431,9 +1432,9 @@ try {
     await restoreBtn.click()
     await win.getByText('New database restored').waitFor({ state: 'visible' })
     check(
-      'actual private backup and restore declares current schema 26',
+      'actual private backup and restore declares current schema 27',
       (await app.evaluate(({ dialog }) => dialog._smokeRestoreDetail))?.includes(
-        'format 1, schema 26,'
+        'format 1, schema 27,'
       ) === true
     )
 
@@ -2296,6 +2297,7 @@ try {
   await modsLocaleSmoke(win, check)
   await upscNoticeSmoke(win, check)
   await adaptiveInterviewSmoke(win, check)
+  await pyqLabSmoke(win, check)
   await citationHighlightSmoke(win, userData, tinyPdf, check)
   await win.click('text=Syllabus')
   const banner = await win.locator('[role=alert]').count()

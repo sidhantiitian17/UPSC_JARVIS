@@ -29,12 +29,12 @@ export function restoreConfirmation(
   output: string,
   preview: Preview
 ): MessageBoxOptions {
-  const upgrade = [21, 22, 23, 24, 25].includes(preview.schema_version)
+  const upgrade = [21, 22, 23, 24, 25, 26].includes(preview.schema_version)
   return {
     type: 'warning',
     title: 'Restore private study database',
     message: upgrade
-      ? `Restore schema ${preview.schema_version} and explicitly upgrade the new copy to schema 26?`
+      ? `Restore schema ${preview.schema_version} and explicitly upgrade the new copy to schema 27?`
       : 'Restore to the selected new database?',
     detail: [
       `Archive: ${archive}\nNew database: ${output}`,
@@ -42,14 +42,16 @@ export function restoreConfirmation(
       ...(upgrade
         ? [
             preview.schema_version === 21
-              ? 'Only an exact schema 21 backup is accepted for this sequential upgrade through schemas 22, 23, 24, 25 and 26. Legacy reviews are preserved, but objective answer evidence, generation exposure and cycle binding start empty. The original ZIP remains unchanged.'
+              ? 'Only an exact schema 21 backup is accepted for this sequential upgrade through schemas 22, 23, 24, 25, 26 and 27. Legacy reviews are preserved, but objective answer evidence, generation exposure and cycle binding start empty. The original ZIP remains unchanged.'
               : preview.schema_version === 22
                 ? 'Only an exact schema 22 backup is accepted. Existing objective answer evidence and generation exposure are preserved; cycle bindings start empty. The original ZIP remains unchanged.'
                 : preview.schema_version === 23
                   ? 'Only an exact schema 23 backup is accepted. Existing objective answer evidence, generation exposure and cycle bindings are preserved. The original ZIP remains unchanged.'
                   : preview.schema_version === 24
                     ? 'Only an exact schema 24 backup is accepted. Historical current-affairs edition receipts are preserved. The original ZIP remains unchanged.'
-                    : 'Only an exact schema 25 backup is accepted. Historical value notes and GS full-paper artifacts are preserved. The original ZIP remains unchanged.',
+                    : preview.schema_version === 25
+                      ? 'Only an exact schema 25 backup is accepted. Historical value notes and GS full-paper artifacts are preserved. The original ZIP remains unchanged.'
+                      : 'Only an exact schema 26 backup is accepted. Historical value notes and GS and non-GS full-paper artifacts are preserved. The original ZIP remains unchanged.',
             ...(preview.schema_version < 24
               ? [
                   'New current-affairs edition bindings and active ontology authority start empty. No historical review is upgraded into a new approval.'
@@ -58,7 +60,10 @@ export function restoreConfirmation(
             ...(preview.schema_version < 25
               ? ['New private Mains value notes and full-paper artifacts start empty.']
               : []),
-            'New non-GS timed paper artifacts start empty.'
+            ...(preview.schema_version < 26
+              ? ['New non-GS timed paper artifacts start empty.']
+              : []),
+            'New PYQ practice lab history starts empty.'
           ]
         : []),
       'GS and non-GS full-paper drafts and answers may be retained, but live timing is never restored. Recovered papers are not completed exams or scored attempts.',
@@ -176,11 +181,12 @@ export function createRestoreClient({
           archive,
           output,
           preview,
-          ...(preview.schema_version === 21 ? { upgrade_schema_21_to_26: true } : {}),
-          ...(preview.schema_version === 22 ? { upgrade_schema_22_to_26: true } : {}),
-          ...(preview.schema_version === 23 ? { upgrade_schema_23_to_26: true } : {}),
-          ...(preview.schema_version === 24 ? { upgrade_schema_24_to_26: true } : {}),
-          ...(preview.schema_version === 25 ? { upgrade_schema_25_to_26: true } : {})
+          ...(preview.schema_version === 21 ? { upgrade_schema_21_to_27: true } : {}),
+          ...(preview.schema_version === 22 ? { upgrade_schema_22_to_27: true } : {}),
+          ...(preview.schema_version === 23 ? { upgrade_schema_23_to_27: true } : {}),
+          ...(preview.schema_version === 24 ? { upgrade_schema_24_to_27: true } : {}),
+          ...(preview.schema_version === 25 ? { upgrade_schema_25_to_27: true } : {}),
+          ...(preview.schema_version === 26 ? { upgrade_schema_26_to_27: true } : {})
         })
         if (res.redirected) return 'error'
         if (res.status === 409) return 'exists'

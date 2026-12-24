@@ -36,6 +36,7 @@ from jarvis.routers import planner as planner_router
 from jarvis.routers import privacy as privacy_router
 from jarvis.routers import pyq as pyq_router
 from jarvis.routers import pyq_explore as pyq_explore_router
+from jarvis.routers import pyq_lab as pyq_lab_router
 from jarvis.routers import review as review_router
 from jarvis.routers import sessions as sessions_router
 from jarvis.routers import settings as settings_router
@@ -123,6 +124,7 @@ def create_app(
     app.include_router(focus_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(pyq_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(pyq_explore_router.build_router(state), dependencies=[Depends(require_token)])
+    app.include_router(pyq_lab_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(csat_router.build_router(), dependencies=[Depends(require_token)])
     app.include_router(mains_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(sociology_grounded_router.build_router(state), dependencies=[Depends(require_token)])

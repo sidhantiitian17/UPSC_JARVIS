@@ -24,6 +24,7 @@ import { BookletShelf } from '../pyq/booklet-shelf'
 import { CandidateThemesPanel } from '../pyq/candidate-themes-panel'
 import { BouncerList, BouncerMark } from '../pyq/bouncer-list'
 import { DrillPanel } from '../pyq/drill-panel'
+import { PracticeLab } from '../pyq/lab/practice-lab'
 import { PracticeInsights } from '../pyq/practice-insights'
 import { PracticePanel } from '../pyq/practice-panel'
 import { PrivateNotebook } from '../pyq/private-notebook'
@@ -248,6 +249,7 @@ export function PyqScreen({
   const [editing, setEditing] = useState<PyqQuestion | null>(null)
   const [notebook, setNotebook] = useState<{ questionId?: string } | null>(null)
   const [bookletsOpen, setBookletsOpen] = useState(false)
+  const [labOpen, setLabOpen] = useState(false)
   const [privateMockOpen, setPrivateMockOpen] = useState(false)
   const [explorerOpen, setExplorerOpen] = useState(false)
   const [candidatesOpen, setCandidatesOpen] = useState(false)
@@ -363,6 +365,7 @@ export function PyqScreen({
         }}
       />
     )
+  if (labOpen) return <PracticeLab onBack={() => setLabOpen(false)} />
   if (bookletsOpen) return <BookletShelf onBack={() => setBookletsOpen(false)} />
   if (privateMockOpen) return <PrivateMockPanel onBack={() => setPrivateMockOpen(false)} />
   if (insightsOpen) return <PracticeInsights onBack={() => setInsightsOpen(false)} />
@@ -461,6 +464,7 @@ export function PyqScreen({
           <WorkspaceGroup
             label="Practice"
             tools={[
+              { label: 'Practice lab & original papers', open: () => setLabOpen(true) },
               { label: 'Private custom mock', open: () => setPrivateMockOpen(true) },
               { label: 'Sectional mini-mock', open: () => setSectionalOpen(true) },
               { label: 'Statement count trainer', open: () => setStatementOpen(true) },

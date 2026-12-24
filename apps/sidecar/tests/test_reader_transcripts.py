@@ -132,7 +132,7 @@ def test_empty_archive_epoch_and_forged_malformed_restore(tmp_path):
             (transcripts.PREFIX + "0" * 64, '{"text":"forged","text":"second"}'),
         )
     forged = tmp_path / "forged.zip"
-    pack_raw(restored, forged, 26)
+    pack_raw(restored, forged, 27)
     with pytest.raises(BackupError, match="transcript"):
         restore_backup(forged, tmp_path / "denied.db")
     assert not (tmp_path / "denied.db").exists()

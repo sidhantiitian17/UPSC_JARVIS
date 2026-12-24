@@ -134,6 +134,14 @@ Finish the expired or outdated attempt before starting another one for that ques
 Changing the question or key retires the old card. Practice attempts are local study history and
 can be deleted separately from review cards in Privacy. This is not an independently verified key corpus.
 
+**Practice lab & original papers** opens the 22 official Prelims booklets (2016-2026, Hindi and
+English) beside a timed answer sheet. A paper is fetched from upsc.gov.in only when you press
+**Download**, must match its pinned SHA-256, and then opens offline. Only the 2025 GS I and CSAT
+booklets are scored, from the UPSC final keys for Series A; every other booklet and your own PDFs
+stay unscored. The 39 worked solutions are unofficial. The lab also filters, searches and times the
+imported questions, where only answers you verified can score. Its answers, notes, bookmarks and
+attempts are part of **Privacy → Study history** and of private backups.
+
 The **9-minute drill** is for one question: up to 2 minutes to solve, 5 to analyse the answer and
 wording cues, and 2 for an optional private note. Early completion moves forward; reopening does
 not extend any deadline. Saved notes stay on this device and are removed with **Privacy → Study
