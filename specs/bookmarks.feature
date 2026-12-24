@@ -62,3 +62,10 @@ Feature: Start/end bookmarks and study sessions
     When the owner finishes a book range
     Then tag suggestions use keyword fallback or are left for manual review
     And no online model receives the range
+
+  Scenario: A slow tagging model does not stall the app
+    Given a local model that is slow to answer
+    When I finish a book range
+    Then the end of the session is already saved and other study screens keep responding
+    And tags I add by hand while it runs are kept
+    And history I delete while it runs is not written back
