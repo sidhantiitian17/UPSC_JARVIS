@@ -16,6 +16,12 @@ TOKEN = "i" * 32
 SECRET = "PRIVATE PERSON NOTE https://example.invalid/private"
 
 
+@pytest.fixture(autouse=True)
+def fresh_now(monkeypatch):
+    """Import happens at collection; a slow full run would leave NOW before the real receipts."""
+    monkeypatch.setitem(globals(), "NOW", datetime.now(UTC) + timedelta(minutes=2))
+
+
 def setup(tmp_path, theme, monkeypatch):
     app = create_app(TOKEN, data_dir=tmp_path, provider_builder=lambda *_: {})
     state = app.state.jarvis
