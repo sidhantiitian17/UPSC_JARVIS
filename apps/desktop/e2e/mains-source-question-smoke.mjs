@@ -101,11 +101,12 @@ export async function mainsSourceQuestionSmoke(win, document, check, studyReceip
   const saved = await studyReceipts()
   const item = saved.questions.items.find((x) => x.prompt === prompt)
   const markup = win.getByRole('listitem').filter({ has: win.getByText(prompt, { exact: true }) })
-  await markup.getByText(/User-authored/).waitFor()
+  await markup.getByText(/Generated, not from UPSC/).waitFor()
   check(
-    'native source-question stores historical manual authored attribution, not borrowed quote or official claim',
+    'native source-question stores a question marked as generated with historical attribution, not borrowed quote or official claim',
     saved.status.every((s) => s === 200) &&
       saved.questions.items.length === before.questions.items.length + 1 &&
+      item?.origin === 'generated' &&
       item?.provenance === 'manual-authored' &&
       item?.marks === 15 &&
       item?.topic === node &&

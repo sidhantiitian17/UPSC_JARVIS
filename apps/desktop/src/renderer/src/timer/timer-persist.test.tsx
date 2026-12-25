@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TimerProvider, useTimer } from './timer-context'
 import { restoreTimer, saveTimer, TIMER_KEY } from './timer-persist'
-import { IDLE, pause, start, tick } from './timer-machine'
+import { IDLE, pause, pausesUntil, start, tick } from './timer-machine'
 
 const MIN = 60_000
 
@@ -25,6 +25,23 @@ describe('timer persistence', () => {
     saveTimer(IDLE, 3 * MIN)
     expect(localStorage.getItem(TIMER_KEY)).toBeNull()
     expect(restoreTimer()).toEqual(IDLE)
+  })
+
+  it('counts the closed time as an idle pause', () => {
+    saveTimer(start('focus', 50 * MIN, 0), 10 * MIN)
+    expect(pausesUntil(restoreTimer(), 70 * MIN)).toMatchObject({
+      userCount: 0,
+      idleCount: 1,
+      idleMs: 60 * MIN
+    })
+  })
+
+  it('restores a timer with damaged pause data as not recorded', () => {
+    const state = { ...start('focus', 50 * MIN, 0), pauses: { userCount: 'x' } }
+    localStorage.setItem(TIMER_KEY, JSON.stringify({ state, savedAt: MIN }))
+    const restored = restoreTimer()
+    expect(restored.status).toBe('paused')
+    expect(pausesUntil(restored, 2 * MIN)).toBeUndefined()
   })
 
   it.each(['not json', '{"state":{"status":"running"}}', '{"savedAt":1}'])(

@@ -71,6 +71,7 @@ export function ReaderView({
   const locked = timer.state.status === 'expired' && timer.state.kind === 'focus'
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const textRef = useRef<HTMLDivElement>(null)
+  const screenRef = useRef<HTMLElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const pageKey = `${documentId}:${documentGeneration}:${page}:${zoom}`
@@ -114,6 +115,11 @@ export function ReaderView({
     refreshStrip
   )
   const pageReady = renderedKey === renderKey
+
+  // The Study screen keeps its scroll position, so a book opened far down would hide the controls.
+  useEffect(() => {
+    screenRef.current?.scrollIntoView?.({ block: 'start' })
+  }, [])
 
   useEffect(() => {
     let alive = true
@@ -315,6 +321,7 @@ export function ReaderView({
 
   return (
     <section
+      ref={screenRef}
       data-reader-density={profile.reader_density}
       className={
         compact

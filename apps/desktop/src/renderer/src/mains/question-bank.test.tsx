@@ -155,3 +155,62 @@ it('keeps scratch slots specific to each displayed bank revision and bounded', a
   expect(startAttempt).not.toHaveBeenCalled()
   expect(api.mock.calls).toHaveLength(2)
 })
+
+it('filters by paper, year, marks and origin, and keeps an official question official', async () => {
+  const official = {
+    ...question,
+    origin: 'official-pdf',
+    paper: 'gs-2',
+    year: 2021,
+    word_limit: 250,
+    source_url: 'https://www.upsc.gov.in/made-up.pdf',
+    source_sha256: 'e'.repeat(64),
+    topic: 'made.gs2',
+    topic_title: 'Councils'
+  }
+  const api = vi.fn(async ({ method }: { method: string; path: string }) =>
+    method === 'GET'
+      ? { status: 200, body: { items: [official], next_before_id: null } }
+      : { status: 200, body: official }
+  )
+  ;(window as unknown as { jarvis: unknown }).jarvis = { api }
+  render(<QuestionBank practiceDisabled={false} onPractice={vi.fn()} />)
+  const owner = userEvent.setup()
+  expect(
+    await screen.findByText('GS II · 2021 · Councils · 15 marks · 250 words · Official paper')
+  ).toBeVisible()
+  await owner.selectOptions(screen.getByLabelText('Filter by paper'), 'gs-2')
+  await owner.type(screen.getByLabelText('Filter by year'), '2021')
+  await owner.selectOptions(screen.getByLabelText('Filter by marks'), '15')
+  await owner.selectOptions(screen.getByLabelText('Filter by origin'), 'official-pdf')
+  await owner.click(screen.getByRole('button', { name: 'Filter questions' }))
+  await waitFor(() =>
+    expect(api).toHaveBeenLastCalledWith({
+      method: 'GET',
+      path: '/mains/questions?paper=gs-2&year=2021&marks=15&origin=official-pdf',
+      body: undefined
+    })
+  )
+  await owner.click(await screen.findByRole('button', { name: 'Edit question' }))
+  expect(screen.getByLabelText('Paper (optional)')).toBeDisabled()
+  expect(screen.getByLabelText('Year (optional)')).toBeDisabled()
+  await owner.click(screen.getByRole('button', { name: 'Save question' }))
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith({
+      method: 'PUT',
+      path: '/mains/questions/2',
+      body: {
+        prompt,
+        topic: 'made.gs2',
+        marks: 15,
+        provenance: 'manual-supplied',
+        attribution: '',
+        allow_private_use: true,
+        paper: 'gs-2',
+        year: 2021,
+        word_limit: 250,
+        revision: 0
+      }
+    })
+  )
+})

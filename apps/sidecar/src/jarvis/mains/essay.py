@@ -12,6 +12,15 @@ from jarvis.library.compare import Digest
 from jarvis.mains import opinion_bank, outline
 
 FIELD_ORDER = tuple(outline.FIELDS["essay"])
+# What the practice rubric's criteria ask of a whole essay. The owner's weights stay as saved.
+ESSAY_GUIDES = {
+    "relevance": "Keep every section tied to the topic and state a clear central thesis.",
+    "analysis": "Look at the topic from several dimensions and answer the strongest counterargument.",
+    "evidence": "Support arguments with accurate, varied examples and explain what each one shows.",
+    "structure": "Order the sections so that each follows from the last, with clear transitions.",
+    "expression": "Use precise, readable language and an even tone throughout.",
+    "conclusion": "Draw the threads together into a reasoned, forward-looking close.",
+}
 EssayField = Literal["thesis", "perspectives", "counterargument", "outline", "conclusion"]
 PrivateNote = Annotated[str, StringConstraints(max_length=1200)]
 

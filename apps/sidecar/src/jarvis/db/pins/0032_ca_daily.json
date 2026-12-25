@@ -1,0 +1,7 @@
+{
+  "sha256": "2ba428e13d6fe387df10d22ce5126f087697e8757143c548220a92d69b83a6bb",
+  "tables": [
+    "ca_daily_quiz",
+    "ca_digest_ai"
+  ]
+}

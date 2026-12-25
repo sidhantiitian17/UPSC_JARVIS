@@ -3,6 +3,8 @@ import { deletePrivacyCategory, getPrivacy, type PrivacySummary } from '../api/c
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { BackupPanel } from './backup-panel'
+import { DatabasePanel } from './database-panel'
+import { FullCopyPanel } from './full-copy-panel'
 import { RestorePanel } from './restore-panel'
 import { useGate } from '../gate/gate-host'
 import { FEED_KEY } from '../lecture/feed'
@@ -73,7 +75,7 @@ export function PrivacyPanel(): React.JSX.Element {
       title: 'local lecture list',
       count: 1,
       warning:
-        'This removes the entire saved lecture list from this desktop profile only. Other study data and backups are unchanged.',
+        'This removes the entire saved lecture list from this desktop profile only. Other study data and backups are unchanged, and a list kept with another study database stays with it.',
       onConfirm: async () => {
         try {
           if (localStorage.getItem(FEED_KEY) !== expected) return false
@@ -170,8 +172,8 @@ export function PrivacyPanel(): React.JSX.Element {
       <section className="flex flex-col items-start gap-2 rounded-lg border border-line p-4">
         <h3 className="font-semibold">Local lecture list</h3>
         <p className="text-sm text-muted">
-          Saved in this desktop profile only, not included in study backups or restored into a new
-          database. Clear it separately from study history.
+          Saved in this desktop profile only. A full copy includes it; the smaller study backup does
+          not. Clear it separately from study history.
         </p>
         <p role="status" className="text-sm text-muted">
           {!lectureStorageAvailable
@@ -185,7 +187,9 @@ export function PrivacyPanel(): React.JSX.Element {
         </Button>
       </section>
       <BackupPanel />
+      <FullCopyPanel />
       <RestorePanel />
+      <DatabasePanel />
     </Card>
   )
 }

@@ -10,8 +10,10 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 
 from jarvis.llm.types import Message
+from jarvis.mains.evaluation import REMARKS_SCHEMA, golden_check, golden_messages
 
 GATE_MCQ_PROMPT_VERSION = "v1"
 
@@ -74,4 +76,6 @@ class TaskDef:
 
 TASKS: dict[str, TaskDef] = {
     "gate_mcq": TaskDef(GATE_MCQ_SCHEMA, build_gate_mcq_messages, check_gate_mcq),
+    "mains_eval": TaskDef(REMARKS_SCHEMA, partial(golden_messages, "answer"), golden_check),
+    "essay_eval": TaskDef(REMARKS_SCHEMA, partial(golden_messages, "essay"), golden_check),
 }

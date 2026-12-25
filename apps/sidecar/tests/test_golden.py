@@ -9,7 +9,7 @@ from jarvis.db.migrate import connect, migrate
 from jarvis.llm.client import LLMClient
 from jarvis.llm.config import RoutingConfig
 from jarvis.llm.evals import GoldenCase, load_cases, render_report, run_cases
-from jarvis.llm.tasks import GATE_MCQ_SCHEMA, build_gate_mcq_messages, check_gate_mcq
+from jarvis.llm.tasks import GATE_MCQ_SCHEMA, TASKS, build_gate_mcq_messages, check_gate_mcq
 from jarvis.llm.types import ProviderResult
 
 GOLDEN = Path(__file__).parent / "golden"
@@ -50,7 +50,7 @@ def client_for():
                 "providers": {
                     "canned": {"type": "openai_compat", "kind": "local", "base_url": "http://x/v1"}
                 },
-                "tasks": {"gate_mcq": {"ladder": [{"provider": "canned", "model": "m"}]}},
+                "tasks": {task: {"ladder": [{"provider": "canned", "model": "m"}]} for task in TASKS},
             }
         )
         return LLMClient(conn, routing, {"canned": Canned(outputs)})
@@ -137,6 +137,12 @@ def test_golden_fixtures_behave_as_declared(client_for):
         assert r.passed is c.expect_pass, f"{c.id}: {r.reason}"
         if c.expect_reason:
             assert c.expect_reason in r.reason, f"{c.id}: {r.reason}"
+
+
+def test_every_eval_task_has_a_case_that_passes_and_one_that_fails():
+    cases = load_cases(GOLDEN)
+    for task in TASKS:
+        assert {c.expect_pass for c in cases if c.task == task} == {True, False}, task
 
 
 def test_eval_uses_in_memory_db_only(client_for, tmp_path, monkeypatch):

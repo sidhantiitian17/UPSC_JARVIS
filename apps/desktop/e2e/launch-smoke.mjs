@@ -86,6 +86,21 @@ function tinyPdf(lines, secondPage = []) {
   return out
 }
 
+// Another copy of the app may run on this computer; only processes started after this one count as left.
+const sidecars = () => {
+  try {
+    // '[j]arvis' keeps pgrep from matching its own shell command line.
+    return execSync("pgrep -f '[j]arvis --port' || true")
+      .toString()
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+  } catch {
+    return []
+  }
+}
+const sidecarsBefore = process.platform === 'win32' ? [] : sidecars()
+
 const app = await electron.launch({
   executablePath: electronPath,
   args: [
@@ -2332,14 +2347,9 @@ try {
 }
 if (process.platform !== 'win32') {
   await new Promise((r) => setTimeout(r, 1500))
-  // '[j]arvis' keeps pgrep from matching its own shell command line.
-  const left = (() => {
-    try {
-      return execSync("pgrep -f '[j]arvis --port' || true").toString().trim()
-    } catch {
-      return ''
-    }
-  })()
+  const left = sidecars()
+    .filter((pid) => !sidecarsBefore.includes(pid))
+    .join(' ')
   check('sidecar stopped with the app', left === '', left)
 }
 rmSync(userData, { recursive: true, force: true })
