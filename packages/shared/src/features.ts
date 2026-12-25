@@ -39,6 +39,12 @@ export type SpokenAnswer = {
   fillers: string[]
   pitchVariationHz: number | null
 }
+export type InterviewCameraApi = {
+  models: () => Promise<{ face: Uint8Array; pose: Uint8Array } | null>
+  start: (id: string, consent: true) => Promise<boolean>
+  cancel: (id: string) => Promise<void>
+}
+
 export type InterviewMicApi = {
   start: (turn: {
     turnId: string
@@ -65,6 +71,7 @@ export type FocusBrowserApi = {
 declare module './ipc-ext/index' {
   interface IpcExtensions {
     'interview-mic': InterviewMicApi
+    'interview-camera': InterviewCameraApi
     'focus-browser': FocusBrowserApi
   }
 }
