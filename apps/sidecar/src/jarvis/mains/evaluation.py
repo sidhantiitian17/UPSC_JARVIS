@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 from statistics import median
 from typing import TYPE_CHECKING, Literal
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from jarvis.db.migrate import transaction
 from jarvis.gate.questions import exact_quote
@@ -161,6 +161,7 @@ class PracticeScore(BaseModel):
 
 
 class Feedback(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)  # clients get every field
     score: PracticeScore | None = None
     remarks: list[Remark] = Field(default_factory=list)
     facts: list[FactFlag] = Field(default_factory=list)

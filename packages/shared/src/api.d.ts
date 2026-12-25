@@ -9153,19 +9153,19 @@ export interface components {
         /** Feedback */
         Feedback: {
             /** Facts */
-            facts?: components["schemas"]["FactFlag"][];
+            facts: components["schemas"]["FactFlag"][];
             /** Models */
-            models?: string[];
+            models: string[];
             /** Notes */
-            notes?: string[];
+            notes: string[];
             /**
              * Parts
              * @default 1
              */
             parts: number;
             /** Remarks */
-            remarks?: components["schemas"]["Remark"][];
-            score?: components["schemas"]["PracticeScore"] | null;
+            remarks: components["schemas"]["Remark"][];
+            score: components["schemas"]["PracticeScore"] | null;
         };
         /** FocusSummaryOut */
         FocusSummaryOut: {

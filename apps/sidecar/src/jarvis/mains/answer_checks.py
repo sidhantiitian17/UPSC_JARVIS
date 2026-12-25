@@ -257,7 +257,7 @@ def _shape(answer: str, pieces: list[str], blocks: list[str], kind: Kind) -> lis
                 if len(blocks) < 3
                 else f"The longest has {words} words."
             ),
-            quote=sentences(longest)[0] if sentences(longest) else longest[:300],
+            quote=max(sentences(longest) or [longest[:300]], key=lambda s: len(s.split())),
         )
     )
     closes = _with(_JUDGEMENT, closing) if _is_latin(answer) else None

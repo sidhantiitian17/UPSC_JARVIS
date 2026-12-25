@@ -8033,6 +8033,14 @@
             ]
           }
         },
+        "required": [
+          "score",
+          "remarks",
+          "facts",
+          "parts",
+          "notes",
+          "models"
+        ],
         "title": "Feedback",
         "type": "object"
       },
