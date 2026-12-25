@@ -15538,6 +15538,43 @@
         "title": "OwnerStatus",
         "type": "object"
       },
+      "PackReceipt": {
+        "additionalProperties": false,
+        "properties": {
+          "apkg_base64": {
+            "title": "Apkg Base64",
+            "type": "string"
+          },
+          "byte_count": {
+            "title": "Byte Count",
+            "type": "integer"
+          },
+          "file_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "File Sha256",
+            "type": "string"
+          },
+          "format": {
+            "const": "anki-apkg",
+            "default": "anki-apkg",
+            "title": "Format",
+            "type": "string"
+          },
+          "preview_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Preview Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preview_digest",
+          "file_sha256",
+          "byte_count",
+          "apkg_base64"
+        ],
+        "title": "PackReceipt",
+        "type": "object"
+      },
       "PageMarks": {
         "properties": {
           "hidden_notes": {
@@ -48921,6 +48958,84 @@
           }
         },
         "summary": "Phone Export Preview",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/review/phone-pack/materialize": {
+      "post": {
+        "operationId": "phone_pack_materialize_review_phone_pack_materialize_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "cards": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "card_id": {
+                          "maximum": 9007199254740991.0,
+                          "minimum": 1.0,
+                          "title": "Card Id",
+                          "type": "integer"
+                        },
+                        "revision": {
+                          "pattern": "^[0-9a-f]{64}$",
+                          "title": "Revision",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "card_id",
+                        "revision"
+                      ],
+                      "title": "Ref",
+                      "type": "object"
+                    },
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "title": "Cards",
+                    "type": "array"
+                  },
+                  "preview_digest": {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "title": "Preview Digest",
+                    "type": "string"
+                  },
+                  "private_use": {
+                    "const": true,
+                    "title": "Private Use",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "cards",
+                  "private_use",
+                  "preview_digest"
+                ],
+                "title": "Materialize",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Phone Pack Materialize",
         "tags": [
           "review"
         ]

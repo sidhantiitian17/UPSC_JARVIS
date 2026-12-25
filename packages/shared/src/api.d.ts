@@ -5524,6 +5524,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/review/phone-pack/materialize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Phone Pack Materialize */
+        post: operations["phone_pack_materialize_review_phone_pack_materialize_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/review/queue": {
         parameters: {
             query?: never;
@@ -12078,6 +12095,23 @@ export interface components {
             roster_sha256: string | null;
             /** Total Nodes */
             total_nodes: number;
+        };
+        /** PackReceipt */
+        PackReceipt: {
+            /** Apkg Base64 */
+            apkg_base64: string;
+            /** Byte Count */
+            byte_count: number;
+            /** File Sha256 */
+            file_sha256: string;
+            /**
+             * Format
+             * @default anki-apkg
+             * @constant
+             */
+            format: "anki-apkg";
+            /** Preview Digest */
+            preview_digest: string;
         };
         /** PageMarks */
         PageMarks: {
@@ -29305,6 +29339,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["jarvis__review__phone_export__Preview"];
+                };
+            };
+        };
+    };
+    phone_pack_materialize_review_phone_pack_materialize_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Cards */
+                    cards: {
+                        /** Card Id */
+                        card_id: number;
+                        /** Revision */
+                        revision: string;
+                    }[];
+                    /** Preview Digest */
+                    preview_digest: string;
+                    /**
+                     * Private Use
+                     * @constant
+                     */
+                    private_use: true;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackReceipt"];
                 };
             };
         };
