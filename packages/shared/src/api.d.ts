@@ -5728,6 +5728,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pyq/sectional/aggregate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sectional Aggregate */
+        get: operations["sectional_aggregate_pyq_sectional_aggregate_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pyq/sectional/latest": {
         parameters: {
             query?: never;
@@ -16672,6 +16689,14 @@ export interface components {
             /** Set */
             set: boolean;
         };
+        /** SectionalAggregateOut */
+        SectionalAggregateOut: {
+            combined: components["schemas"]["SectionalTotalsOut"];
+            /** History */
+            history: components["schemas"]["SectionalHistoryOut"][];
+            /** Topics */
+            topics: components["schemas"]["SectionalTopicTotalsOut"][];
+        };
         /** SectionalChoiceIn */
         SectionalChoiceIn: {
             /** Choice */
@@ -16717,6 +16742,51 @@ export interface components {
             outcome: "correct" | "incorrect" | "skipped";
             /** Position */
             position: number;
+        };
+        /** SectionalHistoryGrade */
+        SectionalHistoryGrade: {
+            /** Correct */
+            correct: number;
+            /** Incorrect */
+            incorrect: number;
+            /** Max Points Thirds */
+            max_points_thirds: number;
+            /** Points Thirds */
+            points_thirds: number;
+            /** Skipped */
+            skipped: number;
+        };
+        /** SectionalHistoryOut */
+        SectionalHistoryOut: {
+            /** Accuracy Pct */
+            accuracy_pct: number | null;
+            /** Duration Seconds */
+            duration_seconds: number;
+            /** Finished At */
+            finished_at: string;
+            result: components["schemas"]["SectionalHistoryGrade"] | null;
+            /**
+             * Rubric
+             * @enum {string}
+             */
+            rubric: "negative_third" | "no_penalty";
+            /** Run Id */
+            run_id: string;
+            /** Seconds Per Question */
+            seconds_per_question: number | null;
+            /** Size */
+            size: number;
+            /** Started At */
+            started_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "timed_out" | "finished" | "invalidated";
+            /** Topic Id */
+            topic_id: string;
+            /** Topic Title */
+            topic_title: string;
         };
         /** SectionalItemOut */
         SectionalItemOut: {
@@ -16796,6 +16866,60 @@ export interface components {
             title: string;
             /** Topic Id */
             topic_id: string;
+        };
+        /** SectionalTopicTotalsOut */
+        SectionalTopicTotalsOut: {
+            /** Accuracy Pct */
+            accuracy_pct: number | null;
+            /** Attempted */
+            attempted: number;
+            /** Avg Seconds Per Question */
+            avg_seconds_per_question: number | null;
+            /** Correct */
+            correct: number;
+            /** Incorrect */
+            incorrect: number;
+            /** Invalidated Runs */
+            invalidated_runs: number;
+            /** Questions */
+            questions: number;
+            /** Runs */
+            runs: number;
+            /** Scored Runs */
+            scored_runs: number;
+            /** Skipped */
+            skipped: number;
+            /** Topic Id */
+            topic_id: string;
+            /** Topic Title */
+            topic_title: string;
+            /** Total Seconds */
+            total_seconds: number;
+        };
+        /** SectionalTotalsOut */
+        SectionalTotalsOut: {
+            /** Accuracy Pct */
+            accuracy_pct: number | null;
+            /** Attempted */
+            attempted: number;
+            /** Avg Seconds Per Question */
+            avg_seconds_per_question: number | null;
+            /** Correct */
+            correct: number;
+            /** Incorrect */
+            incorrect: number;
+            /** Invalidated Runs */
+            invalidated_runs: number;
+            /** Questions */
+            questions: number;
+            /** Runs */
+            runs: number;
+            /** Scored Runs */
+            scored_runs: number;
+            /** Skipped */
+            skipped: number;
+            /** Total Seconds */
+            total_seconds: number;
         };
         /**
          * SeenIn
@@ -32451,6 +32575,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SectionalRunOut"] | null;
+                };
+            };
+        };
+    };
+    sectional_aggregate_pyq_sectional_aggregate_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SectionalAggregateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

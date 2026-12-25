@@ -267,12 +267,12 @@ def test_no_supported_sentence_means_no_answer(app):
     assert "no direct answer" in app.ask()["notice"]
 
 
-def test_the_request_holds_only_the_question_and_passages(app):
+def test_the_request_holds_the_question_passages_and_context_pack(app):
     app.local_model()
     app.script.replies = [reply(SPEAKER)]
     app.ask()
     system, user = app.script.calls[0]
-    assert "data" in system.content and "Student profile" not in system.content
+    assert "data" in system.content and "Student profile" in system.content and "STUDENT:" in system.content
     data = json.loads(user.content)
     assert set(data) == {"question", "earlier", "passages"} and data["earlier"] == []
     assert data["passages"][0]["id"] == "S1" and "Speaker" in data["passages"][0]["text"]

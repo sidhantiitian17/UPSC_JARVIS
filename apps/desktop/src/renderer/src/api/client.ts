@@ -256,6 +256,7 @@ export type PyqPracticeInsights = Schemas['PracticeInsightsOut']
 export type PyqSectionalRun = Schemas['SectionalRunOut']
 export type PyqSectionalTopic = Schemas['SectionalTopicOut']
 export type PyqSectionalStart = Schemas['SectionalStartIn']
+export type PyqSectionalAggregate = Schemas['SectionalAggregateOut']
 export type PyqBouncer = Schemas['BouncerOut']
 export type PyqBouncerMark = Schemas['BouncerMarkOut']
 export type ThreePassPlan = Schemas['ThreePassPlanOut']
@@ -319,6 +320,8 @@ export const getActiveSectional = (): Promise<PyqSectionalRun | null> =>
   api('GET', '/pyq/sectional/active')
 export const getLatestSectional = (): Promise<PyqSectionalRun | null> =>
   api('GET', '/pyq/sectional/latest')
+export const getSectionalAggregate = (): Promise<PyqSectionalAggregate> =>
+  api('GET', '/pyq/sectional/aggregate')
 export const startSectional = (body: PyqSectionalStart): Promise<PyqSectionalRun> =>
   api('POST', '/pyq/sectional', body)
 export const chooseSectional = (
