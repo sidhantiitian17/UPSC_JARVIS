@@ -33,6 +33,24 @@ Feature: Recall gate question generation
     And only the questions from the pages read are scored against the pass mark
     And the gate says how each part counts
 
+  Scenario: Due cards are interleaved between scored questions, presentation only
+    Given a gate with a due-card target above zero
+    Then optional due-review slots are spread between the scored questions
+    And answering, rating or skipping one changes no gate score, XP or coverage
+    And a slot never appears before the first scored answer is shown
+
+  Scenario: Same-subject due cards fill a related shortage
+    Given fewer exact-tag due cards than the due target
+    Then due cards from earlier finished reading under the same subject fill the gap
+    And they are labelled as same-subject fill, after every exact-tag card
+    And due cards from another subject, or with no current tag, are never offered
+
+  Scenario: Application preparation retries once at the gate and labels each kind
+    Given writing application questions failed while the session was still running
+    When the gate opens over the same range
+    Then the model is asked once more before blanks fill the part
+    And every shown question is labelled application or source-text blank, not scored
+
   Scenario: Application questions need an exact quote and a passing check
     Given a study AI is allowed and wrote application questions from the range
     Then each kept question names one chunk in the range and stores an exact quote from it
