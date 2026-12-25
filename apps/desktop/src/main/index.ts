@@ -16,7 +16,7 @@ import {
 } from 'electron'
 import { existsSync, lstatSync, readFileSync, writeFileSync, renameSync, unlinkSync } from 'fs'
 import { randomBytes } from 'crypto'
-import { join } from 'path'
+import { isAbsolute, join, relative } from 'path'
 import { pathToFileURL } from 'node:url'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
@@ -46,6 +46,9 @@ import {
   RESTORE_OPEN,
   RESTORE_SAVE
 } from './study-restore'
+import { createFullCopyClient, type FullCopyClient } from './full-copy-client'
+import { createStudyProfiles } from './study-profile'
+import { createStudySwitch, provideStudySwitch, RESTORED_OPEN } from './study-switch'
 import {
   createLocalDocumentInboxSession,
   isLocalDocumentInboxMainFrame
@@ -94,6 +97,10 @@ let sidecar: RunningSidecar | null = null
 let supervisor: ReturnType<typeof superviseSidecar> | null = null
 let proxy: ReturnType<typeof createApiProxy> | null = null
 let restoreClient: ReturnType<typeof createRestoreClient> | null = null
+let fullCopy: FullCopyClient | null = null
+// Set once the app is ready and owns the single instance lock.
+let profiles: ReturnType<typeof createStudyProfiles> | null = null
+let studySwitch: ReturnType<typeof createStudySwitch> | null = null
 let backupWriter: ReturnType<typeof createBackupWriter> | null = null
 let sidecarState: SidecarState = { ready: false }
 let secretStore: ReturnType<typeof createSecretStore> | null = null
@@ -185,9 +192,9 @@ async function syncFocusGuardSetting(): Promise<void> {
   }
 }
 
-async function launchSidecar(backupToken: string): Promise<RunningSidecar> {
+async function launchSidecar(backupToken: string, dataDir: string): Promise<RunningSidecar> {
   const baseEnv: Record<string, string> = {
-    JARVIS_DATA_DIR: app.getPath('userData'),
+    JARVIS_DATA_DIR: dataDir,
     JARVIS_BACKUP_TOKEN: backupToken,
     ...(process.argv.includes(SAFE_MODE_FLAG) ? { JARVIS_MODS_SAFE_MODE: '1' } : {})
   }
@@ -208,11 +215,15 @@ async function launchSidecar(backupToken: string): Promise<RunningSidecar> {
 
 function bootSidecar(): void {
   let backupToken = ''
+  const { folder: dataDir, trial } = profiles?.begin() ?? {
+    folder: app.getPath('userData'),
+    trial: false
+  }
   supervisor = superviseSidecar({
     start: async () => {
       backupToken = randomBytes(32).toString('hex')
       try {
-        return await launchSidecar(backupToken)
+        return await launchSidecar(backupToken, dataDir)
       } catch (e) {
         // A missing or incomplete packaged resource will not fix itself on a retry.
         if (e instanceof Error && /packaged|JARVIS_SIDECAR_BIN/i.test(e.message))
@@ -220,6 +231,7 @@ function bootSidecar(): void {
         throw e
       }
     },
+    ...(trial ? { maxRestarts: 1 } : {}),
     onReady: async (running) => {
       sidecar = running
       proxy = createApiProxy({ baseUrl: running.baseUrl, token: running.token, fetchImpl: fetch })
@@ -231,15 +243,32 @@ function bootSidecar(): void {
       }
       backupWriter = createBackupWriter(backupOptions)
       restoreClient = createRestoreClient(backupOptions)
+      fullCopy = createFullCopyClient(backupOptions)
+      if (trial) {
+        // Health alone does not prove that the records of a switched database can be read.
+        const res = await proxy({ method: 'GET', path: '/privacy/summary' })
+        if (res.status !== 200) throw new Error('the restored study records could not be read')
+        profiles?.succeed()
+      }
       await pushSecretsToSidecar()
       await syncFocusGuardSetting()
       sidecarState = { ready: true }
+      for (const window of BrowserWindow.getAllWindows())
+        if (!window.webContents.isLoading()) void studySwitch?.applyLectures(window.webContents)
     },
     onDown: (error) => {
       sidecar = null
       proxy = null
       backupWriter = null
       restoreClient = null
+      fullCopy = null
+      if (error && !quitting && profiles?.trying()) {
+        profiles.fail()
+        supervisor?.stop()
+        sidecarState = { ready: false }
+        bootSidecar()
+        return
+      }
       sidecarState = error ? { ready: false, error } : { ready: false }
     }
   })
@@ -284,6 +313,10 @@ function createWindow(): void {
   mainWindow.webContents.on('will-navigate', (event, url) => {
     const current = mainWindow.webContents.getURL()
     if (url !== current && !url.startsWith(current.split('#')[0])) event.preventDefault()
+  })
+
+  mainWindow.webContents.on('did-finish-load', () => {
+    if (sidecarState.ready) void studySwitch?.applyLectures(mainWindow.webContents)
   })
 
   if (devUrl) {
@@ -588,6 +621,35 @@ app.whenReady().then(() => {
   })
 
   const backupDialog = createBackupDialogLock()
+  profiles = createStudyProfiles({
+    root: app.getPath('userData'),
+    now: () => new Date(),
+    random: () => randomBytes(4).toString('hex')
+  })
+  studySwitch = createStudySwitch({
+    profiles,
+    client: () => (sidecarState.ready ? fullCopy : null),
+    lock: backupDialog,
+    ask: async (win, options) =>
+      (await dialog.showMessageBox(win, options)).response === 1 && !win.isDestroyed(),
+    chooseZip: async (win) => {
+      const res = await dialog.showSaveDialog(win, {
+        ...BACKUP_SAVE,
+        title: 'Save full study copy',
+        defaultPath: 'jarvis-full-copy.zip'
+      })
+      return res.canceled ? null : (res.filePath ?? null)
+    },
+    chooseDatabase: async (win) => {
+      const res = await dialog.showOpenDialog(win, RESTORED_OPEN)
+      return res.canceled ? null : (res.filePaths[0] ?? null)
+    },
+    restart: () => {
+      app.relaunch({ args: process.argv.slice(1).filter((arg) => arg !== LOGIN_FLAG) })
+      app.quit()
+    }
+  })
+  provideStudySwitch(studySwitch)
   const exportBackup = createBackupFlow<BrowserWindow | null>({
     confirm: async (win) => {
       const res = win
@@ -649,8 +711,11 @@ app.whenReady().then(() => {
         : await dialog.showOpenDialog(RESTORE_OPEN)
       return res.canceled ? null : (res.filePaths[0] ?? null)
     },
-    inspect: (archive) =>
-      restoreClient ? restoreClient.inspect(archive) : Promise.resolve({ kind: 'unavailable' }),
+    inspect: async (archive) => {
+      if (!restoreClient || !fullCopy) return { kind: 'unavailable' }
+      const small = await restoreClient.inspect(archive)
+      return small.kind === 'invalid' ? fullCopy.inspect(archive) : small
+    },
     chooseOutput: async (win) => {
       const res = win
         ? await dialog.showSaveDialog(win, RESTORE_SAVE)
@@ -664,10 +729,17 @@ app.whenReady().then(() => {
         : await dialog.showMessageBox(options)
       return res.response === 1
     },
-    restore: (archive, output, preview) =>
-      restoreClient
-        ? restoreClient.restore(archive, output, preview)
-        : Promise.resolve('unavailable')
+    restore: async (archive, output, preview) => {
+      // The app's own folder also holds the databases that are not in use.
+      const inApp = relative(app.getPath('userData'), output)
+      if (!inApp.startsWith('..') && !isAbsolute(inApp)) return 'invalid'
+      if (!restoreClient || !fullCopy) return 'unavailable'
+      const result = await ('manifest_sha256' in preview
+        ? fullCopy.restore(archive, output, preview)
+        : restoreClient.restore(archive, output, preview))
+      if (result === 'restored') studySwitch?.noteRestored(output)
+      return result
+    }
   })
   ipcMain.handle('backup:restore', (event) => {
     assertTrusted(event.senderFrame?.url)
@@ -899,6 +971,7 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
   quitting = true
+  profiles?.flush()
   reminder?.stop()
   focusGuardRef?.setSessionActive(false)
   focusGuardRef?.stop()
