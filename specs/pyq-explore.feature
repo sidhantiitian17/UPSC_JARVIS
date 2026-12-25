@@ -22,3 +22,9 @@ Feature: Explore local UPSC Prelims questions without revealing answers
     When the learner opens it from the results
     Then the same question opens
     And a link to an older revision is still refused
+
+  Scenario: Search by words
+    When the learner searches with one or more words
+    Then a question matches when its stem and options together hold every word, in any order
+    And a word matches at the start of a word and in its singular or plural form, never inside another word
+    And connecting words such as "of" and "the" are not required
