@@ -3885,6 +3885,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/privacy/backup/full": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Full Copy */
+        post: operations["start_full_copy_privacy_backup_full_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/privacy/backup/full/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Inspect Full */
+        post: operations["inspect_full_privacy_backup_full_inspect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/privacy/backup/full/job": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Full Copy Job */
+        get: operations["full_copy_job_privacy_backup_full_job_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/privacy/backup/full/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Plan Full Copy */
+        post: operations["plan_full_copy_privacy_backup_full_plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/privacy/backup/full/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Full Restore */
+        post: operations["start_full_restore_privacy_backup_full_restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/privacy/backup/inspect": {
         parameters: {
             query?: never;
@@ -3913,6 +3998,26 @@ export interface paths {
         put?: never;
         /** Restore Archive */
         post: operations["restore_archive_privacy_backup_restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/privacy/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stage
+         * @description Prepare a restored database for the next start. The desktop decides whether it is opened.
+         */
+        post: operations["stage_privacy_profile_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9265,6 +9370,104 @@ export interface components {
             /** Topic */
             topic: string;
         };
+        /** FullCopyCreateIn */
+        FullCopyCreateIn: {
+            /** Lectures */
+            lectures?: {
+                [key: string]: string;
+            }[] | null;
+            /** Notes */
+            notes: boolean;
+            /** Output */
+            output: string;
+            /** Pdfs */
+            pdfs: boolean;
+        };
+        /** FullCopyJobOut */
+        FullCopyJobOut: {
+            /**
+             * Done
+             * @default 0
+             */
+            done: number;
+            /** Message */
+            message?: string | null;
+            result?: components["schemas"]["FullCopyResult"] | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "idle" | "running" | "done" | "failed";
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
+        /** FullCopyPlanOut */
+        FullCopyPlanOut: {
+            /** Database Bytes */
+            database_bytes: number;
+            /** Missing Pdfs */
+            missing_pdfs: number;
+            /** Note Bytes */
+            note_bytes: number;
+            /** Notes */
+            notes: number;
+            /** Pdf Bytes */
+            pdf_bytes: number;
+            /** Pdfs */
+            pdfs: number;
+            /** Skipped Notes */
+            skipped_notes: number;
+            /** Vault Found */
+            vault_found: boolean;
+        };
+        /** FullCopyPreview */
+        FullCopyPreview: {
+            /** Current Schema Version */
+            current_schema_version: number;
+            /** Database Bytes */
+            database_bytes: number;
+            /** Format Version */
+            format_version: number;
+            /** Lectures */
+            lectures: boolean;
+            /** Manifest Sha256 */
+            manifest_sha256: string;
+            /** Note Bytes */
+            note_bytes: number;
+            /** Notes */
+            notes: number;
+            /** Pdf Bytes */
+            pdf_bytes: number;
+            /** Pdfs */
+            pdfs: number;
+            /** Schema Version */
+            schema_version: number;
+        };
+        /** FullCopyRestoreIn */
+        FullCopyRestoreIn: {
+            /**
+             * Approve Upgrade
+             * @default false
+             */
+            approve_upgrade: boolean;
+            /** Archive */
+            archive: string;
+            /** Output */
+            output: string;
+            preview: components["schemas"]["FullCopyPreview"];
+        };
+        /** FullCopyResult */
+        FullCopyResult: {
+            /** Left Out */
+            left_out: number;
+            /** Notes */
+            notes: number;
+            /** Pdfs */
+            pdfs: number;
+        };
         /**
          * GateMix
          * @description How many questions each part has. Only `scored` counts toward the pass mark.
@@ -12189,6 +12392,18 @@ export interface components {
              * @enum {string}
              */
             today_priority: "balanced" | "plan-first" | "review-first";
+        };
+        /** ProfileStageIn */
+        ProfileStageIn: {
+            /** Database */
+            database: string;
+            /** Profile */
+            profile: string;
+        };
+        /** ProfileStageOut */
+        ProfileStageOut: {
+            /** Lectures */
+            lectures: boolean;
         };
         /** ProgressOut */
         ProgressOut: {
@@ -25064,6 +25279,173 @@ export interface operations {
             };
         };
     };
+    start_full_copy_privacy_backup_full_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-jarvis-backup-token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FullCopyCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullCopyJobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    inspect_full_privacy_backup_full_inspect_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-jarvis-backup-token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupInspectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullCopyPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    full_copy_job_privacy_backup_full_job_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-jarvis-backup-token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullCopyJobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plan_full_copy_privacy_backup_full_plan_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-jarvis-backup-token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullCopyPlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_full_restore_privacy_backup_full_restore_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-jarvis-backup-token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FullCopyRestoreIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullCopyJobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     inspect_archive_privacy_backup_inspect_post: {
         parameters: {
             query?: never;
@@ -25121,6 +25503,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BackupRestoreOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stage_privacy_profile_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-jarvis-backup-token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileStageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileStageOut"];
                 };
             };
             /** @description Validation Error */

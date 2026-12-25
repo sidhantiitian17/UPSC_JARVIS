@@ -8106,6 +8106,271 @@
         "title": "FrozenSlot",
         "type": "object"
       },
+      "FullCopyCreateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "lectures": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lectures"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "boolean"
+          },
+          "output": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Output",
+            "type": "string"
+          },
+          "pdfs": {
+            "title": "Pdfs",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "output",
+          "pdfs",
+          "notes"
+        ],
+        "title": "FullCopyCreateIn",
+        "type": "object"
+      },
+      "FullCopyJobOut": {
+        "properties": {
+          "done": {
+            "default": 0,
+            "title": "Done",
+            "type": "integer"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FullCopyResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "idle",
+              "running",
+              "done",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "FullCopyJobOut",
+        "type": "object"
+      },
+      "FullCopyPlanOut": {
+        "properties": {
+          "database_bytes": {
+            "title": "Database Bytes",
+            "type": "integer"
+          },
+          "missing_pdfs": {
+            "title": "Missing Pdfs",
+            "type": "integer"
+          },
+          "note_bytes": {
+            "title": "Note Bytes",
+            "type": "integer"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "integer"
+          },
+          "pdf_bytes": {
+            "title": "Pdf Bytes",
+            "type": "integer"
+          },
+          "pdfs": {
+            "title": "Pdfs",
+            "type": "integer"
+          },
+          "skipped_notes": {
+            "title": "Skipped Notes",
+            "type": "integer"
+          },
+          "vault_found": {
+            "title": "Vault Found",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "database_bytes",
+          "pdfs",
+          "pdf_bytes",
+          "missing_pdfs",
+          "vault_found",
+          "notes",
+          "note_bytes",
+          "skipped_notes"
+        ],
+        "title": "FullCopyPlanOut",
+        "type": "object"
+      },
+      "FullCopyPreview": {
+        "additionalProperties": false,
+        "properties": {
+          "current_schema_version": {
+            "minimum": 1.0,
+            "title": "Current Schema Version",
+            "type": "integer"
+          },
+          "database_bytes": {
+            "exclusiveMinimum": 0.0,
+            "title": "Database Bytes",
+            "type": "integer"
+          },
+          "format_version": {
+            "minimum": 2.0,
+            "title": "Format Version",
+            "type": "integer"
+          },
+          "lectures": {
+            "title": "Lectures",
+            "type": "boolean"
+          },
+          "manifest_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Manifest Sha256",
+            "type": "string"
+          },
+          "note_bytes": {
+            "minimum": 0.0,
+            "title": "Note Bytes",
+            "type": "integer"
+          },
+          "notes": {
+            "minimum": 0.0,
+            "title": "Notes",
+            "type": "integer"
+          },
+          "pdf_bytes": {
+            "minimum": 0.0,
+            "title": "Pdf Bytes",
+            "type": "integer"
+          },
+          "pdfs": {
+            "minimum": 0.0,
+            "title": "Pdfs",
+            "type": "integer"
+          },
+          "schema_version": {
+            "minimum": 1.0,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "format_version",
+          "schema_version",
+          "current_schema_version",
+          "database_bytes",
+          "pdfs",
+          "pdf_bytes",
+          "notes",
+          "note_bytes",
+          "lectures",
+          "manifest_sha256"
+        ],
+        "title": "FullCopyPreview",
+        "type": "object"
+      },
+      "FullCopyRestoreIn": {
+        "additionalProperties": false,
+        "properties": {
+          "approve_upgrade": {
+            "default": false,
+            "title": "Approve Upgrade",
+            "type": "boolean"
+          },
+          "archive": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Archive",
+            "type": "string"
+          },
+          "output": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Output",
+            "type": "string"
+          },
+          "preview": {
+            "$ref": "#/components/schemas/FullCopyPreview"
+          }
+        },
+        "required": [
+          "archive",
+          "output",
+          "preview"
+        ],
+        "title": "FullCopyRestoreIn",
+        "type": "object"
+      },
+      "FullCopyResult": {
+        "properties": {
+          "left_out": {
+            "title": "Left Out",
+            "type": "integer"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "integer"
+          },
+          "pdfs": {
+            "title": "Pdfs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pdfs",
+          "notes",
+          "left_out"
+        ],
+        "title": "FullCopyResult",
+        "type": "object"
+      },
       "GateMix": {
         "description": "How many questions each part has. Only `scored` counts toward the pass mark.",
         "properties": {
@@ -16755,6 +17020,42 @@
           }
         },
         "title": "Profile",
+        "type": "object"
+      },
+      "ProfileStageIn": {
+        "additionalProperties": false,
+        "properties": {
+          "database": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Database",
+            "type": "string"
+          },
+          "profile": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Profile",
+            "type": "string"
+          }
+        },
+        "required": [
+          "database",
+          "profile"
+        ],
+        "title": "ProfileStageIn",
+        "type": "object"
+      },
+      "ProfileStageOut": {
+        "properties": {
+          "lectures": {
+            "title": "Lectures",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "lectures"
+        ],
+        "title": "ProfileStageOut",
         "type": "object"
       },
       "ProgressOut": {
@@ -42065,6 +42366,281 @@
         ]
       }
     },
+    "/privacy/backup/full": {
+      "post": {
+        "operationId": "start_full_copy_privacy_backup_full_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-jarvis-backup-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Jarvis-Backup-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FullCopyCreateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullCopyJobOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Full Copy",
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
+    "/privacy/backup/full/inspect": {
+      "post": {
+        "operationId": "inspect_full_privacy_backup_full_inspect_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-jarvis-backup-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Jarvis-Backup-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupInspectIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullCopyPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Inspect Full",
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
+    "/privacy/backup/full/job": {
+      "get": {
+        "operationId": "full_copy_job_privacy_backup_full_job_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-jarvis-backup-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Jarvis-Backup-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullCopyJobOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Full Copy Job",
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
+    "/privacy/backup/full/plan": {
+      "post": {
+        "operationId": "plan_full_copy_privacy_backup_full_plan_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-jarvis-backup-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Jarvis-Backup-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullCopyPlanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Plan Full Copy",
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
+    "/privacy/backup/full/restore": {
+      "post": {
+        "operationId": "start_full_restore_privacy_backup_full_restore_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-jarvis-backup-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Jarvis-Backup-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FullCopyRestoreIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullCopyJobOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Full Restore",
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
     "/privacy/backup/inspect": {
       "post": {
         "operationId": "inspect_archive_privacy_backup_inspect_post",
@@ -42178,6 +42754,66 @@
           }
         },
         "summary": "Restore Archive",
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
+    "/privacy/profile": {
+      "post": {
+        "description": "Prepare a restored database for the next start. The desktop decides whether it is opened.",
+        "operationId": "stage_privacy_profile_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-jarvis-backup-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Jarvis-Backup-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileStageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileStageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stage",
         "tags": [
           "privacy"
         ]
