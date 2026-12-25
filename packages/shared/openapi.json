@@ -25047,6 +25047,34 @@
         "title": "SecretOut",
         "type": "object"
       },
+      "SectionalAggregateOut": {
+        "properties": {
+          "combined": {
+            "$ref": "#/components/schemas/SectionalTotalsOut"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/SectionalHistoryOut"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/SectionalTopicTotalsOut"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "combined",
+          "topics",
+          "history"
+        ],
+        "title": "SectionalAggregateOut",
+        "type": "object"
+      },
       "SectionalChoiceIn": {
         "additionalProperties": false,
         "properties": {
@@ -25201,6 +25229,136 @@
           "outcome"
         ],
         "title": "SectionalGradedItem",
+        "type": "object"
+      },
+      "SectionalHistoryGrade": {
+        "properties": {
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          },
+          "incorrect": {
+            "title": "Incorrect",
+            "type": "integer"
+          },
+          "max_points_thirds": {
+            "title": "Max Points Thirds",
+            "type": "integer"
+          },
+          "points_thirds": {
+            "title": "Points Thirds",
+            "type": "integer"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "points_thirds",
+          "max_points_thirds",
+          "correct",
+          "incorrect",
+          "skipped"
+        ],
+        "title": "SectionalHistoryGrade",
+        "type": "object"
+      },
+      "SectionalHistoryOut": {
+        "properties": {
+          "accuracy_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy Pct"
+          },
+          "duration_seconds": {
+            "title": "Duration Seconds",
+            "type": "number"
+          },
+          "finished_at": {
+            "title": "Finished At",
+            "type": "string"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SectionalHistoryGrade"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rubric": {
+            "enum": [
+              "negative_third",
+              "no_penalty"
+            ],
+            "title": "Rubric",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "seconds_per_question": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds Per Question"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "timed_out",
+              "finished",
+              "invalidated"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "topic_id": {
+            "title": "Topic Id",
+            "type": "string"
+          },
+          "topic_title": {
+            "title": "Topic Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "topic_id",
+          "topic_title",
+          "size",
+          "rubric",
+          "status",
+          "started_at",
+          "finished_at",
+          "duration_seconds",
+          "seconds_per_question",
+          "accuracy_pct",
+          "result"
+        ],
+        "title": "SectionalHistoryOut",
         "type": "object"
       },
       "SectionalItemOut": {
@@ -25441,6 +25599,170 @@
           "eligible"
         ],
         "title": "SectionalTopicOut",
+        "type": "object"
+      },
+      "SectionalTopicTotalsOut": {
+        "properties": {
+          "accuracy_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy Pct"
+          },
+          "attempted": {
+            "title": "Attempted",
+            "type": "integer"
+          },
+          "avg_seconds_per_question": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Seconds Per Question"
+          },
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          },
+          "incorrect": {
+            "title": "Incorrect",
+            "type": "integer"
+          },
+          "invalidated_runs": {
+            "title": "Invalidated Runs",
+            "type": "integer"
+          },
+          "questions": {
+            "title": "Questions",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "scored_runs": {
+            "title": "Scored Runs",
+            "type": "integer"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "topic_id": {
+            "title": "Topic Id",
+            "type": "string"
+          },
+          "topic_title": {
+            "title": "Topic Title",
+            "type": "string"
+          },
+          "total_seconds": {
+            "title": "Total Seconds",
+            "type": "number"
+          }
+        },
+        "required": [
+          "runs",
+          "scored_runs",
+          "invalidated_runs",
+          "questions",
+          "attempted",
+          "correct",
+          "incorrect",
+          "skipped",
+          "accuracy_pct",
+          "total_seconds",
+          "avg_seconds_per_question",
+          "topic_id",
+          "topic_title"
+        ],
+        "title": "SectionalTopicTotalsOut",
+        "type": "object"
+      },
+      "SectionalTotalsOut": {
+        "properties": {
+          "accuracy_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy Pct"
+          },
+          "attempted": {
+            "title": "Attempted",
+            "type": "integer"
+          },
+          "avg_seconds_per_question": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Seconds Per Question"
+          },
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          },
+          "incorrect": {
+            "title": "Incorrect",
+            "type": "integer"
+          },
+          "invalidated_runs": {
+            "title": "Invalidated Runs",
+            "type": "integer"
+          },
+          "questions": {
+            "title": "Questions",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "scored_runs": {
+            "title": "Scored Runs",
+            "type": "integer"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "total_seconds": {
+            "title": "Total Seconds",
+            "type": "number"
+          }
+        },
+        "required": [
+          "runs",
+          "scored_runs",
+          "invalidated_runs",
+          "questions",
+          "attempted",
+          "correct",
+          "incorrect",
+          "skipped",
+          "accuracy_pct",
+          "total_seconds",
+          "avg_seconds_per_question"
+        ],
+        "title": "SectionalTotalsOut",
         "type": "object"
       },
       "SeenIn": {
@@ -52512,6 +52834,51 @@
           }
         },
         "summary": "Active Sectional",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/sectional/aggregate": {
+      "get": {
+        "operationId": "sectional_aggregate_pyq_sectional_aggregate_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SectionalAggregateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sectional Aggregate",
         "tags": [
           "pyq"
         ]
