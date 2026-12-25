@@ -1,0 +1,186 @@
+// @vitest-environment node
+import { createServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { createSecretStore, type SafeStorageLike } from './secret-store'
+import {
+  TELEGRAM_TOKEN_SECRET,
+  createTelegramNudgeService,
+  formatPlanNudge,
+  normalizeTelegramNudgeSettings
+} from './telegram-nudges'
+
+const FAKE_TOKEN = '123456:TEST-FAKE-TOKEN'
+
+function fakeSafeStorage(available = true): SafeStorageLike {
+  return {
+    isEncryptionAvailable: () => available,
+    encryptString: (plain) => Buffer.from(`enc:${plain}`, 'utf-8'),
+    decryptString: (buf) => {
+      const s = buf.toString('utf-8')
+      if (!s.startsWith('enc:')) throw new Error('bad ciphertext')
+      return s.slice(4)
+    }
+  }
+}
+
+async function startFakeTelegram(status = 200, okBody = true): Promise<{
+  url: string
+  requests: { path: string; body: Record<string, unknown> }[]
+  close: () => Promise<void>
+}> {
+  const requests: { path: string; body: Record<string, unknown> }[] = []
+  const server: Server = createServer((req, res) => {
+    let raw = ''
+    req.on('data', (chunk) => (raw += chunk))
+    req.on('end', () => {
+      requests.push({
+        path: req.url ?? '',
+        body: raw ? (JSON.parse(raw) as Record<string, unknown>) : {}
+      })
+      res.writeHead(status, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify({ ok: okBody }))
+    })
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const port = (server.address() as AddressInfo).port
+  return {
+    url: `http://127.0.0.1:${port}`,
+    requests,
+    close: () => new Promise<void>((resolve) => server.close(() => resolve()))
+  }
+}
+
+const dirs: string[] = []
+function tempStore(available = true) {
+  const dir = mkdtempSync(join(tmpdir(), 'jarvis-tg-'))
+  dirs.push(dir)
+  return { dir, store: createSecretStore({ dir, safeStorage: fakeSafeStorage(available) }) }
+}
+
+afterEach(() => {
+  while (dirs.length) rmSync(dirs.pop()!, { recursive: true, force: true })
+})
+
+describe('telegram phone nudges (M13.8)', () => {
+  it('defaults off and fails closed on invalid settings', () => {
+    expect(normalizeTelegramNudgeSettings(undefined)).toEqual({ enabled: false, chatId: null })
+    expect(normalizeTelegramNudgeSettings({ enabled: 'yes', chatId: 'abc' })).toEqual({
+      enabled: false,
+      chatId: null
+    })
+    expect(normalizeTelegramNudgeSettings({ enabled: true, chatId: '-1001234567890' })).toEqual({
+      enabled: true,
+      chatId: '-1001234567890'
+    })
+  })
+
+  it('stores token only via safeStorage encryption and refuses when unavailable', () => {
+    const unavailable = tempStore(false)
+    const svcFail = createTelegramNudgeService({ secretStore: unavailable.store })
+    expect(() => svcFail.setToken(FAKE_TOKEN)).toThrow('encryption-unavailable')
+
+    const ok = tempStore(true)
+    const svc = createTelegramNudgeService({ secretStore: ok.store })
+    svc.setToken(FAKE_TOKEN)
+    expect(svc.getStatus()).toEqual({ enabled: false, chatId: null, hasToken: true })
+    expect(JSON.stringify(svc.getStatus())).not.toContain(FAKE_TOKEN)
+    const rawFile = readFileSync(join(ok.dir, 'secrets.json'), 'utf-8')
+    expect(rawFile).toContain(TELEGRAM_TOKEN_SECRET)
+    expect(rawFile).not.toContain(FAKE_TOKEN)
+  })
+
+  it('does not call Telegram while disabled (default off)', async () => {
+    const tg = await startFakeTelegram()
+    try {
+      const { store } = tempStore(true)
+      const svc = createTelegramNudgeService({ secretStore: store, apiBase: tg.url })
+      svc.setToken(FAKE_TOKEN)
+      expect(await svc.sendPlan([{ kind: 'study', minutes: 50, subject: 'Polity' }])).toEqual({
+        ok: false,
+        reason: 'disabled'
+      })
+      expect(
+        await svc.sendQuickMcq({
+          question: 'Which Article guarantees Equality before law?',
+          options: ['Art 12', 'Art 14', 'Art 19', 'Art 21'],
+          correctOptionId: 1
+        })
+      ).toEqual({ ok: false, reason: 'disabled' })
+      expect(tg.requests).toHaveLength(0)
+    } finally {
+      await tg.close()
+    }
+  })
+
+  it('sends plan summaries and quiz polls to a fake local Telegram server when enabled', async () => {
+    const tg = await startFakeTelegram()
+    try {
+      const { store } = tempStore(true)
+      const svc = createTelegramNudgeService({
+        secretStore: store,
+        apiBase: tg.url,
+        initial: { enabled: true, chatId: '123456789' }
+      })
+      svc.setToken(FAKE_TOKEN)
+
+      const planRes = await svc.sendPlan([
+        { kind: 'study', minutes: 50, subject: 'Polity', starts: '09:00', ends: '09:50' }
+      ])
+      expect(planRes).toEqual({ ok: true })
+      expect(tg.requests[0].path).toBe(`/bot${FAKE_TOKEN}/sendMessage`)
+      expect(tg.requests[0].body).toMatchObject({
+        chat_id: '123456789',
+        text: formatPlanNudge([
+          { kind: 'study', minutes: 50, subject: 'Polity', starts: '09:00', ends: '09:50' }
+        ])
+      })
+
+      const mcqRes = await svc.sendQuickMcq({
+        question: 'Which Article guarantees Equality before law?',
+        options: ['Art 12', 'Art 14', 'Art 19', 'Art 21'],
+        correctOptionId: 1,
+        explanation: 'Article 14 of the Constitution of India.'
+      })
+      expect(mcqRes).toEqual({ ok: true })
+      expect(tg.requests[1].path).toBe(`/bot${FAKE_TOKEN}/sendPoll`)
+      expect(tg.requests[1].body).toMatchObject({
+        chat_id: '123456789',
+        type: 'quiz',
+        correct_option_id: 1
+      })
+
+      expect(
+        await svc.sendQuickMcq({
+          question: 'Bad poll',
+          options: ['Only one'],
+          correctOptionId: 0
+        })
+      ).toEqual({ ok: false, reason: 'invalid_payload' })
+      expect(tg.requests).toHaveLength(2)
+    } finally {
+      await tg.close()
+    }
+  })
+
+  it('reports HTTP errors without leaking the bot token', async () => {
+    const tg = await startFakeTelegram(401, false)
+    try {
+      const { store } = tempStore(true)
+      const svc = createTelegramNudgeService({
+        secretStore: store,
+        apiBase: tg.url,
+        initial: { enabled: true, chatId: '123456789' }
+      })
+      svc.setToken(FAKE_TOKEN)
+      const res = await svc.sendPlan([{ kind: 'revision', minutes: 30 }])
+      expect(res).toEqual({ ok: false, reason: 'http_error', status: 401 })
+      expect(JSON.stringify(res)).not.toContain(FAKE_TOKEN)
+    } finally {
+      await tg.close()
+    }
+  })
+})
