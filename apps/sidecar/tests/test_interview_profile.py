@@ -204,3 +204,17 @@ def test_a_fact_needs_a_source_and_the_owners_tick(tmp_path):
     client.put(f"{path}/tick", json={"checked": True})
     assert client.put(f"{path}/tick", json={"checked": False}).json()["status"] == "not_checked"
     assert client.delete(path).status_code == 204 and client.delete(path).status_code == 404
+
+
+def test_the_privacy_panel_removes_profile_and_answers(tmp_path):
+    client = make(tmp_path)
+    save(client)
+    client.post("/interview/home-facts", json=FACT)
+    client.post("/interview/answers", json={"question": "Why?", "answer": "Because it helps."})
+    counts = {c["id"]: c["count"] for c in client.get("/privacy/summary").json()["categories"]}
+    assert (counts["interview_profile"], counts["interview_answers"]) == (2, 1)
+    for category in ("interview_profile", "interview_answers"):
+        assert client.delete(f"/privacy/{category}?confirm=yes").status_code == 200
+    assert client.get("/interview/profile").json()["saved_at"] is None
+    assert client.get("/interview/home-facts").json()["facts"] == []
+    assert client.get("/interview/answers").json() == []
