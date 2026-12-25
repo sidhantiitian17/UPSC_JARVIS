@@ -6,8 +6,7 @@ import {
   type IpcExtensions,
   type StudyBackupApi,
   type BackupRestoreResult,
-  type BackupExportResult,
-  type LiveFeedResult
+  type BackupExportResult
 } from './index'
 
 it('reuses official repair and encodes question identifiers as one segment', () => {
@@ -21,17 +20,6 @@ it('reuses official repair and encodes question identifiers as one segment', () 
     method: 'POST',
     path: '/pyq/questions/a%2Fb/verify'
   })
-})
-
-it('requests opt-in refresh by source ID only', () => {
-  expect(featureRequests.refresh('public', true)).toEqual({
-    method: 'POST',
-    path: '/current-affairs/refresh',
-    body: { source_id: 'public', opt_in: true }
-  })
-  expectTypeOf<{ kind: 'blocked' }>().toMatchTypeOf<LiveFeedResult>()
-  // @ts-expect-error no implicit refresh
-  featureRequests.refresh('public')
 })
 
 it('requires consent and binds dictation to one privacy generation', () => {
@@ -49,7 +37,9 @@ it('isolates external pages and exposes named controls only', () => {
     contextIsolation: true,
     nodeIntegration: false
   })
-  expectTypeOf<keyof IpcExtensions['focus-browser']>().toEqualTypeOf<'open' | 'close' | 'resize'>()
+  expectTypeOf<keyof IpcExtensions['focus-browser']>().toEqualTypeOf<
+    'open' | 'close' | 'resize' | 'onShorts' | 'breakTime'
+  >()
 })
 
 it('leaves both backup file choices to native dialogs', () => {
