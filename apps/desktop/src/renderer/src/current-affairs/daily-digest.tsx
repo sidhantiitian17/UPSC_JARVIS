@@ -6,6 +6,8 @@ import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { useGate } from '../gate/gate-host'
 import { DailyQuiz } from './daily-quiz'
+import { PasteArticle, PastedRow } from './paste-article'
+import { Quotes, SnapshotCard } from './snapshot-card'
 
 type Digest = components['schemas']['DailyDigestOut']
 type Story = components['schemas']['DailyStory']
@@ -37,7 +39,7 @@ function CurrentDigest({ day, revision, onLinksChanged }: Props): React.JSX.Elem
   const [digest, setDigest] = useState<Digest | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [busy, setBusy] = useState<'' | 'ai' | 'link'>('')
+  const [busy, setBusy] = useState<'' | 'ai' | 'link' | 'remove'>('')
   const [showAll, setShowAll] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const mounted = useRef(true)
@@ -104,7 +106,38 @@ function CurrentDigest({ day, revision, onLinksChanged }: Props): React.JSX.Elem
     }
   }
 
+  async function remove(id: string): Promise<void> {
+    if (busy || !digest?.day) return
+    setBusy('remove')
+    setError('')
+    try {
+      await api('DELETE', `/current-affairs/daily/pasted/${digest.day}/${id}`)
+      if (mounted.current) setAttempt((old) => old + 1)
+    } catch (failure) {
+      if (mounted.current)
+        setError(detail(failure, 'The snapshot could not be removed. Try again.'))
+    } finally {
+      if (mounted.current) setBusy('')
+    }
+  }
+
+  function pasted(result: Digest): void {
+    const here = !digest?.day || result.day === digest.day
+    if (here) setDigest(result)
+    setNotice(
+      [
+        here
+          ? 'Snapshot saved. The article text was not kept.'
+          : `Snapshot saved under ${result.day}. Choose that publication date to see it.`,
+        result.notice
+      ]
+        .filter(Boolean)
+        .join(' ')
+    )
+  }
+
   const stories = digest?.stories ?? []
+  const own = digest?.pasted ?? []
   const brief = stories.filter((story) => story.in_brief)
   const rest = stories.length - brief.length
   const everything = showAll || brief.length === 0
@@ -117,7 +150,7 @@ function CurrentDigest({ day, revision, onLinksChanged }: Props): React.JSX.Elem
           <h2 className="text-lg font-semibold">35-minute digest</h2>
           <p className="mt-1 text-sm text-muted">
             {digest?.day
-              ? `${digest.day} IST · ${plural(stories.length, 'story', 'stories')} from ${plural(digest.headline_count, 'headline')}. Most relevant first.`
+              ? `${digest.day} IST · ${plural(stories.length, 'story', 'stories')} from ${plural(digest.headline_count, 'headline')}. Grouped like a newspaper, most relevant first.`
               : 'The most relevant stories of a day, then a short quiz.'}
           </p>
         </div>
@@ -149,7 +182,7 @@ function CurrentDigest({ day, revision, onLinksChanged }: Props): React.JSX.Elem
           Sorting the saved news…
         </p>
       )}
-      {digest && stories.length === 0 && (
+      {digest && stories.length === 0 && own.length === 0 && (
         <p className="text-sm text-muted">Nothing to sort for this day yet.</p>
       )}
       {stories.length > 0 && brief.length === 0 && (
@@ -157,27 +190,46 @@ function CurrentDigest({ day, revision, onLinksChanged }: Props): React.JSX.Elem
           Nothing here looks relevant to the syllabus, so every story is shown.
         </p>
       )}
-      {visible.length > 0 && (
-        <ol className="divide-y divide-line">
-          {visible.map((story) => (
-            <StoryRow
-              key={`${story.source_id}:${story.url}`}
-              story={story}
-              onReported={() => {
-                setDigest(null)
-                setAttempt((n) => n + 1)
-              }}
-              busy={!!busy}
-              onAccept={(nodeId) => void accept(story, nodeId)}
-            />
-          ))}
-        </ol>
-      )}
+      {(digest?.topics ?? []).map((name) => {
+        const group = visible.filter((story) => story.snapshot.topic === name)
+        const mine = own.filter((story) => story.snapshot.topic === name)
+        if (group.length + mine.length === 0) return null
+        return (
+          <section key={name} aria-label={name}>
+            <h3 className="border-b border-line pb-1 text-sm font-semibold">
+              {name} <span className="font-normal text-muted">({group.length + mine.length})</span>
+            </h3>
+            <ol className="divide-y divide-line">
+              {mine.map((story) => (
+                <PastedRow
+                  key={story.id}
+                  story={story}
+                  busy={!!busy}
+                  onRemove={() => void remove(story.id)}
+                />
+              ))}
+              {group.map((story) => (
+                <StoryRow
+                  key={`${story.source_id}:${story.url}`}
+                  story={story}
+                  onReported={() => {
+                    setDigest(null)
+                    setAttempt((n) => n + 1)
+                  }}
+                  busy={!!busy}
+                  onAccept={(nodeId) => void accept(story, nodeId)}
+                />
+              ))}
+            </ol>
+          </section>
+        )
+      })}
       {brief.length > 0 && rest > 0 && (
         <Button aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
           {showAll ? 'Show only the brief' : `Show all (${rest} more)`}
         </Button>
       )}
+      {digest && <PasteArticle day={day || digest.day || ''} onSaved={pasted} />}
       {digest?.day && (digest.weak_topics.length > 0 || digest.unlinked_relevant > 0) && (
         <WeakTopics digest={digest} />
       )}
@@ -199,63 +251,19 @@ function StoryRow({
 }): React.JSX.Element {
   const { requestReader } = useGate()
   const others = story.sources.slice(1)
+  const { lines, lines_by, keywords } = story.snapshot
   return (
-    <li className="min-w-0 space-y-2 py-4">
-      <a
-        className={`break-words ${link}`}
-        href={story.url}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        {story.title}
-      </a>
-      <p className="break-words text-xs text-muted">
-        {story.sources[0]?.source_name} · Relevance {story.relevance} of 4
-        {story.relevance_by === 'ai' && ` by AI (rules: ${story.rule_relevance})`} · {story.reason}
-      </p>
-      <ReportWrong kind="digest" target={story.url} disabled={busy} onReported={onReported} />
-      {story.generated_summary.length > 0 ? (
-        <div className="text-sm">
-          <p className="text-xs font-medium">Generated by AI from the publisher summary</p>
-          <ul className="mt-1 list-disc space-y-1 pl-5">
-            {story.generated_summary.map((line) => (
-              <li key={line.text}>{line.text}</li>
-            ))}
-          </ul>
-          <details className="mt-1 text-xs text-muted">
-            <summary className="cursor-pointer">Publisher summary</summary>
-            <p className="mt-1 break-words">{story.publisher_summary}</p>
-          </details>
-        </div>
-      ) : (
-        story.publisher_summary && (
-          <p className="break-words text-sm text-muted">
-            Publisher summary: {story.publisher_summary}
-          </p>
-        )
-      )}
-      {others.length > 0 && (
-        <details className="text-xs text-muted">
-          <summary className="cursor-pointer">
-            {plural(others.length, 'similar headline')} merged
-          </summary>
-          <ul className="mt-1 space-y-1">
-            {others.map((source) => (
-              <li key={`${source.source_id}:${source.url}`}>
-                {source.source_name}:{' '}
-                <a className={link} href={source.url} target="_blank" rel="noopener noreferrer">
-                  {source.title}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-      {story.linked_topics.length > 0 && (
-        <p className="text-xs text-muted">
-          Your topics: {story.linked_topics.map((topic) => topic.title).join(', ')}
-        </p>
-      )}
+    <li className="min-w-0 space-y-2 py-3">
+      <SnapshotCard
+        title={story.title}
+        url={story.url}
+        meta={`${story.sources[0]?.source_name} · Relevance ${story.relevance} of 4${
+          story.relevance_by === 'ai' ? ` by AI (rules: ${story.rule_relevance})` : ''
+        }`}
+        lines={lines}
+        byAi={lines_by === 'ai'}
+        keywords={keywords}
+      />
       {story.read_first.map((gap) => (
         <div key={gap.node_id} className="rounded-lg border border-line p-3 text-sm">
           <p>
@@ -274,21 +282,52 @@ function StoryRow({
           )}
         </div>
       ))}
-      {story.suggested_topics.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-          <span>Suggested topics:</span>
-          {story.suggested_topics.map((topic) => (
-            <Button
-              key={topic.node_id}
-              disabled={busy}
-              aria-label={`Accept topic ${topic.title} for ${story.title}`}
-              onClick={() => onAccept(topic.node_id)}
-            >
-              Accept “{topic.title}”{topic.by === 'ai' && ' (AI)'}
-            </Button>
-          ))}
+      <details className="text-xs text-muted">
+        <summary className="cursor-pointer">
+          Details
+          {others.length > 0 && ` · ${plural(others.length, 'similar headline')} merged`}
+          {story.suggested_topics.length > 0 &&
+            ` · ${plural(story.suggested_topics.length, 'suggested topic')}`}
+        </summary>
+        <div className="mt-2 space-y-2">
+          <p className="break-words">{story.reason}</p>
+          {others.length > 0 && (
+            <ul className="space-y-1">
+              {others.map((source) => (
+                <li key={`${source.source_id}:${source.url}`}>
+                  {source.source_name}:{' '}
+                  <a className={link} href={source.url} target="_blank" rel="noopener noreferrer">
+                    {source.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+          {lines_by === 'ai' && lines.length > 0 && <Quotes lines={lines} />}
+          {story.publisher_summary && (
+            <p className="break-words">Publisher summary: {story.publisher_summary}</p>
+          )}
+          {story.linked_topics.length > 0 && (
+            <p>Your topics: {story.linked_topics.map((topic) => topic.title).join(', ')}</p>
+          )}
+          {story.suggested_topics.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span>Suggested topics:</span>
+              {story.suggested_topics.map((topic) => (
+                <Button
+                  key={topic.node_id}
+                  disabled={busy}
+                  aria-label={`Accept topic ${topic.title} for ${story.title}`}
+                  onClick={() => onAccept(topic.node_id)}
+                >
+                  Accept “{topic.title}”{topic.by === 'ai' && ' (AI)'}
+                </Button>
+              ))}
+            </div>
+          )}
+          <ReportWrong kind="digest" target={story.url} disabled={busy} onReported={onReported} />
         </div>
-      )}
+      </details>
     </li>
   )
 }

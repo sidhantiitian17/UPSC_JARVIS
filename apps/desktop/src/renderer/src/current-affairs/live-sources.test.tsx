@@ -27,6 +27,7 @@ const feed: Source = {
   name: 'Fictional Bureau',
   kind: 'feed',
   role: 'news',
+  link_only: false,
   feed_url: 'https://bureau.example/rss',
   catalogue_url: 'https://bureau.example/',
   copyright_url: 'https://bureau.example/terms',

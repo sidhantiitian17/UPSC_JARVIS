@@ -519,6 +519,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/current-affairs/daily/pasted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Paste Article */
+        post: operations["paste_article_current_affairs_daily_pasted_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-affairs/daily/pasted/{day}/{story_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Pasted */
+        delete: operations["remove_pasted_current_affairs_daily_pasted__day___story_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/current-affairs/daily/quiz": {
         parameters: {
             query?: never;
@@ -9596,6 +9630,8 @@ export interface components {
             kind: "feed" | "page" | "manual";
             /** Licence Note */
             licence_note: string;
+            /** Link Only */
+            link_only: boolean;
             live: components["schemas"]["LiveStatus"];
             /** Name */
             name: string;
@@ -9725,6 +9761,12 @@ export interface components {
             minutes: number;
             /** Notice */
             notice?: string | null;
+            /**
+             * Pasted
+             * @description Snapshots of articles the owner pasted
+             * @default []
+             */
+            pasted: components["schemas"]["PastedStory"][];
             /** Stories */
             stories: components["schemas"]["DailyStory"][];
             /**
@@ -9733,6 +9775,22 @@ export interface components {
              * @constant
              */
             timezone: "Asia/Kolkata";
+            /**
+             * Topics
+             * @description Newspaper topics in reading order
+             * @default [
+             *       "Polity & Governance",
+             *       "Economy",
+             *       "International Relations",
+             *       "Environment",
+             *       "Science & Tech",
+             *       "Social issues",
+             *       "Security",
+             *       "History & Culture",
+             *       "Other"
+             *     ]
+             */
+            topics: ("Polity & Governance" | "Economy" | "International Relations" | "Environment" | "Science & Tech" | "Social issues" | "Security" | "History & Culture" | "Other")[];
             /**
              * Unlinked Relevant
              * @description Relevant headlines of the week without a linked topic
@@ -9849,6 +9907,7 @@ export interface components {
             relevance_by: "owner" | "rules" | "ai";
             /** Rule Relevance */
             rule_relevance: number;
+            snapshot: components["schemas"]["Snapshot"];
             /** Source Id */
             source_id: string;
             /**
@@ -11685,6 +11744,19 @@ export interface components {
             steps: number;
         };
         JsonValue: unknown;
+        /** Keyword */
+        Keyword: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "act" | "scheme" | "body" | "figure" | "term" | "name";
+            /**
+             * Text
+             * @description Exactly as the saved text writes it
+             */
+            text: string;
+        };
         /** LabAttempt */
         LabAttempt: {
             /** At */
@@ -13856,6 +13928,45 @@ export interface components {
             source_id: string;
             /** Target Id */
             target_id: string;
+            /** Url */
+            url: string;
+        };
+        /** PastedIn */
+        PastedIn: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Text */
+            text: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /** Url */
+            url: string;
+            /**
+             * Use Ai
+             * @default false
+             */
+            use_ai: boolean;
+        };
+        /**
+         * PastedStory
+         * @description An article the owner pasted. Its text is not kept.
+         */
+        PastedStory: {
+            /** Id */
+            id: string;
+            /** Saved At */
+            saved_at: string;
+            snapshot: components["schemas"]["Snapshot"];
+            /** Source Name */
+            source_name: string;
+            /** Title */
+            title: string;
             /** Url */
             url: string;
         };
@@ -16559,6 +16670,24 @@ export interface components {
             /** Skipped */
             skipped: boolean;
         };
+        /** Snapshot */
+        Snapshot: {
+            /** Keywords */
+            keywords: components["schemas"]["Keyword"][];
+            /** Lines */
+            lines: components["schemas"]["SummaryLine"][];
+            /**
+             * Lines By
+             * @description text: sentences copied from the saved text
+             * @enum {string}
+             */
+            lines_by: "text" | "ai";
+            /**
+             * Topic
+             * @enum {string}
+             */
+            topic: "Polity & Governance" | "Economy" | "International Relations" | "Environment" | "Science & Tech" | "Social issues" | "Security" | "History & Culture" | "Other";
+        };
         /** SourceDay */
         SourceDay: {
             /**
@@ -17058,7 +17187,7 @@ export interface components {
         SummaryLine: {
             /**
              * Quote
-             * @description Exact words of the publisher summary behind this line
+             * @description Exact words of the saved text behind this line
              */
             quote: string;
             /** Text */
@@ -19972,6 +20101,71 @@ export interface operations {
                 "application/json": components["schemas"]["DailyIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyDigestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    paste_article_current_affairs_daily_pasted_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PastedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyDigestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_pasted_current_affairs_daily_pasted__day___story_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                day: string;
+                story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

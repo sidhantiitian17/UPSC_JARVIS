@@ -10,6 +10,7 @@ from jarvis.app import create_app
 from jarvis.current_affairs.digest import Headline, merge
 from jarvis.current_affairs.feeds import Entry
 from jarvis.current_affairs.service import insert_entries, remember_fetched, save_entries
+from jarvis.current_affairs.snapshot import TOPICS
 from jarvis.db.migrate import transaction
 from jarvis.llm import policy
 from jarvis.llm.types import ProviderResult
@@ -108,6 +109,7 @@ def titles(daily):
 def test_newest_day_in_india_is_the_default(app):
     assert app.daily() == {
         "day": None, "timezone": "Asia/Kolkata", "minutes": 35, "headline_count": 0, "stories": [],
+        "topics": list(TOPICS), "pasted": [],
         "weak_topics": [], "unlinked_relevant": 0, "ai_pending": 0, "notice": None,
     }  # fmt: skip
     app.news("Older bulletin", day="2026-12-20")
