@@ -8,6 +8,7 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
+from jarvis.ask import search as book_search
 from jarvis.brain.agent.registry import (
     Action,
     ActionError,
@@ -23,6 +24,7 @@ from jarvis.coverage.service import dashboard_today
 from jarvis.guards.service import status as guard_status
 from jarvis.library import annotations
 from jarvis.library.service import get_document, list_documents, page_chunks, search
+from jarvis.library.source_proof import local_source_path, verify_exact_chunks
 from jarvis.planner.service import planner_status
 from jarvis.review.fsrs_service import public_queue
 from jarvis.routers.settings import DEFAULT_BREAK_MINUTES, DEFAULT_FOCUS_MINUTES
@@ -147,11 +149,37 @@ def _search(ctx: Context, args: Query) -> Outcome:
 
 
 def _ask(ctx: Context, args: Query) -> Outcome:
-    # Agent control must not delegate to the separate Study AI provider. Use
-    # local extraction only; the agent's own scoped/capped turn may describe
-    # these excerpts if the owner allowed sharing. Normal Ask UI is unchanged.
-    found = _search(ctx, args)
-    return Outcome("Local search only; no AI-generated answer. " + found.summary, found.lines)
+    # Reuse the existing purely local question ranker rather than the generic
+    # keyword search (which also matches stop words). The agent must not call
+    # the independently configured Study AI. Normal Ask UI is unchanged.
+    found = book_search.find(ctx.conn, args.query, [])
+    prefix = "Local search only; no AI-generated answer. "
+    if found.strength < book_search.POSSIBLE or not found.passages:
+        return Outcome(prefix + "No sufficiently matching excerpts found.")
+    rows = []
+    unavailable = prefix + "The current PDF edition and indexed paragraph could not be verified."
+    try:
+        for row in found.passages[:3]:
+            document = get_document(ctx.conn, row["document_id"])
+            if not document or document["sha256"] != row["sha256"]:
+                return Outcome(unavailable)
+            # Refuse non-local/mapped/linked paths before the existing bounded
+            # verifier reads a PDF. Never include a path in the model result.
+            local_source_path(document["path"], canonical=True)
+            rows.append({**row, "path": document["path"]})
+    except (OSError, ValueError):
+        return Outcome(unavailable)
+    # One aggregate proof call retains the existing 32 MiB source-read bound.
+    # Do not release any stale or partly verified passage to an agent/model.
+    if not verify_exact_chunks(rows):
+        return Outcome(unavailable)
+    lines = [
+        f"Book #{row['document_id']} {row['title'][:80]}, page {row['page']} "
+        f"(edition sha256 {row['sha256']}): {' '.join(row['text'].split())[:300]}"
+        for row in rows
+    ]
+    label = "Matching" if found.strength >= book_search.STRONG else "Closest"
+    return Outcome(prefix + f"{label} verified excerpts ({len(lines)}).", lines)
 
 
 def _open_book(ctx: Context, args: Book) -> Outcome:

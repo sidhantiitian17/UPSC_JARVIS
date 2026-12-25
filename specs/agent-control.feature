@@ -145,5 +145,6 @@ Feature: An agent that operates the app from inside
 
   Scenario: Agent book lookup does not delegate to a different model
     When the agent performs a book question lookup
-    Then only matching local excerpts with book and page are returned
-    And there is no independently configured study-model request
+    Then only relevant local excerpts with book, page and verified edition are returned
+    And a replaced or unverified PDF edition provides no source excerpt
+    And there is no independently configured study-model request or saved Ask chat

@@ -101,8 +101,12 @@ state changes linearize the authority check and mutation under the shared
 lock. Invalid/stale proposals cannot write refusal logs after a scope change,
 and arbitrary model-supplied field names never appear in those logs.
 The agent's book lookup is local excerpt retrieval only; it must not invoke
-an independently configured study-model route. The ordinary Ask Books UI is
-unchanged. Each provider attempt (including a server-error retry or schema
+an independently configured study-model route. It uses the existing ranked
+question search, refuses weak matches, and verifies up to three selected
+native PDF excerpts against the current exact file bytes and indexed span
+under the existing aggregate 32 MiB source proof limit. It identifies book,
+page and edition SHA-256; a stale, unsupported or unverified source is not
+released to the model. The ordinary Ask Books UI is unchanged. Each provider attempt (including a server-error retry or schema
 repair) checks the captured authority, route, privacy revision, and daily cap
 at admission, charging the actual dispatch's local calendar day (including
 cross-midnight retries). The recurring online daily brief additionally claims its
