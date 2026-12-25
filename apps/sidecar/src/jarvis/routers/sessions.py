@@ -13,6 +13,7 @@ from jarvis.llm.json_wire import load_wire_json
 from jarvis.routers.review_access import review_access
 from jarvis.state import AppState
 from jarvis.study import session_flashcards
+from jarvis.study.quality import PauseLog, Quality
 from jarvis.study.session_range import RangeUnavailable
 from jarvis.study.sessions import (
     SessionConflict,
@@ -56,6 +57,7 @@ class SessionOut(BaseModel):
     tags: list[TagOut]
     needs_tagging: bool
     source_budget: list[BudgetAlert]
+    quality: Quality | None = None
 
 
 class StartIn(BaseModel):
@@ -66,6 +68,8 @@ class StartIn(BaseModel):
 class EndIn(BaseModel):
     end_chunk_id: int
     focused_seconds: int | None = Field(default=None, ge=0, le=86400)
+    pauses: PauseLog | None = None
+    """Left out when no focus timer ran for this session; its quality is then "not recorded"."""
 
 
 class TagsIn(BaseModel):
@@ -142,6 +146,7 @@ def build_router(state: AppState) -> APIRouter:
                 session_id,
                 body.end_chunk_id,
                 body.focused_seconds,
+                pauses=body.pauses,
                 lock=state.lock,
             )
         )

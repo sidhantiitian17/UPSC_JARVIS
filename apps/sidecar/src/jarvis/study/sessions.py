@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from jarvis.db.migrate import transaction
 from jarvis.llm.client import LLMClient
 from jarvis.study.credit import credited_focus_seconds
+from jarvis.study.quality import PauseLog, elapsed_seconds, save_pauses, session_quality
 from jarvis.study.session_range import capture_end
 from jarvis.study.tagging import tag_passage
 
@@ -91,6 +92,7 @@ def session_view(conn: sqlite3.Connection, session_id: int) -> dict:
         "tags": tags,
         "needs_tagging": s["status"] in ("gate", "done") and not tags,
         "source_budget": _source_budget(conn, tags),
+        "quality": session_quality(conn, s).model_dump() if s["ended_at"] else None,
     }
 
 
@@ -144,6 +146,7 @@ def end_session(
     end_chunk_id: int,
     focused_seconds: int | None,
     *,
+    pauses: PauseLog | None = None,
     lock: AbstractContextManager | None = None,
 ) -> dict:
     """Save the end bookmark, then tag the range. `lock` is released while the model runs."""
@@ -159,15 +162,19 @@ def end_session(
             raise SessionError("The end bookmark must be in the same document as the start.")
         if start is None or _pos(end) < _pos(start):
             raise SessionError("The end bookmark cannot be before the start bookmark.")
-        focused_seconds = credited_focus_seconds(focused_seconds, row["started_at"], datetime.now(UTC))
+        ended = datetime.now(UTC)
+        focused_seconds = credited_focus_seconds(focused_seconds, row["started_at"], ended)
         with transaction(conn):
             changed = conn.execute(
                 "update study_session set end_chunk_id=?, ended_at=?, focused_seconds=?, status='gate' "
                 "where id=? and status='running' and start_chunk_id=?",
-                (end_chunk_id, _now(), focused_seconds, session_id, row["start_chunk_id"]),
+                (end_chunk_id, ended.isoformat(), focused_seconds, session_id, row["start_chunk_id"]),
             )
             if changed.rowcount != 1:
                 raise SessionConflict(session_id, "This session's bookmarks changed. Reload the session.")
+            if pauses is not None:
+                elapsed = elapsed_seconds(row["started_at"], ended.isoformat())
+                save_pauses(conn, session_id, pauses, focused_seconds, elapsed)
             capture_end(conn, session_id)
         passage = _range_text(conn, row["document_id"], start, end)
         tags_before = _tags(conn, session_id)

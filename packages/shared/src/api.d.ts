@@ -8690,6 +8690,7 @@ export interface components {
             end_chunk_id: number;
             /** Focused Seconds */
             focused_seconds?: number | null;
+            pauses?: components["schemas"]["PauseLog"] | null;
         };
         /** EssayPreviewOut */
         EssayPreviewOut: {
@@ -11290,6 +11291,20 @@ export interface components {
              */
             minutes: number | null;
         };
+        /**
+         * PauseLog
+         * @description What the focus timer saw. Too large values are cut later, so they never strand a session.
+         */
+        PauseLog: {
+            /** Idle Count */
+            idle_count: number;
+            /** Idle Seconds */
+            idle_seconds: number;
+            /** User Count */
+            user_count: number;
+            /** User Seconds */
+            user_seconds: number;
+        };
         /** PendingIntention */
         PendingIntention: {
             action: components["schemas"]["SaveIntention"];
@@ -11988,6 +12003,30 @@ export interface components {
             status: string;
             /** Title */
             title: string;
+        };
+        /** Quality */
+        Quality: {
+            /** Elapsed Seconds */
+            elapsed_seconds?: number | null;
+            /** Focused Seconds */
+            focused_seconds?: number | null;
+            /**
+             * Formula
+             * @default 100 × focused time ÷ time from start to end bookmark, minus 5 for each pause (at most 20 off), never below 0
+             */
+            formula: string;
+            /** Pause Points */
+            pause_points?: number | null;
+            pauses?: components["schemas"]["PauseLog"] | null;
+            /** Score */
+            score?: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "scored" | "too_short" | "not_recorded";
+            /** Untimed Seconds */
+            untimed_seconds?: number | null;
         };
         /** QueueItem */
         QueueItem: {
@@ -13453,6 +13492,7 @@ export interface components {
             id: number;
             /** Needs Tagging */
             needs_tagging: boolean;
+            quality?: components["schemas"]["Quality"] | null;
             /** Source Budget */
             source_budget: components["schemas"]["BudgetAlert"][];
             start: components["schemas"]["Point"] | null;
