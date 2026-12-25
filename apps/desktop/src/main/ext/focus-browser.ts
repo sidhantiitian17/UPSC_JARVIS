@@ -1,85 +1,18 @@
-import { adFilter } from '../focus-ads'
-import { isIP } from 'node:net'
+import {
+  allowed,
+  bounds,
+  focusCSS,
+  isolatedSession,
+  shorts,
+  shortsEnabled,
+  youtube
+} from '../focus-guest'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { app, session, WebContentsView, type BrowserWindow, type Rectangle } from 'electron'
+import { app, WebContentsView, type BrowserWindow } from 'electron'
 import { browserPreferences } from '@jarvis/shared'
+import { LectureGate, gates } from '../lecture-gate'
 import type { MainExtension } from '../extensions'
-
-function allowed(value: unknown): value is string {
-  if (typeof value !== 'string' || !URL.canParse(value)) return false
-  const url = new URL(value)
-  const host = url.hostname.replace(/\.$/, '')
-  return (
-    url.protocol === 'https:' &&
-    !url.username &&
-    !url.password &&
-    !url.port &&
-    host.includes('.') &&
-    !isIP(host) &&
-    !host.startsWith('[') &&
-    !/\.(localhost|local|internal|lan)$/.test(host)
-  )
-}
-
-function bounds(window: BrowserWindow, input: unknown): Rectangle | null {
-  if (!input || typeof input !== 'object') return null
-  const { x, y, width, height } = input as Rectangle
-  const [w, h] = window.getContentSize()
-  if (
-    ![x, y, width, height].every(Number.isSafeInteger) ||
-    x < 0 ||
-    y < 0 ||
-    width <= 0 ||
-    height <= 0 ||
-    x + width > w ||
-    y + height > h
-  )
-    return null
-  return { x, y, width, height }
-}
-
-function youtube(url: URL): boolean {
-  return /(^|\.)youtube(?:-nocookie)?\.com\.?$/.test(url.hostname)
-}
-
-function shorts(value: string): boolean {
-  const url = new URL(value)
-  if (!youtube(url)) return false
-  try {
-    return /^\/+shorts(?:\/|$)/i.test(decodeURIComponent(url.pathname))
-  } catch {
-    return true
-  }
-}
-
-const focusCSS = `
-  a[href^="/shorts/"], a[href="/shorts"], a[href*="youtube.com/shorts/"],
-  ytd-reel-shelf-renderer, ytd-rich-shelf-renderer[is-shorts], ytd-shorts,
-  ytm-reel-shelf-renderer, ytm-shorts-lockup-view-model, yt-shorts-lockup-view-model,
-  ytd-browse[page-subtype="home"], ytm-browse[tab-identifier="FEwhat_to_watch"],
-  #related, ytd-watch-next-secondary-results-renderer, ytm-watch-next-secondary-results-renderer,
-  .ytp-endscreen-content, .ytp-ce-element { display: none !important; }
-`
-
-function isolatedSession(paused: Set<number>, free: (id?: number) => boolean): Electron.Session {
-  const guest = session.fromPartition('focus-browser')
-  guest.setPermissionCheckHandler(() => false)
-  guest.setPermissionRequestHandler((_contents, _permission, reply) => reply(false))
-  guest.setDevicePermissionHandler(() => false)
-  guest.setDisplayMediaRequestHandler((_request, reply) => reply(null), { useSystemPicker: false })
-  guest.on('will-download', (event) => event.preventDefault())
-  const isAd = adFilter()
-  guest.webRequest.onBeforeRequest((request, reply) =>
-    reply({
-      cancel:
-        !allowed(request.url) ||
-        (!free(request.webContentsId) && shorts(request.url)) ||
-        (!paused.has(request.webContentsId ?? -1) && isAd(request))
-    })
-  )
-  return guest
-}
 
 const start: MainExtension = ({ handle, send }) => {
   const paused = new Set<number>()
@@ -89,6 +22,7 @@ const start: MainExtension = ({ handle, send }) => {
     const view = views.get(window)
     if (!view) return
     views.delete(window)
+    gates.delete(window)
     if (!window.isDestroyed()) window.contentView.removeChildView(view)
     if (!view.webContents.isDestroyed()) view.webContents.close()
   }
@@ -173,7 +107,7 @@ const start: MainExtension = ({ handle, send }) => {
     const rect = bounds(window, input)
     if (!rect || !allowed(url)) return { kind: 'blocked' }
     expire()
-    if (owner !== window && shorts(url)) return { kind: 'shorts' }
+    if (owner !== window && shorts(url) && !shortsEnabled()) return { kind: 'shorts' }
     if (!tracked.has(window)) {
       tracked.add(window)
       window.once('closed', () => close(window))
@@ -189,6 +123,7 @@ const start: MainExtension = ({ handle, send }) => {
         webPreferences: { ...browserPreferences, session: partition, disableDialogs: true }
       })
       views.set(window, view)
+      gates.set(window, new LectureGate(view))
       const page = view.webContents
       if (pauseAds === true) {
         const id = page.id
@@ -197,18 +132,26 @@ const start: MainExtension = ({ handle, send }) => {
       }
       page.setWindowOpenHandler(() => ({ action: 'deny' }))
       page.on('will-frame-navigate', (event) => {
-        if (!allowed(event.url) || (!free(page.id) && shorts(event.url))) event.preventDefault()
+        if (!allowed(event.url) || (!free(page.id) && shorts(event.url) && !shortsEnabled()))
+          event.preventDefault()
       })
       page.on('will-redirect', (event) => {
-        if (!allowed(event.url) || (!free(page.id) && shorts(event.url))) event.preventDefault()
+        if (!allowed(event.url) || (!free(page.id) && shorts(event.url) && !shortsEnabled()))
+          event.preventDefault()
       })
       page.on('dom-ready', () => {
         if (!free(page.id) && youtube(new URL(page.getURL())))
-          void page.insertCSS(focusCSS, { cssOrigin: 'user' }).catch(() => {})
+          void page.insertCSS(focusCSS(), { cssOrigin: 'user' }).catch(() => {})
       })
       // YouTube can switch routes via history without making a navigation request.
       page.on('did-navigate-in-page', (_event, address, main) => {
-        if (main && !free(page.id) && shorts(address) && views.get(window) === view) {
+        if (
+          main &&
+          !free(page.id) &&
+          shorts(address) &&
+          !shortsEnabled() &&
+          views.get(window) === view
+        ) {
           close(window)
           send(window, 'shorts')
         }
@@ -226,7 +169,7 @@ const start: MainExtension = ({ handle, send }) => {
     const view = views.get(window)
     if (!view) return
     const rect = bounds(window, input)
-    view.setVisible(!!rect)
+    gates.get(window)?.sync(!!rect)
     if (rect) view.setBounds(rect)
   })
   handle('close', close)
