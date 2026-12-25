@@ -73,9 +73,11 @@ function setup(
     handoffChanged?: boolean
     practiceUnscored?: boolean
     unavailableGate?: boolean
+    sectionalAggregateError?: boolean
   } = {}
 ): ReturnType<typeof vi.fn> {
   let papers = opts.papers ?? []
+  let sectionalDone = false
   let sourceSaved = false
   let bouncerSaved = false
   let handoffReads = 0
@@ -281,6 +283,56 @@ function setup(
           confidence_pct: (req.body as { confidence_pct?: number }).confidence_pct ?? null
         }
       }
+    if (req.path === '/pyq/sectional/aggregate') {
+      if (opts.sectionalAggregateError)
+        return { status: 500, body: { detail: 'History store unavailable.' } }
+      const totals = {
+        runs: sectionalDone ? 1 : 0,
+        scored_runs: sectionalDone ? 1 : 0,
+        invalidated_runs: 0,
+        questions: sectionalDone ? 5 : 0,
+        attempted: sectionalDone ? 1 : 0,
+        correct: sectionalDone ? 1 : 0,
+        incorrect: 0,
+        skipped: sectionalDone ? 4 : 0,
+        accuracy_pct: sectionalDone ? 100 : null,
+        total_seconds: sectionalDone ? 150 : 0,
+        avg_seconds_per_question: sectionalDone ? 30 : null
+      }
+      return {
+        status: 200,
+        body: {
+          combined: totals,
+          topics: sectionalDone
+            ? [{ topic_id: 'gs2.polity', topic_title: 'Constitution and Polity', ...totals }]
+            : [],
+          history: sectionalDone
+            ? [
+                {
+                  run_id: 'run-1',
+                  topic_id: 'gs2.polity',
+                  topic_title: 'Constitution and Polity',
+                  size: 5,
+                  rubric: 'no_penalty',
+                  status: 'finished',
+                  started_at: '2026-01-01T19:57:30.000Z',
+                  finished_at: '2026-01-01T20:00:00.000Z',
+                  duration_seconds: 150,
+                  seconds_per_question: 30,
+                  accuracy_pct: 100,
+                  result: {
+                    points_thirds: 6,
+                    max_points_thirds: 30,
+                    correct: 1,
+                    incorrect: 0,
+                    skipped: 4
+                  }
+                }
+              ]
+            : []
+        }
+      }
+    }
     if (req.path === '/pyq/sectional/topics')
       return {
         status: 200,
@@ -290,6 +342,7 @@ function setup(
       return { status: 200, body: null }
     if (req.path === '/pyq/sectional' || req.path === '/pyq/sectional/run-1/finish') {
       const done = req.path.endsWith('/finish')
+      if (done) sectionalDone = true
       return {
         status: 200,
         body: {
@@ -798,6 +851,34 @@ describe('PYQ screen', () => {
     await userEvent.click(screen.getByRole('button', { name: /finish mini-mock/i }))
     expect(await screen.findByText(/local practice score: 2 of 10/i)).toBeInTheDocument()
     expect(screen.getByText(/owner-confirmed choice b: two/i)).toBeInTheDocument()
+    expect(await screen.findByText('Sectional history')).toBeInTheDocument()
+    expect(screen.getByText(/1 scored mini-mock · 100% accuracy/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /constitution and polity: 100% accuracy \(1 of 1 attempted\) · 30s per question/i
+      )
+    ).toBeInTheDocument()
+    // 2026-01-01T20:00Z is 2 Jan 2026 in IST, whatever the host locale/timezone.
+    expect(screen.getByText(/2 Jan 2026 · constitution and polity/i)).toBeInTheDocument()
+  })
+
+  it('shows a sectional history empty state while the panel stays usable', async () => {
+    setup({ papers: [paper()] })
+    render(<PyqScreen />)
+    await userEvent.click(await screen.findByRole('button', { name: /sectional mini-mock/i }))
+    expect(await screen.findByText('Sectional history')).toBeInTheDocument()
+    expect(screen.getByText(/no finished mini-mocks yet/i)).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: /syllabus topic/i })).toBeInTheDocument()
+  })
+
+  it('isolates a sectional history failure from the rest of the panel', async () => {
+    setup({ papers: [paper()], sectionalAggregateError: true })
+    render(<PyqScreen />)
+    await userEvent.click(await screen.findByRole('button', { name: /sectional mini-mock/i }))
+    expect(await screen.findByText('Sectional history')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(/sectional history is unavailable/i)
+    expect(screen.getByRole('combobox', { name: /syllabus topic/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /start mini-mock/i })).toBeInTheDocument()
   })
 
   it('uses the owner-selected Bouncer list without assigning difficulty or exposing a key', async () => {

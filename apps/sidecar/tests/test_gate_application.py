@@ -114,7 +114,9 @@ def test_a_checked_question_keeps_an_exact_quote_and_hides_the_key(tmp_path):
     # The second request sees the source and the options, never the key or the explanation.
     assert row["source_quote"] in model.checks[0] and "answer_index" not in model.checks[0]
     assert "settles it" not in model.checks[0]
-    assert all("STUDENT:" not in m.content for call in model.writes for m in call)
+    # M1.1: the writer sends the context pack; the blind checker stays profile-free
+    # (asserted on the full sent messages in test_context_pack_wiring).
+    assert all(any("STUDENT:" in m.content for m in call) for call in model.writes)
     assert part(client, sid) == body and len(model.writes) == 1
 
 
