@@ -83,6 +83,43 @@ class Runner:
         self.wake()
         return doc
 
+    def auto_start(self, doc_id: int) -> None:
+        """Opt-in automatic reading of a scanned book. Never fails the import: any
+        failure leaves the book paused with a reason showing, and re-adding a book
+        that has no job (or only an auto-paused one) tries again."""
+        conn = self._state.conn
+        choice = None
+        try:
+            choice = ocr_book.auto_ocr(conn)
+            if not choice.enabled:
+                return
+            doc = get_document(conn, doc_id)
+            if doc is None or not doc["scanned"]:
+                return
+            job = ocr_book.get_job(conn, doc["sha256"])
+            if job is not None and not (job.status == "paused" and job.message):
+                return  # running, done, or paused by the owner: leave it as it is
+            self.start(doc_id, choice.languages)
+        except Exception as exc:  # the book is already imported; OCR must not 500 it
+            message = (
+                str(exc)
+                if isinstance(exc, (ocr.OcrUnavailable, Refused))
+                else "Automatic reading could not start. Start it from the book page."
+            )
+            try:
+                doc = get_document(conn, doc_id)
+                if doc is not None:
+                    job = ocr_book.get_job(conn, doc["sha256"])
+                    if job is None or job.status != "running":
+                        languages = choice.languages if choice is not None else "eng"
+                        ocr_book.put_job(
+                            conn,
+                            doc["sha256"],
+                            ocr_book.Job(status="paused", languages=languages, message=message),
+                        )
+            except Exception:
+                pass  # even recording the pause must not fail the import
+
     def pause(self, doc_id: int) -> dict:
         conn = self._state.conn
         doc = self._book(conn, doc_id)
@@ -235,6 +272,7 @@ def runner(state: AppState) -> Runner:
             ocr_engine.use_owner_path(None if saved is None else Path(saved))
             found = Runner(state)
             state._book_ocr_runner = found
+            ocr_book.pause_orphaned_jobs(state.conn)
             if ocr_book.running_book(state.conn) is not None:
                 found.wake(RESTART_DELAY)
     return found

@@ -387,3 +387,235 @@ def test_real_words_carry_confidence_and_place(tmp_path):
         assert json.loads(page.model_dump_json())["words"]
     finally:
         ocr_engine.use_owner_path(None)
+
+
+def test_auto_ocr_is_off_by_default_and_opt_in_starts_on_import(tmp_path, reader):
+    client = TestClient(open_app(tmp_path), headers=AUTH)
+    assert client.get("/library/ocr/auto").json() == {"enabled": False, "languages": "eng"}
+    _, doc = scanned(tmp_path, client)
+    assert client.get(f"/library/documents/{doc}/ocr").json()["status"] == "none"
+    assert reader.calls == []
+    refused = client.put("/library/ocr/auto", json={"enabled": True, "confirmed": False})
+    assert refused.status_code == 422
+    on = client.put(
+        "/library/ocr/auto", json={"enabled": True, "languages": "eng+hin", "confirmed": True}
+    )
+    assert on.json() == {"enabled": True, "languages": "eng+hin"}
+    other = tmp_path / "scan2.pdf"
+    other.write_bytes(make_pdf(["", ""]))
+    added = client.post("/library/documents", json={"path": str(other)}).json()
+    assert added["scanned"] is True
+    done = wait(client, added["id"], "done")
+    assert done["pages_done"] == 2 and done["languages"] == "eng+hin"
+    assert reader.calls == [1, 2]
+    # The first book was imported before opt-in, so it was never started for the owner.
+    assert client.get(f"/library/documents/{doc}/ocr").json()["status"] == "none"
+
+
+def test_auto_ocr_without_engine_pauses_instead_of_failing_the_import(tmp_path, reader, monkeypatch):
+    client = TestClient(open_app(tmp_path), headers=AUTH)
+    client.put("/library/ocr/auto", json={"enabled": True, "confirmed": True})
+    monkeypatch.setattr(ocr_engine, "find_engine", lambda **_: None)
+    _, doc = scanned(tmp_path, client)
+    state = client.get(f"/library/documents/{doc}/ocr").json()
+    assert state["status"] == "paused" and "Tesseract" in state["message"]
+    assert reader.calls == []
+
+
+def test_word_boxes_are_stored_and_searchable_pdf_exports(tmp_path, reader):
+    app = open_app(tmp_path)
+    client = TestClient(app, headers=AUTH)
+    pdf, doc = scanned(tmp_path, client)
+    before = pdf.read_bytes()
+    refused = client.get(f"/library/documents/{doc}/ocr/searchable-pdf")
+    assert refused.status_code == 409
+    act(client, doc, "start")
+    wait(client, doc, "done")
+    conn = app.state.jarvis.conn
+    raw = conn.execute(
+        "select value_json from setting where key like 'library_ocr_page_v1:%:00002'"
+    ).fetchone()[0]
+    record = json.loads(raw)
+    assert record["width"] == 100 and record["height"] == 100
+    assert record["words"][0]["text"] == "The" and record["words"][0]["box"] == [1, 2, 3, 4]
+    assert record["words"][0]["confidence"] == 91.0
+    exported = client.get(f"/library/documents/{doc}/ocr/searchable-pdf")
+    assert exported.status_code == 200 and exported.headers["content-type"] == "application/pdf"
+    assert "searchable" in exported.headers["content-disposition"]
+    assert pdf.read_bytes() == before
+    with pdfium.PdfDocument(exported.content) as copy:
+        texts = [copy[i].get_textpage().get_text_range() for i in range(len(copy))]
+    assert "Finance Commission" in texts[1] and "Article 14" in texts[0]
+
+
+def test_searchable_pdf_layer_is_invisible_and_carries_hindi_and_owner_text():
+    from jarvis.library import ocr_book, searchable_pdf
+
+    machine = ocr_book.PageRecord(
+        text="संविधान Article",
+        confidence=90.0,
+        width=1000,
+        height=1000,
+        words=[
+            ocr.OcrWord(text="संविधान", start=0, end=7, confidence=90.0, box=(100, 100, 200, 40)),
+            ocr.OcrWord(text="Article", start=8, end=15, confidence=90.0, box=(400, 100, 200, 40)),
+        ],
+    )
+    corrected = ocr_book.PageRecord(text="machine zebra", owner_text="owner giraffe")
+    built = searchable_pdf.build(make_pdf(["", ""]), [machine, corrected])
+    import io
+
+    import pikepdf
+
+    with pikepdf.open(io.BytesIO(built)) as copy:
+        streams = b" ".join(bytes(s.read_bytes()) for s in copy.pages[0].Contents)
+    assert b"3 Tr" in streams  # invisible rendering mode: the scan still looks untouched
+    with pdfium.PdfDocument(built) as copy:
+        texts = [copy[i].get_textpage().get_text_range() for i in range(len(copy))]
+    assert "संविधान" in texts[0] and "Article" in texts[0]
+    assert "owner giraffe" in texts[1] and "zebra" not in texts[1]
+
+
+def test_auto_ocr_unexpected_failure_never_fails_the_import(tmp_path, reader, monkeypatch):
+    import sqlite3
+
+    app = open_app(tmp_path)
+    client = TestClient(app, headers=AUTH)
+    client.put("/library/ocr/auto", json={"enabled": True, "confirmed": True})
+
+    def boom(self, doc_id, languages):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(ocr_jobs.Runner, "start", boom)
+    _, doc = scanned(tmp_path, client)  # the import itself still succeeds
+    state = client.get(f"/library/documents/{doc}/ocr").json()
+    assert state["status"] == "paused" and state["message"]
+    assert reader.calls == []
+
+
+def test_reimporting_a_duplicate_starts_auto_ocr_when_no_job_exists(tmp_path, reader):
+    client = TestClient(open_app(tmp_path), headers=AUTH)
+    pdf, doc = scanned(tmp_path, client)  # imported while auto-OCR was off: no job
+    assert client.get(f"/library/documents/{doc}/ocr").json()["status"] == "none"
+    client.put("/library/ocr/auto", json={"enabled": True, "confirmed": True})
+    again = client.post("/library/documents", json={"path": str(pdf)}).json()
+    assert again["duplicate"] is True and again["id"] == doc
+    done = wait(client, doc, "done")
+    assert done["pages_done"] == 3
+
+
+def test_searchable_pdf_export_is_capped_and_filename_bounded(tmp_path, reader, monkeypatch):
+    from jarvis.library import searchable_pdf
+
+    app = open_app(tmp_path)
+    client = TestClient(app, headers=AUTH)
+    _, doc = scanned(tmp_path, client)
+    act(client, doc, "start")
+    wait(client, doc, "done")
+    app.state.jarvis.conn.execute("update document set title=? where id=?", ("A" * 300, doc))
+    app.state.jarvis.conn.commit()
+    exported = client.get(f"/library/documents/{doc}/ocr/searchable-pdf")
+    assert exported.status_code == 200
+    filename = exported.headers["content-disposition"].split('filename="')[1].rstrip('"')
+    assert len(filename) <= 100 and filename.endswith("-searchable.pdf")
+    # Over the byte cap the export refuses honestly instead of loading the whole book.
+    monkeypatch.setattr(searchable_pdf, "MAX_EXPORT_BYTES", 10)
+    refused = client.get(f"/library/documents/{doc}/ocr/searchable-pdf")
+    assert refused.status_code == 413 and "too large" in refused.json()["detail"]
+    # The page cap is enforced in the builder too.
+    monkeypatch.setattr(searchable_pdf, "MAX_EXPORT_PAGES", 1)
+    with pytest.raises(searchable_pdf.TooLarge):
+        searchable_pdf.build(make_pdf(["", ""]), [None, None])
+
+
+def test_searchable_pdf_strips_active_content_and_metadata():
+    import io
+
+    import pikepdf
+
+    from jarvis.library import ocr_book, searchable_pdf
+
+    with pikepdf.open(io.BytesIO(make_pdf([""]))) as pdf:
+        pdf.docinfo["/Title"] = "Secret title"
+        pdf.Root.OpenAction = pikepdf.Dictionary(
+            S=pikepdf.Name("/JavaScript"), JS="app.alert(1)"
+        )
+        pdf.Root.AA = pikepdf.Dictionary(O=pikepdf.Dictionary(S=pikepdf.Name("/JavaScript"), JS="x()"))
+        pdf.Root.Names = pikepdf.Dictionary(
+            EmbeddedFiles=pikepdf.Dictionary(Names=pikepdf.Array([])),
+            JavaScript=pikepdf.Dictionary(Names=pikepdf.Array([])),
+        )
+        pdf.pages[0].AA = pikepdf.Dictionary(O=pikepdf.Dictionary(S=pikepdf.Name("/JavaScript"), JS="y()"))
+        source = io.BytesIO()
+        pdf.save(source)
+    record = ocr_book.PageRecord(text="Article 14", confidence=90.0)
+    built = searchable_pdf.build(source.getvalue(), [record])
+    with pikepdf.open(io.BytesIO(built)) as copy:
+        assert "/OpenAction" not in copy.Root and "/AA" not in copy.Root
+        names = copy.Root.get("/Names")
+        assert names is None or ("/EmbeddedFiles" not in names and "/JavaScript" not in names)
+        assert "/AA" not in copy.pages[0]
+        assert "/Title" not in copy.docinfo
+    with pdfium.PdfDocument(built) as copy:
+        assert "Article 14" in copy[0].get_textpage().get_text_range()
+
+
+def test_page_records_reads_every_page_in_one_query(tmp_path):
+    from jarvis.library import ocr_book
+
+    app = open_app(tmp_path)
+    conn = app.state.jarvis.conn
+    sha = "a" * 64
+    for page in (1, 2, 3):
+        record = ocr_book.PageRecord(text=f"page {page}", confidence=90.0)
+        conn.execute(
+            "insert into setting values (?,?)",
+            (f"library_ocr_page_v1:{sha}:{page:05d}", record.model_dump_json()),
+        )
+    conn.commit()
+    statements = []
+    conn.set_trace_callback(statements.append)
+    try:
+        records = ocr_book.page_records(conn, {"sha256": sha, "page_count": 4})
+    finally:
+        conn.set_trace_callback(None)
+    assert [None if r is None else r.text for r in records] == ["page 1", "page 2", "page 3", None]
+    assert len([s for s in statements if "setting" in s]) == 1
+
+
+def test_backup_scrubs_engine_path_but_keeps_auto_ocr_choice(tmp_path, reader):
+    import sqlite3
+    from contextlib import closing
+
+    from jarvis.study_backup import create_backup, restore_backup
+
+    app = open_app(tmp_path)
+    client = TestClient(app, headers=AUTH)
+    client.put("/library/ocr/auto", json={"enabled": True, "confirmed": True})
+    conn = app.state.jarvis.conn
+    conn.execute(
+        "insert into setting values ('library_ocr_engine_v1', ?)",
+        (json.dumps("/home/owner/private/tesseract"),),
+    )
+    conn.commit()
+    archive, restored = tmp_path / "b.zip", tmp_path / "r.db"
+    create_backup(app.state.jarvis.data_dir / "jarvis.db", archive)
+    restore_backup(archive, restored)
+    with closing(sqlite3.connect(restored)) as db:
+        keys = {row[0] for row in db.execute("select key from setting")}
+    assert "library_ocr_engine_v1" not in keys  # a device-local path never travels
+    assert "library_ocr_auto_v1" in keys
+
+
+def test_restored_running_job_without_its_book_is_paused(tmp_path):
+    from jarvis.library import ocr_book
+
+    app = open_app(tmp_path)
+    conn = app.state.jarvis.conn
+    sha = "b" * 64
+    ocr_book.put_job(conn, sha, ocr_book.Job(status="running", languages="eng"))
+    conn.commit()
+    # A fresh app (restart / restored backup) constructs the runner again.
+    open_app(tmp_path)
+    job = ocr_book.get_job(conn, sha)
+    assert job is not None and job.status == "paused" and job.message

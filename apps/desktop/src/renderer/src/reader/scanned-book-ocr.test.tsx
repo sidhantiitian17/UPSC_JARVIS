@@ -32,7 +32,10 @@ function setup(
   onChanged: ReturnType<typeof vi.fn>
   pick: ReturnType<typeof vi.fn>
 } {
-  const now: { state: object; refuse?: string } = { state: { ...base, ...state } }
+  const now: { state: object; refuse?: string; auto: object } = {
+    state: { ...base, ...state },
+    auto: { enabled: false, languages: 'eng' }
+  }
   const posted: unknown[] = []
   const pick = vi.fn(async () => 'D:\\Tools\\tesseract.exe')
   vi.stubGlobal('jarvis', {
@@ -42,6 +45,17 @@ function setup(
         if (method === 'GET') return { status: 200, body: engine }
         posted.push(body)
         return { status: 200, body: { ...found, source: 'owner' } }
+      }
+      if (path === '/library/ocr/auto') {
+        if (method === 'PUT') {
+          posted.push(body)
+          now.auto = { enabled: body.enabled, languages: body.languages }
+        }
+        return { status: 200, body: now.auto }
+      }
+      if (path === '/library/documents/5/ocr/searchable-pdf') {
+        posted.push(path)
+        return { status: 200, body: { contentType: 'application/pdf', base64: btoa('%PDF-') } }
       }
       if (path !== '/library/documents/5/ocr') return { status: 404, body: null }
       if (method === 'POST') {
@@ -127,4 +141,24 @@ it('removes the text only after confirming, and shows a refusal', async () => {
   now.refuse = undefined
   await click('Remove OCR text')
   expect(await screen.findByRole('button', { name: /Make searchable/ })).toBeInTheDocument()
+})
+
+it('automatic reading is off by default, opt-in is saved, and a searchable copy exports', async () => {
+  const create = vi.fn(() => 'blob:searchable')
+  const revoke = vi.fn()
+  vi.stubGlobal(
+    'URL',
+    Object.assign(class extends URL {}, { createObjectURL: create, revokeObjectURL: revoke })
+  )
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+  const { posted } = setup({ status: 'done', pages_done: 4, confidence: 90 })
+  const toggle = await screen.findByLabelText(/Read scanned books automatically/)
+  expect(toggle).not.toBeChecked()
+  await userEvent.click(toggle)
+  await waitFor(() => expect(toggle).toBeChecked())
+  expect(posted).toContainEqual({ enabled: true, languages: 'eng', confirmed: true })
+  await click('Export searchable PDF')
+  await waitFor(() => expect(create).toHaveBeenCalled())
+  expect(posted).toContain('/library/documents/5/ocr/searchable-pdf')
+  expect(revoke).toHaveBeenCalledWith('blob:searchable')
 })

@@ -49,9 +49,17 @@ Feature: Check chosen current-affairs sources without saving XML by hand
     Given the PRS bill page is on
     When it is checked
     Then listed bills appear as suggestions and the tracker is unchanged
+    And words from the same list row, such as a house or status, appear only as unconfirmed candidates
     When I confirm one suggestion
     Then it is saved as my bill observation with house and stage unknown
     And a dismissed suggestion does not come back
+
+  Scenario: A changed bill status on the list is an unconfirmed notice
+    Given a bill from the PRS list is in my tracker
+    When a later check sees different status words in that bill's row
+    Then an unconfirmed status-change notice shows the old and new words
+    And my saved bill observation is not changed and the status is never called verified
+    And dismissing the notice hides it until the status words change again
 
   Scenario: Show UPSC notices as unconfirmed until opened
     Given the UPSC What's New page is on

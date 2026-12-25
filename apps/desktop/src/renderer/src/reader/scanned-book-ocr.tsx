@@ -7,6 +7,7 @@ import { Button } from '../components/ui/button'
 type BookOcr = components['schemas']['BookOcr']
 type Engine = components['schemas']['OcrEngineOut']
 type Languages = 'eng' | 'hin' | 'eng+hin'
+type AutoOcr = components['schemas']['AutoOcr']
 
 const POLL_MS = 1500
 const LANGUAGES: [Languages, string][] = [
@@ -22,14 +23,14 @@ function reason(e: unknown): string {
 
 /** "Make searchable" for one scanned book: start, progress, pause, resume and remove. */
 export function ScannedBookOcr({
-  document,
+  document: book,
   onChanged
 }: {
   document: Pick<LibraryDocument, 'id' | 'title'>
   /** the book's paragraphs changed, so its counts should be loaded again */
   onChanged: () => void
 }): React.JSX.Element | null {
-  const { id, title } = document
+  const { id, title } = book
   const [state, setState] = useState<BookOcr | null>(null)
   const [engine, setEngine] = useState<Engine | null>(null)
   const [setup, setSetup] = useState(false)
@@ -38,6 +39,7 @@ export function ScannedBookOcr({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [polls, setPolls] = useState(0)
+  const [auto, setAuto] = useState<AutoOcr | null>(null)
   const changed = useRef(onChanged)
   useEffect(() => {
     changed.current = onChanged
@@ -65,6 +67,16 @@ export function ScannedBookOcr({
     }
   }, [id, running, polls])
 
+  useEffect(() => {
+    let alive = true
+    api<AutoOcr>('GET', '/library/ocr/auto')
+      .then((next) => alive && setAuto(next))
+      .catch(() => undefined)
+    return () => {
+      alive = false
+    }
+  }, [])
+
   async function run(work: () => Promise<void>): Promise<void> {
     setBusy(true)
     setError(null)
@@ -89,6 +101,38 @@ export function ScannedBookOcr({
       setSetup(false)
       setRemoving(false)
       if (action === 'pause' || action === 'cancel') onChanged()
+    })
+
+  const toggleAuto = (enabled: boolean): void =>
+    void run(async () => {
+      setAuto(
+        await api<AutoOcr>('PUT', '/library/ocr/auto', {
+          enabled,
+          languages: auto?.languages ?? 'eng',
+          confirmed: true
+        })
+      )
+    })
+
+  const exportSearchable = (): void =>
+    void run(async () => {
+      const { base64 } = await api<{ base64: string }>(
+        'GET',
+        `/library/documents/${id}/ocr/searchable-pdf`
+      )
+      const binary = atob(base64)
+      const bytes = new Uint8Array(binary.length)
+      for (let at = 0; at < binary.length; at += 32768) {
+        const end = Math.min(at + 32768, binary.length)
+        for (let i = at; i < end; i += 1) bytes[i] = binary.charCodeAt(i)
+      }
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }))
+      const link = document.createElement('a')
+      link.href = url
+      // Bounded stem so a long title stays under Windows' 255-char filename limit.
+      link.download = `${title.slice(0, 80).replace(/[. ]+$/, '') || 'book'}-searchable.pdf`
+      link.click()
+      URL.revokeObjectURL(url)
     })
 
   const check = (): void =>
@@ -148,6 +192,25 @@ export function ScannedBookOcr({
         <p role="alert" className="text-danger">
           {error}
         </p>
+      )}
+
+      {auto && (
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={auto.enabled}
+            disabled={busy}
+            onChange={(e) => toggleAuto(e.target.checked)}
+          />
+          Read scanned books automatically when I add them (off unless you turn it on)
+        </label>
+      )}
+      {state.pages_done > 0 && (
+        <div className="flex flex-wrap gap-2">
+          <Button variant="ghost" disabled={busy} onClick={exportSearchable}>
+            Export searchable PDF
+          </Button>
+        </div>
       )}
 
       {removing ? (

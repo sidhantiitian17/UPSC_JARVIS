@@ -79,3 +79,18 @@ Feature: Scanned books
     Then each one is marked as OCR text with its confidence, or as the owner's corrected text
     And bookmarks and study sessions can start from it
     But highlights, exact quotations and practice cards are not offered on it
+
+  Scenario: Automatic reading on import is opt-in and off by default
+    Given the owner has not turned on automatic reading
+    When the owner adds a scanned PDF
+    Then nothing is read until the owner starts it
+    But if the owner turned automatic reading on first, the new book starts being read at once
+    And if Tesseract is missing then, the import still succeeds and reading waits paused with a reason
+
+  Scenario: Word places are kept and a searchable copy can be exported
+    Given a page was read by OCR
+    Then every word is kept with its confidence and its place on the page image
+    When the owner exports a searchable copy
+    Then the copy is a new PDF whose invisible text layer can be searched and copied, Hindi included
+    And the original PDF is never changed
+    And a page the owner corrected exports the corrected text, not the machine reading

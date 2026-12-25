@@ -2288,6 +2288,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/library/documents/{doc_id}/ocr/searchable-pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Searchable Pdf Export */
+        get: operations["searchable_pdf_export_library_documents__doc_id__ocr_searchable_pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/library/documents/{doc_id}/pages/{page}/chunks": {
         parameters: {
             query?: never;
@@ -2472,6 +2489,24 @@ export interface paths {
          */
         get: operations["missing_files_library_missing_files_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/ocr/auto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Auto Ocr Status */
+        get: operations["auto_ocr_status_library_ocr_auto_get"];
+        /** Choose Auto Ocr */
+        put: operations["choose_auto_ocr_library_ocr_auto_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -8582,6 +8617,36 @@ export interface components {
             /** Sources */
             sources: components["schemas"]["jarvis__library__compare__PassageRef"][];
         };
+        /**
+         * AutoOcr
+         * @description Opt-in: read a scanned book automatically when it is added. Off unless the owner turns it on.
+         */
+        AutoOcr: {
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled: boolean;
+            /**
+             * Languages
+             * @default eng
+             * @enum {string}
+             */
+            languages: "eng" | "hin" | "eng+hin";
+        };
+        /** AutoOcrIn */
+        AutoOcrIn: {
+            /** Confirmed */
+            confirmed: boolean;
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Languages
+             * @default eng
+             * @enum {string}
+             */
+            languages: "eng" | "hin" | "eng+hin";
+        };
         /** BackupExportIn */
         BackupExportIn: {
             /** Output */
@@ -8729,14 +8794,22 @@ export interface components {
             /** Revision */
             revision: string;
         };
-        /** BillSuggestionOut */
-        BillSuggestionOut: {
-            /** First Seen */
-            first_seen: string;
+        /** BillStatusNoticeOut */
+        BillStatusNoticeOut: {
+            /**
+             * Confirmation
+             * @default unconfirmed
+             * @constant
+             */
+            confirmation: "unconfirmed";
             /** Id */
             id: string;
-            /** Published At */
-            published_at: string | null;
+            /** New Status */
+            new_status: string;
+            /** Previous Status */
+            previous_status: string;
+            /** Seen At */
+            seen_at: string;
             /** Source Id */
             source_id: string;
             /** Source Name */
@@ -8746,10 +8819,44 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** BillSuggestionOut */
+        BillSuggestionOut: {
+            /**
+             * Confirmation
+             * @default unconfirmed
+             * @constant
+             */
+            confirmation: "unconfirmed";
+            /** First Seen */
+            first_seen: string;
+            /** House Candidate */
+            house_candidate?: string | null;
+            /** Id */
+            id: string;
+            /** Published At */
+            published_at: string | null;
+            /**
+             * Row Context
+             * @default
+             */
+            row_context: string;
+            /** Source Id */
+            source_id: string;
+            /** Source Name */
+            source_name: string;
+            /** Status Candidate */
+            status_candidate?: string | null;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
         /** BillSuggestionsOut */
         BillSuggestionsOut: {
             /** Items */
             items: components["schemas"]["BillSuggestionOut"][];
+            /** Notices */
+            notices?: components["schemas"]["BillStatusNoticeOut"][];
         };
         /** Block */
         Block: {
@@ -15241,8 +15348,20 @@ export interface components {
              * @enum {string}
              */
             by: "rules" | "ai";
+            /**
+             * Kind
+             * @description Fill in the blank, or match the summary to its headline
+             * @enum {string}
+             */
+            kind: "cloze" | "headline_match";
             /** Options */
             options: string[];
+            /**
+             * Origin
+             * @description This day, the previous week top-up, or the previous 30 days
+             * @enum {string}
+             */
+            origin: "today" | "prior_week" | "prior_30d";
             /** Stem */
             stem: string;
         };
@@ -17565,7 +17684,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "add" | "dismiss";
+            action: "add" | "dismiss" | "dismiss-notice";
             /** Confirm */
             confirm: boolean;
         };
@@ -24839,6 +24958,37 @@ export interface operations {
             };
         };
     };
+    searchable_pdf_export_library_documents__doc_id__ocr_searchable_pdf_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Searchable copy of the scanned book (PDF bytes) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     chunks_of_page_library_documents__doc_id__pages__page__chunks_get: {
         parameters: {
             query?: never;
@@ -25213,6 +25363,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": number[];
+                };
+            };
+        };
+    };
+    auto_ocr_status_library_ocr_auto_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoOcr"];
+                };
+            };
+        };
+    };
+    choose_auto_ocr_library_ocr_auto_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutoOcrIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoOcr"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

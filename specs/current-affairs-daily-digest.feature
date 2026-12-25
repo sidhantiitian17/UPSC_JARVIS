@@ -1,5 +1,5 @@
 Feature: A daily news digest worth 35 minutes
-  WU-P06-430..435: Built from the headlines and publisher summaries already saved on this device.
+  WU-P06-430..436: Built from the headlines and publisher summaries already saved on this device.
   No article page is opened. Rules always work; AI is asked only when the owner presses its button.
 
   Scenario: Choose the day
@@ -65,17 +65,32 @@ Feature: A daily news digest worth 35 minutes
   Scenario: A daily quiz with exact source quotes
     Given a day with enough saved text
     When I start the quiz
-    Then up to ten fill-in-the-blank questions are made from exact words of saved headlines and summaries
+    Then ten questions are made from exact words of saved headlines and summaries when the saved corpus allows it
     And no answer is sent before I submit
     When I submit
     Then every question shows the exact source sentence, its headline link and a practice score
     And the finished quiz of that day survives a restart
+
+  Scenario: A quiet day tops up to ten from older saved news
+    Given this day alone makes fewer than ten questions
+    When I start the quiz
+    Then questions from the previous seven days fill the gap first
+    And questions from the previous thirty days fill any gap that remains
+    And every question says its kind and which of those pools it came from
+    But when the whole thirty days still make fewer than ten, the quiz says plainly how many it could make
+
+  Scenario: Match a summary to its headline
+    Given saved summaries whose words clearly belong to one saved headline
+    When I start the quiz
+    Then a headline-match question shows the exact summary and offers saved headlines as options
+    And its answer is that headline, shown with the exact source after I submit
 
   Scenario: A model may only choose blanks for the quiz
     Given I ask for AI help with the quiz
     Then the model picks sentences, blanks and wrong options
     But a question is dropped unless its sentence stands word for word in the saved text and holds the blank once
     And the answer always comes from the saved text, never from the model
+    And an AI-chosen question is never labelled verified
 
   Scenario: Group the stories like a newspaper
     WU-P06-480. The order is Polity & Governance, Economy, International Relations, Environment, Science & Tech,

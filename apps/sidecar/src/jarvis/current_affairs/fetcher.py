@@ -553,10 +553,17 @@ def _keep(
     if source.role == "notices":
         return notices.add_unconfirmed(conn, [(item.title, item.url, item.label) for item in items], seen)
     if source.kind == "page":
-        found = [(item.url, item.url_key, item.title, None) for item in items]
+        found = [
+            (item.url, item.url_key, item.title, None, item.row_context,
+             item.house_candidate, item.status_candidate)
+            for item in items
+        ]  # fmt: skip
         return tracker.suggest_bills(conn, source.id, found, seen)
     new = insert_entries(conn, source.id, items, publisher=True)
     remember_fetched(conn, source.id, items, seen)
-    bills = [(e.url, e.url_key, e.title, e.published_at) for e in items if BILL_NAME.search(e.title)]
+    bills = [
+        (e.url, e.url_key, e.title, e.published_at, "", None, None)
+        for e in items if BILL_NAME.search(e.title)
+    ]  # fmt: skip
     tracker.suggest_bills(conn, source.id, bills, seen)
     return new

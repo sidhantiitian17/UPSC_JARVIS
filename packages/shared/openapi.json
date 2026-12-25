@@ -2167,6 +2167,58 @@
         "title": "AuthorizeEvidence",
         "type": "object"
       },
+      "AutoOcr": {
+        "additionalProperties": false,
+        "description": "Opt-in: read a scanned book automatically when it is added. Off unless the owner turns it on.",
+        "properties": {
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "languages": {
+            "default": "eng",
+            "enum": [
+              "eng",
+              "hin",
+              "eng+hin"
+            ],
+            "title": "Languages",
+            "type": "string"
+          }
+        },
+        "title": "AutoOcr",
+        "type": "object"
+      },
+      "AutoOcrIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "languages": {
+            "default": "eng",
+            "enum": [
+              "eng",
+              "hin",
+              "eng+hin"
+            ],
+            "title": "Languages",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "confirmed"
+        ],
+        "title": "AutoOcrIn",
+        "type": "object"
+      },
       "BackupExportIn": {
         "additionalProperties": false,
         "properties": {
@@ -2597,11 +2649,82 @@
         "title": "BillSnapshot",
         "type": "object"
       },
+      "BillStatusNoticeOut": {
+        "properties": {
+          "confirmation": {
+            "const": "unconfirmed",
+            "default": "unconfirmed",
+            "title": "Confirmation",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "new_status": {
+            "title": "New Status",
+            "type": "string"
+          },
+          "previous_status": {
+            "title": "Previous Status",
+            "type": "string"
+          },
+          "seen_at": {
+            "title": "Seen At",
+            "type": "string"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source_id",
+          "source_name",
+          "title",
+          "url",
+          "previous_status",
+          "new_status",
+          "seen_at"
+        ],
+        "title": "BillStatusNoticeOut",
+        "type": "object"
+      },
       "BillSuggestionOut": {
         "properties": {
+          "confirmation": {
+            "const": "unconfirmed",
+            "default": "unconfirmed",
+            "title": "Confirmation",
+            "type": "string"
+          },
           "first_seen": {
             "title": "First Seen",
             "type": "string"
+          },
+          "house_candidate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "House Candidate"
           },
           "id": {
             "title": "Id",
@@ -2618,6 +2741,11 @@
             ],
             "title": "Published At"
           },
+          "row_context": {
+            "default": "",
+            "title": "Row Context",
+            "type": "string"
+          },
           "source_id": {
             "title": "Source Id",
             "type": "string"
@@ -2625,6 +2753,17 @@
           "source_name": {
             "title": "Source Name",
             "type": "string"
+          },
+          "status_candidate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Candidate"
           },
           "title": {
             "title": "Title",
@@ -2654,6 +2793,13 @@
               "$ref": "#/components/schemas/BillSuggestionOut"
             },
             "title": "Items",
+            "type": "array"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/BillStatusNoticeOut"
+            },
+            "title": "Notices",
             "type": "array"
           }
         },
@@ -21081,12 +21227,31 @@
             "title": "By",
             "type": "string"
           },
+          "kind": {
+            "description": "Fill in the blank, or match the summary to its headline",
+            "enum": [
+              "cloze",
+              "headline_match"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "options": {
             "items": {
               "type": "string"
             },
             "title": "Options",
             "type": "array"
+          },
+          "origin": {
+            "description": "This day, the previous week top-up, or the previous 30 days",
+            "enum": [
+              "today",
+              "prior_week",
+              "prior_30d"
+            ],
+            "title": "Origin",
+            "type": "string"
           },
           "stem": {
             "title": "Stem",
@@ -21096,7 +21261,9 @@
         "required": [
           "stem",
           "options",
-          "by"
+          "by",
+          "kind",
+          "origin"
         ],
         "title": "QuizQuestion",
         "type": "object"
@@ -27967,7 +28134,8 @@
           "action": {
             "enum": [
               "add",
-              "dismiss"
+              "dismiss",
+              "dismiss-notice"
             ],
             "title": "Action",
             "type": "string"
@@ -41652,6 +41820,49 @@
         ]
       }
     },
+    "/library/documents/{doc_id}/ocr/searchable-pdf": {
+      "get": {
+        "operationId": "searchable_pdf_export_library_documents__doc_id__ocr_searchable_pdf_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Searchable copy of the scanned book (PDF bytes)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Searchable Pdf Export",
+        "tags": [
+          "library"
+        ]
+      }
+    },
     "/library/documents/{doc_id}/pages/{page}/chunks": {
       "get": {
         "operationId": "chunks_of_page_library_documents__doc_id__pages__page__chunks_get",
@@ -42206,6 +42417,66 @@
           }
         },
         "summary": "Missing Files",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/ocr/auto": {
+      "get": {
+        "operationId": "auto_ocr_status_library_ocr_auto_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoOcr"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Auto Ocr Status",
+        "tags": [
+          "library"
+        ]
+      },
+      "put": {
+        "operationId": "choose_auto_ocr_library_ocr_auto_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoOcrIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoOcr"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose Auto Ocr",
         "tags": [
           "library"
         ]

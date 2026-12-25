@@ -14,7 +14,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from jarvis.library.extract import chunk_text
-from jarvis.mains.ocr import OcrPage
+from jarvis.mains.ocr import OcrPage, OcrWord
 
 JOB_PREFIX = "library_ocr_job_v1:"
 PAGE_PREFIX = "library_ocr_page_v1:"
@@ -47,6 +47,11 @@ class PageRecord(BaseModel):
     chunk_confidence: list[float | None] = []
     low_words: list[LowWord] = []
     owner_text: str | None = None
+    # Every word with its box on the page image (pixels), for the searchable-PDF export.
+    # Records written before this existed simply have none; the export falls back to page text.
+    words: list[OcrWord] = []
+    width: int = 0
+    height: int = 0
 
     @property
     def source(self) -> Literal["ocr", "owner"]:
@@ -194,6 +199,9 @@ def save_machine_page(conn: sqlite3.Connection, doc: dict, result: OcrPage) -> N
         confidence=result.confidence,
         chunk_confidence=scores,
         low_words=low[:MAX_LOW_WORDS],
+        words=result.words,
+        width=result.width,
+        height=result.height,
     )
     _put(conn, _page_key(doc["sha256"], result.page), record)
 
@@ -311,3 +319,70 @@ def save_engine_path(conn: sqlite3.Connection, path: str | None) -> None:
     conn.execute("delete from setting where key=?", (ENGINE_KEY,))
     if path is not None:
         conn.execute("insert into setting values (?,?)", (ENGINE_KEY, json.dumps(path)))
+
+
+AUTO_KEY = "library_ocr_auto_v1"
+
+
+class AutoOcr(BaseModel):
+    """Opt-in: read a scanned book automatically when it is added. Off unless the owner turns it on."""
+
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool = False
+    languages: Languages = "eng"
+
+
+def auto_ocr(conn: sqlite3.Connection) -> AutoOcr:
+    return _read(conn, AUTO_KEY, AutoOcr) or AutoOcr()
+
+
+def save_auto_ocr(conn: sqlite3.Connection, value: AutoOcr) -> AutoOcr:
+    _put(conn, AUTO_KEY, value)
+    return value
+
+
+def page_records(conn: sqlite3.Connection, doc: dict) -> list[PageRecord | None]:
+    """One record per page, in page order; None where the page has no reading yet.
+
+    One batched query for the whole book, not one lookup per page.
+    """
+    records: list[PageRecord | None] = [None] * (doc["page_count"] or 0)
+    for row in _page_rows(conn, doc["sha256"], "value_json"):
+        try:
+            page = int(row["key"][-5:])
+        except ValueError:
+            continue
+        if 1 <= page <= len(records):
+            try:
+                records[page - 1] = PageRecord.model_validate_json(row["value_json"])
+            except ValueError:  # a damaged record is treated as absent and read again
+                records[page - 1] = None
+    return records
+
+
+def pause_orphaned_jobs(conn: sqlite3.Connection) -> int:
+    """Pause restored running jobs whose book is no longer in the library."""
+    rows = conn.execute(
+        "select key from setting where key glob ? "
+        "and json_extract(value_json, '$.status') = 'running'",
+        (JOB_PREFIX + "*",),
+    ).fetchall()
+    paused = 0
+    for row in rows:
+        sha = row["key"][len(JOB_PREFIX):]
+        if conn.execute("select 1 from document where sha256=? and scanned=1", (sha,)).fetchone():
+            continue
+        job = get_job(conn, sha)
+        if job is not None and job.status == "running":
+            put_job(
+                conn,
+                sha,
+                job.model_copy(
+                    update={
+                        "status": "paused",
+                        "message": "This book is no longer in the library, so reading stopped.",
+                    }
+                ),
+            )
+            paused += 1
+    return paused
