@@ -204,6 +204,57 @@ function setup(
           attempt: { attempt_id: 'fixture-attempt', year: 2023, paper: 'gs-paper-1', number: 1 }
         }
       }
+    if (req.path === '/pyq/bouncers/suggestions') return { status: 200, body: [] }
+    if (req.path.startsWith('/pyq/statement-trainer?'))
+      return {
+        status: 200,
+        body: {
+          available: true,
+          reason: null,
+          label:
+            'Generated practice from your studied book and a verified PYQ — not an official UPSC question and not verified.',
+          pyq: {
+            question_id: 'PRE-2024-GS1-901',
+            year: 2024,
+            number: 9,
+            page: 3,
+            stem: 'Consider monsoon rainfall over India.'
+          },
+          statements: [
+            'The southwest monsoon brings about 78 percent of annual rainfall.',
+            'Monsoon rainfall over India is influenced by El Nino.',
+            'The retreating monsoon brings rainfall to the Tamil Nadu coast.'
+          ],
+          choices: [0, 1, 2, 3],
+          fingerprint: 'a'.repeat(64),
+          variant: 0
+        }
+      }
+    if (req.path === '/pyq/statement-trainer/check') {
+      const chosen = (req.body as { chosen_count: number | null }).chosen_count
+      const lines = [
+        'The southwest monsoon brings about 75 percent of annual rainfall.',
+        'Monsoon rainfall over India is influenced by El Nino.',
+        'The retreating monsoon brings rainfall to the Tamil Nadu coast.'
+      ]
+      return {
+        status: 200,
+        body: {
+          outcome: chosen === null ? 'skipped' : chosen === 2 ? 'correct' : 'incorrect',
+          chosen_count: chosen,
+          correct_count: 2,
+          verdicts: lines.map((line, i) => ({
+            statement: i === 0 ? line.replace('75', '78') : line,
+            truth: i !== 0,
+            mark: null,
+            mark_correct: null,
+            source: { title: 'Indian Geography', page: 7, chunk_id: 1, line }
+          })),
+          label:
+            'Generated practice from your studied book and a verified PYQ — not an official UPSC question and not verified.'
+        }
+      }
+    }
     if (req.path === '/pyq/bouncers')
       return {
         status: 200,
@@ -558,6 +609,7 @@ describe('PYQ screen', () => {
         'Practice lab & original papers',
         'Private custom mock',
         'Sectional mini-mock',
+        'Full Prelims mock',
         'Statement count trainer',
         'CSAT numeracy, reasoning & reading'
       ],
@@ -582,6 +634,25 @@ describe('PYQ screen', () => {
     expect(screen.getByRole('button', { name: 'Original booklet checker' })).toHaveFocus()
     await user.keyboard('{Enter}')
     expect(screen.getByText('Original booklet edition checker')).toBeVisible()
+  })
+
+  it('opens the full mock from Practice and only reads the saved session on entry', async () => {
+    const api = setup()
+    const fallback = api.getMockImplementation()!
+    api.mockImplementation((req) =>
+      req.method === 'GET' && req.path === '/pyq/full-exams/current'
+        ? Promise.resolve({ status: 200, body: null })
+        : fallback(req)
+    )
+    const user = userEvent.setup()
+    render(<PyqScreen />)
+    const entry = await screen.findByRole('button', { name: 'Full Prelims mock' })
+    await user.click(entry)
+    expect(await screen.findByRole('button', { name: 'Check local paper' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Start timed paper' })).toBeDisabled()
+    expect(api.mock.calls.filter(([req]) => req.path.startsWith('/pyq/full-exams'))).toEqual([
+      [expect.objectContaining({ method: 'GET', path: '/pyq/full-exams/current' })]
+    ])
   })
 
   it('offers timed practice, but no GS-only tools, for a readable CSAT question', async () => {
@@ -1057,26 +1128,25 @@ describe('PYQ screen', () => {
     expect(api.mock.calls.every(([req]) => req.method === 'GET')).toBe(true)
   })
 
-  it('shows original statement count premises and reveals each verdict only on first submit without writes', async () => {
+  it('serves source-bound statements, hides verdicts until submit, and shows exact source lines', async () => {
     const api = setup({ papers: [paper()] })
     render(<PyqScreen />)
     await userEvent.click(await screen.findByRole('button', { name: /statement count trainer/i }))
-    expect(screen.getByText(/fictional premises/i)).toBeInTheDocument()
-    expect(screen.getByRole('list', { name: /premises/i }).children).toHaveLength(3)
+    expect(await screen.findByText(/not an official UPSC question and not verified/i)).toBeInTheDocument()
+    expect(screen.queryByText(/fictional/i)).not.toBeInTheDocument()
     expect(screen.getByRole('list', { name: /statements/i }).children).toHaveLength(3)
     expect(screen.queryByText(/correct count:/i)).not.toBeInTheDocument()
     expect(screen.queryByRole('list', { name: /statement verdicts/i })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /check count/i })).toBeDisabled()
     await userEvent.click(screen.getByRole('radio', { name: '2' }))
     await userEvent.click(screen.getByRole('button', { name: /check count/i }))
-    expect(screen.getByText(/correct count:/i)).toBeInTheDocument()
+    expect(await screen.findByText(/correct count: 2/i)).toBeInTheDocument()
     expect(screen.getByRole('list', { name: /statement verdicts/i }).children).toHaveLength(3)
-    expect(screen.getByRole('radio', { name: '1' })).toBeDisabled()
-    expect(screen.getByRole('radio', { name: '2' })).toBeChecked()
-    await userEvent.click(screen.getByRole('button', { name: /new fictional round/i }))
-    expect(screen.queryByText(/correct count:/i)).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /check count/i })).toBeDisabled()
-    expect(api.mock.calls.every(([req]) => req.method === 'GET')).toBe(true)
+    expect(screen.getAllByText(/Indian Geography, page 7/)).toHaveLength(3)
+    expect(screen.getByText(/75 percent/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /next statement round/i }))
+    expect(await screen.findByRole('button', { name: /skip/i })).toBeInTheDocument()
+    expect(api.mock.calls.some(([req]) => req.path === '/pyq/statement-trainer/check')).toBe(true)
   })
 
   it('lists papers with honest counts', async () => {

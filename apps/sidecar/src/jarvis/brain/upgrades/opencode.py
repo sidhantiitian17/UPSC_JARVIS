@@ -186,7 +186,21 @@ def find() -> Path | None:
     return None
 
 
+def isolation_problem() -> str | None:
+    """No verified isolation broker exists in this build; there is no runtime bypass."""
+    return (
+        "Verified operating-system isolation for OpenCode and generated checks is unavailable. "
+        "App change requests can be saved and reviewed, but cannot run or be applied."
+    )
+
+
+def require_isolation() -> None:
+    if problem := isolation_problem():
+        raise RunError(problem)
+
+
 def _spawn(argv: list[str], cwd: Path, env: Mapping[str, str], **pipes) -> subprocess.Popen:
+    require_isolation()
     group: dict = (
         {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW}
         if WINDOWS

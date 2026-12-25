@@ -9,9 +9,13 @@ import sqlite3
 from jarvis.library.extract import ExtractError, chunk_text, extract_selected_pages
 from jarvis.library.source_proof import _verified_bytes, local_source_path
 
-PREFIX = "session_flashcard_range_v1:"
-MAX_PAGES = 12
-MAX_CHUNKS = 64
+PREFIX = "session_flashcard_range_v2:"
+PREFIX_V1 = "session_flashcard_range_v1:"
+# V2 widens the bounded exact-page check so long readings still get a receipt;
+# every page is still re-extracted and compared span for span. V1 receipts
+# (captured under the old 12-page / 64-chunk bound) still verify.
+MAX_PAGES = 48
+MAX_CHUNKS = 256
 MAX_BYTES = 32 * 1024 * 1024
 
 
@@ -23,7 +27,9 @@ def _digest(value: object) -> str:
     return hashlib.sha256(json.dumps(value, ensure_ascii=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def checked_range(conn: sqlite3.Connection, session_id: int) -> tuple[dict, list[dict], str]:
+def checked_range(
+    conn: sqlite3.Connection, session_id: int, *, version: int = 2
+) -> tuple[dict, list[dict], str]:
     session = conn.execute("select * from study_session where id=?", (session_id,)).fetchone()
     if session is None:
         raise KeyError(session_id)
@@ -61,7 +67,7 @@ def checked_range(conn: sqlite3.Connection, session_id: int) -> tuple[dict, list
     _check_complete(doc, rows, first, last)
     receipt = _digest(
         [
-            "session-flashcard-range-v1",
+            f"session-flashcard-range-v{version}",
             session_id,
             doc["id"],
             doc["sha256"],
@@ -157,9 +163,15 @@ def verify_done_range(conn: sqlite3.Connection, session_id: int) -> tuple[dict, 
     ):
         raise RangeUnavailable("Complete the reading session and its non-skipped recall gate first.")
     row = conn.execute("select value_json from setting where key=?", (f"{PREFIX}{session_id}",)).fetchone()
+    version = 2
+    if row is None:
+        row = conn.execute(
+            "select value_json from setting where key=?", (f"{PREFIX_V1}{session_id}",)
+        ).fetchone()
+        version = 1
     if row is None:
         raise RangeUnavailable("No verified range receipt was captured at this session's end.")
-    record, chunks, digest = checked_range(conn, session_id)
+    record, chunks, digest = checked_range(conn, session_id, version=version)
     if row["value_json"] != json.dumps(digest):
         raise RangeUnavailable("The original reading range receipt no longer matches.")
     return record, chunks, digest

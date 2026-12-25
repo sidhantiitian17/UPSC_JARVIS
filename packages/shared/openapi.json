@@ -1792,6 +1792,42 @@
         "title": "Approve",
         "type": "object"
       },
+      "ApproveIn": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "plan_hash": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Hash"
+          },
+          "suggestion_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Suggestion Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "suggestion_ids"
+        ],
+        "title": "ApproveIn",
+        "type": "object"
+      },
       "AskChat": {
         "properties": {
           "chat_id": {
@@ -2167,6 +2203,58 @@
         "title": "AuthorizeEvidence",
         "type": "object"
       },
+      "AutoOcr": {
+        "additionalProperties": false,
+        "description": "Opt-in: read a scanned book automatically when it is added. Off unless the owner turns it on.",
+        "properties": {
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "languages": {
+            "default": "eng",
+            "enum": [
+              "eng",
+              "hin",
+              "eng+hin"
+            ],
+            "title": "Languages",
+            "type": "string"
+          }
+        },
+        "title": "AutoOcr",
+        "type": "object"
+      },
+      "AutoOcrIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "languages": {
+            "default": "eng",
+            "enum": [
+              "eng",
+              "hin",
+              "eng+hin"
+            ],
+            "title": "Languages",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "confirmed"
+        ],
+        "title": "AutoOcrIn",
+        "type": "object"
+      },
       "BackupExportIn": {
         "additionalProperties": false,
         "properties": {
@@ -2383,6 +2471,82 @@
         "title": "BadDayOut",
         "type": "object"
       },
+      "BadPage": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "reason": {
+            "enum": [
+              "failed",
+              "low_confidence"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "reason"
+        ],
+        "title": "BadPage",
+        "type": "object"
+      },
+      "BadPages": {
+        "description": "One page of the pages-to-check list; `total` counts every bad page of the book.",
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/BadPage"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "threshold": {
+            "description": "Machine confidence below this counts as low, 0 to 100",
+            "title": "Threshold",
+            "type": "number"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "document_id",
+          "total",
+          "offset",
+          "limit",
+          "threshold",
+          "pages"
+        ],
+        "title": "BadPages",
+        "type": "object"
+      },
       "BatchIn": {
         "properties": {
           "limit": {
@@ -2597,11 +2761,82 @@
         "title": "BillSnapshot",
         "type": "object"
       },
+      "BillStatusNoticeOut": {
+        "properties": {
+          "confirmation": {
+            "const": "unconfirmed",
+            "default": "unconfirmed",
+            "title": "Confirmation",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "new_status": {
+            "title": "New Status",
+            "type": "string"
+          },
+          "previous_status": {
+            "title": "Previous Status",
+            "type": "string"
+          },
+          "seen_at": {
+            "title": "Seen At",
+            "type": "string"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source_id",
+          "source_name",
+          "title",
+          "url",
+          "previous_status",
+          "new_status",
+          "seen_at"
+        ],
+        "title": "BillStatusNoticeOut",
+        "type": "object"
+      },
       "BillSuggestionOut": {
         "properties": {
+          "confirmation": {
+            "const": "unconfirmed",
+            "default": "unconfirmed",
+            "title": "Confirmation",
+            "type": "string"
+          },
           "first_seen": {
             "title": "First Seen",
             "type": "string"
+          },
+          "house_candidate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "House Candidate"
           },
           "id": {
             "title": "Id",
@@ -2618,6 +2853,11 @@
             ],
             "title": "Published At"
           },
+          "row_context": {
+            "default": "",
+            "title": "Row Context",
+            "type": "string"
+          },
           "source_id": {
             "title": "Source Id",
             "type": "string"
@@ -2625,6 +2865,17 @@
           "source_name": {
             "title": "Source Name",
             "type": "string"
+          },
+          "status_candidate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Candidate"
           },
           "title": {
             "title": "Title",
@@ -2654,6 +2905,13 @@
               "$ref": "#/components/schemas/BillSuggestionOut"
             },
             "title": "Items",
+            "type": "array"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/BillStatusNoticeOut"
+            },
+            "title": "Notices",
             "type": "array"
           }
         },
@@ -2917,11 +3175,7 @@
           "languages": {
             "anyOf": [
               {
-                "enum": [
-                  "eng",
-                  "hin",
-                  "eng+hin"
-                ],
+                "maxLength": 20,
                 "type": "string"
               },
               {
@@ -3105,6 +3359,59 @@
           "current"
         ],
         "title": "BouncerOut",
+        "type": "object"
+      },
+      "BouncerSuggestionOut": {
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "question_id": {
+            "title": "Question Id",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          },
+          "stem": {
+            "title": "Stem",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "question_id",
+          "stem",
+          "year",
+          "number",
+          "page",
+          "score",
+          "reasons"
+        ],
+        "title": "BouncerSuggestionOut",
         "type": "object"
       },
       "BranchNode": {
@@ -6205,6 +6512,11 @@
             "title": "Catalogue Url",
             "type": "string"
           },
+          "check_every_days": {
+            "default": 1,
+            "title": "Check Every Days",
+            "type": "integer"
+          },
           "copyright_url": {
             "anyOf": [
               {
@@ -6232,6 +6544,11 @@
               }
             ],
             "title": "Feed Url"
+          },
+          "headline_only": {
+            "default": false,
+            "title": "Headline Only",
+            "type": "boolean"
           },
           "id": {
             "title": "Id",
@@ -8531,6 +8848,38 @@
         "title": "EssayCheckIn",
         "type": "object"
       },
+      "EssayFlowOut": {
+        "properties": {
+          "changed_paragraphs": {
+            "title": "Changed Paragraphs",
+            "type": "integer"
+          },
+          "next_step": {
+            "title": "Next Step",
+            "type": "string"
+          },
+          "preview_only": {
+            "const": true,
+            "default": true,
+            "title": "Preview Only",
+            "type": "boolean"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/FlowStage"
+            },
+            "title": "Stages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stages",
+          "changed_paragraphs",
+          "next_step"
+        ],
+        "title": "EssayFlowOut",
+        "type": "object"
+      },
       "EssayPreviewOut": {
         "properties": {
           "distinct_outline_lines": {
@@ -9661,6 +10010,40 @@
         "title": "FirstRunIn",
         "type": "object"
       },
+      "FlowStage": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "stage": {
+            "enum": [
+              "brainstorm",
+              "outline",
+              "draft",
+              "check",
+              "rewrite"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "done",
+              "missing"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "status",
+          "detail"
+        ],
+        "title": "FlowStage",
+        "type": "object"
+      },
       "FocusDayView": {
         "properties": {
           "enabled": {
@@ -10183,6 +10566,607 @@
           "left_out"
         ],
         "title": "FullCopyResult",
+        "type": "object"
+      },
+      "FullExamChoiceIn": {
+        "additionalProperties": false,
+        "properties": {
+          "choice": {
+            "anyOf": [
+              {
+                "enum": [
+                  "a",
+                  "b",
+                  "c",
+                  "d"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
+          },
+          "expected_version": {
+            "maximum": 2147483648.0,
+            "minimum": 0.0,
+            "title": "Expected Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "choice",
+          "expected_version"
+        ],
+        "title": "FullExamChoiceIn",
+        "type": "object"
+      },
+      "FullExamChoiceOut": {
+        "properties": {
+          "choice": {
+            "anyOf": [
+              {
+                "enum": [
+                  "a",
+                  "b",
+                  "c",
+                  "d"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id",
+          "version",
+          "position",
+          "choice"
+        ],
+        "title": "FullExamChoiceOut",
+        "type": "object"
+      },
+      "FullExamHistoryOut": {
+        "properties": {
+          "a_attempted": {
+            "title": "A Attempted",
+            "type": "integer"
+          },
+          "a_expected_points": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "A Expected Points"
+          },
+          "attempted": {
+            "title": "Attempted",
+            "type": "integer"
+          },
+          "b_attempted": {
+            "title": "B Attempted",
+            "type": "integer"
+          },
+          "b_expected_points": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "B Expected Points"
+          },
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          },
+          "difference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difference"
+          },
+          "editions": {
+            "title": "Editions",
+            "type": "integer"
+          },
+          "historical_accuracy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Historical Accuracy"
+          },
+          "receipt_scan_limit": {
+            "title": "Receipt Scan Limit",
+            "type": "integer"
+          },
+          "receipts_scanned": {
+            "title": "Receipts Scanned",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "hypothetical",
+              "insufficient_history"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "editions",
+          "receipts_scanned",
+          "receipt_scan_limit",
+          "correct",
+          "attempted",
+          "a_attempted",
+          "b_attempted"
+        ],
+        "title": "FullExamHistoryOut",
+        "type": "object"
+      },
+      "FullExamItemOut": {
+        "properties": {
+          "choice": {
+            "anyOf": [
+              {
+                "enum": [
+                  "a",
+                  "b",
+                  "c",
+                  "d"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "question_id": {
+            "title": "Question Id",
+            "type": "string"
+          },
+          "stem": {
+            "title": "Stem",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position",
+          "number",
+          "page",
+          "question_id",
+          "stem",
+          "options",
+          "choice"
+        ],
+        "title": "FullExamItemOut",
+        "type": "object"
+      },
+      "FullExamPreviewOut": {
+        "properties": {
+          "can_start": {
+            "title": "Can Start",
+            "type": "boolean"
+          },
+          "eligible": {
+            "title": "Eligible",
+            "type": "integer"
+          },
+          "expected": {
+            "title": "Expected",
+            "type": "integer"
+          },
+          "preview_id": {
+            "title": "Preview Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "eligible",
+          "expected",
+          "can_start",
+          "preview_id",
+          "reason"
+        ],
+        "title": "FullExamPreviewOut",
+        "type": "object"
+      },
+      "FullExamResultOut": {
+        "properties": {
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          },
+          "incorrect": {
+            "title": "Incorrect",
+            "type": "integer"
+          },
+          "max_points": {
+            "title": "Max Points",
+            "type": "string"
+          },
+          "points": {
+            "title": "Points",
+            "type": "string"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "correct",
+          "incorrect",
+          "skipped",
+          "points",
+          "max_points"
+        ],
+        "title": "FullExamResultOut",
+        "type": "object"
+      },
+      "FullExamRunOut": {
+        "properties": {
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked Reason"
+          },
+          "expires_at": {
+            "title": "Expires At",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FullExamItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FullExamResultOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/FullExamSpecIn"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "finished",
+              "timed_out",
+              "invalidated"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id",
+          "version",
+          "spec",
+          "started_at",
+          "expires_at",
+          "finished_at",
+          "status",
+          "blocked_reason",
+          "result",
+          "items"
+        ],
+        "title": "FullExamRunOut",
+        "type": "object"
+      },
+      "FullExamSpecIn": {
+        "additionalProperties": false,
+        "properties": {
+          "correct_points": {
+            "maxLength": 9,
+            "minLength": 1,
+            "title": "Correct Points",
+            "type": "string"
+          },
+          "duration_seconds": {
+            "maximum": 21600.0,
+            "minimum": 1.0,
+            "title": "Duration Seconds",
+            "type": "integer"
+          },
+          "paper": {
+            "enum": [
+              "gs-paper-1",
+              "csat"
+            ],
+            "title": "Paper",
+            "type": "string"
+          },
+          "question_count": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Question Count",
+            "type": "integer"
+          },
+          "series": {
+            "enum": [
+              "A",
+              "B",
+              "C",
+              "D"
+            ],
+            "title": "Series",
+            "type": "string"
+          },
+          "wrong_deduction": {
+            "maxLength": 9,
+            "minLength": 1,
+            "title": "Wrong Deduction",
+            "type": "string"
+          },
+          "year": {
+            "maximum": 2099.0,
+            "minimum": 2016.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "paper",
+          "series",
+          "question_count",
+          "duration_seconds",
+          "correct_points",
+          "wrong_deduction"
+        ],
+        "title": "FullExamSpecIn",
+        "type": "object"
+      },
+      "FullExamStartIn": {
+        "additionalProperties": false,
+        "properties": {
+          "correct_points": {
+            "maxLength": 9,
+            "minLength": 1,
+            "title": "Correct Points",
+            "type": "string"
+          },
+          "duration_seconds": {
+            "maximum": 21600.0,
+            "minimum": 1.0,
+            "title": "Duration Seconds",
+            "type": "integer"
+          },
+          "paper": {
+            "enum": [
+              "gs-paper-1",
+              "csat"
+            ],
+            "title": "Paper",
+            "type": "string"
+          },
+          "preview_id": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Preview Id",
+            "type": "string"
+          },
+          "question_count": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Question Count",
+            "type": "integer"
+          },
+          "series": {
+            "enum": [
+              "A",
+              "B",
+              "C",
+              "D"
+            ],
+            "title": "Series",
+            "type": "string"
+          },
+          "wrong_deduction": {
+            "maxLength": 9,
+            "minLength": 1,
+            "title": "Wrong Deduction",
+            "type": "string"
+          },
+          "year": {
+            "maximum": 2099.0,
+            "minimum": 2016.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "paper",
+          "series",
+          "question_count",
+          "duration_seconds",
+          "correct_points",
+          "wrong_deduction",
+          "preview_id"
+        ],
+        "title": "FullExamStartIn",
+        "type": "object"
+      },
+      "FullExamStrategyIn": {
+        "additionalProperties": false,
+        "properties": {
+          "attempts_a": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Attempts A",
+            "type": "integer"
+          },
+          "attempts_b": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Attempts B",
+            "type": "integer"
+          },
+          "correct_points": {
+            "maxLength": 9,
+            "minLength": 1,
+            "title": "Correct Points",
+            "type": "string"
+          },
+          "duration_seconds": {
+            "maximum": 21600.0,
+            "minimum": 1.0,
+            "title": "Duration Seconds",
+            "type": "integer"
+          },
+          "paper": {
+            "enum": [
+              "gs-paper-1",
+              "csat"
+            ],
+            "title": "Paper",
+            "type": "string"
+          },
+          "question_count": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Question Count",
+            "type": "integer"
+          },
+          "series": {
+            "enum": [
+              "A",
+              "B",
+              "C",
+              "D"
+            ],
+            "title": "Series",
+            "type": "string"
+          },
+          "wrong_deduction": {
+            "maxLength": 9,
+            "minLength": 1,
+            "title": "Wrong Deduction",
+            "type": "string"
+          },
+          "year": {
+            "maximum": 2099.0,
+            "minimum": 2016.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "paper",
+          "series",
+          "question_count",
+          "duration_seconds",
+          "correct_points",
+          "wrong_deduction",
+          "attempts_a",
+          "attempts_b"
+        ],
+        "title": "FullExamStrategyIn",
         "type": "object"
       },
       "GateMix": {
@@ -15974,6 +16958,87 @@
         "title": "NextFocusOut",
         "type": "object"
       },
+      "NextStudyOut": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "days_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Left"
+          },
+          "exam_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Date"
+          },
+          "mode": {
+            "enum": [
+              "last_60",
+              "normal",
+              "no_exam_date",
+              "exam_passed"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "note": {
+            "default": "Sirf sujhaav hai; planner apne aap nahi badlega. Approve karne par sirf approval save hota hai, committed plan waisa hi rehta hai.",
+            "title": "Note",
+            "type": "string"
+          },
+          "plan_hash": {
+            "title": "Plan Hash",
+            "type": "string"
+          },
+          "planner_changed": {
+            "default": false,
+            "title": "Planner Changed",
+            "type": "boolean"
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/Signal"
+            },
+            "title": "Signals",
+            "type": "array"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/jarvis__planner__next_study__Suggestion"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "exam_date",
+          "days_left",
+          "mode",
+          "suggestions",
+          "signals",
+          "plan_hash"
+        ],
+        "title": "NextStudyOut",
+        "type": "object"
+      },
       "Node": {
         "additionalProperties": false,
         "properties": {
@@ -21283,12 +22348,31 @@
             "title": "By",
             "type": "string"
           },
+          "kind": {
+            "description": "Fill in the blank, or match the summary to its headline",
+            "enum": [
+              "cloze",
+              "headline_match"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "options": {
             "items": {
               "type": "string"
             },
             "title": "Options",
             "type": "array"
+          },
+          "origin": {
+            "description": "This day, the previous week top-up, or the previous 30 days",
+            "enum": [
+              "today",
+              "prior_week",
+              "prior_30d"
+            ],
+            "title": "Origin",
+            "type": "string"
           },
           "stem": {
             "title": "Stem",
@@ -21298,7 +22382,9 @@
         "required": [
           "stem",
           "options",
-          "by"
+          "by",
+          "kind",
+          "origin"
         ],
         "title": "QuizQuestion",
         "type": "object"
@@ -21854,6 +22940,9 @@
             "title": "Reviewed",
             "type": "boolean"
           },
+          "snapshot": {
+            "$ref": "#/components/schemas/Snapshot"
+          },
           "source_id": {
             "pattern": "^[a-z][a-z0-9-]{0,63}$",
             "title": "Source Id",
@@ -21884,7 +22973,8 @@
           "reviewed",
           "note",
           "relevance",
-          "reason"
+          "reason",
+          "snapshot"
         ],
         "title": "ReadingItem",
         "type": "object"
@@ -24557,6 +25647,62 @@
         "title": "RubricCriterion",
         "type": "object"
       },
+      "RubricOut": {
+        "additionalProperties": false,
+        "properties": {
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/RubricRow"
+            },
+            "title": "Criteria",
+            "type": "array"
+          },
+          "met_range": {
+            "title": "Met Range",
+            "type": "string"
+          },
+          "next_step": {
+            "title": "Next Step",
+            "type": "string"
+          },
+          "practice_rubric": {
+            "default": true,
+            "title": "Practice Rubric",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "criteria",
+          "met_range",
+          "next_step"
+        ],
+        "title": "RubricOut",
+        "type": "object"
+      },
+      "RubricRow": {
+        "additionalProperties": false,
+        "properties": {
+          "criterion": {
+            "title": "Criterion",
+            "type": "string"
+          },
+          "guidance": {
+            "title": "Guidance",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "criterion",
+          "status",
+          "guidance"
+        ],
+        "title": "RubricRow",
+        "type": "object"
+      },
       "RunIn": {
         "additionalProperties": false,
         "properties": {
@@ -26929,6 +28075,40 @@
         "title": "SetupRevision",
         "type": "object"
       },
+      "Signal": {
+        "properties": {
+          "enough_data": {
+            "title": "Enough Data",
+            "type": "boolean"
+          },
+          "found": {
+            "title": "Found",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "drift",
+              "forgetting_risk",
+              "static_behind_news",
+              "source_budget"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "enough_data",
+          "found",
+          "note"
+        ],
+        "title": "Signal",
+        "type": "object"
+      },
       "SkipIn": {
         "properties": {
           "penalty": {
@@ -27610,6 +28790,303 @@
           "start_chunk_id"
         ],
         "title": "StartIn",
+        "type": "object"
+      },
+      "StatementCheckIn": {
+        "additionalProperties": false,
+        "properties": {
+          "chosen_count": {
+            "anyOf": [
+              {
+                "maximum": 3.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chosen Count"
+          },
+          "fingerprint": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "marks": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marks"
+          },
+          "pyq_id": {
+            "title": "Pyq Id",
+            "type": "string"
+          },
+          "variant": {
+            "default": 0,
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Variant",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pyq_id",
+          "fingerprint"
+        ],
+        "title": "StatementCheckIn",
+        "type": "object"
+      },
+      "StatementPyqOut": {
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "question_id": {
+            "title": "Question Id",
+            "type": "string"
+          },
+          "stem": {
+            "title": "Stem",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "question_id",
+          "year",
+          "number",
+          "page",
+          "stem"
+        ],
+        "title": "StatementPyqOut",
+        "type": "object"
+      },
+      "StatementReceiptOut": {
+        "properties": {
+          "chosen_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chosen Count"
+          },
+          "correct_count": {
+            "title": "Correct Count",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "correct",
+              "incorrect",
+              "skipped"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "verdicts": {
+            "items": {
+              "$ref": "#/components/schemas/StatementVerdictOut"
+            },
+            "title": "Verdicts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "outcome",
+          "chosen_count",
+          "correct_count",
+          "verdicts",
+          "label"
+        ],
+        "title": "StatementReceiptOut",
+        "type": "object"
+      },
+      "StatementRoundOut": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "choices": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fingerprint"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "pyq": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatementPyqOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "statements": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Statements",
+            "type": "array"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "available",
+          "reason",
+          "label",
+          "pyq",
+          "statements",
+          "choices",
+          "fingerprint",
+          "variant"
+        ],
+        "title": "StatementRoundOut",
+        "type": "object"
+      },
+      "StatementSourceOut": {
+        "properties": {
+          "chunk_id": {
+            "title": "Chunk Id",
+            "type": "integer"
+          },
+          "line": {
+            "title": "Line",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "page",
+          "chunk_id",
+          "line"
+        ],
+        "title": "StatementSourceOut",
+        "type": "object"
+      },
+      "StatementVerdictOut": {
+        "properties": {
+          "mark": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mark"
+          },
+          "mark_correct": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mark Correct"
+          },
+          "source": {
+            "$ref": "#/components/schemas/StatementSourceOut"
+          },
+          "statement": {
+            "title": "Statement",
+            "type": "string"
+          },
+          "truth": {
+            "title": "Truth",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "statement",
+          "truth",
+          "mark",
+          "mark_correct",
+          "source"
+        ],
+        "title": "StatementVerdictOut",
         "type": "object"
       },
       "StaticEvidence": {
@@ -28609,7 +30086,8 @@
           "action": {
             "enum": [
               "add",
-              "dismiss"
+              "dismiss",
+              "dismiss-notice"
             ],
             "title": "Action",
             "type": "string"
@@ -34244,6 +35722,108 @@
           "nodes"
         ],
         "title": "Eligible",
+        "type": "object"
+      },
+      "jarvis__planner__next_study__Suggestion": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "also": {
+            "default": [],
+            "items": {
+              "enum": [
+                "forgetting_risk",
+                "static_behind_news",
+                "drift_under_served",
+                "drift_heavily_studied",
+                "source_budget"
+              ],
+              "type": "string"
+            },
+            "title": "Also",
+            "type": "array"
+          },
+          "approved": {
+            "default": false,
+            "title": "Approved",
+            "type": "boolean"
+          },
+          "data": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Data",
+            "type": "object"
+          },
+          "detail": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Detail",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "forgetting_risk",
+              "static_behind_news",
+              "drift_under_served",
+              "drift_heavily_studied",
+              "source_budget"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "node_id",
+          "title",
+          "action",
+          "reason",
+          "data",
+          "score"
+        ],
+        "title": "Suggestion",
         "type": "object"
       },
       "jarvis__planner__topic_recovery__Destination": {
@@ -42323,6 +43903,114 @@
         ]
       }
     },
+    "/library/documents/{doc_id}/ocr/bad-pages": {
+      "get": {
+        "operationId": "book_ocr_bad_pages_library_documents__doc_id__ocr_bad_pages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadPages"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Book Ocr Bad Pages",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/documents/{doc_id}/ocr/searchable-pdf": {
+      "get": {
+        "operationId": "searchable_pdf_export_library_documents__doc_id__ocr_searchable_pdf_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Searchable copy of the scanned book (PDF bytes)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Searchable Pdf Export",
+        "tags": [
+          "library"
+        ]
+      }
+    },
     "/library/documents/{doc_id}/pages/{page}/chunks": {
       "get": {
         "operationId": "chunks_of_page_library_documents__doc_id__pages__page__chunks_get",
@@ -42877,6 +44565,66 @@
           }
         },
         "summary": "Missing Files",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/ocr/auto": {
+      "get": {
+        "operationId": "auto_ocr_status_library_ocr_auto_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoOcr"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Auto Ocr Status",
+        "tags": [
+          "library"
+        ]
+      },
+      "put": {
+        "operationId": "choose_auto_ocr_library_ocr_auto_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoOcrIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoOcr"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose Auto Ocr",
         "tags": [
           "library"
         ]
@@ -44353,6 +46101,114 @@
         ]
       }
     },
+    "/mains/essay/flow": {
+      "post": {
+        "operationId": "essay_flow_mains_essay_flow_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirmed": {
+                    "title": "Confirmed",
+                    "type": "boolean"
+                  },
+                  "draft": {
+                    "default": "",
+                    "maxLength": 16000,
+                    "title": "Draft",
+                    "type": "string"
+                  },
+                  "notes": {
+                    "additionalProperties": {
+                      "maxLength": 1200,
+                      "type": "string"
+                    },
+                    "maxProperties": 5,
+                    "propertyNames": {
+                      "enum": [
+                        "thesis",
+                        "perspectives",
+                        "counterargument",
+                        "outline",
+                        "conclusion"
+                      ]
+                    },
+                    "title": "Notes",
+                    "type": "object"
+                  },
+                  "prompt": {
+                    "maxLength": 2000,
+                    "minLength": 1,
+                    "title": "Prompt",
+                    "type": "string"
+                  },
+                  "rewrite": {
+                    "default": "",
+                    "maxLength": 16000,
+                    "title": "Rewrite",
+                    "type": "string"
+                  },
+                  "source": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "opinion_id": {
+                            "pattern": "^[a-f0-9]{32}$",
+                            "title": "Opinion Id",
+                            "type": "string"
+                          },
+                          "revision": {
+                            "pattern": "^[a-f0-9]{64}$",
+                            "title": "Revision",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "opinion_id",
+                          "revision"
+                        ],
+                        "title": "EssaySource",
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "prompt",
+                  "notes",
+                  "confirmed"
+                ],
+                "title": "EssayFlowIn",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EssayFlowOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Essay Flow",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
     "/mains/essay/preview": {
       "post": {
         "operationId": "essay_preview_mains_essay_preview_post",
@@ -44753,6 +46609,213 @@
           }
         },
         "summary": "Save Ethics Case",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/ethics-case/rubric": {
+      "post": {
+        "operationId": "ethics_rubric_mains_ethics_case_rubric_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "case": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "decision": {
+                        "maxLength": 1200,
+                        "title": "Decision",
+                        "type": "string"
+                      },
+                      "dilemma": {
+                        "maxLength": 1200,
+                        "title": "Dilemma",
+                        "type": "string"
+                      },
+                      "options": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "action": {
+                              "maxLength": 600,
+                              "minLength": 1,
+                              "title": "Action",
+                              "type": "string"
+                            },
+                            "benefits": {
+                              "maxLength": 600,
+                              "title": "Benefits",
+                              "type": "string"
+                            },
+                            "harms": {
+                              "maxLength": 600,
+                              "title": "Harms",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "action",
+                            "benefits",
+                            "harms"
+                          ],
+                          "title": "Option",
+                          "type": "object"
+                        },
+                        "maxItems": 6,
+                        "minItems": 2,
+                        "title": "Options",
+                        "type": "array"
+                      },
+                      "prompt": {
+                        "maxLength": 2000,
+                        "minLength": 1,
+                        "title": "Prompt",
+                        "type": "string"
+                      },
+                      "stakeholders": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "interest": {
+                              "maxLength": 600,
+                              "title": "Interest",
+                              "type": "string"
+                            },
+                            "name": {
+                              "maxLength": 120,
+                              "minLength": 1,
+                              "title": "Name",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "interest"
+                          ],
+                          "title": "Stakeholder",
+                          "type": "object"
+                        },
+                        "maxItems": 8,
+                        "minItems": 1,
+                        "title": "Stakeholders",
+                        "type": "array"
+                      },
+                      "tradeoffs": {
+                        "maxLength": 1200,
+                        "title": "Tradeoffs",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "prompt",
+                      "stakeholders",
+                      "dilemma",
+                      "options",
+                      "decision",
+                      "tradeoffs"
+                    ],
+                    "title": "Case",
+                    "type": "object"
+                  },
+                  "review": {
+                    "additionalProperties": false,
+                    "description": "Explicit owner self-checks. Unknown is null; no numeric score or inference.",
+                    "properties": {
+                      "alternatives": {
+                        "anyOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Alternatives"
+                      },
+                      "decision": {
+                        "anyOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Decision"
+                      },
+                      "dilemma": {
+                        "anyOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Dilemma"
+                      },
+                      "stakeholders": {
+                        "anyOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Stakeholders"
+                      },
+                      "tradeoffs": {
+                        "anyOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Tradeoffs"
+                      }
+                    },
+                    "required": [
+                      "stakeholders",
+                      "dilemma",
+                      "alternatives",
+                      "tradeoffs",
+                      "decision"
+                    ],
+                    "title": "Review",
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "case",
+                  "review"
+                ],
+                "title": "RubricIn",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RubricOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ethics Rubric",
         "tags": [
           "mains"
         ]
@@ -49745,6 +51808,68 @@
         ]
       }
     },
+    "/planner/next-study": {
+      "get": {
+        "operationId": "get_next_study_planner_next_study_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NextStudyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Next Study",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
+    "/planner/next-study/approve": {
+      "post": {
+        "operationId": "approve_next_study_planner_next_study_approve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NextStudyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Next Study",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
     "/planner/plan": {
       "post": {
         "operationId": "plan_planner_plan_post",
@@ -51462,6 +53587,55 @@
         ]
       }
     },
+    "/pyq/bouncers/suggestions": {
+      "get": {
+        "operationId": "bouncer_suggestions_pyq_bouncers_suggestions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 25,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BouncerSuggestionOut"
+                  },
+                  "title": "Response Bouncer Suggestions Pyq Bouncers Suggestions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Bouncer Suggestions",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
     "/pyq/candidate-themes": {
       "get": {
         "operationId": "get_candidate_themes_pyq_candidate_themes_get",
@@ -51980,6 +54154,263 @@
         "summary": "Start Mock",
         "tags": [
           "pyq-explore"
+        ]
+      }
+    },
+    "/pyq/full-exams": {
+      "post": {
+        "operationId": "start_pyq_full_exams_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FullExamStartIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullExamRunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/full-exams/current": {
+      "get": {
+        "operationId": "current_pyq_full_exams_current_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/FullExamRunOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Current Pyq Full Exams Current Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Current",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/full-exams/preview": {
+      "post": {
+        "operationId": "preview_pyq_full_exams_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FullExamSpecIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullExamPreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/full-exams/strategy": {
+      "post": {
+        "operationId": "strategy_pyq_full_exams_strategy_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FullExamStrategyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullExamHistoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Strategy",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/full-exams/{run_id}/choices/{position}": {
+      "put": {
+        "operationId": "choose_pyq_full_exams__run_id__choices__position__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "position",
+            "required": true,
+            "schema": {
+              "title": "Position",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FullExamChoiceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullExamChoiceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/full-exams/{run_id}/finish": {
+      "post": {
+        "operationId": "finish_pyq_full_exams__run_id__finish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullExamRunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Finish",
+        "tags": [
+          "pyq"
         ]
       }
     },
@@ -54162,6 +56593,108 @@
           }
         },
         "summary": "Choose Sectional",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/statement-trainer": {
+      "get": {
+        "operationId": "statement_trainer_pyq_statement_trainer_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "pyq_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pyq Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "variant",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100000,
+              "minimum": 0,
+              "title": "Variant",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatementRoundOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Statement Trainer",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/statement-trainer/check": {
+      "post": {
+        "operationId": "check_statement_trainer_pyq_statement_trainer_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatementCheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatementReceiptOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Statement Trainer",
         "tags": [
           "pyq"
         ]

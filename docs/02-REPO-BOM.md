@@ -80,7 +80,7 @@
 | `qdrant/fastembed` | LIBRARY | CPU embeddings, bake-off baseline | Apache-2.0 | metadata | P0/P2 | |
 | `huggingface/setfit` | LIBRARY (bake-off) | Few-shot tagging | Apache-2.0 | metadata | P0 | |
 | `jsvine/pdfplumber` | LIBRARY | PDF text/layout | MIT | metadata | P0/P2 | |
-| `tesseract-ocr/tesseract` (UB-Mannheim Windows build 5.4.0.20240606) | tool (CLI, external) | Scanned PDF page images → text (called via `subprocess`, no Python wrapper) | Apache-2.0 (winget metadata; installer SHA256 verified by winget) | installed + run on owner laptop 2026-11-01 | P0/P7 | OCRmyPDF dropped for now: it also needs Ghostscript (AGPL) which was not approved. Only the `eng` and `osd` traineddata are installed |
+| `tesseract-ocr/tesseract` (UB-Mannheim Windows build 5.4.0.20240606) | tool (CLI, external) | Scanned PDF page images → text (called via `subprocess`, no Python wrapper) | Apache-2.0 (winget metadata; installer SHA256 verified by winget) | installed + run on owner laptop 2026-11-01 | P0/P7 | OCRmyPDF dropped for now: it also needs Ghostscript (AGPL) which was not approved. Opt-in only: nothing runs until the owner starts "Make searchable" (default off), and the program is the owner's own install, never bundled. `eng`/`hin` traineddata (tessdata) are Apache-2.0 like Tesseract itself; if Tesseract or its data is ever bundled, ship the Apache-2.0 licence text and upstream NOTICE with it. No Ghostscript (AGPL) and no Surya: OCRmyPDF stays dropped |
 | `python-pillow/Pillow` 13.0.0 | LIBRARY | Page image crop/resize/border before OCR, gutter detection | MIT-CMU (HPND-style, from package metadata) | installed + used 2026-11-01; was already a transitive dependency of pdfplumber, now declared in tools/pyq/pyproject.toml | P0 | |
 | `ocrmypdf/OCRmyPDF` | LIBRARY (not used) | — | MPL-2.0 | — | — | Not adopted; revisit only if Ghostscript is approved |
 | `adbar/trafilatura` | LIBRARY | Article extraction | Apache-2.0 | metadata | P6 | |
@@ -132,6 +132,7 @@ PyYAML (MIT, already listed in G) is also used by the syllabus ontology loader (
 | `pypdfium2` 5.14.0 | BSD-3-Clause OR Apache-2.0 (bundles PDFium, BSD-3-Clause) | PDF page text extraction in the sidecar | P02-004 |
 | `pdfjs-dist` 6.5.438 | Apache-2.0 (npm `license` field; mozilla/pdf.js LICENSE is Apache-2.0) | PDF page rendering + text layer in the renderer (P02-005). P04-019/P02-fix also bundle its `wasm/jbig2_nowasm_fallback.js` (PDFium CCITT/JBIG2, BSD-3-Clause) and `wasm/openjpeg_nowasm_fallback.js` (OpenJPEG JPEG 2000, BSD-2-Clause) for scanned pages; see the package's `wasm/LICENSE_*` files | P02-005 |
 | `fsrs` (py-fsrs) 6.3.2 | MIT (PyPI classifier + LICENSE text) | FSRS spaced-repetition scheduling in the sidecar | P02-010 |
+| `pikepdf` 10.19.0 | MPL-2.0 (PyPI licence; wheels bundle qpdf, Apache-2.0, with `third-party-licenses/` in the wheel) | Searchable-PDF export: invisible OCR text layer over the original scan (M4.11). Not OCRmyPDF, so no Ghostscript (AGPL) is needed. Pulls `Pillow` (HPND) and `lxml` (BSD-3-Clause) | P07-006 |
 
 
 ## F. Current affairs sources and reuse (2026-12-23)

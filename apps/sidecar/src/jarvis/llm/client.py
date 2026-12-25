@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -146,6 +146,7 @@ class LLMClient:
         timeout: float = 60.0,
         repair_schema: bool = True,
         cache_enabled: bool = True,
+        before_dispatch: Callable[[], None] | None = None,
     ) -> LLMResult:
         ladder = self._routing.tasks[task].ladder  # KeyError for unknown tasks
         has_images = check_images(messages)
@@ -201,7 +202,9 @@ class LLMClient:
                 if not self._policy.within_limit(step.provider):
                     attempts.append(f"{step.provider}:daily_limit")
                     continue
-            outcome = self._try(provider, step.model, task, messages, json_schema, timeout, repair_schema)
+            outcome = self._try(
+                provider, step.model, task, messages, json_schema, timeout, repair_schema, before_dispatch
+            )
             if isinstance(outcome, LLMResult):
                 if key is not None:
                     saved = {
@@ -250,6 +253,7 @@ class LLMClient:
         schema: dict | None,
         timeout: float,
         repair_schema: bool,
+        before_dispatch: Callable[[], None] | None = None,
     ) -> LLMResult | str:
         """Returns an LLMResult, or the failure status string (already written to the ledger)."""
         retried, deadline = False, monotonic() + timeout
@@ -257,6 +261,10 @@ class LLMClient:
         def send(request: list[Message]) -> ProviderResult:
             """One request, with one more at most after a server error, within the same time."""
             nonlocal retried
+            # A caller's authorization is scoped to an actual dispatch, not
+            # to the whole logical request or any later retry/repair.
+            if before_dispatch is not None:
+                before_dispatch()
             try:
                 return provider.complete(request, model=model, json_schema=schema, timeout=timeout)
             except ProviderError as e:
@@ -269,6 +277,8 @@ class LLMClient:
             self._check(task)  # the owner may have switched AI off meanwhile
             if self._policy is not None and not self._policy.within_limit(provider.name):
                 raise ProviderError("daily_limit")
+            if before_dispatch is not None:
+                before_dispatch()
             return provider.complete(request, model=model, json_schema=schema, timeout=left)
 
         # A caller that turns the repair off describes the format in its own words.

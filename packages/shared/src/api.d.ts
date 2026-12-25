@@ -2305,6 +2305,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/library/documents/{doc_id}/ocr/bad-pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Book Ocr Bad Pages */
+        get: operations["book_ocr_bad_pages_library_documents__doc_id__ocr_bad_pages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/documents/{doc_id}/ocr/searchable-pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Searchable Pdf Export */
+        get: operations["searchable_pdf_export_library_documents__doc_id__ocr_searchable_pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/library/documents/{doc_id}/pages/{page}/chunks": {
         parameters: {
             query?: never;
@@ -2489,6 +2523,24 @@ export interface paths {
          */
         get: operations["missing_files_library_missing_files_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/ocr/auto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Auto Ocr Status */
+        get: operations["auto_ocr_status_library_ocr_auto_get"];
+        /** Choose Auto Ocr */
+        put: operations["choose_auto_ocr_library_ocr_auto_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2944,6 +2996,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mains/essay/flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Essay Flow */
+        post: operations["essay_flow_mains_essay_flow_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mains/essay/preview": {
         parameters: {
             query?: never;
@@ -2975,6 +3044,23 @@ export interface paths {
         post?: never;
         /** Delete Ethics Case */
         delete: operations["delete_ethics_case_mains_ethics_case_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/ethics-case/rubric": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ethics Rubric */
+        post: operations["ethics_rubric_mains_ethics_case_rubric_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4441,6 +4527,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/planner/next-study": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Next Study */
+        get: operations["get_next_study_planner_next_study_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/planner/next-study/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Next Study */
+        post: operations["approve_next_study_planner_next_study_approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/planner/plan": {
         parameters: {
             query?: never;
@@ -5007,6 +5127,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pyq/bouncers/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bouncer Suggestions */
+        get: operations["bouncer_suggestions_pyq_bouncers_suggestions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pyq/candidate-themes": {
         parameters: {
             query?: never;
@@ -5137,6 +5274,108 @@ export interface paths {
         put?: never;
         /** Start Mock */
         post: operations["start_mock_pyq_explore_mocks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pyq/full-exams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start */
+        post: operations["start_pyq_full_exams_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pyq/full-exams/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Current */
+        get: operations["current_pyq_full_exams_current_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pyq/full-exams/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["preview_pyq_full_exams_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pyq/full-exams/strategy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Strategy */
+        post: operations["strategy_pyq_full_exams_strategy_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pyq/full-exams/{run_id}/choices/{position}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose */
+        put: operations["choose_pyq_full_exams__run_id__choices__position__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pyq/full-exams/{run_id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finish */
+        post: operations["finish_pyq_full_exams__run_id__finish_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5824,6 +6063,40 @@ export interface paths {
         /** Choose Sectional */
         put: operations["choose_sectional_pyq_sectional__run_id__items__position__put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pyq/statement-trainer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Statement Trainer */
+        get: operations["statement_trainer_pyq_statement_trainer_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pyq/statement-trainer/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Statement Trainer */
+        post: operations["check_statement_trainer_pyq_statement_trainer_check_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8475,6 +8748,18 @@ export interface components {
             /** Preview Id */
             preview_id: string;
         };
+        /** ApproveIn */
+        ApproveIn: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Plan Hash */
+            plan_hash?: string | null;
+            /** Suggestion Ids */
+            suggestion_ids: string[];
+        };
         /** AskChat */
         AskChat: {
             /** Chat Id */
@@ -8616,6 +8901,36 @@ export interface components {
             /** Sources */
             sources: components["schemas"]["jarvis__library__compare__PassageRef"][];
         };
+        /**
+         * AutoOcr
+         * @description Opt-in: read a scanned book automatically when it is added. Off unless the owner turns it on.
+         */
+        AutoOcr: {
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled: boolean;
+            /**
+             * Languages
+             * @default eng
+             * @enum {string}
+             */
+            languages: "eng" | "hin" | "eng+hin";
+        };
+        /** AutoOcrIn */
+        AutoOcrIn: {
+            /** Confirmed */
+            confirmed: boolean;
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Languages
+             * @default eng
+             * @enum {string}
+             */
+            languages: "eng" | "hin" | "eng+hin";
+        };
         /** BackupExportIn */
         BackupExportIn: {
             /** Output */
@@ -8703,6 +9018,39 @@ export interface components {
             /** Today Active */
             today_active: boolean;
         };
+        /** BadPage */
+        BadPage: {
+            /** Confidence */
+            confidence?: number | null;
+            /** Page */
+            page: number;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "failed" | "low_confidence";
+        };
+        /**
+         * BadPages
+         * @description One page of the pages-to-check list; `total` counts every bad page of the book.
+         */
+        BadPages: {
+            /** Document Id */
+            document_id: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Pages */
+            pages: components["schemas"]["BadPage"][];
+            /**
+             * Threshold
+             * @description Machine confidence below this counts as low, 0 to 100
+             */
+            threshold: number;
+            /** Total */
+            total: number;
+        };
         /** BatchIn */
         BatchIn: {
             /**
@@ -8763,14 +9111,22 @@ export interface components {
             /** Revision */
             revision: string;
         };
-        /** BillSuggestionOut */
-        BillSuggestionOut: {
-            /** First Seen */
-            first_seen: string;
+        /** BillStatusNoticeOut */
+        BillStatusNoticeOut: {
+            /**
+             * Confirmation
+             * @default unconfirmed
+             * @constant
+             */
+            confirmation: "unconfirmed";
             /** Id */
             id: string;
-            /** Published At */
-            published_at: string | null;
+            /** New Status */
+            new_status: string;
+            /** Previous Status */
+            previous_status: string;
+            /** Seen At */
+            seen_at: string;
             /** Source Id */
             source_id: string;
             /** Source Name */
@@ -8780,10 +9136,44 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** BillSuggestionOut */
+        BillSuggestionOut: {
+            /**
+             * Confirmation
+             * @default unconfirmed
+             * @constant
+             */
+            confirmation: "unconfirmed";
+            /** First Seen */
+            first_seen: string;
+            /** House Candidate */
+            house_candidate?: string | null;
+            /** Id */
+            id: string;
+            /** Published At */
+            published_at: string | null;
+            /**
+             * Row Context
+             * @default
+             */
+            row_context: string;
+            /** Source Id */
+            source_id: string;
+            /** Source Name */
+            source_name: string;
+            /** Status Candidate */
+            status_candidate?: string | null;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
         /** BillSuggestionsOut */
         BillSuggestionsOut: {
             /** Items */
             items: components["schemas"]["BillSuggestionOut"][];
+            /** Notices */
+            notices?: components["schemas"]["BillStatusNoticeOut"][];
         };
         /** Block */
         Block: {
@@ -8861,7 +9251,7 @@ export interface components {
             /** Confirmed */
             confirmed: boolean;
             /** Languages */
-            languages?: ("eng" | "hin" | "eng+hin") | null;
+            languages?: string | null;
         };
         /** BookPage */
         BookPage: {
@@ -8919,6 +9309,23 @@ export interface components {
             paper: string;
             /** Question Id */
             question_id: string;
+            /** Stem */
+            stem: string;
+            /** Year */
+            year: number;
+        };
+        /** BouncerSuggestionOut */
+        BouncerSuggestionOut: {
+            /** Number */
+            number: number;
+            /** Page */
+            page: number | null;
+            /** Question Id */
+            question_id: string;
+            /** Reasons */
+            reasons: string[];
+            /** Score */
+            score: number;
             /** Stem */
             stem: string;
             /** Year */
@@ -10047,10 +10454,20 @@ export interface components {
              * Format: uri
              */
             catalogue_url: string;
+            /**
+             * Check Every Days
+             * @default 1
+             */
+            check_every_days: number;
             /** Copyright Url */
             copyright_url: string | null;
             /** Feed Url */
             feed_url: string | null;
+            /**
+             * Headline Only
+             * @default false
+             */
+            headline_only: boolean;
             /** Id */
             id: string;
             /**
@@ -10909,6 +11326,21 @@ export interface components {
             /** Prompt */
             prompt: string;
         };
+        /** EssayFlowOut */
+        EssayFlowOut: {
+            /** Changed Paragraphs */
+            changed_paragraphs: number;
+            /** Next Step */
+            next_step: string;
+            /**
+             * Preview Only
+             * @default true
+             * @constant
+             */
+            preview_only: true;
+            /** Stages */
+            stages: components["schemas"]["FlowStage"][];
+        };
         /** EssayPreviewOut */
         EssayPreviewOut: {
             /** Distinct Outline Lines */
@@ -11308,6 +11740,21 @@ export interface components {
              */
             started: boolean;
         };
+        /** FlowStage */
+        FlowStage: {
+            /** Detail */
+            detail: string;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "brainstorm" | "outline" | "draft" | "check" | "rewrite";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "done" | "missing";
+        };
         /** FocusDayView */
         FocusDayView: {
             /** Enabled */
@@ -11499,6 +11946,196 @@ export interface components {
             notes: number;
             /** Pdfs */
             pdfs: number;
+        };
+        /** FullExamChoiceIn */
+        FullExamChoiceIn: {
+            /** Choice */
+            choice: ("a" | "b" | "c" | "d") | null;
+            /** Expected Version */
+            expected_version: number;
+        };
+        /** FullExamChoiceOut */
+        FullExamChoiceOut: {
+            /** Choice */
+            choice: ("a" | "b" | "c" | "d") | null;
+            /** Position */
+            position: number;
+            /** Run Id */
+            run_id: string;
+            /** Version */
+            version: number;
+        };
+        /** FullExamHistoryOut */
+        FullExamHistoryOut: {
+            /** A Attempted */
+            a_attempted: number;
+            /** A Expected Points */
+            a_expected_points?: string | null;
+            /** Attempted */
+            attempted: number;
+            /** B Attempted */
+            b_attempted: number;
+            /** B Expected Points */
+            b_expected_points?: string | null;
+            /** Correct */
+            correct: number;
+            /** Difference */
+            difference?: string | null;
+            /** Editions */
+            editions: number;
+            /** Historical Accuracy */
+            historical_accuracy?: string | null;
+            /** Receipt Scan Limit */
+            receipt_scan_limit: number;
+            /** Receipts Scanned */
+            receipts_scanned: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "hypothetical" | "insufficient_history";
+        };
+        /** FullExamItemOut */
+        FullExamItemOut: {
+            /** Choice */
+            choice: ("a" | "b" | "c" | "d") | null;
+            /** Number */
+            number: number;
+            /** Options */
+            options: string[];
+            /** Page */
+            page: number;
+            /** Position */
+            position: number;
+            /** Question Id */
+            question_id: string;
+            /** Stem */
+            stem: string;
+        };
+        /** FullExamPreviewOut */
+        FullExamPreviewOut: {
+            /** Can Start */
+            can_start: boolean;
+            /** Eligible */
+            eligible: number;
+            /** Expected */
+            expected: number;
+            /** Preview Id */
+            preview_id: string;
+            /** Reason */
+            reason: string | null;
+        };
+        /** FullExamResultOut */
+        FullExamResultOut: {
+            /** Correct */
+            correct: number;
+            /** Incorrect */
+            incorrect: number;
+            /** Max Points */
+            max_points: string;
+            /** Points */
+            points: string;
+            /** Skipped */
+            skipped: number;
+        };
+        /** FullExamRunOut */
+        FullExamRunOut: {
+            /** Blocked Reason */
+            blocked_reason: string | null;
+            /** Expires At */
+            expires_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** Items */
+            items: components["schemas"]["FullExamItemOut"][];
+            result: components["schemas"]["FullExamResultOut"] | null;
+            /** Run Id */
+            run_id: string;
+            spec: components["schemas"]["FullExamSpecIn"];
+            /** Started At */
+            started_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "finished" | "timed_out" | "invalidated";
+            /** Version */
+            version: number;
+        };
+        /** FullExamSpecIn */
+        FullExamSpecIn: {
+            /** Correct Points */
+            correct_points: string;
+            /** Duration Seconds */
+            duration_seconds: number;
+            /**
+             * Paper
+             * @enum {string}
+             */
+            paper: "gs-paper-1" | "csat";
+            /** Question Count */
+            question_count: number;
+            /**
+             * Series
+             * @enum {string}
+             */
+            series: "A" | "B" | "C" | "D";
+            /** Wrong Deduction */
+            wrong_deduction: string;
+            /** Year */
+            year: number;
+        };
+        /** FullExamStartIn */
+        FullExamStartIn: {
+            /** Correct Points */
+            correct_points: string;
+            /** Duration Seconds */
+            duration_seconds: number;
+            /**
+             * Paper
+             * @enum {string}
+             */
+            paper: "gs-paper-1" | "csat";
+            /** Preview Id */
+            preview_id: string;
+            /** Question Count */
+            question_count: number;
+            /**
+             * Series
+             * @enum {string}
+             */
+            series: "A" | "B" | "C" | "D";
+            /** Wrong Deduction */
+            wrong_deduction: string;
+            /** Year */
+            year: number;
+        };
+        /** FullExamStrategyIn */
+        FullExamStrategyIn: {
+            /** Attempts A */
+            attempts_a: number;
+            /** Attempts B */
+            attempts_b: number;
+            /** Correct Points */
+            correct_points: string;
+            /** Duration Seconds */
+            duration_seconds: number;
+            /**
+             * Paper
+             * @enum {string}
+             */
+            paper: "gs-paper-1" | "csat";
+            /** Question Count */
+            question_count: number;
+            /**
+             * Series
+             * @enum {string}
+             */
+            series: "A" | "B" | "C" | "D";
+            /** Wrong Deduction */
+            wrong_deduction: string;
+            /** Year */
+            year: number;
         };
         /**
          * GateMix
@@ -13465,6 +14102,39 @@ export interface components {
             /** Unknown Cards */
             unknown_cards: number;
         };
+        /** NextStudyOut */
+        NextStudyOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Days Left */
+            days_left: number | null;
+            /** Exam Date */
+            exam_date: string | null;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "last_60" | "normal" | "no_exam_date" | "exam_passed";
+            /**
+             * Note
+             * @default Sirf sujhaav hai; planner apne aap nahi badlega. Approve karne par sirf approval save hota hai, committed plan waisa hi rehta hai.
+             */
+            note: string;
+            /** Plan Hash */
+            plan_hash: string;
+            /**
+             * Planner Changed
+             * @default false
+             */
+            planner_changed: boolean;
+            /** Signals */
+            signals: components["schemas"]["Signal"][];
+            /** Suggestions */
+            suggestions: components["schemas"]["jarvis__planner__next_study__Suggestion"][];
+        };
         /** Node */
         Node: {
             /** Kind */
@@ -15340,8 +16010,20 @@ export interface components {
              * @enum {string}
              */
             by: "rules" | "ai";
+            /**
+             * Kind
+             * @description Fill in the blank, or match the summary to its headline
+             * @enum {string}
+             */
+            kind: "cloze" | "headline_match";
             /** Options */
             options: string[];
+            /**
+             * Origin
+             * @description This day, the previous week top-up, or the previous 30 days
+             * @enum {string}
+             */
+            origin: "today" | "prior_week" | "prior_30d";
             /** Stem */
             stem: string;
         };
@@ -15558,6 +16240,7 @@ export interface components {
             relevance: number;
             /** Reviewed */
             reviewed: boolean;
+            snapshot: components["schemas"]["Snapshot"];
             /** Source Id */
             source_id: string;
             /** Source Name */
@@ -16491,6 +17174,29 @@ export interface components {
             /** Weight */
             weight: number;
         };
+        /** RubricOut */
+        RubricOut: {
+            /** Criteria */
+            criteria: components["schemas"]["RubricRow"][];
+            /** Met Range */
+            met_range: string;
+            /** Next Step */
+            next_step: string;
+            /**
+             * Practice Rubric
+             * @default true
+             */
+            practice_rubric: boolean;
+        };
+        /** RubricRow */
+        RubricRow: {
+            /** Criterion */
+            criterion: string;
+            /** Guidance */
+            guidance: string;
+            /** Status */
+            status: string;
+        };
         /** RunIn */
         RunIn: {
             /** Action */
@@ -17254,6 +17960,20 @@ export interface components {
             /** Revision */
             revision: string;
         };
+        /** Signal */
+        Signal: {
+            /** Enough Data */
+            enough_data: boolean;
+            /** Found */
+            found: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "drift" | "forgetting_risk" | "static_behind_news" | "source_budget";
+            /** Note */
+            note: string;
+        };
         /** SkipIn */
         SkipIn: {
             /**
@@ -17482,6 +18202,92 @@ export interface components {
             document_id: number;
             /** Start Chunk Id */
             start_chunk_id: number;
+        };
+        /** StatementCheckIn */
+        StatementCheckIn: {
+            /** Chosen Count */
+            chosen_count?: number | null;
+            /** Fingerprint */
+            fingerprint: string;
+            /** Marks */
+            marks?: (boolean | null)[] | null;
+            /** Pyq Id */
+            pyq_id: string;
+            /**
+             * Variant
+             * @default 0
+             */
+            variant: number;
+        };
+        /** StatementPyqOut */
+        StatementPyqOut: {
+            /** Number */
+            number: number;
+            /** Page */
+            page: number | null;
+            /** Question Id */
+            question_id: string;
+            /** Stem */
+            stem: string;
+            /** Year */
+            year: number;
+        };
+        /** StatementReceiptOut */
+        StatementReceiptOut: {
+            /** Chosen Count */
+            chosen_count: number | null;
+            /** Correct Count */
+            correct_count: number;
+            /** Label */
+            label: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "correct" | "incorrect" | "skipped";
+            /** Verdicts */
+            verdicts: components["schemas"]["StatementVerdictOut"][];
+        };
+        /** StatementRoundOut */
+        StatementRoundOut: {
+            /** Available */
+            available: boolean;
+            /** Choices */
+            choices: number[];
+            /** Fingerprint */
+            fingerprint: string | null;
+            /** Label */
+            label: string;
+            pyq: components["schemas"]["StatementPyqOut"] | null;
+            /** Reason */
+            reason: string | null;
+            /** Statements */
+            statements: string[];
+            /** Variant */
+            variant: number;
+        };
+        /** StatementSourceOut */
+        StatementSourceOut: {
+            /** Chunk Id */
+            chunk_id: number;
+            /** Line */
+            line: string;
+            /** Page */
+            page: number;
+            /** Title */
+            title: string;
+        };
+        /** StatementVerdictOut */
+        StatementVerdictOut: {
+            /** Mark */
+            mark: boolean | null;
+            /** Mark Correct */
+            mark_correct: boolean | null;
+            source: components["schemas"]["StatementSourceOut"];
+            /** Statement */
+            statement: string;
+            /** Truth */
+            truth: boolean;
         };
         /** StaticEvidence */
         StaticEvidence: {
@@ -17808,7 +18614,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "add" | "dismiss";
+            action: "add" | "dismiss" | "dismiss-notice";
             /** Confirm */
             confirm: boolean;
         };
@@ -19717,6 +20523,45 @@ export interface components {
             ontology_generation: string;
             /** Roster Sha256 */
             roster_sha256: string;
+        };
+        /** Suggestion */
+        jarvis__planner__next_study__Suggestion: {
+            /** Action */
+            action: string;
+            /**
+             * Also
+             * @default []
+             */
+            also: ("forgetting_risk" | "static_behind_news" | "drift_under_served" | "drift_heavily_studied" | "source_budget")[];
+            /**
+             * Approved
+             * @default false
+             */
+            approved: boolean;
+            /** Data */
+            data: {
+                [key: string]: number | string | boolean | null;
+            };
+            /**
+             * Detail
+             * @default []
+             */
+            detail: string[];
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "forgetting_risk" | "static_behind_news" | "drift_under_served" | "drift_heavily_studied" | "source_budget";
+            /** Node Id */
+            node_id: string;
+            /** Reason */
+            reason: string;
+            /** Score */
+            score: number;
+            /** Title */
+            title: string;
         };
         /** Destination */
         jarvis__planner__topic_recovery__Destination: {
@@ -25104,6 +25949,71 @@ export interface operations {
             };
         };
     };
+    book_ocr_bad_pages_library_documents__doc_id__ocr_bad_pages_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                doc_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadPages"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    searchable_pdf_export_library_documents__doc_id__ocr_searchable_pdf_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Searchable copy of the scanned book (PDF bytes) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     chunks_of_page_library_documents__doc_id__pages__page__chunks_get: {
         parameters: {
             query?: never;
@@ -25478,6 +26388,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": number[];
+                };
+            };
+        };
+    };
+    auto_ocr_status_library_ocr_auto_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoOcr"];
+                };
+            };
+        };
+    };
+    choose_auto_ocr_library_ocr_auto_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutoOcrIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoOcr"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -26475,6 +27438,55 @@ export interface operations {
             };
         };
     };
+    essay_flow_mains_essay_flow_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Confirmed */
+                    confirmed: boolean;
+                    /**
+                     * Draft
+                     * @default
+                     */
+                    draft?: string;
+                    /** Notes */
+                    notes: {
+                        [key: string]: string;
+                    };
+                    /** Prompt */
+                    prompt: string;
+                    /**
+                     * Rewrite
+                     * @default
+                     */
+                    rewrite?: string;
+                    source?: {
+                        /** Opinion Id */
+                        opinion_id: string;
+                        /** Revision */
+                        revision: string;
+                    } | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EssayFlowOut"];
+                };
+            };
+        };
+    };
     essay_preview_mains_essay_preview_post: {
         parameters: {
             query?: never;
@@ -26636,6 +27648,74 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ethics_rubric_mains_ethics_case_rubric_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Case */
+                    case: {
+                        /** Decision */
+                        decision: string;
+                        /** Dilemma */
+                        dilemma: string;
+                        /** Options */
+                        options: {
+                            /** Action */
+                            action: string;
+                            /** Benefits */
+                            benefits: string;
+                            /** Harms */
+                            harms: string;
+                        }[];
+                        /** Prompt */
+                        prompt: string;
+                        /** Stakeholders */
+                        stakeholders: {
+                            /** Interest */
+                            interest: string;
+                            /** Name */
+                            name: string;
+                        }[];
+                        /** Tradeoffs */
+                        tradeoffs: string;
+                    };
+                    /**
+                     * Review
+                     * @description Explicit owner self-checks. Unknown is null; no numeric score or inference.
+                     */
+                    review: {
+                        /** Alternatives */
+                        alternatives: boolean | null;
+                        /** Decision */
+                        decision: boolean | null;
+                        /** Dilemma */
+                        dilemma: boolean | null;
+                        /** Stakeholders */
+                        stakeholders: boolean | null;
+                        /** Tradeoffs */
+                        tradeoffs: boolean | null;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubricOut"];
+                };
             };
         };
     };
@@ -30028,6 +31108,59 @@ export interface operations {
             };
         };
     };
+    get_next_study_planner_next_study_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NextStudyOut"];
+                };
+            };
+        };
+    };
+    approve_next_study_planner_next_study_approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NextStudyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     plan_planner_plan_post: {
         parameters: {
             query?: never;
@@ -31161,6 +32294,37 @@ export interface operations {
             };
         };
     };
+    bouncer_suggestions_pyq_bouncers_suggestions_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BouncerSuggestionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_candidate_themes_pyq_candidate_themes_get: {
         parameters: {
             query?: {
@@ -31408,6 +32572,192 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SectionalRunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_pyq_full_exams_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FullExamStartIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullExamRunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    current_pyq_full_exams_current_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullExamRunOut"] | null;
+                };
+            };
+        };
+    };
+    preview_pyq_full_exams_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FullExamSpecIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullExamPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    strategy_pyq_full_exams_strategy_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FullExamStrategyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullExamHistoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_pyq_full_exams__run_id__choices__position__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                position: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FullExamChoiceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullExamChoiceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finish_pyq_full_exams__run_id__finish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FullExamRunOut"];
                 };
             };
             /** @description Validation Error */
@@ -32845,6 +34195,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SectionalChoiceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    statement_trainer_pyq_statement_trainer_get: {
+        parameters: {
+            query?: {
+                pyq_id?: string | null;
+                variant?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementRoundOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_statement_trainer_pyq_statement_trainer_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatementCheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementReceiptOut"];
                 };
             };
             /** @description Validation Error */

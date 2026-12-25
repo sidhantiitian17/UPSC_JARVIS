@@ -1,5 +1,6 @@
 """WU-P02-410: ask your own books (specs/ask-jarvis.feature). Every model is a script; nothing is sent."""
 
+import hashlib
 import json
 
 import pytest
@@ -381,11 +382,29 @@ def test_the_token_is_needed(app):
 
 def test_the_agent_asks_the_books_without_saving_a_chat(app):
     app.local_model()
+    # Even though a separate Study AI route is available, agent lookup must
+    # not use it. Keep the exact passage, relevant edition, and no-save gates.
     app.script.replies = [reply(SPEAKER)]
     turn = app.call("POST", "/agent/chat", {"message": "ask my books what is a money bill", "ui": {}})
     (step,) = turn["steps"]
+    edition = hashlib.sha256((app.tmp_path / "Polity Reader.pdf").read_bytes()).hexdigest()
     assert (step["action"], step["status"]) == ("library.ask", "done")
-    assert step["lines"] == [f"{SPEAKER[0]} (Polity Reader, page 2)"]
+    assert "local search only" in step["summary"].lower()
+    assert step["lines"] == [f"Book #{app.polity} Polity Reader, page 2 (edition sha256 {edition}): {MONEY}"]
+    assert "Godavari" not in json.dumps(step)
+    assert app.script.calls == [] and len(app.script.replies) == 1
+    assert app.call("GET", "/ask/chats")["chats"] == []
+
+
+def test_agent_book_lookup_refuses_a_replaced_pdf_edition(app):
+    app.local_model()
+    app.script.replies = [reply(SPEAKER)]
+    (app.tmp_path / "Polity Reader.pdf").write_bytes(make_pdf(["Replacement page", MONEY]))
+    turn = app.call("POST", "/agent/chat", {"message": "ask my books what is a money bill", "ui": {}})
+    (step,) = turn["steps"]
+    assert (step["action"], step["status"]) == ("library.ask", "done")
+    assert not step["lines"] and "edition" in step["summary"].lower()
+    assert app.script.calls == [] and len(app.script.replies) == 1
     assert app.call("GET", "/ask/chats")["chats"] == []
 
 

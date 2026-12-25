@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react'
 import {
   ApiError,
   getPyqBouncerMark,
+  getPyqBouncerSuggestions,
   getPyqBouncers,
   markPyqBouncer,
   removePyqBouncer,
   type PyqBouncer,
+  type PyqBouncerSuggestion,
   type PyqBouncerMark
 } from '../api/client'
 import { Button } from '../components/ui/button'
@@ -79,6 +81,8 @@ export function BouncerList({
   onOpen: (id: string) => Promise<void>
 }): React.JSX.Element {
   const [rows, setRows] = useState<PyqBouncer[] | null>(null)
+  const [suggestions, setSuggestions] = useState<PyqBouncerSuggestion[]>([])
+  const [dismissed, setDismissed] = useState<Set<string>>(new Set())
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [reload, setReload] = useState(0)
@@ -88,6 +92,9 @@ export function BouncerList({
     getPyqBouncers()
       .then((next) => live && setRows(next))
       .catch((e) => live && setError(describe(e)))
+    getPyqBouncerSuggestions()
+      .then((next) => live && setSuggestions(next))
+      .catch(() => live && setSuggestions([]))
     return () => {
       live = false
     }
@@ -103,6 +110,14 @@ export function BouncerList({
     } finally {
       setBusy(false)
     }
+  }
+
+  async function confirmSuggestion(id: string): Promise<void> {
+    await act(async () => {
+      await markPyqBouncer(id)
+      setSuggestions((previous) => previous.filter((q) => q.question_id !== id))
+      setRows(await getPyqBouncers())
+    })
   }
 
   async function remove(id: string): Promise<void> {
@@ -121,9 +136,51 @@ export function BouncerList({
         <h1 className="text-xl font-semibold">Bouncer set</h1>
       </header>
       <p className="text-sm text-muted">
-        Manually selected questions for practising when to skip. A Bouncer label does not rate
-        difficulty or change the practice score.
+        Questions for practising when to skip. Suggestions below carry their reasons — nothing is
+        saved until you confirm it. A Bouncer label does not rate difficulty or change the
+        practice score.
       </p>
+      {suggestions.filter((q) => !dismissed.has(q.question_id)).length > 0 && (
+        <div className="flex flex-col gap-3">
+          <h2 className="font-semibold">Suggested bouncers — confirm karna tumhara call hai</h2>
+          <ul aria-label="Bouncer suggestions" className="flex flex-col gap-3">
+            {suggestions
+              .filter((q) => !dismissed.has(q.question_id))
+              .map((q) => (
+                <li key={q.question_id}>
+                  <Card className="flex flex-col gap-2">
+                    <p className="text-sm text-muted">
+                      {q.year} Prelims GS-I · Question {q.number}
+                    </p>
+                    <p className="font-semibold">{q.stem}</p>
+                    <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
+                      {q.reasons.map((reason) => (
+                        <li key={reason}>{reason}</li>
+                      ))}
+                    </ul>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        variant="primary"
+                        disabled={busy}
+                        onClick={() => void confirmSuggestion(q.question_id)}
+                      >
+                        Confirm — add to Bouncer set
+                      </Button>
+                      <Button
+                        disabled={busy}
+                        onClick={() =>
+                          setDismissed((previous) => new Set(previous).add(q.question_id))
+                        }
+                      >
+                        Not a bouncer for me
+                      </Button>
+                    </div>
+                  </Card>
+                </li>
+              ))}
+          </ul>
+        </div>
+      )}
       {error && (
         <div className="flex flex-wrap items-center gap-2">
           <p role="alert" className="text-sm text-danger">

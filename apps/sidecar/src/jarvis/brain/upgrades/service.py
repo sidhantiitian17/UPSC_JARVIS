@@ -37,7 +37,7 @@ from jarvis.llm.policy import REASONS
 from jarvis.mods.packages import EXAMPLES, MANIFEST_NAME, ModError, ModId, ModStore, load_package
 from jarvis.state import AppState
 
-PLAN_VERSION = 1
+PLAN_VERSION = 2
 MAX_JOBS = 20
 MOD_SECONDS = 15 * 60
 SOURCE_SECONDS = 45 * 60
@@ -267,6 +267,8 @@ class UpgradeService:
                 problem = INSTALL_HINT
             elif isinstance(route, str):
                 problem = route
+            elif why := opencode.isolation_problem():
+                problem = why
             where = "the AI you choose" if isinstance(route, str) else route.destination
             if kind == "source":
                 does = "change a copy of the app's committed source code"
@@ -284,16 +286,19 @@ class UpgradeService:
                 f"Start OpenCode on this PC to {does}: “{requirement}”. It sends {sent} to {where}, in many "
                 f"requests that this app's daily limits do not count. No study data is sent. {then}"
             )
+            if blocked := opencode.isolation_problem():
+                text = f"Draft only: {requirement}. {blocked}"
             spec = "" if isinstance(route, str) else route.spec.model_dump_json() + route.model
             fields = [PLAN_VERSION, kind, requirement, mod_id, text, spec, str(exe), problem]
             digest = hashlib.sha256(json.dumps(fields).encode()).hexdigest()
             return Plan(text=text, digest=digest, problem=problem)
 
     def _view(self, job: Job) -> JobView:
+        plan = self.plan(job.kind, job.requirement, job.mod_id)
         return JobView(
             **job.model_dump(exclude={"workspace"}),
-            startable=job.state in STARTABLE,
-            plan=self.plan(job.kind, job.requirement, job.mod_id),
+            startable=job.state in STARTABLE and plan.problem is None,
+            plan=plan,
         )
 
     def view(self) -> UpgradesView:
@@ -306,7 +311,7 @@ class UpgradeService:
                 program=str(exe) if exe else None,
                 install_hint=INSTALL_HINT,
                 config=self._saved.config,
-                engine_problem=None if ready else route,
+                engine_problem=opencode.isolation_problem() if ready else route,
                 destination=route.destination if ready else None,
                 source_problem=self._source_problem(),
                 busy=self._busy(),
@@ -425,6 +430,8 @@ class UpgradeService:
                 raise UpgradeError("Another request is still running.")
             if job.state not in ("review", "checked", "checks_failed"):
                 raise UpgradeError("There is nothing to check for this request.")
+            if why := opencode.isolation_problem():
+                raise UpgradeError(why)
             self._patch(job, digest)
             workspace = Path(job.workspace) if job.workspace else None
             if workspace is None or not (workspace / "source").is_dir():
@@ -451,6 +458,8 @@ class UpgradeService:
                 raise UpgradeError("Run the checks first. A change is applied only after they all pass.")
             if not undo and not self._saved.config.developer_mode:
                 raise UpgradeError("Turn on developer mode first.")
+            if not undo and (why := opencode.isolation_problem()):
+                raise UpgradeError(why)
             if why := self._source_problem():
                 raise UpgradeError(why)
             patch = self._patch(job, digest)
@@ -555,6 +564,7 @@ class UpgradeService:
         )
 
     def _build(self, job: Job, workspace: Path, exe: Path, route: engine.Route, key: str | None) -> None:
+        opencode.require_isolation()
         env = opencode.child_env(workspace / "home", route.spec, route.model, key)
         if job.kind == "source":
             tree = source.copy(self.live_root, workspace)
@@ -620,6 +630,7 @@ class UpgradeService:
             raise RunError("The result contained one of your saved keys, so it was thrown away.")
 
     def _check(self, job: Job, workspace: Path, plan: list[source.Check]) -> None:
+        opencode.require_isolation()
         env = source.check_env(workspace)
         for check in plan:
             lines: list[bytes] = []

@@ -123,7 +123,10 @@ def app(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def ready(app):
+def ready(app, monkeypatch):
+    # Exercise legacy lifecycle with the repo's trusted synthetic runner only.
+    # No product setting or environment variable can enable this bypass.
+    monkeypatch.setattr(opencode, "isolation_problem", lambda: None)
     app.router()
     app.will({"write": mod_files()})
     return app
@@ -502,3 +505,63 @@ def test_checks_follow_the_changed_parts(monkeypatch):
     assert names("docs/a.md") == []
     assert names("apps/sidecar/src/a.py") == ["Python lint", "Python tests"]
     assert names("packages/shared/src/a.ts")[-1] == "Desktop tests"
+
+
+def test_unverified_os_isolation_keeps_owner_drafts_inert(app, monkeypatch):
+    app.router()
+    app.will({"write": mod_files()})
+
+    def forbidden(*_args, **_kwargs):
+        raise AssertionError("no child process may launch without verified isolation")
+
+    monkeypatch.setattr(opencode, "_spawn", forbidden)
+    job = app.ask()["jobs"][0]
+    assert job["state"] == "draft" and not job["startable"]
+    assert "isolation" in job["plan"]["problem"].lower()
+    monkeypatch.setattr(service.tempfile, "mkdtemp", forbidden)
+    monkeypatch.setattr(app.state.secrets, "get", forbidden)
+    app.start(409)
+    assert app.job()["state"] == "draft" and app.seen() == [] and not app.drop()
+
+
+def test_low_level_spawn_cannot_bypass_unverified_isolation(app, monkeypatch):
+    def forbidden(*_args, **_kwargs):
+        raise AssertionError("no host process launch")
+
+    monkeypatch.setattr(subprocess, "Popen", forbidden)
+    with pytest.raises(opencode.RunError, match="isolation"):
+        opencode._spawn(["unused"], app.bin, {})
+
+
+def test_legacy_review_and_checked_state_do_not_bypass_unverified_isolation(app, monkeypatch):
+    import hashlib
+
+    app.router()
+    monkeypatch.setattr(source, "why_not", lambda _root: None)
+    app.call("PUT", "/upgrades/config", {"engine": "router", "developer_mode": True})
+    app.ask("Change a source file", kind="source")
+    job = app.service._job(app.job()["id"])
+    patch = b"synthetic patch for test only"
+    digest = hashlib.sha256(patch).hexdigest()
+    app.service._patch_file(job).write_bytes(patch)
+    job.diff_digest = digest
+    workspace = app.bin / "synthetic-review"
+    (workspace / "source").mkdir(parents=True)
+    job.workspace = str(workspace)
+    job.state = "review"
+    effects = []
+    monkeypatch.setattr(source, "checks", lambda *_: effects.append("checks") or [])
+    monkeypatch.setattr(source, "change_live", lambda *_a, **_kw: effects.append("apply"))
+    assert "isolation" in app.tap("checks", digest, 409)["detail"].lower()
+    job.state = "checked"
+    assert "isolation" in app.tap("apply", digest, 409)["detail"].lower()
+    assert effects == [] and job.state == "checked"
+
+
+def test_direct_apply_helper_cannot_launch_git_without_verified_isolation(app, monkeypatch):
+    def forbidden(*_args, **_kwargs):
+        raise AssertionError("no host git apply for unverified generated source")
+
+    monkeypatch.setattr(source, "_git", forbidden)
+    with pytest.raises(source.SourceError, match="isolation"):
+        source.change_live(app.bin, b"synthetic patch")

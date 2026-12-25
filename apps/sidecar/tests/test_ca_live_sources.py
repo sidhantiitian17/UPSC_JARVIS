@@ -250,7 +250,7 @@ def test_robots_rules(setup, web, robots, allowed):
         assert "robots.txt" in live["error"] and web.calls == ["https://pib.gov.in/robots.txt"]
 
 
-@pytest.mark.parametrize("status", [401, 403, 404, 410, 500])
+@pytest.mark.parametrize("status", [401, 403, 500])  # 404/410: no robots served, no restriction
 def test_unreadable_robots_stops_the_check(setup, web, status):
     c, *_ = setup
     web.put("https://pib.gov.in/robots.txt", "", status=status)
@@ -354,6 +354,92 @@ def test_bill_suggestions_wait_for_the_owner(setup, web):
     now[0] += timedelta(hours=2)
     fetch(c)
     assert c.get(path).json()["items"] == []
+
+
+def prs_rows(status):
+    return f"""<table><tr><th>Bill</th><th>Introduced in</th><th>Introduced on</th><th>Status</th></tr>
+<tr><td><a href="/billtrack/the-fictional-rivers-bill-2026">The Fictional Rivers Bill, 2026</a></td>
+<td>Lok Sabha</td><td>01 Dec 2026</td><td>{status}<script>Passed</script></td></tr>
+<tr><td><a href="/billtrack/the-fictional-roads-bill-2026">The Fictional Roads Bill, 2026</a></td>
+<td>Rajya Sabha</td><td>02 Dec 2026</td><td>Pending</td></tr></table>"""
+
+
+def test_prs_row_context_is_only_an_unconfirmed_candidate(setup, web):
+    c, *_ = setup
+    path = f"{BASE}/tracker/bill/suggestions"
+    web.put("https://prsindia.org/billtrack/field_bill_category/all", prs_rows("Introduced"))
+    turn_on(c, PRS)
+    fetch(c)
+    items = c.get(path).json()["items"]
+    assert [i["title"] for i in items] == [
+        "The Fictional Rivers Bill, 2026", "The Fictional Roads Bill, 2026"
+    ]
+    rivers = items[0]
+    assert rivers["row_context"] == "Lok Sabha | 01 Dec 2026 | Introduced"
+    assert rivers["house_candidate"] == "Lok Sabha"
+    assert rivers["status_candidate"] == "Introduced"
+    assert rivers["confirmation"] == "unconfirmed"
+    assert "Rajya" not in rivers["row_context"] and "Passed" not in rivers["row_context"]
+    assert items[1]["house_candidate"] == "Rajya Sabha" and items[1]["status_candidate"] == "Pending"
+    assert c.post(f"{path}/{rivers['id']}", json={"action": "add", "confirm": True}).status_code == 200
+    saved = c.get(f"{BASE}/tracker/bill").json()["items"][0]
+    # Row words are candidates for the owner to check, never saved as house or stage.
+    assert saved["bill"]["house"] is None and saved["bill"]["stage"] is None
+
+
+def test_bill_status_change_is_an_unconfirmed_notice_not_an_update(setup, web):
+    c, _, now, _ = setup
+    path = f"{BASE}/tracker/bill/suggestions"
+    url = "https://prsindia.org/billtrack/field_bill_category/all"
+    web.put(url, prs_rows("Introduced"))
+    turn_on(c, PRS)
+    fetch(c)
+    ident = c.get(path).json()["items"][0]["id"]
+    assert c.post(f"{path}/{ident}", json={"action": "add", "confirm": True}).status_code == 200
+    now[0] += timedelta(hours=2)
+    fetch(c)
+    assert c.get(path).json()["notices"] == []
+    web.put(url, prs_rows("Passed by Lok Sabha"))
+    now[0] += timedelta(hours=2)
+    fetch(c)
+    view = c.get(path).json()
+    assert view["items"] != []  # the other row is still only a suggestion
+    assert len(view["notices"]) == 1
+    notice = view["notices"][0]
+    assert notice["id"] == ident and notice["confirmation"] == "unconfirmed"
+    assert notice["previous_status"] == "Introduced"
+    assert notice["new_status"] == "Passed by Lok Sabha"
+    assert "verified" not in str(notice).casefold()
+    saved = c.get(f"{BASE}/tracker/bill").json()["items"][0]
+    assert saved["bill"]["house"] is None and saved["bill"]["stage"] is None
+    dismissed = c.post(f"{path}/{ident}", json={"action": "dismiss-notice", "confirm": True})
+    assert dismissed.status_code == 200 and dismissed.json()["notices"] == []
+    now[0] += timedelta(hours=2)
+    fetch(c)
+    assert c.get(path).json()["notices"] == []  # same words do not re-notify
+    web.put(url, prs_rows("Assent reported"))
+    now[0] += timedelta(hours=2)
+    fetch(c)
+    again = c.get(path).json()["notices"]
+    assert [(n["previous_status"], n["new_status"]) for n in again] == [
+        ("Passed by Lok Sabha", "Assent reported")
+    ]
+
+
+def test_dismissed_bill_status_change_stays_dismissed(setup, web):
+    c, _, now, _ = setup
+    path = f"{BASE}/tracker/bill/suggestions"
+    url = "https://prsindia.org/billtrack/field_bill_category/all"
+    web.put(url, prs_rows("Introduced"))
+    turn_on(c, PRS)
+    fetch(c)
+    for item in c.get(path).json()["items"]:
+        assert c.post(f"{path}/{item['id']}", json={"action": "dismiss", "confirm": True}).status_code == 200
+    web.put(url, prs_rows("Passed by Lok Sabha"))
+    now[0] += timedelta(hours=2)
+    fetch(c)
+    view = c.get(path).json()
+    assert view["items"] == [] and view["notices"] == []
 
 
 def test_dated_feed_headline_is_suggested_and_dismissal_sticks(setup):
@@ -533,17 +619,76 @@ def test_live_study_views(setup):
     assert [view["provenance"] for view in views] == ["publisher_feed"] * len(views)
 
 
-def test_the_owner_approved_five_publisher_addresses():
-    """The owner approved these five on 25 December 2026. Each stays off until its terms are confirmed."""
+def test_the_owner_approved_publisher_addresses():
+    """Approved 25 December 2026 (first five, then official listings). Each stays off until terms read."""
     approved = {
         "pib-press-releases": "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1",
         "prs-bills": "https://prsindia.org/billtrack/field_bill_category/all",
         "rbi-press-releases": "https://rbi.org.in/pressreleases_rss.xml",
         "down-to-earth": "https://www.downtoearth.org.in/feed",
         "upsc-whats-new": "https://www.upsc.gov.in/whats-new",
+        "niti-aayog": "https://www.niti.gov.in/all-whats-new",
+        "isro": "https://www.isro.gov.in/Archives.html",
+        "dst": "https://dst.gov.in/press-release/all",
+        "moefcc": "https://moef.gov.in/",
+        "law-commission": "https://lawcommissionofindia.nic.in/notice-category/whats-new/",
+        "supreme-court": "https://www.sci.gov.in/all-updates/",
+        "economic-survey": "https://www.indiabudget.gov.in/economicsurvey/",
+        "union-budget": "https://www.indiabudget.gov.in/",
     }
     assert fetcher.APPROVED == approved
     configured = load_sources()
     for source_id, url in approved.items():
         assert str(configured[source_id].feed_url) == url
         assert configured[source_id].kind != "manual"
+
+
+def test_invalid_stored_bill_row_does_not_wipe_decided_history(setup, web):
+    import json
+
+    c, state, now, _ = setup
+    path = f"{BASE}/tracker/bill/suggestions"
+    url = "https://prsindia.org/billtrack/field_bill_category/all"
+    web.put(url, prs_rows("Introduced"))
+    turn_on(c, PRS)
+    fetch(c)
+    for item in c.get(path).json()["items"]:
+        assert c.post(f"{path}/{item['id']}", json={"action": "dismiss", "confirm": True}).status_code == 200
+    # One damaged stored row beside the decided rows must not forget the decisions.
+    row = state.conn.execute(
+        "select value_json from setting where key='ca_bill_suggestions_v1'"
+    ).fetchone()
+    stored = json.loads(row[0])
+    stored["items"].append({"id": "not-a-digest", "row_context": "x" * 400})
+    stored["notices"] = [{"id": "also-bad"}]
+    state.conn.execute(
+        "update setting set value_json=? where key='ca_bill_suggestions_v1'", (json.dumps(stored),)
+    )
+    state.conn.commit()
+    now[0] += timedelta(hours=2)
+    fetch(c)
+    view = c.get(path).json()
+    assert view["items"] == [] and view["notices"] == []
+
+
+def test_long_bill_row_words_are_bounded_and_round_trip(setup, web):
+    c, _, now, _ = setup
+    path = f"{BASE}/tracker/bill/suggestions"
+    url = "https://prsindia.org/billtrack/field_bill_category/all"
+    house = "Lok Sabha " + "x" * 200
+    status = "Introduced " + "y" * 200
+    web.put(url, prs_rows(status).replace("<td>Lok Sabha</td>", f"<td>{house}</td>"))
+    turn_on(c, PRS)
+    fetch(c)
+    items = c.get(path).json()["items"]
+    rivers = next(i for i in items if "Rivers" in i["title"])
+    assert len(rivers["house_candidate"]) <= 120
+    assert len(rivers["status_candidate"]) <= 120
+    assert len(rivers["row_context"]) <= 300
+    # A later fetch updating the same row must not store a poison row that wipes the list.
+    web.put(url, prs_rows("Passed " + "z" * 200).replace("<td>Lok Sabha</td>", f"<td>{house}</td>"))
+    now[0] += timedelta(hours=2)
+    fetch(c)
+    again = c.get(path).json()
+    assert {i["title"] for i in again["items"]} == {i["title"] for i in items}
+    assert all(len(i["row_context"]) <= 300 for i in again["items"])

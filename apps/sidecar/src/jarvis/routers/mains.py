@@ -195,6 +195,21 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
         )
         return await run_in_threadpool(run_essay, body)
 
+    @router.post(
+        "/essay/flow",
+        response_model=essay.EssayFlowOut,
+        openapi_extra=_closed_request_schema(essay.EssayFlowIn),
+    )
+    async def essay_flow(request: Request, response: Response) -> essay.EssayFlowOut:
+        response.headers["Cache-Control"] = "no-store"
+        body = await _streamed_body(
+            request,
+            essay.EssayFlowIn,
+            max_bytes=PREVIEW_REQUEST_BYTES,
+            error="Malformed or oversized private essay flow.",
+        )
+        return essay.flow(body)  # deterministic, AI-off; nothing is saved
+
     def run_ethics(fn: Callable[[], T]) -> T:
         try:
             with state.lock:
@@ -227,6 +242,21 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
             error="Malformed or oversized private ethics case request.",
         )
         return await run_in_threadpool(run_ethics, lambda: ethics_case.save(state.conn, body))
+
+    @router.post(
+        "/ethics-case/rubric",
+        response_model=ethics_case.RubricOut,
+        openapi_extra=_closed_request_schema(ethics_case.RubricIn),
+    )
+    async def ethics_rubric(request: Request, response: Response) -> ethics_case.RubricOut:
+        response.headers["Cache-Control"] = "no-store"
+        body = await _streamed_body(
+            request,
+            ethics_case.RubricIn,
+            max_bytes=ethics_case.MAX_REQUEST_BYTES,
+            error="Malformed or oversized private ethics case.",
+        )
+        return ethics_case.decision_rubric(body)  # practice rubric; nothing is saved
 
     @router.delete("/ethics-case", status_code=204, openapi_extra=_closed_request_schema(ethics_case.Delete))
     async def delete_ethics_case(request: Request) -> Response:

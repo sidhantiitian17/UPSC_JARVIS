@@ -21,6 +21,29 @@ type Sketch =
   | { phase: 'running'; startedAt: number; deadline: number; remainingSeconds: number }
   | { phase: 'review'; elapsedSeconds: number; timedOut: boolean }
 
+export type DiagramIntent = 'sequence' | 'dimensions' | 'comparison' | 'chronology'
+const SUGGESTIONS: Record<DiagramIntent, { template: TemplateId; reason: string }> = {
+  sequence: {
+    template: 'flowchart',
+    reason: 'The answer must show causes or steps leading to an outcome.'
+  },
+  dimensions: {
+    template: 'hub',
+    reason: 'The answer must group distinct dimensions around one issue.'
+  },
+  comparison: {
+    template: 'comparison',
+    reason: 'The answer must weigh options against shared criteria.'
+  },
+  chronology: {
+    template: 'timeline',
+    reason: 'The answer must show how something changed over time.'
+  }
+}
+export function suggestDiagram(intent: DiagramIntent): { template: TemplateId; reason: string } {
+  return SUGGESTIONS[intent]
+}
+
 function formatClock(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 }
@@ -223,6 +246,7 @@ export function DiagramTrainer(): React.JSX.Element {
     TEMPLATES.flowchart.nodes.map((node) => node.initial)
   )
   const [limit, setLimit] = useState<SketchLimit>(60)
+  const [intent, setIntent] = useState<DiagramIntent>('sequence')
   const [sketch, setSketch] = useState<Sketch>({ phase: 'free' })
   const deadline = sketch.phase === 'running' ? sketch.deadline : undefined
 
@@ -307,6 +331,37 @@ export function DiagramTrainer(): React.JSX.Element {
               ))}
             </select>
           </label>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="block text-sm font-medium">
+              What must the diagram show?
+              <select
+                className="mt-1 block min-h-10 rounded-lg border border-line bg-surface-2 px-3"
+                value={intent}
+                disabled={sketch.phase !== 'free'}
+                onChange={(event) => setIntent(event.target.value as DiagramIntent)}
+              >
+                <option value="sequence">Causes or steps</option>
+                <option value="dimensions">Dimensions of an issue</option>
+                <option value="comparison">Compare options</option>
+                <option value="chronology">Change over time</option>
+              </select>
+            </label>
+            <Button
+              disabled={sketch.phase !== 'free'}
+              onClick={() => {
+                const next = suggestDiagram(intent).template
+                setKind(next)
+                setLabels(TEMPLATES[next].nodes.map((node) => node.initial))
+              }}
+            >
+              Suggest diagram
+            </Button>
+            <p role="status" className="text-sm text-muted">
+              Suggested: {TEMPLATES[suggestDiagram(intent).template].title} —{' '}
+              {suggestDiagram(intent).reason} Suggestion and labels are transient; nothing is saved
+              automatically.
+            </p>
+          </div>
           <section
             aria-label="Timed sketch"
             className="flex flex-wrap items-end justify-between gap-3 border-y border-line py-3"
