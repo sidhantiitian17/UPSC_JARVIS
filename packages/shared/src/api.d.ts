@@ -11347,6 +11347,19 @@ export interface components {
             /** Projected Verified Hours */
             projected_verified_hours: number;
         };
+        /** ForgettingRiskSummary */
+        ForgettingRiskSummary: {
+            /** At Risk Nodes */
+            at_risk_nodes: components["schemas"]["RiskNodeSummary"][];
+            /** Below Target */
+            below_target: number;
+            /** Due Now */
+            due_now: number;
+            /** Target Retention Pct */
+            target_retention_pct: number;
+            /** Total Cards */
+            total_cards: number;
+        };
         /** Frame */
         Frame: {
             /** Digest */
@@ -16114,6 +16127,28 @@ export interface components {
              */
             source: "YouTube";
         };
+        /** RetainedDay */
+        RetainedDay: {
+            /** Date */
+            date: string;
+            /** Retained Minutes */
+            retained_minutes: number;
+            /** Verified Minutes */
+            verified_minutes: number;
+        };
+        /** RetainedSummary */
+        RetainedSummary: {
+            /** Avg Daily Retained Minutes */
+            avg_daily_retained_minutes: number;
+            /** Days */
+            days: components["schemas"]["RetainedDay"][];
+            /** Retained Minutes */
+            retained_minutes: number;
+            /** Retention Share Pct */
+            retention_share_pct: number | null;
+            /** Verified Minutes */
+            verified_minutes: number;
+        };
         /** ReviewAnswerIn */
         ReviewAnswerIn: {
             /** Chosen Index */
@@ -16360,6 +16395,21 @@ export interface components {
             title: string;
             /** Unknown */
             unknown: number;
+        };
+        /** RiskNodeSummary */
+        RiskNodeSummary: {
+            /** Below Target */
+            below_target: number;
+            /** Cards */
+            cards: number;
+            /** Due Now */
+            due_now: number;
+            /** Mean Retrievability Pct */
+            mean_retrievability_pct: number | null;
+            /** Node Id */
+            node_id: string | null;
+            /** Title */
+            title: string;
         };
         /** RiskOut */
         RiskOut: {
@@ -18706,8 +18756,10 @@ export interface components {
             /** Calibration */
             calibration: components["schemas"]["Calibration"][];
             forecast: components["schemas"]["Forecast"];
+            forgetting_risk: components["schemas"]["ForgettingRiskSummary"];
             /** Report */
             report: string[];
+            retained: components["schemas"]["RetainedSummary"];
             weekly: components["schemas"]["Weekly"];
         };
         /** Turn */

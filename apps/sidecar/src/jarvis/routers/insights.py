@@ -29,6 +29,20 @@ class Weekly(BaseModel):
     verified_share: int | None
 
 
+class RetainedDay(BaseModel):
+    date: str
+    verified_minutes: int
+    retained_minutes: int
+
+
+class RetainedSummary(BaseModel):
+    days: list[RetainedDay]
+    verified_minutes: int
+    retained_minutes: int
+    retention_share_pct: int | None
+    avg_daily_retained_minutes: int
+
+
 class Calibration(BaseModel):
     tag: str
     answers: int
@@ -45,10 +59,29 @@ class Forecast(BaseModel):
     projected_verified_hours: int
 
 
+class RiskNodeSummary(BaseModel):
+    node_id: str | None
+    title: str
+    cards: int
+    due_now: int
+    below_target: int
+    mean_retrievability_pct: int | None
+
+
+class ForgettingRiskSummary(BaseModel):
+    total_cards: int
+    due_now: int
+    below_target: int
+    target_retention_pct: int
+    at_risk_nodes: list[RiskNodeSummary]
+
+
 class TruthOut(BaseModel):
     weekly: Weekly
+    retained: RetainedSummary
     calibration: list[Calibration]
     forecast: Forecast
+    forgetting_risk: ForgettingRiskSummary
     report: list[str]
 
 

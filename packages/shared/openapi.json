@@ -9771,6 +9771,42 @@
         "title": "Forecast",
         "type": "object"
       },
+      "ForgettingRiskSummary": {
+        "properties": {
+          "at_risk_nodes": {
+            "items": {
+              "$ref": "#/components/schemas/RiskNodeSummary"
+            },
+            "title": "At Risk Nodes",
+            "type": "array"
+          },
+          "below_target": {
+            "title": "Below Target",
+            "type": "integer"
+          },
+          "due_now": {
+            "title": "Due Now",
+            "type": "integer"
+          },
+          "target_retention_pct": {
+            "title": "Target Retention Pct",
+            "type": "integer"
+          },
+          "total_cards": {
+            "title": "Total Cards",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_cards",
+          "due_now",
+          "below_target",
+          "target_retention_pct",
+          "at_risk_nodes"
+        ],
+        "title": "ForgettingRiskSummary",
+        "type": "object"
+      },
       "Frame": {
         "properties": {
           "digest": {
@@ -23454,6 +23490,72 @@
         "title": "Results",
         "type": "object"
       },
+      "RetainedDay": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "retained_minutes": {
+            "title": "Retained Minutes",
+            "type": "integer"
+          },
+          "verified_minutes": {
+            "title": "Verified Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "verified_minutes",
+          "retained_minutes"
+        ],
+        "title": "RetainedDay",
+        "type": "object"
+      },
+      "RetainedSummary": {
+        "properties": {
+          "avg_daily_retained_minutes": {
+            "title": "Avg Daily Retained Minutes",
+            "type": "integer"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/RetainedDay"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "retained_minutes": {
+            "title": "Retained Minutes",
+            "type": "integer"
+          },
+          "retention_share_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retention Share Pct"
+          },
+          "verified_minutes": {
+            "title": "Verified Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "days",
+          "verified_minutes",
+          "retained_minutes",
+          "retention_share_pct",
+          "avg_daily_retained_minutes"
+        ],
+        "title": "RetainedSummary",
+        "type": "object"
+      },
       "ReviewAnswerIn": {
         "additionalProperties": false,
         "properties": {
@@ -24156,6 +24258,58 @@
           "mean_retrievability"
         ],
         "title": "RiskGroup",
+        "type": "object"
+      },
+      "RiskNodeSummary": {
+        "properties": {
+          "below_target": {
+            "title": "Below Target",
+            "type": "integer"
+          },
+          "cards": {
+            "title": "Cards",
+            "type": "integer"
+          },
+          "due_now": {
+            "title": "Due Now",
+            "type": "integer"
+          },
+          "mean_retrievability_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Retrievability Pct"
+          },
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "title",
+          "cards",
+          "due_now",
+          "below_target",
+          "mean_retrievability_pct"
+        ],
+        "title": "RiskNodeSummary",
         "type": "object"
       },
       "RiskOut": {
@@ -31272,6 +31426,9 @@
           "forecast": {
             "$ref": "#/components/schemas/Forecast"
           },
+          "forgetting_risk": {
+            "$ref": "#/components/schemas/ForgettingRiskSummary"
+          },
           "report": {
             "items": {
               "type": "string"
@@ -31279,14 +31436,19 @@
             "title": "Report",
             "type": "array"
           },
+          "retained": {
+            "$ref": "#/components/schemas/RetainedSummary"
+          },
           "weekly": {
             "$ref": "#/components/schemas/Weekly"
           }
         },
         "required": [
           "weekly",
+          "retained",
           "calibration",
           "forecast",
+          "forgetting_risk",
           "report"
         ],
         "title": "TruthOut",
