@@ -5,6 +5,7 @@ type Grant = {
   contents: WebContents
   permission: GrantedPermission
   active: () => boolean
+  revoke: () => void
 }
 type MediaRequest = { mediaTypes?: readonly string[]; mediaType?: string }
 
@@ -30,14 +31,19 @@ export function createPermissionGrants(): PermissionGrants {
     } catch {
       // A feature that cannot say it is active is not active.
     }
-    grants.delete(grant)
+    grant.revoke()
     return false
   }
 
   return {
     add(contents, permission, active) {
-      const grant = { contents, permission, active }
-      const revoke = (): void => void grants.delete(grant)
+      const grant = { contents, permission, active, revoke }
+      function revoke(): void {
+        if (!grants.delete(grant)) return
+        contents.removeListener('did-finish-load', revoke)
+        contents.removeListener('render-process-gone', revoke)
+        contents.removeListener('destroyed', revoke)
+      }
       grants.add(grant)
       // The page that was granted access is gone after a reload or a crash.
       contents.once('did-finish-load', revoke)
