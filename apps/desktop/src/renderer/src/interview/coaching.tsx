@@ -3,14 +3,17 @@ import { useLayoutEffect, useState } from 'react'
 import { useGate } from '../gate/gate-host'
 import { InterviewCamera, type Frame } from './interview-camera'
 import { InterviewMic } from './interview-mic'
+import { AnswerReview } from './profile/answer-review'
 
-export function AnswerPractice({ question }: { question: number }): React.JSX.Element | null {
+type PracticeProps = { question: number; prompt: string; draft: string; revision: number }
+
+export function AnswerPractice(props: PracticeProps): React.JSX.Element | null {
   const { privacyPending, privacyUncertain, privacyRevision } = useGate()
   if (privacyPending || privacyUncertain) return null
-  return <Turn key={question + ':' + privacyRevision} question={question} />
+  return <Turn key={props.question + ':' + privacyRevision} {...props} />
 }
 
-function Turn({ question }: { question: number }): React.JSX.Element {
+function Turn({ question, prompt, draft, revision }: PracticeProps): React.JSX.Element {
   const [speech, setSpeech] = useState<SpokenAnswer>()
   const [frames, setFrames] = useState<Frame[]>([])
   useLayoutEffect(() => {
@@ -27,11 +30,22 @@ function Turn({ question }: { question: number }): React.JSX.Element {
       <InterviewCamera question={question} onFrames={setFrames} />
       <details className="mt-4 rounded-lg border border-line p-3 text-sm">
         <summary className="cursor-pointer font-medium">Coaching report</summary>
+        <h3 className="mt-3 font-semibold">Delivery</h3>
         <Coaching speech={speech} frames={frames} />
         {!!frames.length && (
           <button type="button" className="mt-2 underline" onClick={() => setFrames([])}>
             Clear camera results
           </button>
+        )}
+        <h3 className="my-3 font-semibold">Content · separate practice score</h3>
+        {draft.trim() || speech?.text.trim() ? (
+          <AnswerReview
+            key={revision + ':' + Boolean(speech)}
+            question={prompt}
+            practice={{ draft, transcript: speech?.text }}
+          />
+        ) : (
+          <p>Type a draft or analyse a recording to review content.</p>
         )}
       </details>
     </>

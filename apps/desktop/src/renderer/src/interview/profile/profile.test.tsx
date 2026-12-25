@@ -4,6 +4,9 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import type { components } from '@jarvis/shared'
 import { HomeFactsPanel } from './home-facts'
 import { InterviewPreparation } from './preparation'
+import { InterviewScreen } from '../../screens/interview-screen'
+
+vi.mock('../../gate/gate-host', () => ({ useGate: () => ({ privacyRevision: 1 }) }))
 
 type Schemas = components['schemas']
 type Request = { method: string; path: string; body?: unknown }
@@ -135,6 +138,35 @@ it('explains refused contact details', async () => {
   await user.click(screen.getByRole('button', { name: 'Save profile' }))
   expect(await screen.findByRole('alert')).toHaveTextContent(/leave out web and email addresses/i)
   expect(screen.getByLabelText('Home state')).toHaveValue('me@example.com')
+})
+
+it('attaches the current draft review to coaching only after separate save and AI actions', async () => {
+  const user = userEvent.setup()
+  render(<InterviewScreen />)
+  await user.click(screen.getByText('Start text practice'))
+  const draft = screen.getByLabelText('Private answer draft')
+  await user.type(draft, ANSWER)
+  await user.click(screen.getByText('Coaching report'))
+  expect(bridge).not.toHaveBeenCalled()
+  const question = screen.getByText(/Tell us about a public-service issue/).textContent
+  routes['POST /interview/answers'] = answer({ question: question! })
+  routes['POST /interview/answers/4/review'] = { ...(done as object), question }
+  await user.click(screen.getByText('Save and check draft'))
+  expect(sent('POST', '/interview/answers')?.body).toEqual({
+    question,
+    answer: ANSWER,
+    source: 'typed'
+  })
+  expect(sent('POST', '/interview/answers/4/review')).toBeUndefined()
+  expect(screen.queryByLabelText('Content practice score')).toBeNull()
+  await user.click(await screen.findByText('Get AI review'))
+  const score = await screen.findByLabelText('Content practice score')
+  expect(score.closest('details')).toHaveTextContent('Coaching report')
+  expect(score).toHaveTextContent('50 to 75')
+  expect(score).toHaveTextContent('Clear order.')
+  expect(screen.getByText(/Practice score: unavailable/)).toBeVisible()
+  await user.type(draft, ' More.')
+  expect(screen.queryByLabelText('Content practice score')).toBeNull()
 })
 
 it('shows code checks first, then the labelled range with quotes', async () => {
