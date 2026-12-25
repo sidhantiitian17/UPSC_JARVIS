@@ -1,0 +1,10 @@
+Feature: Read one study page inside Focus Browser
+  Scenario: Open a study page
+    When I explicitly open an HTTPS URL
+    Then the page fits the reading pane in an isolated in-memory session
+    And it has no app bridge, Node, popup, download or permission access
+    And closing or leaving destroys the view
+
+  Scenario: Reject unsafe input
+    When I submit a local or non-HTTPS address
+    Then no page opens and I can correct the address
