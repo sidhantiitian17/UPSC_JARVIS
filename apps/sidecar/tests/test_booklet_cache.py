@@ -7,6 +7,14 @@ from jarvis.pyq import booklets
 PAYLOAD = b"%PDF-1.4\nfictional bounded fixture"
 
 
+def _symlink_or_skip(link, target):
+    # Windows needs Developer Mode or admin rights to create symlinks; skip instead of failing.
+    try:
+        link.symlink_to(target)
+    except OSError as error:
+        pytest.skip(f"symlinks unavailable on this account: {error}")
+
+
 @pytest.fixture
 def cache(tmp_path, monkeypatch):
     digest = hashlib.sha256(PAYLOAD).hexdigest()
@@ -30,7 +38,7 @@ def test_refuses_without_replacement(cache, monkeypatch, kind):
     if kind == "link":
         other = root / "other.pdf"
         other.write_bytes(PAYLOAD)
-        path.symlink_to(other)
+        _symlink_or_skip(path, other)
     if kind == "oversize":
         path.write_bytes(PAYLOAD)
         monkeypatch.setattr(booklets, "LIMIT", 8)

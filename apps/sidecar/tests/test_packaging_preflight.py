@@ -14,6 +14,14 @@ from jarvis.packaging_preflight import inspect_staging, write_manifest
 from jarvis.state import DEFAULT_ROUTING
 
 
+def _symlink_or_skip(link, target):
+    # Windows needs Developer Mode or admin rights to create symlinks; skip instead of failing.
+    try:
+        link.symlink_to(target)
+    except OSError as error:
+        pytest.skip(f"symlinks unavailable on this account: {error}")
+
+
 @pytest.fixture
 def staged(tmp_path):
     root = tmp_path / "staged"
@@ -87,7 +95,7 @@ def test_preflight_refuses_unsafe_or_incomplete_stage(staged, fault):
     elif fault == "empty-paper":
         (staged / "config/syllabus/gs1.yaml").write_text("version: 1\nnodes: []\n")
     elif fault == "symlink":
-        (staged / "link").symlink_to(Path(__file__))
+        _symlink_or_skip(staged / "link", Path(__file__))
     elif fault == "metadata-traversal":
         p = staged / "build-info.json"
         data = json.loads(p.read_text())
