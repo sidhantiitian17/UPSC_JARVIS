@@ -36,6 +36,9 @@ export class LectureGate {
   private epoch = 0
   private unlocked = false
   private fits = true
+  get locked(): boolean {
+    return !this.unlocked
+  }
   constructor(private view: WebContentsView) {
     const page = view.webContents
     const lock = (url: string, force = false): void => {

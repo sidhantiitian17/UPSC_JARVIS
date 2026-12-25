@@ -85,3 +85,14 @@ export type PlayerApi = {
   next(): Promise<PlayerState | null>
   nowPlaying(): Promise<PlayerState | null>
 }
+
+export type DesktopPlayerApi = PlayerApi & {
+  display(source: PlayerSource, bounds: Bounds | null): Promise<void>
+  stop(): Promise<void>
+}
+
+declare module './ipc-ext/index' {
+  interface IpcExtensions {
+    player: DesktopPlayerApi
+  }
+}

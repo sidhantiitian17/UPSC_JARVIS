@@ -31,3 +31,8 @@ Feature: Read one study page inside Focus Browser
     And Shorts, feeds and ads stay blocked in both players
     And leaving the screen keeps music playing with title, play, pause and next controls
     And stopping the player or closing the window destroys the guest
+
+  Scenario: Reserve the YouTube home for study picks
+    When I select YouTube
+    Then an empty JARVIS feed slot appears instead of YouTube home
+    And selecting YouTube Music removes the feed slot

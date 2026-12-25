@@ -1,0 +1,14 @@
+import type { DesktopPlayerApi, PlayerState, PlayerResult } from '@jarvis/shared'
+import type { PreloadExtension } from '../extensions'
+
+const build: PreloadExtension<DesktopPlayerApi> = ({ invoke }) => ({
+  search: (source, query) => invoke('search', source, query) as Promise<PlayerResult[]>,
+  open: (source, id) => invoke('open', source, id) as Promise<PlayerState | null>,
+  play: () => invoke('play') as Promise<PlayerState | null>,
+  pause: () => invoke('pause') as Promise<PlayerState | null>,
+  next: () => invoke('next') as Promise<PlayerState | null>,
+  nowPlaying: () => invoke('now-playing') as Promise<PlayerState | null>,
+  display: (source, bounds) => invoke('display', source, bounds) as Promise<void>,
+  stop: () => invoke('stop') as Promise<void>
+})
+export default build
