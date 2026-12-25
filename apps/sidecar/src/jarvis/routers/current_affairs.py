@@ -20,6 +20,7 @@ from starlette.requests import ClientDisconnect
 
 from jarvis.current_affairs import (
     brief,
+    digest_ai,
     edition,
     fetcher,
     mains_prompt,
@@ -101,6 +102,11 @@ class CurrentAffairsDigestOut(BaseModel):
     day: date | None
     timezone: Literal["Asia/Kolkata"] = "Asia/Kolkata"
     items: list[CurrentAffairsEntryOut]
+
+
+class DailyIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    day: date
 
 
 class PracticeQueueEntry(CurrentAffairsEntryOut):
@@ -412,6 +418,13 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
         checked_day(day)
         with state.lock:
             return daily.build(state.conn, sources, day)
+
+    @router.post("/daily/improve", response_model=daily.DailyDigestOut)
+    def improve_daily_digest(body: DailyIn) -> daily.DailyDigestOut:
+        checked_day(body.day)
+        notice = digest_ai.improve(state, sources, body.day)
+        with state.lock:
+            return daily.build(state.conn, sources, body.day).model_copy(update={"notice": notice})
 
     @router.post("/edition/preview", response_model=edition.EditionPreviewOut)
     def preview_edition(body: edition.EditionRef) -> edition.EditionPreviewOut:

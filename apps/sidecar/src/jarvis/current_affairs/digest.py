@@ -459,9 +459,12 @@ def day_stories(
     conn: sqlite3.Connection, sources: dict[str, Source], day: date, index: SyllabusIndex
 ) -> list[Story]:
     """Every story of one day, most relevant first; equal ones stay newest first."""
+    from jarvis.current_affairs import digest_ai
+
     stories = merge(headlines(conn, sources, day, day, MAX_DAY))
     for story in stories:
         score(story, index)
+    digest_ai.apply(conn, stories, index)
     stories.sort(key=lambda story: -story.score)
     return stories
 
@@ -518,5 +521,5 @@ def build(conn: sqlite3.Connection, sources: dict[str, Source], day: date | None
         stories=shown,
         weak_topics=weak,
         unlinked_relevant=unlinked,
-        ai_pending=0,
+        ai_pending=sum(not story.has_ai for story in stories),
     )

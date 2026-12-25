@@ -468,6 +468,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/current-affairs/daily/improve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Improve Daily Digest */
+        post: operations["improve_daily_digest_current_affairs_daily_improve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/current-affairs/digest": {
         parameters: {
             query?: never;
@@ -8267,6 +8284,14 @@ export interface components {
             unlinked_relevant: number;
             /** Weak Topics */
             weak_topics: components["schemas"]["WeakTopic"][];
+        };
+        /** DailyIn */
+        DailyIn: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
         };
         /** DailyPreview */
         DailyPreview: {
@@ -16787,6 +16812,39 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyDigestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    improve_daily_digest_current_affairs_daily_improve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DailyIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

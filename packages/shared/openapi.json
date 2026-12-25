@@ -5638,6 +5638,21 @@
         "title": "DailyDigestOut",
         "type": "object"
       },
+      "DailyIn": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day"
+        ],
+        "title": "DailyIn",
+        "type": "object"
+      },
       "DailyPreview": {
         "properties": {
           "blocks": {
@@ -29173,6 +29188,47 @@
           }
         },
         "summary": "Daily Digest",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
+    "/current-affairs/daily/improve": {
+      "post": {
+        "operationId": "improve_daily_digest_current_affairs_daily_improve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DailyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyDigestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Improve Daily Digest",
         "tags": [
           "current-affairs"
         ]

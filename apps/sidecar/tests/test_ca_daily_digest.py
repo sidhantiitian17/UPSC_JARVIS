@@ -253,3 +253,145 @@ def test_weekly_weak_topics(app):
     assert daily["unlinked_relevant"] == 1
     read(app, "gs3.economy")
     assert [t["node_id"] for t in app.daily()["weak_topics"]] == ["gs3.environment"]
+
+
+# --- A model's view -------------------------------------------------------------------------------
+
+SUMMARY = "The plan covers 13 coastal states. Early warning reaches villages by siren and phone."
+
+
+def view(n=1, relevance=3, reason="Links to disaster management", topics=(), lines=()):
+    return {
+        "id": f"N{n}", "relevance": relevance, "reason": reason, "topics": list(topics),
+        "lines": [{"text": t, "quote": q} for t, q in lines],
+    }  # fmt: skip
+
+
+def improve(app):
+    return app.call("POST", "/daily/improve", {"day": DAY})
+
+
+def test_nothing_is_sent_when_ai_is_off_or_missing(app):
+    app.local_model()
+    app.news(DISASTER, SUMMARY)
+    rules = app.daily()
+    assert app.script.calls == [] and rules["ai_pending"] == 1
+    for changes, reason in (({"mode": "off"}, "off"), ({"mode": "local", "offline": True}, "offline")):
+        app.mode(**changes)
+        assert improve(app) == {**rules, "notice": policy.REASONS[reason]}
+    assert app.script.calls == []
+    assert app.conn.execute("select count(*) from ca_digest_ai").fetchone()[0] == 0
+
+
+def test_no_model_ready_keeps_the_rules(app):
+    app.news(DISASTER, SUMMARY)
+    result = improve(app)
+    assert result["notice"] and result["stories"] == app.daily()["stories"]
+
+
+def test_model_refines_and_every_line_has_a_quote(app):
+    app.local_model()
+    app.news(DISASTER, SUMMARY)
+    app.script.replies = [
+        {"stories": [view(
+            relevance=4,
+            topics=["gs3.environment", "made.up"],
+            lines=[
+                ("The plan covers 13 coastal states.", "The plan covers 13 coastal states."),
+                ("The plan covers 31 coastal states.", "The plan covers 13 coastal states."),
+                ("Warning reaches villages by phone.", "Warnings are sent by drone."),
+            ],
+        )]}
+    ]  # fmt: skip
+    result = improve(app)
+    (story,) = result["stories"]
+    assert result["notice"] is None and result["ai_pending"] == 0
+    assert (story["relevance"], story["relevance_by"], story["rule_relevance"]) == (4, "ai", 3)
+    assert story["generated_summary"] == [
+        {"text": "The plan covers 13 coastal states.", "quote": "The plan covers 13 coastal states."}
+    ]
+    assert story["publisher_summary"] == SUMMARY
+    assert [t["node_id"] for t in story["suggested_topics"]] == ["gs3.environment"]
+    assert app.conn.execute("select count(*) from link").fetchone()[0] == 0
+    sent = app.script.calls[0]
+    assert "Student profile" not in "".join(m.content for m in sent)
+    # Asking again sends nothing for a story that has its answer.
+    assert improve(app)["notice"].startswith("There is nothing new")
+    assert len(app.script.calls) == 1
+
+
+def test_headline_alone_gets_no_summary_and_owner_link_wins(app):
+    app.local_model()
+    ref = app.news(DISASTER)
+    app.link(ref, "gs3.environment")
+    app.script.replies = [{"stories": [view(relevance=0, lines=[(DISASTER, DISASTER)])]}]
+    (story,) = improve(app)["stories"]
+    assert (story["relevance"], story["relevance_by"], story["generated_summary"]) == (4, "owner", [])
+    assert "summary" not in json.loads(app.script.calls[0][-1].content)["stories"][0]
+
+
+def test_reason_cannot_bring_a_number(app):
+    app.local_model()
+    app.news(DISASTER)
+    app.script.replies = [{"stories": [view(reason="Asked in 2019")]}]
+    assert improve(app)["stories"][0]["reason"] == "No usable reason was given."
+
+
+def test_changed_text_makes_the_answer_stale(app):
+    app.local_model()
+    app.news(DISASTER)
+    app.script.replies = [{"stories": [view(relevance=1)]}]
+    assert improve(app)["stories"][0]["relevance"] == 1
+    app.conn.execute("update current_affairs_entry set title=title||' in Odisha'")
+    (story,) = app.daily()["stories"]
+    assert (story["relevance"], story["relevance_by"]) == (3, "rules")
+
+
+def test_switching_off_or_deleting_during_the_call_saves_nothing(app):
+    app.local_model()
+    app.news(DISASTER)
+
+    def switch_off(_):
+        app.mode(mode="off")
+        return {"stories": [view()]}
+
+    app.script.replies = [switch_off]
+    assert improve(app)["notice"] == policy.REASONS["off"]
+    app.mode(mode="local")
+
+    def delete(_):
+        app.conn.execute("delete from current_affairs_entry")
+        return {"stories": [view()]}
+
+    app.script.replies = [delete]
+    app.conn.execute("delete from llm_cache")
+    assert improve(app)["stories"] == []
+    assert app.conn.execute("select count(*) from ca_digest_ai").fetchone()[0] == 0
+
+
+def test_a_second_batch_that_fails_keeps_the_first(app):
+    app.local_model()
+    for n in range(10):
+        app.news(f"Supreme Court hears petition {n} on topic {'abcdefghij'[n] * 5}")
+    app.script.replies = [
+        lambda data: {"stories": [view(n) for n in range(1, len(data["stories"]) + 1)]},
+        "not the schema",
+        "still not the schema",
+    ]
+    result = improve(app)
+    assert result["notice"] == policy.REASONS["failed"] and result["ai_pending"] == 2
+
+
+def test_privacy_removes_ai_results(app):
+    app.local_model()
+    app.news(DISASTER)
+    app.script.replies = [{"stories": [view()]}]
+    improve(app)
+    clear(app)
+    assert app.conn.execute("select count(*) from ca_digest_ai").fetchone()[0] == 0
+
+
+def clear(app):
+    from jarvis.privacy.service import delete_category
+
+    delete_category(app.conn, "current_affairs")
