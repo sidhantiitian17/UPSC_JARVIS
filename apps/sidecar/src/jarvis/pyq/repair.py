@@ -13,9 +13,13 @@ from jarvis.pyq.segment import HOLD_FLAGS, NUMBER_FLAGS, Block, resegment
 from jarvis.pyq.service import (
     NUMBER_FLAGS_KEY,
     PyqError,
+    bundled,
+    compared,
+    comparison,
     get_question,
     number_flags,
     open_prelims,
+    require_page,
     update_question,
 )
 
@@ -33,7 +37,7 @@ def booklet_id(year: int, paper: str) -> str | None:
 def kind_of(q: dict) -> str | None:
     if q["status"] == "failed":
         return "failed"
-    if HOLD_FLAGS & set(q["review_flags"]):
+    if "source-comparison" in q["review_flags"] or HOLD_FLAGS & set(q["review_flags"]):
         return "compare"
     return "minor" if q["review_flags"] else None
 
@@ -47,7 +51,13 @@ def queue(conn: sqlite3.Connection, kind: str, after: str | None = None) -> dict
     counts = dict.fromkeys(KINDS, 0)
     start = _place(get_question(conn, after)) if after else None
     chosen = []
-    for q in open_prelims(conn):
+    for q in open_prelims(conn, every_status=True):
+        if q["status"] == "verified":
+            continue
+        if bundled(q) and q["status"] != "failed" and not compared(conn, q):
+            q["review_flags"].append("source-comparison")
+        elif q["status"] == "reviewed":
+            continue
         k = kind_of(q)
         if k is None:
             continue
@@ -59,7 +69,7 @@ def queue(conn: sqlite3.Connection, kind: str, after: str | None = None) -> dict
         return {"counts": counts, "question": None, "booklet": None}
     return {
         "counts": counts,
-        "question": get_question(conn, found["id"]),
+        "question": {**get_question(conn, found["id"]), "review_flags": found["review_flags"]},
         "booklet": booklet_id(found["year"], found["paper"])
         if _same_booklet(found["year"], found["paper"], found["source_sha256"])
         else None,
@@ -78,7 +88,15 @@ def review(conn: sqlite3.Connection, qid: str, stem: str, options: list[str]) ->
         raise PyqError("Only an unverified Prelims question can be saved from the repair queue.")
     if not stem.strip():
         raise PyqError("Type the question text from the booklet first.")
-    update_question(conn, qid, stem, options, None)
+    if bundled(current):
+        require_page(conn, current)
+    saved = update_question(conn, qid, stem, options, None)
+    if bundled(current):
+        conn.execute(
+            "insert into setting(key, value_json) values (?,?) "
+            "on conflict(key) do update set value_json=excluded.value_json",
+            ("pyq.compare." + qid, json.dumps(comparison(saved))),
+        )
     conn.execute(
         "update pyq set status='reviewed', updated_at=? where id=? and status in ('parsed','failed')",
         (datetime.now(UTC).isoformat(), qid),
