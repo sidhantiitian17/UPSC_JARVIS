@@ -45,6 +45,19 @@ try {
   assert.match(cues, /Eye contact: \d+%/)
   assert.match(cues, /Posture: \d+%/)
   assert.match(cues, /Head pose: yaw -?\d+°/)
+  await button('Stop camera').click()
+  await page.getByText('Coaching report', { exact: true }).click()
+  await page.getByText(/Practice score: \d+\/100/).waitFor()
+  await page.getByText(/Audio unavailable/).waitFor()
+  await page.getByText(/Camera timeline/).click()
+  await page
+    .getByText(/s · lens/)
+    .first()
+    .waitFor()
+  await allow.check()
+  await start.click()
+  await page.getByText(/Hand fidget: [0-9]+%/).waitFor()
+  assert.equal(await page.getByText(/Camera timeline/).count(), 0)
   await page.evaluate(() => {
     window.track = document.querySelector('video').srcObject.getVideoTracks()[0]
   })
@@ -60,7 +73,7 @@ try {
   await draft.fill('Second')
   await allow.check()
   await start.click()
-  await page.getByText(/Camera unavailable/).waitFor()
+  await page.getByText(/Camera unavailable\. Check/).waitFor()
   await draft.press('End')
   await draft.press('!')
   assert.equal(await draft.inputValue(), 'Second!')
