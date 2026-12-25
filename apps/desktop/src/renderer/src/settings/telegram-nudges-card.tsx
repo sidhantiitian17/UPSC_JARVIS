@@ -8,16 +8,13 @@ export function TelegramNudgesCard(): React.JSX.Element {
   const [timeIst, setTimeIst] = useState('08:00')
   const [hasToken, setHasToken] = useState(false)
   const [tokenInput, setTokenInput] = useState('')
-  const [loaded, setLoaded] = useState(false)
+  const [loaded, setLoaded] = useState(() => !window.jarvis?.ext?.['telegram-nudges'])
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     const bridge = window.jarvis?.ext?.['telegram-nudges']
-    if (!bridge) {
-      setLoaded(true)
-      return
-    }
+    if (!bridge) return
     let alive = true
     bridge
       .status()
