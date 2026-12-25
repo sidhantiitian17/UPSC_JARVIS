@@ -154,4 +154,60 @@ describe('BackgroundProgressProvider central poller', () => {
     })
     await waitFor(() => expect(screen.queryByText('Telegram: Bad.pdf')).not.toBeInTheDocument())
   })
+
+  it('skips idle scanned books during fast polls and re-scans only on explicit refresh', async () => {
+    const ocrCalls: string[] = []
+    let doc2Status: 'none' | 'running' = 'none'
+    mockSidecar((req) => {
+      if (req.path === '/upgrades') return { status: 200, body: { jobs: [] } }
+      if (req.path.startsWith('/telegram/material')) return { status: 200, body: [] }
+      if (req.path === '/library/documents') {
+        return {
+          status: 200,
+          body: [
+            { id: 1, title: 'Done Book', scanned: true },
+            { id: 2, title: 'New Book', scanned: true }
+          ]
+        }
+      }
+      if (req.path === '/library/documents/1/ocr') {
+        ocrCalls.push('1')
+        return {
+          status: 200,
+          body: { document_id: 1, status: 'done', pages_done: 10, page_count: 10, pages_failed: 0 }
+        }
+      }
+      if (req.path === '/library/documents/2/ocr') {
+        ocrCalls.push('2')
+        return {
+          status: 200,
+          body: {
+            document_id: 2,
+            status: doc2Status,
+            pages_done: doc2Status === 'running' ? 3 : 0,
+            page_count: 12,
+            pages_failed: 0
+          }
+        }
+      }
+      return { status: 200, body: [] }
+    })
+
+    render(
+      <BackgroundProgressProvider>
+        <BackgroundProgressStrip />
+      </BackgroundProgressProvider>
+    )
+
+    // Initial mount scans both scanned books once.
+    await waitFor(() => expect(ocrCalls).toEqual(['1', '2']))
+
+    // User starts OCR on book 2 and triggers explicit refresh.
+    doc2Status = 'running'
+    act(() => {
+      requestBackgroundRefresh()
+    })
+    expect(await screen.findByText('OCR: New Book')).toBeInTheDocument()
+    expect(screen.getByText('3 of 12 pages (25%)')).toBeInTheDocument()
+  })
 })

@@ -96,6 +96,8 @@ export function BackgroundProgressProvider({
   const dismissedRef = useRef<Set<string>>(new Set())
   const startedAtRef = useRef<Map<string, number>>(new Map())
   const tasksRef = useRef<BackgroundTask[]>([])
+  const ocrKnownIdleRef = useRef<Set<number>>(new Set())
+  const ocrFullScanRef = useRef<boolean>(true)
 
   useEffect(() => {
     tasksRef.current = tasks
@@ -251,16 +253,25 @@ export function BackgroundProgressProvider({
 
     const syncOcr = async (): Promise<boolean> => {
       try {
+        const fullScan = ocrFullScanRef.current
+        ocrFullScanRef.current = false
+        const runningIds = new Set(
+          tasksRef.current.filter((t) => t.kind === 'ocr' && t.state === 'running').map((t) => t.id)
+        )
+        // Skip listing documents entirely when no OCR job is running and a full scan already ran.
+        if (!fullScan && runningIds.size === 0) return false
         const docs = await listDocuments()
         if (!alive || !Array.isArray(docs)) return false
         let active = false
         for (const doc of docs) {
           if (!doc.scanned) continue
           const id = `ocr:${doc.id}`
+          if (!fullScan && !runningIds.has(id) && ocrKnownIdleRef.current.has(doc.id)) continue
           try {
             const status = await api<BookOcr>('GET', `/library/documents/${doc.id}/ocr`)
             if (!alive || !status) continue
             if (status.status === 'running') {
+              ocrKnownIdleRef.current.delete(doc.id)
               active = true
               cancelHandlers.current.set(id, () => {
                 void api('POST', `/library/documents/${doc.id}/ocr`, {
@@ -284,6 +295,9 @@ export function BackgroundProgressProvider({
                 cancelable: true
               })
             } else {
+              if (status.status === 'done' || status.status === 'none') {
+                ocrKnownIdleRef.current.add(doc.id)
+              }
               const existing = tasksRef.current.find((t) => t.id === id)
               if (existing?.state === 'running') {
                 applyTask({
@@ -399,6 +413,7 @@ export function BackgroundProgressProvider({
     }
 
     const onRefresh = (): void => {
+      ocrFullScanRef.current = true
       if (polling) {
         refreshPending = true
         return
