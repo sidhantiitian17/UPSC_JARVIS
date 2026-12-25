@@ -1,11 +1,13 @@
 import type { SpokenAnswer } from '@jarvis/shared'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useGate } from '../gate/gate-host'
 
 const button = 'rounded-lg border border-line px-3 py-2 hover:bg-surface-2 disabled:opacity-50'
 const fallback = 'Microphone disabled, denied or unavailable. Continue typing your answer.'
 
-export function InterviewMic({ question }: { question: number }): React.JSX.Element | null {
+type MicProps = { question: number; onSpeech: (speech?: SpokenAnswer) => void }
+
+export function InterviewMic({ question, onSpeech }: MicProps): React.JSX.Element | null {
   const { privacyPending, privacyUncertain, privacyRevision } = useGate()
   if (privacyPending || privacyUncertain) return null
   return (
@@ -13,15 +15,16 @@ export function InterviewMic({ question }: { question: number }): React.JSX.Elem
       key={question + ':' + privacyRevision}
       question={question}
       generation={privacyRevision}
+      onSpeech={onSpeech}
     />
   )
 }
 
 function VoiceDraft({
   question,
-  generation
-}: {
-  question: number
+  generation,
+  onSpeech
+}: MicProps & {
   generation: number
 }): React.JSX.Element {
   const [consent, setConsent] = useState(false)
@@ -35,16 +38,17 @@ function VoiceDraft({
   const cleanup = useRef<() => void>(undefined)
   const stop = useRef<() => void>(undefined)
 
-  function discard(): void {
+  const discard = useCallback((): void => {
     cleanup.current?.()
     cleanup.current = undefined
     stop.current = undefined
     setAnalyse(false)
     setAnalysis(undefined)
+    onSpeech()
     setUrl('')
     setPhase('idle')
     setConsent(false)
-  }
+  }, [onSpeech])
   useLayoutEffect(() => {
     const blur = (): void => discard()
     window.addEventListener('blur', blur)
@@ -52,7 +56,7 @@ function VoiceDraft({
       window.removeEventListener('blur', blur)
       cleanup.current?.()
     }
-  }, [])
+  }, [discard])
 
   async function record(): Promise<void> {
     const api = window.jarvis?.ext?.['interview-mic']
@@ -128,7 +132,9 @@ function VoiceDraft({
           .then(async (pcm) => {
             if (!active) return
             const result = await api.stop(turn, pcm)
-            if (active) setAnalysis(result.kind === 'transcribed' ? result : 'failed')
+            if (!active) return
+            setAnalysis(result.kind === 'transcribed' ? result : 'failed')
+            if (result.kind === 'transcribed') onSpeech(result)
           })
           .catch(() => {
             if (!active) return

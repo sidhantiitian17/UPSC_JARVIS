@@ -90,5 +90,13 @@ For a reproducible static check set `STILL_FEED=1` and use
 `ffmpeg -loop 1 -i https://storage.googleapis.com/mediapipe-assets/woman_hands.jpg -vf crop=640:640:0:280,scale=480:480 -pix_fmt yuv420p -t 1 feed.y4m`.
 Linux smoke uses software WebGL. Physical Windows webcam accuracy and performance remain unverified.
 
+### WU-P09-005 — M9.7 delivery report (ready-for-review)
+
+Interview → Start text practice → optionally calibrate camera and analyse a recording locally.
+Stop camera and open Coaching report. Equal-weight delivery checks only; M9.6 content is separate.
+The timeline retains at most 240 calibrated samples in memory; speech is a whole-answer summary.
+No devices means advice without a numeric score. Switching windows or questions clears results.
+Verify with desktop Vitest interview tests and both Electron smoke scripts above.
+
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.

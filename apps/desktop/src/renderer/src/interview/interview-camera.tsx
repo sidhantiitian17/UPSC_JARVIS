@@ -2,13 +2,19 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { useGate } from '../gate/gate-host'
 import { createMeter, type Estimate } from './vision'
 
-export function InterviewCamera({ question }: { question: number }): React.JSX.Element | null {
+export type Frame = Estimate & { seconds: number }
+type CameraProps = { onFrames: (frames: Frame[]) => void }
+export function InterviewCamera({
+  question,
+  onFrames
+}: CameraProps & { question: number }): React.JSX.Element | null {
   const { privacyPending, privacyUncertain, privacyRevision } = useGate()
   if (privacyPending || privacyUncertain) return null
-  return <Camera key={question + ':' + privacyRevision} />
+  return <Camera key={question + ':' + privacyRevision} onFrames={onFrames} />
 }
 
-function Camera(): React.JSX.Element {
+function Camera({ onFrames }: CameraProps): React.JSX.Element {
+  const frames = useRef<Frame[]>([])
   const [consent, setConsent] = useState(false)
   const [running, setRunning] = useState(false)
   const [status, setStatus] = useState('')
@@ -16,6 +22,7 @@ function Camera(): React.JSX.Element {
   const video = useRef<HTMLVideoElement>(null)
   const cleanup = useRef<() => void>(undefined)
   function stop(): void {
+    frames.current = []
     cleanup.current?.()
     cleanup.current = undefined
     setConsent(false)
@@ -35,6 +42,7 @@ function Camera(): React.JSX.Element {
     const api = window.jarvis?.ext?.['interview-camera']
     const preview = video.current
     if (!consent || !preview || cleanup.current) return
+    onFrames([])
     setConsent(false)
     setRunning(true)
     setStatus('Preparing local camera…')
@@ -93,6 +101,10 @@ function Camera(): React.JSX.Element {
             const sample = detector.sample(preview)
             const value = sample ? measure(sample) : null
             setEstimate(value)
+            if (value) {
+              frames.current.push({ ...value, seconds: last })
+              if (frames.current.length > 240) frames.current.shift()
+            }
             setStatus(
               !sample
                 ? 'Keep face and shoulders in view.'
@@ -119,7 +131,7 @@ function Camera(): React.JSX.Element {
     >
       <p>
         Sit upright and look into the lens to calibrate. Video stays on this device and is never
-        saved.
+        saved. Stop camera to review estimates for this question.
       </p>
       <div className="flex flex-wrap items-center gap-3">
         {!running && (
@@ -136,7 +148,14 @@ function Camera(): React.JSX.Element {
           type="button"
           className="rounded-lg border border-line px-3 py-2 hover:bg-surface-2 disabled:opacity-50"
           disabled={!running && !consent}
-          onClick={running ? stop : () => void start()}
+          onClick={
+            running
+              ? () => {
+                  onFrames(frames.current)
+                  stop()
+                }
+              : () => void start()
+          }
         >
           {running ? 'Stop camera' : 'Calibrate camera'}
         </button>
