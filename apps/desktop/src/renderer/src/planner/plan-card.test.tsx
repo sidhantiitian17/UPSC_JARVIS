@@ -198,3 +198,32 @@ it('sends the weak subject the owner names with the preview and the commitment',
       })
     )
 })
+
+it('Hindi keeps the owner-selected weak subject and invalidates the preview when changed', async () => {
+  const subjects = [
+    { id: 'pre.economy', title: 'Economy' },
+    { id: 'pre.polity', title: 'Polity' }
+  ]
+  const api = setup({ status: { ...STATUS, subjects } })
+  render(
+    <LocaleProvider locale="hi">
+      <PlanCard />
+    </LocaleProvider>
+  )
+  const field = await screen.findByLabelText('कमज़ोर विषय (वैकल्पिक)')
+  await userEvent.selectOptions(field, 'Economy')
+  await userEvent.click(screen.getByRole('button', { name: 'योजना बनाएँ' }))
+  await screen.findByRole('button', { name: 'इस योजना की पुष्टि करें' })
+  await userEvent.selectOptions(field, 'Polity')
+  expect(screen.queryByRole('button', { name: 'इस योजना की पुष्टि करें' })).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'योजना बनाएँ' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'इस योजना की पुष्टि करें' }))
+  for (const path of ['/planner/plan', '/planner/commit']) {
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path,
+        body: expect.objectContaining({ free_hours: 4, weak_subject: 'pre.polity' })
+      })
+    )
+  }
+})
