@@ -4848,6 +4848,10 @@
             "title": "Total",
             "type": "integer"
           },
+          "urls_withheld": {
+            "title": "Urls Withheld",
+            "type": "integer"
+          },
           "vault_available": {
             "title": "Vault Available",
             "type": "boolean"
@@ -4856,6 +4860,7 @@
         "required": [
           "month",
           "total",
+          "urls_withheld",
           "markdown",
           "digest",
           "filename",
