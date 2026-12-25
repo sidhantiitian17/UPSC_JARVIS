@@ -67,3 +67,11 @@ it('stops above a timer or notice fixed to the bottom corner', async () => {
     expect(resize).toHaveBeenLastCalledWith({ x: 100, y: 200, width: 800, height: 400 })
   )
 })
+
+it('reserves a JARVIS feed only on YouTube', () => {
+  render(<BrowserScreen />)
+  fireEvent.click(screen.getByRole('button', { name: 'YouTube' }))
+  expect(screen.getByRole('region', { name: 'JARVIS feed' })).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'YouTube Music' }))
+  expect(screen.queryByRole('region', { name: 'JARVIS feed' })).toBeNull()
+})

@@ -29,6 +29,8 @@ for (const enabled of ['0', '1']) {
     await button('Start text practice').click()
     const draft = page.getByLabel('Private answer draft')
     await draft.fill('I would begin with a public consultation.')
+    await page.getByText('Coaching report', { exact: true }).click()
+    await page.getByText(/Practice score: unavailable/).waitFor()
     assert(await button('Record answer').isDisabled())
     await page.getByLabel('Allow microphone for this answer').check()
     if (clip) await page.getByLabel(/Analyse locally/).check()
@@ -42,6 +44,7 @@ for (const enabled of ['0', '1']) {
         const measures = await page.getByText(/wpm ·/).innerText()
         assert.match(measures, /1[23]\d wpm · 0 pauses .*0 fillers · Pitch variation: [\d.]+ Hz/)
         console.log(measures)
+        await page.getByText(/Practice score: 100\/100/).waitFor()
         assert.equal(await draft.inputValue(), 'I would begin with a public consultation.')
       }
       const audio = page.getByLabel('Recorded answer')

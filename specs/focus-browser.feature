@@ -24,3 +24,28 @@ Feature: Read one study page inside Focus Browser
     Then I can open Shorts but not local addresses
     And the page closes after five minutes
     And I cannot spend another break for 25 minutes even if I quit and reopen the app
+
+  Scenario: Find and control a study video or song
+    When I search YouTube or YouTube Music and open a result by video ID
+    Then only YouTube lectures require approval before playback
+    And Shorts, feeds and ads stay blocked in both players
+    And leaving the screen keeps music playing with title, play, pause and next controls
+    And stopping the player or closing the window destroys the guest
+
+  Scenario: Reserve the YouTube home for study picks
+    When I select YouTube
+    Then an empty JARVIS feed slot appears instead of YouTube home
+    And selecting YouTube Music removes the feed slot
+
+  Scenario: Opt in to Shorts without opting in to distractions
+    Given Shorts are off by default
+    When I enable Shorts in Settings
+    Then the same switch above the player is on and search can return Shorts
+    And turning it off there hides Shorts in Settings and search again
+    And opening a Short still requires lecture approval
+
+  Scenario: Stop at the end of a lecture
+    When a YouTube lecture ends
+    Then autoplay cannot advance to the next video
+    And the home feed, sidebar and end suggestions remain hidden
+    But Music may advance to another song

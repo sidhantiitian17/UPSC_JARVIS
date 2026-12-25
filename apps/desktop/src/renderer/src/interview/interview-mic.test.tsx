@@ -138,8 +138,12 @@ it.each(['success', 'unavailable', 'discard'])('handles opted-in analysis: %s', 
   }
   await act(async () => pending.resolve(result))
   expect(await screen.findByText('Um, yes.')).toBeVisible()
+  fireEvent.click(screen.getByText('Coaching report'))
+  expect(screen.getByText(/Practice score: 0\/100/)).toBeVisible()
+  expect(screen.getByText(/Camera unavailable/)).toBeVisible()
   expect(screen.getByText(/60 wpm.*1 pauses.*1 fillers.*12 Hz/)).toBeVisible()
   expect(screen.getByLabelText('Private answer draft')).toHaveValue('')
   fireEvent.click(screen.getByText('Discard recording'))
   expect(screen.queryByText('Um, yes.')).toBeNull()
+  expect(screen.getByText(/Practice score: unavailable/)).toBeVisible()
 })
