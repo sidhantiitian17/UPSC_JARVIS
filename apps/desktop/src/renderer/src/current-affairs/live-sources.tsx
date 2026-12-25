@@ -81,7 +81,7 @@ function LiveSourcesCurrent({ sources, onRegistry, onChecked }: Props): React.JS
         setTermsRead(false)
         setMessage(
           enabled
-            ? `${source.name} is on. Choose Check now, or it is checked once a day.`
+            ? `${source.name} is on. Choose Check now for a single refresh.`
             : `${source.name} is off.`
         )
       }
@@ -109,9 +109,8 @@ function LiveSourcesCurrent({ sources, onRegistry, onChecked }: Props): React.JS
         <div className="min-w-0">
           <h2 className="text-lg font-semibold">Live sources</h2>
           <p className="mt-1 text-sm text-muted">
-            Every source is off until you turn it on. Sources that are on are checked once a day
-            while the app is open. Only titles, links, dates and the publisher’s own short summary
-            are saved.
+            Only approved sources can be turned on. Check now contacts them once. No automatic
+            checks run. Only titles, links, dates and the publisher’s own short summary are saved.
           </p>
         </div>
         <Button variant="primary" disabled={!!busy || on.length === 0} onClick={check}>
@@ -135,7 +134,9 @@ function LiveSourcesCurrent({ sources, onRegistry, onChecked }: Props): React.JS
               <p className="min-w-0 font-medium">
                 {source.name} · {source.live.enabled ? 'On' : 'Off'}
               </p>
-              {source.live.enabled ? (
+              {!source.live.approved ? (
+                <span>Publisher review and owner approval required</span>
+              ) : source.live.enabled ? (
                 <Button disabled={!!busy} onClick={() => turn(source, false)}>
                   Turn off {source.name}
                 </Button>
@@ -155,7 +156,6 @@ function LiveSourcesCurrent({ sources, onRegistry, onChecked }: Props): React.JS
             {(source.live.enabled || source.live.last_attempt) && (
               <p className="text-xs text-muted">
                 Last success: {at(source.live.last_success)}
-                {source.live.next_check && ` · Next check after ${at(source.live.next_check)}`}
                 {source.live.skipped > 0 && ` · ${source.live.skipped} unusable items skipped`}
               </p>
             )}

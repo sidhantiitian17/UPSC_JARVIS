@@ -121,7 +121,7 @@ def robots_allow(text: str, path: str) -> bool:
                 continue
             if _robots_match(pattern, path):
                 best, allowed = len(pattern), allow
-    return allowed
+    return bool(groups) and allowed
 
 
 def _robots_match(pattern: str, path: str) -> bool:
@@ -212,8 +212,6 @@ class Fetcher:
             if status in _REDIRECTS:
                 url = urljoin(url, headers.get("location", ""))
                 continue
-            if status in (404, 410):
-                return ""  # no rules published
             if status != 200:
                 raise FetchError(
                     f"The publisher's robots.txt could not be read (HTTP {status}).", retry=status >= 500
@@ -334,6 +332,7 @@ class Record(BaseModel):
 
 
 class LiveStatus(BaseModel):
+    approved: bool
     enabled: bool
     last_attempt: datetime | None
     last_success: datetime | None
@@ -364,10 +363,18 @@ def _save(conn: sqlite3.Connection, records: dict[str, Record]) -> None:
     )
 
 
+# Exact ID and URL pairs reviewed for publisher policy and approved by the owner.
+APPROVED: dict[str, str] = {}
+
+
+def _approved(source: Source) -> bool:
+    return source.kind != "manual" and APPROVED.get(source.id) == str(source.feed_url)
+
+
 def _granted(source: Source | None, record: Record | None) -> bool:
     return (
         source is not None
-        and source.kind != "manual"
+        and _approved(source)
         and record is not None
         and record.grant is not None
         and record.feed_url == str(source.feed_url)
@@ -384,16 +391,18 @@ def statuses(conn: sqlite3.Connection, sources: dict[str, Source]) -> dict[str, 
     for ident, source in sources.items():
         record = records.get(ident, Record())
         enabled = _granted(source, record)
-        shown = record.model_dump(include=set(LiveStatus.model_fields) - {"enabled"})
+        shown = record.model_dump(include=set(LiveStatus.model_fields) - {"enabled", "approved"})
         if not enabled:
             shown["next_check"] = None
-        result[ident] = LiveStatus(enabled=enabled, **shown)
+        result[ident] = LiveStatus(approved=_approved(source), enabled=enabled, **shown)
     return result
 
 
 def set_enabled(conn: sqlite3.Connection, source: Source, enabled: bool, terms_read: bool) -> None:
     if enabled and source.kind == "manual":
         raise ValueError("This source is a manual link: its feed address or terms could not be confirmed.")
+    if enabled and not _approved(source):
+        raise ValueError("Publisher review and owner approval are required for this address.")
     if enabled and not terms_read:
         raise ValueError("Open the publisher's terms and confirm that you read them first.")
     with authority_write(conn):
@@ -420,7 +429,7 @@ class Busy(RuntimeError):
 
 
 class LiveChecks:
-    """Run checks on request or once a day; save each source separately under the app lock."""
+    """Run checks only on request; save each source separately under the app lock."""
 
     def __init__(
         self,
@@ -434,15 +443,6 @@ class LiveChecks:
         self._now = now
         self._build = build
         self._running = threading.Lock()
-
-    def check_due(self) -> None:
-        now = _utc(self._now())
-
-        def due(record: Record) -> bool:
-            # A date beyond the longest wait means that the clock was moved back.
-            return record.next_check is None or not now < record.next_check <= now + 7 * DAY
-
-        self._run(due)
 
     def check_now(self, source_id: str | None = None) -> None:
         now = _utc(self._now())
@@ -547,7 +547,7 @@ def _keep(
     if source.kind == "page":
         found = [(item.url, item.url_key, item.title, None) for item in items]
         return tracker.suggest_bills(conn, source.id, found, seen)
-    new = insert_entries(conn, source.id, items)
+    new = insert_entries(conn, source.id, items, publisher=True)
     remember_fetched(conn, source.id, items, seen)
     bills = [(e.url, e.url_key, e.title, e.published_at) for e in items if BILL_NAME.search(e.title)]
     tracker.suggest_bills(conn, source.id, bills, seen)

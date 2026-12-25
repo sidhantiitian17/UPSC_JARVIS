@@ -7,6 +7,7 @@ import { NotFound } from './screens/not-found'
 import { ScreenView } from './screens/screen-view'
 import { CurrentAffairsScreen } from './screens/current-affairs-screen'
 import { LibraryScreen } from './screens/library-screen'
+import { BrowserScreen } from './screens/browser-screen'
 import { InterviewScreen } from './screens/interview-screen'
 import { ModsScreen } from './screens/mods-screen'
 import { ModSlot } from './mods/mod-frame'
@@ -31,6 +32,7 @@ const SCREEN_ELEMENT: Partial<Record<(typeof SCREENS)[number], React.JSX.Element
   ca: <CurrentAffairsScreen />,
   pyq: <PyqScreen />,
   mains: <MainsScreen />,
+  browser: <BrowserScreen />,
   interview: <InterviewScreen />,
   study: <LibraryScreen />,
   agent: <AgentScreen />,

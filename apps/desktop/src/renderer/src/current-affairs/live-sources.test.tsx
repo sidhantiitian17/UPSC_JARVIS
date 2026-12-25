@@ -13,6 +13,7 @@ vi.mock('../api/client', async (original) => ({
 
 type Source = CurrentAffairsRegistry['sources'][number]
 const off: Source['live'] = {
+  approved: true,
   enabled: false,
   last_attempt: null,
   last_success: null,
@@ -154,4 +155,11 @@ it('adds a suggested bill only when the owner chooses to', async () => {
     { action: 'add', confirm: true }
   )
   expect(screen.queryByRole('region', { name: 'Bill suggestions' })).not.toBeInTheDocument()
+})
+
+it('does not offer activation for an unapproved source', () => {
+  render(
+    <Host start={[{ ...feed, live: { ...off, approved: false } }]} onChecked={() => undefined} />
+  )
+  expect(screen.queryByRole('button', { name: /Turn on Fictional Bureau/ })).toBeNull()
 })
