@@ -195,6 +195,7 @@ def _markdown(month: str, items: list[tuple[monthly.MonthlyEntry, bool]], urls_w
                 [
                     f"- {monthly._literal(item.title)}",
                     f"  - {monthly._literal(item.source_name)} · {item.publication_date_ist.isoformat()} IST",
+                    f"  - Origin: {'Live feed' if item.provenance == 'publisher_feed' else 'Local snapshot'}",
                     f"  - Source URL: {monthly._code(item.url)}"
                     if safe
                     else "  - Source URL withheld: it did not pass this source's public URL check.",
