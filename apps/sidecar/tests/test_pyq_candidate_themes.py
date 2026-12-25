@@ -1,6 +1,7 @@
 """Retrospective local topic candidates, never next-paper predictions."""
 
 from jarvis.pyq.tags import add_manual
+from jarvis.syllabus.ontology import FlatNode
 from tests.test_pyq_review_binding import local, seed, verify  # noqa: F401
 from tests.test_recall_cycle import roster
 
@@ -146,3 +147,39 @@ def test_malformed_legacy_locator_and_provenance_are_ineligible(local):  # noqa:
     assert result["enough_data"]
     assert sum(year["readable_rows"] for year in result["years"]) == 14
     assert sum(year["eligible_questions"] for year in result["years"]) == 11
+
+
+def test_topic_level_when_no_microtheme_is_reviewed(local):  # noqa: F811
+    client, db = local
+    nodes = [
+        FlatNode("sub", None, "Polity", "subject", None, 0, None, False, "owner"),
+        FlatNode("top", "sub", "Federalism", "topic", None, 0, None, False, "owner"),
+        FlatNode("mt", "top", "Finance Commission", "microtheme", None, 0, None, False, "owner"),
+    ]
+    client.app.state.jarvis.apply_ontology(nodes)
+    for i in range(12):
+        qid = f"topic-{i}"
+        seed(db, qid)
+        db.execute("update pyq set year=?,number=? where id=?", (2021 + i % 4, i + 1, qid))
+        verify(client, qid)
+        add_manual(db, qid, "mt")
+        if i < 4:
+            add_manual(db, qid, "top")
+    result = get(client)
+    assert result["level"] == "topic" and result["enough_data"]
+    assert result["tagged_questions"] == 12 and result["multi_tagged_questions"] == 0
+    [theme] = result["themes"]
+    assert theme["node_id"] == "top" and theme["title"] == "Federalism"
+    assert theme["question_count"] == 12 and theme["year_count"] == 4
+    ref = theme["questions"][0]
+    detail = client.get(
+        f"/pyq/candidate-themes/question/{ref['question_id']}",
+        params={"node_id": "top", "revision": ref["revision"]},
+    )
+    assert detail.is_success, detail.text
+
+
+def test_reviewed_microthemes_keep_microtheme_level(local):  # noqa: F811
+    client, db = local
+    prepare(client, db)
+    assert get(client)["level"] == "microtheme"
