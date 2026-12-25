@@ -13,6 +13,7 @@ import {
   type GateResult
 } from '../api/client'
 import { Button } from '../components/ui/button'
+import { WeakFoundation } from '../foundations/weak-foundation'
 import { petEvent } from '../lib/pet'
 import { SessionFlashcardsPanel } from './session-flashcards-panel'
 import { DueSupplementsPanel } from './due-supplements-panel'
@@ -662,6 +663,15 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
                 )}
               </>
             )}
+            {!historicalResult &&
+              result.evidence_status !== 'practice_legacy' &&
+              result.correct < result.total && (
+                <WeakFoundation
+                  source="gate"
+                  id={sessionId}
+                  onOpenPage={(openPage) => onClose({ openPage })}
+                />
+              )}
             {application && !applicationSeen && <ApplicationPanel part={application} />}
             <SessionFlashcardsPanel key={sessionId} sessionId={sessionId} />
             <Button variant="primary" onClick={() => onClose()}>
