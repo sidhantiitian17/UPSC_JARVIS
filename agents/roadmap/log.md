@@ -220,3 +220,4 @@ Append-only. One line per event. Never edit past entries.
 | 2026-12-25 | WU-P05-705 ready-for-review | The end-bookmark pause test read the real clock and failed by one second on a busy machine; it now holds the clock still. Test only. |
 | 2026-12-25 | WU-P06-470 ready-for-review | The owner approved five publisher addresses (PIB, PRS bills, RBI, Down To Earth, UPSC What's New) on 25 Dec 2026; their terms are unreviewed and each source stays off until the owner confirms its terms in the app. |
 | 2026-12-25 | WU-P10-568 ready-for-review | Related practice excludes reported stories and restores the original publisher or snapshot label after correction. Both regression cases failed before the fix and now pass. |
+| 2026-12-25 | WU-P02-713 ready-for-review | Run the initial vault export synchronously in the two secret checks and require the index for a successful export before reading every note. Test only. |
