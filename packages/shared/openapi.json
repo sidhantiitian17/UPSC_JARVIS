@@ -5649,6 +5649,58 @@
         "title": "CustomizationWorkOrder",
         "type": "object"
       },
+      "DailyAnswer": {
+        "properties": {
+          "active_attempt_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Attempt Id"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "habit": {
+            "$ref": "#/components/schemas/Habit"
+          },
+          "state": {
+            "enum": [
+              "suggested",
+              "writing",
+              "done",
+              "nothing"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/jarvis__mains__habit__Suggestion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "day",
+          "state",
+          "suggestion",
+          "active_attempt_id",
+          "habit"
+        ],
+        "title": "DailyAnswer",
+        "type": "object"
+      },
       "DailyPreview": {
         "properties": {
           "blocks": {
@@ -8325,6 +8377,62 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "Habit": {
+        "properties": {
+          "best_run": {
+            "title": "Best Run",
+            "type": "integer"
+          },
+          "days_in_a_row": {
+            "description": "Ends today, or yesterday while today is still open",
+            "title": "Days In A Row",
+            "type": "integer"
+          },
+          "days_written": {
+            "title": "Days Written",
+            "type": "integer"
+          },
+          "last_seven": {
+            "items": {
+              "$ref": "#/components/schemas/HabitDay"
+            },
+            "title": "Last Seven",
+            "type": "array"
+          },
+          "written_today": {
+            "title": "Written Today",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "written_today",
+          "days_in_a_row",
+          "best_run",
+          "days_written",
+          "last_seven"
+        ],
+        "title": "Habit",
+        "type": "object"
+      },
+      "HabitDay": {
+        "properties": {
+          "answers": {
+            "title": "Answers",
+            "type": "integer"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "answers"
+        ],
+        "title": "HabitDay",
         "type": "object"
       },
       "HeadlineRef": {
@@ -22504,6 +22612,21 @@
         "title": "Stakeholder",
         "type": "object"
       },
+      "StartDaily": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "StartDaily",
+        "type": "object"
+      },
       "StartDelayOut": {
         "properties": {
           "actual_start": {
@@ -23501,30 +23624,6 @@
           "share_pct"
         ],
         "title": "SubjectTrend",
-        "type": "object"
-      },
-      "Suggestion": {
-        "properties": {
-          "action": {
-            "title": "Action",
-            "type": "string"
-          },
-          "args": {
-            "additionalProperties": true,
-            "title": "Args",
-            "type": "object"
-          },
-          "label": {
-            "title": "Label",
-            "type": "string"
-          }
-        },
-        "required": [
-          "action",
-          "args",
-          "label"
-        ],
-        "title": "Suggestion",
         "type": "object"
       },
       "SuggestionDecision": {
@@ -26102,7 +26201,7 @@
           },
           "suggestions": {
             "items": {
-              "$ref": "#/components/schemas/Suggestion"
+              "$ref": "#/components/schemas/jarvis__brain__agent__service__Suggestion"
             },
             "title": "Suggestions",
             "type": "array"
@@ -26377,6 +26476,30 @@
           "missed"
         ],
         "title": "Yesterday",
+        "type": "object"
+      },
+      "jarvis__brain__agent__service__Suggestion": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "args": {
+            "additionalProperties": true,
+            "title": "Args",
+            "type": "object"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "args",
+          "label"
+        ],
+        "title": "Suggestion",
         "type": "object"
       },
       "jarvis__brain__ui_mods__Confirm": {
@@ -26976,6 +27099,109 @@
           "draft"
         ],
         "title": "View",
+        "type": "object"
+      },
+      "jarvis__mains__habit__Suggestion": {
+        "properties": {
+          "marks": {
+            "enum": [
+              10,
+              15
+            ],
+            "title": "Marks",
+            "type": "integer"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "origin": {
+            "enum": [
+              "owner",
+              "official-pdf",
+              "generated"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "paper": {
+            "anyOf": [
+              {
+                "enum": [
+                  "gs-1",
+                  "gs-2",
+                  "gs-3",
+                  "gs-4",
+                  "optional-1",
+                  "optional-2"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paper"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "question_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty for a template that is not in the bank yet",
+            "title": "Question Id"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "target_words": {
+            "title": "Target Words",
+            "type": "integer"
+          },
+          "token": {
+            "description": "Send it back to start exactly this question",
+            "title": "Token",
+            "type": "string"
+          },
+          "topic": {
+            "title": "Topic",
+            "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "token",
+          "question_id",
+          "prompt",
+          "marks",
+          "minutes",
+          "target_words",
+          "origin",
+          "topic",
+          "paper",
+          "year",
+          "reason"
+        ],
+        "title": "Suggestion",
         "type": "object"
       },
       "jarvis__mains__non_gs_paper_artifact__PreviewOut": {
@@ -38801,6 +39027,109 @@
           }
         },
         "summary": "Preview",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/today": {
+      "get": {
+        "operationId": "todays_answer_mains_today_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Todays Answer",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/today/another": {
+      "post": {
+        "operationId": "another_question_today_mains_today_another_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartDaily"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Another Question Today",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/today/start": {
+      "post": {
+        "operationId": "start_todays_answer_mains_today_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartDaily"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MainsAttemptOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Todays Answer",
         "tags": [
           "mains"
         ]

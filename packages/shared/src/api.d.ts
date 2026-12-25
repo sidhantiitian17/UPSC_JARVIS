@@ -2853,6 +2853,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mains/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Todays Answer */
+        get: operations["todays_answer_mains_today_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/today/another": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Another Question Today */
+        post: operations["another_question_today_mains_today_another_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/today/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Todays Answer */
+        post: operations["start_todays_answer_mains_today_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mains/value-bank": {
         parameters: {
             query?: never;
@@ -8335,6 +8386,23 @@ export interface components {
             /** Requirement */
             requirement: string;
         };
+        /** DailyAnswer */
+        DailyAnswer: {
+            /** Active Attempt Id */
+            active_attempt_id: number | null;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            habit: components["schemas"]["Habit"];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "suggested" | "writing" | "done" | "nothing";
+            suggestion: components["schemas"]["jarvis__mains__habit__Suggestion"] | null;
+        };
         /** DailyPreview */
         DailyPreview: {
             /** Blocks */
@@ -9278,6 +9346,32 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** Habit */
+        Habit: {
+            /** Best Run */
+            best_run: number;
+            /**
+             * Days In A Row
+             * @description Ends today, or yesterday while today is still open
+             */
+            days_in_a_row: number;
+            /** Days Written */
+            days_written: number;
+            /** Last Seven */
+            last_seven: components["schemas"]["HabitDay"][];
+            /** Written Today */
+            written_today: number;
+        };
+        /** HabitDay */
+        HabitDay: {
+            /** Answers */
+            answers: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
         };
         /** HeadlineRef */
         HeadlineRef: {
@@ -14094,6 +14188,11 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** StartDaily */
+        StartDaily: {
+            /** Token */
+            token: string;
+        };
         /** StartDelayOut */
         StartDelayOut: {
             /** Actual Start */
@@ -14408,17 +14507,6 @@ export interface components {
             title: string;
             /** Total */
             total: number;
-        };
-        /** Suggestion */
-        Suggestion: {
-            /** Action */
-            action: string;
-            /** Args */
-            args: {
-                [key: string]: unknown;
-            };
-            /** Label */
-            label: string;
         };
         /** SuggestionDecision */
         SuggestionDecision: {
@@ -15274,7 +15362,7 @@ export interface components {
             /** Steps */
             steps?: components["schemas"]["StepOut"][];
             /** Suggestions */
-            suggestions?: components["schemas"]["Suggestion"][];
+            suggestions?: components["schemas"]["jarvis__brain__agent__service__Suggestion"][];
             /** Text */
             text: string;
         };
@@ -15366,6 +15454,17 @@ export interface components {
             missed: boolean;
             /** Verified Minutes */
             verified_minutes: number;
+        };
+        /** Suggestion */
+        jarvis__brain__agent__service__Suggestion: {
+            /** Action */
+            action: string;
+            /** Args */
+            args: {
+                [key: string]: unknown;
+            };
+            /** Label */
+            label: string;
         };
         /** Confirm */
         jarvis__brain__ui_mods__Confirm: {
@@ -15564,6 +15663,43 @@ export interface components {
         /** View */
         jarvis__mains__ethics_case__View: {
             draft: components["schemas"]["jarvis__mains__ethics_case__Draft"] | null;
+        };
+        /** Suggestion */
+        jarvis__mains__habit__Suggestion: {
+            /**
+             * Marks
+             * @enum {integer}
+             */
+            marks: 10 | 15;
+            /** Minutes */
+            minutes: number;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "owner" | "official-pdf" | "generated";
+            /** Paper */
+            paper: ("gs-1" | "gs-2" | "gs-3" | "gs-4" | "optional-1" | "optional-2") | null;
+            /** Prompt */
+            prompt: string;
+            /**
+             * Question Id
+             * @description Empty for a template that is not in the bank yet
+             */
+            question_id: number | null;
+            /** Reason */
+            reason: string;
+            /** Target Words */
+            target_words: number;
+            /**
+             * Token
+             * @description Send it back to start exactly this question
+             */
+            token: string;
+            /** Topic */
+            topic: string;
+            /** Year */
+            year: number | null;
         };
         /** PreviewOut */
         jarvis__mains__non_gs_paper_artifact__PreviewOut: {
@@ -22689,6 +22825,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["jarvis__mains__sociology_grounded__PreviewOut"];
+                };
+            };
+        };
+    };
+    todays_answer_mains_today_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyAnswer"];
+                };
+            };
+        };
+    };
+    another_question_today_mains_today_another_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartDaily"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_todays_answer_mains_today_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartDaily"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MainsAttemptOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

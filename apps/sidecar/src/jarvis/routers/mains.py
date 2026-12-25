@@ -18,6 +18,7 @@ from jarvis.mains import (
     evidence,
     feedback,
     full_paper,
+    habit,
     local_feedback,
     non_gs_paper,
     non_gs_paper_artifact,
@@ -457,6 +458,18 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
         question_id: AttemptId, body: question_bank.MainsQuestionSelection
     ) -> practice.MainsAttemptOut:
         return run_practice(lambda: question_bank.practise_question(state.conn, question_id, body.revision))
+
+    @router.get("/today", response_model=habit.DailyAnswer)
+    def todays_answer() -> habit.DailyAnswer:
+        return run_practice(lambda: habit.today(state.conn))
+
+    @router.post("/today/another", response_model=habit.DailyAnswer)
+    def another_question_today(body: habit.StartDaily) -> habit.DailyAnswer:
+        return run_practice(lambda: habit.another(state.conn, body))
+
+    @router.post("/today/start", response_model=practice.MainsAttemptOut, status_code=201)
+    def start_todays_answer(body: habit.StartDaily) -> practice.MainsAttemptOut:
+        return run_practice(lambda: habit.start(state.conn, state.current_affairs_sources, body))
 
     @router.get("/sets/current", response_model=timed_sets.TimedSetOut | None)
     def current_timed_set() -> timed_sets.TimedSetOut | None:
