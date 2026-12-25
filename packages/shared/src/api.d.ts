@@ -12165,6 +12165,11 @@ export interface components {
              * @enum {string}
              */
             kind: "mod" | "source";
+            /**
+             * Max Steps
+             * @description The most steps one run may take, so the owner can see progress
+             */
+            max_steps: number;
             /** Message */
             message: string;
             /** Mod Id */

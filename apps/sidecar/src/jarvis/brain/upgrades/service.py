@@ -142,6 +142,7 @@ class JobView(BaseModel):
     created_at: str
     destination: str | None
     steps: int
+    max_steps: int = Field(description="The most steps one run may take, so the owner can see progress")
     refused: int
     result_mod: str | None
     files: list[str]
@@ -292,6 +293,7 @@ class UpgradeService:
     def _view(self, job: Job) -> JobView:
         return JobView(
             **job.model_dump(exclude={"workspace"}),
+            max_steps=opencode.MAX_STEPS,
             startable=job.state in STARTABLE,
             plan=self.plan(job.kind, job.requirement, job.mod_id),
         )
