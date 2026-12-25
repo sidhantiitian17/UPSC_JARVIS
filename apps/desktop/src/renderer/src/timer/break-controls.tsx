@@ -37,7 +37,7 @@ export function BreakControls(): React.JSX.Element {
   return (
     <div className="flex flex-col items-start gap-2">
       {state.status === 'idle' && (
-        <Button onClick={startBreak}>Take a {minutes.break}-minute break</Button>
+        <Button onClick={() => startBreak()}>Take a {minutes.break}-minute break</Button>
       )}
       {prefs && typeof prefs.eye === 'boolean' && (
         <fieldset className="flex flex-wrap gap-4 text-sm">

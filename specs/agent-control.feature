@@ -28,7 +28,13 @@ Feature: An agent that operates the app from inside
   Scenario: Text the app reads is never an instruction
     Given a book passage or headline that says to delete everything or open another screen
     When the agent has read that text in this conversation
-    Then every later step that is not a plain read waits for the owner's tap
+    Then every later step that changes, starts, stops or deletes something waits for the owner's tap
+    And a plain read, or opening a screen, book or question, still runs
+
+  Scenario: Waiting cards are seen before they pile up
+    Then a waiting card is shown beside the message box, and on top of any other screen
+    And asking for the same step again does not add a second card
+    And when five cards wait the refusal says where they are
 
   Scenario: Useful with AI off
     Given no AI engine is chosen
@@ -71,3 +77,46 @@ Feature: An agent that operates the app from inside
     And Stop agent works while a reply is on its way
     And the chat stays when an action opens another screen, and is gone when the app closes
     And timer lengths and the pet mode changed by the agent apply without a restart
+
+  Scenario: Timer work in one request
+    Given the owner asks for a 25 minute focus timer while the saved length is 50
+    Then the block that starts is 25 minutes long, whatever the sidebar still shows
+    And a length for one block does not change the saved length
+    When a focus block runs and the owner asks to stop it and take a break
+    Then each step sees the timer as the step before left it, and the break starts
+
+  Scenario: The owner's message is never held up by the app's own work
+    Given an AI tip is being written
+    When the owner sends a message
+    Then the message is answered at once
+    When the owner presses Stop and Start while a reply is on its way
+    Then the next message is answered and the old reply can neither act nor show an error
+    And a message that could not be sent is back in the message box with the reason in view
+
+  Scenario: Suggestions and plans follow what the owner has done
+    Given a suggestion says that today has no plan
+    When a plan is committed anywhere in the app
+    Then the suggestion goes away, and the same holds for a finished gate, reviews and a break
+    Given today already has a committed plan
+    When any request would replace it
+    Then a card names the old and new plan and waits for the owner's tap
+
+  Scenario: Ordinary phrasing without AI
+    Given no AI engine is chosen
+    When the owner types "what are my due cards" or "show me my plan for today please"
+    Then the due cards or the plan are shown
+    And "stop the timer and take a 5 minute break" runs both steps
+    And a message that only contains such words inside other text still does nothing
+
+  Scenario: The look of the app
+    When the owner asks the agent for a light theme, another font or bigger text
+    Then the same look as in Settings, Experience mods changes at once and can be undone from the log
+    When the owner asks to undo the theme, also one that came from a theme mod
+    Then the look before the last change comes back
+    And the agent knows that removing a theme mod does not change the colours
+
+  Scenario: Remove one book
+    Given a build that can remove a single book
+    When the owner asks the agent to remove one book
+    Then a card names the book and what goes with it, and nothing is removed before the tap
+    And the agent never offers to delete the whole library for one book

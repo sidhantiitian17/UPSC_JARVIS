@@ -10,6 +10,7 @@ import {
 import { ExternalMockImport } from '../insights/external-mock-import'
 import { MockCalendar } from '../insights/mock-calendar'
 import { ForgettingRisk } from '../insights/forgetting-risk'
+import { WeeklyBrainReview } from '../insights/weekly-brain-review'
 import { WeeklyRevision } from '../insights/weekly-revision'
 import { WeeklyNextFocus } from '../insights/weekly-next-focus'
 import { DelayedRetrieval } from '../insights/delayed-retrieval'
@@ -85,6 +86,7 @@ export function InsightsScreen(): React.JSX.Element {
         </div>
       )}
 
+      <WeeklyBrainReview />
       <WeeklyNextFocus />
       <WeeklyRevision />
       <StudyJourney />

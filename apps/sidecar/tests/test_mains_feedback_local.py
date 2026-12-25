@@ -37,7 +37,7 @@ def listener(monkeypatch):
                 return
             payload = json.dumps(
                 {
-                    "choices": [{"message": {"content": json.dumps({"suggestions": [VALID]})}}],
+                    "choices": [{"message": {"content": json.dumps(VALID)}}],
                 }
             ).encode()
             self.send_response(200)
@@ -99,7 +99,7 @@ def app_for(
         route["tasks"]["mains_feedback"]["ladder"].append({"provider": "remote", "model": "forbidden"})
     routing = tmp_path / "routing.json"
     routing.write_text(json.dumps(route), encoding="utf-8")
-    providers = make_providers({"suggestions": [VALID]})
+    providers = make_providers(VALID)
     app = create_app(TOKEN, data_dir=tmp_path, routing_path=routing, provider_builder=lambda *_: providers)
     return TestClient(app, headers=AUTH), app.state.jarvis, providers
 
@@ -151,7 +151,7 @@ def test_real_loopback_call_has_explicit_scope_and_leaves_no_persisted_feedback(
         response = client.post(f"{url}/feedback", json=scope)
         assert response.status_code == 200, response.text
         assert response.json()["mode"] == "local-model"
-        assert response.json()["suggestions"][0]["excerpt"] == ANSWER
+        assert response.json()["remarks"][0]["quote"] in ANSWER
         assert client.get(url).json() == attempt
         for table in ("llm_cache", "llm_queue", "llm_usage"):
             assert state.conn.execute(f"select count(*) from {table}").fetchone()[0] == 0
