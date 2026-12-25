@@ -1325,6 +1325,60 @@
         "title": "AnswerKeySkip",
         "type": "object"
       },
+      "AnswerOcrPreview": {
+        "properties": {
+          "engine": {
+            "const": "tesseract",
+            "default": "tesseract",
+            "title": "Engine",
+            "type": "string"
+          },
+          "language": {
+            "const": "eng",
+            "default": "eng",
+            "title": "Language",
+            "type": "string"
+          },
+          "limitations": {
+            "default": "Local English OCR machine suggestion; handwriting accuracy is unverified. Correct text before use. Temporary PDF/image/text files are cleaned normally; a crash may leave local residue.",
+            "title": "Limitations",
+            "type": "string"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerPageSuggestion"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Pages",
+            "type": "array"
+          },
+          "source_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Source Sha256",
+            "type": "string"
+          },
+          "status": {
+            "const": "machine-suggestion",
+            "default": "machine-suggestion",
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 16000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_sha256",
+          "pages",
+          "text"
+        ],
+        "title": "AnswerOcrPreview",
+        "type": "object"
+      },
       "AnswerOut": {
         "properties": {
           "answer_index": {
@@ -1397,6 +1451,56 @@
           "ordinal"
         ],
         "title": "AnswerOut",
+        "type": "object"
+      },
+      "AnswerPageSuggestion": {
+        "additionalProperties": false,
+        "properties": {
+          "height": {
+            "maximum": 3200.0,
+            "minimum": 1.0,
+            "title": "Height",
+            "type": "integer"
+          },
+          "page": {
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "text": {
+            "maxLength": 16000,
+            "title": "Text",
+            "type": "string"
+          },
+          "unclear": {
+            "items": {
+              "$ref": "#/components/schemas/UnclearWord"
+            },
+            "maxItems": 60,
+            "title": "Unclear",
+            "type": "array"
+          },
+          "unclear_truncated": {
+            "title": "Unclear Truncated",
+            "type": "boolean"
+          },
+          "width": {
+            "maximum": 3200.0,
+            "minimum": 1.0,
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page",
+          "text",
+          "width",
+          "height",
+          "unclear",
+          "unclear_truncated"
+        ],
+        "title": "AnswerPageSuggestion",
         "type": "object"
       },
       "AppMinutes": {
@@ -27561,6 +27665,43 @@
         "title": "UiState",
         "type": "object"
       },
+      "UnclearWord": {
+        "additionalProperties": false,
+        "properties": {
+          "box": {
+            "maxItems": 4,
+            "minItems": 4,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Box",
+            "type": "array"
+          },
+          "text": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "box"
+        ],
+        "title": "UnclearWord",
+        "type": "object"
+      },
       "UndoIn": {
         "additionalProperties": false,
         "properties": {
@@ -39492,7 +39633,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OcrPreview"
+                  "$ref": "#/components/schemas/AnswerOcrPreview"
                 }
               }
             },

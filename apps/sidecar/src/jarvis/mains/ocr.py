@@ -60,6 +60,19 @@ class PageSuggestion(BaseModel):
     text: str = Field(max_length=MAX_TEXT)
 
 
+class UnclearWord(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: str = Field(min_length=1, max_length=120)
+    box: tuple[int, int, int, int]
+
+
+class AnswerPageSuggestion(PageSuggestion):
+    width: int = Field(ge=1, le=3200)
+    height: int = Field(ge=1, le=3200)
+    unclear: list[UnclearWord] = Field(max_length=60)
+    unclear_truncated: bool
+
+
 class OcrPreview(BaseModel):
     status: Literal["machine-suggestion"] = "machine-suggestion"
     engine: Literal["tesseract"] = "tesseract"
@@ -68,6 +81,10 @@ class OcrPreview(BaseModel):
     pages: list[PageSuggestion] = Field(min_length=1, max_length=3)
     text: str = Field(min_length=1, max_length=MAX_TEXT)
     limitations: str = LIMITATIONS
+
+
+class AnswerOcrPreview(OcrPreview):
+    pages: list[AnswerPageSuggestion] = Field(min_length=1, max_length=3)
 
 
 class OcrWord(BaseModel):
@@ -226,10 +243,18 @@ def _preview(raw: bytes, *, selected_page: int | None) -> OcrPreview:
         if len(output) > MAX_RESULT_BYTES:
             raise ValueError("Preview bounds exceeded.")
         try:
-            result = OcrPreview.model_validate(
+            model = AnswerOcrPreview if selected_page is None else OcrPreview
+            result = model.model_validate(
                 {**json.loads(output), "source_sha256": hashlib.sha256(raw).hexdigest()}
             )
             expected = [selected_page] if selected_page is not None else list(range(1, len(result.pages) + 1))
+            for page in result.pages:
+                if not isinstance(page, AnswerPageSuggestion):
+                    continue
+                for word in page.unclear:
+                    x, y, w, h = word.box
+                    if min(x, y) < 0 or min(w, h) < 1 or x + w > page.width or y + h > page.height:
+                        raise ValueError
             if [p.page for p in result.pages] != expected or (
                 result.text != "\n\n".join(p.text for p in result.pages).strip()
             ):
