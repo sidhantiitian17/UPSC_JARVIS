@@ -3,13 +3,15 @@
 import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
 import {
+  canonicalInstallerPath,
   createUpdateFlow,
   lookupStableRelease,
   type StableRelease,
-  verifyInstaller
+  verifyInstaller,
+  verifyInstallerEvidence
 } from './app-update'
 
 const body = Buffer.from('synthetic Windows installer, not executable')
@@ -128,9 +130,102 @@ describe('official release metadata', () => {
   })
 })
 
+describe('Windows installer path evidence', () => {
+  const normal = 'C:\\Users\\Long Profile\\Temp\\download.exe'
+  const alias = 'C:\\Users\\LONGPR~1\\Temp\\download.exe'
+  type FixtureStat = {
+    dev: bigint
+    ino: bigint
+    isFile(): boolean
+    isDirectory(): boolean
+    isSymbolicLink(): boolean
+  }
+  function componentStats(
+    overrides: Record<string, { ino?: bigint; link?: boolean; file?: boolean }> = {}
+  ): Mock<(path: string) => Promise<FixtureStat>> {
+    const identities: Record<string, bigint> = {
+      'C:\\Users': 1n,
+      'C:\\Users\\Long Profile': 2n,
+      'C:\\Users\\LONGPR~1': 2n,
+      'C:\\Users\\Long Profile\\Temp': 3n,
+      'C:\\Users\\LONGPR~1\\Temp': 3n,
+      [normal]: 4n,
+      [alias]: 4n
+    }
+    return vi.fn(async (path: string) => {
+      const change = overrides[path]
+      if (!(path in identities)) throw new Error('fixture path not present')
+      const file = change?.file ?? path.endsWith('.exe')
+      return {
+        dev: 1n,
+        ino: change?.ino ?? identities[path],
+        isFile: () => file,
+        isDirectory: () => !file,
+        isSymbolicLink: () => change?.link ?? false
+      }
+    })
+  }
+
+  it('accepts a short-name spelling only when every resolved component has the same identity', async () => {
+    const stat = componentStats()
+    expect(await canonicalInstallerPath(alias, normal, 'win32', stat)).toBe(true)
+    expect(stat).toHaveBeenCalledWith('C:\\Users\\LONGPR~1')
+    expect(stat).toHaveBeenCalledWith('C:\\Users\\Long Profile')
+  })
+
+  it('rejects an apparent short alias with different or unavailable identity', async () => {
+    for (const ino of [5n, 0n]) {
+      expect(
+        await canonicalInstallerPath(
+          alias,
+          normal,
+          'win32',
+          componentStats({
+            'C:\\Users\\LONGPR~1': { ino }
+          })
+        )
+      ).toBe(false)
+    }
+  })
+
+  it('refuses a junction/reparse-as-link even if its target identity is claimed equal', async () => {
+    expect(
+      await canonicalInstallerPath(
+        alias,
+        normal,
+        'win32',
+        componentStats({
+          'C:\\Users\\LONGPR~1': { link: true }
+        })
+      )
+    ).toBe(false)
+    expect(
+      await canonicalInstallerPath(
+        normal,
+        normal,
+        'win32',
+        componentStats({
+          'C:\\Users\\Long Profile\\Temp': { link: true }
+        })
+      )
+    ).toBe(false)
+  })
+
+  it('rejects a different drive, sibling spelling or changed tree even with equal file bytes', async () => {
+    for (const target of [
+      'D:\\Users\\Long Profile\\Temp\\download.exe',
+      'C:\\Users\\Long Profile\\Other\\download.exe',
+      'C:\\Users\\Long Profile\\Temp\\nested\\download.exe'
+    ])
+      expect(await canonicalInstallerPath(alias, target, 'win32', componentStats())).toBe(false)
+  })
+})
+
 describe('local artifact verifier', () => {
   it('checks the bytes not just the filename, and refuses directories and relative paths', async () => {
     const path = await tempFile()
+    // Preserve the original positive assertion and make a hosted failure diagnostic non-sensitive.
+    expect(await verifyInstallerEvidence(path, release.asset)).toBe('verified')
     expect(await verifyInstaller(path, release.asset)).toBe(true)
     expect(await verifyInstaller('download.exe', release.asset)).toBe(false)
     expect(await verifyInstaller(await tempFile('download.zip'), release.asset)).toBe(false)
@@ -140,6 +235,15 @@ describe('local artifact verifier', () => {
     const directory = join(tempPaths[0], 'folder.exe')
     await mkdir(directory)
     expect(await verifyInstaller(directory, release.asset)).toBe(false)
+  })
+
+  it('refuses a real redirected parent directory (junction on Windows)', async () => {
+    const path = await tempFile()
+    const ownerFolder = await mkdtemp(join(tmpdir(), 'jarvis-update-parent-fixture-'))
+    tempPaths.push(ownerFolder)
+    const link = join(ownerFolder, 'redirect')
+    await symlink(dirname(path), link, process.platform === 'win32' ? 'junction' : 'dir')
+    expect(await verifyInstaller(join(link, 'download.exe'), release.asset)).toBe(false)
   })
 
   it.skipIf(process.platform === 'win32')(

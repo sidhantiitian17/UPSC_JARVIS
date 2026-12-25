@@ -88,3 +88,22 @@ multiprocess locking and crash recovery, owner authorization and actual packaged
 Windows restore/rollback tests. In particular, signed old bits alone do not
 prove database backwards compatibility. Never open a newer database with an
 older binary merely because this fixture journal demonstrated rollback.
+
+### Windows path handling and diagnostic boundary
+
+A Windows runner failed the unchanged ordinary local synthetic-file positive
+assertion. Its log did not establish which native verification step refused
+the path. An ordinary 8.3 temporary-directory alias is one possible cause:
+textual `realpath` versus `resolve` equality is not sufficient to recognize
+it. The verifier now allows a differing short-name component only after
+checking every supplied and resolved path component with native nonzero
+file identity, same device, expected directory/regular-file type and no
+Node-detected links (including a Windows junction); the chain is checked
+again after hashing. A cross-drive, sibling, changed depth, unknown identity
+or detected link refuses. The exact size, open-handle identity, SHA-256 and
+final file-identity checks still apply. This is not a full arbitrary NTFS
+reparse-tag or hostile concurrent-local-actor audit; it does not authorize
+execution. The original valid-byte assertion remains and includes a safe
+classification to diagnose a future hosted refusal without logging paths,
+file contents or digests. Synthetic short-alias and redirect tests exercise
+the contract. Windows success requires a new hosted Windows run.

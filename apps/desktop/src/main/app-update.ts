@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { constants } from 'node:fs'
 import { lstat, open, realpath } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { resolve, win32 } from 'node:path'
 import type { UpdateCheck, UpdatePreparation } from '@jarvis/shared/src/ipc-ext/app-update'
 import type { FullCopyResult } from '@jarvis/shared/src/ipc-ext/study-profile'
 import { isLocalFilePath } from './study-backup'
@@ -130,23 +130,94 @@ function sameFile(a: FileIdentity, b: FileIdentity): boolean {
   )
 }
 
-/** Hash an ordinary local file in bounded chunks, refusing symlinks and changes while reading. */
-export async function verifyInstaller(path: string, expected: Installer): Promise<boolean> {
-  if (!isInstaller(expected) || !isLocalFilePath(path, '.exe')) return false
+type PathStat = {
+  dev: bigint
+  ino: bigint
+  isFile(): boolean
+  isDirectory(): boolean
+  isSymbolicLink(): boolean
+}
+type ReadPathStat = (path: string) => Promise<PathStat>
+
+// A DOS 8.3 alias can expand a component under Windows realpath, including an
+// ordinary TEMP path. A short-looking name alone is never proof of equivalence.
+function possibleShortName(component: string): boolean {
+  const [stem] = component.split('.')
+  return (
+    stem.length <= 8 &&
+    /^[A-Za-z0-9_-]{1,6}~[1-9][0-9]{0,5}(?:\.[A-Za-z0-9_-]{1,3})?$/.test(component)
+  )
+}
+
+/** Check each Windows path component's native, non-link identity against the resolved spelling. */
+export async function canonicalInstallerPath(
+  selected: string,
+  actual: string,
+  platform: NodeJS.Platform,
+  readStat: ReadPathStat
+): Promise<boolean> {
+  if (platform !== 'win32') return resolve(selected) === actual
+  if (!isLocalFilePath(selected, '.exe', platform) || !isLocalFilePath(actual, '.exe', platform))
+    return false
+  const left = win32.resolve(selected).split('\\')
+  const right = win32.resolve(actual).split('\\')
+  if (left.length !== right.length || left[0].toLowerCase() !== right[0].toLowerCase()) return false
+  try {
+    for (let index = 1; index < left.length; index += 1) {
+      const alias = left[index].toLowerCase() !== right[index].toLowerCase()
+      if (alias && !possibleShortName(left[index])) return false
+      const supplied = left.slice(0, index + 1).join('\\')
+      const resolved = right.slice(0, index + 1).join('\\')
+      const [before, target] = await Promise.all([readStat(supplied), readStat(resolved)])
+      const final = index === left.length - 1
+      if (
+        before.isSymbolicLink() ||
+        target.isSymbolicLink() ||
+        (final
+          ? !before.isFile() || !target.isFile()
+          : !before.isDirectory() || !target.isDirectory()) ||
+        before.dev !== target.dev ||
+        before.ino === 0n ||
+        before.ino !== target.ino
+      )
+        return false
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
+type InstallerEvidence =
+  | 'verified'
+  | 'invalid_shape'
+  | 'canonical_path'
+  | 'file_before'
+  | 'opened_identity'
+  | 'read_incomplete'
+  | 'file_changed'
+  | 'digest_mismatch'
+  | 'file_error'
+
+/** Internal classified result for deterministic diagnostics; never include selected paths or file bytes. */
+export async function verifyInstallerEvidence(
+  path: string,
+  expected: Installer
+): Promise<InstallerEvidence> {
+  if (!isInstaller(expected) || !isLocalFilePath(path, '.exe')) return 'invalid_shape'
   try {
     const actual = await realpath(path)
-    const canonical = resolve(path)
-    const samePath = (left: string, right: string): boolean =>
-      process.platform === 'win32' ? left.toLowerCase() === right.toLowerCase() : left === right
-    if (!samePath(actual, canonical)) return false
+    const readStat = (value: string): Promise<PathStat> => lstat(value, { bigint: true })
+    if (!(await canonicalInstallerPath(path, actual, process.platform, readStat)))
+      return 'canonical_path'
     const before = await lstat(path, { bigint: true })
-    if (!before.isFile() || before.size !== BigInt(expected.size)) return false
+    if (!before.isFile() || before.size !== BigInt(expected.size)) return 'file_before'
     // POSIX flags prevent a changed path from opening a symlink or blocking on a FIFO.
     const safeFlags = process.platform === 'win32' ? 0 : constants.O_NOFOLLOW | constants.O_NONBLOCK
     const file = await open(path, constants.O_RDONLY | safeFlags)
     try {
       const opened = await file.stat({ bigint: true })
-      if (!opened.isFile() || !sameFile(before, opened)) return false
+      if (!opened.isFile() || !sameFile(before, opened)) return 'opened_identity'
       const digest = createHash('sha256')
       const chunk = Buffer.allocUnsafe(128 * 1024)
       let bytes = 0
@@ -157,25 +228,39 @@ export async function verifyInstaller(path: string, expected: Installer): Promis
           Math.min(chunk.length, expected.size - bytes),
           null
         )
-        if (!bytesRead) return false
+        if (!bytesRead) return 'read_incomplete'
         bytes += bytesRead
         digest.update(chunk.subarray(0, bytesRead))
       }
       const after = await file.stat({ bigint: true })
       const pathAfter = await lstat(path, { bigint: true })
-      return (
-        sameFile(opened, after) &&
-        sameFile(after, pathAfter) &&
-        pathAfter.isFile() &&
-        samePath(await realpath(path), actual) &&
-        timingSafeEqual(digest.digest(), Buffer.from(expected.sha256, 'hex'))
+      const actualAfter = await realpath(path)
+      const sameResolved =
+        process.platform === 'win32'
+          ? actualAfter.toLowerCase() === actual.toLowerCase()
+          : actualAfter === actual
+      if (
+        !sameFile(opened, after) ||
+        !sameFile(after, pathAfter) ||
+        !pathAfter.isFile() ||
+        !sameResolved ||
+        !(await canonicalInstallerPath(path, actualAfter, process.platform, readStat))
       )
+        return 'file_changed'
+      return timingSafeEqual(digest.digest(), Buffer.from(expected.sha256, 'hex'))
+        ? 'verified'
+        : 'digest_mismatch'
     } finally {
       await file.close()
     }
   } catch {
-    return false
+    return 'file_error'
   }
+}
+
+/** Hash an ordinary local file in bounded chunks, refusing symlinks and changes while reading. */
+export async function verifyInstaller(path: string, expected: Installer): Promise<boolean> {
+  return (await verifyInstallerEvidence(path, expected)) === 'verified'
 }
 
 type Dependencies<Owner extends object> = {
