@@ -33,12 +33,16 @@ const app = await electron.launch({
     `--user-data-dir=${userData}`,
     ...(process.platform === 'linux' ? ['--no-sandbox'] : [])
   ],
+  cwd: root,
   timeout: 30_000
 })
 
 try {
   const page = await app.firstWindow()
-  await page.waitForSelector('main', { timeout: 20_000 })
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Today', exact: true })
+    .waitFor({ timeout: 20_000 })
 
   const region = page.getByRole('region', { name: 'Background tasks' })
   check((await region.count()) === 0, 'strip is hidden when no tasks are running')
@@ -76,7 +80,10 @@ try {
   check(text1.includes('Closing the app stops this task.'), 'honest close behavior shown')
 
   // 2. Navigate to another screen and confirm the strip stays visible and updates.
-  await page.getByRole('link', { name: 'Settings' }).click()
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Settings', exact: true })
+    .click()
   await page.waitForURL(/#\/settings/)
   check(await region.isVisible(), 'strip remains visible after switching to Settings')
 
@@ -150,7 +157,8 @@ try {
   check(!preventedAfterDone, 'beforeunload does NOT block closing after task completes')
 
   await page.getByRole('button', { name: 'Dismiss Smoke Focus Mod' }).click()
-  check((await region.count()) === 0, 'strip hides cleanly after dismissing completed task')
+  await region.waitFor({ state: 'hidden', timeout: 5000 })
+  ok('strip hides cleanly after dismissing completed task')
 
   // 4. Fake PDF download with known total (1 of 2 files = 50%), then failure + dismiss.
   await page.evaluate(() => {
@@ -201,7 +209,10 @@ try {
   )
   ok('failed state displays error message cleanly')
   await page.getByRole('button', { name: 'Dismiss Downloading keec101.pdf' }).click()
-  check((await region.count()) === 0, 'failed task dismissed cleanly')
+  await region.waitFor({ state: 'hidden', timeout: 5000 })
+  ok('failed task dismissed cleanly')
+} catch (err) {
+  fail(err instanceof Error ? err.message : String(err))
 } finally {
   const closed = await Promise.race([
     app
