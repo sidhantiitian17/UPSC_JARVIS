@@ -126,7 +126,7 @@ def test_nothing_is_read_until_the_owner_starts(tmp_path, reader):
     url = f"/library/documents/{doc}/ocr"
     assert client.post(url, json={"action": "start", "confirmed": False}).status_code == 422
     assert client.post(url, json={"action": "start", "confirmed": True, "x": 1}).status_code == 422
-    assert act(client, doc, "start", languages="fra").status_code == 422
+    assert act(client, doc, "start", languages="fra").status_code == 409
     assert act(client, 999, "start").status_code == 404
     assert act(client, doc, "pause").status_code == 409
     assert reader.calls == []
@@ -387,3 +387,149 @@ def test_real_words_carry_confidence_and_place(tmp_path):
         assert json.loads(page.model_dump_json())["words"]
     finally:
         ocr_engine.use_owner_path(None)
+
+
+def test_bad_pages_lists_failed_and_low_confidence_paged(tmp_path, reader, monkeypatch):
+    app = open_app(tmp_path)
+    client = TestClient(app, headers=AUTH)
+    pdf, doc = scanned(tmp_path, client, pages=5)
+    # Nothing read yet (Tesseract is opt-in, default off): no bad pages, no OCR calls.
+    empty = client.get(f"/library/documents/{doc}/ocr/bad-pages")
+    assert empty.status_code == 200 and empty.json()["total"] == 0 and reader.calls == []
+
+    scores = {1: 95.0, 2: 42.0, 3: 91.0, 5: 30.0}
+
+    def fake(source, *, page, languages, stop, **_):
+        if page == 4:
+            raise ValueError("unreadable")
+        return ocr_page(f"Page {page} text about the Constitution.", page, confidence=scores[page])
+
+    monkeypatch.setattr(ocr, "recognise", fake)
+    act(client, doc, "start")
+    wait(client, doc, "done")
+
+    first = client.get(f"/library/documents/{doc}/ocr/bad-pages", params={"limit": 2}).json()
+    assert first["total"] == 3 and first["offset"] == 0 and first["limit"] == 2
+    assert [(p["page"], p["reason"]) for p in first["pages"]] == [
+        (2, "low_confidence"),
+        (4, "failed"),
+    ]
+    assert first["pages"][0]["confidence"] == 42.0 and first["pages"][1]["confidence"] is None
+    rest = client.get(f"/library/documents/{doc}/ocr/bad-pages", params={"limit": 2, "offset": 2}).json()
+    assert [(p["page"], p["reason"], p["confidence"]) for p in rest["pages"]] == [(5, "low_confidence", 30.0)]
+    beyond = client.get(f"/library/documents/{doc}/ocr/bad-pages", params={"offset": 99}).json()
+    assert beyond["total"] == 3 and beyond["pages"] == []
+    for params in ({"limit": 0}, {"limit": 201}, {"offset": -1}):
+        assert client.get(f"/library/documents/{doc}/ocr/bad-pages", params=params).status_code == 422
+    assert client.get("/library/documents/999/ocr/bad-pages").status_code == 404
+
+    # The owner's correction wins: page 2 leaves the list.
+    from jarvis.library import ocr_book
+
+    conn = app.state.jarvis.conn
+    sha = hashlib.sha256(pdf.read_bytes()).hexdigest()
+    with app.state.jarvis.lock:
+        ocr_book.save_owner_text(conn, doc, sha, 2, "Owner corrected page two.")
+        conn.commit()
+    after = client.get(f"/library/documents/{doc}/ocr/bad-pages").json()
+    assert after["total"] == 2 and [p["page"] for p in after["pages"]] == [4, 5]
+
+
+def test_big_book_status_and_next_page_are_bounded(tmp_path, reader):
+    from jarvis.library import ocr_book
+
+    app = open_app(tmp_path)
+    client = TestClient(app, headers=AUTH)
+    _, doc = scanned(tmp_path, client)
+    conn = app.state.jarvis.conn
+    sha = conn.execute("select sha256 from document where id=?", (doc,)).fetchone()[0]
+    total = 5000
+    rows = []
+    for page in range(1, total + 1):
+        if page == 4999:
+            continue  # the one missing page
+        record = (
+            ocr_book.PageRecord(failed=True)
+            if page % 1000 == 0
+            else ocr_book.PageRecord(text="t", confidence=80.0)
+        )
+        rows.append((ocr_book._page_key(sha, page), record.model_dump_json(exclude_defaults=True)))
+    conn.executemany("insert into setting values (?,?)", rows)
+    conn.commit()
+    book = {"id": doc, "sha256": sha, "page_count": total}
+    assert ocr_book.next_page(conn, book) == 4999
+    state = ocr_book.status(conn, book)
+    assert state.pages_failed == 5 and state.pages_done == total - 1 - 5
+    assert state.confidence == 80.0
+    bad = ocr_book.bad_pages(conn, book, offset=0, limit=2)
+    assert bad.total == 5 and [p.page for p in bad.pages] == [1000, 2000]
+    # Complete book: no next page.
+    conn.execute(
+        "insert into setting values (?,?)",
+        (ocr_book._page_key(sha, 4999), ocr_book.PageRecord(text="t", confidence=90.0).model_dump_json()),
+    )
+    conn.commit()
+    assert ocr_book.next_page(conn, book) is None
+
+
+def test_unexpected_error_pauses_book_and_resume_runs_again(tmp_path, reader, monkeypatch):
+    client = TestClient(open_app(tmp_path), headers=AUTH)
+    _, doc = scanned(tmp_path, client)
+
+    def boom(source, *, page, languages, stop, **_):
+        raise OSError("engine exploded")
+
+    monkeypatch.setattr(ocr, "recognise", boom)
+    act(client, doc, "start")
+    state = wait(client, doc, "paused")
+    assert state["message"] and "resume" in state["message"].lower()
+    # The runner thread must be restartable: resuming with a working reader finishes.
+    monkeypatch.setattr(ocr, "recognise", reader)
+    act(client, doc, "resume")
+    assert wait(client, doc, "done")["pages_done"] == 3
+
+
+def test_failed_pages_are_counted_per_book(tmp_path, reader, monkeypatch):
+    from jarvis.library import ocr_book
+
+    app = open_app(tmp_path)
+    client = TestClient(app, headers=AUTH)
+    _, first = scanned(tmp_path, client, pages=4)
+    pdf = tmp_path / "second.pdf"
+    pdf.write_bytes(make_pdf(["", "", ""]))
+    second = client.post("/library/documents", json={"path": str(pdf)}).json()["id"]
+
+    def fake(source, *, page, languages, stop, **_):
+        # Book A fails all 4 pages; book B fails only its first page.
+        if Path(source).name == "scan.pdf" or page == 1:
+            raise ValueError("unreadable")
+        return ocr_page(PAGES[page - 1], page)
+
+    monkeypatch.setattr(ocr, "recognise", fake)
+    conn = app.state.jarvis.conn
+    for doc in (first, second):
+        sha = conn.execute("select sha256 from document where id=?", (doc,)).fetchone()[0]
+        ocr_book.put_job(conn, sha, ocr_book.Job(status="running", languages="eng"))
+    conn.commit()
+    ocr_jobs.runner(app.state.jarvis).wake()
+    assert wait(client, first, "done")["pages_failed"] == 4
+    # 4 (book A) + 1 (book B) would trip a global counter; per book B failed once.
+    state = wait(client, second, "done", "paused")
+    assert state["status"] == "done" and state["pages_failed"] == 1
+
+
+def test_unknown_saved_language_is_refused_not_a_server_error(tmp_path, reader):
+    app = open_app(tmp_path)
+    client = TestClient(app, headers=AUTH)
+    _, doc = scanned(tmp_path, client)
+    conn = app.state.jarvis.conn
+    sha = conn.execute("select sha256 from document where id=?", (doc,)).fetchone()[0]
+    conn.execute(
+        "insert into setting values (?,?)",
+        (f"library_ocr_job_v1:{sha}", json.dumps({"status": "paused", "languages": "fra"})),
+    )
+    conn.commit()
+    refused = act(client, doc, "resume")
+    assert refused.status_code == 409 and "fra" in refused.json()["detail"]
+    refused = act(client, doc, "start", languages="fra")
+    assert refused.status_code == 409

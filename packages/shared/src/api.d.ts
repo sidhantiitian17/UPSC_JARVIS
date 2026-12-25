@@ -2288,6 +2288,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/library/documents/{doc_id}/ocr/bad-pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Book Ocr Bad Pages */
+        get: operations["book_ocr_bad_pages_library_documents__doc_id__ocr_bad_pages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/library/documents/{doc_id}/pages/{page}/chunks": {
         parameters: {
             query?: never;
@@ -8669,6 +8686,39 @@ export interface components {
             /** Today Active */
             today_active: boolean;
         };
+        /** BadPage */
+        BadPage: {
+            /** Confidence */
+            confidence?: number | null;
+            /** Page */
+            page: number;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "failed" | "low_confidence";
+        };
+        /**
+         * BadPages
+         * @description One page of the pages-to-check list; `total` counts every bad page of the book.
+         */
+        BadPages: {
+            /** Document Id */
+            document_id: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Pages */
+            pages: components["schemas"]["BadPage"][];
+            /**
+             * Threshold
+             * @description Machine confidence below this counts as low, 0 to 100
+             */
+            threshold: number;
+            /** Total */
+            total: number;
+        };
         /** BatchIn */
         BatchIn: {
             /**
@@ -8827,7 +8877,7 @@ export interface components {
             /** Confirmed */
             confirmed: boolean;
             /** Languages */
-            languages?: ("eng" | "hin" | "eng+hin") | null;
+            languages?: string | null;
         };
         /** BookPage */
         BookPage: {
@@ -24826,6 +24876,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BookOcr"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    book_ocr_bad_pages_library_documents__doc_id__ocr_bad_pages_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                doc_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadPages"];
                 };
             };
             /** @description Validation Error */

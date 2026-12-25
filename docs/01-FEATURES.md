@@ -270,7 +270,7 @@
 | M1.12 | **Prompt regression tests** (CI) | promptfoo ya pytest golden | N | P1 | 🟡 | 🟡 `apps/sidecar/tests/` |
 | M2.10 | **Sociology optional ontology** (Paper I & II, thinkers + concepts) official syllabus se | ontology YAML + owner review | U | P2 | 🟡 | ✅ `sociology_grounded.py` + `datasets/syllabus/` |
 | M3.14 | **ActivityWatch-powered "aaj kahan time gaya"** weekly view | ActivityWatch sidecar | N | P3 | 🟡 | ⏳ Open PR #18 (`study-atlas`/day view) |
-| M4.11 | **Scanned PDF → searchable** automatic | OCRmyPDF + Tesseract | N | P7 | 🟡 | 🟡 `main/mains-ocr-pdf.ts` (PR #21 OCR) |
+| M4.11 | **Scanned PDF → searchable** (owner-started, not automatic) | Tesseract only, owner-installed, opt-in/default off; no OCRmyPDF/Ghostscript, no Surya | N | P7 | 🟡 | 🟡 library OCR (`library/ocr_book.py`, `reader/scanned-book-ocr.tsx`); depends on the owner having Tesseract + eng/hin data — without it the feature pauses with a plain reason |
 | M5.7 | **Vault dashboards** (coverage/due/streak) bina UI code | Obsidian Dataview | N | P2 | 🟢 | ✅ `vault/` + `vault_dashboard.py` |
 | M5.8 | **Mind-map per syllabus node** | markmap | N | P3 | 🟢 | ✅ |
 | M5.9 | **Personal FSRS parameters** | fsrs-optimizer | N | P10 | 🟡 | ⏳ Open PR #17 (`decisions-fsrs`) |

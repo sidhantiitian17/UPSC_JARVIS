@@ -79,3 +79,31 @@ Feature: Scanned books
     Then each one is marked as OCR text with its confidence, or as the owner's corrected text
     And bookmarks and study sessions can start from it
     But highlights, exact quotations and practice cards are not offered on it
+
+  Scenario: Pages that need checking are listed
+    Given a scanned book with a page that failed and a page read with low confidence
+    When the owner looks at the book
+    Then both pages are listed as pages to check, failed first by page order with their reason
+    And a page the owner corrected is not listed, however low the machine confidence was
+    And the list is paged, so a big book never sends every bad page at once
+
+  Scenario: A big book stays responsive
+    Given a scanned book with thousands of pages already read
+    When progress is shown or reading resumes
+    Then counts and average confidence come from one database aggregate
+    And finding the next unread page returns one page without loading every page record
+
+  Scenario: An unexpected reading error pauses instead of stranding the book
+    Given a book is being read and something unexpected goes wrong
+    Then the book is paused with a plain reason and finished pages are kept
+    And the owner can resume it and reading actually runs again
+
+  Scenario: Failed pages are counted per book
+    Given one book had several pages fail in a row
+    When another book has its first page fail
+    Then the second book is not paused for the first book's failures
+
+  Scenario: An unknown OCR language is refused plainly
+    Given a book whose saved OCR language this app does not know
+    When the owner starts or resumes reading
+    Then it is refused with a plain reason, not a server error

@@ -2383,6 +2383,82 @@
         "title": "BadDayOut",
         "type": "object"
       },
+      "BadPage": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "reason": {
+            "enum": [
+              "failed",
+              "low_confidence"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "reason"
+        ],
+        "title": "BadPage",
+        "type": "object"
+      },
+      "BadPages": {
+        "description": "One page of the pages-to-check list; `total` counts every bad page of the book.",
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/BadPage"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "threshold": {
+            "description": "Machine confidence below this counts as low, 0 to 100",
+            "title": "Threshold",
+            "type": "number"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "document_id",
+          "total",
+          "offset",
+          "limit",
+          "threshold",
+          "pages"
+        ],
+        "title": "BadPages",
+        "type": "object"
+      },
       "BatchIn": {
         "properties": {
           "limit": {
@@ -2917,11 +2993,7 @@
           "languages": {
             "anyOf": [
               {
-                "enum": [
-                  "eng",
-                  "hin",
-                  "eng+hin"
-                ],
+                "maxLength": 20,
                 "type": "string"
               },
               {
@@ -41647,6 +41719,71 @@
           }
         },
         "summary": "Book Ocr Action",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/documents/{doc_id}/ocr/bad-pages": {
+      "get": {
+        "operationId": "book_ocr_bad_pages_library_documents__doc_id__ocr_bad_pages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadPages"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Book Ocr Bad Pages",
         "tags": [
           "library"
         ]

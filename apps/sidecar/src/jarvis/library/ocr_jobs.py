@@ -26,6 +26,9 @@ MOVED = "The PDF was moved or deleted. Put it back in its original place, then r
 CHANGED = "The PDF changed since it was added. Add the new version to the library."
 NO_ENGINE = "Tesseract OCR was not found on this computer. Install it or pick where it is, then resume."
 MANY_FAILURES = "Several pages in a row could not be read. Check the PDF and Tesseract, then resume."
+UNEXPECTED = (
+    "Reading stopped because something unexpected went wrong. Finished pages are kept; resume to try again."
+)
 
 
 class NotFound(KeyError):
@@ -52,7 +55,7 @@ class Runner:
         self._wake = threading.Event()
         self._interrupt = threading.Event()
         self._checked: dict[str, tuple[int, int, int]] = {}
-        self._failures = 0
+        self._failures: dict[str, int] = {}
 
     # Owner actions. The caller holds the app lock.
 
@@ -69,7 +72,12 @@ class Runner:
         conn = self._state.conn
         doc = self._book(conn, doc_id)
         job = ocr_book.get_job(conn, doc["sha256"])
-        chosen = languages or (job.languages if job is not None else "eng")
+        chosen = languages or (
+            job.languages if job is not None else ocr_book.stored_languages(conn, doc["sha256"]) or "eng"
+        )
+        for code in chosen.split("+"):
+            if code not in LANGUAGE_NAMES:
+                raise Refused(f"The OCR language '{code}' is not supported. Pick English or Hindi.")
         engine = ocr_engine.find_engine(refresh=True)
         if engine is None:
             raise ocr.OcrUnavailable(NO_ENGINE)
@@ -79,7 +87,7 @@ class Runner:
         with transaction(conn):
             ocr_book.forget_failed_pages(conn, doc["sha256"])
             ocr_book.put_job(conn, doc["sha256"], ocr_book.Job(status="running", languages=chosen))
-        self._failures = 0
+        self._failures.pop(doc["sha256"], None)
         self.wake()
         return doc
 
@@ -128,22 +136,37 @@ class Runner:
         if delay:
             self._wake.clear()
             self._wake.wait(delay)  # an owner action starts work at once
+        doc: dict | None = None
         try:
             while True:
                 with self._state.lock:
                     doc = ocr_book.running_book(self._state.conn)
                     if doc is None:
-                        self._thread = None
                         return
                     self._interrupt.clear()
                 try:
                     self._step(doc)
                 except _Pause as reason:
                     self._stop_book(doc["sha256"], str(reason))
-        except (sqlite3.Error, RuntimeError):
-            # The database is closing or unusable. Progress is saved; the next start continues.
+        except Exception:
+            # Never strand a book "running" or leave a dead thread wake() cannot replace:
+            # pause the book with a plain reason; finished pages are kept.
+            if doc is not None:
+                try:
+                    self._stop_book(doc["sha256"], UNEXPECTED)
+                except Exception:
+                    pass  # the database itself is closing; progress is saved for next start
+        finally:
             with self._state.lock:
-                self._thread = None
+                if self._thread is threading.current_thread():
+                    self._thread = None
+                    # A start that landed while this thread was leaving found no thread to
+                    # wake; do not leave its book running with nobody reading it.
+                    try:
+                        if ocr_book.running_book(self._state.conn) is not None:
+                            self.wake()
+                    except Exception:
+                        pass
 
     def _stop_book(self, sha: str, message: str) -> None:
         with self._state.lock:
@@ -220,9 +243,10 @@ class Runner:
                     ocr_book.save_failed_page(state.conn, sha, page)
                 else:
                     ocr_book.save_machine_page(state.conn, doc, result)
-        self._failures = self._failures + 1 if result is None else 0
-        if self._failures >= MAX_FAILURES_IN_A_ROW:
-            self._failures = 0
+        # Counted per book: one book's bad pages must not pause another book.
+        self._failures[sha] = self._failures.get(sha, 0) + 1 if result is None else 0
+        if self._failures[sha] >= MAX_FAILURES_IN_A_ROW:
+            self._failures[sha] = 0
             raise _Pause(MANY_FAILURES)
 
 

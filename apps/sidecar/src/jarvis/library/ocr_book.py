@@ -68,6 +68,23 @@ class BookOcr(BaseModel):
     message: str | None = None
 
 
+class BadPage(BaseModel):
+    page: int
+    reason: Literal["failed", "low_confidence"]
+    confidence: float | None = None
+
+
+class BadPages(BaseModel):
+    """One page of the pages-to-check list; `total` counts every bad page of the book."""
+
+    document_id: int
+    total: int
+    offset: int
+    limit: int
+    threshold: float = Field(description="Machine confidence below this counts as low, 0 to 100")
+    pages: list[BadPage]
+
+
 class PageText(BaseModel):
     document_id: int
     page: int
@@ -100,6 +117,17 @@ def get_job(conn: sqlite3.Connection, sha: str) -> Job | None:
     return _read(conn, JOB_PREFIX + sha, Job)
 
 
+def stored_languages(conn: sqlite3.Connection, sha: str) -> str | None:
+    """The saved language code even if this app no longer knows it, so it can be refused plainly."""
+    row = conn.execute("select value_json from setting where key=?", (JOB_PREFIX + sha,)).fetchone()
+    try:
+        value = None if row is None else json.loads(row[0])
+    except ValueError:
+        return None
+    languages = value.get("languages") if isinstance(value, dict) else None
+    return languages if isinstance(languages, str) else None
+
+
 def put_job(conn: sqlite3.Connection, sha: str, job: Job) -> None:
     _put(conn, JOB_PREFIX + sha, job)
 
@@ -118,38 +146,89 @@ def running_book(conn: sqlite3.Connection) -> dict | None:
     return None if row is None else dict(row)
 
 
-def _page_rows(conn: sqlite3.Connection, sha: str, columns: str) -> list[sqlite3.Row]:
+def _page_range(sha: str) -> tuple[str, str]:
     prefix = f"{PAGE_PREFIX}{sha}:"
-    return conn.execute(
-        f"select key, {columns} from setting where key >= ? and key < ? order by key",
-        (prefix, prefix + "~"),
+    return prefix, prefix + "~"
+
+
+# A page the owner corrected is never bad: their text wins over the machine reading.
+_BAD = (
+    "json_extract(value_json,'$.owner_text') is null and ("
+    "coalesce(json_extract(value_json,'$.failed'),0) = 1 or "
+    "(json_extract(value_json,'$.confidence') is not null "
+    "and json_extract(value_json,'$.confidence') < ?))"
+)
+
+
+def bad_pages(conn: sqlite3.Connection, doc: dict, *, offset: int, limit: int) -> BadPages:
+    """Failed and low-confidence pages, one bounded slice at a time (big books stay cheap)."""
+    low, high = _page_range(doc["sha256"])
+    where = f"key >= ? and key < ? and {_BAD}"
+    total = conn.execute(
+        f"select count(*) from setting where {where}", (low, high, LOW_CONFIDENCE)
+    ).fetchone()[0]
+    rows = conn.execute(
+        "select cast(substr(key, ?) as integer) as page, "
+        "coalesce(json_extract(value_json,'$.failed'),0) as failed, "
+        f"json_extract(value_json,'$.confidence') as confidence from setting where {where} "
+        "order by key limit ? offset ?",
+        (len(low) + 1, low, high, LOW_CONFIDENCE, limit, offset),
     ).fetchall()
+    return BadPages(
+        document_id=doc["id"],
+        total=total,
+        offset=offset,
+        limit=limit,
+        threshold=LOW_CONFIDENCE,
+        pages=[
+            BadPage(
+                page=row["page"],
+                reason="failed" if row["failed"] else "low_confidence",
+                confidence=None if row["failed"] else row["confidence"],
+            )
+            for row in rows
+        ],
+    )
 
 
 def next_page(conn: sqlite3.Connection, doc: dict) -> int | None:
-    have = {int(row["key"][-5:]) for row in _page_rows(conn, doc["sha256"], "1")}
-    return next((page for page in range(1, (doc["page_count"] or 0) + 1) if page not in have), None)
+    """First unread page. One row comes back however big the book is: the answer is 1 or one
+    past a page already stored, so only those candidates are tested, inside SQLite."""
+    page_count = doc["page_count"] or 0
+    if page_count < 1:
+        return None
+    low, high = _page_range(doc["sha256"])
+    row = conn.execute(
+        "with have as (select cast(substr(key, ?) as integer) as page from setting "
+        "where key >= ? and key < ?) "
+        "select min(candidate) from ("
+        "select 1 as candidate union all select page + 1 from have where page < ?"
+        ") where candidate <= ? and not exists (select 1 from have where have.page = candidate)",
+        (len(low) + 1, low, high, page_count, page_count),
+    ).fetchone()
+    return row[0]
 
 
 def status(conn: sqlite3.Connection, doc: dict) -> BookOcr:
     job = get_job(conn, doc["sha256"])
-    rows = _page_rows(
-        conn,
-        doc["sha256"],
-        "coalesce(json_extract(value_json,'$.failed'),0) as failed, "
-        "json_extract(value_json,'$.owner_text') is null as machine, "
-        "json_extract(value_json,'$.confidence') as confidence",
-    )
-    failed = sum(1 for row in rows if row["failed"])
-    scores = [row["confidence"] for row in rows if row["machine"] and row["confidence"] is not None]
+    low, high = _page_range(doc["sha256"])
+    # One aggregate row, not one row per page: progress polling stays cheap on big books.
+    row = conn.execute(
+        "select count(*) as stored, "
+        "coalesce(sum(coalesce(json_extract(value_json,'$.failed'),0)),0) as failed, "
+        "avg(case when json_extract(value_json,'$.owner_text') is null "
+        "then json_extract(value_json,'$.confidence') end) as confidence "
+        "from setting where key >= ? and key < ?",
+        (low, high),
+    ).fetchone()
     return BookOcr(
         document_id=doc["id"],
         status="none" if job is None else job.status,
         languages=None if job is None else job.languages,
         page_count=doc["page_count"] or 0,
-        pages_done=len(rows) - failed,
-        pages_failed=failed,
-        confidence=round(sum(scores) / len(scores), 1) if scores else None,
+        pages_done=row["stored"] - row["failed"],
+        pages_failed=row["failed"],
+        confidence=None if row["confidence"] is None else round(row["confidence"], 1),
         message=None if job is None else job.message,
     )
 

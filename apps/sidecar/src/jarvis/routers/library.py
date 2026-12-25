@@ -100,7 +100,8 @@ class OcrEngineIn(BaseModel):
 class BookOcrIn(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     action: Literal["start", "pause", "resume", "cancel"]
-    languages: ocr_book.Languages | None = None
+    # Plain text here so an unknown code is refused with a reason (409), not a schema error.
+    languages: str | None = Field(default=None, max_length=20)
     confirmed: bool
 
 
@@ -269,6 +270,15 @@ def build_router(state: AppState) -> APIRouter:
     def book_ocr_status(doc_id: int) -> ocr_book.BookOcr:
         with state.lock:
             return ocr_book.status(state.conn, scanned_document(doc_id))
+
+    @router.get("/documents/{doc_id}/ocr/bad-pages", response_model=ocr_book.BadPages)
+    def book_ocr_bad_pages(
+        doc_id: int,
+        offset: int = Query(0, ge=0),
+        limit: int = Query(50, ge=1, le=200),
+    ) -> ocr_book.BadPages:
+        with state.lock:
+            return ocr_book.bad_pages(state.conn, scanned_document(doc_id), offset=offset, limit=limit)
 
     @router.post("/documents/{doc_id}/ocr", response_model=ocr_book.BookOcr)
     def book_ocr_action(doc_id: int, body: BookOcrIn) -> ocr_book.BookOcr:

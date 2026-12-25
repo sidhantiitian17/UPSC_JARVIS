@@ -5,10 +5,12 @@ import { ApiError, api, type LibraryDocument } from '../api/client'
 import { Button } from '../components/ui/button'
 
 type BookOcr = components['schemas']['BookOcr']
+type BadPages = components['schemas']['BadPages']
 type Engine = components['schemas']['OcrEngineOut']
 type Languages = 'eng' | 'hin' | 'eng+hin'
 
 const POLL_MS = 1500
+const BAD_PAGE_SIZE = 20
 const LANGUAGES: [Languages, string][] = [
   ['eng', 'English'],
   ['hin', 'Hindi'],
@@ -38,6 +40,7 @@ export function ScannedBookOcr({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [polls, setPolls] = useState(0)
+  const [bad, setBad] = useState<BadPages | null>(null)
   const changed = useRef(onChanged)
   useEffect(() => {
     changed.current = onChanged
@@ -64,6 +67,30 @@ export function ScannedBookOcr({
       clearTimeout(timer)
     }
   }, [id, running, polls])
+
+  const progress = state ? `${state.status}:${state.pages_done}:${state.pages_failed}` : ''
+  useEffect(() => {
+    if (!state || state.status === 'none') return
+    let alive = true
+    api<BadPages>('GET', `/library/documents/${id}/ocr/bad-pages?offset=0&limit=${BAD_PAGE_SIZE}`)
+      .then((next) => alive && setBad(next))
+      .catch(() => undefined) // the list is a help, not the progress itself
+    return () => {
+      alive = false
+    }
+    // progress is the trigger: reload the first slice whenever pages finish or fail
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, progress])
+
+  const moreBad = (): void =>
+    void run(async () => {
+      if (!bad) return
+      const next = await api<BadPages>(
+        'GET',
+        `/library/documents/${id}/ocr/bad-pages?offset=${bad.pages.length}&limit=${BAD_PAGE_SIZE}`
+      )
+      setBad({ ...next, pages: [...bad.pages, ...next.pages] })
+    })
 
   async function run(work: () => Promise<void>): Promise<void> {
     setBusy(true)
@@ -148,6 +175,32 @@ export function ScannedBookOcr({
         <p role="alert" className="text-danger">
           {error}
         </p>
+      )}
+
+      {state.status !== 'none' && bad && bad.total > 0 && (
+        <div className="flex flex-col gap-1">
+          <p className="font-medium">
+            Pages to check ({bad.total}): failed pages and pages read with low confidence (below{' '}
+            {Math.round(bad.threshold)}%). Check them against the page image.
+          </p>
+          <ul className="list-inside list-disc">
+            {bad.pages.map((page) => (
+              <li key={page.page}>
+                Page {page.page} —{' '}
+                {page.reason === 'failed'
+                  ? 'could not be read'
+                  : `low confidence ${Math.round(page.confidence ?? 0)}%`}
+              </li>
+            ))}
+          </ul>
+          {bad.pages.length < bad.total && (
+            <div>
+              <Button variant="ghost" disabled={busy} onClick={moreBad}>
+                Show more pages to check ({bad.total - bad.pages.length} more)
+              </Button>
+            </div>
+          )}
+        </div>
       )}
 
       {removing ? (

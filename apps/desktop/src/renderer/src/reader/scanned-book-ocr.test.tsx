@@ -25,7 +25,8 @@ const missing = { available: false, path: null, version: null, languages: [], so
 
 function setup(
   state: object,
-  engine: object = found
+  engine: object = found,
+  badPages: object[] = []
 ): {
   posted: unknown[]
   now: { state: object; refuse?: string }
@@ -42,6 +43,21 @@ function setup(
         if (method === 'GET') return { status: 200, body: engine }
         posted.push(body)
         return { status: 200, body: { ...found, source: 'owner' } }
+      }
+      if (typeof path === 'string' && path.startsWith('/library/documents/5/ocr/bad-pages')) {
+        const offset = Number(new URLSearchParams(path.split('?')[1]).get('offset') ?? 0)
+        const limit = Number(new URLSearchParams(path.split('?')[1]).get('limit') ?? 50)
+        return {
+          status: 200,
+          body: {
+            document_id: 5,
+            total: badPages.length,
+            offset,
+            limit,
+            threshold: 60,
+            pages: badPages.slice(offset, offset + limit)
+          }
+        }
       }
       if (path !== '/library/documents/5/ocr') return { status: 404, body: null }
       if (method === 'POST') {
@@ -127,4 +143,19 @@ it('removes the text only after confirming, and shows a refusal', async () => {
   now.refuse = undefined
   await click('Remove OCR text')
   expect(await screen.findByRole('button', { name: /Make searchable/ })).toBeInTheDocument()
+})
+
+it('lists failed and low-confidence pages to check, paged', async () => {
+  const bad = Array.from({ length: 25 }, (_, i) => ({
+    page: i + 2,
+    reason: i === 0 ? 'failed' : 'low_confidence',
+    confidence: i === 0 ? null : 40 + i
+  }))
+  setup({ status: 'done', pages_done: 24, pages_failed: 1, confidence: 70 }, found, bad)
+  expect(await screen.findByText(/Pages to check \(25\)/)).toBeInTheDocument()
+  expect(screen.getByText(/Page 2 — could not be read/)).toBeInTheDocument()
+  expect(screen.getByText(/Page 3 — low confidence 41%/)).toBeInTheDocument()
+  expect(screen.queryByText(/Page 26/)).toBeNull()
+  await click(/Show more pages to check \(5 more\)/)
+  expect(await screen.findByText(/Page 26 — low confidence 64%/)).toBeInTheDocument()
 })
