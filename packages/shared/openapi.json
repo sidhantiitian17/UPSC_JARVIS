@@ -7109,6 +7109,24 @@
         "title": "DrillSyncIn",
         "type": "object"
       },
+      "DueDatesOut": {
+        "properties": {
+          "left": {
+            "title": "Left",
+            "type": "integer"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "updated",
+          "left"
+        ],
+        "title": "DueDatesOut",
+        "type": "object"
+      },
       "DueSource": {
         "properties": {
           "due": {
@@ -15539,6 +15557,43 @@
           "damaged"
         ],
         "title": "OwnerStatus",
+        "type": "object"
+      },
+      "PackReceipt": {
+        "additionalProperties": false,
+        "properties": {
+          "apkg_base64": {
+            "title": "Apkg Base64",
+            "type": "string"
+          },
+          "byte_count": {
+            "title": "Byte Count",
+            "type": "integer"
+          },
+          "file_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "File Sha256",
+            "type": "string"
+          },
+          "format": {
+            "const": "anki-apkg",
+            "default": "anki-apkg",
+            "title": "Format",
+            "type": "string"
+          },
+          "preview_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Preview Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preview_digest",
+          "file_sha256",
+          "byte_count",
+          "apkg_base64"
+        ],
+        "title": "PackReceipt",
         "type": "object"
       },
       "PageMarks": {
@@ -27838,6 +27893,37 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VaultNotesOut": {
+        "properties": {
+          "left": {
+            "title": "Left",
+            "type": "integer"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "unchanged": {
+            "title": "Unchanged",
+            "type": "integer"
+          },
+          "written": {
+            "title": "Written",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "written",
+          "unchanged",
+          "left",
+          "reasons"
+        ],
+        "title": "VaultNotesOut",
         "type": "object"
       },
       "VerifiedLocalPassage": {
@@ -48910,6 +48996,84 @@
         ]
       }
     },
+    "/review/phone-pack/materialize": {
+      "post": {
+        "operationId": "phone_pack_materialize_review_phone_pack_materialize_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "cards": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "card_id": {
+                          "maximum": 9007199254740991.0,
+                          "minimum": 1.0,
+                          "title": "Card Id",
+                          "type": "integer"
+                        },
+                        "revision": {
+                          "pattern": "^[0-9a-f]{64}$",
+                          "title": "Revision",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "card_id",
+                        "revision"
+                      ],
+                      "title": "Ref",
+                      "type": "object"
+                    },
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "title": "Cards",
+                    "type": "array"
+                  },
+                  "preview_digest": {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "title": "Preview Digest",
+                    "type": "string"
+                  },
+                  "private_use": {
+                    "const": true,
+                    "title": "Private Use",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "cards",
+                  "private_use",
+                  "preview_digest"
+                ],
+                "title": "Materialize",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Phone Pack Materialize",
+        "tags": [
+          "review"
+        ]
+      }
+    },
     "/review/queue": {
       "get": {
         "operationId": "get_queue_review_queue_get",
@@ -52192,6 +52356,49 @@
           }
         },
         "summary": "Save",
+        "tags": [
+          "vault"
+        ]
+      }
+    },
+    "/vault/due-dates": {
+      "post": {
+        "description": "Without a vault, or with one that is gone, there is nothing to refresh.",
+        "operationId": "refresh_due_dates_vault_due_dates_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DueDatesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Refresh Due Dates",
+        "tags": [
+          "vault"
+        ]
+      }
+    },
+    "/vault/notes": {
+      "post": {
+        "operationId": "update_notes_vault_notes_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaultNotesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Update Notes",
         "tags": [
           "vault"
         ]

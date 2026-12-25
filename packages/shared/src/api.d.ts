@@ -5524,6 +5524,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/review/phone-pack/materialize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Phone Pack Materialize */
+        post: operations["phone_pack_materialize_review_phone_pack_materialize_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/review/queue": {
         parameters: {
             query?: never;
@@ -6623,6 +6640,43 @@ export interface paths {
         put?: never;
         /** Save */
         post: operations["save_vault_dashboard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vault/due-dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh Due Dates
+         * @description Without a vault, or with one that is gone, there is nothing to refresh.
+         */
+        post: operations["refresh_due_dates_vault_due_dates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vault/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Update Notes */
+        post: operations["update_notes_vault_notes_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9206,6 +9260,13 @@ export interface components {
              * @default false
              */
             continue_to_notes: boolean;
+        };
+        /** DueDatesOut */
+        DueDatesOut: {
+            /** Left */
+            left: number;
+            /** Updated */
+            updated: number;
         };
         /** DueSource */
         DueSource: {
@@ -12035,6 +12096,23 @@ export interface components {
             roster_sha256: string | null;
             /** Total Nodes */
             total_nodes: number;
+        };
+        /** PackReceipt */
+        PackReceipt: {
+            /** Apkg Base64 */
+            apkg_base64: string;
+            /** Byte Count */
+            byte_count: number;
+            /** File Sha256 */
+            file_sha256: string;
+            /**
+             * Format
+             * @default anki-apkg
+             * @constant
+             */
+            format: "anki-apkg";
+            /** Preview Digest */
+            preview_digest: string;
         };
         /** PageMarks */
         PageMarks: {
@@ -16197,6 +16275,17 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VaultNotesOut */
+        VaultNotesOut: {
+            /** Left */
+            left: number;
+            /** Reasons */
+            reasons: string[];
+            /** Unchanged */
+            unchanged: number;
+            /** Written */
+            written: number;
         };
         /** VerifiedLocalPassage */
         VerifiedLocalPassage: {
@@ -29252,6 +29341,45 @@ export interface operations {
             };
         };
     };
+    phone_pack_materialize_review_phone_pack_materialize_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Cards */
+                    cards: {
+                        /** Card Id */
+                        card_id: number;
+                        /** Revision */
+                        revision: string;
+                    }[];
+                    /** Preview Digest */
+                    preview_digest: string;
+                    /**
+                     * Private Use
+                     * @constant
+                     */
+                    private_use: true;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackReceipt"];
+                };
+            };
+        };
+    };
     get_queue_review_queue_get: {
         parameters: {
             query?: never;
@@ -31565,6 +31693,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refresh_due_dates_vault_due_dates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueDatesOut"];
+                };
+            };
+        };
+    };
+    update_notes_vault_notes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VaultNotesOut"];
                 };
             };
         };

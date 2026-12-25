@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import json
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from jarvis.db.migrate import transaction
 from jarvis.state import AppState
+from jarvis.vault import library_notes, mirror
 from jarvis.vault.dashboard import snapshot
 from jarvis.vault.writer import VaultError, VaultWriter
 
@@ -23,6 +26,18 @@ class SaveDashboardIn(BaseModel):
 class SaveDashboardOut(BaseModel):
     filename: str
     cleanup_warning: str | None = None
+
+
+class VaultNotesOut(BaseModel):
+    written: int
+    unchanged: int
+    left: int
+    reasons: list[str]
+
+
+class DueDatesOut(BaseModel):
+    updated: int
+    left: int
 
 
 def build_router(state: AppState) -> APIRouter:
@@ -54,5 +69,32 @@ def build_router(state: AppState) -> APIRouter:
         except VaultError as error:
             raise HTTPException(status_code=409, detail=str(error)) from error
         return SaveDashboardOut(filename=current.filename, cleanup_warning=warning)
+
+    def writer() -> VaultWriter | None:
+        row = state.conn.execute("select value_json from setting where key='vault_path'").fetchone()
+        path = json.loads(row["value_json"]) if row else None
+        return VaultWriter(path, secrets=state.secrets.values) if path else None
+
+    @router.post("/notes", response_model=VaultNotesOut)
+    def update_notes() -> VaultNotesOut:
+        with state.lock:
+            vault = writer()
+            if vault is None:
+                raise HTTPException(409, "Choose a vault folder in Settings first.")
+            if not vault.root.is_dir():
+                raise HTTPException(409, "The vault folder does not exist.")
+            notes = library_notes.plan_all(state.conn, vault)
+        report = library_notes.write(vault, notes)  # some hundred files, so not while holding the lock
+        return VaultNotesOut(**vars(report))
+
+    @router.post("/due-dates", response_model=DueDatesOut)
+    def refresh_due_dates() -> DueDatesOut:
+        """Without a vault, or with one that is gone, there is nothing to refresh."""
+        with state.lock:
+            vault = writer()
+            if vault is None:
+                return DueDatesOut(updated=0, left=0)
+            updated, left = mirror.refresh_due_dates(state.conn, vault)
+        return DueDatesOut(updated=updated, left=left)
 
     return router
