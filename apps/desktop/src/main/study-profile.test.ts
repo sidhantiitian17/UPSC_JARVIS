@@ -123,6 +123,13 @@ it('never creates a blank database in place of one that is gone', () => {
   expect(profiles.notice()).toBe('missing')
 })
 
+it('counts work that SQLite has not yet moved into the database file', () => {
+  writeFileSync(join(root, 'jarvis.db-wal'), 'x'.repeat(1000))
+  const profiles = start()
+  profiles.begin()
+  expect(profiles.list()[0].bytes).toBe(1008)
+})
+
 it('accepts only a listed database that is not in use', () => {
   const profiles = start()
   profiles.begin()

@@ -87,6 +87,7 @@ export function DatabasePanel(): React.JSX.Element | null {
               </div>
               {!item.inUse && (
                 <Button
+                  className="shrink-0"
                   aria-label={`Use the database last changed ${new Date(item.changedAt).toLocaleString()}`}
                   disabled={busy}
                   onClick={() => void run(() => api.use(item.id))}

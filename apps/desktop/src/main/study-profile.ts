@@ -159,12 +159,16 @@ export function createStudyProfiles(deps: {
       try {
         const info = lstatSync(databasePath(id))
         if (!info.isFile()) return []
+        // Recent work can still be in SQLite's -wal file beside the database.
+        const wal = `${databasePath(id)}-wal`
+        const recent = existsSync(wal) ? lstatSync(wal) : null
+        const changed = recent && recent.size > 0 && recent.mtime > info.mtime ? recent : info
         return [
           {
             id,
             path: databasePath(id),
-            bytes: info.size,
-            changedAt: info.mtime.toISOString(),
+            bytes: info.size + (recent?.size ?? 0),
+            changedAt: changed.mtime.toISOString(),
             inUse: id === current,
             previous: id === record.previous && id !== current
           }
