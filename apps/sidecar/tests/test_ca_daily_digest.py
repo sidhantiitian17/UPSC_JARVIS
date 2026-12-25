@@ -1,0 +1,255 @@
+"""specs/current-affairs-daily-digest.feature. Synthetic headlines; every model is a script."""
+
+import json
+from datetime import UTC, date, datetime
+
+import pytest
+from fastapi.testclient import TestClient
+
+from jarvis.app import create_app
+from jarvis.current_affairs.digest import Headline, merge
+from jarvis.current_affairs.feeds import Entry
+from jarvis.current_affairs.service import remember_fetched, save_entries
+from jarvis.db.migrate import transaction
+from jarvis.llm import policy
+from jarvis.llm.types import ProviderResult
+from tests.pdfgen import make_pdf
+
+TOKEN = "d" * 32
+H = {"Authorization": f"Bearer {TOKEN}"}
+BASE = "/current-affairs"
+PIB, RBI, DTE = "pib-press-releases", "rbi-press-releases", "down-to-earth"
+DAY = "2026-12-24"
+DISASTER = "Centre releases disaster management plan for cyclones"
+
+
+class Script:
+    name, kind = "ollama", "local"
+
+    def __init__(self):
+        self.replies, self.calls = [], []
+
+    def complete(self, messages, *, model, json_schema=None, timeout=60.0):
+        self.calls.append(messages)
+        item = self.replies.pop(0)
+        if callable(item):
+            item = item(json.loads(messages[-1].content))
+        return ProviderResult(text=json.dumps(item), tokens_in=1, tokens_out=1, model=model)
+
+
+class App:
+    def __init__(self, tmp_path):
+        self.tmp_path, self.script, self.count = tmp_path, Script(), 0
+
+        def builder(routing, _secrets):
+            return {
+                n: self.script
+                for n, spec in routing.providers.items()
+                if spec.kind == "local" and spec.is_enabled
+            }
+
+        self.client = TestClient(create_app(TOKEN, data_dir=tmp_path / "data", provider_builder=builder))
+        self.state = self.client.app.state.jarvis
+        self.conn = self.state.conn
+
+    def call(self, method, path, body=None, status=200):
+        response = self.client.request(method, BASE + path, headers=H, json=body)
+        assert response.status_code == status, response.text
+        return response.json() if response.content else None
+
+    def news(self, title, summary=None, source=PIB, day=DAY, hour=6):
+        self.count += 1
+        host = {
+            PIB: "www.pib.gov.in/PressReleasePage.aspx?PRID=",
+            RBI: "rbi.org.in/Scripts/x?prid=",
+            DTE: "www.downtoearth.org.in/n/",
+        }[source]
+        url = f"https://{host}{self.count}"
+        key = url.replace("www.pib", "pib")
+        at = datetime.combine(date.fromisoformat(day), datetime.min.time(), UTC).replace(hour=hour)
+        entry = Entry(title, url, key, at.isoformat(timespec="seconds"), summary)
+        save_entries(self.conn, source, [entry])
+        if summary is not None:
+            with transaction(self.conn):
+                remember_fetched(self.conn, source, [entry], at.isoformat())
+        return {"source_id": source, "url": url}
+
+    def daily(self, day=None):
+        return self.call("GET", "/daily" + (f"?day={day}" if day else ""))
+
+    def link(self, ref, node):
+        self.call("PUT", "/related/link", {**ref, "kind": "node", "target_id": node, "confirm": True})
+
+    def local_model(self):
+        for spec in self.state.base_routing.providers.values():
+            if spec.kind == "local":
+                spec.enabled = True
+        self.state.rebuild_llm()
+
+    def mode(self, **changes):
+        policy.save(self.conn, policy.PolicyData(**changes))
+
+
+@pytest.fixture
+def app(tmp_path):
+    return App(tmp_path)
+
+
+def titles(daily):
+    return [story["title"] for story in daily["stories"]]
+
+
+# --- Day, merging ---------------------------------------------------------------------------------
+
+
+def test_newest_day_in_india_is_the_default(app):
+    assert app.daily() == {
+        "day": None, "timezone": "Asia/Kolkata", "minutes": 35, "headline_count": 0, "stories": [],
+        "weak_topics": [], "unlinked_relevant": 0, "ai_pending": 0, "notice": None,
+    }  # fmt: skip
+    app.news("Older bulletin", day="2026-12-20")
+    app.news("Late bulletin", day="2026-12-23", hour=20)  # already 24 December in India
+    assert (app.daily()["day"], titles(app.daily())) == (DAY, ["Late bulletin"])
+    assert titles(app.daily("2026-12-20")) == ["Older bulletin"]
+    app.call("GET", "/daily?day=0001-01-01", status=422)
+
+
+def test_brief_holds_the_ten_most_relevant(app):
+    for n in range(12):
+        app.news(f"Supreme Court hears petition {n} on topic {'abcdefghijkl'[n] * 5}")
+    app.news("Minister visits a town hall", hour=9)
+    stories = app.daily()["stories"]
+    assert [s["in_brief"] for s in stories] == [True] * 10 + [False] * 3
+    assert stories[-1]["title"] == "Minister visits a town hall"
+
+
+def head(title, n=0, summary=None):
+    return Headline(PIB, f"k{n}", f"https://x/{n}", title, "2026-12-24T00:00:00+00:00", False, summary)
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "same"),
+    [
+        (
+            "Cabinet approves National Green Hydrogen Mission",
+            "Union Cabinet clears National Green Hydrogen Mission worth Rs 19,744 crore",
+            True,
+        ),
+        (
+            "Monsoon to arrive early this year, says weather office",
+            "Monsoon to arrive early this season, says weather office",
+            True,
+        ),
+        ("Cabinet approves National Water Mission", "Cabinet rejects National Water Mission", False),
+        ("Repo rate cut by 25 basis points today", "Repo rate cut by 50 basis points today", False),
+        ("Heavy rain alert today on Kerala coast", "Heavy rain alert today on Assam coast", False),
+        ("India and Oman pact", "India and Oman pact on fish", False),  # too short to be sure
+    ],
+)  # fmt: skip
+def test_near_duplicates(first, second, same):
+    assert (len(merge([head(first), head(second, 1)])) == 1) is same
+
+
+def test_merged_story_keeps_every_headline(app):
+    app.news("Cabinet approves National Green Hydrogen Mission", hour=8)
+    app.news("Union Cabinet clears National Green Hydrogen Mission", "The mission has an outlay.", source=DTE)
+    daily = app.daily()
+    (story,) = daily["stories"]
+    assert daily["headline_count"] == 2
+    assert [s["source_name"] for s in story["sources"]][0] == "Down To Earth" and len(story["sources"]) == 2
+    assert story["publisher_summary"] == "The mission has an outlay."
+    assert len(app.call("GET", "/digest")["items"]) == 2
+
+
+# --- Relevance and topics -------------------------------------------------------------------------
+
+
+def test_rule_scores_say_why(app):
+    app.news(DISASTER)
+    app.news("Supreme Court hears petition on river sharing")
+    app.news("Minister opens a new building")
+    app.news("Prime Minister greets people on cricket win")
+    rows = {s["title"]: s for s in app.daily()["stories"]}
+    disaster = rows[DISASTER]
+    assert disaster["relevance"] == 3 and "Environment and Disaster Management" in disaster["reason"]
+    assert disaster["suggested_topics"][0] == {
+        "node_id": "gs3.environment", "title": "Environment and Disaster Management",
+        "matched_words": ["disaster", "management"], "by": "rules",
+    }  # fmt: skip
+    court = rows["Supreme Court hears petition on river sharing"]
+    assert court["relevance"] == 2 and "supreme court" in court["reason"]
+    assert rows["Minister opens a new building"]["relevance"] == 1
+    assert rows["Prime Minister greets people on cricket win"]["relevance"] == 0
+    assert all(s["relevance_by"] == "rules" and s["reason"] for s in rows.values())
+
+
+def test_topics_are_only_suggested_until_accepted(app):
+    ref = app.news(DISASTER)
+    reviewed = app.conn.execute("select sum(reviewed) from syllabus_node").fetchone()[0]
+    app.daily()
+    assert app.conn.execute("select count(*) from link").fetchone()[0] == 0
+    app.link(ref, "gs3.environment")
+    (story,) = app.daily()["stories"]
+    assert (story["relevance"], story["relevance_by"], story["rule_relevance"]) == (4, "owner", 3)
+    assert [t["node_id"] for t in story["linked_topics"]] == ["gs3.environment"]
+    assert story["suggested_topics"] == []
+    assert app.conn.execute("select sum(reviewed) from syllabus_node").fetchone()[0] == reviewed
+
+
+def read(app, node, pages=1, retention=100):
+    """A finished session with a passed source check, tagged to one topic."""
+    path = app.tmp_path / f"{node}.pdf"
+    text = "Page {} is about soil and how farmers keep it healthy over many years."
+    path.write_bytes(make_pdf([text.format(n) for n in range(pages)]))
+    response = app.client.post("/library/documents", headers=H, json={"path": str(path)})
+    doc = response.json()["id"]
+    ids = [r[0] for r in app.conn.execute("select id from chunk where document_id=? order by id", (doc,))]
+    session = app.conn.execute(
+        "insert into study_session(document_id,start_chunk_id,end_chunk_id,started_at,status,"
+        "focused_seconds) "
+        "values (?,?,?,'2026-12-20T00:00:00+00:00','done',600)",
+        (doc, ids[0], ids[-1]),
+    ).lastrowid
+    app.conn.execute(
+        "insert into gate_result(session_id,total,correct,retention_pct,passed,skipped,finished_at,"
+        "evidence_status) "
+        "values (?,10,10,?,1,0,'2026-12-20T00:00:00+00:00','source_text_checked')",
+        (session, retention),
+    )
+    app.conn.execute(
+        "insert into link(src_type,src_id,dst_type,dst_id,kind) values ('session',?,'node',?,'tag')",
+        (str(session), node),
+    )
+
+
+def test_static_topic_first_with_a_page_of_my_books(app):
+    path = app.tmp_path / "geo.pdf"
+    path.write_bytes(make_pdf(["Preface.", "Disaster management and the environment: an outline."]))
+    doc = app.client.post("/library/documents", headers=H, json={"path": str(path)}).json()["id"]
+    app.link(app.news(DISASTER), "gs3.environment")
+    (story,) = app.daily()["stories"]
+    (gap,) = story["read_first"]
+    assert (gap["node_id"], gap["verified_sessions"], gap["percent"]) == ("gs3.environment", 0, None)
+    assert (gap["book"]["document_id"], gap["book"]["page"]) == (doc, 2)
+
+    read(app, "gs3.environment")
+    assert app.daily()["stories"][0]["read_first"] == []
+    app.conn.execute("update syllabus_node set target_pages=10 where id='gs3.environment'")
+    assert app.daily()["stories"][0]["read_first"][0]["percent"] == 10
+
+
+def test_weekly_weak_topics(app):
+    for n, day in enumerate(("2026-12-18", "2026-12-22", DAY)):
+        app.link(app.news(f"Environment story {n}", day=day), "gs3.environment")
+    app.link(app.news("Economy story"), "gs3.economy")
+    app.link(app.news("Too old", day="2026-12-17"), "gs2.polity")
+    app.news("Supreme Court hears petition", day="2026-12-20")
+    app.news("Nothing much", day="2026-12-20")
+    daily = app.daily()
+    assert [(t["node_id"], t["headlines"]) for t in daily["weak_topics"]] == [
+        ("gs3.environment", 3),
+        ("gs3.economy", 1),
+    ]
+    assert daily["unlinked_relevant"] == 1
+    read(app, "gs3.economy")
+    assert [t["node_id"] for t in app.daily()["weak_topics"]] == ["gs3.environment"]

@@ -33,6 +33,7 @@ from jarvis.current_affairs import (
     revision,
     tracker,
 )
+from jarvis.current_affairs import digest as daily
 from jarvis.current_affairs import related as study_links
 from jarvis.current_affairs.feeds import MAX_FEED_BYTES, FeedError, load_sources, parse_snapshot
 from jarvis.current_affairs.service import list_entries, practice_queue, save_entries, syllabus_headlines
@@ -400,6 +401,17 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
             raise HTTPException(422, "digest date is outside the supported range")
         with state.lock:
             return {"day": day, "items": list_entries(state.conn, sources, day, limit)}
+
+    def checked_day(day: date | None) -> date | None:
+        if day is not None and not 10 <= day.year <= 9990:
+            raise HTTPException(422, "digest date is outside the supported range")
+        return day
+
+    @router.get("/daily", response_model=daily.DailyDigestOut)
+    def daily_digest(day: date | None = None) -> daily.DailyDigestOut:
+        checked_day(day)
+        with state.lock:
+            return daily.build(state.conn, sources, day)
 
     @router.post("/edition/preview", response_model=edition.EditionPreviewOut)
     def preview_edition(body: edition.EditionRef) -> edition.EditionPreviewOut:

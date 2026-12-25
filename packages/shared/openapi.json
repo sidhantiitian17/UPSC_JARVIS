@@ -2646,6 +2646,29 @@
         "title": "BookOcrIn",
         "type": "object"
       },
+      "BookPage": {
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "title",
+          "page"
+        ],
+        "title": "BookPage",
+        "type": "object"
+      },
       "BookletOut": {
         "properties": {
           "id": {
@@ -5539,6 +5562,82 @@
         "title": "CustomizationWorkOrder",
         "type": "object"
       },
+      "DailyDigestOut": {
+        "properties": {
+          "ai_pending": {
+            "description": "Stories a model has not looked at yet",
+            "title": "Ai Pending",
+            "type": "integer"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          },
+          "headline_count": {
+            "title": "Headline Count",
+            "type": "integer"
+          },
+          "minutes": {
+            "default": 35,
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice"
+          },
+          "stories": {
+            "items": {
+              "$ref": "#/components/schemas/DailyStory"
+            },
+            "title": "Stories",
+            "type": "array"
+          },
+          "timezone": {
+            "const": "Asia/Kolkata",
+            "default": "Asia/Kolkata",
+            "title": "Timezone",
+            "type": "string"
+          },
+          "unlinked_relevant": {
+            "description": "Relevant headlines of the week without a linked topic",
+            "title": "Unlinked Relevant",
+            "type": "integer"
+          },
+          "weak_topics": {
+            "items": {
+              "$ref": "#/components/schemas/WeakTopic"
+            },
+            "title": "Weak Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "day",
+          "headline_count",
+          "stories",
+          "weak_topics",
+          "unlinked_relevant",
+          "ai_pending"
+        ],
+        "title": "DailyDigestOut",
+        "type": "object"
+      },
       "DailyPreview": {
         "properties": {
           "blocks": {
@@ -5604,6 +5703,163 @@
         "title": "DailyPreview",
         "type": "object"
       },
+      "DailySource": {
+        "properties": {
+          "provenance": {
+            "enum": [
+              "owner_supplied_snapshot",
+              "publisher_feed"
+            ],
+            "title": "Provenance",
+            "type": "string"
+          },
+          "published_at": {
+            "title": "Published At",
+            "type": "string"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "source_name",
+          "title",
+          "url",
+          "published_at",
+          "provenance"
+        ],
+        "title": "DailySource",
+        "type": "object"
+      },
+      "DailyStory": {
+        "properties": {
+          "generated_summary": {
+            "items": {
+              "$ref": "#/components/schemas/SummaryLine"
+            },
+            "title": "Generated Summary",
+            "type": "array"
+          },
+          "in_brief": {
+            "title": "In Brief",
+            "type": "boolean"
+          },
+          "linked_topics": {
+            "items": {
+              "$ref": "#/components/schemas/DailyTopic"
+            },
+            "title": "Linked Topics",
+            "type": "array"
+          },
+          "published_at": {
+            "title": "Published At",
+            "type": "string"
+          },
+          "publisher_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher Summary"
+          },
+          "read_first": {
+            "items": {
+              "$ref": "#/components/schemas/StaticGap"
+            },
+            "title": "Read First",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "relevance": {
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Relevance",
+            "type": "integer"
+          },
+          "relevance_by": {
+            "enum": [
+              "owner",
+              "rules",
+              "ai"
+            ],
+            "title": "Relevance By",
+            "type": "string"
+          },
+          "rule_relevance": {
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Rule Relevance",
+            "type": "integer"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "sources": {
+            "description": "Every merged headline, this one first",
+            "items": {
+              "$ref": "#/components/schemas/DailySource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "suggested_topics": {
+            "items": {
+              "$ref": "#/components/schemas/DailyTopic"
+            },
+            "title": "Suggested Topics",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "url",
+          "title",
+          "published_at",
+          "sources",
+          "relevance",
+          "reason",
+          "relevance_by",
+          "rule_relevance",
+          "in_brief",
+          "publisher_summary",
+          "generated_summary",
+          "linked_topics",
+          "suggested_topics",
+          "read_first"
+        ],
+        "title": "DailyStory",
+        "type": "object"
+      },
       "DailyStudyContext": {
         "additionalProperties": false,
         "properties": {
@@ -5665,6 +5921,42 @@
           "plan_committed"
         ],
         "title": "DailyStudyFacts",
+        "type": "object"
+      },
+      "DailyTopic": {
+        "properties": {
+          "by": {
+            "enum": [
+              "rules",
+              "ai"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "matched_words": {
+            "description": "Empty when a model suggested it",
+            "items": {
+              "type": "string"
+            },
+            "title": "Matched Words",
+            "type": "array"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "title",
+          "matched_words",
+          "by"
+        ],
+        "title": "DailyTopic",
         "type": "object"
       },
       "DashboardSnapshotOut": {
@@ -21934,6 +22226,52 @@
         "title": "StaticEvidence",
         "type": "object"
       },
+      "StaticGap": {
+        "properties": {
+          "book": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BookPage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "verified_sessions": {
+            "title": "Verified Sessions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "node_id",
+          "title",
+          "verified_sessions",
+          "percent",
+          "book"
+        ],
+        "title": "StaticGap",
+        "type": "object"
+      },
       "StatusOut": {
         "properties": {
           "catch_up": {
@@ -22727,6 +23065,25 @@
           "confirm"
         ],
         "title": "SuggestionDecision",
+        "type": "object"
+      },
+      "SummaryLine": {
+        "properties": {
+          "quote": {
+            "description": "Exact words of the publisher summary behind this line",
+            "title": "Quote",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "quote"
+        ],
+        "title": "SummaryLine",
         "type": "object"
       },
       "SwitchIn": {
@@ -25264,6 +25621,46 @@
           "text"
         ],
         "title": "Wake",
+        "type": "object"
+      },
+      "WeakTopic": {
+        "properties": {
+          "headlines": {
+            "title": "Headlines",
+            "type": "integer"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "verified_sessions": {
+            "title": "Verified Sessions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "node_id",
+          "title",
+          "headlines",
+          "verified_sessions",
+          "percent"
+        ],
+        "title": "WeakTopic",
         "type": "object"
       },
       "Weekly": {
@@ -28728,6 +29125,56 @@
         "summary": "Submit",
         "tags": [
           "csat"
+        ]
+      }
+    },
+    "/current-affairs/daily": {
+      "get": {
+        "operationId": "daily_digest_current_affairs_daily_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyDigestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Daily Digest",
+        "tags": [
+          "current-affairs"
         ]
       }
     },
