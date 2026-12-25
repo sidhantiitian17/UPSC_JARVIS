@@ -19,8 +19,8 @@ from jarvis.gate.evidence import (
     saved_unchecked_attempts,
     scored_set,
 )
-from jarvis.gate.fallback import cloze_questions
 from jarvis.gate.mix import application_target, due_target
+from jarvis.gate.recall import recall_questions
 from jarvis.study.sessions import SessionConflict
 
 MIN_Q, MAX_Q = MIN_SOURCE_QUESTIONS, 30
@@ -199,7 +199,7 @@ def _build_gate(conn: sqlite3.Connection, session_id: int, today: date | None) -
 
     # Current-source quota and scoring cannot be filled by older cards.
     # Optional FSRS due supplements have a separate review authority.
-    fill = cloze_questions(chunks, n, set(), seed=session_id, spread=True)
+    fill = recall_questions(chunks, n, set(), seed=session_id)
     newly_proven = [qid for q in fill if (qid := _store(conn, q)) is not None]
     if not newly_proven:
         raise GateError("Jarvis could not build source-text questions. Try a longer reading range.")

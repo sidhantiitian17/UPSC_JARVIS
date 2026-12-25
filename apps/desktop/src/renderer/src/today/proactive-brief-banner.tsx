@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { DATA_CHANGED } from '../api/client'
 import { Button } from '../components/ui/button'
 import { COACH_KEY, COACH_CHANGE, isBriefDue, localStudyDay, parseSchedule } from './daily-coach'
 import { BRIEF_RECEIPT, canDeliver, guidance, readFacts } from './proactive-brief'
@@ -99,6 +100,28 @@ export function ProactiveBriefBanner(): React.JSX.Element | null {
       window.removeEventListener('storage', storageChanged)
     }
   }, [])
+
+  // The counts and the plan line follow the owner's work while the briefing is on screen.
+  const day = brief?.day
+  useEffect(() => {
+    if (!day) return
+    let alive = true
+    const update = async (): Promise<void> => {
+      try {
+        const response = await window.jarvis.api({ method: 'GET', path: '/study-agent/context' })
+        const facts = response.status === 200 ? readFacts(response.body, day) : null
+        if (alive && facts) setBrief((old) => old && { ...old, message: guidance(facts) })
+      } catch {
+        // The earlier briefing stays.
+      }
+    }
+    const changed = (): void => void update()
+    window.addEventListener(DATA_CHANGED, changed)
+    return () => {
+      alive = false
+      window.removeEventListener(DATA_CHANGED, changed)
+    }
+  }, [day])
 
   if (!brief) return null
   const dismiss = (): void => {

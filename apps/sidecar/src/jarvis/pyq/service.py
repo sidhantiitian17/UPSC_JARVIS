@@ -262,3 +262,9 @@ def mark_verified(conn: sqlite3.Connection, qid: str) -> dict:
         (datetime.now(UTC).isoformat(), qid),
     )
     return get_question(conn, qid)
+
+
+def reported(conn: sqlite3.Connection, qid: str) -> bool:
+    return conn.execute(
+        "select 1 from platform_report where kind='pyq' and target=?", (qid,)
+    ).fetchone() is not None
