@@ -66,3 +66,11 @@ Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exi
 - Rehearse from apps/sidecar on clean Windows x64: `uv run --locked --python 3.12 --group package python ../desktop/build/windows_stage.py stage`. Use a fresh checkout: existing stage and manifest refuse overwrite. Review desktop/dist/windows-candidate.json independently, including the public certifi bundle pin and license inventory (BOM is not full redistribution notices).
 - `uv run --locked --python 3.12 --group package python ../desktop/build/windows_stage.py installer ABSOLUTE_MANIFEST_PATH REVIEWED_SHA256` verifies the stage against HEAD and still stops at the packaging hold before builder downloads. Do not treat a self-generated digest as independent approval.
 - Before release: independently review payload, complete notices and signing, compare installed resources to the pinned manifest, and test per-user NSIS install, offline startup without Python/uv, real dialog export, clean-machine restore and database integrity, relaunch, upgrade and uninstall preserving study data. Separate owner approval required; no automatic publication.
+
+### WU-P10-006x — Windows package evidence (ready-for-review)
+
+- [Windows rehearsal](../../docs/packaged-sidecar.md): frozen API recovery and restart passed. generic builds still refuse; see the subsequent one-time rehearsal below.
+
+### WU-P10-006y — Single authorized Windows rehearsal (ready-for-review)
+
+- [Installed app checks](../../docs/packaged-sidecar.md) passed on the build VM; no upgrade, clean offline device or real chooser proof. One unsigned build deleted; distribution hold unchanged.

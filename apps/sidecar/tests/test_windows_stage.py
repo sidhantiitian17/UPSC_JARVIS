@@ -37,3 +37,10 @@ def test_installer_checks_pins_before_build_and_never_publishes(monkeypatch):
     verify.side_effect = None
     installer(Path("manifest"), "b" * 64, "a" * 40)
     assert run.call_args.args[0][-4:] == ["nsis", "--x64", "--publish", "never"]
+
+
+def test_packaging_hold_links_to_rehearsal():
+    message = (ROOT / "apps/desktop/build/packaging-unavailable.cjs").read_text(encoding="utf-8")
+    guide = "docs/packaged-sidecar.md"
+    assert guide in message
+    assert (ROOT / guide).is_file()
