@@ -55,6 +55,7 @@ tasks:
   lecture_gate: {ladder: *study}
   lecture_ask: {ladder: *study}
   decision_teacher: {ladder: *study}
+  telegram_channel_check: {ladder: *study}
   transcribe_image:
     ladder:
       - {provider: ollama, model: llama3.2-vision, vision: true}

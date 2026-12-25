@@ -36,7 +36,7 @@ Feature: One switchable study AI gateway
     Then a model on this computer may still answer study requests, and no model is bundled
     And no online provider, forwarding router, coach or speech request is sent
     And with no local model ready the feature gives its no-AI result and says the offline switch is on
-    And non-AI network work is stopped too: current-affairs checks, lecture search, booklet downloads and official PDF downloads
+    And non-AI network work is stopped too: current-affairs checks, lecture search, booklet downloads, official PDF downloads and Telegram sign-in, channel checks, channel finding and file downloads, each saying the offline switch is on
     And a banner on every screen says the app is offline and only this computer is used
     And turning the switch off restores the mode the owner had picked
 
