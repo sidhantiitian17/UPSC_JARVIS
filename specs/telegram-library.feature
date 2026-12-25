@@ -99,3 +99,7 @@ Feature: Telegram library, channel finder and material inbox
     Given the owner skipped several files about the same thing
     Then later files like them are held back
     And saving such files, or undoing a skip, teaches the opposite
+
+  Scenario: The offline switch stops phone nudges (M16.6)
+    Given phone nudges are on and the offline switch is on, or it cannot be checked
+    Then no plan summary and no quiz poll is sent to Telegram
