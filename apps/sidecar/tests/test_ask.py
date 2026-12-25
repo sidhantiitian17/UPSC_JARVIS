@@ -209,13 +209,21 @@ def test_related_topics_and_headlines_are_listed_but_not_sent(app):
 # --- Without AI ---------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("off", [{"mode": "off"}, {"mode": "local", "offline": True}])
-def test_nothing_is_sent_while_ai_is_off(app, off):
+def test_nothing_is_sent_while_ai_is_off(app):
     app.local_model()
-    app.mode(**off)
+    app.mode(mode="off")
     turn = app.ask()
     assert turn["status"] == "passages" and turn["passages"] and turn["notice"]
     assert app.script.calls == []
+
+
+def test_offline_still_asks_the_local_model(app):
+    app.local_model()
+    app.mode(mode="local", offline=True)
+    app.script.replies = [reply(SPEAKER)]
+    turn = app.ask()
+    assert turn["status"] == "answered"
+    assert len(app.script.calls) == 1
 
 
 def test_no_model_still_gives_passages(app):

@@ -56,6 +56,11 @@ POSTS_READ = 20
 IDLE = 30.0
 ANSWER_TIMEOUT = 45.0
 AI_TASK = "telegram_channel_check"
+# M16.6: Telegram is network work, so the offline switch stops it like feeds and downloads.
+OFFLINE_MESSAGE = (
+    "The offline switch is on, so Telegram is not contacted. "
+    "Turn the offline switch off in Settings to use Telegram."
+)
 _AI_SCHEMA = {
     "type": "object",
     "properties": {
@@ -222,6 +227,11 @@ class TelegramService:
         if until := self.waiting_until():
             raise Refused(f"Telegram asked Jarvis to wait until {_later(until)}. Nothing is sent before.")
 
+    def _check_offline(self) -> None:
+        """M16.6: while the offline switch is on, no Telegram client is made or asked."""
+        if self._state.ai_policy.network_blocked():
+            raise Refused(OFFLINE_MESSAGE)
+
     def _credentials(self) -> tuple[int, str]:
         api_id, api_hash = self._state.secrets.get(API_ID), self._state.secrets.get(API_HASH)
         if not api_id or not api_hash:
@@ -232,6 +242,7 @@ class TelegramService:
 
     async def _ask(self, name: str, *args: object, pause: tuple[float, float] = PAUSE) -> Any:  # noqa: ANN401
         async with self._turn:
+            self._check_offline()
             if self.account() != "signed_in":
                 raise SignedOut("Sign in to Telegram first.")
             self._check_wait()
@@ -259,6 +270,7 @@ class TelegramService:
     # Sign-in
 
     async def _step(self, name: str, *args: str) -> None:
+        self._check_offline()
         self._check_wait()
         try:
             await getattr(self._port, name)(*args)
@@ -267,6 +279,7 @@ class TelegramService:
 
     async def login_start(self, phone: str, ticket: str) -> None:
         async with self._turn:
+            self._check_offline()
             if self.account() == "signed_in":
                 raise Refused("You are signed in already.")
             credentials = self._credentials()
@@ -314,7 +327,10 @@ class TelegramService:
     async def login_cancel(self) -> None:
         async with self._turn:
             if self._account in ("code_sent", "password_needed"):
-                await self._close()
+                if self._state.ai_policy.network_blocked():
+                    self._port = None  # M16.6: no client call at all while offline
+                else:
+                    await self._close()
                 self._account, self._ticket = "signed_out", None
 
     async def logout(self) -> bool:
@@ -325,21 +341,33 @@ class TelegramService:
         ended = False
         async with self._turn:
             session = self._state.secrets.get(SESSION)
+            # M16.6: offline, Telegram is not contacted even to end the session;
+            # this computer still forgets it, and the owner is told the difference.
+            offline = bool(self._state.ai_policy.network_blocked())
             try:
-                if session and self._port is None:
+                if session and not offline and self._port is None:
                     self._port = self._make_port(*self._credentials(), session)
-                if session and self._port is not None:
+                if session and not offline and self._port is not None:
                     await asyncio.wait_for(self._port.log_out(), 10)
                     ended = True
             except (TelegramError, TimeoutError):
                 pass
-            await self._close()
+            if offline:
+                self._port = None  # no client call at all while offline
+            else:
+                await self._close()
             with self._state.lock:
                 self._state.secrets.set(SESSION, "")
                 store.forget_account(self._state.conn)
                 self.search = None
                 self._known.clear()  # with the lock, so that no channel is added behind this
-            self._account, self._ticket, self.message = "signed_out", None, ""
+            self._account, self._ticket = "signed_out", None
+            self.message = (
+                "The offline switch is on, so Telegram was not contacted to end this sign-in. "
+                "This computer has forgotten it."
+                if offline and session
+                else ""
+            )
         if self._worker is not None:
             self._worker = asyncio.create_task(self._work())
         return ended
@@ -365,6 +393,13 @@ class TelegramService:
 
     async def step(self) -> float:
         """Do one thing that is due. Returns the seconds until there may be more."""
+        if self._state.ai_policy.network_blocked():
+            # M16.6: queued downloads and channel checks wait; nothing is sent.
+            if self.account() == "signed_in":
+                self.message = OFFLINE_MESSAGE
+            return IDLE
+        if self.message == OFFLINE_MESSAGE:
+            self.message = ""
         if self.account() != "signed_in" or self.waiting_until():
             return IDLE
         with self._state.lock:
@@ -426,6 +461,7 @@ class TelegramService:
 
         if self._job is not None and not self._job.done():
             raise Refused("Jarvis is still busy with the last request.")
+        self._check_offline()
         self._check_wait()
         self._job = asyncio.create_task(quiet())
 

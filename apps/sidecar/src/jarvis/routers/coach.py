@@ -119,7 +119,8 @@ def build_router(state: AppState) -> APIRouter:
     def ask(body: CoachAskIn) -> CoachAnswer:
         if not body.approved:
             raise HTTPException(403, "Explicit consent required")
-        if reason := state.ai_policy.blocked():
+        # A coach router forwards requests even on loopback, so offline stops it too.
+        if reason := state.ai_policy.blocked() or state.ai_policy.network_blocked():
             raise HTTPException(503, REASONS[reason])
         with state.lock:
             setup = _snapshot(state)

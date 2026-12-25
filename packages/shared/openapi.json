@@ -12038,6 +12038,11 @@
             "title": "Kind",
             "type": "string"
           },
+          "max_steps": {
+            "description": "The most steps one run may take, so the owner can see progress",
+            "title": "Max Steps",
+            "type": "integer"
+          },
           "message": {
             "title": "Message",
             "type": "string"
@@ -12111,6 +12116,7 @@
           "created_at",
           "destination",
           "steps",
+          "max_steps",
           "refused",
           "result_mod",
           "files",

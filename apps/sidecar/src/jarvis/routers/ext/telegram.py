@@ -17,6 +17,7 @@ from jarvis.telegram import judge, port, store
 from jarvis.telegram.service import (
     API_HASH,
     API_ID,
+    OFFLINE_MESSAGE,
     Account,
     Refused,
     Search,
@@ -189,6 +190,12 @@ def build_router(state: AppState) -> APIRouter:
         except port.TelegramError as error:
             raise HTTPException(422, str(error)) from None
 
+    def offline() -> None:
+        # M16.6: sign-in, channel checks, the finder and downloads are network
+        # work, so the offline switch stops them before any Telegram client call.
+        if state.ai_policy.network_blocked():
+            raise HTTPException(503, OFFLINE_MESSAGE)
+
     def library() -> Literal["ready", "no_folder", "paused"]:
         row = conn.execute("select 1 from setting where key='library_path'").fetchone()
         return "no_folder" if row is None else "ready" if ingest.enabled(conn) else "paused"
@@ -228,16 +235,19 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.post("/login/start", response_model=TelegramStatus)
     def login_start(body: TelegramPhone) -> TelegramStatus:
+        offline()
         run(service.login_start(body.phone, body.ticket))
         return status()
 
     @router.post("/login/code", response_model=TelegramStatus)
     def login_code(body: TelegramCode) -> TelegramStatus:
+        offline()
         run(service.login_code(body.code))
         return status()
 
     @router.post("/login/password", response_model=TelegramStatus)
     def login_password(body: TelegramPassword) -> TelegramStatus:
+        offline()
         run(service.login_password(body.password))
         return status()
 
@@ -261,6 +271,7 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.get("/account-channels", response_model=list[TelegramChat])
     def account_channels() -> list[TelegramChat]:
+        offline()
         found = run(service.chats())
         with state.lock:
             mine = {r["id"] for r in store.channels(conn)}
@@ -298,6 +309,7 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.post("/check", response_model=TelegramStatus)
     def check() -> TelegramStatus:
+        offline()
         if service.account() != "signed_in":
             raise HTTPException(409, "Sign in to Telegram first.")
         run(service.begin_job(service.check))
@@ -336,6 +348,7 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.post("/finder", response_model=TelegramSearch)
     def find(body: TelegramTopic) -> TelegramSearch:
+        offline()
         topic = judge.clean(body.topic, 60)
         if len(topic) < 2:
             raise HTTPException(422, "Type a topic.")
@@ -406,6 +419,7 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.get("/inbox/{item_id}/preview", response_model=TelegramPreview)
     def preview(item_id: int) -> TelegramPreview:
+        offline()
         with state.lock:
             item = item_or_404(item_id)
         return TelegramPreview(image=_image(run(service.preview(item))))
