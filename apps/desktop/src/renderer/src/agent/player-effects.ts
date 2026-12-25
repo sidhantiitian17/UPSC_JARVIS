@@ -26,7 +26,10 @@ export async function runPlayer(
 
   async function open(result: Pick<PlayerResult, 'source' | 'videoId'>): Promise<PlayerReply> {
     const state = await player!.open(result.source, result.videoId)
-    if (!state) return { text: 'That did not open. Try another one.' }
+    if (!state)
+      return {
+        text: 'That did not open. It may be a Short, which your setting keeps out. Try another one.'
+      }
     if (result.source === 'youtube') return { text: describe(state), lecture: true }
     if (!current()) return { text: '' }
     return { text: describe(state.playing ? state : await player!.play()) }

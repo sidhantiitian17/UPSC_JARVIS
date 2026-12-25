@@ -268,7 +268,13 @@ function PlayerTab({ source }: { source: PlayerSource }): React.JSX.Element {
       if (item) {
         const state = await api.open(source, item.videoId)
         setMessage(
-          !state ? 'Player unavailable' : state.locked ? 'Check relevance in the lecture desk.' : ''
+          !state
+            ? lecture
+              ? 'This video did not open. It may be a Short, which your setting keeps out.'
+              : 'Player unavailable'
+            : state.locked
+              ? 'Check relevance in the lecture desk.'
+              : ''
         )
       } else {
         const items = await api.search(source, query)

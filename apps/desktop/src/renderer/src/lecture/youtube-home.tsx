@@ -65,7 +65,11 @@ function PreparedFeed({ player }: { player: DesktopPlayerApi }): React.JSX.Eleme
     await work(async () => {
       const state = await player.open('youtube', videoId)
       setStatus(
-        !state ? 'Player unavailable' : state.locked ? 'Check relevance in the lecture desk.' : ''
+        !state
+          ? 'This video did not open. It may be a Short, which your setting keeps out.'
+          : state.locked
+            ? 'Check relevance in the lecture desk.'
+            : ''
       )
     })
   }

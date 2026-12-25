@@ -24,6 +24,13 @@ Feature: The YouTube home that JARVIS prepares
     Given a relevant video of three minutes or less
     Then it is left out, and appears only while the owner's Shorts setting is on
 
+  Scenario: The Shorts setting also holds when a video is opened
+    Given the owner's Shorts setting is off
+    When the owner or the bot opens a video by a result, the feed or its id
+    Then the player reads its length and marks from the page while it is still hidden and locked
+    And a Short, or a video whose length cannot be read, does not open and the app says why
+    And the bot cannot open a video id as music, where no lecture gate applies
+
   Scenario: The feed follows the owner's choices
     When a channel is no longer allowed or a topic is no longer in today's study
     Then its videos leave the feed at once, and yesterday's feed is never shown

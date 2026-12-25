@@ -52,6 +52,8 @@ class Open(Closed):
     def one_reference(self):
         if (self.pick is None) == (self.video_id is None):
             raise ValueError("Give either pick or video_id.")
+        if self.video_id and self.source == "music":
+            raise ValueError("Open a song by its place in the results. A video_id opens as a lecture.")
         return self
 
 
@@ -132,7 +134,7 @@ def register(registry: Registry) -> None:
             "player.open",
             "Open a video or song",
             "Open a result of the last search by its number, or a video id from lecture.feed. A lecture "
-            "stays locked until the owner approves it.",
+            "stays locked until the owner approves it. With Shorts off, a Short does not open.",
             Risk.REVERSIBLE,
             Open,
             _open,

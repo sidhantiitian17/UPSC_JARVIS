@@ -11,10 +11,18 @@ import type { MainExtension } from '../extensions'
 import { bounds, focusCSS, isolatedSession, shortsEnabled } from '../focus-guest'
 import { gates, LectureGate } from '../lecture-gate'
 import { registerPlayer } from '../player'
-import { commands, resultScript, searchUrl, watchId, watchUrl } from '../media-page'
+import {
+  clearlyNotShort,
+  commands,
+  lengthScript,
+  resultScript,
+  searchUrl,
+  watchId,
+  watchUrl
+} from '../media-page'
 
 type WindowPlayer = Omit<DesktopPlayerApi, 'shorts'>
-type Track = { view: WebContentsView; source: PlayerSource; gate?: LectureGate }
+type Track = { view: WebContentsView; source: PlayerSource; gate?: LectureGate; checked: boolean }
 type Pane = { source: PlayerSource; rect: Rectangle }
 
 function read<T>(view: WebContentsView, code: string): Promise<T> {
@@ -51,8 +59,8 @@ function create(window: BrowserWindow, session: () => Electron.Session): WindowP
 
   function show(): void {
     if (!current) return
-    const { view, gate, source } = current
-    const rect = pane?.source === source ? pane.rect : null
+    const { view, gate, source, checked } = current
+    const rect = checked && pane?.source === source ? pane.rect : null
     if (rect) view.setBounds(rect)
     if (gate) {
       if (rect) gates.set(window, gate)
@@ -99,7 +107,7 @@ function create(window: BrowserWindow, session: () => Electron.Session): WindowP
 
   async function control(action?: 'play' | 'pause' | 'next'): Promise<PlayerState | null> {
     const track = current
-    if (!track) return null
+    if (!track?.checked) return null
     const { view, gate, source } = track
     const videoId = watchId(source, view.webContents.getURL())
     if (!videoId) return null
@@ -111,6 +119,17 @@ function create(window: BrowserWindow, session: () => Electron.Session): WindowP
     if (!id) return null
     const locked = gate?.locked ?? false
     return { ...state, playing: !locked && state.playing, locked, videoId: id, source }
+  }
+
+  /** The owner's Shorts setting holds for every way a video is opened. Unsure counts as a Short. */
+  async function shortsAllow(view: WebContentsView, id: string): Promise<boolean> {
+    if (shortsEnabled()) return true
+    for (let attempt = 0; attempt < 20 && current?.view === view; attempt++) {
+      const page = await read<Parameters<typeof clearlyNotShort>[0] | null>(view, lengthScript(id))
+      if (page) return clearlyNotShort(page)
+      await delay(200)
+    }
+    return false
   }
 
   return {
@@ -152,12 +171,19 @@ function create(window: BrowserWindow, session: () => Electron.Session): WindowP
       stop()
       const view = guest((address) => !!watchId(source, address))
       const gate = source === 'youtube' ? new LectureGate(view) : undefined
-      current = { source, view, gate }
+      const track: Track = { source, view, gate, checked: source === 'music' }
+      current = track
       window.contentView.addChildView(view)
       show()
       try {
         await view.webContents.loadURL(url)
-        if (current?.view !== view) return null
+        if (!track.checked && !(await shortsAllow(view, id))) {
+          if (current === track) stop()
+          return null
+        }
+        if (current !== track) return null
+        track.checked = true
+        show()
         return await control()
       } catch (error) {
         if (current?.view === view) stop()

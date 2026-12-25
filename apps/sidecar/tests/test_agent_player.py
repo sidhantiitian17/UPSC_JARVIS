@@ -99,3 +99,11 @@ def test_feed_titles_stay_here_unless_text_is_shared(app, monkeypatch):
     assert any(TRICK in line for line in turn["steps"][0]["lines"])
     assert TRICK not in json.dumps(app.script.calls)
     assert "lecture titles" in app.view()["consent"]["text"]
+
+
+def test_a_video_id_cannot_be_opened_as_music(app):
+    """The music player has no lecture gate and cannot tell a Short from a short song."""
+    turn = app.chat_run("player.open", source="music", video_id="abcdefghijk")
+    assert turn["steps"][0]["status"] == "refused" and turn["effects"] == []
+    opened = effect(app.chat_run("player.open", video_id="abcdefghijk"))
+    assert opened == {"op": "open", "source": "youtube", "video_id": "abcdefghijk"}
