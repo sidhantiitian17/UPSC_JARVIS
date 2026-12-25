@@ -58,14 +58,16 @@ Multi-user, cloud sync.
 
 | WU-P10-007 | Private external practice results (M15.5) | Bounded owner CSV, exact preview before explicit save, idempotent practice ledger, schema 19 backup and scoped deletion | Insights, local sidecar, Privacy | Independent of official corpus | Sidecar and renderer RED→GREEN, locked build and native Linux ledger/restart/privacy smoke | ready-for-review | this WU |
 
+| WU-P10-008 | Attributed decisions and personal review schedule (M1.11, M5.9) | Five advisory rule heads, optional relevance teacher, reversible FSRS decay gated on distinct delayed outcomes and held-out Brier | Insights + review sidecar | Calibration cohorts | API and renderer RED→GREEN; synthetic scheduling smoke, not prospective validation | ready-for-review | this WU |
+
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.
 
 ### WU-P10-006w — Windows recovery rehearsal (ready-for-review)
 
 - Windows staging CI freezes the locked Python 3.12 sidecar and runs source Electron with that executable across two disposable profiles. The app still resolves routing from the checkout; stage preflight requires identical bytes. No installer upload, active profile replacement, or owner acceptance.
-- Rehearse from apps/sidecar on clean Windows x64: `uv run --locked --python 3.12 --group package python ../desktop/build/windows_stage.py stage`. Use a fresh checkout: existing stage and manifest refuse overwrite. Review desktop/dist/windows-candidate.json independently, including the public certifi bundle pin and license inventory (BOM is not full redistribution notices).
-- `uv run --locked --python 3.12 --group package python ../desktop/build/windows_stage.py installer ABSOLUTE_MANIFEST_PATH REVIEWED_SHA256` verifies the stage against HEAD and still stops at the packaging hold before builder downloads. Do not treat a self-generated digest as independent approval.
+- Rehearse from apps/sidecar on clean Windows x64: `uv run --locked --python 3.12 --group package --extra telegram --extra audio python ../desktop/build/windows_stage.py stage`. Use a fresh checkout: existing stage and manifest refuse overwrite. Review desktop/dist/windows-candidate.json independently, including the public certifi bundle pin and license inventory (BOM is not full redistribution notices).
+- `uv run --locked --python 3.12 --group package --extra telegram --extra audio python ../desktop/build/windows_stage.py installer ABSOLUTE_MANIFEST_PATH REVIEWED_SHA256` verifies the stage against HEAD and still stops at the packaging hold before builder downloads. Do not treat a self-generated digest as independent approval.
 - Before release: independently review payload, complete notices and signing, compare installed resources to the pinned manifest, and test per-user NSIS install, offline startup without Python/uv, real dialog export, clean-machine restore and database integrity, relaunch, upgrade and uninstall preserving study data. Separate owner approval required; no automatic publication.
 
 ### WU-P10-006x — Windows package evidence (ready-for-review)
@@ -75,3 +77,7 @@ Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exi
 ### WU-P10-006y — Single authorized Windows rehearsal (ready-for-review)
 
 - [Installed app checks](../../docs/packaged-sidecar.md) passed on the build VM; no upgrade, clean offline device or real chooser proof. One unsigned build deleted; distribution hold unchanged.
+
+### WU-P10-009 — Frozen Telegram and audio imports (ready-for-review)
+
+- Staging runs the frozen executable with `--check-packaged-imports` before manifest generation. Linux freeze failed without the extras and imported both classes with them. No login, transcription or installer acceptance implied.

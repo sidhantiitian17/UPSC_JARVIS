@@ -94,7 +94,7 @@ try {
   }
   console.log(results)
   assert.ok(Object.values(results).every(Boolean))
-  await inspect("history.pushState({}, '', '/shorts/abc')")
+  await inspect("setTimeout(() => history.pushState({}, '', '/shorts/abc'), 0)")
   await win.getByText(/Shorts blocked/).waitFor()
   assert.equal(await count(), initial)
   await win.getByRole('button', { name: /Ads: blocked/ }).click()

@@ -1,0 +1,31 @@
+import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, expect, it } from 'vitest'
+import { Coaching } from './coaching'
+
+afterEach(cleanup)
+it('uses only available checks and separates frame times from answer totals', () => {
+  const frames = [
+    { seconds: 1.25, contact: 100, upright: 100, fidget: null, yaw: 0, pitch: 0, roll: 0 },
+    { seconds: 1.5, contact: 50, upright: 100, fidget: 0, yaw: 25, pitch: 0, roll: 0 }
+  ]
+  const view = render(<Coaching frames={frames} />)
+  expect(screen.getByText(/Practice score: 75\/100/)).toBeInTheDocument()
+  expect(screen.getByText(/Audio unavailable/)).toBeInTheDocument()
+  expect(screen.getByText(/1.25 s.*unavailable/)).toBeInTheDocument()
+  expect(screen.getByText(/1.50 s.*25°/)).toBeInTheDocument()
+  view.rerender(
+    <Coaching
+      frames={frames}
+      speech={{
+        kind: 'transcribed',
+        text: 'Yes',
+        wpm: 120,
+        pauses: 1,
+        fillers: [],
+        pitchVariationHz: null
+      }}
+    />
+  )
+  expect(screen.getByText(/Practice score: 88\/100/)).toBeInTheDocument()
+  expect(screen.getByText(/look back at the lens/i)).toBeInTheDocument()
+})

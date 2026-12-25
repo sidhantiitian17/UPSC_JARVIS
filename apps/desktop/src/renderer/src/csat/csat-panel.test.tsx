@@ -126,5 +126,9 @@ it('exposes reasoning/DI topics and displays local session practice history', as
   expect(within(select).getByRole('option', { name: /data interpretation/i })).toBeInTheDocument()
   const hist = screen.getByRole('region', { name: 'Session practice history' })
   expect(within(hist).getByText(/4\/5 correct/i)).toBeInTheDocument()
-  expect(within(hist).getByText(/80%/i)).toBeInTheDocument()
+  // 80% appears twice inside the history card: the entry row and the
+  // by-topic summary line, so scope each assertion to its own element.
+  expect(within(hist).getByText(/4\/5 correct.*80%/i)).toBeInTheDocument()
+  expect(within(hist).getByText(/by topic:.*80%/i)).toBeInTheDocument()
+  expect(within(hist).getAllByText(/80%/i)).toHaveLength(2)
 })

@@ -1,3 +1,4 @@
+import { MiniPlayer } from './mini-player'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { Maximize2 } from 'lucide-react'
@@ -123,6 +124,7 @@ export function Shell(): React.JSX.Element {
         className="shell-main min-w-0 flex-1 overflow-auto p-8"
       >
         <SidecarStatus />
+        <MiniPlayer />
         <ProactiveBriefBanner />
         <AgentWakeCard />
         <BreakAfterGate gateRevision={gate.gateRevision} restudy={gate.readerRequest !== null} />

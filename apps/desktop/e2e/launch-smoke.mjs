@@ -18,6 +18,7 @@ import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
 import { createHash } from 'node:crypto'
 import { citationHighlightSmoke } from './citation-highlight-smoke.mjs'
+import { askCitationSmoke } from './ask-citation-smoke.mjs'
 import { caEditionSmoke, prepareCaEditionFixture } from './ca-edition-smoke.mjs'
 import { mainsValueBankSmoke } from './mains-value-bank-smoke.mjs'
 import { mainsSourceQuestionSmoke } from './mains-source-question-smoke.mjs'
@@ -600,8 +601,17 @@ try {
     await win.waitForSelector('[data-testid="verdict"]')
     await win.keyboard.press('Enter')
   }
-  const resultShown = await win
-    .waitForSelector('section[aria-label="Gate result"]', { timeout: 15000 })
+  // Optional practice questions come first when they are ready before the last answer.
+  const gateResult = win.locator('section[aria-label="Gate result"]')
+  const seeResult = modal.getByRole('button', { name: 'See scored result' })
+  await gateResult
+    .or(seeResult)
+    .first()
+    .waitFor({ timeout: 15000 })
+    .catch(() => undefined)
+  if (await seeResult.isVisible()) await seeResult.click()
+  const resultShown = await gateResult
+    .waitFor({ timeout: 15000 })
     .then(() => true)
     .catch(() => false)
   check('gate result is shown after the last answer', resultShown)
@@ -2335,6 +2345,7 @@ try {
   await pyqLabSmoke(win, check)
   await citationHighlightSmoke(win, userData, tinyPdf, check)
   await scannedReaderSmoke(win, userData, check)
+  await askCitationSmoke(win, userData, tinyPdf, check)
   await win.click('text=Syllabus')
   const banner = await win.locator('[role=alert]').count()
   check('no error banner', banner === 0)
