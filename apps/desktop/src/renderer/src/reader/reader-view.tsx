@@ -86,12 +86,19 @@ export function ReaderView({
     rectangles: CitationRect[] | null
   } | null>(null)
   const scrolledCitation = useRef<string | null>(null)
+  const askReference = initialCitation?.ask_reference
+  const askVisible =
+    !askReference ||
+    (!gate.privacyPending &&
+      !gate.privacyUncertain &&
+      gate.privacyRevision === askReference.privacy_revision)
   const canHighlight = !!(
     pdf &&
     initialCitation &&
     page === initialCitation.page &&
     loadedEdition?.documentId === documentId &&
     loadedEdition.digest === initialCitation.book_sha256 &&
+    askVisible &&
     !locked &&
     !gate.annotationsLocked
   )
@@ -127,18 +134,20 @@ export function ReaderView({
     ;(async () => {
       try {
         const info = await getDocumentInfo(documentId)
+        if (initialCitation) {
+          if (initialCitation.document_id !== documentId || initialCitation.page !== initialPage)
+            throw new Error('The source locator does not match this document and page.')
+          await recheckPassage(initialCitation)
+        }
+        if (!alive) return
         const file = await getDocumentFile(documentId)
         const bytes = decodeBase64(file.base64)
         // Hash the actual PDF buffer before PDF.js may transfer it to a worker.
         // Ordinary reading remains usable if WebCrypto is unavailable; verified evidence tools do not.
         const digestPromise = digestLoadedEdition(bytes).catch(() => null)
-        if (initialCitation) {
-          if (initialCitation.document_id !== documentId || initialCitation.page !== initialPage)
-            throw new Error('The source locator does not match this document and page.')
-          await recheckPassage(initialCitation)
-          if ((await digestPromise) !== initialCitation.book_sha256)
-            throw new Error('The loaded PDF edition differs from the selected passage.')
-        }
+        if (initialCitation && (await digestPromise) !== initialCitation.book_sha256)
+          throw new Error('The loaded PDF edition differs from the selected passage.')
+        if (!alive) return
         const opened = await engine.open(bytes)
         if (!alive) return opened.destroy()
         handle = opened
@@ -216,7 +225,11 @@ export function ReaderView({
       !initialCitation
     )
       return
-    const rectangles = measuredCitationRects(text, stage, initialCitation.quote)
+    const selectedQuote = initialCitation.ask_reference?.selected_quote
+    const rectangles =
+      initialCitation.ask_reference && typeof selectedQuote !== 'string'
+        ? null
+        : measuredCitationRects(text, stage, initialCitation.quote, selectedQuote ?? undefined)
     setCitationHighlight({ key: highlightKey, rectangles })
     if (rectangles?.length && !viewport.closest('[inert]')) {
       const openedCitation = `${documentId}:${documentGeneration}:${initialCitation.source_digest}`
@@ -428,46 +441,44 @@ export function ReaderView({
         </div>
       )}
 
-      {pdf &&
-        initialCitation &&
-        page === initialCitation.page &&
-        !locked &&
-        !gate.annotationsLocked && (
-          <section
-            aria-label="Verified selected source"
-            className="max-h-48 shrink-0 overflow-auto rounded-lg border border-line bg-surface p-3 text-sm"
-          >
-            <h2 className="font-semibold">Verified passage</h2>
-            {initialCitation.ca_mains_reference && (
-              <p className="text-xs text-muted">
-                Saved CA practice binding rechecked at opening, not proof of headline accuracy.
-              </p>
-            )}
-            {initialCitation.syllabus_reference && (
-              <p className="text-xs text-muted">
-                Owner mapping checked at opening; exact local source, not proof of official origin
-                or coverage.
-              </p>
-            )}
+      {canHighlight && initialCitation && (
+        <section
+          aria-label="Verified selected source"
+          className="max-h-48 shrink-0 overflow-auto rounded-lg border border-line bg-surface p-3 text-sm"
+        >
+          <h2 className="font-semibold">Verified passage</h2>
+          {initialCitation.ca_mains_reference && (
             <p className="text-xs text-muted">
-              Page {initialCitation.page} · paragraph {initialCitation.ordinal + 1} · extracted
-              character range {initialCitation.char_start}–{initialCitation.char_end}
+              Saved CA practice binding rechecked at opening, not proof of headline accuracy.
             </p>
-            <blockquote className="mt-2 whitespace-pre-wrap break-words">
-              {initialCitation.quote}
-            </blockquote>
-            <p className="mt-2 text-xs text-muted">
-              Exact indexed text and verified PDF edition, not a visual line number.
+          )}
+          {initialCitation.syllabus_reference && (
+            <p className="text-xs text-muted">
+              Owner mapping checked at opening; exact local source, not proof of official origin or
+              coverage.
             </p>
-            <p role="status" className="mt-1 text-xs text-muted">
-              {visibleHighlight?.rectangles
-                ? 'Unique on-page text-layer match.'
-                : visibleHighlight
-                  ? 'Verified quote; on-page text match unavailable.'
-                  : 'Checking the exact text layer…'}
-            </p>
-          </section>
-        )}
+          )}
+          <p className="text-xs text-muted">
+            Page {initialCitation.page} · paragraph {initialCitation.ordinal + 1} · extracted
+            character range {initialCitation.char_start}–{initialCitation.char_end}
+          </p>
+          <blockquote className="mt-2 whitespace-pre-wrap break-words">
+            {initialCitation.quote}
+          </blockquote>
+          <p className="mt-2 text-xs text-muted">
+            Exact indexed text and verified PDF edition, not a visual line number.
+          </p>
+          <p role="status" className="mt-1 text-xs text-muted">
+            {visibleHighlight?.rectangles
+              ? 'Unique on-page text-layer match.'
+              : visibleHighlight
+                ? askReference
+                  ? 'Exact line could not be located on this page. No text was highlighted.'
+                  : 'Verified quote; on-page text match unavailable.'
+                : 'Checking the exact text layer…'}
+          </p>
+        </section>
+      )}
       {pdf &&
         doc?.id === documentId &&
         doc.scanned &&

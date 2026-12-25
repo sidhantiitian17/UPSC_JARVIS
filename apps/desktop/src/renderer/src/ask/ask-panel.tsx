@@ -5,13 +5,73 @@ import { ApiError, api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { useGate } from '../gate/gate-host'
+import type { CheckedPassage } from '../reader/checked-source'
 import { TextOrigin } from '../reader/text-origin'
+import { useTimer } from '../timer/timer-context'
 
 type Schemas = components['schemas']
 type Turn = Schemas['AskTurn']
 type Passage = Schemas['AskPassage']
 type Chats = Schemas['AskChats']
-type Open = (passage: Passage) => void
+type Open = (passage: CheckedPassage, selectedQuote: string | null) => void
+
+const pdfSourceUnavailable =
+  'Exact PDF source is unavailable for this passage. Ask again for a current native-text source.'
+
+function openingCandidate(passage: Passage): CheckedPassage | null {
+  const source = passage.citation
+  if (
+    !source ||
+    passage.text_source != null ||
+    source.document_id !== passage.document_id ||
+    source.page !== passage.page ||
+    source.ordinal + 1 !== passage.paragraph ||
+    source.quote !== passage.text ||
+    typeof source.quote !== 'string' ||
+    !source.quote.trim() ||
+    source.quote.length > 1800 ||
+    ![source.document_id, source.chunk_id, source.page].every(
+      (n) => Number.isSafeInteger(n) && n > 0
+    ) ||
+    ![source.ordinal, source.char_start, source.char_end].every(
+      (n) => Number.isSafeInteger(n) && n >= 0
+    ) ||
+    source.char_end - source.char_start !== Array.from(source.quote).length ||
+    ![source.source_digest, source.book_sha256].every(
+      (digest) => typeof digest === 'string' && digest.length === 64 && /^[a-f0-9]+$/.test(digest)
+    )
+  )
+    return null
+  // Only transfer the known local index identity, not other metadata in the answer.
+  const {
+    document_id,
+    chunk_id,
+    source_digest,
+    book_sha256,
+    page,
+    ordinal,
+    char_start,
+    char_end,
+    quote
+  } = source
+  return {
+    document_id,
+    chunk_id,
+    source_digest,
+    book_sha256,
+    page,
+    ordinal,
+    char_start,
+    char_end,
+    quote
+  }
+}
+
+function sentenceQuote(raw: string, source: string): string | null {
+  return typeof raw === 'string' && raw.length <= 1800 && raw.trim() && source.includes(raw)
+    ? raw
+    : null
+}
 
 function problem(error: unknown): string {
   const detail = error instanceof ApiError ? (error.body as { detail?: unknown } | null)?.detail : 0
@@ -24,7 +84,7 @@ const place = (p: Passage): string => `${p.title}, page ${p.page}, paragraph ${p
 
 /** The passage as stored, with the exact words an answer rests on marked. */
 function Text({ text, quotes }: { text: string; quotes: string[] }): React.JSX.Element {
-  const quote = quotes.find((q) => text.includes(q))
+  const quote = quotes.find((q) => sentenceQuote(q, text) !== null)
   if (!quote) return <>{text}</>
   const at = text.indexOf(quote)
   return (
@@ -41,6 +101,12 @@ function Text({ text, quotes }: { text: string; quotes: string[] }): React.JSX.E
 
 function Answer({ turn, open }: { turn: Turn; open: Open }): React.JSX.Element {
   const cited = new Set(turn.sentences.map((s) => s.source))
+  const candidates = new Map(
+    turn.passages.map((p) => [
+      p.id,
+      turn.passages.filter((other) => other.id === p.id).length === 1 ? openingCandidate(p) : null
+    ])
+  )
   const shown =
     turn.status === 'answered' ? turn.passages.filter((p) => cited.has(p.id)) : turn.passages
   const heading = {
@@ -58,15 +124,16 @@ function Answer({ turn, open }: { turn: Turn; open: Open }): React.JSX.Element {
             <p className="leading-relaxed wrap-anywhere">
               {turn.sentences.map((s, i) => {
                 const passage = turn.passages.find((p) => p.id === s.source)
+                const candidate = candidates.get(s.source)
                 return (
                   <span key={i}>
                     {s.text}{' '}
-                    {passage && (
+                    {passage && candidate && (
                       <button
                         type="button"
                         className="rounded px-1 text-sm text-accent underline"
                         aria-label={`Open ${place(passage)}`}
-                        onClick={() => open(passage)}
+                        onClick={() => open(candidate, sentenceQuote(s.quote, candidate.quote))}
                       >
                         p. {passage.page}
                       </button>
@@ -97,24 +164,34 @@ function Answer({ turn, open }: { turn: Turn; open: Open }): React.JSX.Element {
           <section aria-label={heading} className="flex flex-col gap-2">
             <h4 className="text-sm font-semibold">{heading}</h4>
             <ul className="flex flex-col gap-2">
-              {shown.map((p) => (
-                <li key={p.id} className="rounded-lg border border-line p-3">
-                  <button
-                    type="button"
-                    className="text-left text-sm text-accent underline wrap-anywhere"
-                    onClick={() => open(p)}
-                  >
-                    {place(p)}
-                  </button>
-                  <TextOrigin chunk={p} />
-                  <blockquote className="mt-1 text-sm whitespace-pre-line wrap-anywhere">
-                    <Text
-                      text={p.text}
-                      quotes={turn.sentences.filter((s) => s.source === p.id).map((s) => s.quote)}
-                    />
-                  </blockquote>
-                </li>
-              ))}
+              {shown.map((p) => {
+                const candidate = candidates.get(p.id)
+                return (
+                  <li key={p.id} className="rounded-lg border border-line p-3">
+                    {candidate ? (
+                      <button
+                        type="button"
+                        className="text-left text-sm text-accent underline wrap-anywhere"
+                        onClick={() => open(candidate, candidate.quote)}
+                      >
+                        {place(p)}
+                      </button>
+                    ) : (
+                      <>
+                        <span className="text-sm wrap-anywhere">{place(p)}</span>
+                        <p className="text-sm text-muted">{pdfSourceUnavailable}</p>
+                      </>
+                    )}
+                    <TextOrigin chunk={p} />
+                    <blockquote className="mt-1 text-sm whitespace-pre-line wrap-anywhere">
+                      <Text
+                        text={p.text}
+                        quotes={turn.sentences.filter((s) => s.source === p.id).map((s) => s.quote)}
+                      />
+                    </blockquote>
+                  </li>
+                )
+              })}
             </ul>
           </section>
         )}
@@ -146,8 +223,15 @@ function Answer({ turn, open }: { turn: Turn; open: Open }): React.JSX.Element {
 
 /** Locked during recall, so that answers cannot be looked up; a fresh mount clears them from view. */
 export function AskPanel(): React.JSX.Element {
-  const { annotationsLocked, privacyRevision } = useGate()
-  if (annotationsLocked)
+  const { annotationsLocked, privacyRevision, privacyPending, privacyUncertain } = useGate()
+  const { state: timer } = useTimer()
+  if (privacyPending || privacyUncertain)
+    return (
+      <p role="status" className="text-sm text-muted">
+        Book questions are hidden while the privacy state is unresolved.
+      </p>
+    )
+  if (annotationsLocked || (timer.status === 'expired' && timer.kind === 'focus'))
     return (
       <p role="status" className="text-sm text-muted">
         Questions to your books open again after the recall gate.
@@ -157,7 +241,7 @@ export function AskPanel(): React.JSX.Element {
 }
 
 function Ask(): React.JSX.Element {
-  const { requestReader } = useGate()
+  const { requestReader, privacyRevision } = useGate()
   const input = useId()
   const [folded, setFolded] = useState(false)
   const [question, setQuestion] = useState('')
@@ -224,9 +308,16 @@ function Ask(): React.JSX.Element {
       setChats(left.chats)
       if (!id || id === chatId) setTurns([])
     })
-  const open: Open = (passage) => {
+  const open: Open = (passage, selectedQuote) => {
     setFolded(true)
-    requestReader({ documentId: passage.document_id, page: passage.page })
+    requestReader({
+      documentId: passage.document_id,
+      page: passage.page,
+      citation: {
+        ...passage,
+        ask_reference: { selected_quote: selectedQuote, privacy_revision: privacyRevision }
+      }
+    })
   }
 
   if (folded)

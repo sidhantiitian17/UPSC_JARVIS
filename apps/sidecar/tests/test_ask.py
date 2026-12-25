@@ -108,6 +108,56 @@ def test_best_passage_has_book_page_and_paragraph(app):
     assert all(p["title"] != "Geography Reader" for p in turn["passages"])
 
 
+def test_native_citation_carries_exact_opening_identity_and_rechecks_on_click(app):
+    app.local_model()
+    app.script.replies = [reply(SPEAKER)]
+    turn = app.ask()
+    passage = turn["passages"][0]
+    ref = passage["citation"]
+    assert ref["document_id"] == passage["document_id"] == app.polity
+    assert ref["page"] == passage["page"] == 2
+    assert ref["ordinal"] + 1 == passage["paragraph"]
+    assert ref["quote"] == passage["text"]
+    assert turn["sentences"][0]["quote"] in ref["quote"]
+    assert len(ref["book_sha256"]) == 64
+    locator = {key: ref[key] for key in ("document_id", "chunk_id", "source_digest")}
+    assert app.call("POST", "/library/compare/recheck", locator) == ref
+    (app.tmp_path / "Polity Reader.pdf").write_bytes(make_pdf(["Replacement page", MONEY]))
+    app.call("POST", "/library/compare/recheck", locator, status=409)
+
+
+@pytest.mark.parametrize("change", ("page", "sha256", "char_start", "scanned"))
+def test_existing_answer_does_not_rebind_to_same_text_with_changed_source(app, change):
+    turn = app.ask()
+    changes = {
+        "page": "update chunk set page=3 where document_id=? and page=2",
+        "sha256": "update document set sha256=printf('%064d', 0) where id=?",
+        "char_start": "update chunk set char_start=char_start+1 where document_id=? and page=2",
+        "scanned": "update document set scanned=1 where id=?",
+    }
+    app.state.conn.execute(changes[change], (app.polity,))
+    (read,) = app.call("GET", f"/ask/chats/{turn['chat_id']}")["turns"]
+    assert not read["passages"] and not read["sentences"] and read["gone"] == 1
+
+
+def test_legacy_unbound_chat_does_not_mint_a_citation_on_reopen(app):
+    turn = app.ask()
+    conn = app.state.conn
+    row = conn.execute("select result_json from ask_turn where id=?", (turn["id"],)).fetchone()
+    saved = json.loads(row[0])
+    for passage in saved["passages"]:
+        passage.pop("source_digest", None)
+    conn.execute("update ask_turn set result_json=? where id=?", (json.dumps(saved), turn["id"]))
+    (read,) = app.call("GET", f"/ask/chats/{turn['chat_id']}")["turns"]
+    assert read["passages"][0]["citation"] is None
+
+
+def test_scanned_text_remains_readable_but_cannot_point_to_a_native_line(app):
+    app.state.conn.execute("update document set scanned=1 where id=?", (app.polity,))
+    passage = app.ask()["passages"][0]
+    assert passage["text"] and passage["text_source"] == "ocr" and passage["citation"] is None
+
+
 def test_a_question_the_books_do_not_cover(app):
     app.local_model()
     turn = app.ask("Who won the cricket world cup in 1983?")

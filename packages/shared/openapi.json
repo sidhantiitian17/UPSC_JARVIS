@@ -1691,6 +1691,17 @@
       },
       "AskPassage": {
         "properties": {
+          "citation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparedPassage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Indexed source binding; exact local PDF bytes must be rechecked on opening."
+          },
           "confidence": {
             "anyOf": [
               {
