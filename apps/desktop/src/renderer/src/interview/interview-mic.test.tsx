@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { InterviewScreen } from '../screens/interview-screen'
 
@@ -9,6 +9,7 @@ const gate = vi.hoisted(() => ({
 }))
 vi.mock('../gate/gate-host', () => ({ useGate: () => gate }))
 afterEach(() => {
+  cleanup()
   vi.unstubAllGlobals()
   gate.privacyRevision = 2
 })
@@ -81,8 +82,64 @@ it('replays only on the current question and releases the mic', async () => {
   expect(await screen.findByLabelText('Recorded answer')).toHaveAttribute('src', 'blob:answer')
   expect(end).toHaveBeenCalled()
   expect(start).toHaveBeenCalledWith(expect.objectContaining({ consent: true }))
-  expect(stop).toHaveBeenCalled()
+  expect(stop.mock.calls[0]).toHaveLength(1)
   fireEvent.click(screen.getByText('Next question (clears draft)'))
   expect(revoke).toHaveBeenCalledWith('blob:answer')
   expect(screen.queryByLabelText('Recorded answer')).toBeNull()
+})
+
+it.each(['success', 'unavailable', 'discard'])('handles opted-in analysis: %s', async (path) => {
+  const { capture, record, stop } = open()
+  vi.stubGlobal('URL', { createObjectURL: () => 'blob:a', revokeObjectURL: vi.fn() })
+  vi.stubGlobal(
+    'OfflineAudioContext',
+    class {
+      async decodeAudioData(): Promise<{ getChannelData: () => Float32Array }> {
+        return { getChannelData: () => new Float32Array([0.5, -0.5]) }
+      }
+    }
+  )
+  vi.stubGlobal(
+    'Blob',
+    class {
+      size = 4
+      async arrayBuffer(): Promise<ArrayBuffer> {
+        return new ArrayBuffer(4)
+      }
+    }
+  )
+  capture.mockResolvedValue({ getTracks: () => [] })
+  const pending = Promise.withResolvers<unknown>()
+  stop.mockReturnValue(pending.promise)
+  const result = {
+    kind: 'transcribed',
+    text: 'Um, yes.',
+    wpm: 60,
+    pauses: 1,
+    fillers: ['Um'],
+    pitchVariationHz: 12
+  }
+  fireEvent.click(screen.getByLabelText(/analyse locally/i))
+  fireEvent.click(record)
+  fireEvent.click(await screen.findByText('Stop recording'))
+  await waitFor(() => expect(stop).toHaveBeenCalled())
+  expect(Array.from(new Int16Array(stop.mock.calls[0][1]))).toEqual([16384, -16384])
+  if (path === 'discard') {
+    fireEvent.click(screen.getByText('Discard recording'))
+    await act(async () => pending.resolve(result))
+    expect(screen.queryByText('Um, yes.')).toBeNull()
+    return
+  }
+  if (path === 'unavailable') {
+    await act(async () => pending.resolve({ kind: 'unavailable' }))
+    expect(screen.getByText(/local analysis unavailable/)).toBeVisible()
+    expect(screen.getByLabelText('Recorded answer')).toBeVisible()
+    return
+  }
+  await act(async () => pending.resolve(result))
+  expect(await screen.findByText('Um, yes.')).toBeVisible()
+  expect(screen.getByText(/60 wpm.*1 pauses.*1 fillers.*12 Hz/)).toBeVisible()
+  expect(screen.getByLabelText('Private answer draft')).toHaveValue('')
+  fireEvent.click(screen.getByText('Discard recording'))
+  expect(screen.queryByText('Um, yes.')).toBeNull()
 })

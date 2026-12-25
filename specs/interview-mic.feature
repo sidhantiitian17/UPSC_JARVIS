@@ -9,3 +9,14 @@ Feature: Private spoken rehearsal
     Given microphone access is disabled, denied or missing
     When I try to record
     Then my editable typed draft is preserved and I can continue
+
+  Scenario: Analyse one recording offline
+    Given I opt in to local analysis before recording
+    When I stop speaking with the local model installed
+    Then I see a transcript, words per minute, internal pauses, likely fillers and pitch variation
+    And my typed answer stays unchanged
+    And discarding also clears pending or completed results
+
+  Scenario: No local recognizer
+    When I stop an opted-in recording without a configured model
+    Then playback and typing still work without downloading anything

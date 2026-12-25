@@ -1,3 +1,4 @@
+import type { SpokenAnswer } from '@jarvis/shared'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useGate } from '../gate/gate-host'
 
@@ -24,6 +25,8 @@ function VoiceDraft({
   generation: number
 }): React.JSX.Element {
   const [consent, setConsent] = useState(false)
+  const [analyse, setAnalyse] = useState(false)
+  const [analysis, setAnalysis] = useState<SpokenAnswer | 'pending' | 'failed'>()
   const [error, setError] = useState(false)
   const [phase, setPhase] = useState<'idle' | 'starting' | 'recording' | 'stopping' | 'review'>(
     'idle'
@@ -36,6 +39,8 @@ function VoiceDraft({
     cleanup.current?.()
     cleanup.current = undefined
     stop.current = undefined
+    setAnalyse(false)
+    setAnalysis(undefined)
     setUrl('')
     setPhase('idle')
     setConsent(false)
@@ -109,11 +114,27 @@ function VoiceDraft({
       current.onstop = () => {
         if (!active) return
         release()
-        void api.stop(turn).catch(() => {})
         if (!chunks.length) return fail()
-        preview = URL.createObjectURL(new Blob(chunks, { type: current.mimeType }))
+        const clip = new Blob(chunks, { type: current.mimeType })
+        preview = URL.createObjectURL(clip)
         setUrl(preview)
         setPhase('review')
+        if (!analyse) {
+          void api.stop(turn).catch(() => {})
+          return
+        }
+        setAnalysis('pending')
+        void pcm16(clip)
+          .then(async (pcm) => {
+            if (!active) return
+            const result = await api.stop(turn, pcm)
+            if (active) setAnalysis(result.kind === 'transcribed' ? result : 'failed')
+          })
+          .catch(() => {
+            if (!active) return
+            void api.cancel(turn).catch(() => {})
+            setAnalysis('failed')
+          })
       }
       stop.current = () => {
         if (!active) return
@@ -137,8 +158,8 @@ function VoiceDraft({
     >
       <p className="font-medium">Spoken answer · local preview</p>
       <p className="text-muted">
-        Requires owner opt-in. Up to 60 seconds for playback only. Nothing is uploaded or
-        transcribed. Changing questions, leaving or switching windows clears audio.
+        Requires owner opt-in. Up to 60 seconds. Nothing is uploaded. Changing questions, leaving or
+        switching windows clears audio and results.
       </p>
       {phase === 'idle' && (
         <>
@@ -149,6 +170,14 @@ function VoiceDraft({
               onChange={(e) => setConsent(e.target.checked)}
             />
             Allow microphone for this answer
+          </label>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={analyse}
+              onChange={(e) => setAnalyse(e.target.checked)}
+            />
+            Analyse locally after recording (requires offline speech model)
           </label>
           <button
             className={button}
@@ -172,6 +201,28 @@ function VoiceDraft({
                 : ''}
       </div>
       {url && <audio controls aria-label="Recorded answer" src={url} />}
+      <div aria-live="polite">
+        {analysis === 'pending'
+          ? 'Analysing on this device…'
+          : analysis === 'failed'
+            ? 'No speech detected or local analysis unavailable. Check the offline model.'
+            : analysis && (
+                <>
+                  <p className="font-medium">Local transcript · estimate</p>
+                  <p>{analysis.text}</p>
+                  <p>
+                    {analysis.wpm} wpm · {analysis.pauses} pauses (≥0.5 s) ·{' '}
+                    {analysis.fillers.length} fillers · Pitch variation:{' '}
+                    {analysis.pitchVariationHz === null
+                      ? 'unavailable'
+                      : analysis.pitchVariationHz + ' Hz'}
+                  </p>
+                  {!!analysis.fillers.length && (
+                    <p>Possible fillers: {analysis.fillers.join(', ')}</p>
+                  )}
+                </>
+              )}
+      </div>
       <div className="flex gap-2">
         {phase === 'recording' && (
           <button type="button" className={button} onClick={() => stop.current?.()}>
@@ -186,4 +237,12 @@ function VoiceDraft({
       </div>
     </section>
   )
+}
+
+async function pcm16(clip: Blob): Promise<ArrayBuffer> {
+  const context = new OfflineAudioContext(1, 1, 16000)
+  const audio = await context.decodeAudioData(await clip.arrayBuffer())
+  const channel = audio.getChannelData(0).subarray(0, 60 * 16000)
+  return Int16Array.from(channel, (sample) => Math.max(-32768, Math.min(32767, sample * 32768)))
+    .buffer
 }
