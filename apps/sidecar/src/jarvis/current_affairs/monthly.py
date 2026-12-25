@@ -13,6 +13,7 @@ from pydantic import BaseModel
 
 from jarvis.current_affairs import tracker
 from jarvis.current_affairs.feeds import Source
+from jarvis.current_affairs.origin import PROVENANCE_SQL, Provenance
 from jarvis.current_affairs.related import LINK_KIND, SOURCE_TYPE
 from jarvis.current_affairs.service import IST
 
@@ -36,7 +37,7 @@ class MonthlyEntry(BaseModel):
     url: str
     published_at: str
     publication_date_ist: date
-    provenance: Literal["owner_supplied_snapshot"] = "owner_supplied_snapshot"
+    provenance: Provenance
     category: tracker.Category | None
     syllabus_links: list[SyllabusLink]
 
@@ -109,7 +110,7 @@ def _markdown(month: str, items: list[MonthlyEntry], total: int, start: int, end
         coverage,
         partial,
         "Live local snapshot at load time, not a complete news record.",
-        "Owner-supplied metadata only. Categories and syllabus links are owner choices, "
+        "Headline metadata only. Categories and syllabus links are owner choices, "
         "not verified article facts or legal status.",
         "Private notes, revisit dates and local passage excerpts are excluded.",
     ]
@@ -123,6 +124,7 @@ def _markdown(month: str, items: list[MonthlyEntry], total: int, start: int, end
                 [
                     f"- {_literal(item.title)}",
                     f"  - {_literal(item.source_name)} · {item.publication_date_ist.isoformat()} IST",
+                    f"  - Origin: {'Live feed' if item.provenance == 'live_feed' else 'Local snapshot'}",
                     f"  - Source URL: {_code(item.url)}",
                 ]
             )
@@ -143,8 +145,8 @@ def review(
     total = conn.execute(f"SELECT count(*) FROM current_affairs_entry WHERE {where}", params).fetchone()[0]
     rows = conn.execute(
         f"""
-        SELECT source_id, url_key, url, title, published_at
-        FROM current_affairs_entry WHERE {where}
+        SELECT source_id, url_key, url, title, published_at, {PROVENANCE_SQL}
+        FROM current_affairs_entry e WHERE {where}
         ORDER BY published_at DESC, url_key ASC, source_id ASC LIMIT ? OFFSET ?
         """,
         (*params, limit, offset),
@@ -154,6 +156,7 @@ def review(
         MonthlyEntry(
             source_id=row["source_id"],
             source_name=sources[row["source_id"]].name,
+            provenance=row["provenance"],
             title=row["title"],
             url=row["url"],
             published_at=row["published_at"],

@@ -4,9 +4,8 @@ from fastapi.testclient import TestClient
 
 from jarvis.app import create_app
 from jarvis.current_affairs.feeds import MAX_FEED_BYTES, load_sources
+from tests.test_current_affairs import AUTH, TOKEN
 
-TOKEN = "x" * 32
-AUTH = {"Authorization": f"Bearer {TOKEN}"}
 PATH = "/current-affairs/refresh"
 SOURCE = "pib-press-releases"
 BODY = {"source_id": SOURCE, "opt_in": True}
@@ -129,3 +128,43 @@ def test_first_origin_survives_restart_and_duplicate_imports(tmp_path, controlle
         with state.lock:
             state.conn.execute("delete from current_affairs_entry")
             assert state.conn.execute("select count(*) from ca_live_origin").fetchone()[0] == 0
+
+
+def test_january_review_preserves_mixed_origins(client, controlled):
+    controlled[1].extend([(200, ALLOW), (200, RSS)])
+    assert client.post(PATH, json=BODY, headers=AUTH).json()["imported"] == 1
+    base = "/current-affairs"
+    offline = RSS.replace(b"PRID=1", b"PRID=2").replace(b"Local headline", b"Offline headline")
+    assert client.post(
+        f"{base}/import/{SOURCE}", content=offline, headers={**AUTH, "Content-Type": "application/xml"}
+    ).json()["inserted"] == 1
+    review = client.get(f"{base}/monthly?month=2027-01", headers=AUTH).json()
+    assert [item["provenance"] for item in review["items"]] == ["live_feed", "owner_supplied_snapshot"]
+    assert review["items"][0]["publication_date_ist"] == "2027-01-01"
+    compilation = client.get(f"{base}/monthly/compilation?month=2027-01", headers=AUTH).json()
+    for result in (review, compilation):
+        assert "Owner-supplied metadata only" not in result["markdown"]
+        assert "Origin: Live feed" in result["markdown"]
+        assert "Origin: Local snapshot" in result["markdown"]
+
+
+def test_live_study_views(client, controlled):
+    from tests.test_current_affairs_places import pin
+    from tests.test_current_affairs_tracker import save
+
+    controlled[1].extend([(200, ALLOW), (200, RSS)])
+    assert client.post(PATH, json=BODY, headers=AUTH).json()["imported"] == 1
+    base = "/current-affairs"
+    item = client.get(f"{base}/digest", headers=AUTH).json()["items"][0]
+    ref = {k: item[k] for k in ("source_id", "url")}
+    place = pin(client, {**ref, "title": item["title"], "published_at": item["published_at"]}).json()
+    brief = client.get(f"{base}/study-brief?day=2027-01-01", headers=AUTH).json()
+    views = [
+        place,
+        client.get(f"{base}/places", headers=AUTH).json()["items"][0],
+        brief["groups"][0]["items"][0],
+        client.post(f"{base}/related", headers=AUTH, json=ref).json(),
+        client.post(f"{base}/reading", headers=AUTH, json={}).json()["items"][0],
+        save(client, **ref).json(),
+    ]
+    assert [view["provenance"] for view in views] == ["live_feed"] * len(views)

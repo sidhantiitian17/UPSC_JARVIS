@@ -23,3 +23,8 @@ Feature: Explicit current-affairs refresh (WU-P06-001b)
     Then consent resets and the digest labels live and offline headlines separately
     And the original provenance survives duplicates and restart
     And unapproved sources offer no live action
+
+  Scenario: Follow the first import through derived views
+    Given a live item published at 18:31 UTC on 31 December and a local snapshot
+    Then the January IST review and compilation identify each origin separately
+    And reading, study links, brief, tracker and place pins retain the live origin

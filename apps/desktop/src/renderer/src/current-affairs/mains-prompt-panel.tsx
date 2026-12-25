@@ -61,7 +61,8 @@ function validPreview(p: Preview, input: Input, node: Target, chunk: Target): bo
     (Object.keys(input) as (keyof Input)[]).every((key) => p[key] === input[key]) &&
     p.headline?.source_id === input.source_id &&
     p.headline?.url === input.url &&
-    p.headline?.provenance === 'owner_supplied_snapshot' &&
+    (p.headline.provenance === 'owner_supplied_snapshot' ||
+      p.headline.provenance === 'live_feed') &&
     typeof p.headline.title === 'string' &&
     !!p.headline.title.trim() &&
     p.node_title === node.title &&

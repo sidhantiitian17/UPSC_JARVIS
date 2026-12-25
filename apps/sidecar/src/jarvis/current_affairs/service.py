@@ -6,15 +6,11 @@ import sqlite3
 from datetime import UTC, date, datetime, time, timedelta, timezone
 
 from jarvis.current_affairs.feeds import Entry, Source
+from jarvis.current_affairs.origin import PROVENANCE_SQL
 from jarvis.current_affairs.related import LINK_KIND, SOURCE_TYPE
 from jarvis.db.migrate import transaction
 
 IST = timezone(timedelta(hours=5, minutes=30))
-
-
-_PROVENANCE = """CASE WHEN EXISTS (
-    SELECT 1 FROM ca_live_origin o WHERE o.source_id=e.source_id AND o.url_key=e.url_key
-) THEN 'live_feed' ELSE 'owner_supplied_snapshot' END AS provenance"""
 
 
 def save_entries(
@@ -48,7 +44,7 @@ def list_entries(
     params.append(limit)
     rows = conn.execute(
         f"""
-        SELECT source_id, url, title, published_at, {_PROVENANCE}
+        SELECT source_id, url, title, published_at, {PROVENANCE_SQL}
         FROM current_affairs_entry e {where}
         ORDER BY published_at DESC, url_key ASC, source_id ASC
         LIMIT ?
@@ -78,7 +74,8 @@ def syllabus_headlines(
     params = (*sources, SOURCE_TYPE, LINK_KIND, node_id)
     total = conn.execute(f"SELECT count(*) FROM current_affairs_entry e WHERE {where}", params).fetchone()[0]
     rows = conn.execute(
-        f"""SELECT source_id,url,title,published_at,{_PROVENANCE} FROM current_affairs_entry e WHERE {where}
+        f"""SELECT source_id,url,title,published_at,{PROVENANCE_SQL}
+        FROM current_affairs_entry e WHERE {where}
         ORDER BY published_at DESC,url_key ASC,source_id ASC LIMIT ? OFFSET ?""",
         (*params, limit, (page - 1) * limit),
     ).fetchall()
@@ -112,7 +109,7 @@ def practice_queue(
     params = (*sources, *bounds, SOURCE_TYPE, LINK_KIND)
     total = conn.execute(f"SELECT count(*) FROM current_affairs_entry e WHERE {where}", params).fetchone()[0]
     rows = conn.execute(
-        f"""SELECT source_id,url_key,url,title,published_at,{_PROVENANCE}
+        f"""SELECT source_id,url_key,url,title,published_at,{PROVENANCE_SQL}
         FROM current_affairs_entry e WHERE {where}
         ORDER BY published_at DESC,url_key ASC,source_id ASC LIMIT ? OFFSET ?""",
         (*params, limit, (page - 1) * limit),

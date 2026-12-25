@@ -15,14 +15,7 @@ const nodeId = (value: unknown): value is string =>
   typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,79}$/.test(value)
 
 type EditionStatus = components['schemas']['EditionStatus']
-export type Headline = {
-  source_id: string
-  source_name: string
-  url: string
-  title: string
-  published_at: string
-  provenance: 'owner_supplied_snapshot'
-}
+export type Headline = components['schemas']['EditionHeadline']
 export type EditionTag = { node_id: string; title: string; edition?: EditionStatus }
 type Preview = {
   proposal_token: string
@@ -264,7 +257,12 @@ export function EditionConfirmation({
               {preview.headline.source_name} · {preview.headline.title}
             </dd>
             <dd>{preview.headline.url}</dd>
-            <dd>{preview.headline.published_at} · Owner-supplied snapshot</dd>
+            <dd>
+              {preview.headline.published_at} ·{' '}
+              {preview.headline.provenance === 'live_feed'
+                ? 'Live feed'
+                : 'Owner-supplied snapshot'}
+            </dd>
             <dt className="font-medium">Current local ontology generation</dt>
             <dd className="font-mono break-all text-xs">{preview.ontology_generation}</dd>
             <dt className="font-medium">Roster SHA-256</dt>

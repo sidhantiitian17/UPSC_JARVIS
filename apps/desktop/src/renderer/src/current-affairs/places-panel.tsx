@@ -13,7 +13,7 @@ type Pin = Ref & {
   longitude: number
   source_current: boolean
   classification: 'owner-entered'
-  provenance: 'owner_supplied_snapshot'
+  provenance: Headline['provenance']
 }
 const PATH = '/current-affairs/places'
 const field = 'mt-1 w-full rounded-lg border border-line bg-app-bg p-2 text-sm'

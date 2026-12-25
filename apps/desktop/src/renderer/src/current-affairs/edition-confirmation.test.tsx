@@ -69,6 +69,15 @@ function setup(value = tag): { api: Mock<FixtureApi>; onRefresh: Mock<() => void
   return { api, onRefresh }
 }
 afterEach(() => vi.unstubAllGlobals())
+it('labels a live headline without attributing it to an owner snapshot', async () => {
+  const live = { ...headline, provenance: 'live_feed' as const }
+  vi.stubGlobal('jarvis', {
+    api: async () => ({ status: 200, body: { ...preview(), headline: live } })
+  })
+  render(<EditionConfirmation headline={live} tag={tag} onRefresh={vi.fn()} />)
+  await openPreview()
+  expect(screen.getByText(/· Live feed/)).toBeVisible()
+})
 async function openPreview(): Promise<void> {
   fireEvent.click(screen.getByRole('button', { name: `Preview current edition for ${tag.title}` }))
   await screen.findByRole('heading', { name: 'Review the current loaded local edition' })
