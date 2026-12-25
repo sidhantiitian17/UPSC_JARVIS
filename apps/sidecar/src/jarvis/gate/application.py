@@ -17,10 +17,10 @@ from typing import TYPE_CHECKING
 
 from jarvis.db.migrate import transaction
 from jarvis.gate.evidence import frozen_membership
-from jarvis.gate.fallback import cloze_questions
 from jarvis.gate.generate import range_chunks, target_count
 from jarvis.gate.mix import application_target
 from jarvis.gate.questions import exact_quote, validate_batch
+from jarvis.gate.recall import recall_questions
 from jarvis.llm.client import AIUnavailable
 from jarvis.llm.types import Message
 from jarvis.study.sessions import SessionConflict
@@ -256,9 +256,7 @@ class ApplicationPart:
         ][: plan.need]
         if not plan.reading:
             conn.executemany("delete from gate_application where id=?", [(i,) for i in plan.stale])
-            blanks = cloze_questions(
-                plan.chunks, plan.need - len(fresh), plan.seen, seed=session_id, spread=True
-            )
+            blanks = recall_questions(plan.chunks, plan.need - len(fresh), plan.seen, seed=session_id)
             fresh += [
                 {**q, "kind": "blank", "chunk_sha256": _sha(text[q["source_chunk_id"]])} for q in blanks
             ]
