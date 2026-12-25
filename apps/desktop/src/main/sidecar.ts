@@ -62,7 +62,8 @@ export async function startSidecar(cfg: SidecarConfig, deps: SidecarDeps): Promi
   const token = deps.makeToken()
   const baseUrl = `http://127.0.0.1:${port}`
   const child = deps.spawn(cfg.command, cfg.args(port), {
-    env: { ...(cfg.baseEnv ?? {}), JARVIS_TOKEN: token },
+    // The sidecar stops itself when this process is gone (force-kill cannot run the stop path below).
+    env: { ...(cfg.baseEnv ?? {}), JARVIS_TOKEN: token, JARVIS_PARENT_PID: String(process.pid) },
     cwd: cfg.cwd
   })
   let exited: number | null | undefined
