@@ -21094,6 +21094,11 @@
             ],
             "title": "Answer Receipt"
           },
+          "first_response_only": {
+            "default": false,
+            "title": "First Response Only",
+            "type": "boolean"
+          },
           "rating": {
             "maximum": 4.0,
             "minimum": 1.0,
@@ -22965,6 +22970,11 @@
             "minimum": 0.0,
             "title": "Chosen Index",
             "type": "integer"
+          },
+          "first_response_only": {
+            "default": false,
+            "title": "First Response Only",
+            "type": "boolean"
           },
           "resume": {
             "default": false,
@@ -53753,6 +53763,31 @@
           }
         },
         "summary": "Get Risk",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/review/shutdown": {
+      "get": {
+        "operationId": "get_shutdown_queue_review_shutdown_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReviewCard"
+                  },
+                  "title": "Response Get Shutdown Queue Review Shutdown Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Shutdown Queue",
         "tags": [
           "review"
         ]
