@@ -1,4 +1,4 @@
-import type { components } from '@jarvis/shared'
+import { featureRequests, type components } from '@jarvis/shared'
 import { ApiError, api } from '../../api/client'
 
 type Schemas = components['schemas']
@@ -16,8 +16,11 @@ export const saveRepair = (
   options: string[]
 ): Promise<Schemas['PyqOut']> =>
   api('PUT', `/pyq/repair-queue/${encodeURIComponent(id)}`, { stem, options, compared: true })
-export const rereadBooklet = (year: number, paper: string): Promise<Schemas['RereadOut']> =>
-  api('POST', '/pyq/repair/booklet', { year, paper })
+export const rereadBooklet = (year: number, paper: string): Promise<Schemas['RereadOut']> => {
+  if (paper !== 'gs-paper-1' && paper !== 'csat') throw new Error('Unsupported paper')
+  const request = featureRequests.recover({ year, paper })
+  return api(request.method, request.path, request.body)
+}
 
 export const listAnswerKeys = (): Promise<AppliedKey[]> => api('GET', '/pyq/answer-keys')
 export const previewAnswerKey = (key: AnswerKeyInput): Promise<AnswerKeyPreview> =>
