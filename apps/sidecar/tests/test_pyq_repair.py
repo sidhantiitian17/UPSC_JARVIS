@@ -44,15 +44,21 @@ def save(client, qid, **changes):
     return client.put(f"/pyq/repair-queue/{qid}", json=body)
 
 
-def test_queue_goes_one_by_one_and_saving_never_verifies(local):
+@pytest.fixture
+def cached_page(monkeypatch):
+    monkeypatch.setattr("jarvis.pyq.booklets.read_cached_booklet", lambda *_: b"pdf")
+    monkeypatch.setattr("jarvis.library.extract.extract_selected_pages", lambda *_: {2: ""})
+
+
+def test_queue_goes_one_by_one_and_saving_never_verifies(local, cached_page):
     client, conn = local
-    add(conn, 1)  # clean, so never in the queue
+    clean = add(conn, 1)  # Even clean pinned questions need comparison.
     lost = add(conn, 2, status="failed", raw="2. Which m")
     other = add(conn, 3, status="failed")
     recovered = add(conn, 4, raw="4. Which metal")
 
     first = client.get("/pyq/repair-queue?kind=failed").json()
-    assert first["counts"] == {"compare": 1, "failed": 2, "minor": 0}
+    assert first["counts"] == {"compare": 2, "failed": 2, "minor": 0}
     assert first["question"]["id"] == lost and first["question"]["raw_text"] == "2. Which m"
     assert first["booklet"] == "gs25"
     assert client.get(f"/pyq/repair-queue?kind=failed&after={lost}").json()["question"]["id"] == other
@@ -60,7 +66,8 @@ def test_queue_goes_one_by_one_and_saving_never_verifies(local):
     saved = save(client, lost).json()
     assert saved["status"] == "reviewed" and saved["review_flags"] == [] and saved["answer"] is None
     assert client.get("/pyq/repair-queue?kind=failed").json()["question"]["id"] == other
-    assert client.get("/pyq/repair-queue?kind=compare").json()["question"]["id"] == recovered
+    assert client.get("/pyq/repair-queue?kind=compare").json()["question"]["id"] == clean
+    assert client.get(f"/pyq/repair-queue?kind=compare&after={clean}").json()["question"]["id"] == recovered
 
 
 def test_queue_save_needs_the_comparison_and_whole_text(local):
@@ -83,7 +90,7 @@ def test_a_booklet_of_another_edition_is_not_offered(local):
     [{"options": ["Iron", "Iron", "Gold", "Tin"]}, {"raw": "7. Which metal"}],
     ids=["duplicate", "recovered"],
 )
-def test_held_question_cannot_be_verified_until_reviewed(local, fault):
+def test_held_question_cannot_be_verified_until_reviewed(local, fault, cached_page):
     client, conn = local
     qid = add(conn, 7, **fault)
     refused = client.post(f"/pyq/questions/{qid}/verify")
@@ -189,3 +196,16 @@ def test_csat_practice_is_scored_only_after_verification(local):
     assert attempt() == "unscored"
     assert client.post(f"/pyq/questions/{qid}/verify").status_code == 200
     assert attempt() == "correct"
+
+
+def test_empty_bank_reread_requires_cached_page_and_comparison(local):
+    client, conn = local
+    qid = "PRE-2025-GS1-001"
+    repair.reread(conn, 2025, "gs-paper-1", [Block(3, 3, printed(1))])
+    assert get_question(conn, qid)["source_url"] == URL
+    assert save(client, qid).status_code == 422
+    path = f"/pyq/questions/{qid}"
+    assert client.put(path, json={"stem": "Edited without comparison"}).is_success
+    refused = client.post(path + "/verify")
+    assert refused.status_code == 422 and "Compare this exact question" in refused.json()["detail"]
+    assert get_question(conn, qid)["status"] != "verified"
