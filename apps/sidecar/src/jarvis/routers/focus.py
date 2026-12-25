@@ -1,13 +1,22 @@
 from __future__ import annotations
 
-import json
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from jarvis.focus.service import add_samples, day_hours, local_date, summary
+from jarvis.focus.service import (
+    add_samples,
+    app_rules,
+    day_hours,
+    doomscroll_enabled,
+    focus_guard_enabled,
+    local_date,
+    planned_window,
+    summary,
+    validate_samples,
+)
 from jarvis.state import AppState
 
 
@@ -17,6 +26,10 @@ class Sample(BaseModel):
     ts: str | None = None
     category: Literal["study", "neutral", "distraction"]
     app: str = Field(min_length=1, max_length=80)
+    # Where the sample was taken: inside a focus block, or inside today's planned
+    # study window (doomscroll detector). The sidecar validates both opt-ins and,
+    # for "planned", that the timestamp really falls in the planned window.
+    context: Literal["session", "planned"] = "session"
 
     @field_validator("ts")
     @classmethod
@@ -50,12 +63,16 @@ class DayOut(BaseModel):
     study_minutes: float
     neutral_minutes: float
     distraction_minutes: float
+    session_distraction_minutes: float
+    planned_distraction_minutes: float
 
 
 class TotalsOut(BaseModel):
     study_minutes: float
     neutral_minutes: float
     distraction_minutes: float
+    session_distraction_minutes: float
+    planned_distraction_minutes: float
 
 
 class AppMinutes(BaseModel):
@@ -65,36 +82,69 @@ class AppMinutes(BaseModel):
 
 class FocusSummaryOut(BaseModel):
     enabled: bool
+    doomscroll_enabled: bool
     days: list[DayOut]
     totals: TotalsOut
     top_distraction_apps: list[AppMinutes]
 
 
+class AppRuleOut(BaseModel):
+    app: str
+    category: Literal["study", "neutral", "distraction"]
+
+
+class PlannedWindowOut(BaseModel):
+    start: str
+    end: str
+
+
+class DoomscrollOut(BaseModel):
+    """What the desktop watcher needs: the second opt-in, the owner's app rules,
+    and today's planned window (only while the detector is on)."""
+
+    enabled: bool
+    app_rules: list[AppRuleOut]
+    planned_window: PlannedWindowOut | None
+
+
 def build_router(state: AppState) -> APIRouter:
     router = APIRouter(prefix="/focus", tags=["focus"])
-
-    def enabled() -> bool:
-        row = state.conn.execute(
-            "select value_json from setting where key = 'focus_guard_enabled'"
-        ).fetchone()
-        return bool(row and json.loads(row["value_json"]))
 
     @router.post("/samples", response_model=StoredOut)
     def post_samples(body: SamplesIn) -> dict:
         with state.lock:
-            if not enabled():
-                raise HTTPException(status_code=409, detail="Focus Guard is off, so no samples are stored.")
-            return {"stored": add_samples(state.conn, [s.model_dump() for s in body.samples])}
+            samples = [s.model_dump() for s in body.samples]
+            refusal = validate_samples(state.conn, samples)
+            if refusal:
+                raise HTTPException(status_code=409, detail=refusal)
+            return {"stored": add_samples(state.conn, samples)}
 
     @router.get("/day", response_model=FocusDayView)
     def get_day(day: date) -> dict:
         with state.lock:
-            active = enabled()
+            active = focus_guard_enabled(state.conn)
             return {"enabled": active, "hours": day_hours(state.conn, day) if active else []}
 
     @router.get("/summary", response_model=FocusSummaryOut)
     def get_summary(days: int = Query(7, ge=1, le=31)) -> dict:
         with state.lock:
-            return {"enabled": enabled(), **summary(state.conn, days)}
+            return {
+                "enabled": focus_guard_enabled(state.conn),
+                "doomscroll_enabled": doomscroll_enabled(state.conn),
+                **summary(state.conn, days),
+            }
+
+    @router.get("/doomscroll", response_model=DoomscrollOut)
+    def get_doomscroll() -> dict:
+        with state.lock:
+            enabled = doomscroll_enabled(state.conn)
+            window = planned_window(state.conn, datetime.now(UTC).astimezone().date()) if enabled else None
+            return {
+                "enabled": enabled,
+                "app_rules": app_rules(state.conn),
+                "planned_window": (
+                    {"start": window[0].isoformat(), "end": window[1].isoformat()} if window else None
+                ),
+            }
 
     return router

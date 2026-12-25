@@ -74,8 +74,8 @@ _CATEGORIES = {
     },
     "review": {
         "title": "Review cards",
-        "description": "Spaced-repetition cards, review history, observed objective first-response evidence and card-generation exposure markers.",
-        "warning": "Cards for questions you got wrong will no longer come back. This also deletes their recorded delayed-retrieval evidence.",
+        "description": "Spaced-repetition cards, review history, observed objective first-response evidence, card-generation exposure markers and weekly consolidation tests with their stored practice results.",
+        "warning": "Cards for questions you got wrong will no longer come back. This also deletes their recorded delayed-retrieval evidence and every weekly consolidation test and result.",
     },
     "focus": {
         "title": "Focus Guard samples",
@@ -150,7 +150,8 @@ def _counts(conn: sqlite3.Connection) -> dict[str, int]:
         + count_non_gs_papers(conn),
         "mains_questions": _count(conn, "select count(*) from mains_question"),
         "opinion_bank": opinion_bank.count(conn),
-        "review": _count(conn, "select count(*) from card"),
+        "review": _count(conn, "select count(*) from card")
+        + _count(conn, "select count(*) from weekly_test"),
         "ai_cache": _count(conn, "select count(*) from llm_cache")
         + _count(conn, "select count(*) from llm_usage")
         + _count(conn, "select count(*) from llm_queue")
@@ -275,6 +276,8 @@ def delete_category(conn: sqlite3.Connection, category: str) -> None:
             opinion_bank.clear(conn)
         elif category == "review":
             conn.execute("delete from setting where key='review_personal_decay'")
+            conn.execute("delete from weekly_test")
+            conn.execute("delete from setting where key like 'weekly_test_draft:%'")
             conn.execute("delete from review_log")
             conn.execute("delete from card")
             conn.execute(

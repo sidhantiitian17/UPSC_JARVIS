@@ -27,6 +27,12 @@ from jarvis.review.next_focus import weekly_next_focus
 from jarvis.review.objective import summary as objective_summary
 from jarvis.review.risk import risk_snapshot
 from jarvis.review.weekly import weekly_summary
+from jarvis.review.weekly_test import (
+    WeeklyTestConflict,
+    get_or_create_weekly_test,
+    save_weekly_test_draft,
+    submit_weekly_test,
+)
 from jarvis.routers.mains import _closed_request_schema, _streamed_body
 from jarvis.routers.review_access import review_access
 from jarvis.state import AppState
@@ -91,6 +97,71 @@ class WeeklyReviewOut(BaseModel):
     non_again_ratings: int
     again_or_lapse: int
     queue: WeeklyReviewQueue
+
+
+class WeeklyTestPools(BaseModel):
+    due: int
+    verified: int
+
+
+class WeeklyTestResult(BaseModel):
+    correct: int
+    total: int
+    answered: int
+    skipped: int
+    excluded: int
+
+
+class WeeklyTestItemOut(BaseModel):
+    position: int
+    question_id: int
+    pool: Literal["due", "verified"]
+    source: Literal["pyq", "generated", "fallback"]
+    subject: str
+    stem: str
+    options: list[str]
+    chosen_index: int | None = None
+    correct: bool | None = None
+    answer_index: int | None = None
+    excluded: bool = False
+    explanation: str | None = None
+    source_quote: str | None = None
+
+
+class WeeklyTestDraftAnswer(BaseModel):
+    question_id: int
+    chosen_index: int
+
+
+class WeeklyTestOut(BaseModel):
+    id: int
+    iso_year: int
+    iso_week: int
+    week_key: str
+    week_start: str
+    target: int
+    total: int
+    shortfall: int
+    complete: bool
+    message: str
+    pools: WeeklyTestPools
+    status: Literal["open", "submitted"]
+    created_at: str
+    submitted_at: str | None = None
+    result: WeeklyTestResult | None = None
+    draft_answers: list[WeeklyTestDraftAnswer]
+    items: list[WeeklyTestItemOut]
+
+
+class WeeklyTestAnswerIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    question_id: int = Field(gt=0)
+    chosen_index: int = Field(ge=0, le=20)
+
+
+class WeeklyTestSubmitIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    answers: list[WeeklyTestAnswerIn] = Field(max_length=30)
 
 
 class RiskGroup(BaseModel):
@@ -336,6 +407,41 @@ def build_router(state: AppState) -> APIRouter:
     def get_weekly_review() -> dict:
         with review_access(state):
             return weekly_summary(state.conn)
+
+    @router.get("/weekly-test", response_model=WeeklyTestOut)
+    def get_weekly_test(response: Response) -> dict:
+        # Lazy creation: opening this week's test snapshots it for the ISO week.
+        response.headers["Cache-Control"] = "no-store"
+        with review_access(state), authority_write(state.conn):
+            return get_or_create_weekly_test(state.conn)
+
+    @router.put("/weekly-test/draft", response_model=WeeklyTestOut)
+    def save_weekly_test_draft_route(body: WeeklyTestSubmitIn, response: Response) -> dict:
+        response.headers["Cache-Control"] = "no-store"
+        answers = {answer.question_id: answer.chosen_index for answer in body.answers}
+        if len(answers) != len(body.answers):
+            raise HTTPException(422, "Answer each question at most once.")
+        try:
+            with review_access(state), authority_write(state.conn):
+                return save_weekly_test_draft(state.conn, answers)
+        except WeeklyTestConflict as e:
+            raise HTTPException(409, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+
+    @router.post("/weekly-test/submit", response_model=WeeklyTestOut)
+    def submit_weekly_test_route(body: WeeklyTestSubmitIn, response: Response) -> dict:
+        response.headers["Cache-Control"] = "no-store"
+        answers = {answer.question_id: answer.chosen_index for answer in body.answers}
+        if len(answers) != len(body.answers):
+            raise HTTPException(422, "Answer each question at most once.")
+        try:
+            with review_access(state), authority_write(state.conn):
+                return submit_weekly_test(state.conn, answers)
+        except WeeklyTestConflict as e:
+            raise HTTPException(409, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
 
     @router.get("/delayed-retrieval", response_model=DelayedRetrievalOut)
     def delayed_retrieval() -> dict:

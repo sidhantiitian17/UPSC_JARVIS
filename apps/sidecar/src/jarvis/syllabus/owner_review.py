@@ -92,11 +92,34 @@ class LapsedChoice(BaseModel):
     target_pages: int | None
 
 
+class NextSubjectChunk(BaseModel):
+    """One subject and everything under it: the next chunk for the owner to review."""
+
+    id: str
+    title: str
+    total_nodes: int
+    reviewed_nodes: int
+    unreviewed_nodes: int
+
+
+class PaperReviewProgress(BaseModel):
+    paper: str
+    title: str
+    total_nodes: int
+    reviewed_nodes: int
+    unreviewed_nodes: int
+    percent_reviewed: int
+    subjects_total: int
+    subjects_fully_reviewed: int
+    next_subject: NextSubjectChunk | None
+
+
 class OwnerStatus(BaseModel):
     available: bool
     roster_sha256: str | None
     total_nodes: int
     reviewed_nodes: int
+    sociology_papers: list[PaperReviewProgress]
     lapsed: list[LapsedChoice]
     damaged: int
 
@@ -151,7 +174,8 @@ def _active_rows(conn: sqlite3.Connection) -> dict[str, sqlite3.Row]:
     return {
         row["id"]: row
         for row in conn.execute(
-            "select n.id,n.parent_id,n.title,n.kind,n.reviewed,n.source,n.target_pages "
+            "select n.id,n.parent_id,n.title,n.kind,n.paper,n.sort_order,n.reviewed,n.source,"
+            "n.target_pages "
             "from ontology_loaded_node a join syllabus_node n on n.id=a.node_id "
             "order by n.sort_order,n.rowid"
         )
@@ -247,11 +271,86 @@ def forget_lapsed(conn: sqlite3.Connection, node_id: str) -> None:
     conn.execute("delete from setting where key=?", (PREFIX + node_id,))
 
 
+SOCIOLOGY_PAPERS = ("SOC1", "SOC2")
+
+
+def _sociology_papers(rows: dict[str, sqlite3.Row]) -> list[PaperReviewProgress]:
+    """Per-paper owner-review counts for Sociology, read-only.
+
+    This only reports the reviewed flags already stored; it never sets one.
+    The next chunk is the first subject, in syllabus order, whose subtree
+    still has an unreviewed node, so the owner can review one subject at a
+    time instead of a whole paper.
+    """
+    children: dict[str | None, list[str]] = {}
+    for row in rows.values():
+        children.setdefault(row["parent_id"], []).append(row["id"])
+
+    def subtree_counts(root: str) -> tuple[int, int]:
+        total = reviewed = 0
+        seen: set[str] = set()
+        todo = [root]
+        while todo:
+            node_id = todo.pop()
+            if node_id in seen:  # a locally edited cycle must not hang the status call
+                continue
+            seen.add(node_id)
+            row = rows[node_id]
+            total += 1
+            reviewed += bool(row["reviewed"])
+            todo.extend(children.get(node_id, []))
+        return total, reviewed
+
+    papers = []
+    for paper in SOCIOLOGY_PAPERS:
+        members = [row for row in rows.values() if row["paper"] == paper]
+        if not members:
+            continue
+        title = next((r["title"] for r in members if r["kind"] == "paper"), paper)
+        reviewed = sum(bool(r["reviewed"]) for r in members)
+        subjects = sorted(
+            (r for r in members if r["kind"] == "subject"),
+            key=lambda r: (r["sort_order"], r["id"]),
+        )
+        chunks = []
+        for subject in subjects:
+            total, done = subtree_counts(subject["id"])
+            chunks.append(
+                NextSubjectChunk(
+                    id=subject["id"],
+                    title=subject["title"],
+                    total_nodes=total,
+                    reviewed_nodes=done,
+                    unreviewed_nodes=total - done,
+                )
+            )
+        papers.append(
+            PaperReviewProgress(
+                paper=paper,
+                title=title,
+                total_nodes=len(members),
+                reviewed_nodes=reviewed,
+                unreviewed_nodes=len(members) - reviewed,
+                percent_reviewed=int(100 * reviewed / len(members) + 0.5),
+                subjects_total=len(chunks),
+                subjects_fully_reviewed=sum(c.unreviewed_nodes == 0 for c in chunks),
+                next_subject=next((c for c in chunks if c.unreviewed_nodes), None),
+            )
+        )
+    return papers
+
+
 def status(conn: sqlite3.Connection, *, roster_sha256: str | None) -> OwnerStatus:
     choices, damaged = load_choices(conn)
     if roster_sha256 is None:  # never call choices lapsed when the syllabus itself is not loaded
         return OwnerStatus(
-            available=False, roster_sha256=None, total_nodes=0, reviewed_nodes=0, lapsed=[], damaged=damaged
+            available=False,
+            roster_sha256=None,
+            total_nodes=0,
+            reviewed_nodes=0,
+            sociology_papers=[],
+            lapsed=[],
+            damaged=damaged,
         )
     rows = _active_rows(conn)
     lapsed = []
@@ -274,6 +373,7 @@ def status(conn: sqlite3.Connection, *, roster_sha256: str | None) -> OwnerStatu
         roster_sha256=roster_sha256,
         total_nodes=len(rows),
         reviewed_nodes=sum(bool(row["reviewed"]) for row in rows.values()),
+        sociology_papers=_sociology_papers(rows),
         lapsed=lapsed,
         damaged=damaged,
     )

@@ -41,6 +41,8 @@ LOCAL_PATH_KEYS = (
     "library_path",
     "local_model_setup",
     "focus_guard_enabled",
+    "doomscroll_enabled",
+    "focus_app_rules",
     "study_coach_route",
     "study_coach_revision",
     "study_speech_route",

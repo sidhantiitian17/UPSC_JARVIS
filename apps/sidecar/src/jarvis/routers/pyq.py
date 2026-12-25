@@ -315,12 +315,89 @@ class DriftEvidence(BaseModel):
     unmapped_minutes: float
 
 
+class DriftLevelRow(BaseModel):
+    node_id: str
+    title: str
+    subject_title: str | None
+    weight_share_pct: int
+    time_share_pct: int
+    verified_minutes: int
+
+
+class DriftLevelAlert(BaseModel):
+    node_id: str
+    title: str
+    kind: str
+    weight_share_pct: int
+    time_share_pct: int
+    text: str
+
+
+class DriftLevelEvidence(BaseModel):
+    tagged_questions: int
+    eligible_questions: int
+    tagged_years: int
+    checked_sessions: int
+    mapped_sessions: int
+    unmapped_sessions: int
+    checked_minutes: float
+    mapped_minutes: float
+    unmapped_minutes: float
+
+
+class DriftLevel(BaseModel):
+    level: Literal["subject", "topic", "microtheme"]
+    enough_data: bool
+    message: str
+    alerts: list[DriftLevelAlert]
+    rows: list[DriftLevelRow]
+    omitted_rows: int
+    evidence: DriftLevelEvidence
+
+
+class DriftMainsRow(BaseModel):
+    node_id: str
+    title: str
+    marks: float
+    marks_share_pct: int
+    time_share_pct: int
+    verified_minutes: int
+
+
+class DriftMainsEvidence(BaseModel):
+    local_rows: int
+    readable_rows: int
+    duplicate_locator_rows: int
+    eligible_questions: int
+    tagged_questions: int
+    missing_tags: int
+    tagged_years: int
+    questions_without_marks: int
+    total_marks: float
+    checked_sessions: int
+    mapped_sessions: int
+    unmapped_sessions: int
+    checked_minutes: float
+    mapped_minutes: float
+    unmapped_minutes: float
+
+
+class DriftMains(BaseModel):
+    enough_data: bool
+    message: str
+    alerts: list[DriftLevelAlert]
+    rows: list[DriftMainsRow]
+    evidence: DriftMainsEvidence
+
+
 class DriftOut(BaseModel):
     enough_data: bool
     message: str
     alerts: list[DriftAlert]
     rows: list[DriftRow]
     evidence: DriftEvidence
+    levels: list[DriftLevel]
+    mains: DriftMains
 
 
 class PyqSourceOut(BaseModel):

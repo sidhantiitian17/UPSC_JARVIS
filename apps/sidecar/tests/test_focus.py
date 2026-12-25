@@ -86,6 +86,8 @@ def test_summary_window_and_empty_state(client):
         "study_minutes": 0.0,
         "neutral_minutes": 0.0,
         "distraction_minutes": 0.0,
+        "session_distraction_minutes": 0.0,
+        "planned_distraction_minutes": 0.0,
     }
     add_samples(conn, [{"ts": (NOW - timedelta(days=30)).isoformat(), "category": "study", "app": "A"}])
     assert summary(conn, 7, NOW)["totals"]["study_minutes"] == 0.0  # outside the window
@@ -152,3 +154,22 @@ def test_day_view_only_counts_distinct_opt_in_local_slots(client):
     assert sum(sum(hour.values()) for hour in hours) == 15
     client.delete("/privacy/focus?confirm=yes", headers=H)
     assert not any(sum(hour.values()) for hour in client.get(path, headers=H).json()["hours"])
+
+
+def test_summary_reads_only_the_window_via_the_ts_index(client):
+    conn = client.app.state.jarvis.conn
+    add_samples(
+        conn,
+        [{"ts": (NOW - timedelta(days=365)).isoformat(), "category": "distraction", "app": "Old"}] * 50
+        + [{"ts": NOW.isoformat(), "category": "study", "app": "A"}],
+    )
+    seen = []
+    conn.set_trace_callback(seen.append)
+    try:
+        out = summary(conn, 7, NOW)
+    finally:
+        conn.set_trace_callback(None)
+    assert out["totals"]["study_minutes"] == round(SAMPLE_SECONDS / 60, 1)
+    assert out["totals"]["distraction_minutes"] == 0.0
+    queries = [q for q in seen if "from focus_sample" in q]
+    assert queries and all("where ts >=" in q for q in queries), queries
