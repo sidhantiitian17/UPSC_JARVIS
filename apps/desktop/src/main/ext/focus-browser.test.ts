@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { BrowserWindow } from 'electron'
@@ -44,7 +44,7 @@ class Page extends EventEmitter {
   }
 }
 const pages: Page[] = []
-const folder = mkdtempSync(join(tmpdir(), 'jarvis-focus-browser-'))
+let folder = ''
 
 vi.mock('electron', () => ({
   app: { getPath: () => folder },
@@ -79,8 +79,9 @@ const check = (): Promise<string> => gates.get(window)!.check(api)
 const open = (url: string): unknown => call('open', url, { x: 0, y: 0, width: 10, height: 10 })
 
 beforeEach(() => {
-  // Each test starts with no break used, so the next one can be granted.
-  rmSync(join(folder, 'focus-break.sqlite'), { force: true })
+  // A new folder has no break used, so it can be granted. The last test's database stays open,
+  // and Windows does not let an open file be deleted.
+  folder = mkdtempSync(join(tmpdir(), 'jarvis-focus-browser-'))
   pages.length = 0
   about.value = lecture
   setting.shorts = false
