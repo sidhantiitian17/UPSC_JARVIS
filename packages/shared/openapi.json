@@ -27664,6 +27664,18 @@
             ],
             "title": "Action",
             "type": "string"
+          },
+          "file_pin": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Pin"
           }
         },
         "required": [
@@ -27738,6 +27750,10 @@
             "title": "Channel Title",
             "type": "string"
           },
+          "file_pin": {
+            "title": "File Pin",
+            "type": "string"
+          },
           "file_type": {
             "enum": [
               "pdf",
@@ -27793,6 +27809,7 @@
           "channel_title",
           "file_type",
           "size",
+          "file_pin",
           "caption",
           "posted_at",
           "topic",

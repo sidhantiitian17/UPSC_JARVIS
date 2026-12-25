@@ -28,8 +28,8 @@ export const searchTelegram = (topic: string): Promise<TelegramSearch> =>
 export const getMaterial = (status: TelegramMaterial['status']): Promise<TelegramMaterial[]> =>
   api('GET', `/telegram/inbox?status=${status}`)
 export const decideMaterial = (
-  id: number,
+  { id, file_pin }: TelegramMaterial,
   action: Schemas['TelegramDecision']['action']
-): Promise<TelegramStatus> => api('POST', `/telegram/inbox/${id}`, { action })
+): Promise<TelegramStatus> => api('POST', `/telegram/inbox/${id}`, { action, file_pin })
 export const getMaterialPreview = (id: number): Promise<Schemas['TelegramPreview']> =>
   api('GET', `/telegram/inbox/${id}/preview`)

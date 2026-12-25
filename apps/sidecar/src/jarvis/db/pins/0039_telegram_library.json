@@ -1,5 +1,5 @@
 {
-  "sha256": "024d4c146895e0b644f07044c1d728d99061a448cd6696043419f4d0d8648aac",
+  "sha256": "bf39306d13b890f7f329f19525d6c03d177d7fd5e2a11500a6e61cf2ce10357b",
   "tables": [
     "telegram_channel",
     "telegram_material"

@@ -17084,6 +17084,8 @@ export interface components {
              * @enum {string}
              */
             action: "save" | "skip" | "restore";
+            /** File Pin */
+            file_pin?: string | null;
         };
         /** TelegramFound */
         TelegramFound: {
@@ -17113,6 +17115,8 @@ export interface components {
             caption: string;
             /** Channel Title */
             channel_title: string;
+            /** File Pin */
+            file_pin: string;
             /**
              * File Type
              * @enum {string}

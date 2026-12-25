@@ -108,6 +108,8 @@ class TelegramMaterial(BaseModel):
     channel_title: str
     file_type: store.FileType
     size: int
+    file_pin: str
+    """Which file this is. Save sends it back, so that nothing else can be saved."""
     caption: str
     posted_at: str
     topic: str
@@ -118,6 +120,8 @@ class TelegramMaterial(BaseModel):
 
 class TelegramDecision(Body):
     action: Literal["save", "skip", "restore"]
+    file_pin: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    """Needed for save: the file the owner looked at."""
 
 
 class TelegramPreview(BaseModel):
@@ -391,6 +395,8 @@ def build_router(state: AppState) -> APIRouter:
             item = item_or_404(item_id)
             if item["status"] not in before:
                 raise HTTPException(409, "This file was already decided.")
+            if body.action == "save" and body.file_pin != item["file_pin"]:
+                raise HTTPException(409, "This file has changed. Look at it again before you save it.")
             if body.action == "save" and library() == "no_folder":
                 raise HTTPException(409, "Choose a library folder on the Study screen first.")
             store.set_status(conn, item_id, target)

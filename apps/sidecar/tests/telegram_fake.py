@@ -20,8 +20,8 @@ def post(text, days=1, file=None):
     return Post(text, NOW - timedelta(days=days), file)
 
 
-def doc(i, name, caption="", size=2000, protected=False):
-    return FilePost(i, name, size, caption, NOW - timedelta(hours=1), protected)
+def doc(i, name, caption="", size=2000, protected=False, document=None):
+    return FilePost(i, name, size, caption, NOW - timedelta(hours=1), document or 9000 + i, protected)
 
 
 class FakeTelegram:
@@ -115,10 +115,16 @@ class FakePort:
         await self._call("files", c.id, after_id)
         return [f for f in self.world.shelf.get(c.id, []) if f.message_id > after_id][:limit]
 
-    async def download(self, c, message_id, target, max_bytes):
+    def _same(self, c, message_id, pin):
+        (now,) = (f for f in self.world.shelf[c.id] if f.message_id == message_id)
+        port.same_file(now, pin)
+
+    async def download(self, c, message_id, pin, target, max_bytes):
         await self._call("download", c.id, message_id)
+        self._same(c, message_id, pin)
         target.write_bytes(self.world.bytes[message_id])
 
-    async def thumbnail(self, c, message_id):
+    async def thumbnail(self, c, message_id, pin):
         await self._call("thumbnail", c.id, message_id)
+        self._same(c, message_id, pin)
         return self.world.thumb

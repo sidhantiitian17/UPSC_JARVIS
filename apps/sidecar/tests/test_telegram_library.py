@@ -103,6 +103,10 @@ class Jarvis:
     def inbox(self, status="suggested"):
         return self.call("GET", f"/inbox?status={status}")
 
+    def save(self, item, status=200):
+        body = {"action": "save", "file_pin": item["file_pin"]}
+        return self.call("POST", f"/inbox/{item['id']}", body, status=status)
+
     def find(self, topic="polity"):
         self.call("POST", "/finder", {"topic": topic})
         for _ in range(500):
@@ -338,9 +342,9 @@ def test_save_goes_through_the_folder_import(jarvis):
     jarvis.follow(chat(1))
     jarvis.check()
     (item,) = jarvis.inbox()
-    jarvis.call("POST", f"/inbox/{item['id']}", {"action": "save"}, status=409)  # no library folder yet
+    jarvis.save(item, status=409)  # no library folder yet
     jarvis.library()
-    jarvis.call("POST", f"/inbox/{item['id']}", {"action": "save"})
+    jarvis.save(item)
     jarvis.pauses.clear()
     jarvis.work()
     assert [p for p in jarvis.pauses if DOWNLOAD_PAUSE[0] <= p <= DOWNLOAD_PAUSE[1]]
@@ -351,6 +355,72 @@ def test_save_goes_through_the_folder_import(jarvis):
     assert len(jarvis.http.get("/library/documents").json()) == 1
     assert jarvis.inbox("saved")[0]["message"] == "In your library."
     assert jarvis.world.most_active == 1
+
+
+def replaced(jarvis, name="UPSC Polity two.pdf", **now):
+    """One suggested file, and then its message is edited to hold another one."""
+    jarvis.sign_in()
+    jarvis.library()
+    jarvis.world.shelf[1] = [doc(5, "UPSC Polity one.pdf")]
+    jarvis.follow(chat(1))
+    jarvis.check()
+    (item,) = jarvis.inbox()
+    jarvis.world.shelf[1] = [doc(5, name, **now)]
+    jarvis.world.bytes[5] = make_pdf(["Another file"])
+    return item
+
+
+@pytest.mark.parametrize(
+    ("name", "now"),
+    [
+        ("UPSC Polity one.pdf", {"document": 77}),  # looks the same, is not
+        ("UPSC Polity one.pdf", {"size": 2001}),
+        ("UPSC Polity two.pdf", {}),
+    ],
+)
+def test_a_changed_file_is_not_saved_but_reviewed_again(jarvis, name, now):
+    item = replaced(jarvis, name, **now)
+    jarvis.save(item)
+    jarvis.work()
+    assert jarvis.inbox("saved") == jarvis.inbox("queued") == []
+    assert list((jarvis.folder / "Telegram").iterdir()) == []
+    (again,) = jarvis.inbox()
+    assert again["title"] == name and "changed this file" in again["message"]
+    # What the owner saw before cannot approve the new one.
+    jarvis.save(item, status=409)
+    jarvis.call("POST", f"/inbox/{item['id']}", {"action": "save"}, status=409)
+    jarvis.save(again)
+    jarvis.work()
+    assert [i["title"] for i in jarvis.inbox("saved")] == [name]
+
+
+def test_a_preview_notices_the_change_and_shows_no_picture_of_the_other_file(jarvis):
+    item = replaced(jarvis)
+    jarvis.world.thumb = b"\xff\xd8\xff\xe0 small"
+    refused = jarvis.call("GET", f"/inbox/{item['id']}/preview", status=422)
+    assert "changed this file" in refused["detail"]
+    jarvis.save(item, status=409)
+    (again,) = jarvis.inbox()
+    assert again["title"] == "UPSC Polity two.pdf"
+    assert jarvis.call("GET", f"/inbox/{item['id']}/preview")["image"]
+
+
+def test_a_change_to_something_unwanted_ends_the_suggestion(jarvis):
+    item = replaced(jarvis, "UPSC paid polity notes free.pdf")
+    jarvis.save(item)
+    jarvis.work()
+    (failed,) = jarvis.inbox("failed")
+    assert "does not suggest" in failed["message"] and jarvis.inbox() == []
+    jarvis.save(failed)  # Try again changes nothing
+    jarvis.work()
+    assert jarvis.inbox("saved") == [] and len(jarvis.inbox("failed")) == 1
+
+
+def test_a_corrected_caption_is_still_the_same_file(jarvis):
+    item = replaced(jarvis, "UPSC Polity one.pdf", caption="Typing error corrected")
+    jarvis.save(item)
+    jarvis.work()
+    assert len(jarvis.inbox("saved")) == 1
 
 
 def test_the_running_app_checks_and_downloads_by_itself_and_stops_cleanly(jarvis):
@@ -372,7 +442,7 @@ def test_the_running_app_checks_and_downloads_by_itself_and_stops_cleanly(jarvis
         jarvis.clock += 200  # past the first, random wait
         item = until("suggested")
         assert jarvis.world.asked("download") == []
-        jarvis.call("POST", f"/inbox/{item['id']}", {"action": "save"})
+        jarvis.save(item)
         until("saved")
         thread = jarvis.service._thread
     assert not thread.is_alive()
@@ -387,7 +457,7 @@ def test_a_download_that_is_not_what_it_says_is_refused(jarvis):
     jarvis.follow(chat(1))
     jarvis.check()
     for item in reversed(jarvis.inbox()):
-        jarvis.call("POST", f"/inbox/{item['id']}", {"action": "save"})
+        jarvis.save(item)
     with pytest.raises(port.TelegramError, match="wait until"):
         jarvis.work()
     assert len(jarvis.inbox("queued")) == 2  # a wait loses nothing

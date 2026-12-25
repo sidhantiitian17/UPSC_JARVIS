@@ -26,6 +26,7 @@ from jarvis.llm.client import AIUnavailable
 from jarvis.llm.types import Message
 from jarvis.telegram import judge, store
 from jarvis.telegram.port import (
+    Changed,
     Chat,
     MakePort,
     PasswordNeeded,
@@ -455,6 +456,7 @@ class TelegramService:
                 "download",
                 store.as_chat(row),
                 item["message_id"],
+                item["file_pin"],
                 part,
                 store.MAX_BYTES,
                 pause=DOWNLOAD_PAUSE,
@@ -466,13 +468,16 @@ class TelegramService:
                 raise TelegramError(f"This is not a real {kind} file, so it was not kept.")
             with self._state.lock:
                 still = store.material(self._state.conn, item["id"])
-            if still is None or still["status"] != "queued":
+            if still is None or (still["status"], still["file_pin"]) != ("queued", item["file_pin"]):
                 return None  # the owner changed their mind
             part.replace(target)
             finish("saved", path=str(target))
             self._imported()
         except (Refused, SignedOut):
             raise  # stays queued and goes on later
+        except Changed as change:
+            with self._state.lock:
+                store.changed(self._state.conn, item, change.now)
         except TelegramError as error:
             finish("failed", str(error))
         except OSError:
@@ -490,9 +495,15 @@ class TelegramService:
         if row is None:
             return None
         try:
-            return await self._ask("thumbnail", store.as_chat(row), item["message_id"], pause=(0.2, 0.8))
+            return await self._ask(
+                "thumbnail", store.as_chat(row), item["message_id"], item["file_pin"], pause=(0.2, 0.8)
+            )
         except Protected:
             return None
+        except Changed as change:
+            with self._state.lock:
+                store.changed(self._state.conn, item, change.now)
+            raise
 
     # Channels
 

@@ -15,6 +15,7 @@ CREATE TABLE telegram_channel (
   added_at TEXT NOT NULL
 );
 -- One row for each file that was suggested. Skipped rows stay, because they teach the filter.
+-- file_pin says which file the owner looked at: the message can get another one later.
 CREATE TABLE telegram_material (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   channel_id INTEGER NOT NULL,
@@ -23,6 +24,7 @@ CREATE TABLE telegram_material (
   title TEXT NOT NULL,
   file_type TEXT NOT NULL CHECK (file_type IN ('pdf','docx','epub')),
   size INTEGER NOT NULL,
+  file_pin TEXT NOT NULL,
   caption TEXT NOT NULL,
   posted_at TEXT NOT NULL,
   topic TEXT NOT NULL,

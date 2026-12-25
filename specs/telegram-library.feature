@@ -72,6 +72,12 @@ Feature: Telegram library, channel finder and material inbox
     Then the file is downloaded into the library folder and enters the library through the folder import
     And a file that is not what its name says is refused
 
+  Scenario: The channel changes a file after it was suggested
+    Given the message now holds another document, name or size than the owner looked at
+    When the owner previews or saves it
+    Then nothing is saved or shown, and the new file is a fresh suggestion that says why
+    And only a new Save, about the new file, downloads it
+
   Scenario: Skip teaches the filter
     Given the owner skipped several files about the same thing
     Then later files like them are held back

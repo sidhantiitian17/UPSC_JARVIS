@@ -148,8 +148,8 @@ def take_in(conn: sqlite3.Connection, channel_id: int, found: list[FilePost]) ->
                 continue
             conn.execute(
                 "insert or ignore into telegram_material(channel_id,channel_title,message_id,title,file_type,"
-                "size,caption,posted_at,topic,reason,status,updated_at) "
-                "values (?,?,?,?,?,?,?,?,?,?,'suggested',?)",
+                "size,file_pin,caption,posted_at,topic,reason,status,updated_at) "
+                "values (?,?,?,?,?,?,?,?,?,?,?,'suggested',?)",
                 (
                     channel_id,
                     channel["title"],
@@ -157,6 +157,7 @@ def take_in(conn: sqlite3.Connection, channel_id: int, found: list[FilePost]) ->
                     title,
                     kind,
                     post.size,
+                    post.pin,
                     caption,
                     stamp(post.posted_at),
                     verdict.topic,
@@ -187,6 +188,42 @@ def set_status(
     conn.execute(
         "update telegram_material set status=?,message=?,path=coalesce(?,path),updated_at=? where id=?",
         (status, message, path, stamp(), item_id),
+    )
+
+
+def changed(conn: sqlite3.Connection, item: sqlite3.Row, now: FilePost) -> None:
+    """The message holds another file by now. The owner decides again, about the new one."""
+    title, caption, kind = judge.clean(now.name, 200), judge.clean(now.caption, 600), file_type(now.name)
+    verdict = judge.judge_file(title, caption, disliked(conn))
+    # Nothing is written when the owner or another request was faster.
+    same = "where id=? and file_pin=? and status in ('suggested','queued','failed')"
+    if kind not in options(conn)[0] or now.protected or not verdict.show or not 0 < now.size <= MAX_BYTES:
+        conn.execute(
+            f"update telegram_material set status='failed',message=?,updated_at=? {same}",
+            (
+                "The channel replaced this file with one that Jarvis does not suggest. It was not saved.",
+                stamp(),
+                item["id"],
+                item["file_pin"],
+            ),
+        )
+        return
+    conn.execute(
+        "update telegram_material set title=?,file_type=?,size=?,file_pin=?,caption=?,topic=?,reason=?,"
+        f"status='suggested',message=?,updated_at=? {same}",
+        (
+            title,
+            kind,
+            now.size,
+            now.pin,
+            caption,
+            verdict.topic,
+            verdict.reason,
+            "The channel changed this file after it was suggested. Look at it again before you save it.",
+            stamp(),
+            item["id"],
+            item["file_pin"],
+        ),
     )
 
 

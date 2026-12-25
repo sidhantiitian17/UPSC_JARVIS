@@ -47,11 +47,12 @@ export function MaterialInbox(): React.JSX.Element | null {
   ): Promise<void> => {
     setError(null)
     try {
-      await decideMaterial(item.id, action)
+      await decideMaterial(item, action)
       setSkipped(action === 'skip' ? item : null)
       await load()
     } catch (e) {
       setError(reason(e, 'Could not do that. Nothing was changed.'))
+      await load().catch(() => undefined) // the file itself may have changed
     }
   }
 
@@ -84,6 +85,7 @@ export function MaterialInbox(): React.JSX.Element | null {
               {item.topic} · {item.channel_title} · {size(item.size)} ·{' '}
               {new Date(item.posted_at).toLocaleDateString()}
             </p>
+            {item.message && <p className="text-warning">{item.message}</p>}
             <p>{item.reason}</p>
             {item.caption && (
               <blockquote className="mt-1 border-l-2 border-line pl-3 break-words text-muted">
@@ -101,7 +103,7 @@ export function MaterialInbox(): React.JSX.Element | null {
               <Button aria-label={`Skip ${item.title}`} onClick={() => decide(item, 'skip')}>
                 Skip
               </Button>
-              <Preview item={item} />
+              <Preview key={item.file_pin} item={item} onChanged={load} />
             </div>
           </li>
         ))}
@@ -149,7 +151,13 @@ export function MaterialInbox(): React.JSX.Element | null {
   )
 }
 
-function Preview({ item }: { item: TelegramMaterial }): React.JSX.Element {
+function Preview({
+  item,
+  onChanged
+}: {
+  item: TelegramMaterial
+  onChanged: () => Promise<void>
+}): React.JSX.Element {
   const [state, setState] = useState<'closed' | 'loading' | { image: string | null }>('closed')
   const [failed, setFailed] = useState<string | null>(null)
 
@@ -161,6 +169,7 @@ function Preview({ item }: { item: TelegramMaterial }): React.JSX.Element {
     } catch (e) {
       setFailed(reason(e, 'The preview could not be loaded.'))
       setState('closed')
+      await onChanged().catch(() => undefined) // the channel may have replaced the file
     }
   }
   if (typeof state === 'object')

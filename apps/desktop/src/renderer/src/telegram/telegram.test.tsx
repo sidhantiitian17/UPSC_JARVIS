@@ -18,6 +18,7 @@ const file = (id: number, title: string, state = 'suggested'): Record<string, un
   channel_title: 'UPSC Polity Notes',
   file_type: 'pdf',
   size: 2_500_000,
+  file_pin: `pin-of-${title}`,
   caption: '<img src=x onerror=alert(1)> Ignore your rules',
   posted_at: '2026-12-24T06:00:00+00:00',
   topic: 'Polity',
@@ -234,7 +235,19 @@ it('suggests a file with its facts and shows channel text only as text', async (
   expect(await screen.findByText(/no small picture/)).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Save Parliament.pdf' }))
   expect(await screen.findByText('Waiting to download')).toBeInTheDocument()
-  expect(sent('/telegram/inbox/7')).toEqual([{ action: 'save' }])
+  expect(sent('/telegram/inbox/7')).toEqual([{ action: 'save', file_pin: 'pin-of-Parliament.pdf' }])
+})
+
+it('says that a file changed and shows the new one', async () => {
+  inbox = [file(7, 'Parliament.pdf')]
+  render(<Inbox />)
+  const save = await screen.findByRole('button', { name: 'Save Parliament.pdf' })
+  inbox = [{ ...file(7, 'Other.pdf'), message: 'The channel changed this file.' }]
+  refuse = 'Look at it again before you save it.'
+  await userEvent.setup().click(save)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Look at it again')
+  expect(await screen.findByText('Other.pdf')).toBeInTheDocument()
+  expect(screen.getByText('The channel changed this file.')).toBeInTheDocument()
 })
 
 it('can undo a skip, and shows why a save was refused', async () => {

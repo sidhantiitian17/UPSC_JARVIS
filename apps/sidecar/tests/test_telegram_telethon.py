@@ -55,10 +55,10 @@ class Client:
         yield b"1.7"
 
 
-def message(i, name="a.pdf", size=8, **more):
+def message(i, name="a.pdf", size=8, document=70, **more):
     file = Obj(name=name, size=size)
     values = {"message": "", "date": NOW, "action": None, "noforwards": False, "ttl_period": None}
-    return Obj(id=i, file=file, document=Obj(thumbs=[]), **(values | {"chat": channel()} | more))
+    return Obj(id=i, file=file, document=Obj(id=document, thumbs=[]), **(values | {"chat": channel()} | more))
 
 
 @pytest.fixture
@@ -121,18 +121,34 @@ def test_files_ask_after_the_last_one_and_see_protection(make):
     assert (client.kwargs["min_id"], client.kwargs["reverse"]) == (5, True)
 
 
+def pin(name="a.pdf", size=8, document=70):
+    return port.FilePost(1, name, size, "", NOW, document).pin
+
+
+@pytest.mark.parametrize("now", [{"document": 71}, {"name": "b.pdf"}, {"size": 9}])
+def test_a_message_with_another_file_is_neither_downloaded_nor_previewed(make, tmp_path, now):
+    made = make(Client(messages=[message(1, **now)]))
+    with pytest.raises(port.Changed) as changed:
+        run(made.download(CHAT, 1, pin(), tmp_path / "a", 100))
+    assert changed.value.now.pin == pin(**now)
+    assert not (tmp_path / "a").exists()
+    with pytest.raises(port.Changed):
+        run(made.thumbnail(CHAT, 1, pin()))
+
+
 def test_download_checks_protection_and_size_again(make, tmp_path):
     made = make(Client(messages=[message(1), message(2, noforwards=True), message(3, size=99)]))
-    run(made.download(CHAT, 1, tmp_path / "a", 100))
+    seen, big = pin(), pin(size=99)
+    run(made.download(CHAT, 1, seen, tmp_path / "a", 100))
     assert (tmp_path / "a").read_bytes() == b"%PDF-1.7"
     with pytest.raises(port.Protected):
-        run(made.download(CHAT, 2, tmp_path / "b", 100))
+        run(made.download(CHAT, 2, seen, tmp_path / "b", 100))
     with pytest.raises(port.TelegramError, match="stopped early"):
-        run(made.download(CHAT, 3, tmp_path / "b", 100))
+        run(made.download(CHAT, 3, big, tmp_path / "b", 100))
     with pytest.raises(port.TelegramError, match="larger"):
-        run(made.download(CHAT, 1, tmp_path / "b", 6))
+        run(made.download(CHAT, 1, seen, tmp_path / "b", 6))
     with pytest.raises(port.Gone):
-        run(made.download(CHAT, 4, tmp_path / "b", 100))
+        run(made.download(CHAT, 4, seen, tmp_path / "b", 100))
 
 
 def test_real_errors_are_understood(make):

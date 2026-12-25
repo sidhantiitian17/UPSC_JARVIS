@@ -5,7 +5,9 @@ come out; Telethon objects never leave this file. There is deliberately no call 
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
+import json
 import logging
 import re
 from collections.abc import AsyncIterator, Callable
@@ -75,7 +77,27 @@ class FilePost:
     size: int
     caption: str
     posted_at: datetime
+    document_id: int
     protected: bool = False
+
+    @property
+    def pin(self) -> str:
+        """Says which file this is. An edited message keeps its id but gets another file, so another pin."""
+        facts = json.dumps([self.document_id, self.name, self.size], ensure_ascii=True)
+        return hashlib.sha256(facts.encode()).hexdigest()
+
+
+class Changed(TelegramError):
+    """The message holds another file than the owner looked at."""
+
+    def __init__(self, now: FilePost) -> None:
+        super().__init__("The channel changed this file. Look at it again before you save it.")
+        self.now = now
+
+
+def same_file(now: FilePost, pin: str) -> None:
+    if now.pin != pin:
+        raise Changed(now)
 
 
 class Port(Protocol):
@@ -92,8 +114,10 @@ class Port(Protocol):
     async def about(self, chat: Chat) -> tuple[str, int | None]: ...
     async def posts(self, chat: Chat, limit: int) -> list[Post]: ...
     async def files(self, chat: Chat, after_id: int, limit: int) -> list[FilePost]: ...
-    async def download(self, chat: Chat, message_id: int, target: Path, max_bytes: int) -> None: ...
-    async def thumbnail(self, chat: Chat, message_id: int) -> bytes | None: ...
+    async def download(
+        self, chat: Chat, message_id: int, pin: str, target: Path, max_bytes: int
+    ) -> None: ...
+    async def thumbnail(self, chat: Chat, message_id: int, pin: str) -> bytes | None: ...
 
 
 MakePort = Callable[[int, str, str | None], Port]
@@ -292,20 +316,24 @@ class TelethonPort:
                 if not m.action
             ]
 
+    def _file(self, m) -> FilePost:  # noqa: ANN001 - Telethon type
+        return FilePost(
+            message_id=m.id,
+            name=m.file.name or "",
+            size=m.file.size or 0,
+            caption=m.message or "",
+            posted_at=m.date,
+            document_id=m.document.id,
+            protected=self._locked(m),
+        )
+
     async def files(self, chat: Chat, after_id: int, limit: int) -> list[FilePost]:
         """Files after `after_id`, oldest first; the newest ones when nothing was seen yet."""
         from telethon.tl.types import InputMessagesFilterDocument
 
         async with self._asking():
             found = [
-                FilePost(
-                    message_id=m.id,
-                    name=m.file.name,
-                    size=m.file.size or 0,
-                    caption=m.message or "",
-                    posted_at=m.date,
-                    protected=self._locked(m),
-                )
+                self._file(m)
                 async for m in self._client.iter_messages(
                     self._peer(chat),
                     limit=limit,
@@ -313,22 +341,23 @@ class TelethonPort:
                     reverse=after_id > 0,
                     filter=InputMessagesFilterDocument,
                 )
-                if m.file and m.file.name
+                if m.document and m.file and m.file.name
             ]
             return sorted(found, key=lambda f: f.message_id)
 
-    async def _message(self, chat: Chat, message_id: int):  # noqa: ANN202 - Telethon type
-        """Read again right before use: it may be protected or deleted by now."""
+    async def _message(self, chat: Chat, message_id: int, pin: str):  # noqa: ANN202 - Telethon type
+        """Read again right before use: it may be protected, deleted or another file by now."""
         message = await self._client.get_messages(self._peer(chat), ids=message_id)
         if message is None or not message.document:
             raise Gone("This file is no longer in the channel.")
         if self._locked(message):
             raise Protected("The channel does not allow saving this file.")
+        same_file(self._file(message), pin)
         return message
 
-    async def download(self, chat: Chat, message_id: int, target: Path, max_bytes: int) -> None:
+    async def download(self, chat: Chat, message_id: int, pin: str, target: Path, max_bytes: int) -> None:
         async with self._asking():
-            message = await self._message(chat, message_id)
+            message = await self._message(chat, message_id, pin)
             got = 0
             with target.open("wb") as out:
                 async for chunk in self._client.iter_download(message.document):
@@ -339,9 +368,9 @@ class TelethonPort:
             if got != message.file.size:
                 raise TelegramError("The download stopped early. Try again.")
 
-    async def thumbnail(self, chat: Chat, message_id: int) -> bytes | None:
+    async def thumbnail(self, chat: Chat, message_id: int, pin: str) -> bytes | None:
         async with self._asking():
-            message = await self._message(chat, message_id)
+            message = await self._message(chat, message_id, pin)
             if not message.document.thumbs:
                 return None
             data = await self._client.download_media(message, file=bytes, thumb=-1)
