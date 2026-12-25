@@ -33,7 +33,7 @@ Real-time AI speech, 'predicted UPSC marks'.
 |---|---|---|---|---|---|---|---|
 | WU-P09-001 | DAF form + analyzer | Structured DAF; per-line probable questions | sidecar interview, desktop | P4 accepted | scoped tests + manual check | planned | — |
 | WU-P09-002 | Interview room UI + question flow | Silent mode; timer; consent prompt | desktop | prev WU | scoped tests + manual check | planned | — |
-| WU-P09-003 | Vision metrics (MediaPipe Tasks JS) | Gaze/head pose/posture/hands; calibration step | desktop renderer | prev WU | scoped tests + manual check | planned | — |
+| WU-P09-003 | Vision metrics (MediaPipe Tasks JS) | Gaze/head pose/posture/hands; calibration step | desktop renderer + camera grant | prev WU | scoped tests + Electron camera smoke | ready-for-review | see Git history |
 | WU-P09-004 | Audio capture + whisper + prosody | Record -> faster-whisper CPU -> wpm/pauses/fillers/pitch | sidecar audio | prev WU | scoped tests + manual check | planned | — |
 | WU-P09-005 | Evaluator + report | Content rubric + metrics; practice score + range; timeline | sidecar interview | prev WU | scoped tests + manual check | planned | — |
 | WU-P09-006 | Home-state pack + opinion bank | Owner-verified facts; balanced pros/cons | sidecar + content | prev WU | scoped tests + manual check | planned | — |
@@ -41,6 +41,62 @@ Real-time AI speech, 'predicted UPSC marks'.
 | WU-P09-007 | Offline text rehearsal | Optional short DAF topics, three distinct panel styles, next-question draft reset, clear-on-exit, static setup checklist | desktop only; no scoring, recording, persistence or AI | existing shell | Interview route and shell tests | ready-for-review | see Git history |
 
 WU-P09-007 is a bounded interim slice, not Phase 9 acceptance and not a replacement for its camera/audio, quality or owner-review gates. Use **Interview** in the desktop navigation. Do not enter personal identifiers: optional topics and typed drafts are held only while this screen is open.
+
+### WU-P09-008 — Private spoken rehearsal (ready-for-review)
+
+Classic practice only. Launch with `JARVIS_INTERVIEW_MIC=1` for owner review; disabled by default.
+Each answer requires fresh consent. Replay stays in memory for the current question.
+No ASR, prosody, model download or scoring; P09-004 prerequisites and owner acceptance still apply.
+After building, run `node src/renderer/src/interview/interview-mic-smoke.mjs` from apps/desktop
+for the synthetic-device and disabled paths. Physical microphone verification on Windows remains open.
+Regression: twelve start/cancel cycles must leave no permission listeners before or after reload.
+
+### WU-P09-004 — Offline spoken answer analysis (ready-for-review)
+
+Run `uv sync --locked --extra audio` in apps/sidecar. Keep the mic opt-in above and set
+`JARVIS_INTERVIEW_PYTHON` to the absolute sidecar venv interpreter path (Windows:
+`.venv/Scripts/python.exe`) and `JARVIS_INTERVIEW_MODEL` to an absolute local faster-whisper
+model directory including tokenizer.json. Supply trusted weights separately; no automatic downloads.
+Check **Analyse locally** for one answer. A single CPU worker reads PCM via stdin and exits;
+the typed draft is never replaced. Playback works without a model.
+
+WPM counts whitespace tokens over the full recording. Pauses are internal quiet runs ≥500 ms.
+Pitch variation is the population standard deviation of voiced frame estimates (75–400 Hz)
+using NumPy autocorrelation, not GPL Parselmouth. Fillers are transcript matches, not ground
+truth: ASR may omit hesitations. Noise and accents can affect all estimates.
+
+To exercise the built Electron app with faster-whisper-tiny.en, set MIC_TEST_WAV to the
+absolute path of a synthetic WAV and run the mic smoke above. Generate it with:
+`ffmpeg -f lavfi -i "flite=text='The government should listen to the people.':voice=slt" -af apad=pad_dur=1 -ar 48000 answer.wav`.
+The sidecar test independently checks a known two-tone signal and fixed transcript.
+Windows physical mic and owner acceptance remain open.
+
+### WU-P09-003 — Local camera estimates
+
+For owner review, save Google's [face](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task)
+and [pose lite](https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task)
+models with their original filenames together outside the repo. Set `JARVIS_VISION_DIR` to that absolute
+directory before launching. No automatic download; missing or mismatched SHA-256 disables capture.
+MediaPipe uses local WASM and requires WebGL for frame input; renderer CSP blocks external telemetry.
+
+Interview → Start text practice → allow camera → Calibrate camera. Hold a neutral position looking at
+the lens for five visible samples. Eye contact estimates iris and head alignment, upright posture uses
+shoulder slope and lateral lean, and fidget is the share of comparable samples with wrist motion over
+10% of shoulder width (gestures included). Head angles are current offsets, not a medical assessment.
+Stop and re-enable to recalibrate. No frames or results are saved.
+
+After desktop build, run `node e2e/interview-camera-smoke.mjs <absolute-feed.y4m>` from apps/desktop.
+For a reproducible static check set `STILL_FEED=1` and use
+`ffmpeg -loop 1 -i https://storage.googleapis.com/mediapipe-assets/woman_hands.jpg -vf crop=640:640:0:280,scale=480:480 -pix_fmt yuv420p -t 1 feed.y4m`.
+Linux smoke uses software WebGL. Physical Windows webcam accuracy and performance remain unverified.
+
+### WU-P09-005 — M9.7 delivery report (ready-for-review)
+
+Interview → Start text practice → optionally calibrate camera and analyse a recording locally.
+Stop camera and open Coaching report. Equal-weight delivery checks only; M9.6 content is separate.
+The timeline retains at most 240 calibrated samples in memory; speech is a whole-answer summary.
+No devices means advice without a numeric score. Switching windows or questions clears results.
+Verify with desktop Vitest interview tests and both Electron smoke scripts above.
 
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.

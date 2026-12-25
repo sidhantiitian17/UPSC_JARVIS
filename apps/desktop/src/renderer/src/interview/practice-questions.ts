@@ -9,7 +9,8 @@ export const TOPIC_FIELDS = [
 export const PANEL_STYLES = [
   ['friendly', 'Conversational'],
   ['probing', 'Probing'],
-  ['rapid', 'Rapid-fire']
+  ['rapid', 'Rapid-fire'],
+  ['stern', 'Stern']
 ] as const
 
 type Topic = (typeof TOPIC_FIELDS)[number][0]
@@ -20,22 +21,26 @@ const PROFILE_PROMPTS: Record<Topic, Record<Style, string>> = {
   home: {
     friendly: 'What is one change in this area you have observed yourself? Why did it matter?',
     probing: 'What trade-off would you examine before proposing a change here?',
-    rapid: 'Name one local concern and one first step to understand it.'
+    rapid: 'Name one local concern and one first step to understand it.',
+    stern: 'Many officers have promised change here. Why should anyone believe you would do better?'
   },
   education: {
     friendly: 'What did you learn in this field that could make a public service more useful?',
     probing: 'Where would applying an idea from this field to public policy backfire?',
-    rapid: 'Give one practical use of this field in public administration.'
+    rapid: 'Give one practical use of this field in public administration.',
+    stern: 'The public paid for part of your training in this field. How do you justify leaving it?'
   },
   hobby: {
     friendly: 'How did you start this interest, and what has it taught you?',
     probing: 'What is a popular assumption about this interest that you disagree with, and why?',
-    rapid: 'Name one transferable skill this interest taught you.'
+    rapid: 'Name one transferable skill this interest taught you.',
+    stern: 'Convince us that this is a real interest and not a line written for the form.'
   },
   service: {
     friendly: 'Describe what draws you to this area of service.',
     probing: 'What would you do if people judged success in this area differently from your team?',
-    rapid: 'Name one result you would measure in this area.'
+    rapid: 'Name one result you would measure in this area.',
+    stern: 'That sounds rehearsed. What have you actually done that shows this interest?'
   }
 }
 
@@ -54,6 +59,11 @@ const GENERAL_PROMPTS: Record<Style, readonly string[]> = {
     'Name one public problem you would like to understand better.',
     'Give one example of a trade-off in local administration.',
     'Name one sign that a policy is not reaching the people it is intended to help.'
+  ],
+  stern: [
+    'You disagree with a lawful order from your senior. Do you obey, yes or no? Defend it.',
+    'Tell us about a failure that was your own fault, without naming anyone else.',
+    'Your last answer pleased everyone. What is your position, and who will be unhappy with it?'
   ]
 }
 
