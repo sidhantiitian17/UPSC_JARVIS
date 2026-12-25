@@ -30,10 +30,36 @@ export const getHealth = (): Promise<components['schemas']['Health']> => api('GE
 
 type Schemas = components['schemas']
 
-export type CsatStart = Schemas['CsatStartIn']
-export type CsatSession = Schemas['CsatSessionOut']
+export type CsatTopic =
+  Schemas['CsatStartIn']['topic'] | 'syllogisms' | 'number_series' | 'data_interpretation'
+export type CsatStart = { topic: CsatTopic; size: 5 | 10 }
+export type CsatSession = Omit<Schemas['CsatSessionOut'], 'topic' | 'items'> & {
+  topic: CsatTopic
+  items: Array<Omit<Schemas['CsatItemOut'], 'topic'> & { topic: CsatTopic }>
+}
 export type CsatReceipt = Schemas['CsatReceiptOut']
 export type CsatChoice = Schemas['CsatChoiceIn']['choice']
+export type CsatHistory = {
+  entries: Array<{
+    session_id: string
+    topic: CsatTopic
+    size: 5 | 10
+    answered: number
+    correct: number
+    incorrect: number
+    accuracy_pct: number | null
+    completed: boolean
+  }>
+  by_topic: Array<{
+    topic: CsatTopic
+    sets: number
+    answered: number
+    correct: number
+    accuracy_pct: number | null
+  }>
+  note: string
+}
+export const getCsatHistory = (): Promise<CsatHistory> => api('GET', '/csat/history')
 export const getCurrentCsat = (): Promise<CsatSession | null> =>
   api('GET', '/csat/sessions/current')
 export const startCsat = (body: CsatStart): Promise<CsatSession> =>

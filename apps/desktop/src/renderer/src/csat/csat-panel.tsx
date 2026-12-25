@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   ApiError,
   answerCsat,
+  getCsatHistory,
   getCsatReceipt,
   getCurrentCsat,
   startCsat,
   type CsatChoice,
+  type CsatHistory,
   type CsatReceipt,
   type CsatSession,
   type CsatStart
@@ -20,6 +22,9 @@ const topics: Record<CsatStart['topic'], string> = {
   work: 'Time and work',
   averages: 'Averages',
   ordering: 'Logical ordering',
+  syllogisms: 'Syllogisms (logical reasoning)',
+  number_series: 'Number series (logical reasoning)',
+  data_interpretation: 'Data interpretation (tables)',
   reading: 'Reading comprehension (fictional passages)'
 }
 const letters = ['a', 'b', 'c', 'd'] as const
@@ -34,6 +39,7 @@ function reason(error: unknown): string {
 
 export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element {
   const [session, setSession] = useState<CsatSession | null>(null)
+  const [history, setHistory] = useState<CsatHistory | null>(null)
   const [position, setPosition] = useState(1)
   const [selected, setSelected] = useState<CsatChoice | null>(null)
   const [receipts, setReceipts] = useState<Record<number, CsatReceipt>>({})
@@ -47,8 +53,17 @@ export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const refreshHistory = useCallback(() => {
+    getCsatHistory()
+      .then((h) => setHistory(h))
+      .catch(() => undefined)
+  }, [])
+
   useEffect(() => {
     let alive = true
+    getCsatHistory()
+      .then((h) => alive && setHistory(h))
+      .catch(() => undefined)
     getCurrentCsat()
       .then((current) => {
         if (!alive || !current) return
@@ -130,6 +145,7 @@ export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element
             }
           : previous
       )
+      refreshHistory()
     })
   }
 
@@ -157,7 +173,7 @@ export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element
         <Button disabled={busy} onClick={onBack}>
           Back to PYQ Lab
         </Button>
-        <h1 className="text-xl font-semibold">CSAT numeracy, reasoning and reading</h1>
+        <h1 className="text-xl font-semibold">CSAT numeracy, reasoning, DI and reading</h1>
       </header>
       <p className="text-sm text-muted">
         Original exercises, not official UPSC questions or marks. This set is kept in memory for up
@@ -170,62 +186,102 @@ export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element
         </p>
       )}
       {!loading && !session && (
-        <Card className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1 text-sm">
-            Practice topic
-            <select
-              className="min-h-10 rounded-lg border border-line bg-app-bg px-2"
-              value={topic}
-              onChange={(e) => setTopic(e.target.value as CsatStart['topic'])}
-            >
-              {Object.entries(topics).map(([id, label]) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          {topic === 'reading' && (
+        <>
+          <Card className="flex flex-col gap-3">
+            <label className="flex flex-col gap-1 text-sm">
+              Practice topic
+              <select
+                className="min-h-10 rounded-lg border border-line bg-app-bg px-2"
+                value={topic}
+                onChange={(e) => setTopic(e.target.value as CsatStart['topic'])}
+              >
+                {Object.entries(topics).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {topic === 'reading' && (
+              <p className="text-sm text-muted">
+                Ten authored fictional passages; later sets may repeat passages.
+              </p>
+            )}
+            <label className="flex flex-col gap-1 text-sm">
+              Questions
+              <select
+                className="min-h-10 rounded-lg border border-line bg-app-bg px-2"
+                value={size}
+                onChange={(e) => setSize(Number(e.target.value) as CsatStart['size'])}
+              >
+                <option value="5">5 questions</option>
+                <option value="10">10 questions</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              Practice time limit
+              <select
+                className="min-h-10 rounded-lg border border-line bg-app-bg px-2"
+                value={secondsPerQuestion}
+                disabled={busy}
+                onChange={(e) => setSecondsPerQuestion(Number(e.target.value))}
+              >
+                <option value={0}>Untimed</option>
+                <option value={60}>60 seconds per question</option>
+                <option value={90}>90 seconds per question</option>
+                <option value={120}>120 seconds per question</option>
+              </select>
+            </label>
             <p className="text-sm text-muted">
-              Ten authored fictional passages; later sets may repeat passages.
+              An unfinished set with the same choices resumes. Timing is one local countdown for the
+              whole set, including resumed questions, not an exam score or server-enforced deadline.
+              Leaving this screen discards the timer, but not recorded choices.
             </p>
+            <div>
+              <Button variant="primary" disabled={busy} onClick={() => void begin()}>
+                Start CSAT practice
+              </Button>
+            </div>
+          </Card>
+
+          {history && history.entries.length > 0 && (
+            <Card>
+              <section aria-label="Session practice history" className="flex flex-col gap-3">
+                <h2 className="text-lg font-semibold">Session practice history</h2>
+                <p className="text-xs text-muted">{history.note}</p>
+                <ul className="flex flex-col gap-2 text-sm">
+                  {history.entries.map((entry) => (
+                    <li
+                      key={entry.session_id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line px-3 py-2"
+                    >
+                      <span className="font-medium">{topics[entry.topic]}</span>
+                      <span className="text-muted">
+                        {entry.correct}/{entry.answered} correct ({entry.answered} of {entry.size}{' '}
+                        answered)
+                        {entry.accuracy_pct !== null ? ` · ${entry.accuracy_pct}%` : ''} ·{' '}
+                        {entry.completed ? 'Completed' : 'In progress'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {history.by_topic.length > 0 && (
+                  <p className="text-xs text-muted">
+                    By topic:{' '}
+                    {history.by_topic
+                      .map(
+                        (row) =>
+                          `${topics[row.topic]} (${row.correct}/${row.answered}${
+                            row.accuracy_pct !== null ? `, ${row.accuracy_pct}%` : ''
+                          })`
+                      )
+                      .join(' · ')}
+                  </p>
+                )}
+              </section>
+            </Card>
           )}
-          <label className="flex flex-col gap-1 text-sm">
-            Questions
-            <select
-              className="min-h-10 rounded-lg border border-line bg-app-bg px-2"
-              value={size}
-              onChange={(e) => setSize(Number(e.target.value) as CsatStart['size'])}
-            >
-              <option value="5">5 questions</option>
-              <option value="10">10 questions</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            Practice time limit
-            <select
-              className="min-h-10 rounded-lg border border-line bg-app-bg px-2"
-              value={secondsPerQuestion}
-              disabled={busy}
-              onChange={(e) => setSecondsPerQuestion(Number(e.target.value))}
-            >
-              <option value={0}>Untimed</option>
-              <option value={60}>60 seconds per question</option>
-              <option value={90}>90 seconds per question</option>
-              <option value={120}>120 seconds per question</option>
-            </select>
-          </label>
-          <p className="text-sm text-muted">
-            An unfinished set with the same choices resumes. Timing is one local countdown for the
-            whole set, including resumed questions, not an exam score or server-enforced deadline.
-            Leaving this screen discards the timer, but not recorded choices.
-          </p>
-          <div>
-            <Button variant="primary" disabled={busy} onClick={() => void begin()}>
-              Start CSAT practice
-            </Button>
-          </div>
-        </Card>
+        </>
       )}
       {session && resumePending && (
         <Card className="space-y-3">
@@ -235,6 +291,7 @@ export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element
             onClick={() => {
               setResumePending(false)
               setSession(null)
+              refreshHistory()
             }}
           >
             Back to CSAT setup
@@ -334,6 +391,7 @@ export function CsatPanel({ onBack }: { onBack: () => void }): React.JSX.Element
                 setReceipts({})
                 setError(null)
                 setSelected(null)
+                refreshHistory()
               }}
             >
               Back to CSAT setup
