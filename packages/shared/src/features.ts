@@ -71,3 +71,17 @@ export type StudyBackupApi = {
   exportStudyBackup: () => Promise<BackupExportResult>
   restoreStudyBackup: () => Promise<BackupRestoreResult>
 }
+
+export type PlayerSource = 'youtube' | 'music'
+export type PlayerResult = { source: PlayerSource; videoId: string; title: string }
+export type PlayerState = PlayerResult & { playing: boolean; locked: boolean }
+
+/** Commands reject on invalid input or failure. No active player returns null. */
+export type PlayerApi = {
+  search(source: PlayerSource, query: string): Promise<PlayerResult[]>
+  open(source: PlayerSource, videoId: string): Promise<PlayerState | null>
+  play(): Promise<PlayerState | null>
+  pause(): Promise<PlayerState | null>
+  next(): Promise<PlayerState | null>
+  nowPlaying(): Promise<PlayerState | null>
+}

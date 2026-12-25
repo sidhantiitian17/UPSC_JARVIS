@@ -24,3 +24,10 @@ Feature: Read one study page inside Focus Browser
     Then I can open Shorts but not local addresses
     And the page closes after five minutes
     And I cannot spend another break for 25 minutes even if I quit and reopen the app
+
+  Scenario: Find and control a study video or song
+    When I search YouTube or YouTube Music and open a result by video ID
+    Then only YouTube lectures require approval before playback
+    And Shorts, feeds and ads stay blocked in both players
+    And leaving the screen keeps music playing with title, play, pause and next controls
+    And stopping the player or closing the window destroys the guest

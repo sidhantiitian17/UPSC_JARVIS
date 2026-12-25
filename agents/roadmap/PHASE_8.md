@@ -38,6 +38,7 @@ Full-auto web-chat automation (experimental flag only, default OFF, separate dec
 | WU-P08-005 | AI side panel + timestamped notes | Transcript (if available) + notes to vault | desktop + sidecar | prev WU | Electron smoke + lecture privacy and restore tests | ready-for-review | — |
 | WU-P08-006 | Web Assist capture | Prompt to clipboard; Capture button reads DOM; import markdown | desktop | prev WU | Electron smoke incl. mixed Markdown tables | ready-for-review | — |
 | WU-P08-008 | Break-glass | Five minutes, then close and charge a 25-minute cooldown across restarts | desktop | WU-P08-002 | Electron focus-controls smoke | ready-for-review | — |
+| WU-P08-009 | Player contract | Typed per-window YouTube and Music commands | desktop + shared | WU-P08-008 | Type assertions | ready-for-review | — |
 
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.
