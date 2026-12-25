@@ -24,6 +24,7 @@ const PAGE: LecturePage = {
 function installBrowser(): void {
   const lecture: LectureApi = {
     copy: async () => undefined,
+    capture: async () => '',
     lecture: async () => PAGE,
     check: async () => 'Checked'
   }
