@@ -13,16 +13,18 @@ from jarvis.llm.types import Message
 MAX_TAGS = 3
 MAX_PASSAGE_CHARS = 6000
 MAX_CANDIDATES = 150
+NONE_FITS = "none"
 TAG_SCHEMA = {
     "type": "object",
     "required": ["node_ids"],
-    "properties": {"node_ids": {"type": "array", "items": {"type": "string"}, "minItems": 0, "maxItems": 3}},
+    "properties": {"node_ids": {"type": "array", "items": {"type": "string"}, "maxItems": 3}},
     "additionalProperties": False,
 }
 _SYSTEM = (
-    "You map a reading passage from a UPSC study book to syllabus nodes. Choose 1 to 3 node ids from the "
-    "candidate list that the passage is mainly about. Never invent ids. Reply with JSON only: "
-    '{"node_ids": ["..."]}.'
+    "You map a reading passage from a UPSC study book to syllabus nodes. Choose up to 3 node ids from the "
+    "candidate list that the passage is mainly about. Never invent ids. If no candidate fits, for example "
+    "because the passage is a puzzle, a fragment or about something else, choose the id "
+    f'"{NONE_FITS}" alone; a wrong node is worse than none.'
 )
 _STOP = {"and", "the", "of", "for", "with", "their", "other", "from", "into", "india", "indian"}
 
@@ -92,7 +94,7 @@ def tag_passage_detailed(
         return [], "none"
     valid = {c.id for c in cands}
     listing = "\n".join(
-        f"- {c.id}: {c.title[:90]}" for c in cands
+        f"- {c.id}: {c.title[:90]}" for c in [*cands, Candidate(NONE_FITS, "None of these fits")]
     )  # long official points: keep prompts small
     messages = [
         Message("system", _SYSTEM),
@@ -103,18 +105,21 @@ def tag_passage_detailed(
             "tag_chunk",
             messages,
             json_schema=TAG_SCHEMA,
-            prompt_version="tag-v1",
+            prompt_version="tag-v2",
             local_only=True,
             queue_on_failure=False,
             timeout=20.0,
         )
-        ids = [i for i in (result.data or {}).get("node_ids", []) if i in valid]
+        chosen = (result.data or {}).get("node_ids", [])
+        ids = [i for i in chosen if i in valid]
         seen: list[str] = []
         for i in ids:
             if i not in seen:
                 seen.append(i)
         if seen:
             return seen[:MAX_TAGS], "llm"
+        if not chosen or NONE_FITS in chosen:
+            return [], "llm"  # the model read it and found no place; matching words would only guess
     except AllProvidersFailed:
         pass
     ids = keyword_tag(passage, cands)

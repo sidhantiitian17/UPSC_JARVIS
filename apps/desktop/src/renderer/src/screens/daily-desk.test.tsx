@@ -108,7 +108,9 @@ describe('Daily study desk route', () => {
     await userEvent.click(resume)
     expect(await screen.findByRole('heading', { name: 'Mains Studio' })).toBeInTheDocument()
     expect(await screen.findByDisplayValue(DRAFT.answer)).toBeInTheDocument()
-    expect(api.mock.calls.every(([req]) => req.method === 'GET')).toBe(true)
+    // Leaving Today refreshes due dates in the owner's vault files; nothing else may be written.
+    const writes = api.mock.calls.map(([req]) => req).filter((req) => req.method !== 'GET')
+    expect(writes.filter((req) => req.path !== '/vault/due-dates')).toEqual([])
   })
 
   it('jumps to the saved Current Affairs digest and uses a distinct empty draft state', async () => {

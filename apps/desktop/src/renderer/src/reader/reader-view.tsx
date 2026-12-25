@@ -401,8 +401,14 @@ export function ReaderView({
       </header>
 
       {pdf && <PageStrip data={strip} page={page} total={total} disabled={locked} onOpen={goTo} />}
-      {reading && !sessionRunning && (
-        <RangePyqs documentId={documentId} page={page} total={total} />
+      {canMark && !sessionRunning && !gate.privacyPending && !gate.privacyUncertain && (
+        <RangePyqs
+          key={`${documentId}:${documentGeneration}:${page}:${loadedEdition.digest}:${gate.privacyRevision}:${gate.gateRevision}`}
+          documentId={documentId}
+          page={page}
+          total={total}
+          bookSha256={loadedEdition.digest}
+        />
       )}
       {canMark && (
         <PageMarksBar
@@ -422,7 +428,7 @@ export function ReaderView({
       {sessionRunning && timer.state.status === 'idle' && (
         <div className="flex items-center gap-3 rounded-lg border border-line p-3 text-sm">
           <span>A study session is running but its timer is not.</span>
-          <Button lang={locale} onClick={timer.startFocus}>
+          <Button lang={locale} onClick={() => timer.startFocus()}>
             {t('focusTimer')}
           </Button>
         </div>

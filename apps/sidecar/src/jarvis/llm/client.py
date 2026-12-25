@@ -7,13 +7,18 @@ from collections.abc import Mapping
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from time import monotonic, sleep
 
 import jsonschema
 
 from jarvis.llm.config import ProviderSpec, RoutingConfig, Step
 from jarvis.llm.json_wire import load_wire_json
 from jarvis.llm.policy import REASONS, GatewayPolicy
-from jarvis.llm.types import Message, Provider, ProviderError, check_images
+from jarvis.llm.types import Message, Provider, ProviderError, ProviderResult, check_images
+
+# The server failed before it answered. A 504 or a timeout has already used the caller's time.
+_RETRY_STATUSES = frozenset({500, 502, 503})
+RETRY_PAUSE = 1.0
 
 
 class AllProvidersFailed(RuntimeError):
@@ -71,6 +76,14 @@ def _validate(text: str, schema: dict) -> tuple[object | None, str | None]:
     except jsonschema.ValidationError as e:
         return None, f"does not match the schema ({e.message})"
     return data, None
+
+
+def _with_schema(messages: list[Message], schema: dict) -> list[Message]:
+    """State the reply format in the first request; providers only get a "JSON mode" flag beside it."""
+    rule = f"Reply with ONLY valid JSON that matches this JSON Schema: {json.dumps(schema)}"
+    if messages and messages[0].role == "system":
+        return [Message("system", f"{messages[0].content}\n\n{rule}"), *messages[1:]]
+    return [Message("system", rule), *messages]
 
 
 def _add(a: int | None, b: int | None) -> int | None:
@@ -239,8 +252,29 @@ class LLMClient:
         repair_schema: bool,
     ) -> LLMResult | str:
         """Returns an LLMResult, or the failure status string (already written to the ledger)."""
+        retried, deadline = False, monotonic() + timeout
+
+        def send(request: list[Message]) -> ProviderResult:
+            """One request, with one more at most after a server error, within the same time."""
+            nonlocal retried
+            try:
+                return provider.complete(request, model=model, json_schema=schema, timeout=timeout)
+            except ProviderError as e:
+                left = deadline - monotonic() - RETRY_PAUSE
+                if e.status not in _RETRY_STATUSES or retried or left <= 0:
+                    raise
+                retried = True
+                self._record(provider.name, model, task, None, None, e.kind, 0)
+            sleep(RETRY_PAUSE)
+            self._check(task)  # the owner may have switched AI off meanwhile
+            if self._policy is not None and not self._policy.within_limit(provider.name):
+                raise ProviderError("daily_limit")
+            return provider.complete(request, model=model, json_schema=schema, timeout=left)
+
+        # A caller that turns the repair off describes the format in its own words.
+        first = _with_schema(messages, schema) if schema is not None and repair_schema else messages
         try:
-            res = provider.complete(messages, model=model, json_schema=schema, timeout=timeout)
+            res = send(first)
         except ProviderError as e:
             self._record(provider.name, model, task, None, None, e.kind, 0)
             return e.kind
@@ -256,16 +290,15 @@ class LLMClient:
                 except AIUnavailable:
                     self._record(provider.name, model, task, tin, tout, "schema_invalid", 0)
                     raise
-                repair = messages + [
+                repair = first + [
                     Message("assistant", res.text),
                     Message(
                         "user",
-                        f"Your reply {err}. Reply with ONLY valid JSON that matches this JSON Schema: "
-                        f"{json.dumps(schema)}",
+                        f"Your reply {err}. Reply again with ONLY valid JSON that matches the JSON Schema.",
                     ),
                 ]
                 try:
-                    res2 = provider.complete(repair, model=model, json_schema=schema, timeout=timeout)
+                    res2 = send(repair)
                 except ProviderError as e:
                     self._record(provider.name, model, task, tin, tout, e.kind, 0)
                     return e.kind

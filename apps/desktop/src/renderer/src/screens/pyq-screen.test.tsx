@@ -72,6 +72,7 @@ function setup(
     readingReceipt?: boolean
     handoffChanged?: boolean
     practiceUnscored?: boolean
+    unavailableGate?: boolean
   } = {}
 ): ReturnType<typeof vi.fn> {
   let papers = opts.papers ?? []
@@ -79,6 +80,8 @@ function setup(
   let bouncerSaved = false
   let handoffReads = 0
   const api = vi.fn(async (req: { method: string; path: string; body?: unknown }): Promise<Res> => {
+    if (req.path === '/sessions/awaiting-gate')
+      return { status: opts.unavailableGate ? 503 : 200, body: null }
     if (req.path.endsWith('/three-pass') && req.method === 'GET') return { status: 200, body: null }
     if (req.path === '/csat/sessions/current') return { status: 200, body: null }
     if (req.path === '/csat/sessions') {
@@ -1196,7 +1199,7 @@ describe('PYQ screen', () => {
       await screen.findByRole('button', { name: /review prelims 2023 gs-paper-1/i })
     )
     await userEvent.click(await screen.findByRole('button', { name: /open question 1/i }))
-    await userEvent.click(screen.getByRole('button', { name: /find local passages/i }))
+    await userEvent.click(await screen.findByRole('button', { name: /find local passages/i }))
     expect(await screen.findByText(source.text)).toBeInTheDocument()
     expect(screen.getByText(/lexical match, not an answer/i)).toBeInTheDocument()
     expect(api).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'PUT' }))
@@ -1209,6 +1212,32 @@ describe('PYQ screen', () => {
     })
     await userEvent.click(screen.getByRole('button', { name: /open page 2/i }))
     expect(await screen.findByText('Opened document 7, page 2')).toBeInTheDocument()
+  })
+
+  it('does not expose local passage reads when the startup gate lookup fails', async () => {
+    const api = setup({
+      papers: [paper()],
+      questions: [q({ status: 'verified' })],
+      unavailableGate: true
+    })
+    render(
+      <MemoryRouter initialEntries={['/pyq']}>
+        <GateProvider>
+          <PyqScreen />
+        </GateProvider>
+      </MemoryRouter>
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: /review prelims 2023 gs-paper-1/i })
+    )
+    await userEvent.click(await screen.findByRole('button', { name: /open question 1/i }))
+    expect(api).toHaveBeenCalledWith({
+      method: 'GET',
+      path: '/sessions/awaiting-gate',
+      body: undefined
+    })
+    expect(screen.queryByRole('button', { name: /find local passages/i })).not.toBeInTheDocument()
+    expect(api.mock.calls.some(([req]) => req.path.includes('/sources'))).toBe(false)
   })
 
   it('does not carry an old letter into a content edit or a no-op save', async () => {

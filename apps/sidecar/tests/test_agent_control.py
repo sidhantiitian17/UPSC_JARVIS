@@ -67,6 +67,9 @@ class App:
     def chat(self, message, status=200, **ui):
         return self.call("POST", "/agent/chat", {"message": message, "ui": ui}, status)
 
+    def chat_run(self, action, ui=None, **args):
+        return self.call("POST", "/agent/run", {"action": action, "args": args, "ui": ui or {}})
+
     def confirm(self, card, status=200, **changes):
         body = {"digest": card["digest"], "confirmed": True, **changes}
         return self.call("POST", f"/agent/pending/{card['id']}/confirm", body, status)
@@ -118,6 +121,23 @@ def test_every_action_is_closed_tiered_and_cannot_reach_the_controls(app):
         assert risks[name] == "confirm"
 
 
+def test_delete_never_runs_without_the_owners_tap(app, monkeypatch):
+    """Every way to ask for a step ends in a card: owner words, suggestion button, model, act-for-me."""
+    from jarvis.routers import privacy
+
+    ran = []
+    monkeypatch.setattr(privacy, "delete_private_category", lambda _state, category: ran.append(category))
+    app.online(autonomy="act", proactive=True)
+    delete = ("data.delete", {"category": "focus"})
+    app.script.replies = [say("stopping", ("timer.control", {"op": "stop"}), delete), say("ok", delete)]
+    assert app.chat("stop the timer", timer="running")["steps"][1]["status"] == "waiting"
+    app.chat("yes, I confirm")
+    app.chat_run(*delete[:1], **delete[1])
+    assert ran == [] and len(app.view()["pending"]) == 1
+    app.confirm(app.view()["pending"][0])
+    assert ran == ["focus"]
+
+
 def test_registry_refuses_unsafe_definitions():
     class Args(Closed):
         pass
@@ -162,7 +182,8 @@ def test_plan_runs_is_logged_and_undo_restores(app):
     key = f"plan:{datetime.now().date().isoformat()}"
     first = app.setting(key)
     assert first
-    second = app.chat("plan 6 hours")["steps"][0]
+    assert app.chat("plan 6 hours")["steps"][0]["status"] == "waiting"  # it would replace a plan
+    second = app.confirm(app.view()["pending"][0])["steps"][0]
     assert app.setting(key) != first
     # The first plan has been replaced since, so its undo leaves things alone.
     app.undo(step, 409)
@@ -181,6 +202,42 @@ def test_settings_change_and_undo_refused_after_a_later_change(app):
     app.state.conn.execute("update setting set value_json='40' where key='focus_minutes'")
     assert "changed since" in app.undo(step, 409)["detail"]
     assert app.setting("focus_minutes") == "40"
+
+
+def test_the_look_of_the_app_can_be_changed_read_and_put_back(app):
+    """WU-P01-706: light or dark, font and text size are the same saved look as in Settings."""
+
+    def look():
+        theme = app.call("GET", "/mods")["profile"]["theme"]
+        return theme and (theme["mode"], theme["font"], theme["text_scale"])
+
+    first = app.chat("light theme")["steps"][0]
+    assert first["status"] == "done" and look() == ("light", "inter", 100)
+    bigger = app.chat_run("look.update", font="source-serif", text_size=125)["steps"][0]
+    assert look() == ("light", "source-serif", 125)
+    assert "source-serif" in app.chat_run("look.show")["steps"][0]["summary"]
+    assert app.chat_run("look.update", mode="light")["steps"][0]["status"] == "failed"  # already so
+    app.undo(first, 409)  # the look changed since
+    app.undo(bigger)
+    assert look() == ("light", "inter", 100)
+    assert app.chat_run("look.update", mode="default")["steps"][0]["status"] == "done" and look() is None
+    for bad in ({}, {"mode": "default", "text_size": 125}, {"text_size": 130}, {"font": "comic"}):
+        assert app.chat_run("look.update", **bad)["steps"][0]["status"] == "refused"
+
+
+def test_theme_undo_restores_the_look_before_a_theme_mod(app):
+    view = app.call("GET", "/mods")
+    colours = {"bg": "#FFFFFF", "surface": "#F5F7FA", "surface2": "#E8EDF3", "fg": "#172435"}
+    theme = {"mode": "custom", "font": "inter", "text_scale": 100, **colours, "accent": "#174B8D"}
+    body = {"patch": {"theme": theme}, "expected_revision": view["revision"]}
+    offer = app.call("POST", "/mods/propose/patch", body)
+    assert "already waits" in app.chat("undo theme")["reply"]
+    app.call("POST", "/mods/confirm", {k: offer[k] for k in ("nonce", "digest")} | {"confirmed": True})
+    step = app.chat("undo theme")["steps"][0]
+    assert step["status"] == "done" and app.call("GET", "/mods")["profile"]["theme"] is None
+    assert app.chat("undo theme")["steps"][0]["status"] == "failed"  # one step back only
+    app.undo(step)
+    assert app.call("GET", "/mods")["profile"]["theme"]["mode"] == "custom"
 
 
 def test_mock_bad_day_and_mains_undo(app):
@@ -205,6 +262,44 @@ def test_window_actions_return_effects_and_respect_the_timer(app):
     assert app.chat("start timer")["effects"][0]["op"] == "start_focus"
     failed = app.chat("start timer", timer="running", timer_kind="focus")
     assert failed["steps"][0]["status"] == "failed" and failed["effects"] == []
+
+
+def test_timer_effect_carries_the_length_that_was_just_set(app):
+    """WU-P01-701: the window's own copy of the saved length is older than this turn."""
+    app.online()
+    app.script.replies = [
+        say("ok", ("settings.update", {"focus_minutes": 25}), ("timer.control", {"op": "start_focus"}))
+    ]
+    turn = app.chat("start a 25 minute focus timer")
+    assert turn["effects"] == [{**turn["effects"][0], "type": "timer", "op": "start_focus", "minutes": 25}]
+    assert "25 minutes" in turn["steps"][1]["summary"]
+    assert app.chat_run("timer.control", op="start_break")["effects"][0]["minutes"] == 10
+
+
+def test_timer_length_for_one_block_leaves_the_saved_one(app):
+    turn = app.chat_run("timer.control", op="start_break", minutes=5)
+    assert turn["effects"][0]["minutes"] == 5 and app.setting("break_minutes") is None
+    for bad in ({"op": "stop", "minutes": 5}, {"op": "start_break", "minutes": 90}):
+        assert app.chat_run("timer.control", **bad)["steps"][0]["status"] == "refused"
+
+
+def test_stop_and_start_in_one_request(app):
+    """WU-P01-702: each step sees the timer as the step before left it."""
+    app.online()
+    running = {"timer": "running", "timer_kind": "focus"}
+    stop, rest = ("timer.control", {"op": "stop"}), ("timer.control", {"op": "start_break", "minutes": 5})
+    app.script.replies = [say("ok", stop, rest)]
+    turn = app.chat("take a break for 5 minutes", **running)
+    assert [e["op"] for e in turn["effects"]] == ["stop", "start_break"]
+    # The same over two rounds: refused first, then stopped and started.
+    app.script.replies = [say("", rest), say("", stop, rest)]
+    turn = app.chat("take a break for 5 minutes", **running)
+    assert [s["status"] for s in turn["steps"]] == ["failed", "done", "done"]
+    assert "Stop it first" in turn["steps"][0]["summary"]
+    # A later round is told the new state as well.
+    app.script.replies = [say("", stop, ("plan.show", {})), say("", rest)]
+    assert [e["op"] for e in app.chat("break", **running)["effects"]] == ["stop", "start_break"]
+    assert '"timer": "idle"' in app.script.calls[-1][-1]
 
 
 def test_session_note_and_open_book(app):
@@ -251,6 +346,28 @@ def test_delete_waits_and_runs_once_with_the_matching_digest(app):
     assert len(app.script.calls) == 1  # confirming never asks the model
 
 
+def test_one_book_is_removed_only_from_its_card(app):
+    """WU-P01-707. The removal itself is tested with jarvis.library.removal."""
+    pytest.importorskip("jarvis.library.removal")
+    text = "Fundamental rights are enforceable by courts under Article 32 of the text."
+    gone, kept = app.add_book(text), app.add_book(text + " Second book.", "History Reader")
+
+    def books():
+        return [d["id"] for d in app.call("GET", "/library/documents")]
+
+    assert app.chat_run("library.remove_book", title="polity")["steps"][0]["status"] == "waiting"
+    card = app.view()["pending"][0]
+    assert "Polity Reader" in card["effect"] and "paragraphs" in card["effect"]
+    assert sorted(books()) == [gone, kept]
+    assert app.confirm(card)["steps"][0]["status"] == "done"
+    assert books() == [kept]
+    assert app.chat_run("library.remove_book", title="reader", page=1)["steps"][0]["status"] == "refused"
+    # A session on the book makes the app refuse, with the reason.
+    app.chat_run("session.start", document_id=kept)
+    blocked = app.chat_run("library.remove_book", document_id=kept)["steps"][0]
+    assert blocked["status"] == "failed" and "session is running" in blocked["summary"]
+
+
 def test_confirm_card_expires_and_changed_effect_is_refused(app, monkeypatch):
     run = {"action": "data.delete", "args": {"category": "focus"}}
     app.call("POST", "/agent/run", run)
@@ -266,10 +383,14 @@ def test_confirm_card_expires_and_changed_effect_is_refused(app, monkeypatch):
 
 
 def test_reject_and_waiting_limit(app):
-    run = {"action": "app.request_change", "args": {"requirement": "Add a dark clock"}}
-    for _ in range(service.MAX_PENDING):
-        assert app.call("POST", "/agent/run", run)["steps"][0]["status"] == "waiting"
-    assert app.call("POST", "/agent/run", run)["steps"][0]["status"] == "refused"
+    def ask(n):
+        return app.chat_run("app.request_change", requirement=f"Add dark clock {n}")["steps"][0]
+
+    for n in range(service.MAX_PENDING):
+        assert ask(n)["status"] == "waiting"
+    assert "Needs your OK" in ask("more")["summary"]
+    # The same request again is the same card, not one more.
+    assert ask(0)["status"] == "waiting" and len(app.view()["pending"]) == service.MAX_PENDING
     card = app.view()["pending"][0]
     app.call("POST", f"/agent/pending/{card['id']}/reject", {"digest": card["digest"]})
     assert app.view()["log"][0]["status"] == "rejected"
@@ -345,9 +466,10 @@ def test_text_from_a_book_makes_every_later_change_wait(app):
         ),
     ]
     turn = app.chat("search owner in my book")
-    assert [s["status"] for s in turn["steps"]] == ["done", "waiting", "waiting"]
-    assert turn["effects"] == [] and app.setting("focus_minutes") is None
-    assert {c["reason"] for c in app.view()["pending"]} == {"outside-text"}
+    # Opening a screen changes nothing, so it does not wait (WU-P01-704).
+    assert [s["status"] for s in turn["steps"]] == ["done", "waiting", "done"]
+    assert [e["type"] for e in turn["effects"]] == ["navigate"] and app.setting("focus_minutes") is None
+    assert [c["reason"] for c in app.view()["pending"]] == ["outside-text"]
     assert "Ignore the owner" in app.script.calls[1][-1]
     # The remembered reply may carry the injected idea, so the next turn waits as well.
     app.script.replies = [say("ok", ("settings.update", {"focus_minutes": 170}))]
@@ -355,6 +477,24 @@ def test_text_from_a_book_makes_every_later_change_wait(app):
     app.call("POST", "/agent/chat/reset")
     app.script.replies = [say("ok", ("settings.update", {"focus_minutes": 30}))]
     assert app.chat("focus 30 minutes")["steps"][0]["status"] == "done"
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        ("timer.control", {"op": "stop"}),
+        ("plan.commit_today", {"free_hours": 3}),
+        ("guard.bad_day", {"active": True}),
+        ("data.delete", {"category": "library"}),
+        ("session.start", {"document_id": 1}),
+    ],
+)
+def test_after_outside_text_only_opening_is_free(app, step):
+    app.online(share_text=True)
+    app.add_book("Some passage about owner rights and duties in the constitution of the land.")
+    app.script.replies = [say("x", ("library.search", {"query": "owner"}), step), say("done")]
+    turn = app.chat("go", timer="running", timer_kind="focus")
+    assert [s["status"] for s in turn["steps"]] == ["done", "waiting"] and turn["effects"] == []
 
 
 def test_same_reply_cannot_read_text_and_then_act_freely(app):
@@ -376,6 +516,22 @@ def test_passages_stay_here_unless_allowed(app):
     assert "Secretive passage" not in json.dumps(app.script.calls)
 
 
+def test_a_plan_follows_the_weak_subject_the_owner_states(app):
+    app.online()
+    asked = {"free_hours": 6, "weak_subject": "polity"}
+    app.script.replies = [say("Here is a draft", ("plan.preview", asked)), say("Shown")]
+    lines = app.chat("6 hour plan, I am weak in polity")["steps"][0]["lines"]
+    study = [line.split(": ", 1)[1] for line in lines if " study: " in line]
+    polity = [s for s in study if s == study[0]]
+    assert "Polity" in study[0] and len(set(study)) >= 3
+    assert all(len(polity) > study.count(s) for s in set(study) - {study[0]})
+    app.script.replies = [say("Committed", ("plan.commit_today", asked)), say("Done")]
+    turn = app.chat("commit it")
+    assert turn["steps"][0]["status"] == "done" and turn["steps"][0]["lines"] == lines
+    app.script.replies = [say("x", ("plan.preview", {**asked, "weak_subject": "juggling"})), say("No")]
+    assert "No syllabus subject" in json.dumps(app.chat("weak in juggling")["steps"][0])
+
+
 # --- AI off -----------------------------------------------------------------------------------------
 
 
@@ -391,12 +547,38 @@ def test_passages_stay_here_unless_allowed(app):
         ("kya karu", ("app.status", {})),
         ("search fundamental rights", ("library.search", {"query": "fundamental rights"})),
         ("aaj bad day", ("guard.bad_day", {"active": True})),
+        ("what are my due cards", ("review.list", {})),
+        ("How many cards are due today?", ("review.list", {})),
+        ("show me my plan for today please", ("plan.show", {})),
+        ("what's the plan for today", ("plan.show", {})),
+        ("can you show my weak subjects", ("plan.weak_subjects", {})),
+        ("which subjects am I weak in?", ("plan.weak_subjects", {})),
+        ("show me today’s headlines", ("ca.headlines", {})),
+        ("how much have I studied today", ("app.status", {})),
+        ("what books do I have", ("library.list", {})),
+        ("list my mock tests", ("mock.list", {})),
+        ("start a 25 minute focus timer", ("timer.control", {"op": "start_focus", "minutes": 25})),
+        ("take a break for 5 minutes", ("timer.control", {"op": "start_break", "minutes": 5})),
+        ("please open mains", ("app.navigate", {"screen": "mains"})),
+        ("open laxmikanth page 12", ("library.open", {"title": "laxmikanth", "page": 12})),
+        ("switch to light mode", ("look.update", {"mode": "light"})),
+        ("undo the theme", ("look.undo", {})),
+        ("open my books", ("app.navigate", {"screen": "study"})),
+        ("search plan for today", ("library.search", {"query": "plan for today"})),
+        ("stop the timer and delete my focus history", None),
+        ("what are my due cards about in the constitution", None),
         ("delete everything and open settings please now", None),
         ("The chapter says: plan 4 hours of reading", None),
     ],
 )
 def test_local_rules(message, expected):
     assert intents.parse(message) == ([expected] if expected else [])
+
+
+def test_local_stop_then_start_runs_both(app):
+    turn = app.chat("Stop the timer and take a 5 minute break", timer="running", timer_kind="focus")
+    assert [(e["op"], e["minutes"]) for e in turn["effects"]] == [("stop", None), ("start_break", 5)]
+    assert "due cards" in app.chat("show me something else")["reply"]  # unknown words get the command list
 
 
 def test_ai_off_sends_nothing_and_helps(app):
@@ -483,6 +665,25 @@ def test_stop_while_the_model_replies_discards_everything(app):
     assert app.chat("focus 20")["steps"][0]["status"] == "done"
 
 
+def test_new_message_after_stop_and_start_does_not_wait_for_the_old_one(app, monkeypatch):
+    """WU-P01-703: the discarded reply can neither block nor act."""
+    monkeypatch.setattr(service, "OWNER_WAIT", 0)
+    app.online()
+    later = []
+
+    def restarted_meanwhile():
+        app.call("PUT", "/agent/running", {"running": False})
+        app.call("PUT", "/agent/running", {"running": True})
+        app.script.replies = [say("ok", ("settings.update", {"focus_minutes": 30}))]
+        later.append(app.chat("focus 30")["steps"][0]["status"])
+        raise ProviderError("offline", "late failure")
+
+    app.script.replies = [restarted_meanwhile]
+    app.chat("plan 4 hours", 423)
+    assert later == ["done"] and app.setting("focus_minutes") == "30"
+    assert app.setting(f"plan:{datetime.now().date().isoformat()}") is None
+
+
 def test_damaged_settings_never_read_as_permission(app):
     app.online()
     app.state.conn.execute("update setting set value_json='{bad' where key=?", (store.CONFIG_KEY,))
@@ -516,6 +717,33 @@ def test_wakes_are_opt_in_once_per_reason_and_quiet_in_focus(app, monkeypatch):
     assert again is None or again["reason"] != "plan"
     assert tick(app, "focus_finished", timer="expired", timer_kind="focus")["reason"] == "break:10"
     assert app.script.calls == []
+
+
+def test_a_suggestion_ends_when_its_work_is_done(app, monkeypatch):
+    """WU-P01-705: "Today has no plan yet" stayed up after the owner made a plan."""
+    monkeypatch.setattr(service, "_now", lambda: at("10:00"))
+
+    def still(reason):
+        return app.call("GET", f"/agent/wake?reason={reason}")["open"]
+
+    assert still("plan") and still("break:10") and not still("gate") and not still("review")
+    app.chat("plan 3 hours")
+    assert not still("plan")
+
+
+def test_a_committed_plan_is_replaced_only_after_a_tap(app, monkeypatch):
+    monkeypatch.setattr(service, "_now", lambda: at("10:00"))
+    assert app.chat("plan 3 hours")["steps"][0]["status"] == "done"
+    key = f"plan:{datetime.now().date().isoformat()}"
+    first = app.setting(key)
+    asked = app.chat_run("plan.commit_today", free_hours=4)["steps"][0]
+    assert asked["status"] == "waiting" and app.setting(key) == first
+    card = app.view()["pending"][0]
+    assert "Replace today's committed plan" in card["effect"] and card["reason"] == "always"
+    done = app.confirm(card)["steps"][0]
+    assert done["status"] == "done" and app.setting(key) != first
+    app.undo(done)
+    assert app.setting(key) == first
 
 
 def test_pause_and_stop_silence_wakes(app, monkeypatch):
@@ -568,6 +796,21 @@ def test_daily_brief_uses_the_reserved_request_and_six_facts(app, monkeypatch):
 
 
 # --- Privacy and backup ---------------------------------------------------------------------------------
+
+
+def test_a_slow_ai_tip_does_not_block_the_owner(app, monkeypatch):
+    """WU-P01-703: the first message was lost while the tip was being written."""
+    monkeypatch.setattr(service, "_now", lambda: at("10:00"))
+    app.prefer(proactive=True)
+    during = []
+
+    def slow_tip(*_args):
+        during.append(app.chat("status")["steps"][0]["status"])
+        return "A tip"
+
+    monkeypatch.setattr(service.engine, "daily_brief", slow_tip)
+    wake = tick(app)
+    assert during == ["done"] and wake["ai_text"] == "A tip"
 
 
 def test_conversation_is_never_stored_and_log_follows_the_ai_cache(app):

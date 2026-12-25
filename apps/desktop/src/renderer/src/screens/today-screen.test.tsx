@@ -212,6 +212,16 @@ describe('Today screen', () => {
     expect(screen.getByText('250 XP')).toBeInTheDocument()
   })
 
+  it('reports Focus debits separately from the retained historical award', async () => {
+    setup(dash(), [], prog({ legacy_xp_total: 39, xp_spent: 5, xp_total: 34 }))
+    renderToday()
+    expect(await screen.findByText('34 XP')).toBeInTheDocument()
+    expect(screen.getByText(/5 XP used for Focus overrides/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/before Focus overrides: 39 recorded historical XP/i)
+    ).toBeInTheDocument()
+  })
+
   it('shows level, XP towards the next level, streak and freezes, with honest wording', async () => {
     setup(dash({ verified_minutes_today: 40 }), [], prog())
     renderToday()

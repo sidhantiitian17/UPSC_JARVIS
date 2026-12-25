@@ -293,3 +293,23 @@ describe('syllabus mind map', () => {
     expect(screen.queryByRole('region', { name: 'Syllabus mind map' })).not.toBeInTheDocument()
   })
 })
+
+it('loads dedicated checked coverage only when the heatmap opens', async () => {
+  const user = userEvent.setup()
+  mockApi({ status: 200, body: TREE })
+  const call = vi.mocked(window.jarvis.api)
+  const original = call.getMockImplementation()!
+  call.mockImplementation(async (req) =>
+    req.path === '/coverage/heatmap' ? { status: 200, body: [] } : original(req)
+  )
+  render(
+    <MemoryRouter>
+      <SyllabusScreen />
+    </MemoryRouter>
+  )
+  await screen.findByText('GS Paper II')
+  expect(call.mock.calls.some(([req]) => req.path === '/coverage/heatmap')).toBe(false)
+  await user.click(screen.getByRole('button', { name: 'Heatmap' }))
+  await screen.findByText('Checked coverage is unavailable.')
+  expect(call.mock.calls.some(([req]) => req.path === '/coverage/heatmap')).toBe(true)
+})
