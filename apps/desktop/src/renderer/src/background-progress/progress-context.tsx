@@ -10,13 +10,16 @@ import {
 } from 'react'
 import type { components } from '@jarvis/shared'
 import type { BackgroundProgressApi } from '@jarvis/shared/src/ipc-ext/background-progress'
-import { api } from '../api/client'
+import { api, listDocuments } from '../api/client'
+import { getMaterial } from '../api/telegram'
 import type { BackgroundTask, BackgroundTaskKind } from './progress-model'
 
 export const BACKGROUND_PROGRESS_EVENT = 'jarvis:background-progress'
+export const BACKGROUND_PROGRESS_REFRESH_EVENT = 'jarvis:background-progress-refresh'
 
 type UpgradesView = components['schemas']['UpgradesView']
 type Job = components['schemas']['JobView']
+type BookOcr = components['schemas']['BookOcr']
 
 type ContextValue = {
   tasks: BackgroundTask[]
@@ -45,12 +48,17 @@ export function dispatchBackgroundTask(task: BackgroundTask): void {
   window.dispatchEvent(new CustomEvent<BackgroundTask>(BACKGROUND_PROGRESS_EVENT, { detail: task }))
 }
 
-const ACTIVE_UPGRADE_STATES = new Set<Job['state']>(['running', 'checking'])
-const UPGRADE_POLL_MS = 4000
+/** Asks the single central poller to check sidecar job status immediately. */
+// eslint-disable-next-line react-refresh/only-export-components -- paired event helper
+export function requestBackgroundRefresh(): void {
+  window.dispatchEvent(new Event(BACKGROUND_PROGRESS_REFRESH_EVENT))
+}
 
-function jobToTask(job: Job, existingStartedAt?: number): BackgroundTask {
-  const parsed = Date.parse(job.created_at)
-  const startedAt = existingStartedAt ?? (Number.isFinite(parsed) ? parsed : Date.now())
+const ACTIVE_UPGRADE_STATES = new Set<Job['state']>(['running', 'checking'])
+const ACTIVE_POLL_MS = 4000
+const IDLE_POLL_MS = 15_000
+
+function jobToTask(job: Job, startedAt: number): BackgroundTask {
   const state: BackgroundTask['state'] = ACTIVE_UPGRADE_STATES.has(job.state)
     ? 'running'
     : job.state === 'failed' || job.state === 'checks_failed'
@@ -85,6 +93,13 @@ export function BackgroundProgressProvider({
   const [historyMs, setHistoryMs] = useState<Partial<Record<BackgroundTaskKind, number>>>({})
   const [announcement, setAnnouncement] = useState('')
   const cancelHandlers = useRef<Map<string, () => void>>(new Map())
+  const dismissedRef = useRef<Set<string>>(new Set())
+  const startedAtRef = useRef<Map<string, number>>(new Map())
+  const tasksRef = useRef<BackgroundTask[]>([])
+
+  useEffect(() => {
+    tasksRef.current = tasks
+  }, [tasks])
 
   // Load persisted ETA history and register Electron's native close confirmation dialog once.
   useEffect(() => {
@@ -117,6 +132,9 @@ export function BackgroundProgressProvider({
 
   const applyTask = useCallback(
     (incoming: BackgroundTask): void => {
+      // Never resurrect a task the user already dismissed unless it genuinely restarts.
+      if (incoming.state !== 'running' && dismissedRef.current.has(incoming.id)) return
+      if (incoming.state === 'running') dismissedRef.current.delete(incoming.id)
       setTasks((prev) => {
         const idx = prev.findIndex((t) => t.id === incoming.id)
         const previous = idx === -1 ? undefined : prev[idx]
@@ -159,6 +177,7 @@ export function BackgroundProgressProvider({
   const markCanceled = useCallback((id: string): void => transition(id, 'canceled'), [transition])
 
   const dismissTask = useCallback((id: string): void => {
+    dismissedRef.current.add(id)
     cancelHandlers.current.delete(id)
     setTasks((prev) => prev.filter((t) => t.id !== id))
   }, [])
@@ -179,52 +198,228 @@ export function BackgroundProgressProvider({
     if (handler) handler()
   }, [])
 
-  // Restore any active upgrade jobs from the sidecar on launch or reload.
+  // Single central poller: always runs (4s active, 15s idle, immediate on refresh event).
   useEffect(() => {
     let alive = true
     let timer: ReturnType<typeof setTimeout> | null = null
+    let polling = false
+    let refreshPending = false
 
-    const syncUpgrades = async (): Promise<void> => {
+    const schedule = (delayMs: number): void => {
+      if (!alive) return
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(() => void poll(), delayMs)
+    }
+
+    const rememberStart = (id: string, createdIso?: string): number => {
+      const existing = startedAtRef.current.get(id)
+      if (existing !== undefined) return existing
+      const parsed = createdIso ? Date.parse(createdIso) : NaN
+      const start = Number.isFinite(parsed) ? parsed : Date.now()
+      startedAtRef.current.set(id, start)
+      return start
+    }
+
+    const syncUpgrades = async (): Promise<boolean> => {
       try {
         const view = await api<UpgradesView>('GET', '/upgrades')
-        if (!alive || !view || !Array.isArray(view.jobs)) return
-        let anyActive = false
+        if (!alive || !view || !Array.isArray(view.jobs)) return false
+        let active = false
         for (const job of view.jobs) {
           const id = `upgrade:${job.id}`
           if (ACTIVE_UPGRADE_STATES.has(job.state)) {
-            anyActive = true
+            active = true
             cancelHandlers.current.set(id, () => {
               void api('POST', `/upgrades/${job.id}/cancel`, { confirmed: true })
                 .then(() => markCanceled(id))
                 .catch(() => undefined)
             })
-            applyTask(jobToTask(job))
+            applyTask(jobToTask(job, rememberStart(id, job.created_at)))
           } else {
-            // Update only if already tracked in the strip.
-            setTasks((prev) => {
-              const existing = prev.find((t) => t.id === id)
-              if (!existing || existing.state !== 'running') return prev
-              const next = jobToTask(job, existing.startedAt)
-              if (next.state === 'completed') recordDuration(existing, next.updatedAt)
-              setAnnouncement(`${next.title}: ${next.state}`)
-              return prev.map((t) => (t.id === id ? next : t))
-            })
+            const existing = tasksRef.current.find((t) => t.id === id)
+            if (existing?.state === 'running') {
+              applyTask(jobToTask(job, rememberStart(id, job.created_at)))
+              startedAtRef.current.delete(id)
+            }
           }
         }
-        if (alive && anyActive) {
-          timer = setTimeout(() => void syncUpgrades(), UPGRADE_POLL_MS)
-        }
+        return active
       } catch {
-        // Sidecar may not be ready yet; silent retry is handled by producer screens.
+        return false
       }
     }
 
-    void syncUpgrades()
+    const syncOcr = async (): Promise<boolean> => {
+      try {
+        const docs = await listDocuments()
+        if (!alive || !Array.isArray(docs)) return false
+        let active = false
+        for (const doc of docs) {
+          if (!doc.scanned) continue
+          const id = `ocr:${doc.id}`
+          try {
+            const status = await api<BookOcr>('GET', `/library/documents/${doc.id}/ocr`)
+            if (!alive || !status) continue
+            if (status.status === 'running') {
+              active = true
+              cancelHandlers.current.set(id, () => {
+                void api('POST', `/library/documents/${doc.id}/ocr`, {
+                  action: 'cancel',
+                  confirmed: true
+                })
+                  .then(() => markCanceled(id))
+                  .catch(() => undefined)
+              })
+              applyTask({
+                id,
+                kind: 'ocr',
+                title: `OCR: ${doc.title}`,
+                state: 'running',
+                startedAt: rememberStart(id),
+                updatedAt: Date.now(),
+                current: status.pages_done,
+                total: status.page_count > 0 ? status.page_count : null,
+                unit: 'pages',
+                closeBehavior: 'resumes',
+                cancelable: true
+              })
+            } else {
+              const existing = tasksRef.current.find((t) => t.id === id)
+              if (existing?.state === 'running') {
+                applyTask({
+                  id,
+                  kind: 'ocr',
+                  title: `OCR: ${doc.title}`,
+                  state: status.status === 'done' ? 'completed' : 'canceled',
+                  startedAt: rememberStart(id),
+                  updatedAt: Date.now(),
+                  current: status.pages_done,
+                  total: status.page_count > 0 ? status.page_count : null,
+                  unit: 'pages',
+                  closeBehavior: 'resumes'
+                })
+                startedAtRef.current.delete(id)
+              }
+            }
+          } catch {
+            // Skip one book if its OCR status endpoint is temporarily unavailable.
+          }
+        }
+        return active
+      } catch {
+        return false
+      }
+    }
+
+    const syncTelegram = async (): Promise<boolean> => {
+      try {
+        const [queued, failed, saved] = await Promise.all([
+          getMaterial('queued'),
+          getMaterial('failed'),
+          getMaterial('saved')
+        ])
+        if (!alive) return false
+        const queuedIds = new Set(queued.map((i) => `telegram:${i.id}`))
+        const failedIds = new Set(failed.map((i) => `telegram:${i.id}`))
+        const savedIds = new Set(saved.map((i) => `telegram:${i.id}`))
+
+        for (const item of queued) {
+          const id = `telegram:${item.id}`
+          applyTask({
+            id,
+            kind: 'telegram-download',
+            title: `Telegram: ${item.title}`,
+            state: 'running',
+            startedAt: rememberStart(id, item.posted_at),
+            updatedAt: Date.now(),
+            current: 0,
+            total: null,
+            unit: 'files',
+            phase: 'Waiting to download',
+            closeBehavior: 'resumes'
+          })
+        }
+        for (const item of failed) {
+          const id = `telegram:${item.id}`
+          if (dismissedRef.current.has(id)) continue
+          applyTask({
+            id,
+            kind: 'telegram-download',
+            title: `Telegram: ${item.title}`,
+            state: 'failed',
+            startedAt: rememberStart(id, item.posted_at),
+            updatedAt: Date.now(),
+            current: 0,
+            total: null,
+            unit: 'files',
+            closeBehavior: 'resumes',
+            error: item.message || undefined
+          })
+        }
+        // Complete any previously queued Telegram item that finished downloading or left the queue.
+        for (const t of tasksRef.current) {
+          if (t.kind !== 'telegram-download' || t.state !== 'running') continue
+          if (savedIds.has(t.id) || (!queuedIds.has(t.id) && !failedIds.has(t.id))) {
+            markDone(t.id)
+            startedAtRef.current.delete(t.id)
+          }
+        }
+        return queued.length > 0
+      } catch {
+        return false
+      }
+    }
+
+    const poll = async (): Promise<void> => {
+      if (!alive || document.hidden) {
+        schedule(IDLE_POLL_MS)
+        return
+      }
+      if (polling) {
+        refreshPending = true
+        return
+      }
+      polling = true
+      refreshPending = false
+      try {
+        const [uActive, oActive, tActive] = await Promise.all([
+          syncUpgrades(),
+          syncOcr(),
+          syncTelegram()
+        ])
+        const anyLocalActive = tasksRef.current.some((t) => t.state === 'running')
+        if (refreshPending) {
+          schedule(0)
+        } else {
+          schedule(uActive || oActive || tActive || anyLocalActive ? ACTIVE_POLL_MS : IDLE_POLL_MS)
+        }
+      } finally {
+        polling = false
+      }
+    }
+
+    const onRefresh = (): void => {
+      if (polling) {
+        refreshPending = true
+        return
+      }
+      schedule(0)
+    }
+    const onVisibility = (): void => {
+      if (!document.hidden) onRefresh()
+    }
+
+    window.addEventListener(BACKGROUND_PROGRESS_REFRESH_EVENT, onRefresh)
+    document.addEventListener('visibilitychange', onVisibility)
+    void poll()
+
     return () => {
       alive = false
       if (timer) clearTimeout(timer)
+      window.removeEventListener(BACKGROUND_PROGRESS_REFRESH_EVENT, onRefresh)
+      document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [applyTask, markCanceled, recordDuration])
+  }, [applyTask, markCanceled, markDone])
 
   useEffect(() => {
     const onEvent = (event: Event): void => {
