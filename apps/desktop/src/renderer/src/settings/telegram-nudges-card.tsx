@@ -1,56 +1,91 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 
-export const TELEGRAM_NUDGES_STORAGE_KEY = 'jarvis.telegram_nudges.v1'
-
-type StoredPrefs = {
-  enabled: boolean
-  chatId: string | null
-  timeIst: string
-}
-
-const VALID_TIME = /^([01]\d|2[0-3]):[0-5]\d$/
-const VALID_CHAT_ID = /^-?\d{1,20}$/
-
-function normalizePrefs(raw: unknown): StoredPrefs {
-  if (!raw || typeof raw !== 'object') return { enabled: false, chatId: null, timeIst: '08:00' }
-  const obj = raw as Record<string, unknown>
-  const enabled = obj.enabled === true
-  const rawChat = typeof obj.chatId === 'string' ? obj.chatId.trim() : ''
-  const chatId = VALID_CHAT_ID.test(rawChat) ? rawChat : null
-  const timeIst =
-    typeof obj.timeIst === 'string' && VALID_TIME.test(obj.timeIst) ? obj.timeIst : '08:00'
-  return { enabled, chatId, timeIst }
-}
-
-function loadPrefs(): StoredPrefs {
-  try {
-    const raw = window.localStorage.getItem(TELEGRAM_NUDGES_STORAGE_KEY)
-    return normalizePrefs(raw ? JSON.parse(raw) : undefined)
-  } catch {
-    return { enabled: false, chatId: null, timeIst: '08:00' }
-  }
-}
-
 export function TelegramNudgesCard(): React.JSX.Element {
-  const initial = loadPrefs()
-  const [enabled, setEnabled] = useState(initial.enabled)
-  const [chatId, setChatId] = useState(initial.chatId ?? '')
-  const [timeIst, setTimeIst] = useState(initial.timeIst)
+  const [enabled, setEnabled] = useState(false)
+  const [chatId, setChatId] = useState('')
+  const [timeIst, setTimeIst] = useState('08:00')
+  const [hasToken, setHasToken] = useState(false)
+  const [tokenInput, setTokenInput] = useState('')
+  const [loaded, setLoaded] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-  const handleSave = (): void => {
-    const next = normalizePrefs({ enabled, chatId, timeIst })
-    try {
-      window.localStorage.setItem(TELEGRAM_NUDGES_STORAGE_KEY, JSON.stringify(next))
-    } catch {
-      /* ignore storage errors */
+  useEffect(() => {
+    const bridge = window.jarvis?.ext?.['telegram-nudges']
+    if (!bridge) {
+      setLoaded(true)
+      return
     }
-    setEnabled(next.enabled)
-    setChatId(next.chatId ?? '')
-    setTimeIst(next.timeIst)
-    setSaved(true)
+    let alive = true
+    bridge
+      .status()
+      .then((s) => {
+        if (!alive) return
+        setEnabled(s.enabled)
+        setChatId(s.chatId ?? '')
+        setTimeIst(s.timeIst)
+        setHasToken(s.hasToken)
+      })
+      .catch(() => {
+        if (alive) setError('Could not load Telegram nudge settings.')
+      })
+      .finally(() => {
+        if (alive) setLoaded(true)
+      })
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  const handleSave = async (): Promise<void> => {
+    const bridge = window.jarvis?.ext?.['telegram-nudges']
+    if (!bridge) {
+      setError('Telegram nudges service is unavailable.')
+      return
+    }
+    try {
+      const updated = await bridge.save({
+        enabled,
+        chatId: chatId.trim() || null,
+        timeIst
+      })
+      setEnabled(updated.enabled)
+      setChatId(updated.chatId ?? '')
+      setTimeIst(updated.timeIst)
+      setHasToken(updated.hasToken)
+      setError(null)
+      setSaved(true)
+    } catch {
+      setSaved(false)
+      setError('Could not save Telegram nudge settings.')
+    }
+  }
+
+  const handleSaveToken = async (): Promise<void> => {
+    const bridge = window.jarvis?.ext?.['telegram-nudges']
+    if (!bridge || !tokenInput.trim()) return
+    try {
+      const updated = await bridge.setToken(tokenInput.trim())
+      setHasToken(updated.hasToken)
+      setTokenInput('')
+      setError(null)
+    } catch {
+      setError('Could not encrypt bot token (OS safeStorage unavailable).')
+    }
+  }
+
+  const handleClearToken = async (): Promise<void> => {
+    const bridge = window.jarvis?.ext?.['telegram-nudges']
+    if (!bridge) return
+    try {
+      const updated = await bridge.clearToken()
+      setHasToken(updated.hasToken)
+      setError(null)
+    } catch {
+      setError('Could not clear bot token.')
+    }
   }
 
   return (
@@ -66,6 +101,7 @@ export function TelegramNudgesCard(): React.JSX.Element {
         <input
           type="checkbox"
           checked={enabled}
+          disabled={!loaded}
           onChange={(e) => {
             setSaved(false)
             setEnabled(e.target.checked)
@@ -79,6 +115,7 @@ export function TelegramNudgesCard(): React.JSX.Element {
           <input
             type="text"
             value={chatId}
+            disabled={!loaded}
             placeholder="e.g. 123456789"
             onChange={(e) => {
               setSaved(false)
@@ -92,6 +129,7 @@ export function TelegramNudgesCard(): React.JSX.Element {
           <input
             type="time"
             value={timeIst}
+            disabled={!loaded}
             onChange={(e) => {
               setSaved(false)
               setTimeIst(e.target.value)
@@ -100,8 +138,32 @@ export function TelegramNudgesCard(): React.JSX.Element {
           />
         </label>
       </div>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex flex-col gap-1 text-sm">
+          Bot token ({hasToken ? 'stored in safeStorage' : 'not set'})
+          <input
+            type="password"
+            value={tokenInput}
+            disabled={!loaded}
+            placeholder="Paste bot token"
+            onChange={(e) => setTokenInput(e.target.value)}
+            className="min-h-10 w-56 rounded-lg border border-line bg-app-bg px-3"
+          />
+        </label>
+        <Button disabled={!loaded || !tokenInput.trim()} onClick={() => void handleSaveToken()}>
+          Save token
+        </Button>
+        {hasToken && (
+          <Button disabled={!loaded} onClick={() => void handleClearToken()}>
+            Clear token
+          </Button>
+        )}
+      </div>
+      {error && <p className="text-sm text-red-500">{error}</p>}
       <div className="flex items-center gap-3">
-        <Button onClick={handleSave}>Save Telegram nudges</Button>
+        <Button disabled={!loaded} onClick={() => void handleSave()}>
+          Save Telegram nudges
+        </Button>
         {saved && <span className="text-sm text-muted">Saved.</span>}
       </div>
     </Card>

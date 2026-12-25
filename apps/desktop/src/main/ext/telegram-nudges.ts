@@ -1,0 +1,71 @@
+import { app, safeStorage } from 'electron'
+import type { TelegramNudgeStatusDto } from '@jarvis/shared/src/ipc-ext/telegram-nudges'
+import type { MainExtension } from '../extensions'
+import { createSecretStore } from '../secret-store'
+import {
+  createTelegramNudgeScheduler,
+  createTelegramNudgeService,
+  type PlanNudgeBlock
+} from '../telegram-nudges'
+import { createTelegramNudgeStore } from '../telegram-nudges-store'
+
+const register: MainExtension = ({ handle, api }) => {
+  const dir = app.getPath('userData')
+  const store = createTelegramNudgeStore(dir)
+  const secretStore = createSecretStore({ dir, safeStorage })
+  let prefs = store.load()
+
+  const service = createTelegramNudgeService({
+    secretStore,
+    initial: prefs
+  })
+
+  const loadBlocks = async (): Promise<PlanNudgeBlock[]> => {
+    try {
+      const res = await api({ method: 'GET', path: '/planner/status' })
+      if (res.status !== 200 || !res.body || typeof res.body !== 'object') return []
+      const data = res.body as {
+        committed_today?: { blocks?: PlanNudgeBlock[] } | null
+      }
+      return Array.isArray(data.committed_today?.blocks) ? data.committed_today.blocks : []
+    } catch {
+      return []
+    }
+  }
+
+  const scheduler = createTelegramNudgeScheduler({
+    service,
+    loadBlocks,
+    timeIst: prefs.timeIst
+  })
+
+  const statusDto = (): TelegramNudgeStatusDto => {
+    const s = service.getStatus()
+    return { enabled: s.enabled, chatId: s.chatId, timeIst: prefs.timeIst, hasToken: s.hasToken }
+  }
+
+  if (prefs.enabled) scheduler.start()
+  app.once('before-quit', () => {
+    scheduler.stop()
+  })
+
+  handle('status', () => statusDto())
+  handle('save', (_window, next) => {
+    prefs = store.save(next)
+    service.updateSettings(prefs)
+    if (prefs.enabled) scheduler.start()
+    else scheduler.stop()
+    return statusDto()
+  })
+  handle('set-token', (_window, token) => {
+    if (typeof token !== 'string') throw new Error('invalid bot token')
+    service.setToken(token)
+    return statusDto()
+  })
+  handle('clear-token', () => {
+    service.clearToken()
+    return statusDto()
+  })
+}
+
+export default register

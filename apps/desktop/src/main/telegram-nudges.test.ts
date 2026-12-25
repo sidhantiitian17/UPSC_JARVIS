@@ -220,4 +220,38 @@ describe('telegram phone nudges (M13.8)', () => {
       await tg.close()
     }
   })
+
+  it('persists non-secret prefs across restart while keeping bot token encrypted only', async () => {
+    const { createTelegramNudgeStore } = await import('./telegram-nudges-store')
+    const tg = await startFakeTelegram()
+    try {
+      const { dir, store: secrets1 } = tempStore(true)
+      const prefs1 = createTelegramNudgeStore(dir)
+      prefs1.save({ enabled: true, chatId: '123456789', timeIst: '07:30' })
+      createTelegramNudgeService({ secretStore: secrets1, apiBase: tg.url }).setToken(FAKE_TOKEN)
+
+      const prefsRaw = readFileSync(join(dir, 'telegram-nudges.json'), 'utf-8')
+      expect(prefsRaw).not.toContain(FAKE_TOKEN)
+
+      // Simulate restart with fresh store/service/scheduler instances.
+      const secrets2 = createSecretStore({ dir, safeStorage: fakeSafeStorage(true) })
+      const loaded = createTelegramNudgeStore(dir).load()
+      expect(loaded).toEqual({ enabled: true, chatId: '123456789', timeIst: '07:30' })
+      const svc2 = createTelegramNudgeService({
+        secretStore: secrets2,
+        apiBase: tg.url,
+        initial: loaded
+      })
+      const sched2 = createTelegramNudgeScheduler({
+        service: svc2,
+        loadBlocks: async () => [{ kind: 'study', minutes: 45, subject: 'Economy' }],
+        timeIst: loaded.timeIst,
+        now: () => new Date('2026-12-25T02:00:00Z') // 07:30 IST
+      })
+      expect(await sched2.tick()).toBe(true)
+      expect(tg.requests).toHaveLength(1)
+    } finally {
+      await tg.close()
+    }
+  })
 })
