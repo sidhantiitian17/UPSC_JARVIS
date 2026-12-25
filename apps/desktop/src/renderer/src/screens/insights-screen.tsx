@@ -10,13 +10,16 @@ import {
 import { ExternalMockImport } from '../insights/external-mock-import'
 import { MockCalendar } from '../insights/mock-calendar'
 import { ForgettingRisk } from '../insights/forgetting-risk'
+import { WeeklyBrainReview } from '../insights/weekly-brain-review'
 import { WeeklyRevision } from '../insights/weekly-revision'
 import { WeeklyNextFocus } from '../insights/weekly-next-focus'
 import { DelayedRetrieval } from '../insights/delayed-retrieval'
 import { FsrsCalibration } from '../insights/fsrs-calibration'
+import { Personal } from '../insights/personal'
 import { RecallCycles } from '../insights/recall-cycles'
 import { PyqTrendsCard } from '../insights/pyq-trends'
 import { ReviewQueueCard } from '../insights/review-queue'
+import { StudyJourney } from '../insights/study-journey'
 import { Card } from '../components/ui/card'
 import { SCREEN_META } from '../screens'
 
@@ -114,11 +117,14 @@ export function InsightsScreen(): React.JSX.Element {
         </div>
       )}
 
+      <WeeklyBrainReview />
       <WeeklyNextFocus />
       <WeeklyRevision />
+      <StudyJourney />
       <ReviewQueueCard />
       <DelayedRetrieval />
       <FsrsCalibration />
+      <Personal />
       <RecallCycles />
       <ForgettingRisk />
       <ExternalMockImport />

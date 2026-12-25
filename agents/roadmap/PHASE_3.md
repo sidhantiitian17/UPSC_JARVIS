@@ -67,5 +67,7 @@ PYQ, Mains, CA, Telegram, browser, interview, mobile.
 
 | WU-P03-024 | Weekly consolidation practice (M5.6 bounded) | Insights opens up to 30 distinct cards from the existing capped due queue; exact prompt and source rechecked before reveal; volatile practice score and no scheduling or credit | Renderer, no schema/API changes | P03-011, P03-017a | Missing entry and focus RED→GREEN; 25 focused Insights/evening/gate tests including deferred revalidation during real TimerProvider start | ready-for-review | this WU |
 
+| WU-P03-025 | Local day view | All 24 clock hours, deduplicated five-second category slots and explicit gaps; no new collection | Insights + focus | 005 | Local dates, privacy, disabled state and rendering RED→GREEN | ready-for-review | this commit |
+
 ## Verification Strategy
 Per WU: scoped tests. Phase closeout: full verify + A5 survey notes in `agents/research/`.
