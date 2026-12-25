@@ -9586,6 +9586,8 @@ export interface components {
              * @enum {string}
              */
             engine: "off" | "local" | "router" | "omniroute" | "gemini";
+            /** Native Model */
+            native_model?: ("opencode/deepseek-v4.1-flash-free" | "opencode/hy4-flash-free") | null;
         };
         /** ConfirmAction */
         ConfirmAction: {
@@ -13413,6 +13415,61 @@ export interface components {
             timezone: "Asia/Kolkata";
             /** Total */
             total: number;
+        };
+        /** NativePreview */
+        NativePreview: {
+            /**
+             * Adapter Version
+             * @default 1
+             * @constant
+             */
+            adapter_version: 1;
+            /**
+             * Allowed Calls
+             * @default 0
+             * @constant
+             */
+            allowed_calls: 0;
+            /**
+             * Candidate Cli Version
+             * @default 2.6.7
+             */
+            candidate_cli_version: string;
+            /**
+             * Catalog Url
+             * @default https://opencode.ai/docs/console/models/
+             */
+            catalog_url: string;
+            /**
+             * Destination
+             * @default OpenCode Console (https://opencode.ai), and its model provider
+             */
+            destination: string;
+            /**
+             * Disclosure
+             * @default These model IDs were listed as free with provider-side no retention and no training. That does not establish an end-to-end guarantee: OpenCode terms allow unpaid-account content to be used to improve its service. Prices, availability and limits can change. Do not include private study data, secrets or personal information. There is no verified live model or quota check. This preview sends nothing. Allowed native model calls: 0. No JARVIS key, paid model or fallback is used.
+             */
+            disclosure: string;
+            /**
+             * Dispatch Allowed
+             * @default false
+             * @constant
+             */
+            dispatch_allowed: false;
+            /**
+             * Model
+             * @enum {string}
+             */
+            model: "opencode/deepseek-v4.1-flash-free" | "opencode/hy4-flash-free";
+            /** Problem */
+            problem: string;
+            /** Proven Cli Version */
+            proven_cli_version?: null;
+            /**
+             * Terms Url
+             * @default https://opencode.ai/legal/terms-of-service
+             */
+            terms_url: string;
         };
         /** NextBlock */
         NextBlock: {
@@ -18845,6 +18902,7 @@ export interface components {
             installed: boolean;
             /** Jobs */
             jobs: components["schemas"]["JobView"][];
+            native_preview?: components["schemas"]["NativePreview"] | null;
             /** Program */
             program: string | null;
             /**

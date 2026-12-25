@@ -57,3 +57,34 @@ and no reading or writing outside its folder.
 
 Requests and diffs are in `<app data>/upgrades`. **Remove** deletes a request with its diff and copy; a mod
 it made stays in Mods. They are not part of study backups.
+
+## Native OpenCode model selection (inspection-only draft)
+
+The App upgrades model-source selector also offers two explicitly selected native Console
+model IDs, `opencode/deepseek-v4.1-flash-free` and `opencode/hy4-flash-free`. This is a
+**disabled planning preview**, not a working third-party inference integration. The original
+JARVIS-configured route remains the default and its existing start/check/apply flow is unchanged.
+
+The candidate model IDs and provider-level retention descriptions were reviewed against
+[OpenCode's Console catalogue](https://opencode.ai/docs/console/models/), and the current
+candidate CLI release [2.6.7](https://github.com/anomalyco/opencode/releases/tag/v2.6.7).
+Free availability is not guaranteed. [OpenCode's terms](https://opencode.ai/legal/terms-of-service)
+allow unpaid-account content to be used to improve its service, so provider-level privacy claims
+do not establish end-to-end zero retention. No private data or secrets should be entered in a
+proposed mod request.
+
+Selecting a native model disables the configured route while selected. The server refuses start
+even with a confirmed plan digest, without looking up a router key, creating a workspace, running
+a CLI, contacting a provider, or falling back to a paid model. Only a new-mod preview may be
+saved; native source and existing-mod execution are not supported. Offline and AI-off reasons
+remain visible. The local dispatch limit is zero, not a claim of a provider's quota. Returning
+to the configured route is an explicit choice, not a retry fallback. Existing source actions
+remain governed by their existing developer-mode and reviewed-diff controls.
+
+No V1 native route is supported. The V2 [standalone CLI](https://opencode.ai/docs/cli/commands/)
+and [permission schema](https://opencode.ai/docs/permissions/) differ from the tested V1
+effective-permission contract. JARVIS has not executed V2 or validated provider lock,
+effective permissions, external-directory denial, accounting or isolation against a genuine
+binary. Until those proofs and a fresh owner egress decision exist, the adapter must remain
+disabled. Mocked tests prove refusal, not V2 compatibility; no CLI/package was installed
+and no real provider request was made for this feature.

@@ -21,6 +21,10 @@ const ENGINES: [Config['engine'], string][] = [
   ['gemini', 'Google Gemini key'],
   ['local', 'Local model on this PC']
 ]
+const NATIVE_MODELS: [NonNullable<Config['native_model']>, string][] = [
+  ['opencode/deepseek-v4.1-flash-free', 'DeepSeek V4.1 Flash (native preview)'],
+  ['opencode/hy4-flash-free', 'Hy4.1 Flash (native preview)']
+]
 const STATE_WORDS: Record<Job['state'], string> = {
   draft: 'Not started',
   running: 'OpenCode is working',
@@ -72,7 +76,17 @@ function Diff({ job }: { job: Job }): React.JSX.Element {
   )
 }
 
-function Request({ job, busy, act }: { job: Job; busy: boolean; act: Act }): React.JSX.Element {
+function Request({
+  job,
+  busy,
+  act,
+  nativePreview
+}: {
+  job: Job
+  busy: boolean
+  act: Act
+  nativePreview: boolean
+}): React.JSX.Element {
   const navigate = useNavigate()
   const { refresh } = useModHost()
   const [open, setOpen] = useState<string | null>(null)
@@ -135,7 +149,10 @@ function Request({ job, busy, act }: { job: Job; busy: boolean; act: Act }): Rea
             Read the diff first.
           </p>
         )}
-        {asking && (
+        {nativePreview && job.startable && (
+          <p className="text-sm text-muted wrap-anywhere">{job.plan.text}</p>
+        )}
+        {asking && !nativePreview && !job.plan.problem && (
           <div className="flex flex-col gap-3 rounded-lg border border-line bg-surface-2 p-3">
             <p className="text-sm wrap-anywhere">{job.plan.text}</p>
             <div className="flex flex-wrap gap-2">
@@ -195,9 +212,9 @@ function Request({ job, busy, act }: { job: Job; busy: boolean; act: Act }): Rea
               Roll back
             </Button>
           )}
-          {job.startable && !asking && (
+          {job.startable && (!asking || nativePreview || job.plan.problem) && (
             <Button
-              disabled={busy || job.plan.problem !== null}
+              disabled={busy || nativePreview || job.plan.problem !== null}
               onClick={() => setAsking(true)}
               variant={job.state === 'draft' ? 'primary' : 'secondary'}
             >
@@ -268,7 +285,9 @@ export default function AppUpgrades(): React.JSX.Element | null {
   if (!view) return error ? <p role="alert">{error}</p> : null
   const config = view.config as Config
   const locked = busy || running
-  const choice = target === 'source' && !config.developer_mode ? 'new' : target
+  const native = config.native_model != null
+  const preview = view.native_preview
+  const choice = native || (target === 'source' && !config.developer_mode) ? 'new' : target
 
   return (
     <Card className="flex max-w-3xl flex-col gap-4">
@@ -286,11 +305,59 @@ export default function AppUpgrades(): React.JSX.Element | null {
         )}
       </p>
       <label className="text-sm">
+        OpenCode model source
+        <select
+          className={field}
+          value={config.native_model ?? ''}
+          disabled={locked}
+          onChange={(e) =>
+            void act('PUT', '/upgrades/config', { ...config, native_model: e.target.value || null })
+          }
+        >
+          <option value="">Use my configured JARVIS route</option>
+          {NATIVE_MODELS.map(([id, label]) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {native && (
+        <section
+          aria-label="Native OpenCode preview"
+          className="flex flex-col gap-2 rounded-lg border border-line bg-surface-2 p-3 text-sm"
+        >
+          <h3 className="font-semibold">Native model selection is preview only</h3>
+          <p>Selected model: {config.native_model}. No automatic fallback to your JARVIS route.</p>
+          {preview ? (
+            <>
+              <p>Proposed destination: {preview.destination}</p>
+              <p>
+                Candidate CLI {preview.candidate_cli_version} — not verified for native dispatch.
+              </p>
+              <p>Allowed native calls: {preview.allowed_calls}. No live quota check.</p>
+              <p>{preview.disclosure}</p>
+              <p className="text-xs text-muted wrap-anywhere">
+                Terms: {preview.terms_url}
+                <br />
+                Model catalogue: {preview.catalog_url}
+              </p>
+            </>
+          ) : (
+            <p>Native model details are unavailable. Dispatch is disabled.</p>
+          )}
+          <p>
+            Selecting a model is not permission to send data. No CLI or model starts from this
+            preview. Choose the configured route explicitly to return to the existing workflow.
+          </p>
+        </section>
+      )}
+      <label className="text-sm">
         AI for OpenCode
         <select
           className={field}
           value={config.engine}
-          disabled={locked}
+          disabled={locked || native}
           onChange={(e) =>
             void act('PUT', '/upgrades/config', { ...config, engine: e.target.value })
           }
@@ -303,14 +370,18 @@ export default function AppUpgrades(): React.JSX.Element | null {
         </select>
       </label>
       <p className="text-sm text-muted">
-        {view.destination ? `Requests go to ${view.destination}.` : view.engine_problem}
+        {native
+          ? (preview?.problem ?? 'Native model dispatch is disabled.')
+          : view.destination
+            ? `Requests go to ${view.destination}.`
+            : view.engine_problem}
       </p>
       <label className="flex items-start gap-2 text-sm">
         <input
           type="checkbox"
           className="mt-1"
           checked={config.developer_mode}
-          disabled={locked || (view.source_problem !== null && !config.developer_mode)}
+          disabled={locked || native || (view.source_problem !== null && !config.developer_mode)}
           onChange={(e) =>
             void act('PUT', '/upgrades/config', { ...config, developer_mode: e.target.checked })
           }
@@ -345,16 +416,19 @@ export default function AppUpgrades(): React.JSX.Element | null {
           Build it as
           <select className={field} value={choice} onChange={(e) => setTarget(e.target.value)}>
             <option value="new">A new mod</option>
-            {mods?.mods.map((mod) => (
-              <option key={mod.id} value={`mod:${mod.id}`}>
-                A change to {mod.manifest?.name ?? mod.id}
-              </option>
-            ))}
-            {config.developer_mode && <option value="source">A change to the app’s source</option>}
+            {!native &&
+              mods?.mods.map((mod) => (
+                <option key={mod.id} value={`mod:${mod.id}`}>
+                  A change to {mod.manifest?.name ?? mod.id}
+                </option>
+              ))}
+            {!native && config.developer_mode && (
+              <option value="source">A change to the app’s source</option>
+            )}
           </select>
         </label>
         <Button type="submit" className="self-start" disabled={busy || text.trim().length < 5}>
-          Add request
+          {native ? 'Save local preview' : 'Add request'}
         </Button>
       </form>
       {error && (
@@ -365,14 +439,14 @@ export default function AppUpgrades(): React.JSX.Element | null {
       {view.jobs.length > 0 && (
         <ul className="flex flex-col gap-3" aria-label="App change requests">
           {view.jobs.map((job) => (
-            <Request key={job.id} job={job} busy={locked} act={act} />
+            <Request key={job.id} job={job} busy={locked} act={act} nativePreview={native} />
           ))}
         </ul>
       )}
       <p className="text-xs text-muted">
-        OpenCode runs as a normal program under your account. The app gives it an empty folder, one
-        AI key and no shell or web tools, but there is no operating-system sandbox around it and its
-        own network use is not filtered.
+        For the existing configured route, OpenCode runs as a normal program under your account. The
+        app gives it an empty folder, one AI key and no shell or web tools, but there is no
+        operating-system sandbox around it and its own network use is not filtered.
       </p>
     </Card>
   )
