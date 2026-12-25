@@ -10,6 +10,8 @@ export type LecturePage = {
   transcript: string
 }
 export type LectureApi = {
+  copy: (text: string) => Promise<void>
+  capture: () => Promise<string>
   lecture: () => Promise<LecturePage | null>
   check: () => Promise<string>
 }

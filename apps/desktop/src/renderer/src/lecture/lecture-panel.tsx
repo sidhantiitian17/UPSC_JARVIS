@@ -1,3 +1,4 @@
+import { WebAssist } from './web-assist'
 import { StudyTools } from './study-tools'
 import { useState, useEffect } from 'react'
 import type { LectureApi, LecturePage } from '@jarvis/shared'
@@ -30,7 +31,7 @@ function Panel({ browser }: { browser: LectureApi }): React.JSX.Element {
       {page ? (
         <Gate key={page.id} page={page} browser={browser} />
       ) : (
-        <p className="text-muted">Open a YouTube lecture for study tools.</p>
+        <WebAssist browser={browser} />
       )}
     </aside>
   )

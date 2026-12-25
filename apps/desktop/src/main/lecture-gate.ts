@@ -1,3 +1,4 @@
+import { captureReply } from './web-assist'
 import type { BrowserWindow, WebContentsView } from 'electron'
 import type { LecturePage } from '@jarvis/shared'
 import type { ExtensionContext } from './extensions'
@@ -50,6 +51,9 @@ export class LectureGate {
     page.on('did-navigate-in-page', (_event, _url, main) => {
       if (main) this.guard()
     })
+  }
+  capture(): Promise<string> {
+    return captureReply(this.view.webContents)
   }
   private guard(): void {
     if (!this.id) return

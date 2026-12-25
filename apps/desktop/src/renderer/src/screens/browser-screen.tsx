@@ -125,7 +125,7 @@ export function BrowserScreen(): React.JSX.Element {
           </div>
         )}
       </div>
-      <LecturePanel key={state} />
+      <LecturePanel />
     </section>
   )
 }
