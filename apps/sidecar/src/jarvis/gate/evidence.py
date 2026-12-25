@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from dataclasses import dataclass
 
 from jarvis.gate.cloze_proof import PROOF_LENGTH, PROOF_PREFIX
 
@@ -99,3 +100,49 @@ def checked_membership(conn: sqlite3.Connection, session_id: int) -> tuple[int, 
         )
         if (expected := proofs.get(str(row["id"]))) is not None and expected == read_proof(conn, row["id"])
     )
+
+
+@dataclass(frozen=True)
+class ScoredSet:
+    """What may be scored now, compared with the set frozen when the gate opened."""
+
+    frozen: tuple[int, ...] | None
+    current: tuple[int, ...]
+    reported: int | None
+    """The one question the owner's report took out of an otherwise untouched set."""
+
+    @property
+    def intact(self) -> bool:
+        if self.reported is None:
+            return self.frozen == self.current
+        return tuple(q for q in self.frozen or () if q != self.reported) == self.current
+
+    @property
+    def full(self) -> bool:
+        """Enough questions for a scored check. One report may take a full gate one below the minimum."""
+        return self.intact and len(self.frozen or ()) >= MIN_SOURCE_QUESTIONS
+
+
+def scored_set(conn: sqlite3.Connection, session_id: int) -> ScoredSet:
+    frozen, reported = frozen_membership(conn, session_id), _gate_meta(conn, session_id).get("reported_id")
+    if (
+        type(reported) is not int
+        or reported not in (frozen or ())
+        or not conn.execute(
+            "select 1 from question q join question_report r on r.question_id=q.id "
+            "where q.id=? and q.status='reported'",
+            (reported,),
+        ).fetchone()
+    ):
+        reported = None
+    return ScoredSet(frozen, checked_membership(conn, session_id), reported)
+
+
+def leave_out_reported(conn: sqlite3.Connection, session_id: int, question_id: int) -> None:
+    """Remember the report before the question is retired. Only the first one on an untouched set counts."""
+    before = scored_set(conn, session_id)
+    if before.reported is None and before.intact and question_id in before.current:
+        meta = {**_gate_meta(conn, session_id), "reported_id": question_id}
+        conn.execute(
+            "update setting set value_json=? where key=?", (json.dumps(meta), f"gate_meta:{session_id}")
+        )

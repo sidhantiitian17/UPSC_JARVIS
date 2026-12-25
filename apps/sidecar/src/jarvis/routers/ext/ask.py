@@ -1,0 +1,67 @@
+"""Ask your books: questions, answers with citations, and the saved chats."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Path
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from jarvis.ask import service
+from jarvis.state import AppState
+
+HEX = r"^[a-f0-9]{32}$"
+ChatId = Annotated[str, Path(pattern=HEX)]
+
+
+class AskIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    question: str = Field(min_length=2, max_length=500)
+    chat_id: str | None = Field(default=None, pattern=HEX)
+
+    @field_validator("question")
+    @classmethod
+    def readable(cls, value: str) -> str:
+        if len(value.strip()) < 2:
+            raise ValueError("Type a question.")
+        value.encode()  # a lone surrogate cannot be stored or sent
+        return value
+
+
+def build_router(state: AppState) -> APIRouter:
+    router = APIRouter(prefix="/ask", tags=["ask"])
+
+    def refused(error: service.AskError) -> HTTPException:
+        return HTTPException(error.status, str(error))
+
+    @router.post("", response_model=service.AskTurn)
+    def ask_books(body: AskIn):
+        try:
+            return service.ask(state, body.question, body.chat_id)
+        except service.AskError as error:
+            raise refused(error) from None
+
+    @router.get("/chats", response_model=service.AskChats)
+    def list_ask_chats():
+        with state.lock:
+            return service.chats(state.conn)
+
+    @router.delete("/chats", response_model=service.AskChats)
+    def delete_ask_chats():
+        with state.lock:
+            service.forget(state.conn)
+            return service.chats(state.conn)
+
+    @router.get("/chats/{chat_id}", response_model=service.AskTurns)
+    def read_ask_chat(chat_id: ChatId):
+        with state.lock:
+            try:
+                return service.chat(state.conn, chat_id)
+            except service.AskError as error:
+                raise refused(error) from None
+
+    @router.delete("/chats/{chat_id}", response_model=service.AskChats)
+    def delete_ask_chat(chat_id: ChatId):
+        with state.lock:
+            service.forget(state.conn, chat_id)
+            return service.chats(state.conn)
+
+    return router

@@ -10,7 +10,7 @@ from collections import Counter, defaultdict
 from jarvis.pyq import distractors, notebook, practice
 from jarvis.pyq.provenance import CHOICES, PROMPT_FIELDS, owner_answer, question_revision
 from jarvis.pyq.service import PyqError, get_question
-from jarvis.syllabus.active_ontology import ActiveNode, CheckedRoster, active_microtheme
+from jarvis.syllabus.active_ontology import ActiveNode, CheckedRoster, active_microtheme, active_node
 
 MIN_TAGGED = 10
 MIN_YEARS = 3
@@ -63,8 +63,39 @@ def _owner_keyed(q: dict) -> bool:
     )
 
 
+def _level(conn: sqlite3.Connection, roster: CheckedRoster | None) -> str:
+    """Topic level only when the intact loaded ontology has no reviewed micro-theme at all."""
+    if roster is None:
+        return "microtheme"
+    reviewed = conn.execute(
+        "select 1 from ontology_loaded_node a join syllabus_node n on n.id=a.node_id "
+        "where a.generation=? and n.kind='microtheme' and n.reviewed=1 limit 1",
+        (roster.generation,),
+    ).fetchone()
+    return "microtheme" if reviewed else "topic"
+
+
+def _topic_binding(
+    conn: sqlite3.Connection, node_id: str, roster: CheckedRoster
+) -> tuple[str, ActiveNode] | None:
+    """The nearest topic at or above a tag, else its subject, else the tagged node itself."""
+    active = active_node(conn, node_id, roster=roster)
+    if active is None:
+        return None
+    for kind in ("topic", "subject"):
+        for node in reversed(active.path):
+            if node["kind"] == kind:
+                parent = active_node(conn, node["node_id"], roster=roster)
+                return None if parent is None else (node["node_id"], parent)
+    return node_id, active
+
+
 def _bindings(
-    conn: sqlite3.Connection, q: dict, roster: CheckedRoster | None, cache: dict[str, ActiveNode | None]
+    conn: sqlite3.Connection,
+    q: dict,
+    roster: CheckedRoster | None,
+    cache: dict,
+    level: str = "microtheme",
 ) -> dict[str, ActiveNode]:
     if roster is None:
         return {}
@@ -79,9 +110,13 @@ def _bindings(
     out = {}
     for node_id in sorted(accepted & links):
         if node_id not in cache:
-            cache[node_id] = active_microtheme(conn, node_id, roster=roster)
-        if (active := cache[node_id]) is not None:
-            out[node_id] = active
+            if level == "topic":
+                cache[node_id] = _topic_binding(conn, node_id, roster)
+            else:
+                active = active_microtheme(conn, node_id, roster=roster)
+                cache[node_id] = None if active is None else (node_id, active)
+        if (bound := cache[node_id]) is not None:
+            out[bound[0]] = bound[1]
     return out
 
 
@@ -176,7 +211,8 @@ def candidates(
         for year in (range(first, last + 1) if first is not None and last is not None else [])
     }
     theme_questions: dict[str, list[tuple[dict, ActiveNode]]] = defaultdict(list)
-    cache: dict[str, ActiveNode | None] = {}
+    cache: dict = {}
+    level = _level(conn, roster)
     locator_count = Counter((r["year"], r["number"]) for r in rows)
     for row in rows:
         year = years[row["year"]]
@@ -190,7 +226,7 @@ def candidates(
         if duplicate or not _owner_keyed(q):
             continue
         year["eligible_questions"] += 1
-        bindings = _bindings(conn, q, roster, cache)
+        bindings = _bindings(conn, q, roster, cache, level)
         if not bindings:
             year["missing_tags"] += 1
             continue
@@ -248,6 +284,7 @@ def candidates(
             )
     themes.sort(key=lambda t: (-t["year_count"], -t["recent_year_count"], -t["question_count"], t["node_id"]))
     return {
+        "level": level,
         "roster_available": roster is not None,
         "enough_data": enough,
         "year_from": first,
@@ -275,7 +312,7 @@ def question_detail(
         != 1
     ):
         raise CandidateConflict("This question locator is no longer unique.")
-    active = _bindings(conn, q, roster, {}).get(node_id)
+    active = _bindings(conn, q, roster, {}, _level(conn, roster)).get(node_id)
     if active is None or not hmac.compare_digest(
         revision, _revision(notebook._revision_key(conn), q, node_id, active)
     ):

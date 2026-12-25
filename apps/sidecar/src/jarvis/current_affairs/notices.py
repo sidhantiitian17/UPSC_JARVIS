@@ -1,4 +1,8 @@
-"""Offline owner-reviewed UPSC locator metadata. Never fetch, verify, or send notices."""
+"""Owner-reviewed UPSC locator metadata, plus an inbox of notices a live check found.
+
+This module never fetches or verifies. An inbox notice is only a name and a link: it stays
+"unconfirmed" until the owner opens it, and it never becomes a saved notice by itself.
+"""
 
 from __future__ import annotations
 
@@ -11,9 +15,23 @@ from datetime import date, datetime, time, timedelta, timezone
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
+
+from jarvis.current_affairs.service import FETCHED_KEY, load_setting, save_setting
 
 KEY = "upsc_notice_tracker_v1"
+INBOX_KEY = "upsc_notice_inbox_v1"
+# Consent and results of live checks: wiped with this category and never carried into a restored copy.
+LIVE_KEY = "ca_live_fetch_v1"
+MAX_INBOX = 100
 MAX_ITEMS = 100
 MAX_STORE_BYTES = 256 * 1024
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -126,11 +144,24 @@ class NoticeView(NoticeItem):
     days_until_deadline: int | None
 
 
+class InboxNotice(BaseModel):
+    """A name and link from the official list page. No date is read or guessed."""
+
+    model_config = ConfigDict(extra="forbid")
+    id: Digest
+    title: str = Field(min_length=1, max_length=300)
+    kind: Literal["notification", "calendar", "admit-card", "result", "other"]
+    url: str = Field(min_length=1, max_length=2048, pattern=r"^https://")
+    first_seen: str
+    status: Literal["unconfirmed", "opened"] = "unconfirmed"
+
+
 class NoticeSnapshot(Closed):
     revision: REV
     items: list[NoticeView]
     as_of_ist: str
-    live_fetch_enabled: Literal[False] = False
+    live_fetch_enabled: bool = False
+    inbox: list[InboxNotice] = Field(default_factory=list)
     official_links: list[str] = Field(default_factory=lambda: list(LINKS))
 
 
@@ -301,16 +332,73 @@ def remove(conn: sqlite3.Connection, ident: str, body: UpscNoticeRemoveIn, now: 
     return view(_write(conn, [item for item in state.items if item.id != ident]), now)
 
 
-def count(conn: sqlite3.Connection) -> int:
+def _kind(label: str) -> str:
+    text = label.casefold()
+    for word, kind in (
+        ("admit", "admit-card"),
+        ("result", "result"),
+        ("marks", "result"),
+        ("calendar", "calendar"),
+        ("time table", "calendar"),
+        ("notification", "notification"),
+    ):
+        if word in text:
+            return kind
+    return "other"
+
+
+def inbox(conn: sqlite3.Connection) -> list[InboxNotice]:
+    stored = load_setting(conn, INBOX_KEY).get("items")
     try:
-        return len(load(conn).items)
+        return [InboxNotice.model_validate(row) for row in (stored if isinstance(stored, list) else [])]
+    except ValidationError:
+        return []
+
+
+def _save_inbox(conn: sqlite3.Connection, rows: list[InboxNotice]) -> None:
+    save_setting(conn, INBOX_KEY, {"items": [row.model_dump() for row in rows]})
+
+
+def add_unconfirmed(conn: sqlite3.Connection, found: list[tuple[str, str, str]], seen: str) -> int:
+    """Caller owns the transaction. `found` holds (title, link, kind wording) in page order."""
+    saved = inbox(conn)
+    known = {row.id for row in saved}
+    fresh = []
+    for title, url, label in found:
+        ident = hashlib.sha256(_canonical(["upsc-inbox-v1", url])).hexdigest()
+        if ident not in known:
+            known.add(ident)
+            fresh.append(InboxNotice(id=ident, title=title, kind=_kind(label), url=url, first_seen=seen))
+    if fresh:
+        # Rows still on the page stay, so an opened notice cannot fall off and return as new.
+        listed = {hashlib.sha256(_canonical(["upsc-inbox-v1", url])).hexdigest() for _, url, _ in found}
+        rows = fresh + saved
+        kept = [row for row in rows if row.id in listed]
+        gone = [row for row in rows if row.id not in listed]
+        _save_inbox(conn, kept + gone[: max(0, MAX_INBOX - len(kept))])
+    return len(fresh)
+
+
+def mark_opened(conn: sqlite3.Connection, ident: str) -> None:
+    rows = inbox(conn)
+    if all(row.id != ident for row in rows):
+        raise KeyError(ident)
+    _save_inbox(conn, [r.model_copy(update={"status": "opened"}) if r.id == ident else r for r in rows])
+
+
+def count(conn: sqlite3.Connection) -> int:
+    live = load_setting(conn, LIVE_KEY).get("sources")
+    extra = len(inbox(conn)) + (len(live) if isinstance(live, dict) else 0)
+    try:
+        return len(load(conn).items) + extra
     except Conflict:
-        return 1  # make an unreadable local record visible to privacy deletion
+        return 1 + extra  # make an unreadable local record visible to privacy deletion
 
 
 def clear(conn: sqlite3.Connection) -> None:
     # Rotate revision even when empty; stale pre-wipe forms cannot repopulate.
     conn.execute("delete from setting where cast(key as text)=?", (KEY,))
+    conn.execute("delete from setting where key in (?,?,?)", (LIVE_KEY, INBOX_KEY, FETCHED_KEY))
     _write(conn, [])
 
 
@@ -319,6 +407,8 @@ def rotate_restored_revision(conn: sqlite3.Connection) -> None:
 
     Even a missing register would otherwise reproduce the all-zero initial
     revision. Persist a fresh empty revision in that case; preserve every
-    validated owner metadata item and its digest.
+    validated owner metadata item and its digest. Consent to contact publishers
+    belongs to the original profile, so every live source starts off again.
     """
+    conn.execute("delete from setting where key=?", (LIVE_KEY,))
     _write(conn, load(conn).items)

@@ -259,6 +259,7 @@ class CandidateTheme(BaseModel):
 
 
 class CandidateThemesOut(BaseModel):
+    level: Literal["microtheme", "topic"] = "microtheme"
     roster_available: bool
     enough_data: bool
     year_from: int | None
