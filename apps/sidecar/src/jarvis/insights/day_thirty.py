@@ -32,10 +32,10 @@ State = Literal["better", "lower", "within_chance", "waiting", "thin"]
 
 INTERPRETATION = (
     "This counts right answers, not hours. The start is your first 7 days with one kind of question, or "
-    "longer until it holds 5 different ones. Each question counts once: your first answer to it at the start, and "
-    "your latest in the last 14 days. Better or lower is said only when the gap is wider than a 90% chance "
-    "range. Questions differ in difficulty, and among many topics one or two can still look changed by luck, "
-    "so read it as a sign, not as proof."
+    "longer until it holds 5 different ones. Each question counts once: your first answer to it at the "
+    "start, and your latest in the last 14 days. Better or lower is said only when the gap is wider than "
+    "a 90% chance range. Questions differ in difficulty, and among many topics one or two can still look "
+    "changed by luck, so read it as a sign, not as proof."
 )
 
 
