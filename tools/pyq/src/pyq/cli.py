@@ -10,6 +10,7 @@ from pyq import pipeline
 from pyq.extract import extract_pdf
 from pyq.fetch import DEFAULT_UA, Fetcher, HttpxClient, Throttle
 from pyq.keys import KeyError_, review_key_binding
+from pyq.local_booklet import LocalBookletError, prepare_local_booklet
 from pyq.render import load_md
 from pyq.repair import repair_all
 from pyq.review import verify_questions
@@ -64,6 +65,20 @@ def cmd_validate(a) -> int:
 
 def cmd_review(a) -> int:
     print("wrote", pipeline.review_all(a.out, a.seed, a.fraction))
+    return 0
+
+
+def cmd_review_local_booklet(a) -> int:
+    report = prepare_local_booklet(
+        a.pdf, a.review_dir, year=a.year, paper=a.paper, authorized=a.authorized_local_copy, ocr=a.ocr,
+    )
+    print("Private local review prepared. Nothing was imported, scored, or verified.")
+    for language, paper in report["languages"].items():
+        c = paper["coverage"]
+        print(f"{language}: {c['draft']} draft, {c['failed']} failed, {c['missing']} missing, "
+              f"{c['verified']} verified ({c['expected']} expected)")
+    d = report["diagnostics"]
+    print(f"Regions: {d['nonblank_unresolved']} unresolved, {d['blank']} blank. See review.json.")
     return 0
 
 
@@ -130,6 +145,8 @@ def _guarded(fn, a) -> int:
         print(f"blocked by robots.txt: {e}", file=sys.stderr)
     except KeyError_ as e:
         print(f"key review refused: {e}", file=sys.stderr)
+    except LocalBookletError as e:
+        print(f"local booklet review refused: {e}", file=sys.stderr)
     except FetchError as e:
         print(f"fetch failed: {e}", file=sys.stderr)
     return 2
@@ -148,6 +165,14 @@ def main(argv: list[str] | None = None) -> int:
         sp.add_argument("--seed", type=int, default=13)
         sp.add_argument("--fraction", type=float, default=0.10)
         sp.set_defaults(fn=fn)
+    sp = sub.add_parser("review-local-booklet", help="Prepare a private draft from an authorized local PDF")
+    sp.add_argument("pdf", type=Path, help="Your existing, authorized official PDF copy")
+    sp.add_argument("--year", type=int, required=True)
+    sp.add_argument("--paper", choices=["gs-paper-1", "csat"], required=True)
+    sp.add_argument("--review-dir", type=Path, required=True, help="New private directory outside any git checkout")
+    sp.add_argument("--authorized-local-copy", action="store_true", help="Confirm local processing is authorized")
+    sp.add_argument("--ocr", action="store_true", help="OCR locally with installed English and Hindi Tesseract data")
+    sp.set_defaults(fn=cmd_review_local_booklet)
     sp = sub.add_parser("verify")
     sp.add_argument("ids", nargs="+")
     sp.set_defaults(fn=cmd_verify)
