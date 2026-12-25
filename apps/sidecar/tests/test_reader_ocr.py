@@ -148,6 +148,7 @@ def test_worker_selected_page_argv_and_mismatched_reply(monkeypatch):
         kwargs["stdout"].flush()
         return Fake()
 
+    monkeypatch.setattr(ocr, "_engine_args", lambda: [])
     monkeypatch.setattr(ocr.subprocess, "Popen", popen)
     with pytest.raises(ocr.OcrUnavailable, match="invalid preview"):
         ocr.preview(raw, selected_page=4)
@@ -175,6 +176,7 @@ def test_selected_worker_renders_exact_fourth_page_only(monkeypatch, capsys):
             rendered.append(text_page.get_text_range().strip())
         finally:
             text_page.close()
+        return 1, 1
 
     monkeypatch.setattr(ocr_worker, "_render", render)
     monkeypatch.setattr(ocr_worker, "_ocr", lambda *_: "Synthetic machine output")

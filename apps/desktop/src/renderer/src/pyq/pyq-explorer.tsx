@@ -1,3 +1,4 @@
+import { ReportWrong } from '../screens/platform-status'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
@@ -217,6 +218,7 @@ export function PyqExplorer({
                   Open {question.year} question {question.number}
                 </Link>
                 <p className="mt-1 whitespace-pre-wrap">{question.stem}</p>
+                <ReportWrong kind="pyq" target={question.id} />
               </li>
             ))}
           </ol>

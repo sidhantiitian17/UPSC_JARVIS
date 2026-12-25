@@ -131,7 +131,7 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
 
     @router.post(
         "/ocr/preview",
-        response_model=ocr.OcrPreview,
+        response_model=ocr.AnswerOcrPreview,
         openapi_extra={
             "requestBody": {
                 "required": True,
@@ -139,7 +139,8 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
             }
         },
     )
-    async def ocr_preview(request: Request):
+    async def ocr_preview(request: Request, response: Response):
+        response.headers["Cache-Control"] = "no-store"
         if not ocr_in_flight.acquire(blocking=False):
             raise HTTPException(429, "Local OCR preview already running.")
         try:

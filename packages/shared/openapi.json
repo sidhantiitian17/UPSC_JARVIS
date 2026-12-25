@@ -1396,6 +1396,60 @@
         "title": "AnswerKeySkip",
         "type": "object"
       },
+      "AnswerOcrPreview": {
+        "properties": {
+          "engine": {
+            "const": "tesseract",
+            "default": "tesseract",
+            "title": "Engine",
+            "type": "string"
+          },
+          "language": {
+            "const": "eng",
+            "default": "eng",
+            "title": "Language",
+            "type": "string"
+          },
+          "limitations": {
+            "default": "Local English OCR machine suggestion; handwriting accuracy is unverified. Correct text before use. Temporary PDF/image/text files are cleaned normally; a crash may leave local residue.",
+            "title": "Limitations",
+            "type": "string"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerPageSuggestion"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Pages",
+            "type": "array"
+          },
+          "source_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Source Sha256",
+            "type": "string"
+          },
+          "status": {
+            "const": "machine-suggestion",
+            "default": "machine-suggestion",
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 16000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_sha256",
+          "pages",
+          "text"
+        ],
+        "title": "AnswerOcrPreview",
+        "type": "object"
+      },
       "AnswerOut": {
         "properties": {
           "answer_index": {
@@ -1468,6 +1522,56 @@
           "ordinal"
         ],
         "title": "AnswerOut",
+        "type": "object"
+      },
+      "AnswerPageSuggestion": {
+        "additionalProperties": false,
+        "properties": {
+          "height": {
+            "maximum": 3200.0,
+            "minimum": 1.0,
+            "title": "Height",
+            "type": "integer"
+          },
+          "page": {
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "text": {
+            "maxLength": 16000,
+            "title": "Text",
+            "type": "string"
+          },
+          "unclear": {
+            "items": {
+              "$ref": "#/components/schemas/UnclearWord"
+            },
+            "maxItems": 60,
+            "title": "Unclear",
+            "type": "array"
+          },
+          "unclear_truncated": {
+            "title": "Unclear Truncated",
+            "type": "boolean"
+          },
+          "width": {
+            "maximum": 3200.0,
+            "minimum": 1.0,
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page",
+          "text",
+          "width",
+          "height",
+          "unclear",
+          "unclear_truncated"
+        ],
+        "title": "AnswerPageSuggestion",
         "type": "object"
       },
       "AppMinutes": {
@@ -6810,6 +6914,45 @@
         "title": "DecisionIn",
         "type": "object"
       },
+      "DecisionInput": {
+        "additionalProperties": false,
+        "properties": {
+          "ai": {
+            "default": false,
+            "title": "Ai",
+            "type": "boolean"
+          },
+          "answer": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Answer",
+            "type": "string"
+          },
+          "prompt": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          },
+          "quote": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Quote",
+            "type": "string"
+          },
+          "topic": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "title": "DecisionInput",
+        "type": "object"
+      },
       "DelayedRetrievalCohort": {
         "properties": {
           "correct": {
@@ -9442,6 +9585,50 @@
           }
         },
         "title": "FirstRunIn",
+        "type": "object"
+      },
+      "FocusDayView": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/FocusHourSeconds"
+            },
+            "title": "Hours",
+            "type": "array"
+          }
+        },
+        "required": [
+          "enabled",
+          "hours"
+        ],
+        "title": "FocusDayView",
+        "type": "object"
+      },
+      "FocusHourSeconds": {
+        "properties": {
+          "distraction": {
+            "title": "Distraction",
+            "type": "integer"
+          },
+          "neutral": {
+            "title": "Neutral",
+            "type": "integer"
+          },
+          "study": {
+            "title": "Study",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "study",
+          "neutral",
+          "distraction"
+        ],
+        "title": "FocusHourSeconds",
         "type": "object"
       },
       "FocusSummaryOut": {
@@ -16689,6 +16876,55 @@
         "title": "OcrStatus",
         "type": "object"
       },
+      "OfficialDownloadIn": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "maxLength": 1024,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "OfficialDownloadIn",
+        "type": "object"
+      },
+      "OfficialReceipt": {
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "retrieved_at": {
+            "format": "date-time",
+            "title": "Retrieved At",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "url",
+          "retrieved_at",
+          "sha256",
+          "path"
+        ],
+        "title": "OfficialReceipt",
+        "type": "object"
+      },
       "OntologyStamp": {
         "additionalProperties": false,
         "properties": {
@@ -18489,6 +18725,109 @@
         "title": "PendingOut",
         "type": "object"
       },
+      "PendingReport": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "pyq",
+              "card",
+              "digest",
+              "answer"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "target": {
+            "maxLength": 8192,
+            "minLength": 1,
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "target",
+          "id"
+        ],
+        "title": "PendingReport",
+        "type": "object"
+      },
+      "PersonalAction": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "apply",
+              "reset"
+            ],
+            "title": "Action",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "PersonalAction",
+        "type": "object"
+      },
+      "PersonalSchedule": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "default": false,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "cards": {
+            "default": 0,
+            "title": "Cards",
+            "type": "integer"
+          },
+          "decay": {
+            "default": 0.1542,
+            "title": "Decay",
+            "type": "number"
+          },
+          "default_brier": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Brier"
+          },
+          "personal_brier": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Personal Brier"
+          },
+          "reason": {
+            "default": "Default schedule",
+            "title": "Reason",
+            "type": "string"
+          },
+          "weights": {
+            "default": "a00444e09ca114a3ce9704158c2abb90200f9aa76e4892ef87fe7d4c79b85f56",
+            "title": "Weights",
+            "type": "string"
+          }
+        },
+        "title": "PersonalSchedule",
+        "type": "object"
+      },
       "PlaceAdd": {
         "additionalProperties": false,
         "properties": {
@@ -18768,6 +19107,54 @@
           "notes"
         ],
         "title": "PlanOut",
+        "type": "object"
+      },
+      "PlatformStatus": {
+        "properties": {
+          "limits": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Limits",
+            "type": "object"
+          },
+          "reports": {
+            "items": {
+              "$ref": "#/components/schemas/PendingReport"
+            },
+            "title": "Reports",
+            "type": "array"
+          },
+          "today": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Today",
+            "type": "object"
+          },
+          "usage": {
+            "items": {
+              "$ref": "#/components/schemas/UsageRow"
+            },
+            "title": "Usage",
+            "type": "array"
+          },
+          "versions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Versions",
+            "type": "object"
+          }
+        },
+        "required": [
+          "usage",
+          "limits",
+          "today",
+          "reports",
+          "versions"
+        ],
+        "title": "PlatformStatus",
         "type": "object"
       },
       "Point": {
@@ -19972,6 +20359,11 @@
           },
           "xp_into_level": {
             "title": "Xp Into Level",
+            "type": "integer"
+          },
+          "xp_spent": {
+            "default": 0,
+            "title": "Xp Spent",
             "type": "integer"
           },
           "xp_to_next_level": {
@@ -27196,6 +27588,24 @@
         "title": "StudyCards",
         "type": "object"
       },
+      "StudyDecision": {
+        "properties": {
+          "by": {
+            "default": "rules",
+            "title": "By",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "StudyDecision",
+        "type": "object"
+      },
       "StudyLogCsv": {
         "properties": {
           "csv": {
@@ -29636,6 +30046,43 @@
         "title": "UiState",
         "type": "object"
       },
+      "UnclearWord": {
+        "additionalProperties": false,
+        "properties": {
+          "box": {
+            "maxItems": 4,
+            "minItems": 4,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Box",
+            "type": "array"
+          },
+          "text": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "box"
+        ],
+        "title": "UnclearWord",
+        "type": "object"
+      },
       "UndoIn": {
         "additionalProperties": false,
         "properties": {
@@ -29813,6 +30260,44 @@
           "snapshot"
         ],
         "title": "UpscNoticeImportOut",
+        "type": "object"
+      },
+      "UsageRow": {
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "day": {
+            "title": "Day",
+            "type": "string"
+          },
+          "hits": {
+            "title": "Hits",
+            "type": "integer"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          },
+          "tokens": {
+            "title": "Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "provider",
+          "task",
+          "calls",
+          "hits",
+          "tokens"
+        ],
+        "title": "UsageRow",
         "type": "object"
       },
       "Use": {
@@ -30401,6 +30886,60 @@
         "title": "Weekly",
         "type": "object"
       },
+      "WeeklyQuest": {
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "target",
+          "done"
+        ],
+        "title": "WeeklyQuest",
+        "type": "object"
+      },
+      "WeeklyQuestsOut": {
+        "properties": {
+          "badge_earned": {
+            "title": "Badge Earned",
+            "type": "boolean"
+          },
+          "claimable": {
+            "title": "Claimable",
+            "type": "boolean"
+          },
+          "quests": {
+            "items": {
+              "$ref": "#/components/schemas/WeeklyQuest"
+            },
+            "title": "Quests",
+            "type": "array"
+          },
+          "week_start": {
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "quests",
+          "badge_earned",
+          "claimable"
+        ],
+        "title": "WeeklyQuestsOut",
+        "type": "object"
+      },
       "WeeklyReviewDay": {
         "properties": {
           "again_or_lapse": {
@@ -30621,6 +31160,32 @@
           "fact"
         ],
         "title": "WordingLine",
+        "type": "object"
+      },
+      "WrongItem": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "pyq",
+              "card",
+              "digest",
+              "answer"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "target": {
+            "maxLength": 8192,
+            "minLength": 1,
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "target"
+        ],
+        "title": "WrongItem",
         "type": "object"
       },
       "Yesterday": {
@@ -37124,6 +37689,49 @@
         ]
       }
     },
+    "/focus/day": {
+      "get": {
+        "operationId": "get_day_focus_day_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "day",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Day",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FocusDayView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Day",
+        "tags": [
+          "focus"
+        ]
+      }
+    },
     "/focus/samples": {
       "post": {
         "operationId": "post_samples_focus_samples_post",
@@ -37226,6 +37834,48 @@
           }
         },
         "summary": "Get Progress",
+        "tags": [
+          "gamification"
+        ]
+      }
+    },
+    "/gamification/weekly-quests": {
+      "get": {
+        "operationId": "get_weekly_quests_gamification_weekly_quests_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyQuestsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Weekly Quests",
+        "tags": [
+          "gamification"
+        ]
+      }
+    },
+    "/gamification/weekly-quests/claim": {
+      "post": {
+        "operationId": "claim_badge_gamification_weekly_quests_claim_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyQuestsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Claim Badge",
         "tags": [
           "gamification"
         ]
@@ -40739,6 +41389,47 @@
         ]
       }
     },
+    "/library/official-downloads": {
+      "post": {
+        "operationId": "download_library_official_downloads_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfficialDownloadIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfficialReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download",
+        "tags": [
+          "library"
+        ]
+      }
+    },
     "/library/search": {
       "get": {
         "operationId": "search_chunks_library_search_get",
@@ -43588,7 +44279,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OcrPreview"
+                  "$ref": "#/components/schemas/AnswerOcrPreview"
                 }
               }
             },
@@ -48350,6 +49041,102 @@
         ]
       }
     },
+    "/platform": {
+      "get": {
+        "operationId": "platform_status_platform_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Platform Status"
+      }
+    },
+    "/platform/reports": {
+      "post": {
+        "operationId": "report_wrong_platform_reports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WrongItem"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report Wrong"
+      }
+    },
+    "/platform/reports/{report_id}/fixed": {
+      "post": {
+        "operationId": "mark_fixed_platform_reports__report_id__fixed_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "title": "Report Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Mark Fixed Platform Reports  Report Id  Fixed Post",
+                  "type": "boolean"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Fixed"
+      }
+    },
     "/privacy/backup": {
       "post": {
         "operationId": "export_backup_privacy_backup_post",
@@ -52760,6 +53547,51 @@
         ]
       }
     },
+    "/review/decisions": {
+      "post": {
+        "operationId": "decisions_review_decisions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/StudyDecision"
+                  },
+                  "title": "Response Decisions Review Decisions Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decisions",
+        "tags": [
+          "review"
+        ]
+      }
+    },
     "/review/delayed-retrieval": {
       "get": {
         "operationId": "delayed_retrieval_review_delayed_retrieval_get",
@@ -52797,6 +53629,66 @@
           }
         },
         "summary": "Next Focus",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/review/personal": {
+      "get": {
+        "operationId": "schedule_review_personal_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalSchedule"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Schedule",
+        "tags": [
+          "review"
+        ]
+      },
+      "post": {
+        "operationId": "set_schedule_review_personal_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonalAction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalSchedule"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Schedule",
         "tags": [
           "review"
         ]
