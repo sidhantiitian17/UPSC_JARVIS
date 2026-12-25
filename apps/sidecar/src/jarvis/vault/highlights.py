@@ -29,7 +29,8 @@ def note_path(doc_id: int, title: str) -> str:
 
 def _plain(text: str) -> str:
     # No HTML comment from a book or a note may look like a marker or hide the text after it.
-    return " ".join(text.replace("<!--", "<\u200b!--").split())
+    # PDFium marks a word that was split at the end of a line with U+FFFE.
+    return " ".join(re.sub(r"\ufffe\s*", "", text).replace("<!--", "<\u200b!--").split())
 
 
 def render(title: str, items: Sequence[dict]) -> str:

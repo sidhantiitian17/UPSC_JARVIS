@@ -93,7 +93,10 @@ function usePickedText(
   return [picked, clear]
 }
 
-const snippet = (text: string): string => (text.length > 160 ? `${text.slice(0, 160)}…` : text)
+const snippet = (raw: string): string => {
+  const text = raw.replace(/\ufffe\s*/g, '') // PDFium's mark for a word split at the end of a line
+  return text.length > 160 ? `${text.slice(0, 160)}…` : text
+}
 const NOTE_BOX = 'min-h-10 w-full rounded-lg border border-line bg-app-bg p-2 text-sm'
 
 function HighlightItem({

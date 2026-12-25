@@ -90,7 +90,8 @@ export function PageStrip({
         <details className="mt-1">
           <summary className="cursor-pointer">
             Time in this book: {readingTime(sum)} on {timed.length}{' '}
-            {timed.length === 1 ? 'page' : 'pages'}. Darker means longer, a dot means a mark.
+            {timed.length === 1 ? 'page' : 'pages'}. Stronger colour means longer, a dot means a
+            mark.
           </summary>
           <ul className="mt-1 flex max-h-32 flex-wrap gap-1 overflow-auto">
             {timed.map((p) => (

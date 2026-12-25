@@ -221,6 +221,11 @@ def test_vault_note_holds_highlights_and_paragraph_notes(book, vault):
     assert "river council" not in note_file(vault).read_text(encoding="utf-8")
 
 
+def test_a_word_split_at_a_line_end_is_whole_in_the_vault(book, vault):
+    assert book.add("seven purple tokens").is_success
+    assert "> seven purple tokens\n" in note_file(vault).read_text(encoding="utf-8")
+
+
 def test_owner_text_around_the_jarvis_part_survives_byte_for_byte(book, vault):
     book.add()
     path = note_file(vault)
