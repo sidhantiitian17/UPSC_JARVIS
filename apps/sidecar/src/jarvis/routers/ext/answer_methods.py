@@ -1,0 +1,60 @@
+"""A topper's answer method as the owner's own checklist: proposed steps, saved methods."""
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Path
+from pydantic import BaseModel, ConfigDict, StringConstraints
+
+from jarvis.mains.methods import draft, store
+from jarvis.mains.practice import PracticeConflict
+from jarvis.state import AppState
+
+RowId = Annotated[int, Path(ge=1, le=store.MAX_ROW_ID)]
+
+
+class MethodDraftIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60_000)]
+
+
+@contextmanager
+def _http_errors() -> Iterator[None]:
+    try:
+        yield
+    except KeyError as error:
+        raise HTTPException(404, "not found") from error
+    except PracticeConflict as error:
+        raise HTTPException(409, str(error)) from error
+
+
+def build_router(state: AppState) -> APIRouter:
+    router = APIRouter(prefix="/mains/methods", tags=["mains"])
+
+    @router.post("/draft", response_model=draft.MethodDraft)
+    def draft_answer_method(body: MethodDraftIn):
+        """Propose steps from a pasted text. Stores nothing."""
+        return draft.from_words(body.text)
+
+    @router.get("", response_model=store.AnswerMethods)
+    def list_answer_methods():
+        with state.lock:
+            return store.listing(state.conn)
+
+    @router.post("", response_model=store.AnswerMethod, status_code=201)
+    def add_answer_method(body: store.AnswerMethodIn):
+        with _http_errors(), state.lock:
+            return store.add(state.conn, body)
+
+    @router.put("/{method_id}", response_model=store.AnswerMethod)
+    def change_answer_method(method_id: RowId, body: store.AnswerMethodIn):
+        with _http_errors(), state.lock:
+            return store.change(state.conn, method_id, body)
+
+    @router.delete("/{method_id}", status_code=204)
+    def delete_answer_method(method_id: RowId) -> None:
+        with _http_errors(), state.lock:
+            store.delete(state.conn, method_id)
+
+    return router

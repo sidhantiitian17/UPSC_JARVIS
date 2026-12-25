@@ -1,0 +1,239 @@
+"""WU-P05-710..: a topper's method as a checklist on own answers (specs/topper-method.feature). Offline."""
+
+import json
+
+import pytest
+
+from jarvis.db.migrate import connect, latest_version, migrate
+from jarvis.llm.types import ProviderResult
+from jarvis.mains.methods import transcript
+from jarvis.study_backup import create_backup, restore_backup
+from tests.test_mains_evaluation import make
+from tests.topper_transcript import SPOKEN, TRANSCRIPT
+
+BASE = "/mains/methods"
+KEPT = [
+    {"text": "Underline the directive word", "quote": "directive word ke neeche line lagao", "at": 39},
+    {"text": "End with a way forward", "origin": "ai"},
+    {"text": "Add one example"},
+]
+
+
+def saved(client, **changes):
+    body = {"title": "Answers in 7 minutes", "source": "A topper", "steps": KEPT, **changes}
+    response = client.post(BASE, json=body)
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def rows(client, table):
+    return client.app.state.jarvis.conn.execute(f"select count(*) from {table}").fetchone()[0]
+
+
+# --- steps without AI ----------------------------------------------------------------------------------
+
+
+def test_step_words_in_a_hinglish_transcript_become_steps_with_their_time():
+    steps, dropped = transcript.find_steps(transcript.read(TRANSCRIPT))
+    assert dropped == 0
+    assert [(s.at, s.text.split()[0].lower()) for s in steps] == [
+        (34, "sabse"),
+        (52, "pehle"),  # his own story: step words are only a proposal, so the owner leaves it out
+        (63, "uske"),
+        (79, "phir"),
+        (100, "step"),
+        (142, "phir"),
+        (159, "uske"),
+        (184, "step"),
+        (205, "then"),
+        (222, "last"),
+    ]
+    assert steps[0].text == ("Sabse pehle question ko do baar padho aur directive word ke neeche line lagao")
+    assert all(s.quote in SPOKEN and len(s.quote) <= 200 for s in steps)
+    assert all(s.origin == "found" for s in steps)
+
+
+def test_numbered_notes_become_steps_without_a_time():
+    notes = (
+        "My notes\n1. Read the question twice\n2) Write a two line intro\n   with one definition\n\n"
+        "He talks a lot here.\n- Use headings for each part\nStep 4: Close with a way forward"
+    )
+    steps, _ = transcript.find_steps(transcript.read(notes))
+    assert [(s.text, s.at) for s in steps] == [
+        ("Read the question twice", None),
+        ("Write a two line intro with one definition", None),
+        ("Use headings for each part", None),
+        ("Close with a way forward", None),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("raw", "text", "at"),
+    [
+        ("3:42\nphir intro likho do line mein", "Phir intro likho do line mein", 222),
+        ("01:03:42 phir intro likho do line mein", "Phir intro likho do line mein", 3822),
+        ("[3:42] phir intro likho do line mein", "Phir intro likho do line mein", 222),
+        # The page snapshot joins captions with a space, so a time can close the line before its words.
+        ("1:00\nhaan dosto 3:42\nphir intro likho do line mein", "Phir intro likho do line mein", 222),
+        ("3:42\n3 minutes, 42 seconds\nphir intro likho do line mein", "Phir intro likho do line mein", 222),
+        ("phir subah 5:30 baje uth kar likho", "Phir subah 5:30 baje uth kar likho", None),
+        ("0:05\nफिर भूमिका दो लाइन में लिखो", "फिर भूमिका दो लाइन में लिखो", 5),
+    ],
+)
+def test_time_stamps_are_read_and_left_out_of_the_words(raw, text, at):
+    (step,), _ = transcript.find_steps(transcript.read(raw))
+    assert (step.text, step.at) == (text, at)
+
+
+@pytest.mark.parametrize("text", ["A story about my village school.", "do saal pehle main fail hua tha"])
+def test_text_without_structure_gives_no_steps(text):
+    assert transcript.find_steps(transcript.read(text)) == ([], 0)
+
+
+def test_many_step_words_are_cut_to_twelve_and_counted():
+    text = "\n".join(f"{i}. Do the thing number {i} carefully" for i in range(1, 41))
+    steps, dropped = transcript.find_steps(transcript.read(text))
+    assert (len(steps), dropped) == (12, 28)
+
+
+# --- draft route ---------------------------------------------------------------------------------------
+
+
+def test_a_draft_stores_nothing_and_asks_no_ai_by_itself(tmp_path):
+    model = Model()
+    client = make(tmp_path, model)
+    before = list(client.app.state.jarvis.conn.iterdump())
+    body = client.post(f"{BASE}/draft", json={"text": TRANSCRIPT}).json()
+    assert body["method"] == "words" and len(body["steps"]) == 10 and model.calls == []
+    assert list(client.app.state.jarvis.conn.iterdump()) == before
+
+
+@pytest.mark.parametrize("text", ["", "   ", "x" * 60_001])
+def test_draft_limits(tmp_path, text):
+    client = make(tmp_path)
+    assert client.post(f"{BASE}/draft", json={"text": text}).status_code == 422
+
+
+# --- saving --------------------------------------------------------------------------------------------
+
+
+def test_only_kept_steps_are_saved_and_survive_a_restart(tmp_path):
+    client = make(tmp_path)
+    method = saved(client, link="https://www.youtube.com/watch?v=abcdefghijk")
+    assert [(s["text"], s["at"], s["origin"]) for s in method["steps"]] == [
+        ("Underline the directive word", 39, "own"),
+        ("End with a way forward", None, "ai"),
+        ("Add one example", None, "own"),
+    ]
+    assert method["label"] == "One person's method. Not a UPSC rule."
+    assert make(tmp_path).get(BASE).json() == {"methods": [method]}
+
+
+def test_editing_keeps_reordered_steps_and_drops_removed_ones(tmp_path):
+    client = make(tmp_path)
+    method = saved(client)
+    first, second, _ = method["steps"]
+    second["text"] = "End with one way forward"
+    steps = [second, first, {"text": "Leave a margin"}]
+    changed = client.put(f"{BASE}/{method['id']}", json={"title": "Renamed", "steps": steps}).json()
+    assert [s["text"] for s in changed["steps"]] == [
+        "End with one way forward",
+        "Underline the directive word",
+        "Leave a margin",
+    ]
+    assert [s["id"] for s in changed["steps"]][:2] == [second["id"], first["id"]]
+    assert rows(client, "answer_method_step") == 3
+
+    other = saved(client)
+    stolen = [{**first, "text": "Mine"}]
+    assert client.put(f"{BASE}/{other['id']}", json={"title": "X", "steps": stolen}).status_code == 409
+    twice = [first, first]
+    assert client.put(f"{BASE}/{method['id']}", json={"title": "X", "steps": twice}).status_code == 409
+    assert client.get(BASE).json()["methods"][1] == changed
+
+    assert client.delete(f"{BASE}/{method['id']}").status_code == 204
+    assert client.delete(f"{BASE}/{method['id']}").status_code == 404
+    assert client.put(f"{BASE}/{method['id']}", json={"title": "X", "steps": KEPT}).status_code == 404
+    assert rows(client, "answer_method_step") == 3
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"title": " "},
+        {"title": "x" * 201},
+        {"steps": []},
+        {"steps": [{"text": "Do it"}] * 21},
+        {"steps": [{"text": "x" * 301}]},
+        {"steps": [{"text": "Do it", "quote": "x" * 201}]},
+        {"steps": [{"text": "Do it", "at": -1}]},
+        {"link": "http://example.com/a"},
+        {"link": "javascript:alert(1)"},
+        {"link": "https://exa mple.com"},
+        {"transcript": "the whole text"},
+    ],
+)
+def test_save_limits(tmp_path, changes):
+    client = make(tmp_path)
+    body = {"title": "T", "steps": KEPT, **changes}
+    assert client.post(BASE, json=body).status_code == 422
+    assert rows(client, "answer_method") == 0
+
+
+def test_there_is_room_for_fifty_methods(tmp_path, monkeypatch):
+    client = make(tmp_path)
+    monkeypatch.setattr("jarvis.mains.methods.store.MAX_METHODS", 1)
+    saved(client)
+    refused = client.post(BASE, json={"title": "Two", "steps": KEPT})
+    assert refused.status_code == 409 and "Delete one" in refused.json()["detail"]
+
+
+# --- storage -------------------------------------------------------------------------------------------
+
+
+def test_migration_goes_up_and_down(tmp_path):
+    conn = connect(tmp_path / "study.db")
+    assert migrate(conn) == latest_version()
+    tables = "select count(*) from sqlite_schema where name glob 'answer_method*' and type='table'"
+    assert conn.execute(tables).fetchone()[0] == 3
+    migrate(conn, target=38)
+    assert conn.execute(tables).fetchone()[0] == 0
+    migrate(conn)
+    assert conn.execute("pragma foreign_key_check").fetchall() == []
+    conn.close()
+
+
+def test_privacy_counts_and_clears_and_a_backup_keeps_methods(tmp_path):
+    client = make(tmp_path / "data")
+    method = saved(client)
+    counts = {c["id"]: c["count"] for c in client.get("/privacy/summary").json()["categories"]}
+    assert counts["answer_methods"] == 1
+    backup = tmp_path / "study.jarvis-backup"
+    create_backup(tmp_path / "data" / "jarvis.db", backup)
+    restored = tmp_path / "restored.db"
+    restore_backup(backup, restored)
+    copy = connect(restored)
+    assert copy.execute("select title from answer_method").fetchone()[0] == method["title"]
+    assert copy.execute("select count(*) from answer_method_step").fetchone()[0] == 3
+    copy.close()
+    assert client.delete("/privacy/answer_methods?confirm=yes").status_code in (200, 204)
+    assert rows(client, "answer_method") == rows(client, "answer_method_step") == 0
+
+
+# --- steps with AI -------------------------------------------------------------------------------------
+
+
+class Model:
+    """Replies with `reply(sent)` or raises what `reply` returns; keeps every request."""
+
+    name, kind = "ollama", "local"
+
+    def __init__(self, reply=lambda sent: {"steps": []}):
+        self.reply, self.calls = reply, []
+
+    def complete(self, messages, *, model, json_schema=None, timeout=60.0):
+        self.calls.append(messages)
+        reply = self.reply(json.loads(messages[1].content))
+        if isinstance(reply, Exception):
+            raise reply
+        return ProviderResult(json.dumps(reply), 1, 1, model)

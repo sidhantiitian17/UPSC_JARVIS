@@ -2741,6 +2741,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mains/methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Answer Methods */
+        get: operations["list_answer_methods_mains_methods_get"];
+        put?: never;
+        /** Add Answer Method */
+        post: operations["add_answer_method_mains_methods_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/methods/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft Answer Method
+         * @description Propose steps from a pasted text. Stores nothing.
+         */
+        post: operations["draft_answer_method_mains_methods_draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/methods/{method_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Answer Method */
+        put: operations["change_answer_method_mains_methods__method_id__put"];
+        post?: never;
+        /** Delete Answer Method */
+        delete: operations["delete_answer_method_mains_methods__method_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mains/non-gs-papers": {
         parameters: {
             query?: never;
@@ -7528,6 +7584,92 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** AnswerMethod */
+        AnswerMethod: {
+            /** Created At */
+            created_at: string;
+            /** Id */
+            id: number;
+            /**
+             * Label
+             * @default One person's method. Not a UPSC rule.
+             * @constant
+             */
+            label: "One person's method. Not a UPSC rule.";
+            /** Link */
+            link: string;
+            most_missed: components["schemas"]["MostMissed"] | null;
+            /** Source */
+            source: string;
+            /** Steps */
+            steps: components["schemas"]["AnswerMethodStep"][];
+            /** Title */
+            title: string;
+        };
+        /** AnswerMethodIn */
+        AnswerMethodIn: {
+            /**
+             * Link
+             * @default
+             */
+            link: string;
+            /**
+             * Source
+             * @default
+             */
+            source: string;
+            /** Steps */
+            steps: components["schemas"]["AnswerMethodStepIn"][];
+            /** Title */
+            title: string;
+        };
+        /** AnswerMethodStep */
+        AnswerMethodStep: {
+            /** At */
+            at: number | null;
+            /** Id */
+            id: number;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "ai" | "found" | "own";
+            /** Quote */
+            quote: string;
+            /** Text */
+            text: string;
+        };
+        /** AnswerMethodStepIn */
+        AnswerMethodStepIn: {
+            /**
+             * At
+             * @description Seconds into the video
+             */
+            at?: number | null;
+            /**
+             * Id
+             * @description A saved step that stays
+             */
+            id?: number | null;
+            /**
+             * Origin
+             * @default own
+             * @enum {string}
+             */
+            origin: "ai" | "found" | "own";
+            /**
+             * Quote
+             * @default
+             */
+            quote: string;
+            /** Text */
+            text: string;
+        };
+        /** AnswerMethods */
+        AnswerMethods: {
+            /** Methods */
+            methods: components["schemas"]["AnswerMethod"][];
+        };
         /** AnswerOut */
         AnswerOut: {
             /** Answer Index */
@@ -12028,6 +12170,23 @@ export interface components {
             /** Node Id */
             node_id: string;
         };
+        /** MethodDraft */
+        MethodDraft: {
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "words" | "ai";
+            /** Notices */
+            notices: string[];
+            /** Steps */
+            steps: components["schemas"]["SuggestedStep"][];
+        };
+        /** MethodDraftIn */
+        MethodDraftIn: {
+            /** Text */
+            text: string;
+        };
         /** Metrics */
         Metrics: {
             /** Brier */
@@ -12317,6 +12476,21 @@ export interface components {
             timezone: "Asia/Kolkata";
             /** Total */
             total: number;
+        };
+        /**
+         * MostMissed
+         * @description From the owner's own ticks on the last few answers.
+         */
+        MostMissed: {
+            /** Answers */
+            answers: number;
+            /** Missed */
+            missed: number;
+            /**
+             * Steps
+             * @description Steps missed equally often
+             */
+            steps: number[];
         };
         /** NextBlock */
         NextBlock: {
@@ -16380,6 +16554,20 @@ export interface components {
             title: string;
             /** Total */
             total: number;
+        };
+        /** SuggestedStep */
+        SuggestedStep: {
+            /** At */
+            at: number | null;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "ai" | "found" | "own";
+            /** Quote */
+            quote: string;
+            /** Text */
+            text: string;
         };
         /** SuggestionDecision */
         SuggestionDecision: {
@@ -24407,6 +24595,156 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MainsFeedbackStatus"];
+                };
+            };
+        };
+    };
+    list_answer_methods_mains_methods_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerMethods"];
+                };
+            };
+        };
+    };
+    add_answer_method_mains_methods_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerMethodIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerMethod"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    draft_answer_method_mains_methods_draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MethodDraftIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MethodDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_answer_method_mains_methods__method_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                method_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerMethodIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerMethod"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_answer_method_mains_methods__method_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                method_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
