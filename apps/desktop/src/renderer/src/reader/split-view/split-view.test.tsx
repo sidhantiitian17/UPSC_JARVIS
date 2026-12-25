@@ -1,0 +1,135 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, expect, it, vi } from 'vitest'
+import { digestLoadedEdition } from '../checked-source'
+import type { PdfEngine } from '../pdf-engine'
+import { SplitView, type SplitPane } from './split-view'
+
+const mock = vi.hoisted(() => ({
+  locked: false,
+  rects: vi.fn<(text: HTMLElement, stage: HTMLElement, quote: string) => unknown>(() => null)
+}))
+vi.mock('../citation-highlight', () => ({ measuredCitationRects: mock.rects }))
+vi.mock('../../gate/gate-host', () => ({
+  useGate: () => ({ annotationsLocked: mock.locked })
+}))
+
+afterEach(() => {
+  mock.locked = false
+  mock.rects.mockReset().mockReturnValue(null)
+  vi.unstubAllGlobals()
+})
+
+const BYTES = new Uint8Array([37, 80, 68, 70])
+
+function engine(): { engine: PdfEngine; pages: number[]; destroyed: () => number } {
+  const pages: number[] = []
+  let destroyed = 0
+  return {
+    pages,
+    destroyed: () => destroyed,
+    engine: {
+      open: async () => ({
+        numPages: 5,
+        destroy: () => void destroyed++,
+        getPage: async (n) => {
+          pages.push(n)
+          return {
+            baseWidth: 600,
+            render: async (_canvas, textLayer) => {
+              textLayer.textContent = `page ${n} text`
+            }
+          }
+        }
+      })
+    }
+  }
+}
+
+async function panes(digest?: string): Promise<SplitPane[]> {
+  const book_sha256 = digest ?? (await digestLoadedEdition(BYTES))
+  return [
+    { key: 1, document_id: 1, page: 2, title: 'Book One', quote: 'Union list', book_sha256 },
+    { key: 2, document_id: 2, page: 4, title: 'Book Two', quote: 'State list', book_sha256 }
+  ]
+}
+
+function stubFiles(): ReturnType<typeof vi.fn> {
+  const api = vi.fn(async () => ({
+    status: 200,
+    body: { contentType: 'application/pdf', base64: btoa(String.fromCharCode(...BYTES)) }
+  }))
+  vi.stubGlobal('jarvis', { api })
+  return api
+}
+
+it('shows each mapped page side by side with the linked question and the saved paragraph', async () => {
+  const api = stubFiles()
+  const fake = engine()
+  const onClose = vi.fn()
+  const { unmount } = render(
+    <SplitView
+      panes={await panes()}
+      engine={fake.engine}
+      question={{ year: 2023, stem: 'Which list is it?', tags: ['Federalism'] }}
+      onClose={onClose}
+    />
+  )
+  expect(screen.getByText('Which list is it?')).toBeInTheDocument()
+  expect(screen.getByText('PYQ 2023 · Federalism')).toBeInTheDocument()
+  const one = screen.getByRole('region', { name: 'Book One, page 2' })
+  const two = screen.getByRole('region', { name: 'Book Two, page 4' })
+  expect(await within(one).findByText(/could not be located exactly/i)).toBeInTheDocument()
+  expect(within(one).getByText('Union list')).toBeInTheDocument()
+  expect(screen.queryByTestId('split-highlight-rect')).not.toBeInTheDocument()
+  expect(await within(two).findByText('page 4 text')).toBeInTheDocument()
+  expect(fake.pages.sort()).toEqual([2, 4])
+  expect(api).toHaveBeenCalledWith({
+    method: 'GET',
+    path: '/library/documents/1/file',
+    body: undefined
+  })
+  await userEvent.click(screen.getByRole('button', { name: 'Close side-by-side view' }))
+  expect(onClose).toHaveBeenCalled()
+  unmount()
+  expect(fake.destroyed()).toBe(2)
+})
+
+it('highlights the paragraph and scrolls it into view, using its opening when the rest differs', async () => {
+  stubFiles()
+  const long = `${'canal water '.repeat(30)}end`
+  mock.rects.mockImplementation((_text, _stage, quote) =>
+    quote === long ? null : [{ left: 1, top: 900, width: 50, height: 10 }]
+  )
+  const [one, two] = await panes()
+  render(
+    <SplitView panes={[{ ...one, quote: long }, two]} engine={engine().engine} onClose={vi.fn()} />
+  )
+  await waitFor(() => expect(screen.getAllByTestId('split-highlight-rect')).toHaveLength(2))
+  const tried = mock.rects.mock.calls.map((call) => call[2]).filter((q) => q.startsWith('canal'))
+  expect(tried[0]).toBe(long)
+  expect(tried[1].length).toBeLessThanOrEqual(200)
+  expect(long.startsWith(`${tried[1]} `)).toBe(true)
+  const pages = screen.getAllByTestId('split-page')
+  await waitFor(() => expect(pages.map((page) => page.scrollTop)).toEqual([852, 852]))
+})
+
+it('refuses a file that differs from the compared edition', async () => {
+  stubFiles()
+  const fake = engine()
+  render(<SplitView panes={await panes('0'.repeat(64))} engine={fake.engine} onClose={vi.fn()} />)
+  // The two panes hash and refuse their files independently.
+  await waitFor(() =>
+    expect(screen.getAllByText(/differs from the compared edition/i)).toHaveLength(2)
+  )
+  expect(fake.pages).toEqual([])
+})
+
+it('hides the pages while a recall gate or privacy lock is open', async () => {
+  const api = stubFiles()
+  mock.locked = true
+  render(<SplitView panes={await panes()} engine={engine().engine} onClose={vi.fn()} />)
+  expect(screen.getByText(/pages are hidden/i)).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Book One, page 2' })).not.toBeInTheDocument()
+  expect(api).not.toHaveBeenCalled()
+})

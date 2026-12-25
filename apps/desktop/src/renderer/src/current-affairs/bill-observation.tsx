@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
+import { Card } from '../components/ui/card'
 import { useGate } from '../gate/gate-host'
 import { TrackerPassagePicker, type PassageRef, Quote } from './tracker-structured'
 import { complete, type Preview } from './tracker-passage-proof'
@@ -165,6 +167,102 @@ function BillObservationSummaryCurrent({ item }: { item: Existing }): React.JSX.
       {message && <p role="status">{message}</p>}
       {checked?.passage && <Quote passage={checked.passage} />}
     </div>
+  )
+}
+
+type Suggestions = components['schemas']['BillSuggestionsOut']
+
+/** Bill names a live check found. Nothing enters the tracker until the owner adds it. */
+export function BillSuggestions({ onAdded }: { onAdded: () => void }): React.JSX.Element | null {
+  const { privacyPending, privacyUncertain, privacyRevision } = useGate()
+  if (privacyPending || privacyUncertain) return null
+  return <BillSuggestionsCurrent key={privacyRevision} onAdded={onAdded} />
+}
+
+function BillSuggestionsCurrent({ onAdded }: { onAdded: () => void }): React.JSX.Element | null {
+  const [items, setItems] = useState<Suggestions['items']>([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    void api<Suggestions>('GET', PATH + '/suggestions')
+      .then((result) => {
+        if (alive.current && Array.isArray(result?.items)) setItems(result.items)
+      })
+      .catch(() => {
+        // The bill tracker below reports its own load problem.
+      })
+    return () => {
+      alive.current = false
+    }
+  }, [])
+  async function decide(id: string, action: 'add' | 'dismiss'): Promise<void> {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const result = await api<Suggestions>('POST', `${PATH}/suggestions/${id}`, {
+        action,
+        confirm: true
+      })
+      if (!alive.current) return
+      setItems(result.items)
+      if (action === 'add') onAdded()
+    } catch {
+      if (alive.current) setError('This suggestion could not be saved. Reopen the page and retry.')
+    } finally {
+      if (alive.current) setBusy(false)
+    }
+  }
+  if (items.length === 0 && !error) return null
+  return (
+    <Card role="region" aria-label="Bill suggestions" className="space-y-3">
+      <div>
+        <h2 className="text-lg font-semibold">Bill suggestions</h2>
+        <p className="mt-1 text-sm text-muted">
+          Names found by a live check. Adding one saves it to your bill tracker with house and stage
+          unknown; dismissing one hides it for good.
+        </p>
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
+      <ul className="max-h-96 divide-y divide-line overflow-auto">
+        {items.map((item) => (
+          <li key={item.id} className="space-y-2 py-3 text-sm">
+            <a
+              className="break-words font-medium underline"
+              href={item.url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {item.title}
+            </a>
+            <p className="text-xs text-muted">{item.source_name}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                disabled={busy}
+                aria-label={`Add to bill tracker: ${item.title}`}
+                onClick={() => void decide(item.id, 'add')}
+              >
+                Add to bill tracker
+              </Button>
+              <Button
+                variant="ghost"
+                disabled={busy}
+                aria-label={`Dismiss: ${item.title}`}
+                onClick={() => void decide(item.id, 'dismiss')}
+              >
+                Dismiss
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Card>
   )
 }
 

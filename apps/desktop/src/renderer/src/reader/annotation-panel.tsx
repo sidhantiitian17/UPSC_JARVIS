@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { api, type ChunkInfo } from '../api/client'
 import { Button } from '../components/ui/button'
+import { paragraphNotesChanged } from './use-page-marks'
 
 type State = components['schemas']['AnnotationState']
 type Source = components['schemas']['AnnotationSource']
@@ -96,6 +97,7 @@ export function AnnotationPanel({
             note,
             confirmed: true
           })
+      paragraphNotesChanged(documentId)
       if (!live.current) return
       if (
         !matches(result) ||
@@ -137,6 +139,7 @@ export function AnnotationPanel({
         confirmed: true
       })
       if (!result.deleted) throw new Error('Invalid deletion receipt')
+      paragraphNotesChanged(documentId)
       if (live.current) onClose()
     } catch {
       if (live.current) {
@@ -164,7 +167,8 @@ export function AnnotationPanel({
         </Button>
       </header>
       <p className="text-muted">
-        Private local note, tied to this exact PDF paragraph. Not a highlight on the PDF canvas.
+        Private local note, tied to this exact PDF paragraph. The paragraph is underlined on the
+        page.
       </p>
       {error && (
         <>

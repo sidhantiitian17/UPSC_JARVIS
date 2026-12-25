@@ -24,6 +24,7 @@ export function CandidateThemesPanel({ onBack }: { onBack: () => void }): React.
   const data = report?.request === request ? report?.value : undefined
   const detail = question?.request === selected ? question?.value : undefined
   const waiting = request !== null && data === undefined
+  const byTopic = data?.level === 'topic'
 
   useEffect(() => {
     if (!request) return
@@ -106,7 +107,7 @@ export function CandidateThemesPanel({ onBack }: { onBack: () => void }): React.
           <h1 className="text-2xl font-semibold">Retrospective candidate themes</h1>
           <p className="text-sm text-muted">
             Recurrence of saved tag identities in your local GS-I sample, not a prediction of the
-            next paper.
+            next paper. Treat it as a hypothesis to check.
           </p>
         </div>
       </header>
@@ -162,6 +163,14 @@ export function CandidateThemesPanel({ onBack }: { onBack: () => void }): React.
       {data === null && <p role="alert">Could not load the sample. Adjust the range or refresh.</p>}
       {data && (
         <>
+          {byTopic && (
+            <Card>
+              <p>
+                No reviewed micro-theme exists yet, so this groups your accepted tags by topic (or
+                subject). Topic meaning is not reviewed; treat every result as a hypothesis.
+              </p>
+            </Card>
+          )}
           <Card>
             <section aria-label="Local sample denominators" className="flex flex-col gap-3">
               <div>
@@ -170,9 +179,9 @@ export function CandidateThemesPanel({ onBack }: { onBack: () => void }): React.
                   {data.tagged_years} tagged years
                 </h2>
                 <p className="text-sm text-muted">
-                  {data.multi_tagged_questions} questions have multiple accepted stored tag IDs that
-                  still exist as reviewed microthemes in this loaded ontology. Each counts once per
-                  tag ID, so theme counts are not additive.
+                  {byTopic
+                    ? `${data.multi_tagged_questions} questions have accepted tags under more than one topic. Each counts once per topic, so topic counts are not additive.`
+                    : `${data.multi_tagged_questions} questions have multiple accepted stored tag IDs that still exist as reviewed microthemes in this loaded ontology. Each counts once per tag ID, so theme counts are not additive.`}
                 </p>
               </div>
               <div className="overflow-x-auto">
@@ -238,14 +247,17 @@ export function CandidateThemesPanel({ onBack }: { onBack: () => void }): React.
           ) : !data.themes.length ? (
             <Card>
               <p>
-                No microtheme meets the separate recurrence threshold of 3 questions across 2 years.
+                No {byTopic ? 'topic' : 'microtheme'} meets the separate recurrence threshold of 3
+                questions across 2 years.
               </p>
             </Card>
           ) : (
             <Card>
               <section aria-labelledby="candidate-themes-heading" className="flex flex-col gap-3">
                 <h2 id="candidate-themes-heading" className="text-xl font-semibold">
-                  Recurring stored microtheme tag IDs
+                  {byTopic
+                    ? 'Recurring topic tags (hypothesis)'
+                    : 'Recurring stored microtheme tag IDs'}
                 </h2>
                 <p className="text-sm text-muted">
                   Ordered by year spread, then recent calendar-year spread and question count.

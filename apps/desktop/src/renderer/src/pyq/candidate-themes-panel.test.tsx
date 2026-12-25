@@ -6,6 +6,7 @@ import { CandidateThemesPanel } from './candidate-themes-panel'
 
 type Report = components['schemas']['CandidateThemesOut']
 const report: Report = {
+  level: 'microtheme',
   roster_available: true,
   enough_data: true,
   year_from: 2021,
@@ -128,4 +129,14 @@ it('refuses stale question excerpt without retaining prompt', async () => {
   await userEvent.click(screen.getByRole('button', { name: /2024 Q7/i }))
   expect(await screen.findByRole('alert')).toHaveTextContent(/edition unavailable/i)
   expect(screen.queryByText('Recorded prompt')).not.toBeInTheDocument()
+})
+
+it('labels topic-level recurrence as an unreviewed hypothesis', async () => {
+  setup({ ...report, level: 'topic' })
+  await userEvent.click(screen.getByRole('button', { name: /check local recurrence/i }))
+  expect(
+    await screen.findByRole('heading', { name: 'Recurring topic tags (hypothesis)' })
+  ).toBeInTheDocument()
+  expect(screen.getByText(/no reviewed micro-theme exists yet/i)).toBeInTheDocument()
+  expect(screen.getByText(/treat every result as a hypothesis/i)).toBeInTheDocument()
 })

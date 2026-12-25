@@ -66,7 +66,7 @@ export function DueSupplementsPanel({ sessionId }: { sessionId: number }): React
         result.scored_count < 0 ||
         !Number.isSafeInteger(result.requested) ||
         result.requested < 0 ||
-        result.requested > 6 ||
+        result.requested > 9 ||
         !Array.isArray(result.cards) ||
         result.cards.length > result.requested ||
         result.cards.some(
