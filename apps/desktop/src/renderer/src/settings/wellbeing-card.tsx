@@ -10,7 +10,7 @@ import { Card } from '../components/ui/card'
 
 export const WELLBEING_STORAGE_KEY = 'jarvis.wellbeing.v1'
 
-export function loadWellbeingSettings(): WellbeingSettings {
+function loadWellbeingSettings(): WellbeingSettings {
   try {
     const raw = window.localStorage.getItem(WELLBEING_STORAGE_KEY)
     return normalizeWellbeingSettings(raw ? JSON.parse(raw) : undefined)
@@ -19,7 +19,7 @@ export function loadWellbeingSettings(): WellbeingSettings {
   }
 }
 
-export function saveWellbeingSettings(next: unknown): WellbeingSettings {
+function saveWellbeingSettings(next: unknown): WellbeingSettings {
   const clean = normalizeWellbeingSettings(next)
   try {
     window.localStorage.setItem(WELLBEING_STORAGE_KEY, JSON.stringify(clean))
