@@ -11,7 +11,8 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from jarvis.ask import check, search, semantic
+from jarvis.ask import check, search, semantic, vector_index
+from jarvis.db.migrate import transaction
 from jarvis.gate.scoring import awaiting_gate_session_id
 from jarvis.library import annotations
 from jarvis.library.compare import ComparedPassage
@@ -400,6 +401,25 @@ def _exact_scoped_rows(scope: RelatedScope, data: bytes, rows: list[dict]) -> li
     ]
 
 
+def index_status(state: AppState) -> vector_index.IndexStatus:
+    model, _ = semantic.configured_model()
+    with state.lock:
+        _related_available(state.conn)
+        return vector_index.status(state.conn, model)
+
+
+def prepare_index(state: AppState, expected_revision: str) -> vector_index.IndexStatus:
+    model, _ = semantic.configured_model()
+    if model is None:
+        raise AskError(409, "Install and configure a local word-vector table first.")
+    with state.lock, transaction(state.conn):
+        _related_available(state.conn)
+        try:
+            return vector_index.prepare(state.conn, model, expected_revision)
+        except vector_index.IndexConflict as error:
+            raise AskError(409, str(error)) from None
+
+
 def find_related(state: AppState, question: str, scope: RelatedScope | None = None) -> AskTurn:
     """An explicit, unsaved local search. No AI, chat context, or reply generation."""
     question = " ".join(question.split())
@@ -409,7 +429,26 @@ def find_related(state: AppState, question: str, scope: RelatedScope | None = No
         data = _scope_bytes(state.conn, scope) if scope else None
         selected = (scope.document_id, scope.first_page, scope.last_page) if scope else None
         found = search.find(state.conn, question, [], scope=selected)
-        rows, notice = semantic.related(state.conn, question, found, model, model_note, scope=selected)
+        indexed = vector_index.status(state.conn, model) if scope is None else None
+        if indexed and indexed.has_cache and not indexed.ready:
+            model = None
+            model_note = (
+                "Prepared index is incomplete or stale; keyword and concept matches only. Prepare again."
+            )
+        rows, notice = semantic.related(
+            state.conn,
+            question,
+            found,
+            model,
+            model_note,
+            scope=selected,
+            prepared=bool(indexed and indexed.ready),
+        )
+        if indexed and indexed.has_cache:
+            checked = vector_index.verify_hits(state.conn, rows)
+            if len(checked) != len(rows):
+                notice += " Stale, non-native or unverified PDF excerpts were omitted."
+            rows = checked
         if scope is not None and data is not None:
             exact = _exact_scoped_rows(scope, data, rows)
             prefix = f"Searched PDF pages {scope.first_page}–{scope.last_page} only."

@@ -214,6 +214,7 @@ def related(
     model_note: str,
     *,
     scope: Scope | None = None,
+    prepared: bool = False,
 ) -> tuple[list[dict], str]:
     aliases = _alias_rows(conn, question, scope)
     rows: dict[int, dict] = {}
@@ -231,9 +232,14 @@ def related(
     # keyword page must not silently disable cross-language discovery.
     add(direct.passages, CHANNEL_SHARE)
     add(aliases, CHANNEL_SHARE)
-    vectors, model_note = (
-        _vector_rows(conn, question, model, set(rows), scope) if model is not None else ([], model_note)
-    )
+    if prepared and model is not None:
+        from jarvis.ask import vector_index
+
+        vectors, model_note = vector_index.rank(conn, question, model, set(rows))
+    else:
+        vectors, model_note = (
+            _vector_rows(conn, question, model, set(rows), scope) if model is not None else ([], model_note)
+        )
     add(vectors, CHANNEL_SHARE)
     add(direct.passages)
     add(aliases)

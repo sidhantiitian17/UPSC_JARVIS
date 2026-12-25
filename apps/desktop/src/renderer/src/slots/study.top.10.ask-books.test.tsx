@@ -326,3 +326,40 @@ it('pins one explicit PDF edition and range without a normal Ask fallback', asyn
     related_scope: { document_id: 7, book_sha256: sha, first_page: 2, last_page: 5 }
   })
 })
+
+it('checks the local index and explicitly prepares one bounded batch with its revision', async () => {
+  show()
+  const first = {
+    revision: 'a'.repeat(64),
+    model_fingerprint: 'a'.repeat(12),
+    total_chunks: 1000,
+    processed_chunks: 0,
+    vector_chunks: 0,
+    ready: false,
+    has_cache: false,
+    over_budget: false,
+    computed_this_batch: 0
+  }
+  api.mockImplementationOnce(async () => ({ status: 200, body: first }))
+  await userEvent.click(screen.getByRole('button', { name: 'Check local vector index' }))
+  expect(await screen.findByText(/0\/1000 native paragraphs processed/)).toBeInTheDocument()
+  expect(posts()).toHaveLength(0)
+  api.mockImplementationOnce(async () => ({
+    status: 200,
+    body: {
+      ...first,
+      has_cache: true,
+      processed_chunks: 256,
+      vector_chunks: 200,
+      revision: 'b'.repeat(64)
+    }
+  }))
+  await userEvent.click(screen.getByRole('button', { name: 'Prepare next local batch' }))
+  expect(await screen.findByText(/256\/1000 native paragraphs processed/)).toBeInTheDocument()
+  expect(posts()[0]).toEqual({
+    method: 'POST',
+    path: '/ask/related-index/prepare',
+    body: { confirmed: true, expected_revision: first.revision }
+  })
+  expect(screen.getByText(/incomplete/i)).toBeInTheDocument()
+})
