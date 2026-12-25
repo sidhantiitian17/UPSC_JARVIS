@@ -155,3 +155,4 @@ Append-only. One line per event. Never edit past entries.
 | 2026-12-25 | WU-P02-454 ready-for-review | Launch smoke reads the current schema from the migrations and accepts privacy categories that features declare, instead of pinned lists. |
 | 2026-12-25 | WU-P09-223 ready-for-review | Joined batch 3 (live current affairs, PYQ trends and compare, Ask Jarvis, gate question mix, reader marks); migrations renumbered to 0028-0030. |
 | 2026-12-25 | WU-P05-470 ready-for-review | Mains bank questions carry paper, year, printed word limit and origin (owner, official paper, generated) with filters on each; attempts keep their own copy; origin cannot be edited away. |
+| 2026-12-25 | WU-P05-471 ready-for-review | Import from an official Mains PDF in the Library: questions and marked parts are cut out (rules shared with tools/pyq), and each is saved only after its own confirmation, with URL, file hash, page and number. Made-up papers only; no real layout tested. |

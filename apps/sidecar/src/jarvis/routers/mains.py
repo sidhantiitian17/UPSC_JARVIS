@@ -25,6 +25,7 @@ from jarvis.mains import (
     opinion_bank,
     outline,
     paper_format,
+    paper_import,
     practice,
     question_bank,
     source_builder,
@@ -361,6 +362,29 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
     )
     def source_question_save(body: source_builder.SaveTemplate) -> question_bank.MainsQuestionOut:
         return run_source_builder(lambda roster: source_builder.save(state.conn, body, roster=roster))
+
+    def run_unlocked(fn: Callable[[], T]) -> T:
+        """For work that reads a file or asks a model: `fn` takes the lock itself, for the database only."""
+        with state.lock:
+            if paper_authority_unavailable or state.conn.in_transaction:
+                raise HTTPException(503, "Mains practice unavailable; reopen the local database.")
+        try:
+            return fn()
+        except KeyError as exc:
+            raise HTTPException(404, "That topic or question no longer exists.") from exc
+        except practice.PracticeConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @router.post("/questions/import/preview", response_model=paper_import.PaperQuestions)
+    def read_official_paper(body: paper_import.PaperRef, response: Response) -> paper_import.PaperQuestions:
+        response.headers["Cache-Control"] = "no-store"
+        return run_unlocked(lambda: paper_import.read_paper(state, body))
+
+    @router.post("/questions/import", response_model=question_bank.MainsQuestionOut, status_code=201)
+    def confirm_official_question(body: paper_import.ConfirmQuestion) -> question_bank.MainsQuestionOut:
+        return run_unlocked(lambda: paper_import.save_question(state, body))
 
     @router.get("/questions", response_model=question_bank.MainsQuestionPage)
     def get_mains_questions(

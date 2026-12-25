@@ -154,8 +154,8 @@ def create_question_in_transaction(
         raise RuntimeError("An official question needs its source, and only an official one has it.")
     source = (official.url, official.sha256, official.page, official.number) if official else (None,) * 4
     result = conn.execute(
-        "insert into mains_question(prompt,topic,topic_key,marks,provenance,attribution,paper,year,word_limit,"
-        "origin,source_url,source_sha256,source_page,source_number) "
+        "insert into mains_question(prompt,topic,topic_key,marks,provenance,attribution,paper,year,"
+        "word_limit,origin,source_url,source_sha256,source_page,source_number) "
         "values(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (*_values(entry), origin, *source),
     )

@@ -2560,6 +2560,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mains/questions/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Official Question */
+        post: operations["confirm_official_question_mains_questions_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/questions/import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read Official Paper */
+        post: operations["read_official_paper_mains_questions_import_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mains/questions/source-builder/preview": {
         parameters: {
             query?: never;
@@ -7867,6 +7901,48 @@ export interface components {
             digest: string;
             ui?: components["schemas"]["UiState"];
         };
+        /** ConfirmQuestion */
+        ConfirmQuestion: {
+            /**
+             * Choice
+             * @description Optional subject, for optional papers
+             * @default
+             */
+            choice: string;
+            /**
+             * Confirmed
+             * @description The owner compared this question with the PDF
+             */
+            confirmed: boolean;
+            /** Document Id */
+            document_id: number;
+            /** Document Sha256 */
+            document_sha256: string;
+            /**
+             * Marks
+             * @enum {integer}
+             */
+            marks: 10 | 15;
+            /** Number */
+            number: string;
+            /** Page */
+            page: number;
+            /**
+             * Paper
+             * @enum {string}
+             */
+            paper: "gs-1" | "gs-2" | "gs-3" | "gs-4" | "optional-1" | "optional-2";
+            /** Prompt */
+            prompt: string;
+            /** Source Url */
+            source_url: string;
+            /** Topic */
+            topic: string;
+            /** Word Limit */
+            word_limit?: number | null;
+            /** Year */
+            year: number;
+        };
         /** ConfirmTopicDay */
         ConfirmTopicDay: {
             /** Available Minutes */
@@ -11248,6 +11324,84 @@ export interface components {
             total: number;
             /** Verified */
             verified: number;
+            /** Year */
+            year: number;
+        };
+        /** PaperQuestion */
+        PaperQuestion: {
+            /**
+             * Marks
+             * @description As printed; empty when none could be read
+             */
+            marks: number | null;
+            /** Number */
+            number: string;
+            /** Page */
+            page: number;
+            /** Read By Ocr */
+            read_by_ocr: boolean;
+            /**
+             * Saved Id
+             * @description Already in the bank from this same file
+             */
+            saved_id: number | null;
+            /** Text */
+            text: string;
+            /**
+             * Timed
+             * @description False when the marks have no 7 or 11 minute timer in the bank
+             */
+            timed: boolean;
+            /**
+             * Topic Id
+             * @description Suggested syllabus topic, by shared words only
+             */
+            topic_id: string | null;
+            /** Topic Title */
+            topic_title: string | null;
+            /** Word Limit */
+            word_limit: number | null;
+        };
+        /** PaperQuestions */
+        PaperQuestions: {
+            /** Document Id */
+            document_id: number;
+            /** Document Sha256 */
+            document_sha256: string;
+            /**
+             * Missing
+             * @description Question numbers that could not be found
+             */
+            missing: number[];
+            /** Pages Without Text */
+            pages_without_text: number[];
+            /** Questions */
+            questions: components["schemas"]["PaperQuestion"][];
+            /**
+             * Recorded Edition
+             * @description The hash equals the one recorded for this paper
+             */
+            recorded_edition: boolean;
+            /** Title */
+            title: string;
+        };
+        /** PaperRef */
+        PaperRef: {
+            /**
+             * Choice
+             * @description Optional subject, for optional papers
+             * @default
+             */
+            choice: string;
+            /** Document Id */
+            document_id: number;
+            /**
+             * Paper
+             * @enum {string}
+             */
+            paper: "gs-1" | "gs-2" | "gs-3" | "gs-4" | "optional-1" | "optional-2";
+            /** Source Url */
+            source_url: string;
             /** Year */
             year: number;
         };
@@ -21713,6 +21867,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MainsQuestionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_official_question_mains_questions_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmQuestion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MainsQuestionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_official_paper_mains_questions_import_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaperRef"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperQuestions"];
                 };
             };
             /** @description Validation Error */
