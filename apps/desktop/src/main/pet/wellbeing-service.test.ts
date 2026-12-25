@@ -35,7 +35,7 @@ describe('wellbeing rules (M12.10)', () => {
     })
     expect(normalizeWellbeingSettings({ enabled: 'yes', intervalMinutes: 5 })).toEqual({
       enabled: false,
-      intervalMinutes: WELLBEING_MIN_INTERVAL_MINUTES
+      intervalMinutes: WELLBEING_DEFAULT_INTERVAL_MINUTES
     })
     expect(normalizeWellbeingSettings({ enabled: true, intervalMinutes: 1 })).toEqual({
       enabled: true,
@@ -120,5 +120,44 @@ describe('wellbeing service (M12.10)', () => {
       initial: { enabled: true, intervalMinutes: 15 }
     })
     await expect(down.tick()).resolves.toBe(false)
+  })
+
+  it('starts and stops the background timer only when enabled', async () => {
+    const transport = fakeTransport()
+    let scheduled: (() => void) | null = null
+    let cleared = 0
+    const fakeId = 42 as unknown as ReturnType<typeof setInterval>
+    const svc = createWellbeingService({
+      transport,
+      pollMs: 1000,
+      timers: {
+        setInterval: (fn) => {
+          scheduled = fn
+          return fakeId
+        },
+        clearInterval: () => {
+          cleared++
+          scheduled = null
+        }
+      }
+    })
+
+    svc.start()
+    expect(svc.isRunning()).toBe(false)
+    expect(scheduled).toBeNull()
+
+    svc.updateSettings({ enabled: true, intervalMinutes: 15 })
+    svc.start()
+    expect(svc.isRunning()).toBe(true)
+    expect(scheduled).not.toBeNull()
+
+    scheduled!()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(transport.calls.react).toEqual(['waving'])
+
+    svc.updateSettings({ enabled: false, intervalMinutes: 15 })
+    expect(svc.isRunning()).toBe(false)
+    expect(cleared).toBe(1)
   })
 })

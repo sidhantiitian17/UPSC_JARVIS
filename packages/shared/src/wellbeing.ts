@@ -38,7 +38,8 @@ const STRICT: Record<WellbeingKind, string> = {
 export function normalizeWellbeingSettings(raw: unknown): WellbeingSettings {
   if (!raw || typeof raw !== 'object') return { ...DEFAULT_WELLBEING_SETTINGS }
   const obj = raw as Record<string, unknown>
-  const enabled = obj.enabled === true
+  if (typeof obj.enabled !== 'boolean') return { ...DEFAULT_WELLBEING_SETTINGS }
+  const enabled = obj.enabled
   const interval = obj.intervalMinutes
   const intervalMinutes =
     typeof interval === 'number' && Number.isInteger(interval)
