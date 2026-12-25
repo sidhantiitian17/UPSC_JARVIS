@@ -70,3 +70,7 @@ Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exi
 ### WU-P10-006x — Windows package evidence (ready-for-review)
 
 - [Windows rehearsal](../../docs/packaged-sidecar.md): frozen API recovery and restart passed. NSIS lifecycle blocked by the existing hold; no installer acceptance or publication.
+
+### WU-P10-006y — Single authorized Windows rehearsal (ready-for-review)
+
+- [Installed app checks](../../docs/packaged-sidecar.md) passed on the build VM; no upgrade, clean offline device or real chooser proof. One unsigned build deleted; distribution hold unchanged.
