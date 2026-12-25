@@ -106,10 +106,12 @@ it('highlights only the entire uniquely located passage and scrolls that pane', 
   render(
     <SplitView panes={[{ ...one, quote: long }, two]} engine={engine().engine} onClose={vi.fn()} />
   )
-  await waitFor(() => expect(screen.getAllByTestId('split-highlight-rect')).toHaveLength(1))
-  expect(mock.rects.mock.calls.map((call) => call[2]).sort()).toEqual([long, two.quote].sort())
-  const pages = screen.getAllByTestId('split-page')
-  expect(pages.map((page) => page.scrollTop)).toEqual([0, 852])
+  await waitFor(() => {
+    expect(screen.getAllByTestId('split-highlight-rect')).toHaveLength(1)
+    expect(mock.rects.mock.calls.map((call) => call[2]).sort()).toEqual([long, two.quote].sort())
+    const pages = screen.getAllByTestId('split-page')
+    expect(pages.map((page) => page.scrollTop)).toEqual([0, 852])
+  })
 })
 
 it('refuses a file that differs from the compared edition', async () => {

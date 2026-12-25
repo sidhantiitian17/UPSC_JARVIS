@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url'
 import { _electron as electron } from 'playwright-core'
 
 // Real PDF.js text layer against the real PDFium index, in a disposable profile with an invented PDF.
-const root = fileURLToPath(new URL('../', import.meta.url))
+// No trailing separator: on Windows "…\\desktop\\" would escape the closing quote in the spawned command line.
+const root = fileURLToPath(new URL('../', import.meta.url)).replace(/[\\/]+$/, '')
 const executablePath = createRequire(import.meta.url)('electron')
 const scratch = await mkdtemp(path.join(tmpdir(), 'jarvis-marks-smoke-'))
 const vault = path.join(scratch, 'vault')

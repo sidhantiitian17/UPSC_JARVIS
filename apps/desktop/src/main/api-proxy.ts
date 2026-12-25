@@ -7,7 +7,34 @@ const SAFE_PATH = /^\/(?!\/)[A-Za-z0-9\-._~/%=&:,+]*$/
 // They are harmless after the '?', where the URL parser never resolves dot segments.
 const SAFE_QUERY = /^[A-Za-z0-9\-._~/%?=&:,+!'()*]*$/
 
-type Options = { baseUrl: string; token: string; fetchImpl: typeof fetch }
+// These answers may hold the owner's Telegram session, so only the main process asks for them
+// (ext/telegram.ts).
+const MAIN_ONLY = /^\/telegram\/(login|logout)(\/|$)/
+
+type Options = {
+  baseUrl: string
+  token: string
+  fetchImpl: typeof fetch
+  /** Never pass a request of the page to such a proxy. */
+  mainProcess?: boolean
+}
+
+/** The path as the sidecar will match it: dot segments resolved and every %-escape decoded. */
+function resolvedPath(path: string): string {
+  let seen = path
+  for (;;) {
+    let next: string
+    try {
+      next = decodeURIComponent(new URL(`http://sidecar${seen}`).pathname)
+    } catch {
+      break // a lone % that was itself escaped
+    }
+    next = next.replace(/\/{2,}/g, '/')
+    if (next === seen) break
+    seen = next
+  }
+  return seen.toLowerCase()
+}
 
 function safeTarget(target: string): boolean {
   const mark = target.indexOf('?')
@@ -17,14 +44,20 @@ function safeTarget(target: string): boolean {
 }
 
 function validate(req: ApiRequest): void {
-  const ok = METHODS.has(req.method) && req.path.length <= 2048 && safeTarget(req.path)
+  const ok =
+    METHODS.has(req.method) &&
+    typeof req.path === 'string' &&
+    req.path.length <= 2048 &&
+    safeTarget(req.path)
   if (!ok) throw new Error('invalid api request')
 }
 
 /** Forwards renderer requests to the sidecar. The bearer token is added here and never returned. */
-export function createApiProxy({ baseUrl, token, fetchImpl }: Options) {
+export function createApiProxy({ baseUrl, token, fetchImpl, mainProcess = false }: Options) {
   return async (req: ApiRequest): Promise<ApiResponse> => {
     validate(req)
+    if (!mainProcess && MAIN_ONLY.test(resolvedPath(req.path.split('?')[0])))
+      throw new Error('only the main process may call this')
     let res: Response
     try {
       res = await fetchImpl(`${baseUrl}${req.path}`, {
