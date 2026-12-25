@@ -22,6 +22,8 @@ export const DATA_CHANGED = 'jarvis:data-changed'
 export async function api<T>(method: ApiMethod, path: string, body?: unknown): Promise<T> {
   let res = await window.jarvis.api({ method, path, body })
   for (let i = 0; i < startupRetry.tries && notReady(res); i++) {
+    const engine = await window.jarvis.status?.().catch(() => null)
+    if (engine?.error && !engine.ready) break
     await new Promise((r) => setTimeout(r, startupRetry.delayMs))
     res = await window.jarvis.api({ method, path, body })
   }
@@ -162,7 +164,7 @@ export type TodayDashboard = Schemas['TodayOut']
 export const getCoverage = (): Promise<NodeCoverage[]> => api('GET', '/coverage/nodes')
 export const getToday = (): Promise<TodayDashboard> => api('GET', '/dashboard/today')
 
-export type GameProgress = Schemas['ProgressOut']
+export type GameProgress = Schemas['ProgressOut'] & { xp_spent?: number }
 export const getProgress = (): Promise<GameProgress> => api('GET', '/gamification/progress')
 
 export type GuardStatus = Schemas['GuardOut']

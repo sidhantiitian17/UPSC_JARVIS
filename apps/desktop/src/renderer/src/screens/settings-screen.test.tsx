@@ -79,6 +79,8 @@ function setup(
     needs_repair: false
   }
   const api = vi.fn(async (req: { method: string; path: string; body?: unknown }) => {
+    if (req.method === 'GET' && req.path === '/platform')
+      return { status: 200, body: { usage: [], limits: {}, today: {}, reports: [], versions: {} } }
     if (req.method === 'GET' && req.path === '/privacy/summary')
       return {
         status: 200,

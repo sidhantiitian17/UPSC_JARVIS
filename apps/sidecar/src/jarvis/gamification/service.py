@@ -5,7 +5,8 @@ import sqlite3
 from collections import defaultdict
 from datetime import UTC, date, datetime, time
 
-from jarvis.gamification.rules import DayStats, compute_progress
+from jarvis.gamification.rules import DayStats, compute_progress, level_for, xp_for_level
+from jarvis.gamification.weekly import total_break_glass_debits
 from jarvis.gate.evidence import SOURCE_TEXT_RESULT
 from jarvis.review.fsrs_service import reviewed_today
 
@@ -56,6 +57,17 @@ def progress(conn: sqlite3.Connection, now: datetime | None = None) -> dict:
     required = bad_day_cards(conn)
     unmet = {d for d in bad_days if reviewed_cards_on(conn, d) < required.get(d.isoformat(), 0)}
     out = compute_progress(load_days(conn), today, goal, bad_days, bad_goal, unmet)
+    spent = min(out["xp_total"], total_break_glass_debits(conn, now))
+    out["xp_spent"] = spent
+    if spent:
+        net = out["xp_total"] - spent
+        level = level_for(net)
+        out.update(
+            xp_total=net,
+            level=level,
+            xp_into_level=net - xp_for_level(level),
+            xp_to_next_level=xp_for_level(level + 1) - net,
+        )
     out["daily_goal_minutes"] = goal
     out["bad_day_goal_minutes"] = bad_goal
     return out

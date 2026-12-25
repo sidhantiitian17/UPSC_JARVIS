@@ -30,12 +30,37 @@ def _minutes(n: int) -> float:
     return round(n * SAMPLE_SECONDS / 60, 1)
 
 
-def local_date(ts: str) -> date | None:
-    """The local calendar day of a stored or incoming timestamp, or None when it cannot be read."""
+def _local_time(ts: str) -> datetime | None:
     try:
-        return datetime.fromisoformat(ts).astimezone().date()
+        return datetime.fromisoformat(ts).astimezone()
     except (TypeError, ValueError, OverflowError, OSError):  # OSError: Windows, far out of range
         return None
+
+
+def local_date(ts: str) -> date | None:
+    stamp = _local_time(ts)
+    return stamp.date() if stamp else None
+
+
+def day_hours(conn: sqlite3.Connection, day: date) -> list[dict[str, int]]:
+    """Count observed wall-clock slots once; never interpolate across gaps."""
+    hours = [dict.fromkeys(CATEGORIES, 0) for _ in range(24)]
+    seen = set()
+    # Include adjacent dates for ISO offsets before converting to the machine's local time.
+    first = date.fromordinal(max(1, day.toordinal() - 2))
+    last = date.fromordinal(min(date.max.toordinal(), day.toordinal() + 2))
+    for row in conn.execute(
+        "select ts, category from focus_sample where ts >= ? and ts < ? order by id",
+        (first.isoformat(), last.isoformat() + "Z"),
+    ):
+        stamp = _local_time(row["ts"])
+        if not stamp or stamp.date() != day:
+            continue
+        slot = (stamp.hour, stamp.minute, stamp.second // SAMPLE_SECONDS)
+        if slot not in seen:
+            seen.add(slot)
+            hours[stamp.hour][row["category"]] += SAMPLE_SECONDS
+    return hours
 
 
 def summary(conn: sqlite3.Connection, days: int = 7, now: datetime | None = None) -> dict:

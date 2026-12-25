@@ -288,7 +288,7 @@ def _build_plan_minutes(
     if weak_subject is not None and weak_subject not in titles:
         raise UnknownSubject("Choose a subject from your syllabus.")
     today = _local(now).date()
-    revising = last_sixty.snapshot(conn, today, exam).active
+    revising = last_sixty.snapshot(conn, last_sixty.ist_today(now), exam).active
     clock, layout_notes = day_clock.for_day(conn, free, _local(clock_from or now))
     blocks: list[dict] = []
     notes: list[str] = []
@@ -476,7 +476,7 @@ def planner_status(conn: sqlite3.Connection, now: datetime | None = None) -> dic
         "yesterday": yday,
         "catch_up_due": _missed(yday) and not catch_up_gate.is_done(conn, today),
         "catch_up": gate,
-        "last_60": last_sixty.snapshot(conn, today),
+        "last_60": last_sixty.snapshot(conn, last_sixty.ist_today(now)),
         "subjects": [{"id": s, "title": title} for s, title in _subject_titles(conn).items()],
     }
 
