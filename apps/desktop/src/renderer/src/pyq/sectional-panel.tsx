@@ -106,11 +106,11 @@ export function SectionalPanel({ onBack }: { onBack: () => void }): React.JSX.El
       })
       .catch((e) => alive && setError(describe(e)))
       .finally(() => alive && setLoading(false))
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the reply arrives
     void loadAggregate(() => alive)
     return () => {
       alive = false
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reload])
 
   const active = run?.status === 'active'
