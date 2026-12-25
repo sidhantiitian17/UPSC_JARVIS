@@ -10,6 +10,12 @@ import { digestLoadedEdition, recheckPassage, type CheckedPassage } from './chec
 import { pdfjsEngine } from './pdfjs-engine'
 import { measuredCitationRects, type CitationRect } from './citation-highlight'
 import { ZOOM_STEPS, clampPage, nextZoom } from './reader-state'
+import { MarkOverlay, PageMarksBar } from './page-marks'
+import { usePageMarks } from './use-page-marks'
+import { PageStrip } from './page-strip'
+import { usePageStrip } from './use-page-strip'
+import { RangePyqs } from './range-pyqs'
+import { usePageTime } from './use-page-time'
 import { useModsProfile } from '../mods/use-mods-profile'
 import { useLocale } from '../i18n/locale-context'
 
@@ -96,6 +102,18 @@ export function ReaderView({
   const [scale, setScale] = useState(1)
   const savedPage = useRef(1)
   const total = pdf?.numPages ?? doc?.page_count ?? 1
+  const reading = !!pdf && doc?.id === documentId && !locked && !gate.annotationsLocked
+  const [strip, refreshStrip] = usePageStrip(documentId)
+  usePageTime(documentId, page, reading, refreshStrip)
+  // Highlights need the book's own words, so scanned books keep only bookmarks and reading.
+  const canMark = reading && !doc.scanned && loadedEdition?.documentId === documentId
+  const pageMarks = usePageMarks(
+    documentId,
+    page,
+    canMark ? loadedEdition.digest : undefined,
+    refreshStrip
+  )
+  const pageReady = renderedKey === renderKey
 
   useEffect(() => {
     let alive = true
@@ -375,6 +393,19 @@ export function ReaderView({
         </Button>
       </header>
 
+      {pdf && <PageStrip data={strip} page={page} total={total} disabled={locked} onOpen={goTo} />}
+      {reading && !sessionRunning && (
+        <RangePyqs documentId={documentId} page={page} total={total} />
+      )}
+      {canMark && (
+        <PageMarksBar
+          key={`${documentId}:${page}`}
+          api={pageMarks}
+          ready={pageReady}
+          textRef={textRef}
+        />
+      )}
+
       {error && (
         <div role="alert" className="rounded-lg border border-danger p-3 text-sm text-danger">
           {error}
@@ -496,6 +527,14 @@ export function ReaderView({
               aria-label={`Page ${page}`}
             />
             <div ref={textRef} className="textLayer absolute left-0 top-0" />
+            {canMark && pageReady && pageMarks.marks && (
+              <MarkOverlay
+                key={renderKey}
+                marks={pageMarks.marks}
+                textRef={textRef}
+                stageRef={stageRef}
+              />
+            )}
             {visibleHighlight?.rectangles && (
               <div aria-hidden="true" className="pointer-events-none absolute inset-0">
                 {visibleHighlight.rectangles.map((rect, index) => (

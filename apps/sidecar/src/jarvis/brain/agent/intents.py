@@ -25,8 +25,9 @@ _NUMBER = r"(\d{1,2}(?:\.\d)?)"
 
 HELP = (
     "I can do these without AI: “plan 4 hours”, “show plan”, “start timer”, “take a break”, “stop timer”, "
-    "“open mains”, “open <book name> page 12”, “search <words>”, “pyq <words>”, “due cards”, "
-    "“weak subjects”, “headlines”, “bad day”, “status”."
+    "“open mains”, “open <book name> page 12”, “search <words>”, "
+    "“ask my books <question>”, “pyq <words>”, “due cards”, “weak subjects”, "
+    "“headlines”, “bad day”, “status”."
 )
 
 
@@ -85,6 +86,8 @@ def parse(message: str) -> list[Step]:
                 return [("app.navigate", {"screen": screen})]
     if match := re.fullmatch(r"(?:search|find|dhundo)(?: for)? (.+)", low):
         return [("library.search", {"query": _strip(match[1])})]
+    if match := re.fullmatch(r"ask (?:my |the )?books?:? (.+)", low):
+        return [("library.ask", {"query": _strip(match[1])})]
     if match := re.fullmatch(r"pyqs?(?: on| about)? (.+)", low):
         return [("pyq.search", {"query": _strip(match[1])})]
     if match := re.fullmatch(rf"{_OPEN} (.+?)(?: (?:at |on )?page (\d{{1,5}}))?", low):

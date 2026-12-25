@@ -124,7 +124,7 @@ def _markdown(month: str, items: list[MonthlyEntry], total: int, start: int, end
                 [
                     f"- {_literal(item.title)}",
                     f"  - {_literal(item.source_name)} · {item.publication_date_ist.isoformat()} IST",
-                    f"  - Origin: {'Live feed' if item.provenance == 'live_feed' else 'Local snapshot'}",
+                    f"  - Origin: {'Live feed' if item.provenance == 'publisher_feed' else 'Local snapshot'}",
                     f"  - Source URL: {_code(item.url)}",
                 ]
             )

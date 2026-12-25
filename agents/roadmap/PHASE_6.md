@@ -32,9 +32,7 @@ Telegram, paywalled sources, LightRAG.
 | ID | Goal | Acceptance | Scope | Deps | Verification | Status | Commit |
 |---|---|---|---|---|---|---|---|
 | WU-P06-001 | Offline source registry + feed snapshot digest | Manual UTF-8 RSS/Atom import, durable dedupe, IST date filter, privacy wipe; never fetch | sidecar + Current Affairs screen | P3 review pending | API, migration and renderer tests | ready-for-review (offline only) | see git log |
-| WU-P06-001b | Optional live RSS fetcher | Exact URL approval, per-request opt-in, explicit robots grant, bounded retry/backoff | sidecar ca | Activation requires P06-001 acceptance, publisher review and owner approval | Loopback RSS, restart and offline dedupe; no publishers enabled | ready-for-review (controlled only) | see git log |
-| WU-P06-001c | Desktop live-feed consent and origin | One-shot consent and durable first-import digest labels | CA screen, sidecar, migration 0028 and API | Same activation gates as 001b | Linux Electron loopback RSS and offline XML together; schema 28 restore and privacy declaration | ready-for-review (controlled only) | see git log |
-| WU-P06-001d | Preserve origin through study views | Live and snapshot metadata stay distinct in monthly Markdown, study links, brief, reading and tracking | CA sidecar, renderer and API | 001c | Mixed January IST review and compilation; live study views | ready-for-review | see git log |
+| WU-P06-001b | Optional live RSS fetcher | Verify current publisher terms and robots permissions first; opt-in allowlist, retry/backoff | sidecar ca | P06-001 accepted | controlled network tests + owner decision | planned | — |
 | WU-P06-002 | Extraction + relevance + digest | Article text extraction; relevance via cheap tier; summary cached | sidecar ca | prev WU | scoped tests + manual check | planned | — |
 | WU-P06-003 | Owner-confirmed offline CA study links | Save or remove syllabus topics and local PDF passages with matched words, exact excerpts and owner choice; no publisher fetch, model, article interpretation or reverse UI | CA router, existing link graph and Library FTS, desktop | 001 offline slice | authenticated PDF trace, consent/dedup/stale target/restart/privacy and renderer tests | ready-for-review | this commit |
 | WU-P06-004 | CA UI + 35-min mode + CA quiz | Time-boxed reading UI; daily 10 Q | desktop CA | prev WU | scoped tests + manual check | planned | — |
@@ -58,3 +56,5 @@ Telegram, paywalled sources, LightRAG.
 
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.
+
+- WU-P06-377 (ready-for-review): Require reviewed publisher addresses and a manual check each time. Keep first-import origin through monthly exports and study views.

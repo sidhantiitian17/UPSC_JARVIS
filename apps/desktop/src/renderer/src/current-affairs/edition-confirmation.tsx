@@ -259,7 +259,7 @@ export function EditionConfirmation({
             <dd>{preview.headline.url}</dd>
             <dd>
               {preview.headline.published_at} ·{' '}
-              {preview.headline.provenance === 'live_feed'
+              {preview.headline.provenance === 'publisher_feed'
                 ? 'Live feed'
                 : 'Owner-supplied snapshot'}
             </dd>

@@ -1,9 +1,145 @@
-# Metadata only: the app never fetches these URLs. Review robots/terms before enabling automation.
+# Nothing here is contacted until the owner turns that source on in the app (enabled is always false here).
+# kind: feed = RSS/Atom, page = one public list page whose links are read, manual = link only.
+# "Address and terms page located" means the page was found on the publisher's own domain through a web
+# search on 2026-12-24. The build machine could not open these sites, so the terms text, robots.txt and live
+# feed content were NOT read. The owner reads the terms before turning a source on; robots.txt is checked live.
 sources:
   - id: pib-press-releases
     name: Press Information Bureau (PIB)
+    kind: feed
+    role: news
+    enabled: false
     feed_url: https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1
     catalogue_url: https://www.pib.gov.in/ViewRss.aspx?lang=1&reg=1
     copyright_url: https://www.pib.gov.in/content/3604_2_CopyrightPolicy.aspx?lang=2&reg=6
+    licence_note: Government press releases. Read the PIB copyright policy before turning this on.
+    fetch_hosts: [pib.gov.in, www.pib.gov.in]
     article_hosts: [pib.gov.in, www.pib.gov.in]
     article_paths: [/PressReleasePage.aspx, /PressReleseDetailm.aspx]
+  - id: prs-bills
+    name: PRS Legislative Research (bills)
+    kind: page
+    role: bills
+    enabled: false
+    feed_url: https://prsindia.org/billtrack/field_bill_category/all
+    catalogue_url: https://prsindia.org/billtrack
+    copyright_url: https://prsindia.org/aboutus/disclaimer
+    licence_note: No RSS feed was found, so bill names and links are read from the public bill list. Read the PRS disclaimer first.
+    fetch_hosts: [prsindia.org, www.prsindia.org]
+    article_hosts: [prsindia.org, www.prsindia.org]
+    article_path_prefixes: [/billtrack/]
+  - id: rbi-press-releases
+    name: Reserve Bank of India (press releases)
+    kind: feed
+    role: news
+    enabled: false
+    feed_url: https://rbi.org.in/pressreleases_rss.xml
+    catalogue_url: https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx
+    copyright_url: https://rbi.org.in/Scripts/Disclaimer.aspx
+    licence_note: Read the RBI disclaimer before turning this on.
+    fetch_hosts: [rbi.org.in, www.rbi.org.in]
+    article_hosts: [rbi.org.in, www.rbi.org.in]
+    article_path_prefixes: [/Scripts/]
+  - id: down-to-earth
+    name: Down To Earth
+    kind: feed
+    role: news
+    enabled: false
+    feed_url: https://www.downtoearth.org.in/feed
+    catalogue_url: https://www.downtoearth.org.in/
+    copyright_url: https://www.downtoearth.org.in/terms-and-conditions
+    licence_note: Private publisher. Read its terms and conditions before turning this on.
+    fetch_hosts: [www.downtoearth.org.in, downtoearth.org.in]
+    article_hosts: [www.downtoearth.org.in, downtoearth.org.in]
+    article_path_prefixes: [/]
+  - id: upsc-whats-new
+    name: UPSC (What's New)
+    kind: page
+    role: notices
+    enabled: false
+    feed_url: https://www.upsc.gov.in/whats-new
+    catalogue_url: https://www.upsc.gov.in/whats-new
+    copyright_url: https://upsc.gov.in/website-policy
+    licence_note: No RSS feed was found, so notice names and links are read from the public list. Dates are never guessed.
+    fetch_hosts: [www.upsc.gov.in, upsc.gov.in]
+    article_hosts: [www.upsc.gov.in, upsc.gov.in]
+    article_path_prefixes: [/whats-new/]
+  - id: mea
+    name: Ministry of External Affairs
+    kind: manual
+    catalogue_url: https://www.mea.gov.in/rss-feeds.htm
+    copyright_url: https://www.mea.gov.in/copyright-policy-mea
+    licence_note: MEA has an RSS page, but the exact feed address could not be confirmed. Open the page and save the feed yourself.
+    article_hosts: [www.mea.gov.in, mea.gov.in]
+    article_path_prefixes: [/]
+  - id: niti-aayog
+    name: NITI Aayog
+    kind: manual
+    catalogue_url: https://www.niti.gov.in/
+    copyright_url: https://www.niti.gov.in/copyright-policy
+    licence_note: No feed address could be confirmed.
+    article_hosts: [www.niti.gov.in, niti.gov.in]
+    article_path_prefixes: [/]
+  - id: isro
+    name: ISRO
+    kind: manual
+    catalogue_url: https://www.isro.gov.in/
+    licence_note: No feed address or terms page could be confirmed.
+    article_hosts: [www.isro.gov.in, isro.gov.in]
+    article_path_prefixes: [/]
+  - id: dst
+    name: Department of Science and Technology
+    kind: manual
+    catalogue_url: https://dst.gov.in/press-release/all
+    licence_note: The press release page is known, but no feed address or terms page could be confirmed.
+    article_hosts: [dst.gov.in, www.dst.gov.in]
+    article_path_prefixes: [/]
+  - id: moefcc
+    name: Ministry of Environment, Forest and Climate Change
+    kind: manual
+    catalogue_url: https://moef.gov.in/
+    licence_note: No feed address or terms page for the main site could be confirmed.
+    article_hosts: [moef.gov.in, www.moef.gov.in]
+    article_path_prefixes: [/]
+  - id: law-commission
+    name: Law Commission of India
+    kind: manual
+    catalogue_url: https://lawcommissionofindia.nic.in/documents/
+    licence_note: No feed address or terms page could be confirmed.
+    article_hosts: [lawcommissionofindia.nic.in]
+    article_path_prefixes: [/]
+  - id: supreme-court
+    name: Supreme Court of India
+    kind: manual
+    catalogue_url: https://www.sci.gov.in/
+    licence_note: No feed address or terms page could be confirmed.
+    article_hosts: [www.sci.gov.in, sci.gov.in]
+    article_path_prefixes: [/]
+  - id: the-hindu
+    name: The Hindu
+    kind: manual
+    catalogue_url: https://www.thehindu.com/
+    licence_note: Feed addresses were seen only on other sites and the terms could not be confirmed. Subscriber content stays with the publisher.
+    article_hosts: [www.thehindu.com, thehindu.com]
+    article_path_prefixes: [/]
+  - id: indian-express
+    name: The Indian Express
+    kind: manual
+    catalogue_url: https://indianexpress.com/
+    licence_note: Feed addresses were seen only on other sites and the terms could not be confirmed. Subscriber content stays with the publisher.
+    article_hosts: [indianexpress.com, www.indianexpress.com]
+    article_path_prefixes: [/]
+  - id: sansad-tv
+    name: Sansad TV
+    kind: manual
+    catalogue_url: https://sansadtv.nic.in/
+    licence_note: No feed address or terms page could be confirmed.
+    article_hosts: [sansadtv.nic.in]
+    article_path_prefixes: [/]
+  - id: yojana-kurukshetra
+    name: Yojana and Kurukshetra (Publications Division)
+    kind: manual
+    catalogue_url: https://publicationsdivision.nic.in/
+    licence_note: Monthly magazines without a confirmed feed. Open the publisher's site.
+    article_hosts: [publicationsdivision.nic.in, www.publicationsdivision.nic.in]
+    article_path_prefixes: [/]

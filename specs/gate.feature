@@ -25,11 +25,40 @@ Feature: Recall gate question generation
       the wrong number of options, an answer index outside the options, or a repeated stem
     Then it is discarded with the reason recorded in the response
 
-  Scenario: The gate mixes new source-text blanks and checked earlier review
-    Given earlier source-checked questions exist for the same syllabus nodes
-    Then up to approximately 20 percent may come from checked earlier material
-    And interleaved bank questions are marked as such and keep their own source
-    And application-style items are not scored without separate review
+  Scenario: The gate mixes the pages read, due cards and application questions
+    When a gate is built for a full range
+    Then about 70 percent of the check is source-text questions from the pages just read
+    And about 20 percent is offered as related due review cards
+    And about 10 percent is application questions on the pages just read
+    And only the questions from the pages read are scored against the pass mark
+    And the gate says how each part counts
+
+  Scenario: Application questions need an exact quote and a passing check
+    Given a study AI is allowed and wrote application questions from the range
+    Then each kept question names one chunk in the range and stores an exact quote from it
+    And a second request that sees the source and the options, but not the key, picked the same option
+    And a question that fails either step is never shown
+    And changed source text hides the question instead of grading it
+
+  Scenario: Application questions fall back to blanks
+    Given study AI is off, unavailable or wrote no question that passed
+    Then the application part is filled with source-text blanks that the scored part does not use
+    And the gate says that they are blanks and why
+
+  Scenario: Application questions never delay or change the scored gate
+    When application questions are still being prepared
+    Then the scored gate opens at once and can be finished without them
+    And answering, reporting or ignoring one changes no score, XP, coverage, streak or review card
+
+  Scenario: Application questions are prepared before the timer ends
+    Given a focus block is near its end while a reading session is running
+    Then the app starts writing application questions from the pages opened so far
+    And no question is shown before the session ends
+    And those outside the final range are dropped when the end bookmark is set
+
+  Scenario: Application questions are private study history
+    Then deleting study history or the library removes them
+    And a study backup keeps them
 
   Scenario: The quiz is never blocked by the cloud
     Given every LLM provider fails
@@ -40,6 +69,7 @@ Feature: Recall gate question generation
     Given a question in a gate
     When the owner reports it
     Then it is excluded from this gate and every future gate
+    And the owner is told whether the rest is rescored or has become practice only
     And the report is stored for the evaluation harness
 
   Scenario: The gate is built once per session
@@ -51,12 +81,14 @@ Feature: Recall gate question generation
     Given the owner has weak nodes and recent mistakes
     Then the deterministic recall builder does not send those details to a model
 
-  Scenario: Configured online providers cannot receive a reading range or profile
-    Given an online provider has a key and a local model is unavailable
+  Scenario: Online providers receive a reading range only with the study AI consent
+    Given an online provider has a key and online study AI has not been accepted
     When the owner ends a reading session and opens its recall gate
     Then no online provider receives the passage or personal study profile
     And locally sourced offline questions remain available
-    And the application neither caches nor queues private AI prompts
+    When the owner has accepted online study AI
+    Then only the application part may send passages from the range, without the study profile
+    And a failed request is not queued
 
   Scenario: Offline cloze preserves its exact answer span and source identity
     Given a source sentence contains the same term more than once or spans a line break
@@ -70,4 +102,4 @@ Feature: Recall gate question generation
     When a fresh scored recall check is built
     Then it uses exact source-span blanks and computes answer keys locally
     And the model is not called for scored recall
-    And model-written free-form or application questions require a separate reviewed practice mode
+    And model-written application questions stay in their own unscored part

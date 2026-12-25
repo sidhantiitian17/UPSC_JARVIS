@@ -70,7 +70,7 @@ function setup(value = tag): { api: Mock<FixtureApi>; onRefresh: Mock<() => void
 }
 afterEach(() => vi.unstubAllGlobals())
 it('labels a live headline without attributing it to an owner snapshot', async () => {
-  const live = { ...headline, provenance: 'live_feed' as const }
+  const live = { ...headline, provenance: 'publisher_feed' as const }
   vi.stubGlobal('jarvis', {
     api: async () => ({ status: 200, body: { ...preview(), headline: live } })
   })

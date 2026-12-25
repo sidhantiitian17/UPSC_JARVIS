@@ -117,7 +117,7 @@ export const finishGate = (sessionId: number): Promise<GateResult> =>
   api('POST', `/sessions/${sessionId}/gate/finish`)
 export const skipGate = (sessionId: number, penalty = true): Promise<GateResult> =>
   api('POST', `/sessions/${sessionId}/gate/skip`, { penalty })
-export const reportQuestion = (questionId: number, reason = ''): Promise<unknown> =>
+export const reportQuestion = (questionId: number, reason = ''): Promise<Schemas['ReportOut']> =>
   api('POST', `/questions/${questionId}/report`, { reason })
 export const getAwaitingGate = (): Promise<StudySession | null> =>
   api('GET', '/sessions/awaiting-gate')

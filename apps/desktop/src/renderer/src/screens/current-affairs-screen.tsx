@@ -11,12 +11,14 @@ import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { PracticeQueue } from '../current-affairs/practice-queue'
 import { MonthlyPanel } from '../current-affairs/monthly-panel'
-import { LiveFeed } from '../current-affairs/live-feed'
 import { ReadingPanel } from '../current-affairs/reading-panel'
 import { StudyLinks } from '../current-affairs/study-links'
 import { PlacesPanel } from '../current-affairs/places-panel'
 import { TrackerPanel } from '../current-affairs/tracker-panel'
 import { StudyBrief } from '../current-affairs/study-brief'
+import { LiveSources } from '../current-affairs/live-sources'
+import { BillSuggestions } from '../current-affairs/bill-observation'
+import { useGate } from '../gate/gate-host'
 
 const MAX_FEED_BYTES = 512 * 1024
 const indiaDate = new Intl.DateTimeFormat('en-IN', {
@@ -31,8 +33,8 @@ function errorMessage(error: unknown, fallback: string): string {
 }
 
 export function CurrentAffairsScreen(): React.JSX.Element {
+  const { privacyRevision } = useGate()
   const [sources, setSources] = useState<CurrentAffairsSource[]>([])
-  const [liveIds, setLiveIds] = useState<string[]>([])
   const [sourceId, setSourceId] = useState('')
   const [sourceError, setSourceError] = useState('')
   const [file, setFile] = useState<File | null>(null)
@@ -42,11 +44,15 @@ export function CurrentAffairsScreen(): React.JSX.Element {
   const [importError, setImportError] = useState('')
   const [day, setDay] = useState('')
   const [revision, setRevision] = useState(0)
+  const [trackerRevision, setTrackerRevision] = useState(0)
   const [briefRevision, setBriefRevision] = useState(0)
   const linksChanged = (): void => setBriefRevision((old) => old + 1)
   const [digest, setDigest] = useState<CurrentAffairsDigest | null>(null)
   const [digestError, setDigestError] = useState('')
-  const source = sources.find((item) => item.id === sourceId)
+  // A list page is not a feed file, so only feeds and manual sources take a saved snapshot.
+  const importable = sources.filter((item) => item.kind !== 'page')
+  const source = importable.find((item) => item.id === sourceId)
+  const live = sources.some((item) => item.live?.enabled)
 
   useEffect(() => {
     let active = true
@@ -54,8 +60,9 @@ export function CurrentAffairsScreen(): React.JSX.Element {
       .then((registry) => {
         if (!active) return
         setSources(registry.sources)
-        setLiveIds(registry.live_fetch_enabled ? registry.live_source_ids : [])
-        setSourceId(registry.sources[0]?.id ?? '')
+        setSourceId(
+          (old) => old || (registry.sources.find((item) => item.kind !== 'page')?.id ?? '')
+        )
       })
       .catch(() => {
         if (active) setSourceError('Could not load sources. Restart the local app and try again.')
@@ -63,7 +70,7 @@ export function CurrentAffairsScreen(): React.JSX.Element {
     return () => {
       active = false
     }
-  }, [])
+  }, [privacyRevision])
 
   useEffect(() => {
     let active = true
@@ -77,7 +84,7 @@ export function CurrentAffairsScreen(): React.JSX.Element {
     return () => {
       active = false
     }
-  }, [day, revision])
+  }, [day, revision, privacyRevision])
 
   function refresh(): void {
     setDigest(null)
@@ -131,17 +138,17 @@ export function CurrentAffairsScreen(): React.JSX.Element {
           Current Affairs
         </h1>
         <p className="mt-1 text-sm text-muted">
-          Read saved headlines by publication date. No automatic downloads.
+          Read saved headlines by publication date.{' '}
+          {live
+            ? 'Sources you turned on are checked only when you choose Check now.'
+            : 'No automatic downloads: every live source is off.'}
         </p>
       </header>
-      {source && (
-        <LiveFeed
-          key={source.id}
-          source={source}
-          approved={liveIds.includes(source.id)}
-          onRefresh={refresh}
-        />
-      )}
+      <LiveSources
+        sources={sources}
+        onRegistry={(registry) => setSources(registry.sources)}
+        onChecked={refresh}
+      />
       <ReadingPanel day={day} hasItems={!!digest?.items.length} />
       <StudyBrief revision={briefRevision} onLinksChanged={linksChanged} />
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,23rem)]">
@@ -180,7 +187,7 @@ export function CurrentAffairsScreen(): React.JSX.Element {
             <p className="pt-4 text-sm text-muted">
               {day
                 ? 'No headlines saved for this date.'
-                : 'No headlines saved yet. Import a local snapshot.'}
+                : 'No headlines saved yet. Turn on a live source or import a local snapshot.'}
             </p>
           ) : (
             <ol className="divide-y divide-line">
@@ -195,14 +202,17 @@ export function CurrentAffairsScreen(): React.JSX.Element {
                     {entry.title}
                   </a>
                   <p className="mt-1 text-xs text-muted">
-                    <span className="font-medium text-fg">
-                      {entry.provenance === 'live_feed' ? 'Live feed' : 'Local snapshot'}
-                    </span>{' '}
-                    / {entry.source_name} /{' '}
+                    {entry.source_name} /{' '}
                     <time dateTime={entry.published_at}>
                       {indiaDate.format(new Date(entry.published_at))}
                     </time>
+                    {entry.provenance === 'publisher_feed' && ' / fetched from the publisher feed'}
                   </p>
+                  {entry.summary && (
+                    <p className="mt-1 break-words text-sm text-muted">
+                      Publisher summary: {entry.summary}
+                    </p>
+                  )}
                   <StudyLinks
                     sourceId={entry.source_id}
                     url={entry.url}
@@ -213,8 +223,8 @@ export function CurrentAffairsScreen(): React.JSX.Element {
             </ol>
           )}
           <p className="mt-4 border-t border-line pt-3 text-xs text-muted">
-            {digest?.items.some((entry) => entry.provenance === 'live_feed')
-              ? 'Headlines are unverified.'
+            {digest?.items.some((entry) => entry.provenance === 'publisher_feed')
+              ? 'Unverified headlines, copied as published.'
               : 'Unverified local snapshot.'}{' '}
             Check the source before using a headline as evidence.
           </p>
@@ -231,7 +241,7 @@ export function CurrentAffairsScreen(): React.JSX.Element {
               {sourceError}
             </p>
           )}
-          {sources.length > 0 && (
+          {importable.length > 0 && (
             <form className="flex flex-col gap-3" onSubmit={(event) => void importSnapshot(event)}>
               <label className="flex flex-col gap-1 text-sm">
                 Publisher
@@ -241,7 +251,7 @@ export function CurrentAffairsScreen(): React.JSX.Element {
                   disabled={importing}
                   onChange={(event) => setSourceId(event.currentTarget.value)}
                 >
-                  {sources.map((item) => (
+                  {importable.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.name}
                     </option>
@@ -251,21 +261,23 @@ export function CurrentAffairsScreen(): React.JSX.Element {
               {source && (
                 <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
                   <a
-                    href={source.feed_url}
+                    href={source.feed_url ?? source.catalogue_url}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={linkClass}
                   >
-                    Open official feed
+                    {source.feed_url ? 'Open official feed' : 'Open publisher site'}
                   </a>
-                  <a
-                    href={source.copyright_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={linkClass}
-                  >
-                    Publisher reuse policy
-                  </a>
+                  {source.copyright_url && (
+                    <a
+                      href={source.copyright_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={linkClass}
+                    >
+                      Publisher reuse policy
+                    </a>
+                  )}
                 </div>
               )}
               <label className="flex min-w-0 flex-col gap-1 text-sm">
@@ -301,7 +313,14 @@ export function CurrentAffairsScreen(): React.JSX.Element {
         </Card>
       </div>
       <PlacesPanel key={`places-${revision}`} entries={digest?.items ?? []} />
-      <TrackerPanel entries={digest?.items ?? []} />
+      <BillSuggestions
+        key={`bills-${revision}`}
+        onAdded={() => {
+          setTrackerRevision((old) => old + 1)
+          setRevision((old) => old + 1)
+        }}
+      />
+      <TrackerPanel key={`tracker-${trackerRevision}`} entries={digest?.items ?? []} />
       <MonthlyPanel key={revision} />
       <PracticeQueue key={`practice-${revision}`} />
     </section>

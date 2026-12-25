@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from jarvis.pyq import sectional
 from jarvis.pyq.explore import UnsupportedFacet, explore
 from jarvis.pyq.service import PyqError
+from jarvis.pyq.trends import topic_trends
 from jarvis.routers.pyq import SectionalRunOut
 from jarvis.state import AppState
 
@@ -68,8 +69,32 @@ class MockPreview(BaseModel):
     reason: str | None
 
 
+class TopicTrend(BaseModel):
+    id: str
+    title: str
+    level: Literal["topic", "subject"]
+    subject_title: str | None
+    counts_by_year: dict[str, float]
+    total: float
+    share_pct: int
+
+
+class TopicTrendsOut(BaseModel):
+    level: Literal["topic", "subject"]
+    years: list[int]
+    rows: list[TopicTrend]
+    tagged_questions: int
+    questions_with_text: int
+    tagged_pct: int | None
+
+
 def build_router(state: AppState) -> APIRouter:
     router = APIRouter(prefix="/pyq", tags=["pyq-explore"])
+
+    @router.get("/topic-trends", response_model=TopicTrendsOut)
+    def get_topic_trends() -> dict:
+        with state.lock:
+            return topic_trends(state.conn)
 
     @router.get("/explore", response_model=ExploreResponse)
     def list_results(filters: Annotated[ExploreQuery, Query()]) -> dict:

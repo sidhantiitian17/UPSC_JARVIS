@@ -222,3 +222,43 @@ def test_scope_excludes_tagged_blank_failed_and_other_papers_from_both_counts(cl
     assert (out["tagged_questions"], out["questions_with_text"], out["tagged_pct"]) == (1, 2, 50)
     assert out["years"] == [2023]
     assert [s["id"] for s in out["subjects"]] == ["gs2.polity"]
+
+
+def topic_nodes(client):
+    nodes = [
+        FlatNode("pol", None, "Polity & Constitution", "subject", None, 0, None, False, "owner"),
+        FlatNode("fed", "pol", "Federalism", "topic", None, 0, None, False, "owner"),
+        FlatNode("fc", "fed", "Finance Commission", "microtheme", None, 0, None, False, "owner"),
+        FlatNode("sep", "pol", "Separation of powers", "topic", None, 1, None, False, "owner"),
+        FlatNode("eco", None, "Indian Economy", "subject", None, 1, None, False, "owner"),
+    ]
+    client.app.state.jarvis.apply_ontology(nodes)
+
+
+def test_topic_trends_roll_tags_up_to_topic_and_keep_subject_tags(client):
+    assert client.get("/pyq/topic-trends").status_code == 401
+    topic_nodes(client)
+    conn = conn_of(client)
+    add_q(conn, 2023, ["fc"])
+    add_q(conn, 2022, ["fed", "sep"])
+    add_q(conn, 2023, ["eco"])
+    add_q(conn, 2023, ["sep"], status="suggested")
+    out = client.get("/pyq/topic-trends", headers=H).json()
+    assert out["level"] == "topic" and out["years"] == [2022, 2023]
+    rows = {r["id"]: r for r in out["rows"]}
+    assert set(rows) == {"fed", "sep", "eco"}
+    assert rows["fed"]["counts_by_year"] == {"2022": 0.5, "2023": 1.0}
+    assert rows["fed"]["level"] == "topic"
+    assert rows["fed"]["subject_title"] == "Polity & Constitution"
+    assert rows["eco"]["level"] == "subject" and rows["eco"]["subject_title"] is None
+    assert out["rows"][0]["id"] == "fed"
+    assert (out["tagged_questions"], out["questions_with_text"]) == (3, 4)
+
+
+def test_topic_trends_fall_back_to_subject_level(client):
+    topic_nodes(client)
+    conn = conn_of(client)
+    add_q(conn, 2023, ["pol"])
+    out = client.get("/pyq/topic-trends", headers=H).json()
+    assert out["level"] == "subject"
+    assert [r["id"] for r in out["rows"]] == ["pol"]

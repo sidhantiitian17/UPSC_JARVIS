@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from jarvis.app import create_app
-from jarvis.privacy.service import category_ids, delete_category, summary
+from jarvis.privacy.service import CATEGORY_IDS, category_ids, delete_category, summary
 
 H = {"Authorization": "Bearer " + "t" * 32}
 
@@ -70,22 +70,19 @@ def test_summary_lists_categories_with_counts_and_locations(client):
     seed_everything(conn_of(client))
     s = summary(conn_of(client), data_dir="/data", vault_path="/vault", library_path="/lib")
     cats = {c["id"]: c for c in s["categories"]}
-    assert (
-        set(cats)
-        == set(category_ids())
-        == {
-            "library",
-            "study_history",
-            "mains_practice",
-            "mains_questions",
-            "opinion_bank",
-            "review",
-            "ai_cache",
-            "focus",
-            "current_affairs",
-            "external_mocks",
-        }
-    )
+    assert set(cats) == set(category_ids())  # drop-in features add theirs through privacy/ext
+    assert set(CATEGORY_IDS) == {
+        "library",
+        "study_history",
+        "mains_practice",
+        "mains_questions",
+        "opinion_bank",
+        "review",
+        "ai_cache",
+        "focus",
+        "current_affairs",
+        "external_mocks",
+    }
     assert cats["library"]["count"] == 1 and cats["study_history"]["count"] == 1
     assert cats["review"]["count"] == 1 and cats["ai_cache"]["count"] == 2
     assert all(c["where"] and c["retention"] for c in s["categories"])

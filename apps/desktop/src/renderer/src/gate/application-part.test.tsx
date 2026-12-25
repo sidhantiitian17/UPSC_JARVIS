@@ -1,0 +1,124 @@
+import { act, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TimerContext, type TimerApi } from '../timer/timer-context'
+import { ApplicationPanel, type ApplicationPart } from './application-part'
+import { EARLY_MS, EarlyApplication } from './early-application'
+
+const part = (over: Partial<ApplicationPart> = {}): ApplicationPart => ({
+  session_id: 3,
+  state: 'ready',
+  target: 1,
+  note: null,
+  questions: [
+    {
+      id: 8,
+      kind: 'application',
+      stem: 'A new case arises. What follows?',
+      options: ['One', 'Two', 'Three', 'Four'],
+      page: 12,
+      ordinal: 1,
+      answer: null
+    }
+  ],
+  ...over
+})
+
+function mockApi(status = 200): ReturnType<typeof vi.fn> {
+  const api = vi.fn(async (req: { path: string }) => {
+    if (req.path === '/sessions/active') return { status, body: { id: 3 } }
+    if (req.path.endsWith('/answer'))
+      return {
+        status,
+        body: {
+          question_id: 8,
+          correct: false,
+          chosen_index: 0,
+          answer_index: 1,
+          explanation: 'The rule settles it.',
+          source_quote: 'The exact sentence.'
+        }
+      }
+    if (req.path.endsWith('/report')) return { status: 204, body: null }
+    return { status, body: part({ state: 'preparing', questions: [] }) }
+  })
+  ;(window as unknown as { jarvis: unknown }).jarvis = { platform: 'test', api }
+  return api
+}
+
+afterEach(() => {
+  delete (window as unknown as { jarvis?: unknown }).jarvis
+})
+
+describe('ApplicationPanel', () => {
+  it('says it is unscored and shows the quote only after an answer', async () => {
+    const api = mockApi()
+    render(<ApplicationPanel part={part()} />)
+    expect(screen.getByText(/not part of your score/i)).toBeInTheDocument()
+    expect(screen.getByText(/written by AI/i)).toBeInTheDocument()
+    expect(screen.queryByText(/exact sentence/i)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'One' }))
+    expect(await screen.findByText(/correct answer: Two/i)).toBeInTheDocument()
+    expect(screen.getByText(/exact sentence/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Two' })).toBeDisabled()
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: '/sessions/3/gate/application/8/answer',
+        body: { chosen_index: 0 }
+      })
+    )
+  })
+
+  it('labels blanks and says why there is no AI question', () => {
+    const blank = { ...part().questions[0], kind: 'blank' as const }
+    render(<ApplicationPanel part={part({ questions: [blank], note: 'Study AI is off.' })} />)
+    expect(screen.getByText(/Study AI is off\. Unused source-text blanks/)).toBeInTheDocument()
+    expect(screen.queryByText(/written by AI/i)).not.toBeInTheDocument()
+  })
+
+  it('removes a reported question and says when an answer was not saved', async () => {
+    mockApi(409)
+    render(<ApplicationPanel part={part()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'One' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/not saved/i)
+    await userEvent.click(screen.getByRole('button', { name: /report this question/i }))
+    expect(await screen.findByText(/reported and removed/i)).toBeInTheDocument()
+  })
+})
+
+describe('EarlyApplication', () => {
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => void vi.useRealTimers())
+  const timer = (state: TimerApi['state']): TimerApi => ({ state }) as unknown as TimerApi
+  const show = (state: TimerApi['state']): React.JSX.Element => (
+    <TimerContext.Provider value={timer(state)}>
+      <EarlyApplication />
+    </TimerContext.Provider>
+  )
+
+  it('asks once, shortly before a focus block ends', async () => {
+    const api = mockApi()
+    const prepared = (): number =>
+      api.mock.calls.filter(([r]) => r.path === '/sessions/3/gate/application').length
+    const now = Date.now()
+    const totalMs = EARLY_MS + 60_000
+    const block = { kind: 'focus' as const, totalMs }
+    const view = render(
+      show({ status: 'running', ...block, endsAt: now + totalMs, segmentStart: now, bankedMs: 0 })
+    )
+    await act(() => vi.advanceTimersByTimeAsync(59_000))
+    expect(api).not.toHaveBeenCalled()
+    await act(() => vi.advanceTimersByTimeAsync(2_000))
+    expect(prepared()).toBe(1)
+    view.rerender(show({ status: 'expired', ...block, focusedMs: totalMs }))
+    await act(() => vi.advanceTimersByTimeAsync(1_000))
+    expect(prepared()).toBe(1)
+  })
+
+  it('does nothing during a break', async () => {
+    const api = mockApi()
+    render(show({ status: 'expired', kind: 'break', totalMs: 1, focusedMs: 0 }))
+    await act(() => vi.advanceTimersByTimeAsync(EARLY_MS))
+    expect(api).not.toHaveBeenCalled()
+  })
+})

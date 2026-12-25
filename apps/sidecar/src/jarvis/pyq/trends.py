@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 from collections import Counter, defaultdict
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from fractions import Fraction
 
@@ -38,7 +39,39 @@ def subject_of_node(conn: sqlite3.Connection, node_id: str) -> tuple[str, str] |
     return (first["id"], first["title"]) if first else None
 
 
-def trends(conn: sqlite3.Connection) -> dict:
+def topic_of_node(conn: sqlite3.Connection, node_id: str) -> dict | None:
+    """The nearest 'topic' at or above the node; a tag above topic level stays at its subject."""
+    seen: set[str] = set()
+    cur: str | None = node_id
+    topic: sqlite3.Row | None = None
+    first: sqlite3.Row | None = None
+    subject: sqlite3.Row | None = None
+    while cur and cur not in seen and subject is None:
+        seen.add(cur)
+        n = conn.execute(
+            "select id, parent_id, kind, title from syllabus_node where id = ?", (cur,)
+        ).fetchone()
+        if n is None:
+            return None
+        first = first or n
+        if n["kind"] == "topic":
+            topic = topic or n
+        elif n["kind"] == "subject":
+            subject = n
+        cur = n["parent_id"]
+    row = topic or subject or first
+    if row is None:
+        return None
+    return {
+        "id": row["id"],
+        "title": row["title"],
+        "level": "topic" if topic is not None else "subject",
+        "subject_title": subject["title"] if topic is not None and subject is not None else None,
+    }
+
+
+def _tally(conn: sqlite3.Connection, group: Callable[[str], dict | None]) -> dict:
+    """Accepted tags on readable Prelims GS-I questions, counted per group and year."""
     eligible: set[str] = set()
     per_q: dict[str, tuple[int, list[str]]] = {}
     for r in conn.execute(
@@ -53,40 +86,53 @@ def trends(conn: sqlite3.Connection) -> dict:
         if r["node_id"] is not None:
             per_q.setdefault(r["id"], (r["year"], []))[1].append(r["node_id"])
 
-    subjects: dict[str, dict] = {}
+    rows: dict[str, dict] = {}
     years: set[int] = set()
     for year, nodes in per_q.values():
         weight = 1 / len(nodes)
         years.add(year)
         for node_id in nodes:
-            sub = subject_of_node(conn, node_id)
-            if sub is None:
+            info = group(node_id)
+            if info is None:
                 continue
-            s = subjects.setdefault(
-                sub[0], {"id": sub[0], "title": sub[1], "counts_by_year": {}, "total": 0.0}
-            )
-            s["counts_by_year"][str(year)] = s["counts_by_year"].get(str(year), 0.0) + weight
-            s["total"] += weight
-    grand = sum(s["total"] for s in subjects.values())
-    out = []
-    for s in sorted(subjects.values(), key=lambda s: (-s["total"], s["id"])):
-        out.append(
-            {
-                "id": s["id"],
-                "title": s["title"],
-                "counts_by_year": {y: round(v, 2) for y, v in sorted(s["counts_by_year"].items())},
-                "total": round(s["total"], 2),
-                "share_pct": round(100 * s["total"] / grand) if grand else 0,
-            }
-        )
+            row = rows.setdefault(info["id"], {**info, "counts_by_year": {}, "total": 0.0})
+            row["counts_by_year"][str(year)] = row["counts_by_year"].get(str(year), 0.0) + weight
+            row["total"] += weight
+    grand = sum(row["total"] for row in rows.values())
+    out = [
+        {
+            **row,
+            "counts_by_year": {y: round(v, 2) for y, v in sorted(row["counts_by_year"].items())},
+            "total": round(row["total"], 2),
+            "share_pct": round(100 * row["total"] / grand) if grand else 0,
+        }
+        for row in sorted(rows.values(), key=lambda row: (-row["total"], row["id"]))
+    ]
     with_text = len(eligible)
     return {
         "years": sorted(years),
-        "subjects": out,
+        "rows": out,
         "tagged_questions": len(per_q),
         "questions_with_text": with_text,
         "tagged_pct": round(100 * len(per_q) / with_text) if with_text else None,
     }
+
+
+def trends(conn: sqlite3.Connection) -> dict:
+    def group(node_id: str) -> dict | None:
+        sub = subject_of_node(conn, node_id)
+        return None if sub is None else {"id": sub[0], "title": sub[1]}
+
+    result = _tally(conn, group)
+    result["subjects"] = result.pop("rows")
+    return result
+
+
+def topic_trends(conn: sqlite3.Connection) -> dict:
+    """Topic by year counts; subject level when no accepted tag reaches a topic."""
+    result = _tally(conn, lambda node_id: topic_of_node(conn, node_id))
+    result["level"] = "topic" if any(row["level"] == "topic" for row in result["rows"]) else "subject"
+    return result
 
 
 def _subject(active: ActiveNode | None) -> tuple[str, str] | None:
@@ -120,7 +166,7 @@ def _sample(conn: sqlite3.Connection, roster: CheckedRoster | None) -> tuple[dic
     }
     years = set()
     by_subject: dict[tuple[str, str], Fraction] = defaultdict(Fraction)
-    cache: dict[str, ActiveNode | None] = {}
+    cache: dict = {}
     for row in rows:
         duplicate = locators[(row["year"], row["number"])] > 1
         counts["duplicate_locator_rows"] += duplicate

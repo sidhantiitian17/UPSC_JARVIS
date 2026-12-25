@@ -108,7 +108,10 @@ try {
   const hrefs = await win.$$eval('nav[aria-label="Main"] a', (as) =>
     as.map((a) => a.getAttribute('href'))
   )
-  check('twelve sidebar links', JSON.stringify(hrefs) === JSON.stringify(SCREENS.map((s) => `#/${s}`)))
+  check(
+    'twelve sidebar links',
+    JSON.stringify(hrefs) === JSON.stringify(SCREENS.map((s) => `#/${s}`))
+  )
   // Compact navigation controls use the real native window; keep this
   // in the full owned-app smoke to exercise its proven shutdown path.
   const nativeNav = win.getByRole('navigation', { name: 'Main' })
@@ -1442,10 +1445,13 @@ try {
     }, restored)
     await restoreBtn.click()
     await win.getByText('New database restored').waitFor({ state: 'visible' })
+    // Migrations are numbered without gaps, so the newest file is the schema a new backup must declare.
+    const migrations = path.resolve(root, '../sidecar/src/jarvis/db/migrations')
+    const schema = Math.max(...readdirSync(migrations).map((name) => parseInt(name, 10) || 0))
     check(
-      'actual private backup and restore declares current schema 28',
+      `actual private backup and restore declares current schema ${schema}`,
       (await app.evaluate(({ dialog }) => dialog._smokeRestoreDetail))?.includes(
-        'format 1, schema 28,'
+        `format 1, schema ${schema},`
       ) === true
     )
 
@@ -1518,19 +1524,22 @@ try {
   check(
     'privacy summary lists stored data categories',
     privacy.status === 200 &&
-      JSON.stringify(privacy.body.categories.map((c) => c.id).sort()) ===
-        JSON.stringify([
-          'ai_cache',
-          'current_affairs',
-          'external_mocks',
-          'focus',
-          'library',
-          'mains_practice',
-          'mains_questions',
-          'opinion_bank',
-          'review',
-          'study_history'
-        ]) &&
+      // Features may declare more categories in jarvis/privacy/ext.
+      [
+        'ai_cache',
+        'ask_history',
+        'current_affairs',
+        'external_mocks',
+        'focus',
+        'library',
+        'mains_practice',
+        'mains_questions',
+        'opinion_bank',
+        'reader_highlights',
+        'reader_time',
+        'review',
+        'study_history'
+      ].every((id) => privacy.body.categories.some((c) => c.id === id)) &&
       privacy.body.categories.find((c) => c.id === 'external_mocks')?.count === 0 &&
       privacy.body.categories.find((c) => c.id === 'opinion_bank')?.count === 0 &&
       privacy.body.categories.find((c) => c.id === 'study_history')?.count >= 1

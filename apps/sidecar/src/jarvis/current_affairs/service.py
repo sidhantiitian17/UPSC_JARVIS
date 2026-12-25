@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from datetime import UTC, date, datetime, time, timedelta, timezone
 
@@ -11,28 +12,77 @@ from jarvis.current_affairs.related import LINK_KIND, SOURCE_TYPE
 from jarvis.db.migrate import transaction
 
 IST = timezone(timedelta(hours=5, minutes=30))
+# Which saved headlines came from a live check, with the feed's own summary.
+FETCHED_KEY = "ca_fetched_items_v1"
+MAX_FETCHED = 1000
 
 
-def save_entries(
-    conn: sqlite3.Connection, source_id: str, entries: list[Entry], *, live: bool = False
+def load_setting(conn: sqlite3.Connection, key: str) -> dict:
+    """Derived display data only: an unreadable value reads as empty and is replaced on the next save."""
+    row = conn.execute("select value_json from setting where key=?", (key,)).fetchone()
+    try:
+        value = json.loads(row[0]) if row is not None else {}
+    except (ValueError, TypeError, RecursionError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def save_setting(conn: sqlite3.Connection, key: str, value: dict) -> None:
+    conn.execute(
+        "insert into setting(key,value_json) values (?,?) "
+        "on conflict(key) do update set value_json=excluded.value_json",
+        (key, json.dumps(value, ensure_ascii=False, separators=(",", ":"))),
+    )
+
+
+def insert_entries(
+    conn: sqlite3.Connection, source_id: str, entries: list[Entry], *, publisher: bool = False
 ) -> int:
+    """Caller owns the transaction."""
     inserted = 0
-    with transaction(conn):
-        for entry in entries:
-            cursor = conn.execute(
-                """INSERT INTO current_affairs_entry (source_id, url_key, url, title, published_at)
-                VALUES (?, ?, ?, ?, ?) ON CONFLICT (source_id, url_key) DO NOTHING""",
-                (source_id, entry.url_key, entry.url, entry.title, entry.published_at),
-            )
-            inserted += cursor.rowcount
-            if live and cursor.rowcount:
-                conn.execute("INSERT INTO ca_live_origin VALUES (?, ?)", (source_id, entry.url_key))
+    for entry in entries:
+        cursor = conn.execute(
+            """INSERT INTO current_affairs_entry (source_id, url_key, url, title, published_at)
+            VALUES (?, ?, ?, ?, ?) ON CONFLICT (source_id, url_key) DO NOTHING""",
+            (source_id, entry.url_key, entry.url, entry.title, entry.published_at),
+        )
+        inserted += cursor.rowcount
+        if publisher and cursor.rowcount:
+            conn.execute("INSERT INTO ca_live_origin VALUES (?, ?)", (source_id, entry.url_key))
     return inserted
+
+
+def save_entries(conn: sqlite3.Connection, source_id: str, entries: list[Entry]) -> int:
+    with transaction(conn):
+        return insert_entries(conn, source_id, entries)
+
+
+def remember_fetched(conn: sqlite3.Connection, source_id: str, entries: list[Entry], seen: str) -> None:
+    """Keep the newest 1,000 per source; an older headline then reads as a plain saved one."""
+    stored = load_setting(conn, FETCHED_KEY)
+    known = stored.get(source_id)
+    known = known if isinstance(known, dict) else {}
+    for entry in entries:
+        known.setdefault(entry.url_key, {"summary": entry.summary, "seen": seen})
+    stored[source_id] = dict(list(known.items())[-MAX_FETCHED:])
+    save_setting(conn, FETCHED_KEY, stored)
+
+
+def _headline(fetched: dict, sources: dict[str, Source], row: sqlite3.Row) -> dict:
+    fields = dict(row)
+    fields.pop("url_key")
+    known = fetched.get(row["source_id"])
+    item = known.get(row["url_key"]) if isinstance(known, dict) else None
+    summary = item.get("summary") if isinstance(item, dict) else None
+    fields["summary"] = (
+        summary if isinstance(summary, str) and row["provenance"] == "publisher_feed" else None
+    )
+    return {**fields, "source_name": sources[row["source_id"]].name}
 
 
 def list_entries(
     conn: sqlite3.Connection, sources: dict[str, Source], day: date | None, limit: int
-) -> list[dict[str, str]]:
+) -> list[dict]:
     params: list[str | int] = list(sources)
     placeholders = ", ".join("?" for _ in sources)
     where = f"WHERE source_id IN ({placeholders})"
@@ -44,20 +94,15 @@ def list_entries(
     params.append(limit)
     rows = conn.execute(
         f"""
-        SELECT source_id, url, title, published_at, {PROVENANCE_SQL}
+        SELECT source_id, url_key, url, title, published_at, {PROVENANCE_SQL}
         FROM current_affairs_entry e {where}
         ORDER BY published_at DESC, url_key ASC, source_id ASC
         LIMIT ?
         """,
         params,
     )
-    return [
-        {
-            **dict(row),
-            "source_name": sources[row["source_id"]].name,
-        }
-        for row in rows
-    ]
+    fetched = load_setting(conn, FETCHED_KEY)
+    return [_headline(fetched, sources, row) for row in rows]
 
 
 def syllabus_headlines(
@@ -74,11 +119,12 @@ def syllabus_headlines(
     params = (*sources, SOURCE_TYPE, LINK_KIND, node_id)
     total = conn.execute(f"SELECT count(*) FROM current_affairs_entry e WHERE {where}", params).fetchone()[0]
     rows = conn.execute(
-        f"""SELECT source_id,url,title,published_at,{PROVENANCE_SQL}
+        f"""SELECT source_id,url_key,url,title,published_at,{PROVENANCE_SQL}
         FROM current_affairs_entry e WHERE {where}
         ORDER BY published_at DESC,url_key ASC,source_id ASC LIMIT ? OFFSET ?""",
         (*params, limit, (page - 1) * limit),
     ).fetchall()
+    fetched = load_setting(conn, FETCHED_KEY)
     return {
         "node_id": node_id,
         "node_title": node["title"],
@@ -86,13 +132,7 @@ def syllabus_headlines(
         "limit": limit,
         "total": total,
         "has_more": page * limit < total,
-        "items": [
-            {
-                **dict(row),
-                "source_name": sources[row["source_id"]].name,
-            }
-            for row in rows
-        ],
+        "items": [_headline(fetched, sources, row) for row in rows],
     }
 
 
@@ -115,6 +155,7 @@ def practice_queue(
         (*params, limit, (page - 1) * limit),
     ).fetchall()
     items = []
+    fetched = load_setting(conn, FETCHED_KEY)
     for row in rows:
         found = conn.execute(
             """SELECT count(*) as total, coalesce(sum(
@@ -125,12 +166,9 @@ def practice_queue(
             WHERE l.src_type=? AND l.kind=? AND l.dst_type='chunk' AND l.src_id=?""",
             (SOURCE_TYPE, LINK_KIND, f"{row['source_id']}:{row['url_key']}"),
         ).fetchone()
-        entry = dict(row)
-        entry.pop("url_key")
         items.append(
             {
-                **entry,
-                "source_name": sources[row["source_id"]].name,
+                **_headline(fetched, sources, row),
                 "indexed_links": found["indexed"],
                 "unresolved_links": found["total"] - found["indexed"],
             }
