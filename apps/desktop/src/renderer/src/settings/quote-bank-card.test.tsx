@@ -55,6 +55,6 @@ describe('QuoteBankCard (M12.7, M12.9)', () => {
       target: { value: 'Completely different source passage.' }
     })
     fireEvent.click(screen.getByRole('button', { name: 'Add unverified quote' }))
-    expect(screen.getByText(/verbatim/i)).toBeVisible()
+    expect(screen.getByText('Quote must match the public-domain excerpt verbatim.')).toBeVisible()
   })
 })
