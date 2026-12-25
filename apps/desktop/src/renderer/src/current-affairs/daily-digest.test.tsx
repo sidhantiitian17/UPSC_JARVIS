@@ -234,6 +234,7 @@ it('runs the quiz and shows the exact source only after submitting', async () =>
   fireEvent.click(within(quiz).getByRole('button', { name: 'Submit 1 of 1' }))
   expect(await within(quiz).findByText('Practice score: 1 of 1')).toBeVisible()
   expect(within(quiz).getByText('The plan covers 13 states.')).toBeVisible()
+  expect(within(quiz).getByText('13 (your choice) (in the source)')).toBeVisible()
   expect(api).toHaveBeenCalledWith('POST', '/current-affairs/daily/quiz', {
     day: DAY,
     use_ai: false,

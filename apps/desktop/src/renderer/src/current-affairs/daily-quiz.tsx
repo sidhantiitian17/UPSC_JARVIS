@@ -103,6 +103,7 @@ export function DailyQuiz({ day }: { day: string }): React.JSX.Element {
                       />
                       <span>
                         {option}
+                        {result?.choice === index && ' (your choice)'}
                         {result?.answer_index === index && ' (in the source)'}
                       </span>
                     </label>
