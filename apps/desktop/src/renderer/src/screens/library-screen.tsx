@@ -29,15 +29,21 @@ import { ScannedBookOcr } from '../reader/scanned-book-ocr'
 import { BookComparison } from '../reader/book-comparison'
 import type { CheckedPassage } from '../reader/checked-source'
 import { useTimer } from '../timer/timer-context'
+import { useLocale } from '../i18n/locale-context'
+import { LIBRARY_MESSAGES, type LibraryMessageKey } from '../i18n/screens/library'
+import { screenText } from '../i18n/screens/types'
 
-function addError(e: unknown): string {
+function addError(e: unknown, fallback: string, offline: string): string {
   if (e instanceof ApiError && e.status === 422) {
-    return (e.body as { detail?: string } | null)?.detail ?? 'That file could not be added.'
+    return (e.body as { detail?: string } | null)?.detail ?? fallback
   }
-  return 'Could not add the file. Is the local service running?'
+  return offline
 }
 
 export function LibraryScreen(): React.JSX.Element {
+  const { locale } = useLocale()
+  const txt = (key: LibraryMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(LIBRARY_MESSAGES, locale, key, vars)
   const m = SCREEN_META.study
   const [docs, setDocs] = useState<LibraryDocument[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -77,7 +83,7 @@ export function LibraryScreen(): React.JSX.Element {
     let alive = true
     listDocuments()
       .then((d) => alive && setDocs(d))
-      .catch(() => alive && setError('Could not load the library. Is the local service running?'))
+      .catch(() => alive && setError(screenText(LIBRARY_MESSAGES, locale, 'loadError')))
     // Extras: the list of books works without them.
     getMissingFiles()
       .then((ids) => alive && setMissing(ids))
@@ -88,24 +94,41 @@ export function LibraryScreen(): React.JSX.Element {
     return () => {
       alive = false
     }
-  }, [reloads])
+  }, [reloads, locale])
 
-  const addPath = useCallback(async (path: string): Promise<void> => {
-    setBusy(true)
-    setError(null)
-    setNotice(null)
-    try {
-      const res = await addDocument(path)
-      if (res.duplicate) setNotice(`“${res.title}” is already in your library.`)
-      else if (res.warning) setNotice(res.warning)
-      else setNotice(`Added “${res.title}” (${res.page_count} pages, ${res.chunks} chunks).`)
-      setReloads((n) => n + 1)
-    } catch (e) {
-      setError(addError(e))
-    } finally {
-      setBusy(false)
-    }
-  }, [])
+  const addPath = useCallback(
+    async (path: string): Promise<void> => {
+      setBusy(true)
+      setError(null)
+      setNotice(null)
+      try {
+        const res = await addDocument(path)
+        if (res.duplicate)
+          setNotice(screenText(LIBRARY_MESSAGES, locale, 'duplicateNotice', { title: res.title }))
+        else if (res.warning) setNotice(res.warning)
+        else
+          setNotice(
+            screenText(LIBRARY_MESSAGES, locale, 'addedNotice', {
+              title: res.title,
+              pages: res.page_count,
+              chunks: res.chunks
+            })
+          )
+        setReloads((n) => n + 1)
+      } catch (e) {
+        setError(
+          addError(
+            e,
+            screenText(LIBRARY_MESSAGES, locale, 'addErrorFallback'),
+            screenText(LIBRARY_MESSAGES, locale, 'addErrorOffline')
+          )
+        )
+      } finally {
+        setBusy(false)
+      }
+    },
+    [locale]
+  )
 
   const reload = useCallback(() => setReloads((n) => n + 1), [])
 
@@ -121,10 +144,10 @@ export function LibraryScreen(): React.JSX.Element {
       const path = await window.jarvis.pickPdf()
       if (!path) return
       await relocateBook(doc.id, path)
-      setNotice(`“${doc.title}” now opens from its new place.`)
+      setNotice(txt('relocatedNotice', { title: doc.title }))
       reload()
     } catch (e) {
-      setError(reason(e, 'Could not use that file. Nothing was changed.'))
+      setError(reason(e, txt('relocateError')))
     }
   }
 
@@ -142,7 +165,7 @@ export function LibraryScreen(): React.JSX.Element {
     try {
       setHits(await searchLibrary(query))
     } catch {
-      setError('Search failed. Is the local service running?')
+      setError(txt('searchFailed'))
     }
   }
 
@@ -182,7 +205,7 @@ export function LibraryScreen(): React.JSX.Element {
         </div>
         {docs && docs.length > 0 && (
           <Button variant="primary" onClick={pick} disabled={busy}>
-            Add PDF
+            {txt('addPdf')}
           </Button>
         )}
       </header>
@@ -201,10 +224,10 @@ export function LibraryScreen(): React.JSX.Element {
       {docs && docs.length === 0 && (
         <EmptyState
           title={m.emptyTitle}
-          body={`${m.emptyBody} You can also drop a PDF anywhere on this screen.`}
+          body={`${m.emptyBody} ${txt('dropHint')}`}
           action={
             <Button variant="primary" onClick={pick} disabled={busy}>
-              Add PDF
+              {txt('addPdf')}
             </Button>
           }
         />
@@ -215,8 +238,8 @@ export function LibraryScreen(): React.JSX.Element {
           <form onSubmit={runSearch} role="search">
             <input
               type="search"
-              aria-label="Search library"
-              placeholder="Search all your books…"
+              aria-label={txt('searchAria')}
+              placeholder={txt('searchPlaceholder')}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="min-h-10 w-full rounded-lg border border-line bg-app-bg px-3 text-sm"
@@ -240,24 +263,28 @@ export function LibraryScreen(): React.JSX.Element {
           {hits && (
             <Card>
               <h2 className="mb-2 text-xl font-semibold">
-                {hits.length === 0 ? 'No matches' : `${hits.length} matches`}
+                {hits.length === 0 ? txt('noMatches') : txt('matchesCount', { count: hits.length })}
               </h2>
               <ul className="flex flex-col gap-3">
                 {hits.map((h) => (
                   <li key={h.id} className="border-b border-line pb-3 last:border-0">
                     <div className="text-xs text-muted">
-                      <span data-testid="hit-doc">{titleOf(h.document_id)}</span> · page {h.page}
+                      <span data-testid="hit-doc">{titleOf(h.document_id)}</span> ·{' '}
+                      {txt('pageMeta', { page: h.page })}
                       <TextOrigin chunk={h} />
                     </div>
                     <p className="text-sm">{h.text}</p>
                     <Button
                       variant="ghost"
-                      aria-label={`Open ${titleOf(h.document_id)} at page ${h.page}`}
+                      aria-label={txt('openPageAria', {
+                        title: titleOf(h.document_id),
+                        page: h.page
+                      })}
                       onClick={() =>
                         setReader({ documentId: h.document_id, page: h.page, revision: 0 })
                       }
                     >
-                      Open this page
+                      {txt('openThisPage')}
                     </Button>
                   </li>
                 ))}
@@ -266,7 +293,7 @@ export function LibraryScreen(): React.JSX.Element {
           )}
 
           <Card>
-            <ul aria-label="Documents" className="flex flex-col">
+            <ul aria-label={txt('documentsAria')} className="flex flex-col">
               {docs.map((d) => (
                 <li
                   key={d.id}
@@ -274,7 +301,7 @@ export function LibraryScreen(): React.JSX.Element {
                 >
                   <button
                     type="button"
-                    aria-label={`Open ${d.title}`}
+                    aria-label={txt('openDocAria', { title: d.title })}
                     onClick={() => setReader({ documentId: d.id, revision: 0 })}
                     className="text-left font-semibold underline-offset-4 hover:underline"
                   >
@@ -283,40 +310,38 @@ export function LibraryScreen(): React.JSX.Element {
                   {!annotationLock && (
                     <Button
                       variant="ghost"
-                      aria-label={`Manage highlights for ${d.title}`}
+                      aria-label={txt('manageHighlightsAria', { title: d.title })}
                       onClick={() => setManage(d)}
                     >
-                      Manage highlights
+                      {txt('manageHighlights')}
                     </Button>
                   )}
                   {!annotationLock && (
                     <Button
                       variant="ghost"
-                      aria-label={`Remove ${d.title}`}
+                      aria-label={txt('removeAria', { title: d.title })}
                       onClick={() => setRemoving(d.id)}
                     >
-                      Remove…
+                      {txt('removeButton')}
                     </Button>
                   )}
                   <span className="text-sm text-muted">
-                    {d.page_count} pages · {d.chunks} chunks
+                    {txt('docMeta', { pages: d.page_count, chunks: d.chunks })}
                     {d.scanned && (
                       <span className="ml-2 rounded border border-warning px-1.5 text-xs text-warning">
-                        {d.chunks > 0 ? 'Scanned · OCR text' : 'Scanned · reading only'}
+                        {d.chunks > 0 ? txt('scannedOcr') : txt('scannedReadOnly')}
                       </span>
                     )}
                   </span>
                   {d.scanned && <ScannedBookOcr document={d} onChanged={reload} />}
                   {missing.includes(d.id) && (
                     <div className="flex w-full flex-wrap items-center gap-3 text-sm">
-                      <span className="text-warning">
-                        The PDF is not at its saved place. Your notes and cards are safe.
-                      </span>
+                      <span className="text-warning">{txt('missingWarning')}</span>
                       <Button
-                        aria-label={`Find file for ${d.title}`}
+                        aria-label={txt('findFileAria', { title: d.title })}
                         onClick={() => void findFile(d)}
                       >
-                        Find file
+                        {txt('findFile')}
                       </Button>
                     </div>
                   )}
@@ -334,7 +359,7 @@ export function LibraryScreen(): React.JSX.Element {
                       onDone={() => {
                         setRemoving(null)
                         setHits(null)
-                        setNotice(`Removed “${d.title}”. The PDF file is still on your PC.`)
+                        setNotice(txt('removedNotice', { title: d.title }))
                         reload()
                       }}
                     />

@@ -1,0 +1,71 @@
+import type { ScreenCatalogue } from './types'
+
+const en = {
+  addPdf: 'Add PDF',
+  addErrorFallback: 'That file could not be added.',
+  addErrorOffline: 'Could not add the file. Is the local service running?',
+  loadError: 'Could not load the library. Is the local service running?',
+  duplicateNotice: '“{title}” is already in your library.',
+  addedNotice: 'Added “{title}” ({pages} pages, {chunks} chunks).',
+  relocatedNotice: '“{title}” now opens from its new place.',
+  relocateError: 'Could not use that file. Nothing was changed.',
+  searchFailed: 'Search failed. Is the local service running?',
+  searchAria: 'Search library',
+  searchPlaceholder: 'Search all your books…',
+  dropHint: 'You can also drop a PDF anywhere on this screen.',
+  noMatches: 'No matches',
+  matchesCount: '{count} matches',
+  pageMeta: 'page {page}',
+  openPageAria: 'Open {title} at page {page}',
+  openThisPage: 'Open this page',
+  documentsAria: 'Documents',
+  openDocAria: 'Open {title}',
+  manageHighlights: 'Manage highlights',
+  manageHighlightsAria: 'Manage highlights for {title}',
+  removeButton: 'Remove…',
+  removeAria: 'Remove {title}',
+  docMeta: '{pages} pages · {chunks} chunks',
+  scannedOcr: 'Scanned · OCR text',
+  scannedReadOnly: 'Scanned · reading only',
+  missingWarning: 'The PDF is not at its saved place. Your notes and cards are safe.',
+  findFile: 'Find file',
+  findFileAria: 'Find file for {title}',
+  removedNotice: 'Removed “{title}”. The PDF file is still on your PC.'
+} as const
+
+export type LibraryMessageKey = keyof typeof en
+
+const hi: Record<LibraryMessageKey, string> = {
+  addPdf: 'PDF जोड़ें',
+  addErrorFallback: 'वह फ़ाइल जोड़ी नहीं जा सकी।',
+  addErrorOffline: 'फ़ाइल जोड़ी नहीं जा सकी। क्या स्थानीय सेवा चल रही है?',
+  loadError: 'पुस्तकालय लोड नहीं हो सका। क्या स्थानीय सेवा चल रही है?',
+  duplicateNotice: '“{title}” पहले से आपके पुस्तकालय में है।',
+  addedNotice: '“{title}” जोड़ी गई ({pages} पृष्ठ, {chunks} हिस्से)।',
+  relocatedNotice: '“{title}” अब अपनी नई जगह से खुलती है।',
+  relocateError: 'उस फ़ाइल का उपयोग नहीं हो सका। कुछ भी नहीं बदला।',
+  searchFailed: 'खोज विफल रही। क्या स्थानीय सेवा चल रही है?',
+  searchAria: 'पुस्तकालय में खोजें',
+  searchPlaceholder: 'अपनी सभी किताबों में खोजें…',
+  dropHint: 'आप इस स्क्रीन पर कहीं भी PDF छोड़ सकते हैं।',
+  noMatches: 'कोई परिणाम नहीं',
+  matchesCount: '{count} परिणाम',
+  pageMeta: 'पृष्ठ {page}',
+  openPageAria: '{title} को पृष्ठ {page} पर खोलें',
+  openThisPage: 'यह पृष्ठ खोलें',
+  documentsAria: 'दस्तावेज़',
+  openDocAria: '{title} खोलें',
+  manageHighlights: 'हाइलाइट प्रबंधित करें',
+  manageHighlightsAria: '{title} के हाइलाइट प्रबंधित करें',
+  removeButton: 'हटाएँ…',
+  removeAria: '{title} हटाएँ',
+  docMeta: '{pages} पृष्ठ · {chunks} हिस्से',
+  scannedOcr: 'स्कैन की गई · OCR पाठ',
+  scannedReadOnly: 'स्कैन की गई · केवल पढ़ने हेतु',
+  missingWarning: 'PDF अपने सहेजे हुए स्थान पर नहीं है। आपके नोट्स और कार्ड सुरक्षित हैं।',
+  findFile: 'फ़ाइल ढूँढ़ें',
+  findFileAria: '{title} की फ़ाइल ढूँढ़ें',
+  removedNotice: '“{title}” हटा दी गई। PDF फ़ाइल अभी भी आपके PC पर है।'
+}
+
+export const LIBRARY_MESSAGES: ScreenCatalogue<LibraryMessageKey> = { en, hi }

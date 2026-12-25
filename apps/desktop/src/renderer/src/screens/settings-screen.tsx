@@ -21,6 +21,9 @@ import { VaultDashboardCard } from '../vault/vault-dashboard-card'
 import { TelegramNudgesCard } from '../settings/telegram-nudges-card'
 import { QuoteBankCard } from '../settings/quote-bank-card'
 import { WellbeingCard } from '../settings/wellbeing-card'
+import { useLocale } from '../i18n/locale-context'
+import { SETTINGS_MESSAGES, type SettingsMessageKey } from '../i18n/screens/settings'
+import { screenText } from '../i18n/screens/types'
 
 type SettingsOut = components['schemas']['SettingsOut']
 type ProviderInfo = components['schemas']['ProviderInfo']
@@ -488,6 +491,9 @@ function FocusGuardCard({
 }
 
 export function SettingsScreen(): React.JSX.Element {
+  const { locale } = useLocale()
+  const txt = (key: SettingsMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(SETTINGS_MESSAGES, locale, key, vars)
   const [settings, setSettings] = useState<SettingsOut | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [ai, setAi] = useState<AiTestOut | null>(null)
@@ -531,10 +537,8 @@ export function SettingsScreen(): React.JSX.Element {
   return (
     <section className="flex max-w-3xl flex-col gap-6">
       <header>
-        <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
-        <p className="mt-1 text-muted">
-          Folders, free AI providers and privacy. Keys are stored encrypted on this PC.
-        </p>
+        <h1 className="text-3xl font-semibold tracking-tight">{txt('heading')}</h1>
+        <p className="mt-1 text-muted">{txt('description')}</p>
       </header>
 
       {error && (
@@ -548,37 +552,27 @@ export function SettingsScreen(): React.JSX.Element {
       <section aria-labelledby="study-brain-heading" className="flex flex-col gap-4">
         <header className="border-l-4 border-accent py-1 pl-4">
           <h2 id="study-brain-heading" className="text-2xl font-semibold">
-            Study brain
+            {txt('studyBrainHeading')}
           </h2>
-          <p className="mt-1 max-w-prose text-sm text-muted">
-            Antigravity is the intended primary brain. Its secure worker is not connected in this
-            build. Local study support remains available; no automatic provider switch occurs.
-          </p>
+          <p className="mt-1 max-w-prose text-sm text-muted">{txt('studyBrainBody')}</p>
         </header>
         <AntigravityCard />
         <ProactiveConsentCard />
         <CoachReminderCard />
         <AgentActionCard />
-        <p className="max-w-prose text-sm text-muted">
-          For a manual alternative, open AI study chat in Today and configure your own router.
-          Speech is a separate, explicitly approved request from a text reply.
-        </p>
+        <p className="max-w-prose text-sm text-muted">{txt('studyBrainManualNote')}</p>
         <StudyAiCard version={reloads} onSaved={load} />
         <LocalModelCard onSaved={load} />
         <Card>
-          <h3 className="mb-2 text-xl font-semibold">AI providers</h3>
-          <p className="mb-3 text-sm text-muted">
-            Recall and tagging stay on this computer. Other AI features follow the Study AI switch
-            above. A free Gemini key comes from Google AI Studio.
-          </p>
-          <ul aria-label="AI providers">
+          <h3 className="mb-2 text-xl font-semibold">{txt('aiProvidersHeading')}</h3>
+          <p className="mb-3 text-sm text-muted">{txt('aiProvidersBody')}</p>
+          <ul aria-label={txt('aiProvidersHeading')}>
             {settings?.providers.map((p) => (
               <ProviderRow key={p.name} p={p} onChanged={load} onError={setError} />
             ))}
           </ul>
           <p id="test-ai-description" className="mt-4 text-sm text-muted">
-            Test AI sends a test ping to configured providers, which may be online. It sends no
-            study text or profile.
+            {txt('testAiDescription')}
           </p>
           <div className="mt-2 flex items-center gap-4">
             <Button
@@ -587,31 +581,29 @@ export function SettingsScreen(): React.JSX.Element {
               disabled={testing}
               aria-describedby="test-ai-description"
             >
-              Test AI
+              {txt('testAiButton')}
             </Button>
             {ai && (
               <p role="status" className={ai.ok ? 'text-sm text-success' : 'text-sm text-danger'}>
                 {ai.ok
                   ? `AI reachable via ${ai.provider} (${ai.model}): ${ai.text}`
-                  : (ai.error ?? 'Test failed')}
+                  : (ai.error ?? txt('testAiFailed'))}
               </p>
             )}
           </div>
         </Card>
-        <p className="max-w-prose text-sm text-muted">
-          Advanced setup: temporary study-tool pairing and reviewed code-only customization.
-        </p>
+        <p className="max-w-prose text-sm text-muted">{txt('advancedSetupNote')}</p>
         <AntigravityPairCard />
         <ModsPanel />
         <CustomizationWorkOrderCard />
       </section>
 
       <Card className="flex flex-col gap-4">
-        <h2 className="text-xl font-semibold">Folders</h2>
+        <h2 className="text-xl font-semibold">{txt('foldersHeading')}</h2>
         {(
           [
-            ['library_path', 'Library folder', 'library'],
-            ['vault_path', 'Vault folder', 'vault']
+            ['library_path', txt('libraryFolder'), 'library'],
+            ['vault_path', txt('vaultFolder'), 'vault']
           ] as const
         ).map(([key, label, short]) => (
           <div key={key} className="flex items-center justify-between gap-4">
@@ -620,11 +612,14 @@ export function SettingsScreen(): React.JSX.Element {
               {settings?.[key] ? (
                 <code className="text-sm">{settings[key]}</code>
               ) : (
-                <span className="text-sm">Not chosen</span>
+                <span className="text-sm">{txt('folderNotChosen')}</span>
               )}
             </div>
-            <Button onClick={() => chooseFolder(key)} aria-label={`Choose ${short} folder`}>
-              Choose folder
+            <Button
+              onClick={() => chooseFolder(key)}
+              aria-label={txt('chooseFolderAria', { short })}
+            >
+              {txt('chooseFolder')}
             </Button>
           </div>
         ))}
