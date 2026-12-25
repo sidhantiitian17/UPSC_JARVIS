@@ -401,8 +401,14 @@ export function ReaderView({
       </header>
 
       {pdf && <PageStrip data={strip} page={page} total={total} disabled={locked} onOpen={goTo} />}
-      {reading && !sessionRunning && (
-        <RangePyqs documentId={documentId} page={page} total={total} />
+      {canMark && !sessionRunning && !gate.privacyPending && !gate.privacyUncertain && (
+        <RangePyqs
+          key={`${documentId}:${documentGeneration}:${page}:${loadedEdition.digest}:${gate.privacyRevision}:${gate.gateRevision}`}
+          documentId={documentId}
+          page={page}
+          total={total}
+          bookSha256={loadedEdition.digest}
+        />
       )}
       {canMark && (
         <PageMarksBar

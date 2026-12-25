@@ -58,27 +58,7 @@ def checked_range(conn: sqlite3.Connection, session_id: int) -> tuple[dict, list
     ]
     if not rows or len(rows) > MAX_CHUNKS or rows[0]["id"] != start["id"] or rows[-1]["id"] != end["id"]:
         raise RangeUnavailable("The indexed reading range is incomplete or too large.")
-    # Re-extract every page of the recorded range, not only pages with retained
-    # chunk rows. Even a missing whole interior page must fail closed.
-    try:
-        local_source_path(doc["path"], canonical=True)
-        content = _verified_bytes(doc["path"], doc["sha256"], MAX_BYTES)
-        pages = extract_selected_pages(content, set(range(first[0], last[0] + 1)))
-        expected = []
-        for number, text in sorted(pages.items()):
-            chunks = chunk_text(text)
-            if not chunks:
-                raise RangeUnavailable("A page in the recorded range has no checked readable text.")
-            for ordinal, (char_start, char_end, quote) in enumerate(chunks):
-                if first <= (number, ordinal) <= last:
-                    expected.append((number, ordinal, char_start, char_end, quote))
-                    if len(expected) > MAX_CHUNKS:
-                        raise RangeUnavailable("The reading range exceeds the bounded paragraph check.")
-    except (OSError, ExtractError, ValueError, TypeError, KeyError, RuntimeError) as exc:
-        raise RangeUnavailable("The exact local PDF reading range could not be checked.") from exc
-    observed = [(r["page"], r["ordinal"], r["char_start"], r["char_end"], r["text"]) for r in rows]
-    if expected != observed:
-        raise RangeUnavailable("The indexed paragraphs do not match the complete original bookmarked range.")
+    _check_complete(doc, rows, first, last)
     receipt = _digest(
         [
             "session-flashcard-range-v1",
@@ -96,6 +76,57 @@ def checked_range(conn: sqlite3.Connection, session_id: int) -> tuple[dict, list
         ]
     )
     return record, rows, receipt
+
+
+def checked_pages(conn: sqlite3.Connection, doc_id: int, sha: str, start: int, end: int) -> list[dict]:
+    """Check every indexed paragraph in explicitly selected whole pages of a loaded edition."""
+    if end < start or start < 1 or end - start + 1 > MAX_PAGES:
+        raise RangeUnavailable("Choose at most 12 consecutive pages.")
+    doc = conn.execute("select * from document where id=?", (doc_id,)).fetchone()
+    if doc is None:
+        raise KeyError(doc_id)
+    if doc["kind"] != "pdf" or doc["scanned"] or doc["sha256"] != sha:
+        raise RangeUnavailable("The loaded reading edition is unavailable.")
+    rows = [
+        dict(row)
+        for row in conn.execute(
+            "select c.*,d.sha256 from chunk c join document d on d.id=c.document_id "
+            "where c.document_id=? and c.page between ? and ? order by c.page,c.ordinal limit ?",
+            (doc_id, start, end, MAX_CHUNKS + 1),
+        )
+    ]
+    if not rows or len(rows) > MAX_CHUNKS:
+        raise RangeUnavailable("The indexed reading range is incomplete or too large.")
+    _check_complete(doc, rows, (start, 0), (end, MAX_CHUNKS))
+    return rows
+
+
+def _check_complete(
+    doc: sqlite3.Row, rows: list[dict], first: tuple[int, int], last: tuple[int, int]
+) -> None:
+    # Re-extract every page of the recorded range, not only pages with retained
+    # chunk rows. Even a missing whole interior page must fail closed.
+    try:
+        local_source_path(doc["path"], canonical=True)
+        content = _verified_bytes(doc["path"], doc["sha256"], MAX_BYTES)
+        pages = extract_selected_pages(content, set(range(first[0], last[0] + 1)))
+        if set(pages) != set(range(first[0], last[0] + 1)):
+            raise RangeUnavailable("A selected page is unavailable.")
+        expected = []
+        for number, text in sorted(pages.items()):
+            chunks = chunk_text(text)
+            if not chunks:
+                raise RangeUnavailable("A page in the recorded range has no checked readable text.")
+            for ordinal, (char_start, char_end, quote) in enumerate(chunks):
+                if first <= (number, ordinal) <= last:
+                    expected.append((number, ordinal, char_start, char_end, quote))
+                    if len(expected) > MAX_CHUNKS:
+                        raise RangeUnavailable("The reading range exceeds the bounded paragraph check.")
+    except (OSError, ExtractError, ValueError, TypeError, KeyError, RuntimeError) as exc:
+        raise RangeUnavailable("The exact local PDF reading range could not be checked.") from exc
+    observed = [(r["page"], r["ordinal"], r["char_start"], r["char_end"], r["text"]) for r in rows]
+    if expected != observed:
+        raise RangeUnavailable("The indexed paragraphs do not match the complete original bookmarked range.")
 
 
 def capture_end(conn: sqlite3.Connection, session_id: int) -> None:

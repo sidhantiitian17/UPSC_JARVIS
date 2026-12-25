@@ -18933,6 +18933,10 @@
       "RangeOut": {
         "description": "How often a page range was asked. A question on two topics counts once in the total.",
         "properties": {
+          "ambiguous_mappings": {
+            "title": "Ambiguous Mappings",
+            "type": "integer"
+          },
           "end_page": {
             "title": "End Page",
             "type": "integer"
@@ -18960,6 +18964,10 @@
             "title": "Topics",
             "type": "array"
           },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
           "unverified_mappings": {
             "title": "Unverified Mappings",
             "type": "integer"
@@ -18971,9 +18979,45 @@
           "end_page",
           "questions",
           "topics",
-          "unverified_mappings"
+          "unverified_mappings",
+          "ambiguous_mappings",
+          "truncated"
         ],
         "title": "RangeOut",
+        "type": "object"
+      },
+      "RangePyqsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "book_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Book Sha256",
+            "type": "string"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "end_page": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "End Page",
+            "type": "integer"
+          },
+          "start_page": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Start Page",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start_page",
+          "end_page",
+          "book_sha256",
+          "confirmed"
+        ],
+        "title": "RangePyqsIn",
         "type": "object"
       },
       "RangeTopic": {
@@ -48290,8 +48334,8 @@
       }
     },
     "/reader-marks/documents/{doc_id}/pyqs": {
-      "get": {
-        "operationId": "range_pyqs_reader_marks_documents__doc_id__pyqs_get",
+      "post": {
+        "operationId": "range_pyqs_reader_marks_documents__doc_id__pyqs_post",
         "parameters": [
           {
             "in": "path",
@@ -48301,29 +48345,18 @@
               "title": "Doc Id",
               "type": "integer"
             }
-          },
-          {
-            "in": "query",
-            "name": "start_page",
-            "required": true,
-            "schema": {
-              "minimum": 1,
-              "title": "Start Page",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "end_page",
-            "required": true,
-            "schema": {
-              "maximum": 100000,
-              "minimum": 1,
-              "title": "End Page",
-              "type": "integer"
-            }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RangePyqsIn"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {

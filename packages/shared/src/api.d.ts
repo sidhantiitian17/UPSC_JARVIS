@@ -5310,10 +5310,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Range Pyqs */
-        get: operations["range_pyqs_reader_marks_documents__doc_id__pyqs_get"];
+        get?: never;
         put?: never;
-        post?: never;
+        /** Range Pyqs */
+        post: operations["range_pyqs_reader_marks_documents__doc_id__pyqs_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13239,6 +13239,8 @@ export interface components {
          * @description How often a page range was asked. A question on two topics counts once in the total.
          */
         RangeOut: {
+            /** Ambiguous Mappings */
+            ambiguous_mappings: number;
             /** End Page */
             end_page: number;
             /** Questions */
@@ -13252,8 +13254,21 @@ export interface components {
             status: "not-enough-data" | "linked";
             /** Topics */
             topics: components["schemas"]["RangeTopic"][];
+            /** Truncated */
+            truncated: boolean;
             /** Unverified Mappings */
             unverified_mappings: number;
+        };
+        /** RangePyqsIn */
+        RangePyqsIn: {
+            /** Book Sha256 */
+            book_sha256: string;
+            /** Confirmed */
+            confirmed: boolean;
+            /** End Page */
+            end_page: number;
+            /** Start Page */
+            start_page: number;
         };
         /** RangeTopic */
         RangeTopic: {
@@ -28864,19 +28879,20 @@ export interface operations {
             };
         };
     };
-    range_pyqs_reader_marks_documents__doc_id__pyqs_get: {
+    range_pyqs_reader_marks_documents__doc_id__pyqs_post: {
         parameters: {
-            query: {
-                start_page: number;
-                end_page: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 doc_id: number;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RangePyqsIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
