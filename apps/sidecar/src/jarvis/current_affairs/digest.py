@@ -337,7 +337,8 @@ def _same_story(a: _Words, b: _Words) -> bool:
         return shared / max(len(a.all), len(b.all)) >= 0.4
     if only_a & a.names and only_b & b.names:  # "… in Kerala" and "… in Assam"
         return False
-    return shared / min(len(a.all), len(b.all)) >= 0.75 and shared / len(a.all | b.all) >= 0.5
+    # One changed word can be the subject ("talks on trade", "talks on defence"), so be strict here.
+    return shared >= 7 and shared / min(len(a.all), len(b.all)) >= 0.85
 
 
 def merge(items: list[Headline]) -> list[Story]:

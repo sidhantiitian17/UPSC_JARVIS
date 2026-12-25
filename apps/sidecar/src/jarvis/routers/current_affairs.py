@@ -20,6 +20,7 @@ from starlette.requests import ClientDisconnect
 
 from jarvis.current_affairs import (
     brief,
+    daily_quiz,
     digest_ai,
     edition,
     fetcher,
@@ -425,6 +426,28 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
         notice = digest_ai.improve(state, sources, body.day)
         with state.lock:
             return daily.build(state.conn, sources, body.day).model_copy(update={"notice": notice})
+
+    def quiz_action(action: Callable[[], T]) -> T:
+        try:
+            return action()
+        except daily_quiz.QuizError as exc:
+            raise HTTPException(exc.status, str(exc)) from None
+
+    @router.get("/daily/quiz", response_model=daily_quiz.DailyQuizOut | None)
+    def daily_quiz_of(day: date) -> daily_quiz.DailyQuizOut | None:
+        checked_day(day)
+        with state.lock:
+            return daily_quiz.read(state.conn, day)
+
+    @router.post("/daily/quiz", response_model=daily_quiz.DailyQuizOut)
+    def start_daily_quiz(body: daily_quiz.QuizStart) -> daily_quiz.DailyQuizOut:
+        checked_day(body.day)
+        return quiz_action(lambda: daily_quiz.start(state, sources, body))
+
+    @router.post("/daily/quiz/answers", response_model=daily_quiz.DailyQuizOut)
+    def answer_daily_quiz(body: daily_quiz.QuizAnswers) -> daily_quiz.DailyQuizOut:
+        with state.lock:
+            return quiz_action(lambda: daily_quiz.answer(state.conn, body))
 
     @router.post("/edition/preview", response_model=edition.EditionPreviewOut)
     def preview_edition(body: edition.EditionRef) -> edition.EditionPreviewOut:

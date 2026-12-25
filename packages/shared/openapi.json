@@ -5718,6 +5718,74 @@
         "title": "DailyPreview",
         "type": "object"
       },
+      "DailyQuizOut": {
+        "properties": {
+          "correct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correct"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuizQuestion"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "quiz_id": {
+            "title": "Quiz Id",
+            "type": "string"
+          },
+          "results": {
+            "description": "Empty until the answers are in",
+            "items": {
+              "$ref": "#/components/schemas/QuizResult"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "done"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "quiz_id",
+          "status",
+          "questions",
+          "results",
+          "correct"
+        ],
+        "title": "DailyQuizOut",
+        "type": "object"
+      },
       "DailySource": {
         "properties": {
           "provenance": {
@@ -16884,6 +16952,147 @@
           "tries"
         ],
         "title": "QueueItem",
+        "type": "object"
+      },
+      "QuizAnswers": {
+        "additionalProperties": false,
+        "properties": {
+          "choices": {
+            "items": {
+              "anyOf": [
+                {
+                  "maximum": 3.0,
+                  "minimum": 0.0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "maxItems": 10,
+            "title": "Choices",
+            "type": "array"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "quiz_id": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Quiz Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "quiz_id",
+          "choices"
+        ],
+        "title": "QuizAnswers",
+        "type": "object"
+      },
+      "QuizQuestion": {
+        "properties": {
+          "by": {
+            "description": "Who chose the blank and the wrong options",
+            "enum": [
+              "rules",
+              "ai"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "stem": {
+            "title": "Stem",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stem",
+          "options",
+          "by"
+        ],
+        "title": "QuizQuestion",
+        "type": "object"
+      },
+      "QuizResult": {
+        "properties": {
+          "answer_index": {
+            "title": "Answer Index",
+            "type": "integer"
+          },
+          "choice": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
+          },
+          "correct": {
+            "title": "Correct",
+            "type": "boolean"
+          },
+          "source_quote": {
+            "title": "Source Quote",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "choice",
+          "answer_index",
+          "correct",
+          "source_quote",
+          "title",
+          "url"
+        ],
+        "title": "QuizResult",
+        "type": "object"
+      },
+      "QuizStart": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "replace": {
+            "default": false,
+            "description": "Make a new quiz for a day that has one",
+            "title": "Replace",
+            "type": "boolean"
+          },
+          "use_ai": {
+            "default": false,
+            "title": "Use Ai",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "day"
+        ],
+        "title": "QuizStart",
         "type": "object"
       },
       "RangeOut": {
@@ -29229,6 +29438,137 @@
           }
         },
         "summary": "Improve Daily Digest",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
+    "/current-affairs/daily/quiz": {
+      "get": {
+        "operationId": "daily_quiz_of_current_affairs_daily_quiz_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "day",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Day",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/DailyQuizOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Daily Quiz Of Current Affairs Daily Quiz Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Daily Quiz Of",
+        "tags": [
+          "current-affairs"
+        ]
+      },
+      "post": {
+        "operationId": "start_daily_quiz_current_affairs_daily_quiz_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuizStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyQuizOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Daily Quiz",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
+    "/current-affairs/daily/quiz/answers": {
+      "post": {
+        "operationId": "answer_daily_quiz_current_affairs_daily_quiz_answers_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuizAnswers"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyQuizOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer Daily Quiz",
         "tags": [
           "current-affairs"
         ]

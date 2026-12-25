@@ -136,13 +136,14 @@ def head(title, n=0, summary=None):
             True,
         ),
         (
-            "Monsoon to arrive early this year, says weather office",
-            "Monsoon to arrive early this season, says weather office",
+            "Monsoon to arrive early along the west coast this year, says weather office",
+            "Monsoon to arrive early along the west coast this season, says weather office",
             True,
         ),
         ("Cabinet approves National Water Mission", "Cabinet rejects National Water Mission", False),
         ("Repo rate cut by 25 basis points today", "Repo rate cut by 50 basis points today", False),
         ("Heavy rain alert today on Kerala coast", "Heavy rain alert today on Assam coast", False),
+        ("India, Japan hold new talks round on trade", "India, Japan hold new talks round on defence", False),
         ("India and Oman pact", "India and Oman pact on fish", False),  # too short to be sure
     ],
 )  # fmt: skip
@@ -395,3 +396,108 @@ def clear(app):
     from jarvis.privacy.service import delete_category
 
     delete_category(app.conn, "current_affairs")
+
+
+# --- The daily quiz -------------------------------------------------------------------------------
+
+
+def facts(app, count=6):
+    for n in range(count):
+        app.news(
+            f"Supreme Court hears petition on river {'abcdefghijklm'[n] * 4}",
+            f"The fictional river board number {n} will spend {100 + n} crore rupees on new wells.",
+        )
+
+
+def quiz(app, status=200, **body):
+    return app.call("POST", "/daily/quiz", {"day": DAY, **body}, status)
+
+
+def test_quiz_quotes_saved_words_and_hides_answers(app):
+    facts(app, 13)
+    assert app.call("GET", f"/daily/quiz?day={DAY}") is None
+    made = quiz(app)
+    assert (made["status"], len(made["questions"]), made["results"], made["correct"]) == (
+        "open",
+        10,
+        [],
+        None,
+    )
+    assert set(made["questions"][0]) == {"stem", "options", "by"}
+    assert quiz(app)["quiz_id"] == made["quiz_id"]
+    answers = {"day": DAY, "quiz_id": made["quiz_id"], "choices": [0] * 9 + [None]}
+    app.call("POST", "/daily/quiz/answers", {**answers, "choices": [0]}, 422)
+    done = app.call("POST", "/daily/quiz/answers", answers)
+    saved = {i["summary"] for i in app.call("GET", "/digest")["items"]}
+    for question, result in zip(done["questions"], done["results"], strict=True):
+        assert result["source_quote"] in saved and result["url"].startswith("https://")
+        right = question["options"][result["answer_index"]]
+        assert question["stem"] == "Fill in the blank: " + result["source_quote"].replace(right, "_____", 1)
+        assert result["correct"] is (result["choice"] == result["answer_index"])
+    assert done["correct"] == sum(r["correct"] for r in done["results"]) and done["status"] == "done"
+    app.call("POST", "/daily/quiz/answers", answers, 409)
+    again = TestClient(create_app(TOKEN, data_dir=app.tmp_path / "data", provider_builder=lambda *_: {}))
+    assert again.get(f"{BASE}/daily/quiz?day={DAY}", headers=H).json() == done
+    # No credit anywhere.
+    for table in ("attempt", "question", "card"):
+        assert app.conn.execute(f"select count(*) from {table}").fetchone()[0] == 0
+    assert quiz(app, replace=True)["quiz_id"] != made["quiz_id"]
+    app.call("POST", "/daily/quiz/answers", answers, 409)
+
+
+def test_quiz_needs_text_and_goes_with_the_headlines(app):
+    app.news("Minister opens a new building")
+    assert "too little saved text" in quiz(app, 409)["detail"]
+    facts(app)
+    quiz(app)
+    clear(app)
+    assert app.call("GET", f"/daily/quiz?day={DAY}") is None
+
+
+def test_quiz_ai_off_sends_nothing_and_still_works(app):
+    app.local_model()
+    app.mode(mode="off")
+    facts(app)
+    made = quiz(app, use_ai=True)
+    assert made["notice"] == policy.REASONS["off"] and len(made["questions"]) == 6
+    assert {q["by"] for q in made["questions"]} == {"rules"} and app.script.calls == []
+
+
+def test_model_picks_blanks_but_never_the_answer(app):
+    app.local_model()
+    facts(app)
+
+    def picks(data):
+        text = data["texts"][0]
+        good = {
+            "id": text["id"], "quote": text["text"], "answer": "RIVER BOARD",
+            "wrong": ["forest panel", "tax office", "port trust"],
+        }  # fmt: skip
+        other = data["texts"][1]
+        return {"questions": [
+            good,
+            {**good, "id": other["id"], "quote": "The river board will spend nothing at all."},
+            {**good, "id": other["id"], "quote": other["text"], "answer": "moon"},
+            {**good, "id": other["id"], "quote": other["text"], "wrong": ["crore rupees", "b c", "d e"]},
+            {**good, "id": "T99"},
+        ]}  # fmt: skip
+
+    app.script.replies = [picks]
+    made = quiz(app, use_ai=True)
+    ai = [q for q in made["questions"] if q["by"] == "ai"]
+    assert len(ai) == 1 and "river board" in ai[0]["options"] and "_____ number" in ai[0]["stem"]
+    assert made["notice"] is None and len(made["questions"]) == 6
+    assert app.script.calls[0][-1].content.count("PRID") == 0
+
+
+def test_two_quizzes_at_once_keep_the_first(app):
+    app.local_model()
+    facts(app)
+    first = {}
+
+    def slow(_):
+        first.update(quiz(app))
+        return {"questions": []}
+
+    app.script.replies = [slow]
+    assert quiz(app, use_ai=True)["quiz_id"] == first["quiz_id"]
