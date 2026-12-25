@@ -5741,6 +5741,106 @@
         "title": "CsatChoiceIn",
         "type": "object"
       },
+      "CsatHistoryEntryOut": {
+        "properties": {
+          "accuracy_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy Pct"
+          },
+          "answered": {
+            "title": "Answered",
+            "type": "integer"
+          },
+          "completed": {
+            "title": "Completed",
+            "type": "boolean"
+          },
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          },
+          "incorrect": {
+            "title": "Incorrect",
+            "type": "integer"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "size": {
+            "enum": [
+              5,
+              10
+            ],
+            "title": "Size",
+            "type": "integer"
+          },
+          "topic": {
+            "enum": [
+              "mixed",
+              "percentages",
+              "ratios",
+              "work",
+              "averages",
+              "ordering",
+              "reading",
+              "syllogisms",
+              "number_series",
+              "data_interpretation"
+            ],
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "topic",
+          "size",
+          "answered",
+          "correct",
+          "incorrect",
+          "accuracy_pct",
+          "completed"
+        ],
+        "title": "CsatHistoryEntryOut",
+        "type": "object"
+      },
+      "CsatHistoryOut": {
+        "properties": {
+          "by_topic": {
+            "items": {
+              "$ref": "#/components/schemas/CsatTopicSummaryOut"
+            },
+            "title": "By Topic",
+            "type": "array"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/CsatHistoryEntryOut"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entries",
+          "by_topic",
+          "note"
+        ],
+        "title": "CsatHistoryOut",
+        "type": "object"
+      },
       "CsatItemOut": {
         "properties": {
           "answered": {
@@ -5770,7 +5870,10 @@
               "work",
               "averages",
               "ordering",
-              "reading"
+              "reading",
+              "syllogisms",
+              "number_series",
+              "data_interpretation"
             ],
             "title": "Topic",
             "type": "string"
@@ -5876,7 +5979,10 @@
               "work",
               "averages",
               "ordering",
-              "reading"
+              "reading",
+              "syllogisms",
+              "number_series",
+              "data_interpretation"
             ],
             "title": "Topic",
             "type": "string"
@@ -5911,7 +6017,10 @@
               "work",
               "averages",
               "ordering",
-              "reading"
+              "reading",
+              "syllogisms",
+              "number_series",
+              "data_interpretation"
             ],
             "title": "Topic",
             "type": "string"
@@ -5922,6 +6031,58 @@
           "size"
         ],
         "title": "CsatStartIn",
+        "type": "object"
+      },
+      "CsatTopicSummaryOut": {
+        "properties": {
+          "accuracy_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy Pct"
+          },
+          "answered": {
+            "title": "Answered",
+            "type": "integer"
+          },
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          },
+          "sets": {
+            "title": "Sets",
+            "type": "integer"
+          },
+          "topic": {
+            "enum": [
+              "mixed",
+              "percentages",
+              "ratios",
+              "work",
+              "averages",
+              "ordering",
+              "reading",
+              "syllogisms",
+              "number_series",
+              "data_interpretation"
+            ],
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic",
+          "sets",
+          "answered",
+          "correct",
+          "accuracy_pct"
+        ],
+        "title": "CsatTopicSummaryOut",
         "type": "object"
       },
       "CurrentAffairsDigestOut": {
@@ -35588,6 +35749,27 @@
         "summary": "Nodes",
         "tags": [
           "coverage"
+        ]
+      }
+    },
+    "/csat/history": {
+      "get": {
+        "operationId": "history_csat_history_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CsatHistoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "History",
+        "tags": [
+          "csat"
         ]
       }
     },

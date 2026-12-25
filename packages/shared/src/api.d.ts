@@ -416,6 +416,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/csat/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History */
+        get: operations["history_csat_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/csat/sessions": {
         parameters: {
             query?: never;
@@ -9859,6 +9876,40 @@ export interface components {
              */
             choice: "a" | "b" | "c" | "d";
         };
+        /** CsatHistoryEntryOut */
+        CsatHistoryEntryOut: {
+            /** Accuracy Pct */
+            accuracy_pct: number | null;
+            /** Answered */
+            answered: number;
+            /** Completed */
+            completed: boolean;
+            /** Correct */
+            correct: number;
+            /** Incorrect */
+            incorrect: number;
+            /** Session Id */
+            session_id: string;
+            /**
+             * Size
+             * @enum {integer}
+             */
+            size: 5 | 10;
+            /**
+             * Topic
+             * @enum {string}
+             */
+            topic: "mixed" | "percentages" | "ratios" | "work" | "averages" | "ordering" | "reading" | "syllogisms" | "number_series" | "data_interpretation";
+        };
+        /** CsatHistoryOut */
+        CsatHistoryOut: {
+            /** By Topic */
+            by_topic: components["schemas"]["CsatTopicSummaryOut"][];
+            /** Entries */
+            entries: components["schemas"]["CsatHistoryEntryOut"][];
+            /** Note */
+            note: string;
+        };
         /** CsatItemOut */
         CsatItemOut: {
             /** Answered */
@@ -9873,7 +9924,7 @@ export interface components {
              * Topic
              * @enum {string}
              */
-            topic: "mixed" | "percentages" | "ratios" | "work" | "averages" | "ordering" | "reading";
+            topic: "mixed" | "percentages" | "ratios" | "work" | "averages" | "ordering" | "reading" | "syllogisms" | "number_series" | "data_interpretation";
         };
         /** CsatReceiptOut */
         CsatReceiptOut: {
@@ -9916,7 +9967,7 @@ export interface components {
              * Topic
              * @enum {string}
              */
-            topic: "mixed" | "percentages" | "ratios" | "work" | "averages" | "ordering" | "reading";
+            topic: "mixed" | "percentages" | "ratios" | "work" | "averages" | "ordering" | "reading" | "syllogisms" | "number_series" | "data_interpretation";
         };
         /** CsatStartIn */
         CsatStartIn: {
@@ -9929,7 +9980,23 @@ export interface components {
              * Topic
              * @enum {string}
              */
-            topic: "mixed" | "percentages" | "ratios" | "work" | "averages" | "ordering" | "reading";
+            topic: "mixed" | "percentages" | "ratios" | "work" | "averages" | "ordering" | "reading" | "syllogisms" | "number_series" | "data_interpretation";
+        };
+        /** CsatTopicSummaryOut */
+        CsatTopicSummaryOut: {
+            /** Accuracy Pct */
+            accuracy_pct: number | null;
+            /** Answered */
+            answered: number;
+            /** Correct */
+            correct: number;
+            /** Sets */
+            sets: number;
+            /**
+             * Topic
+             * @enum {string}
+             */
+            topic: "mixed" | "percentages" | "ratios" | "work" | "averages" | "ordering" | "reading" | "syllogisms" | "number_series" | "data_interpretation";
         };
         /** CurrentAffairsDigestOut */
         CurrentAffairsDigestOut: {
@@ -20640,6 +20707,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NodeCoverage"][];
+                };
+            };
+        };
+    };
+    history_csat_history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CsatHistoryOut"];
                 };
             };
         };
