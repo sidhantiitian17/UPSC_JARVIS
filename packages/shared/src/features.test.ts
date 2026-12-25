@@ -37,7 +37,9 @@ it('isolates external pages and exposes named controls only', () => {
     contextIsolation: true,
     nodeIntegration: false
   })
-  expectTypeOf<keyof IpcExtensions['focus-browser']>().toEqualTypeOf<'open' | 'close' | 'resize'>()
+  expectTypeOf<keyof IpcExtensions['focus-browser']>().toEqualTypeOf<
+    'open' | 'close' | 'resize' | 'onShorts' | 'breakTime'
+  >()
 })
 
 it('leaves both backup file choices to native dialogs', () => {
