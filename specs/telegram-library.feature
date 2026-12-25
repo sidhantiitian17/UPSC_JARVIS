@@ -10,6 +10,7 @@ Feature: Telegram library, channel finder and material inbox
     Then the session is encrypted by the main process
     And the phone number, the code, the password and the session are never in the database, logs or backups
     And the page never receives the session
+    And an unexpected error is logged by its type only, because its text may quote the account
 
   Scenario: The page asks for the sign-in itself
     When the page calls a sign-in, session or sign-out address through the general request bridge

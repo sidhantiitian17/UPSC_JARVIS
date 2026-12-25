@@ -102,6 +102,11 @@ def _later(until: float) -> str:
     return datetime.fromtimestamp(until).strftime("%H:%M")
 
 
+def _unexpected(what: str, error: Exception) -> TelegramError:
+    log.warning("Telegram %s stopped: %s", what, type(error).__name__)
+    return TelegramError("Something unexpected stopped this. Try again.")
+
+
 class TelegramService:
     def __init__(
         self,
@@ -155,6 +160,10 @@ class TelegramService:
             future.cancel()
             busy = f"Jarvis is still {self.busy}. " if self.busy else "Telegram did not answer. "
             raise TelegramError(f"{busy}Try again in a moment.") from None
+        except TelegramError:
+            raise
+        except Exception as error:  # noqa: BLE001 - its text would reach the server's log
+            raise _unexpected("request", error) from None
 
     def start(self) -> None:
         async def begin() -> None:
@@ -411,6 +420,8 @@ class TelegramService:
                 await make()
             except TelegramError as error:
                 self.message = str(error)
+            except Exception as error:  # noqa: BLE001 - asyncio would log its text
+                self.message = str(_unexpected("check", error))
 
         if self._job is not None and not self._job.done():
             raise Refused("Jarvis is still busy with the last request.")

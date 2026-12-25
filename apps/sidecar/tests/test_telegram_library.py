@@ -2,6 +2,7 @@
 
 Everything here runs against tests/telegram_fake.py. Nothing connects to Telegram."""
 
+import gc
 import json
 import logging
 import sqlite3
@@ -667,6 +668,27 @@ def test_deleting_the_category_clears_lists_but_keeps_a_wait(jarvis):
 
 
 # The Telethon side, with made-up objects
+
+
+def test_an_unexpected_error_is_logged_and_answered_without_its_text(jarvis, caplog):
+    """Its text may quote the account, so neither a log nor the page gets it."""
+    jarvis.sign_in()
+    jarvis.follow(chat(1))
+    private = f"{PHONE} {SESSION} {API_HASH}"
+    jarvis.world.fail = {"files": [RuntimeError(private)], "chats": [RuntimeError(private)]}
+    caplog.set_level(logging.DEBUG)
+    jarvis.call("POST", "/check")
+    for _ in range(500):
+        if jarvis.service._job.done():
+            break
+        time.sleep(0.01)
+    jarvis.service._job = None
+    gc.collect()  # asyncio reports a lost error when its task goes
+    reply = jarvis.call("GET", "/account-channels", status=422)
+    message = jarvis.call("GET", "/status")["message"]
+    for text in (caplog.text, json.dumps(reply), message):
+        assert PHONE not in text and SESSION not in text and API_HASH not in text
+    assert "RuntimeError" in caplog.text and "unexpected" in message
 
 
 def test_errors_become_plain_words_without_account_data():
