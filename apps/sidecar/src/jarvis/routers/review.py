@@ -17,6 +17,7 @@ from jarvis.review.fsrs_service import (
     public_queue,
     rate_answered_card,
     reveal_preview,
+    shutdown_queue,
     stats,
     submit_review_answer,
 )
@@ -175,6 +176,7 @@ class ReviewAnswerIn(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     chosen_index: int = Field(ge=0, le=3)
     resume: bool = False
+    first_response_only: bool = False
     revision: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
@@ -193,6 +195,7 @@ class ReviewAnswerOut(ReviewPreviewOut):
 class RateIn(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     rating: int = Field(ge=1, le=4)
+    first_response_only: bool = False
     answer_receipt: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     revision: str = Field(pattern=r"^[0-9a-f]{64}$")
 
@@ -311,6 +314,12 @@ def build_router(state: AppState) -> APIRouter:
         with review_access(state):
             return public_queue(state.conn)
 
+    @router.get("/shutdown", response_model=list[ReviewCard])
+    def get_shutdown_queue(response: Response) -> list[dict]:
+        response.headers["Cache-Control"] = "no-store"
+        with review_access(state):
+            return shutdown_queue(state.conn)
+
     @router.get("/stats", response_model=ReviewStats)
     def get_stats() -> dict:
         with review_access(state):
@@ -361,7 +370,8 @@ def build_router(state: AppState) -> APIRouter:
         try:
             with _cycle_authority(state, write=True) as roster:
                 return submit_review_answer(
-                    state.conn, card_id, body.revision, body.chosen_index, resume=body.resume, roster=roster
+                    state.conn, card_id, body.revision, body.chosen_index,
+                    resume=body.resume, first_response_only=body.first_response_only, roster=roster,
                 )
         except KeyError as e:
             raise HTTPException(404, "Card not found.") from e
@@ -387,7 +397,8 @@ def build_router(state: AppState) -> APIRouter:
         try:
             with _cycle_authority(state, write=True) as roster:
                 return rate_answered_card(
-                    state.conn, card_id, body.revision, body.rating, body.answer_receipt, roster=roster
+                    state.conn, card_id, body.revision, body.rating, body.answer_receipt,
+                    first_response_only=body.first_response_only, roster=roster,
                 )
         except KeyError as e:
             raise HTTPException(status_code=404, detail="card not found") from e

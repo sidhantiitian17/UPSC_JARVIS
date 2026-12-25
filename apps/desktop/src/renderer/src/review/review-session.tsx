@@ -4,6 +4,7 @@ import {
   ApiError,
   answerReviewCard,
   getReviewQueue,
+  getShutdownQueue,
   rateReviewCard,
   type ReviewCard,
   type ReviewAnswer
@@ -19,7 +20,15 @@ const RATINGS = [
   { value: 4, label: 'easy', hint: 'instant' }
 ] as const
 
-export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.Element {
+export function ReviewSession({
+  onClose,
+  shutdown = false,
+  onShutdownDone
+}: {
+  onClose: () => void
+  shutdown?: boolean
+  onShutdownDone?: () => void
+}): React.JSX.Element {
   const { locale, t } = useLocale()
   const [phase, setPhase] = useState<Phase>('loading')
   const [cards, setCards] = useState<ReviewCard[]>([])
@@ -36,9 +45,17 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
 
   useEffect(() => {
     let alive = true
-    getReviewQueue()
+    const request = shutdown ? getShutdownQueue() : getReviewQueue()
+    request
       .then((q) => {
         if (!alive) return
+        if (
+          shutdown &&
+          (q.length > 5 ||
+            new Set(q.map((row) => row.card_id)).size !== q.length ||
+            q.some((row) => row.answered_index != null))
+        )
+          throw new Error('invalid shutdown snapshot')
         setCards(q)
         setPhase(q.length ? 'question' : 'empty')
       })
@@ -50,7 +67,7 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
     return () => {
       alive = false
     }
-  }, [reloads])
+  }, [reloads, shutdown])
 
   const card = cards[index]
 
@@ -65,7 +82,8 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
         card.card_id,
         choice,
         card.revision,
-        card.answered_index != null
+        card.answered_index != null,
+        shutdown
       )
       if (
         typeof answer.answer_receipt !== 'string' ||
@@ -82,7 +100,11 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
     } catch {
       setChosen(null)
       setReveal(null)
-      setError('Could not confirm the answer. Reload the queue to resume its recorded choice.')
+      setError(
+        shutdown
+          ? 'Could not confirm this fresh answer. No replacement cards will be added.'
+          : 'Could not confirm the answer. Reload the queue to resume its recorded choice.'
+      )
       setPhase('error')
     } finally {
       pending.current = false
@@ -104,7 +126,7 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
       pending.current = true
       setSaving(true)
       try {
-        await rateReviewCard(card.card_id, rating, card.revision, reveal.answer_receipt)
+        await rateReviewCard(card.card_id, rating, card.revision, reveal.answer_receipt, shutdown)
         completed.current = card.revision
       } catch (e) {
         if (e instanceof ApiError && e.status === 409) {
@@ -131,7 +153,7 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
         setPhase('question')
       }
     },
-    [card, reveal, index, cards.length]
+    [card, reveal, index, cards.length, shutdown]
   )
 
   useLayoutEffect(() => {
@@ -189,7 +211,7 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
     >
       <header className="flex items-center justify-between">
         <h2 lang={locale} id="review-session-title" className="text-2xl font-semibold">
-          {t('review')}
+          {shutdown ? 'Shutdown recall' : t('review')}
         </h2>
         {(phase === 'question' || phase === 'rate') && (
           <span className="text-sm text-muted">
@@ -198,6 +220,7 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
         )}
       </header>
 
+      {shutdown && <Button onClick={onClose}>Close shutdown recall</Button>}
       {phase === 'loading' && (
         <p lang={locale} role="status">
           {t('cardsLoading')}
@@ -211,7 +234,7 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
       {(phase === 'error' || phase === 'empty') && (
         <div className="flex flex-col items-start gap-3">
           {phase === 'empty' && <p lang={locale}>{t('reviewEmpty')}</p>}
-          {phase === 'error' && (
+          {phase === 'error' && !shutdown && (
             <Button
               lang={locale}
               onClick={() => {
@@ -229,8 +252,8 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
               {t('reloadReview')}
             </Button>
           )}
-          <Button lang={locale} onClick={onClose}>
-            {t('back')}
+          <Button lang={locale} onClick={shutdown ? onShutdownDone : onClose}>
+            {shutdown ? 'Continue to tomorrow’s intention' : t('back')}
           </Button>
         </div>
       )}
@@ -343,8 +366,8 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
           <p className="text-xl">
             {reviewed} {reviewed === 1 ? 'card' : 'cards'} reviewed. Nice work.
           </p>
-          <Button lang={locale} variant="primary" onClick={onClose}>
-            {t('done')}
+          <Button lang={locale} variant="primary" onClick={shutdown ? onShutdownDone : onClose}>
+            {shutdown ? 'Continue to tomorrow’s intention' : t('done')}
           </Button>
         </div>
       )}

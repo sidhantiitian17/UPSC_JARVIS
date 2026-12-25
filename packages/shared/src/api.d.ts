@@ -5575,6 +5575,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/review/shutdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Shutdown Queue */
+        get: operations["get_shutdown_queue_review_shutdown_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/review/stats": {
         parameters: {
             query?: never;
@@ -13268,6 +13285,11 @@ export interface components {
         RateIn: {
             /** Answer Receipt */
             answer_receipt?: string | null;
+            /**
+             * First Response Only
+             * @default false
+             */
+            first_response_only: boolean;
             /** Rating */
             rating: number;
             /** Revision */
@@ -13895,6 +13917,11 @@ export interface components {
         ReviewAnswerIn: {
             /** Chosen Index */
             chosen_index: number;
+            /**
+             * First Response Only
+             * @default false
+             */
+            first_response_only: boolean;
             /**
              * Resume
              * @default false
@@ -29310,6 +29337,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RiskOut"];
+                };
+            };
+        };
+    };
+    get_shutdown_queue_review_shutdown_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewCard"][];
                 };
             };
         };
