@@ -41,7 +41,7 @@ export function BrowserScreen(): React.JSX.Element {
           <Button
             key={id}
             aria-pressed={tab === id}
-            variant={tab === id ? 'primary' : 'secondary'}
+            variant={tab === id ? 'secondary' : 'ghost'}
             onClick={() => setTab(id)}
           >
             {{ web: 'Study web', youtube: 'YouTube', music: 'YouTube Music' }[id]}
