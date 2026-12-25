@@ -22,6 +22,16 @@ Feature: Unified LLM access with caching, fallback and quota ledger
     Then a smaller local-model quiz is offered
     And the user is told that the quiz is in offline mode
 
+  Scenario: The first request already states the reply format
+    Given a study feature asks for JSON
+    Then the first request holds the JSON schema with the required keys
+
+  Scenario: A server error is retried once
+    Given the provider answers HTTP 500, 502 or 503
+    When time is left and AI is still switched on
+    Then the same request is sent once more and both tries are recorded
+    And limits, refusals and timeouts are not retried
+
   Scenario: Structured output is validated
     Given the provider returns invalid JSON for a schema
     When the client validates the response

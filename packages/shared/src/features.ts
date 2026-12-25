@@ -27,6 +27,12 @@ export type SpokenAnswer = {
   fillers: string[]
   pitchVariationHz: number | null
 }
+export type InterviewCameraApi = {
+  models: () => Promise<{ face: Uint8Array; pose: Uint8Array } | null>
+  start: (id: string, consent: true) => Promise<boolean>
+  cancel: (id: string) => Promise<void>
+}
+
 export type InterviewMicApi = {
   start: (turn: {
     turnId: string
@@ -59,6 +65,7 @@ export type FocusBrowserApi = {
 declare module './ipc-ext/index' {
   interface IpcExtensions {
     'interview-mic': InterviewMicApi
+    'interview-camera': InterviewCameraApi
     'focus-browser': FocusBrowserApi
   }
 }
@@ -66,4 +73,30 @@ declare module './ipc-ext/index' {
 export type StudyBackupApi = {
   exportStudyBackup: () => Promise<BackupExportResult>
   restoreStudyBackup: () => Promise<BackupRestoreResult>
+}
+
+export type PlayerSource = 'youtube' | 'music'
+export type PlayerResult = { source: PlayerSource; videoId: string; title: string }
+export type PlayerState = PlayerResult & { playing: boolean; locked: boolean }
+
+/** Commands reject on invalid input or failure. No active player returns null. */
+export type PlayerApi = {
+  search(source: PlayerSource, query: string): Promise<PlayerResult[]>
+  open(source: PlayerSource, videoId: string): Promise<PlayerState | null>
+  play(): Promise<PlayerState | null>
+  pause(): Promise<PlayerState | null>
+  next(): Promise<PlayerState | null>
+  nowPlaying(): Promise<PlayerState | null>
+}
+
+export type DesktopPlayerApi = PlayerApi & {
+  shorts(enabled?: boolean): Promise<boolean>
+  display(source: PlayerSource, bounds: Bounds | null): Promise<void>
+  stop(): Promise<void>
+}
+
+declare module './ipc-ext/index' {
+  interface IpcExtensions {
+    player: DesktopPlayerApi
+  }
 }
