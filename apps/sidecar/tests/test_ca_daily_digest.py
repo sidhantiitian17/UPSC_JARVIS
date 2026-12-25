@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from jarvis.app import create_app
 from jarvis.current_affairs.digest import Headline, merge
 from jarvis.current_affairs.feeds import Entry
-from jarvis.current_affairs.service import remember_fetched, save_entries
+from jarvis.current_affairs.service import insert_entries, remember_fetched, save_entries
 from jarvis.db.migrate import transaction
 from jarvis.llm import policy
 from jarvis.llm.types import ProviderResult
@@ -68,9 +68,12 @@ class App:
         key = url.replace("www.pib", "pib")
         at = datetime.combine(date.fromisoformat(day), datetime.min.time(), UTC).replace(hour=hour)
         entry = Entry(title, url, key, at.isoformat(timespec="seconds"), summary)
-        save_entries(self.conn, source, [entry])
-        if summary is not None:
+        if summary is None:
+            save_entries(self.conn, source, [entry])
+        else:
+            # A summary only comes from a publisher check, which also records the headline's origin.
             with transaction(self.conn):
+                insert_entries(self.conn, source, [entry], publisher=True)
                 remember_fetched(self.conn, source, [entry], at.isoformat())
         return {"source_id": source, "url": url}
 
@@ -527,6 +530,20 @@ def test_busy_day_window_keeps_its_most_relevant_fifty(app):
         app.news(f"Minister visits town number {n}", hour=5)
     items = app.call("POST", "/reading", {"day": DAY}, 201)["items"]
     assert len(items) == 50 and items[0]["title"] == "Supreme Court hears petition"
+
+
+@pytest.mark.parametrize(
+    ("summary", "origin"), [(None, "owner_supplied_snapshot"), ("Brief", "publisher_feed")]
+)
+def test_related_headline_quarantine_preserves_origin(app, summary, origin):
+    ref = app.news("Supreme Court hears petition", summary)
+    assert app.call("POST", "/related", ref)["provenance"] == origin
+    body = {"kind": "digest", "target": ref["url"]}
+    report = app.client.post("/platform/reports", headers=H, json=body)
+    assert report.is_success
+    app.call("POST", "/related", ref, status=404)
+    assert app.client.post(f"/platform/reports/{report.json()['id']}/fixed", headers=H).is_success
+    assert app.call("POST", "/related", ref)["provenance"] == origin
 
 
 def test_report_digest_invalidates_open_quiz(app):

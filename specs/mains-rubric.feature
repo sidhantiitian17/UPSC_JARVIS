@@ -17,3 +17,8 @@ Feature: Versioned Mains practice rubric
     Given an invalid, incomplete, fractional, or stale weight edit
     When the owner attempts to save it
     Then no rubric revision or weights are changed
+
+  Scenario: The rubric loads after the editor heading
+    Given the practice rubric is still loading
+    When the current revision arrives
+    Then the owner can edit Question focus, preview and save the revision
