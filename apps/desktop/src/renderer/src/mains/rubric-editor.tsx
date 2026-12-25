@@ -112,7 +112,8 @@ export function RubricEditor(): React.JSX.Element {
     <Card>
       <h2 className="text-xl font-semibold">Practice rubric</h2>
       <p className="mt-1 text-sm text-muted">
-        These weights guide self-review, not official UPSC marking. No AI provider is needed.
+        These weights guide self-review and any AI practice score, not official UPSC marking. No AI
+        provider is needed.
       </p>
       {error && (
         <p role="alert" className="mt-3 text-sm">

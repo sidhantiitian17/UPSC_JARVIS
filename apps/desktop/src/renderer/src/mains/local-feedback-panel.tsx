@@ -3,17 +3,24 @@ import type { components } from '@jarvis/shared'
 import { ApiError, api } from '../api/client'
 import { Button } from '../components/ui/button'
 import type { Attempt } from './attempt-forms'
+import { AnswerEvaluation } from './evaluation-view'
 
 type Status = components['schemas']['MainsFeedbackStatus']
 type Feedback = components['schemas']['MainsFeedbackOut']
 
-export function LocalFeedbackPanel({
-  attempt,
-  disabled
-}: {
-  attempt: Attempt
-  disabled: boolean
-}): React.JSX.Element {
+type Props = { attempt: Attempt; disabled: boolean }
+
+export function LocalFeedbackPanel({ attempt, disabled }: Props): React.JSX.Element {
+  return (
+    <>
+      <AnswerEvaluation attemptId={attempt.id} disabled={disabled} />
+      <RevisionHints attempt={attempt} disabled={disabled} />
+    </>
+  )
+}
+
+/** The older single-model hints. They need their own approved local model, so most setups never see them. */
+function RevisionHints({ attempt, disabled }: Props): React.JSX.Element {
   const [status, setStatus] = useState<Status | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -53,9 +60,12 @@ export function LocalFeedbackPanel({
       : null
   if (!target)
     return (
-      <p className="mt-3 text-sm text-muted">
-        {error || 'Local AI feedback is not enabled. Self-review works offline.'}
-      </p>
+      <details className="mt-3 text-sm text-muted">
+        <summary className="cursor-pointer">Separate local revision hints</summary>
+        <p className="mt-1">
+          {error || 'This kind of local AI feedback is not enabled. Self-review works offline.'}
+        </p>
+      </details>
     )
 
   const send = async (): Promise<void> => {

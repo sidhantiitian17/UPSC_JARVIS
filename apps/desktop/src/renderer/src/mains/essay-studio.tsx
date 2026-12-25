@@ -151,6 +151,7 @@ export function EssayStudio({
       <h3 className="font-semibold">Essay Studio · brainstorm map</h3>
       <p className="text-sm text-muted">
         Use your own outline above. This map mirrors your writing, not model-generated arguments.
+        For feedback on a whole essay, use “Check a written essay” at the end of this page.
       </p>
       <ol className="grid gap-2 sm:grid-cols-2" aria-label="Essay argument map">
         {fields.map((field, i) => (

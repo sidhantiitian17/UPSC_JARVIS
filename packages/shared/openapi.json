@@ -836,6 +836,94 @@
         "title": "AnnotationUpdate",
         "type": "object"
       },
+      "AnswerCheck": {
+        "properties": {
+          "dimension": {
+            "enum": [
+              "directive",
+              "introduction",
+              "body",
+              "conclusion",
+              "language",
+              "facts",
+              "diagram",
+              "word_limit"
+            ],
+            "title": "Dimension",
+            "type": "string"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "look",
+              "info"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dimension",
+          "status",
+          "text"
+        ],
+        "title": "AnswerCheck",
+        "type": "object"
+      },
+      "AnswerChecks": {
+        "properties": {
+          "directives": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Directives",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerCheck"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "word_count": {
+            "title": "Word Count",
+            "type": "integer"
+          },
+          "words_max": {
+            "title": "Words Max",
+            "type": "integer"
+          },
+          "words_min": {
+            "title": "Words Min",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "word_count",
+          "words_min",
+          "words_max",
+          "directives",
+          "items"
+        ],
+        "title": "AnswerChecks",
+        "type": "object"
+      },
       "AnswerIn": {
         "properties": {
           "chosen_index": {
@@ -4940,6 +5028,44 @@
         "title": "ConsentView",
         "type": "object"
       },
+      "CriterionScore": {
+        "properties": {
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "median": {
+            "title": "Median",
+            "type": "number"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "weight": {
+            "title": "Weight",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "weight",
+          "low",
+          "median",
+          "high"
+        ],
+        "title": "CriterionScore",
+        "type": "object"
+      },
       "CsatChoiceIn": {
         "additionalProperties": false,
         "properties": {
@@ -6930,6 +7056,29 @@
         "title": "EndIn",
         "type": "object"
       },
+      "EssayCheckIn": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "maxLength": 16000,
+            "minLength": 1,
+            "title": "Answer",
+            "type": "string"
+          },
+          "prompt": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt",
+          "answer"
+        ],
+        "title": "EssayCheckIn",
+        "type": "object"
+      },
       "EssayPreviewOut": {
         "properties": {
           "distinct_outline_lines": {
@@ -7105,6 +7254,150 @@
           "items"
         ],
         "title": "Estimates",
+        "type": "object"
+      },
+      "EvaluationItem": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "median": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "words": {
+            "title": "Words",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "prompt",
+          "words",
+          "created_at",
+          "median"
+        ],
+        "title": "EvaluationItem",
+        "type": "object"
+      },
+      "EvaluationList": {
+        "properties": {
+          "essays": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluationItem"
+            },
+            "maxItems": 50,
+            "title": "Essays",
+            "type": "array"
+          }
+        },
+        "required": [
+          "essays"
+        ],
+        "title": "EvaluationList",
+        "type": "object"
+      },
+      "EvaluationOut": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "attempt_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt Id"
+          },
+          "checks": {
+            "$ref": "#/components/schemas/AnswerChecks"
+          },
+          "feedback": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Feedback"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "kind": {
+            "enum": [
+              "answer",
+              "essay"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "checks",
+              "running",
+              "done",
+              "stopped"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "steps_done": {
+            "title": "Steps Done",
+            "type": "integer"
+          },
+          "steps_total": {
+            "title": "Steps Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "attempt_id",
+          "prompt",
+          "answer",
+          "state",
+          "steps_done",
+          "steps_total",
+          "checks",
+          "feedback"
+        ],
+        "title": "EvaluationOut",
         "type": "object"
       },
       "Event": {
@@ -7661,6 +7954,94 @@
           "duplicate_count"
         ],
         "title": "ExternalMockSaveOut",
+        "type": "object"
+      },
+      "FactFlag": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "figure",
+              "date",
+              "law",
+              "name",
+              "event",
+              "claim"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "quote",
+          "text"
+        ],
+        "title": "FactFlag",
+        "type": "object"
+      },
+      "Feedback": {
+        "properties": {
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/FactFlag"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "parts": {
+            "default": 1,
+            "title": "Parts",
+            "type": "integer"
+          },
+          "remarks": {
+            "items": {
+              "$ref": "#/components/schemas/Remark"
+            },
+            "title": "Remarks",
+            "type": "array"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PracticeScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "score",
+          "remarks",
+          "facts",
+          "parts",
+          "notes",
+          "models"
+        ],
+        "title": "Feedback",
         "type": "object"
       },
       "FocusSummaryOut": {
@@ -15490,6 +15871,68 @@
         "title": "PracticeQueueOut",
         "type": "object"
       },
+      "PracticeScore": {
+        "properties": {
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/CriterionScore"
+            },
+            "title": "Criteria",
+            "type": "array"
+          },
+          "deduction_pct": {
+            "maximum": 25.0,
+            "minimum": 0.0,
+            "title": "Deduction Pct",
+            "type": "number"
+          },
+          "high": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "High",
+            "type": "number"
+          },
+          "label": {
+            "const": "practice score",
+            "default": "practice score",
+            "title": "Label",
+            "type": "string"
+          },
+          "low": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Low",
+            "type": "number"
+          },
+          "median": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Median",
+            "type": "number"
+          },
+          "passes": {
+            "maximum": 3.0,
+            "minimum": 2.0,
+            "title": "Passes",
+            "type": "integer"
+          },
+          "wide": {
+            "title": "Wide",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "low",
+          "median",
+          "high",
+          "passes",
+          "deduction_pct",
+          "wide",
+          "criteria"
+        ],
+        "title": "PracticeScore",
+        "type": "object"
+      },
       "PracticeSourcesOut": {
         "properties": {
           "attempt_id": {
@@ -17778,6 +18221,45 @@
           "kept_linked"
         ],
         "title": "ReloadOut",
+        "type": "object"
+      },
+      "Remark": {
+        "properties": {
+          "comment": {
+            "title": "Comment",
+            "type": "string"
+          },
+          "dimension": {
+            "enum": [
+              "introduction",
+              "body",
+              "conclusion",
+              "language",
+              "diagram"
+            ],
+            "title": "Dimension",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "strength",
+              "improve"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dimension",
+          "kind",
+          "quote",
+          "comment"
+        ],
+        "title": "Remark",
         "type": "object"
       },
       "Remove": {
@@ -35351,6 +35833,278 @@
           }
         },
         "summary": "Save Ethics Case",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/evaluations/attempts/{attempt_id}": {
+      "get": {
+        "description": "Code checks, and the saved AI feedback if there is any. Sends nothing.",
+        "operationId": "attempt_mains_evaluations_attempts__attempt_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Attempt Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Attempt",
+        "tags": [
+          "mains"
+        ]
+      },
+      "post": {
+        "description": "Start AI feedback in the background; read it with GET.",
+        "operationId": "start_attempt_mains_evaluations_attempts__attempt_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Attempt Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Attempt",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/evaluations/essays": {
+      "get": {
+        "operationId": "essays_mains_evaluations_essays_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Essays",
+        "tags": [
+          "mains"
+        ]
+      },
+      "post": {
+        "description": "Save an essay on this PC and run the code checks. Sends nothing.",
+        "operationId": "add_essay_mains_evaluations_essays_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EssayCheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Essay",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/evaluations/{evaluation_id}": {
+      "delete": {
+        "operationId": "delete_mains_evaluations__evaluation_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Evaluation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete",
+        "tags": [
+          "mains"
+        ]
+      },
+      "get": {
+        "operationId": "get_mains_evaluations__evaluation_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Evaluation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/evaluations/{evaluation_id}/feedback": {
+      "post": {
+        "operationId": "start_mains_evaluations__evaluation_id__feedback_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Evaluation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start",
         "tags": [
           "mains"
         ]

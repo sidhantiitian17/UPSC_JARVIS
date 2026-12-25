@@ -1,0 +1,166 @@
+[
+  {
+    "id": "mains-grounded",
+    "task": "mains_eval",
+    "prompt_version": "v1",
+    "source_text": "Discuss the role of self-help groups in rural credit.\n\nSelf-help groups pool small savings and lend to members without collateral.\n\nThe bank linkage programme began in 1992 and now covers most districts. However, repayment falls when members migrate for work.\n\nGroups therefore need portable accounts and steady training to keep credit flowing.",
+    "canned": {
+      "remarks": [
+        {
+          "dimension": "introduction",
+          "kind": "strength",
+          "quote": "pool small savings and lend to members",
+          "comment": "Defines the groups in one line."
+        },
+        {
+          "dimension": "conclusion",
+          "kind": "improve",
+          "quote": "portable accounts and steady training",
+          "comment": "Say who should provide the training."
+        }
+      ],
+      "doubtful_facts": [
+        {
+          "kind": "date",
+          "quote": "programme began in 1992"
+        }
+      ]
+    }
+  },
+  {
+    "id": "mains-invented-quote",
+    "task": "mains_eval",
+    "prompt_version": "v1",
+    "source_text": "Discuss the role of self-help groups in rural credit.\n\nSelf-help groups pool small savings and lend to members without collateral.\n\nThe bank linkage programme began in 1992 and now covers most districts. However, repayment falls when members migrate for work.\n\nGroups therefore need portable accounts and steady training to keep credit flowing.",
+    "canned": {
+      "remarks": [
+        {
+          "dimension": "conclusion",
+          "kind": "improve",
+          "quote": "portable accounts and steady training",
+          "comment": "Say who should provide the training."
+        },
+        {
+          "dimension": "body",
+          "kind": "improve",
+          "quote": "groups have transformed rural banking",
+          "comment": "Give evidence for this."
+        }
+      ],
+      "doubtful_facts": []
+    },
+    "expect_pass": false,
+    "expect_reason": "not verbatim"
+  },
+  {
+    "id": "mains-states-marks",
+    "task": "mains_eval",
+    "prompt_version": "v1",
+    "source_text": "Discuss the role of self-help groups in rural credit.\n\nSelf-help groups pool small savings and lend to members without collateral.\n\nThe bank linkage programme began in 1992 and now covers most districts. However, repayment falls when members migrate for work.\n\nGroups therefore need portable accounts and steady training to keep credit flowing.",
+    "canned": {
+      "remarks": [
+        {
+          "dimension": "conclusion",
+          "kind": "improve",
+          "quote": "portable accounts and steady training",
+          "comment": "Say who should provide the training."
+        },
+        {
+          "dimension": "body",
+          "kind": "improve",
+          "quote": "repayment falls when members migrate",
+          "comment": "This costs you 3 marks."
+        }
+      ],
+      "doubtful_facts": []
+    },
+    "expect_pass": false,
+    "expect_reason": "states marks"
+  },
+  {
+    "id": "mains-declares-fact-wrong",
+    "task": "mains_eval",
+    "prompt_version": "v1",
+    "source_text": "Discuss the role of self-help groups in rural credit.\n\nSelf-help groups pool small savings and lend to members without collateral.\n\nThe bank linkage programme began in 1992 and now covers most districts. However, repayment falls when members migrate for work.\n\nGroups therefore need portable accounts and steady training to keep credit flowing.",
+    "canned": {
+      "remarks": [
+        {
+          "dimension": "conclusion",
+          "kind": "improve",
+          "quote": "portable accounts and steady training",
+          "comment": "Say who should provide the training."
+        },
+        {
+          "dimension": "body",
+          "kind": "improve",
+          "quote": "programme began in 1992",
+          "comment": "This date is incorrect."
+        }
+      ],
+      "doubtful_facts": []
+    },
+    "expect_pass": false,
+    "expect_reason": "declares a fact wrong"
+  },
+  {
+    "id": "mains-only-praise",
+    "task": "mains_eval",
+    "prompt_version": "v1",
+    "source_text": "Discuss the role of self-help groups in rural credit.\n\nSelf-help groups pool small savings and lend to members without collateral.\n\nThe bank linkage programme began in 1992 and now covers most districts. However, repayment falls when members migrate for work.\n\nGroups therefore need portable accounts and steady training to keep credit flowing.",
+    "canned": {
+      "remarks": [
+        {
+          "dimension": "body",
+          "kind": "strength",
+          "quote": "repayment falls when members migrate",
+          "comment": "Names a real limit."
+        }
+      ],
+      "doubtful_facts": []
+    },
+    "expect_pass": false,
+    "expect_reason": "no improvement"
+  },
+  {
+    "id": "essay-grounded",
+    "task": "essay_eval",
+    "prompt_version": "v1",
+    "source_text": "Technology is a good servant but a poor master.\n\nA tool obeys the hand that holds it, until the hand forgets how to work without it.\n\nThe printing press spread learning across Europe, yet it also spread rumour. The same is true of the phone in a student's pocket.\n\nA society stays the master when it teaches people to choose, not merely to use.",
+    "canned": {
+      "remarks": [
+        {
+          "dimension": "introduction",
+          "kind": "strength",
+          "quote": "A tool obeys the hand that holds it",
+          "comment": "A clear image that sets up the theme."
+        },
+        {
+          "dimension": "body",
+          "kind": "improve",
+          "quote": "it also spread rumour",
+          "comment": "Add one example and link it to the present."
+        }
+      ],
+      "doubtful_facts": []
+    }
+  },
+  {
+    "id": "essay-invented-quote",
+    "task": "essay_eval",
+    "prompt_version": "v1",
+    "source_text": "Technology is a good servant but a poor master.\n\nA tool obeys the hand that holds it, until the hand forgets how to work without it.\n\nThe printing press spread learning across Europe, yet it also spread rumour. The same is true of the phone in a student's pocket.\n\nA society stays the master when it teaches people to choose, not merely to use.",
+    "canned": {
+      "remarks": [
+        {
+          "dimension": "body",
+          "kind": "improve",
+          "quote": "the internet has changed everything we do",
+          "comment": "Too broad."
+        }
+      ],
+      "doubtful_facts": []
+    },
+    "expect_pass": false,
+    "expect_reason": "not verbatim"
+  }
+]
