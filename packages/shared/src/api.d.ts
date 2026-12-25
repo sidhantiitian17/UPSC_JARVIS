@@ -4740,6 +4740,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pyq/topic-trends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Topic Trends */
+        get: operations["get_topic_trends_pyq_topic_trends_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pyq/traps/stats": {
         parameters: {
             query?: never;
@@ -7018,6 +7035,12 @@ export interface components {
         CandidateThemesOut: {
             /** Enough Data */
             enough_data: boolean;
+            /**
+             * Level
+             * @default microtheme
+             * @enum {string}
+             */
+            level: "microtheme" | "topic";
             /** Multi Tagged Questions */
             multi_tagged_questions: number;
             /** Omitted Themes */
@@ -13953,6 +13976,46 @@ export interface components {
             saved: components["schemas"]["ConfirmedTopicPlan"] | null;
             /** Saved Authority Matches */
             saved_authority_matches?: boolean | null;
+        };
+        /** TopicTrend */
+        TopicTrend: {
+            /** Counts By Year */
+            counts_by_year: {
+                [key: string]: number;
+            };
+            /** Id */
+            id: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "topic" | "subject";
+            /** Share Pct */
+            share_pct: number;
+            /** Subject Title */
+            subject_title: string | null;
+            /** Title */
+            title: string;
+            /** Total */
+            total: number;
+        };
+        /** TopicTrendsOut */
+        TopicTrendsOut: {
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "topic" | "subject";
+            /** Questions With Text */
+            questions_with_text: number;
+            /** Rows */
+            rows: components["schemas"]["TopicTrend"][];
+            /** Tagged Pct */
+            tagged_pct: number | null;
+            /** Tagged Questions */
+            tagged_questions: number;
+            /** Years */
+            years: number[];
         };
         /** TotalsOut */
         TotalsOut: {
@@ -25650,6 +25713,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_topic_trends_pyq_topic_trends_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicTrendsOut"];
                 };
             };
         };
