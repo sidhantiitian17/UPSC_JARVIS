@@ -258,3 +258,43 @@ def test_the_daily_switch_and_privacy(app):
     assert PRIVACY.count(app.state.conn) == 1
     PRIVACY.clear(app.state.conn)
     assert PRIVACY.count(app.state.conn) == 0 and app.feed()["items"] == []
+
+
+def _clear(app):
+    with app.state.lock:
+        lecture_feed.clear(app.state.conn)
+
+
+@pytest.mark.parametrize("step", ["channels", "search", "videos", "ai"])
+@pytest.mark.parametrize("daily", [False, True])
+def test_clearing_while_it_is_prepared_stops_it_and_nothing_comes_back(app, monkeypatch, step, daily):
+    app.youtube.add("good")
+    app.youtube.add("next", "Fundamental Rights part two")
+    app.prepare()
+    app.youtube.asked.clear(), app.judged.clear()
+
+    def cleared():
+        _clear(app)
+        if daily:  # a new setting after the clear must not let the old run write again
+            lecture_feed.set_auto(app.state, True)
+
+    answer = YouTube.__call__
+
+    def reply(self, request):
+        result = answer(self, request)
+        if self.asked[-1][0] == step:
+            cleared()
+        return result
+
+    monkeypatch.setattr(YouTube, "__call__", reply)
+    app.answer = lambda _: (step == "ai" and cleared()) or {"relevant": True}
+    assert "cleared" in app.prepare(status=409)["detail"]
+    order = ["channels", "search", "videos"]
+    done = order if step == "ai" else order[: order.index(step) + 1]
+    assert [kind for kind, _ in app.youtube.asked] == done
+    assert len(app.judged) == (step == "ai")
+    assert lecture_feed.count(app.state.conn) == 0
+    assert app.feed() == {"items": [], "problem": None, "prepared": False, "auto": daily}
+    monkeypatch.setattr(YouTube, "__call__", answer)
+    app.answer = {"relevant": True}
+    assert app.ids() == ["good", "next"]  # asking again works

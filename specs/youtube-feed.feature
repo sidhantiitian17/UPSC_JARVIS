@@ -36,3 +36,8 @@ Feature: The YouTube home that JARVIS prepares
   Scenario: Open a video
     When I choose a video in the feed
     Then it opens in the JARVIS player, where the lecture gate still applies
+
+  Scenario: Clear the feed while it is being prepared
+    Given YouTube or Study AI has not answered yet
+    When the owner clears the YouTube feed
+    Then nothing more is sent, the late answer is dropped and the feed stays empty

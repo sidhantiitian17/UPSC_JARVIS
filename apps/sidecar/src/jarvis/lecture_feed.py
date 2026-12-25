@@ -10,7 +10,9 @@ import json
 import re
 import sqlite3
 import threading
+from collections.abc import Callable
 from datetime import UTC, date, datetime
+from secrets import token_hex
 from urllib.parse import unquote
 
 from fastapi import HTTPException
@@ -52,6 +54,8 @@ COMMON = frozenset(
     "related role salient significant some study syllabus their them these this topics types upsc various "
     "with world".split()
 )
+Params = dict[str, str | int]
+Ask = Callable[[str, Params], list[dict]]
 SCHEMA = {
     "type": "object",
     "properties": {"relevant": {"type": "boolean"}},
@@ -91,6 +95,7 @@ class Saved(BaseModel):
     day: str = ""
     items: list[Kept] = Field(default_factory=list)
     problem: str | None = None
+    run: str = Field(default="", description="The run that may write here. Clearing the feed removes it")
 
 
 class FeedItem(BaseModel):
@@ -124,6 +129,15 @@ def _change(state: AppState, **values: object) -> None:
     with state.lock, transaction(state.conn):
         saved = load(state.conn).model_copy(update=values)
         state.conn.execute("insert or replace into setting values (?,?)", (KEY, saved.model_dump_json()))
+
+
+def _still_wanted(state: AppState, run: str) -> None:
+    """Stop a run whose feed was cleared meanwhile. Called before each outside call and before saving."""
+    with state.lock:
+        if load(state.conn).run != run:
+            raise HTTPException(
+                409, "The feed was cleared while it was being prepared, so nothing was saved."
+            )
 
 
 def set_auto(state: AppState, on: bool) -> None:
@@ -215,7 +229,7 @@ def _seconds(value: str) -> int | None:
     return hours * 3600 + minutes * 60 + seconds
 
 
-def _items(key: str, kind: str, params: dict[str, str | int]) -> list[dict]:
+def _items(key: str, kind: str, params: Params) -> list[dict]:
     data = lecture_search.fetch(key, API + kind, params, limit=MAX_DETAILS_BYTES)
     try:
         rows = json.loads(data).get("items", [])
@@ -226,10 +240,10 @@ def _items(key: str, kind: str, params: dict[str, str | int]) -> list[dict]:
     raise SearchUnavailable("YouTube returned invalid search metadata")
 
 
-def _channel_id(key: str, source: str) -> str | None:
+def _channel_id(ask: Ask, source: str) -> str | None:
     if CHANNEL.fullmatch(source):
         return source
-    rows = _items(key, "channels", {"part": "id", "forHandle": unquote(source), "fields": "items(id)"})
+    rows = ask("channels", {"part": "id", "forHandle": unquote(source), "fields": "items(id)"})
     found = rows[0].get("id") if len(rows) == 1 else None
     return found if isinstance(found, str) and CHANNEL.fullmatch(found) else None
 
@@ -267,11 +281,11 @@ def _candidate(row: dict, topics: list[Topic], channels: dict[str, str]) -> tupl
         return None
 
 
-def _search(state: AppState, key: str, sources: list[str], topics: list[Topic]) -> list[tuple[Kept, str]]:
+def _search(state: AppState, ask: Ask, sources: list[str], topics: list[Topic]) -> list[tuple[Kept, str]]:
     turn = date.fromisoformat(today()).toordinal() % len(sources)
     channels: dict[str, str] = {}
     for source in (sources[turn:] + sources[:turn])[:MAX_CHANNELS]:
-        if channel := _channel_id(key, source):
+        if channel := _channel_id(ask, source):
             channels.setdefault(channel, source)
     asked: dict[str, list[Topic]] = {}
     pairs = [(c, t) for c in channels for t in topics][:MAX_SEARCHES]
@@ -291,7 +305,7 @@ def _search(state: AppState, key: str, sources: list[str], topics: list[Topic]) 
             "safeSearch": "strict",
             "fields": "items(id/videoId)",
         }
-        for row in _items(key, "search", query):
+        for row in ask("search", query):
             video = row["id"].get("videoId") if isinstance(row.get("id"), dict) else None
             if isinstance(video, str) and VIDEO.fullmatch(video):
                 asked.setdefault(video, []).append(topic)
@@ -300,7 +314,7 @@ def _search(state: AppState, key: str, sources: list[str], topics: list[Topic]) 
     snippet = "title,description,channelId,channelTitle,liveBroadcastContent"
     fields = f"items(id,contentDetails/duration,snippet({snippet}))"
     ids = ",".join(list(asked)[:50])
-    rows = _items(key, "videos", {"part": "snippet,contentDetails", "id": ids, "fields": fields})
+    rows = ask("videos", {"part": "snippet,contentDetails", "id": ids, "fields": fields})
     found = (_candidate(row, asked.get(str(row.get("id")), []), channels) for row in rows)
     return [item for item in found if item]
 
@@ -338,29 +352,40 @@ def prepare(state: AppState, shorts: bool) -> Feed:
         with state.lock:
             key = state.secrets.get(SECRET_NAME)
             sources, topics = _allowed(state.conn), todays_topics(state)
-            saved = load(state.conn)
+            saved, run = load(state.conn), token_hex(8)
+            _change(state, run=run)
         kept = saved.items if saved.day == today() else []
         problem = _missing(state, key, sources, topics)
         if problem is None:
-            _change(state, tried=today())
+            with state.lock:
+                _still_wanted(state, run)
+                _change(state, tried=today())
+
+            def ask(kind: str, params: Params) -> list[dict]:
+                _still_wanted(state, run)
+                return _items(key, kind, params)
+
             try:
-                found = _search(state, key, sources, topics)
+                found = _search(state, ask, sources, topics)
             except SearchUnavailable as error:
                 raise HTTPException(502, str(error)) from None
-            kept, problem = _check(state, [f for f in found if shorts or not f[0].short])
-        _change(state, day=today(), items=kept, problem=problem)
+            kept, problem = _check(state, run, [f for f in found if shorts or not f[0].short])
+        with state.lock:
+            _still_wanted(state, run)
+            _change(state, day=today(), items=kept, problem=problem)
         return view(state, shorts)
     finally:
         _building.release()
 
 
-def _check(state: AppState, found: list[tuple[Kept, str]]) -> tuple[list[Kept], str | None]:
+def _check(state: AppState, run: str, found: list[tuple[Kept, str]]) -> tuple[list[Kept], str | None]:
     kept: list[Kept] = []
     for item, about in found[:MAX_JUDGED]:
         if len(kept) == MAX_ITEMS:
             break
         if any(secret in f"{item.title} {item.channel} {about}" for secret in state.secrets.values()):
             continue
+        _still_wanted(state, run)
         try:
             if _relevant(state, item, about):
                 kept.append(item)
