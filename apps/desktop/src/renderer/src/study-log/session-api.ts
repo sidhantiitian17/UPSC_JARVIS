@@ -1,9 +1,20 @@
 import type { components } from '@jarvis/shared'
-import { api, type StudySession } from '../api/client'
+import { ApiError, api, type StudySession } from '../api/client'
 import { pausesUntil, type TimerState } from '../timer/timer-machine'
 
 export type Quality = components['schemas']['Quality']
 export type PauseLog = components['schemas']['PauseLog']
+export type StudyLog = components['schemas']['StudyLogOut']
+export type LogEntry = components['schemas']['LogEntry']
+export type StudyLogCsv = components['schemas']['StudyLogCsv']
+
+export function problem(error: unknown): string {
+  const detail =
+    error instanceof ApiError ? (error.body as { detail?: unknown } | null)?.detail : null
+  if (typeof detail === 'string') return detail
+  if (detail && typeof detail === 'object' && 'message' in detail) return String(detail.message)
+  return 'That did not work. Check that the local service is running, then try again.'
+}
 
 /** The pause record of the running focus block, or undefined when no focus timer ran. */
 export function pauseLog(timer: TimerState, now: number): PauseLog | undefined {
