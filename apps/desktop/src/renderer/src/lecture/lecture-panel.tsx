@@ -1,0 +1,105 @@
+import { useState, useEffect } from 'react'
+import type { LectureApi, LecturePage } from '@jarvis/shared'
+import { api } from '../api/client'
+import { Button } from '../components/ui/button'
+
+export function LecturePanel(): React.JSX.Element {
+  const browser = window.jarvis?.ext?.lecture
+  return browser ? <Panel browser={browser} /> : <aside />
+}
+function Panel({ browser }: { browser: LectureApi }): React.JSX.Element {
+  const [page, setPage] = useState<LecturePage | null>(null)
+  useEffect(() => {
+    let stopped = false
+    let timer: ReturnType<typeof setTimeout>
+    async function refresh(): Promise<void> {
+      const next = await browser.lecture().catch(() => null)
+      if (stopped) return
+      setPage(next)
+      timer = setTimeout(refresh, 750)
+    }
+    void refresh()
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+    }
+  }, [browser])
+  return (
+    <aside className="grid max-h-[calc(100vh-220px)] content-start gap-3 overflow-auto rounded-lg border border-line bg-surface p-4 text-sm">
+      {page ? (
+        <Gate key={page.id} page={page} browser={browser} />
+      ) : (
+        <p className="text-muted">Open a YouTube lecture for study tools.</p>
+      )}
+    </aside>
+  )
+}
+
+function Gate({ page, browser }: { page: LecturePage; browser: LectureApi }): React.JSX.Element {
+  const [sources, setSources] = useState<string[] | null>(null)
+  const [status, setStatus] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    void api<string[]>('GET', '/lectures/sources').then(setSources, () =>
+      setStatus('Sources unavailable')
+    )
+  }, [])
+  async function update(next?: string[]): Promise<void> {
+    setBusy(true)
+    try {
+      if (next) {
+        setSources(await api<string[]>('PUT', '/lectures/sources', next))
+        setStatus('Sources saved')
+      } else setStatus(await browser.check())
+    } catch {
+      setStatus('Could not update. Try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <>
+      <h2 className="text-lg font-semibold">Lecture desk</h2>
+      <p>{page.title}</p>
+      <strong className="text-accent">{page.channel}</strong>
+      {!page.unlocked && (
+        <>
+          <p className="text-muted">
+            Playback is locked. Allow the channel or playlist, then send the title and description
+            to Study AI for a UPSC check.
+          </p>
+          {sources && (
+            <>
+              {page.channel && !sources.includes(page.channel) && (
+                <Button disabled={busy} onClick={() => void update([...sources, page.channel])}>
+                  Allow channel
+                </Button>
+              )}
+              {page.playlist && !sources.includes(page.playlist) && (
+                <Button disabled={busy} onClick={() => void update([...sources, page.playlist])}>
+                  Allow playlist
+                </Button>
+              )}
+              <details>
+                <summary>Allowed sources ({sources.length})</summary>
+                {sources.map((s) => (
+                  <Button
+                    key={s}
+                    disabled={busy}
+                    onClick={() => void update(sources.filter((x) => x !== s))}
+                  >
+                    Remove {s}
+                  </Button>
+                ))}
+              </details>
+            </>
+          )}
+          <Button variant="primary" disabled={busy || !sources} onClick={() => void update()}>
+            Check relevance
+          </Button>
+          <p role="status">{busy ? 'Working…' : status}</p>
+        </>
+      )}
+    </>
+  )
+}
