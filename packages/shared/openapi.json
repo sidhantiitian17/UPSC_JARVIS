@@ -34173,6 +34173,31 @@
         "summary": "Put Setup"
       }
     },
+    "/coverage/heatmap": {
+      "get": {
+        "operationId": "heatmap_coverage_heatmap_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NodeCoverage"
+                  },
+                  "title": "Response Heatmap Coverage Heatmap Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Heatmap",
+        "tags": [
+          "coverage"
+        ]
+      }
+    },
     "/coverage/nodes": {
       "get": {
         "operationId": "nodes_coverage_nodes_get",
