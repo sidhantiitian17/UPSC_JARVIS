@@ -43,3 +43,9 @@ Feature: Decision heads with measured model selection
   Scenario: Teacher labels are audited
     Given labels produced by a teacher LLM
     Then the report includes teacher versus human agreement on the verified subset
+
+  Scenario: Inspect study text offline
+    When I check a prompt against a syllabus topic and source
+    Then syllabus match, literal grounding, relevance, directive and trap each name their decision maker
+    And only explicit permission allows AI to advise on uncertain relevance
+    And invalid or unavailable AI falls back to labelled rules

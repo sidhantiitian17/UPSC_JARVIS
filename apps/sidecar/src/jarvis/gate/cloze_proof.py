@@ -7,9 +7,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from decimal import InvalidOperation
 
-from jarvis.gate.fallback import _CAP, _NUM, _answer_span, _cue_in_remaining_text, _key
+from jarvis.gate.spans import appears, key, kind_of, tidy
 
 PROOF_PREFIX = "recall_proof:"
 PROOF_LENGTH = 64
@@ -23,6 +24,17 @@ def _decode(value: object, limit: int = FIELD_LIMIT) -> str:
     if isinstance(value, str) and len(value) <= limit and len(value.encode("utf-8")) <= limit:
         return value
     raise ValueError("invalid cloze proof field")
+
+
+def _blanks_once(prompt: str, excerpt: str, answer: str, kind: str) -> bool:
+    """The prompt is the excerpt without the answer, and what is left does not show the answer."""
+    pattern = r"\s+".join(re.escape(word) for word in answer.split())
+    return any(
+        prompt == "Fill in the blank: " + tidy(f"{excerpt[: m.start()]}_____{excerpt[m.end() :]}")
+        and not appears(answer, excerpt[: m.start()], kind)
+        and not appears(answer, excerpt[m.end() :], kind)
+        for m in re.finditer(rf"(?<!\w){pattern}(?!\w)", excerpt)
+    )
 
 
 def recall_cloze_proof(
@@ -66,19 +78,12 @@ def recall_cloze_proof(
             or explain != f"From the text: {excerpt}"
         ):
             return None
-        candidate = _answer_span(excerpt)
-        if candidate is None:
-            return None
-        span, kind = candidate
-        blanks = excerpt[: span.start()] + "_____" + excerpt[span.end() :]
-        shape = "Fill in the blank: " + " ".join(blanks.split())
-        pattern = _NUM if kind == "num" else _CAP
+        kind = kind_of(choices[answer_index])
         if (
-            prompt != shape
-            or choices[answer_index] != span.group()
-            or not all(pattern.fullmatch(choice) for choice in choices)
-            or len({_key(choice, kind) for choice in choices}) != 4
-            or _cue_in_remaining_text(excerpt, span, kind)
+            kind is None
+            or any(kind_of(choice) != kind for choice in choices)
+            or len({key(choice, kind) for choice in choices}) != 4
+            or not _blanks_once(prompt, excerpt, choices[answer_index], kind)
         ):
             return None
         record = json.dumps(

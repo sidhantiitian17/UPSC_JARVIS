@@ -51,3 +51,9 @@ Feature: Spaced repetition with FSRS
     Then exactly one updates the schedule and review log
     And later eligible repetitions use a new generation
     And the UI cannot rate twice while a rating is pending
+
+  Scenario: Reversible personal decay
+    Given at least 1000 eligible delayed objective reviews on distinct cards with both outcomes
+    When I request fitting on the earlier 70 percent
+    Then only a lower Brier score than defaults on the later 30 percent enables personal decay
+    And I can restore defaults for future reviews without rewriting due dates

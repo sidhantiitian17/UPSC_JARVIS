@@ -31,8 +31,6 @@ def test_pack_is_deterministic_and_existing_folder_never_touched(tmp_path):
 
 
 def test_fixture_pack_actual_offline_pdf_recall_and_feeds(tmp_path):
-    import re
-
     from fastapi.testclient import TestClient
 
     from jarvis.app import create_app
@@ -80,8 +78,11 @@ def test_fixture_pack_actual_offline_pdf_recall_and_feeds(tmp_path):
         assert question_set["fallback_used"] and len(question_set["questions"]) >= 10
         for q in question_set["questions"]:
             assert "answer_index" not in q and "source_quote" not in q
-            sentence = next(s for s in SENTENCES if re.sub(r"\d+", "_____", s) in q["stem"])
-            answer = re.search(r"\d+", sentence)[0]
+            # The blank may hold a number, a name or a term, so the answer is the option that restores a line.
+            blank = q["stem"].removeprefix("Fill in the blank: ")
+            answer, sentence = next(
+                (o, s) for o in q["options"] for s in SENTENCES if blank.replace("_____", o) == s
+            )
             receipt = client.post(
                 f"/sessions/{sid}/gate/answer",
                 headers=auth,

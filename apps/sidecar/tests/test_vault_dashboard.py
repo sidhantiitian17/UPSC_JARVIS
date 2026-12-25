@@ -7,10 +7,16 @@ from pathlib import Path
 
 import pytest
 
+from jarvis.vault import library_notes
 from tests.test_gate import H
 from tests.test_vault import play, vault_setup
 
 PATH = "/vault/dashboard"
+
+
+@pytest.fixture(autouse=True)
+def notes_at_once(monkeypatch):
+    monkeypatch.setattr(library_notes, "run_later", lambda work: work())
 
 
 def test_preview_is_read_only_and_explicit_save_uses_exact_bytes(tmp_path):

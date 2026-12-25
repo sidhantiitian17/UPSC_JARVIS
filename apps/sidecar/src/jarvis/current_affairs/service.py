@@ -7,6 +7,7 @@ import sqlite3
 from datetime import UTC, date, datetime, time, timedelta, timezone
 
 from jarvis.current_affairs.feeds import Entry, Source
+from jarvis.current_affairs.origin import PROVENANCE_SQL
 from jarvis.current_affairs.related import LINK_KIND, SOURCE_TYPE
 from jarvis.db.migrate import transaction
 
@@ -34,17 +35,21 @@ def save_setting(conn: sqlite3.Connection, key: str, value: dict) -> None:
     )
 
 
-def insert_entries(conn: sqlite3.Connection, source_id: str, entries: list[Entry]) -> int:
+def insert_entries(
+    conn: sqlite3.Connection, source_id: str, entries: list[Entry], *, publisher: bool = False
+) -> int:
     """Caller owns the transaction."""
-    cursor = conn.executemany(
-        """
-        INSERT INTO current_affairs_entry (source_id, url_key, url, title, published_at)
-        VALUES (?, ?, ?, ?, ?)
-        ON CONFLICT (source_id, url_key) DO NOTHING
-        """,
-        [(source_id, entry.url_key, entry.url, entry.title, entry.published_at) for entry in entries],
-    )
-    return cursor.rowcount
+    inserted = 0
+    for entry in entries:
+        cursor = conn.execute(
+            """INSERT INTO current_affairs_entry (source_id, url_key, url, title, published_at)
+            VALUES (?, ?, ?, ?, ?) ON CONFLICT (source_id, url_key) DO NOTHING""",
+            (source_id, entry.url_key, entry.url, entry.title, entry.published_at),
+        )
+        inserted += cursor.rowcount
+        if publisher and cursor.rowcount:
+            conn.execute("INSERT INTO ca_live_origin VALUES (?, ?)", (source_id, entry.url_key))
+    return inserted
 
 
 def save_entries(conn: sqlite3.Connection, source_id: str, entries: list[Entry]) -> int:
@@ -63,19 +68,16 @@ def remember_fetched(conn: sqlite3.Connection, source_id: str, entries: list[Ent
     save_setting(conn, FETCHED_KEY, stored)
 
 
-def _origin(fetched: dict, row: sqlite3.Row) -> dict[str, str | None]:
-    known = fetched.get(row["source_id"])
-    item = known.get(row["url_key"]) if isinstance(known, dict) else None
-    if not isinstance(item, dict):
-        return {"provenance": "owner_supplied_snapshot", "summary": None}
-    summary = item.get("summary")
-    return {"provenance": "publisher_feed", "summary": summary if isinstance(summary, str) else None}
-
-
 def _headline(fetched: dict, sources: dict[str, Source], row: sqlite3.Row) -> dict:
     fields = dict(row)
     fields.pop("url_key")
-    return {**fields, "source_name": sources[row["source_id"]].name, **_origin(fetched, row)}
+    known = fetched.get(row["source_id"])
+    item = known.get(row["url_key"]) if isinstance(known, dict) else None
+    summary = item.get("summary") if isinstance(item, dict) else None
+    fields["summary"] = (
+        summary if isinstance(summary, str) and row["provenance"] == "publisher_feed" else None
+    )
+    return {**fields, "source_name": sources[row["source_id"]].name}
 
 
 def list_entries(
@@ -92,8 +94,8 @@ def list_entries(
     params.append(limit)
     rows = conn.execute(
         f"""
-        SELECT source_id, url_key, url, title, published_at
-        FROM current_affairs_entry {where}
+        SELECT source_id, url_key, url, title, published_at, {PROVENANCE_SQL}
+        FROM current_affairs_entry e {where}
         ORDER BY published_at DESC, url_key ASC, source_id ASC
         LIMIT ?
         """,
@@ -117,7 +119,8 @@ def syllabus_headlines(
     params = (*sources, SOURCE_TYPE, LINK_KIND, node_id)
     total = conn.execute(f"SELECT count(*) FROM current_affairs_entry e WHERE {where}", params).fetchone()[0]
     rows = conn.execute(
-        f"""SELECT source_id,url_key,url,title,published_at FROM current_affairs_entry e WHERE {where}
+        f"""SELECT source_id,url_key,url,title,published_at,{PROVENANCE_SQL}
+        FROM current_affairs_entry e WHERE {where}
         ORDER BY published_at DESC,url_key ASC,source_id ASC LIMIT ? OFFSET ?""",
         (*params, limit, (page - 1) * limit),
     ).fetchall()
@@ -146,7 +149,8 @@ def practice_queue(
     params = (*sources, *bounds, SOURCE_TYPE, LINK_KIND)
     total = conn.execute(f"SELECT count(*) FROM current_affairs_entry e WHERE {where}", params).fetchone()[0]
     rows = conn.execute(
-        f"""SELECT source_id,url_key,url,title,published_at FROM current_affairs_entry e WHERE {where}
+        f"""SELECT source_id,url_key,url,title,published_at,{PROVENANCE_SQL}
+        FROM current_affairs_entry e WHERE {where}
         ORDER BY published_at DESC,url_key ASC,source_id ASC LIMIT ? OFFSET ?""",
         (*params, limit, (page - 1) * limit),
     ).fetchall()

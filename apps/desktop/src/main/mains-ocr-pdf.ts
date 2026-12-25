@@ -19,14 +19,14 @@ const sameVersion = (a: Stats, b: Stats): boolean =>
   b.isFile()
 
 /** Called only with the owner-native dialog result; never from renderer-supplied path. */
-export async function readPickedMainsOcrPdf(picked: string): Promise<MainsOcrPdfResult> {
+async function readPicked(picked: string, limit: number): Promise<MainsOcrPdfResult> {
   try {
-    if (!isAbsolute(picked) || /^(?:\\\\|\/\/)/.test(picked) || !/\.pdf$/i.test(picked))
+    if (!isAbsolute(picked) || /^(?:\\\\|\/\/)/.test(picked) || !/\.(pdf|png|jpe?g)$/i.test(picked))
       return INVALID
     const path = resolve(picked)
     if (!samePath(path, await realpath(path))) return INVALID
     const before = await lstat(path)
-    if (!before.isFile() || before.ino === 0 || before.size < 5 || before.size > LIMIT)
+    if (!before.isFile() || before.ino === 0 || before.size < 5 || before.size > limit)
       return INVALID
     const flags =
       constants.O_RDONLY |
@@ -45,15 +45,53 @@ export async function readPickedMainsOcrPdf(picked: string): Promise<MainsOcrPdf
         read !== before.size ||
         !sameVersion(before, await handle.stat()) ||
         !samePath(path, await realpath(path)) ||
-        !sameVersion(before, await lstat(path)) ||
-        !bytes.subarray(0, 5).equals(Buffer.from('%PDF-'))
+        !sameVersion(before, await lstat(path))
       )
         return INVALID
-      return { kind: 'selected', pdf_base64: bytes.subarray(0, read).toString('base64') }
+      const base64 = bytes.subarray(0, read).toString('base64')
+      if (/\.pdf$/i.test(path) && bytes.subarray(0, 5).equals(Buffer.from('%PDF-')))
+        return { kind: 'selected', pdf_base64: base64 }
+      if (
+        /\.png$/i.test(path) &&
+        read >= 8 &&
+        bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+      )
+        return { kind: 'photos', images: [{ media_type: 'image/png', base64 }] }
+      if (/\.jpe?g$/i.test(path) && bytes.subarray(0, 3).equals(Buffer.from([255, 216, 255])))
+        return { kind: 'photos', images: [{ media_type: 'image/jpeg', base64 }] }
+      return INVALID
     } finally {
       await handle.close()
     }
   } catch {
     return UNAVAILABLE
   }
+}
+
+export async function readPickedMainsOcrPdf(picked: string): Promise<MainsOcrPdfResult> {
+  return /\.pdf$/i.test(picked) ? readPicked(picked, LIMIT) : INVALID
+}
+
+export async function readPickedMainsOcrFiles(picked: string[]): Promise<MainsOcrPdfResult> {
+  if (picked.length === 1 && /\.pdf$/i.test(picked[0])) return readPickedMainsOcrPdf(picked[0])
+  const unique = new Set(
+    picked.map((path) => (process.platform === 'win32' ? path.toLowerCase() : path))
+  )
+  if (
+    picked.length < 1 ||
+    picked.length > 3 ||
+    unique.size !== picked.length ||
+    picked.some((path) => !/\.(png|jpe?g)$/i.test(path))
+  )
+    return INVALID
+  let left = LIMIT
+  const images: Extract<MainsOcrPdfResult, { kind: 'photos' }>['images'] = []
+  for (const path of picked) {
+    const result = await readPicked(path, left)
+    if (result.kind !== 'photos') return INVALID
+    const image = result.images[0]
+    left -= Buffer.byteLength(image.base64, 'base64')
+    images.push(image)
+  }
+  return { kind: 'photos', images }
 }

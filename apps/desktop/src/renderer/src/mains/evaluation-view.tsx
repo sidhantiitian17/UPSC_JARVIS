@@ -30,6 +30,31 @@ function Quote({ text }: { text: string }): React.JSX.Element {
   )
 }
 
+export function RemarkItem({ remark }: { remark: Schemas['Remark'] }): React.JSX.Element {
+  return (
+    <li>
+      <p className="wrap-anywhere">
+        <span className="font-semibold">
+          {remark.kind === 'strength' ? 'AI: works well.' : 'AI: could be better.'}
+        </span>{' '}
+        {remark.comment}
+      </p>
+      <Quote text={remark.quote} />
+    </li>
+  )
+}
+
+export function FactItem({ fact }: { fact: Schemas['FactFlag'] }): React.JSX.Element {
+  return (
+    <li>
+      <p>
+        <span className="font-semibold">AI is not sure.</span> {fact.text}
+      </p>
+      <Quote text={fact.quote} />
+    </li>
+  )
+}
+
 function PracticeScore({ score }: { score: Score }): React.JSX.Element {
   return (
     <section aria-label="Practice score" className="rounded-lg border border-line p-3">
@@ -101,25 +126,10 @@ export function EvaluationView({ value }: { value: Evaluation }): React.JSX.Elem
                 {feedback?.remarks
                   .filter((r) => r.dimension === id)
                   .map((r) => (
-                    <li key={`ai:${r.quote}`}>
-                      <p className="wrap-anywhere">
-                        <span className="font-semibold">
-                          {r.kind === 'strength' ? 'AI: works well.' : 'AI: could be better.'}
-                        </span>{' '}
-                        {r.comment}
-                      </p>
-                      <Quote text={r.quote} />
-                    </li>
+                    <RemarkItem key={`ai:${r.quote}`} remark={r} />
                   ))}
                 {id === 'facts' &&
-                  feedback?.facts.map((f) => (
-                    <li key={`fact:${f.quote}`}>
-                      <p>
-                        <span className="font-semibold">AI is not sure.</span> {f.text}
-                      </p>
-                      <Quote text={f.quote} />
-                    </li>
-                  ))}
+                  feedback?.facts.map((f) => <FactItem key={`fact:${f.quote}`} fact={f} />)}
                 {checks.items
                   .filter((c) => c.dimension === id)
                   .map((c, i) => (

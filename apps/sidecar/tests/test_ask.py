@@ -387,3 +387,13 @@ def test_the_agent_asks_the_books_without_saving_a_chat(app):
     assert (step["action"], step["status"]) == ("library.ask", "done")
     assert step["lines"] == [f"{SPEAKER[0]} (Polity Reader, page 2)"]
     assert app.call("GET", "/ask/chats")["chats"] == []
+
+
+def test_report_answer_blocks_cached_repeat(app):
+    app.local_model()
+    app.script.replies = [reply(SPEAKER), reply(SPEAKER)]
+    turn = app.ask()
+    assert turn["sentences"]
+    body = {"kind": "answer", "target": str(turn["id"])}
+    assert app.client.post("/platform/reports", headers=H, json=body).is_success
+    assert not app.ask()["sentences"]

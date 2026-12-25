@@ -205,3 +205,13 @@ def test_old_unfinished_choices_without_timestamps_preserve_receipt_but_withhold
     assert out["invalidated_reason"] == "missing_timing"
     assert out["items"][0]["choice"] == "b"
     assert finish(client, run) == out and start(client)["run_id"] != run["run_id"]
+
+
+def test_report_invalidates_live_mock(local):
+    client, _ = local
+    run = start(client)
+    body = {"kind": "pyq", "target": run["items"][0]["question_id"]}
+    assert client.post("/platform/reports", json=body).is_success
+    assert choice(client, run, 1, "a").is_error
+    assert finish(client, run)["status"] == "invalidated"
+    assert body["target"] not in {item["question_id"] for item in start(client)["items"]}

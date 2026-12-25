@@ -185,6 +185,12 @@ def _view(conn: sqlite3.Connection, turn: dict, result: dict) -> AskTurn:
         if s["passage"] in passages
     ]
     status: Status = result["status"]
+    if sentences and conn.execute(
+        "select 1 from platform_report r join ask_turn t on t.id=r.target where r.kind='answer' "
+        "and json_extract(t.result_json,'$.sentences')=json(?)",
+        (json.dumps(result["sentences"]),),
+    ).fetchone():
+        sentences = []
     if status == "answered" and not sentences:
         status = "passages"
     return AskTurn(

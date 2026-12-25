@@ -165,6 +165,10 @@ def test_coverage_api(tmp_path):
     assert client.get("/coverage/nodes").status_code == 401
     nodes = client.get("/coverage/nodes", headers=h).json()
     assert any(n["id"] == "gs2.polity" and n["verified_pages"] == 0 for n in nodes)
+    assert client.get("/coverage/heatmap").status_code == 401
+    heatmap = client.get("/coverage/heatmap", headers=h)
+    assert heatmap.status_code == 200 and heatmap.headers["Cache-Control"] == "no-store"
+    assert any(n["id"] == "gs2.polity" and n["percent"] is None for n in heatmap.json())
     d = client.get("/dashboard/today", headers=h).json()
     assert d["verified_minutes_today"] == 0 and len(d["heatmap"]) == 84 and d["next_block"] is None
 
@@ -191,3 +195,45 @@ def test_percentages_roll_up_from_microtheme_targets(conn):
     session(conn, 1, 4, "s.a.1", retention=100)
     rows = {r["id"]: r for r in coverage_nodes(conn)}
     assert [rows[i]["percent"] for i in ("s.a.1", "s.a", "s")] == [50, 50, 50]
+
+
+def test_heatmap_requires_owner_target_and_coherent_receipt(conn):
+    from jarvis.coverage.service import heatmap_nodes
+    from jarvis.syllabus.owner_review import set_target
+
+    set_target(conn, "s.a", 10)
+    sid = session(conn, 3, 5, "s.a", retention=80)
+    conn.execute(
+        "update study_session set started_at=? where id=?",
+        ((NOW - timedelta(hours=1)).isoformat(), sid),
+    )
+    conn.execute("update gate_result set correct=0 where session_id=?", (sid,))
+    rows = {r["id"]: r for r in heatmap_nodes(conn, available=True)}
+    assert rows["s.a"]["percent"] == 0
+    assert rows["s.b"]["percent"] is None and rows["s"]["percent"] is None
+    conn.execute("update gate_result set correct=8 where session_id=?", (sid,))
+    conn.execute(
+        "insert into link(src_type,src_id,dst_type,dst_id,kind) values ('session','bad','node','s.a','tag')"
+    )
+    assert {r["id"]: r for r in heatmap_nodes(conn, available=True)}["s.a"]["percent"] == 24
+    conn.execute("update gate_result set finished_at='2999-01-01T00:00:00+00:00' where session_id=?", (sid,))
+    assert {r["id"]: r for r in heatmap_nodes(conn, available=True)}["s.a"]["percent"] == 0
+    conn.execute("update syllabus_node set target_pages=11 where id='s.a'")
+    assert heatmap_nodes(conn, available=True) == []
+    assert heatmap_nodes(conn, available=False) == []
+
+
+
+def test_heatmap_parent_deduplicates_overlapping_child_pages(conn, tmp_path):
+    from jarvis.coverage.service import heatmap_nodes
+    from jarvis.syllabus.owner_review import set_target
+
+    set_target(conn, "s", 10)
+    sync_ontology(conn, load_ontology(tmp_path))
+    session(conn, 1, 4, "s.a", retention=80)
+    session(conn, 3, 6, "s.b", retention=100)
+    conn.execute("update study_session set started_at=?", ((NOW - timedelta(hours=1)).isoformat(),))
+    rows = {r["id"]: r for r in heatmap_nodes(conn, available=True)}
+    assert rows["s"]["verified_pages"] == 5.6
+    assert rows["s"]["percent"] == 56
+    assert rows["s.a"]["percent"] is None and rows["s.b"]["percent"] is None
