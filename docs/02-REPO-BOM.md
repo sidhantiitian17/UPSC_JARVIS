@@ -149,9 +149,20 @@ PyYAML (MIT, already listed in G) is also used by the syllabus ontology loader (
 | `genanki` 0.13.1 | MIT | Anki `.apkg` export | Pulls `frozendict` (**LGPL-3.0-only**, used unmodified as a separate library), `chevron` (MIT), `cached-property` (BSD) |
 | `telethon` 1.46.0 | MIT | Telegram library (extra `telegram`) | Pulls `pyaes` (MIT), `rsa` (Apache-2.0), `pyasn1` (BSD-2-Clause) |
 | `faster-whisper` 1.2.1 | MIT | Speech to text (extra `audio`) | Pulls `ctranslate2`, `onnxruntime` (MIT), `tokenizers`, `huggingface-hub` (Apache-2.0), `av` (BSD-3-Clause; its wheels bundle FFmpeg libraries with their own LGPL/GPL terms, check before redistributing), `numpy` (BSD), `tqdm` (MPL-2.0 AND MIT). Model weights are downloaded separately and carry their own terms |
+| `numpy` >=1.26 | BSD-3-Clause | Interview signal analysis (audio extra + tests) | Already in faster-whisper; retain bundled library notices for redistribution |
 | `pyinstaller` 6.22.3 | GPL-2.0-or-later with the bootloader exception | Build tool only (group `package`) | The exception allows bundling the built app under other terms |
+| `@ghostery/adblocker` 2.20.3 | MPL-2.0 | Focus Browser network matching only | npm view + package LICENSE; upstream filter lists have separate licences |
 | `@ghostery/adblocker-electron` 2.20.3 | MPL-2.0 | Ad blocking in the focus browser | Pulls `@ghostery/*` (MPL-2.0), `tldts-experimental` (MIT). Filter lists have their own licences |
 | `@mediapipe/tasks-vision` 1.5.0 | Apache-2.0 | On-device camera cues | Model files are downloaded separately; check each model card |
 
 Optional extras: `uv sync --extra audio --extra telegram`. A plain `uv sync` installs neither.
 
+### Offline state outline fallback
+
+[India state boundaries, Admin2](https://github.com/datameet/maps/tree/b3fbbde595310b397a55d718e0958ce249a4fa1f/States)
+by [DataMeet India community](https://datameet.org/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Input SHP SHA-256: `b61ebc11a7487ce1c340d55fc9d0c1a2b63af1f73191fef691c11693c726130d`.
+Adapted to local SVG paths in india-outlines.json: WGS84 longitude/latitude
+from 66°E, 39°N at 10 units per degree, rounded to 0.1 units and simplified
+with Douglas–Peucker (0.42 units); small rings omitted. Not a verified
+official border, suitable for approximate study context only.

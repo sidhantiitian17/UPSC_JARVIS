@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 from pydantic import BaseModel
 
-from jarvis.coverage.service import coverage_nodes, dashboard_today
+from jarvis.coverage.service import coverage_nodes, dashboard_today, heatmap_nodes
 from jarvis.state import AppState
 
 
@@ -47,6 +47,12 @@ def build_router(state: AppState) -> APIRouter:
     def nodes() -> list[dict]:
         with state.lock:
             return coverage_nodes(state.conn)
+
+    @router.get("/coverage/heatmap", response_model=list[NodeCoverage])
+    def heatmap(response: Response) -> list[dict]:
+        response.headers["Cache-Control"] = "no-store"
+        with state.lock:
+            return heatmap_nodes(state.conn, available=state.ontology_available)
 
     @router.get("/dashboard/today", response_model=TodayOut)
     def today() -> dict:

@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from jarvis.current_affairs import digest as daily
 from jarvis.current_affairs import edition
 from jarvis.current_affairs.feeds import Source, canonical_article_url
+from jarvis.current_affairs.origin import PROVENANCE_SQL, Provenance
 from jarvis.current_affairs.related import LINK_KIND, SOURCE_TYPE, HeadlineRef
 from jarvis.current_affairs.service import IST, list_entries
 from jarvis.llm.json_wire import load_wire_json
@@ -120,7 +121,7 @@ class ReadingItem(HeadlineRef):
     title: str
     source_name: str
     published_at: str
-    provenance: Literal["owner_supplied_snapshot"] = "owner_supplied_snapshot"
+    provenance: Provenance
     reviewed: bool
     note: str
     relevance: int = Field(ge=0, le=4)
@@ -252,7 +253,8 @@ def _display(
         if canonical is None:
             continue
         row = conn.execute(
-            "select source_id,url_key,title,url,published_at from current_affairs_entry "
+            f"select source_id,url_key,title,url,published_at,{PROVENANCE_SQL} "
+            "from current_affairs_entry e "
             "where source_id=? and url_key=?",
             (ref.source_id, canonical),
         ).fetchone()
@@ -270,6 +272,7 @@ def _display(
                 published_at=row["published_at"],
                 source_id=ref.source_id,
                 source_name=sources[ref.source_id].name,
+                provenance=row["provenance"],
                 reviewed=review.reviewed,
                 note=review.note,
                 relevance=relevance,

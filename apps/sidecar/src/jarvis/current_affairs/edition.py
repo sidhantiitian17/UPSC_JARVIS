@@ -12,6 +12,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field
 
 from jarvis.current_affairs.feeds import MAX_TITLE_CHARS, Source, canonical_article_url
+from jarvis.current_affairs.origin import PROVENANCE_SQL, Provenance
 from jarvis.current_affairs.related import LINK_KIND, SOURCE_TYPE, HeadlineRef
 from jarvis.syllabus.active_ontology import (
     ActiveNode,
@@ -55,7 +56,7 @@ class EditionHeadline(BaseModel):
     url: str
     title: str
     published_at: str
-    provenance: Literal["owner_supplied_snapshot"] = "owner_supplied_snapshot"
+    provenance: Provenance
 
 
 class EditionPathNode(BaseModel):
@@ -108,7 +109,8 @@ def _link(conn: sqlite3.Connection, sources: dict[str, Source], ref: EditionRef)
         raise EditionConflict("Stored headline identity is no longer authorized.")
     _, url_key = normalized
     row = conn.execute(
-        "select url,title,published_at from current_affairs_entry where source_id=? and url_key=?",
+        f"select url,title,published_at,{PROVENANCE_SQL} from current_affairs_entry e "
+        "where source_id=? and url_key=?",
         (source.id, url_key),
     ).fetchone()
     try:

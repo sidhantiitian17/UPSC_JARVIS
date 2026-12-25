@@ -11,7 +11,7 @@ from jarvis.app import create_app
 from jarvis.current_affairs import fetcher
 from jarvis.current_affairs.feeds import FeedError, load_sources, parse_links
 
-TOKEN = "x" * 32
+TOKEN = "t" * 32
 H = {"Authorization": f"Bearer {TOKEN}"}
 BASE = "/current-affairs"
 PIB, RBI, PRS, UPSC = "pib-press-releases", "rbi-press-releases", "prs-bills", "upsc-whats-new"
@@ -73,6 +73,8 @@ class Web:
 @pytest.fixture
 def web():
     net = Web()
+    for host in ("pib.gov.in", "www.pib.gov.in", "rbi.org.in", "prsindia.org", "www.upsc.gov.in"):
+        net.put(f"https://{host}/robots.txt", "User-agent: *\nAllow: /")
     net.put("https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1", RSS, etag='"v1"')
     net.put("https://rbi.org.in/pressreleases_rss.xml", RBI_RSS)
     net.put("https://prsindia.org/billtrack/field_bill_category/all", PRS_HTML)
@@ -82,6 +84,7 @@ def web():
 
 @pytest.fixture
 def setup(tmp_path, monkeypatch, web):
+    monkeypatch.setattr(fetcher, "APPROVED", {k: str(v.feed_url) for k, v in load_sources().items()})
     now = [datetime(2026, 12, 24, 10, tzinfo=UTC)]
     monkeypatch.setattr("jarvis.routers.current_affairs.notice_time", lambda: now[0])
     monkeypatch.setattr("jarvis.routers.current_affairs.make_fetcher", web.build)
@@ -95,7 +98,7 @@ def turn_on(c, source, confirm=True, enabled=True):
 
 
 def fetch(c, source=None):
-    result = c.post(f"{BASE}/fetch", json={"source_id": source})
+    result = c.post(f"{BASE}/fetch", json={"source_id": source, "opt_in": True})
     assert result.status_code == 200, result.text
     return {row["id"]: row["live"] for row in result.json()["sources"]}
 
@@ -148,7 +151,6 @@ def test_nothing_is_contacted_until_terms_are_confirmed(setup, web):
     c, state, _, _ = setup
     fetch(c)
     fetch(c, PIB)
-    c.app.state.ca_live.check_due()
     assert web.calls == []
     assert c.get(f"{BASE}/sources").json()["live_fetch_enabled"] is False
     assert turn_on(c, PIB, confirm=False).status_code == 422
@@ -170,7 +172,7 @@ def test_nothing_is_contacted_until_terms_are_confirmed(setup, web):
     assert len(web.calls) == count
 
 
-def test_etag_manual_cooldown_and_daily_schedule(setup, web):
+def test_etag_manual_cooldown_and_no_automatic_check(setup, web):
     c, _, now, _ = setup
     turn_on(c, PIB)
     fetch(c)
@@ -186,11 +188,10 @@ def test_etag_manual_cooldown_and_daily_schedule(setup, web):
 
     web.pages["https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1"] = conditional
     now[0] += timedelta(hours=23)
-    c.app.state.ca_live.check_due()
     assert len(web.calls) == count
     now[0] += timedelta(hours=2)
-    c.app.state.ca_live.check_due()
-    live = {r["id"]: r["live"] for r in c.get(f"{BASE}/sources").json()["sources"]}[PIB]
+    assert not seen
+    live = fetch(c)[PIB]
     assert seen == ['"v1"'] and live["error"] is None and live["new_items"] == 0
     assert live["last_success"].startswith("2026-12-25")
 
@@ -230,6 +231,7 @@ def test_retry_after_is_respected_even_for_a_manual_check(setup, web):
     ("robots", "allowed"),
     [
         ("User-agent: *\nDisallow: /", False),
+        ("<html>not robots</html>", False),
         ("User-agent: *\nDisallow: /*.aspx", False),
         ("User-agent: other\nDisallow: /", True),
         ("User-agent: *\nDisallow: /\nAllow: /RssMain.aspx", True),
@@ -248,7 +250,7 @@ def test_robots_rules(setup, web, robots, allowed):
         assert "robots.txt" in live["error"] and web.calls == ["https://pib.gov.in/robots.txt"]
 
 
-@pytest.mark.parametrize("status", [401, 403, 500])
+@pytest.mark.parametrize("status", [401, 403, 404, 410, 500])
 def test_unreadable_robots_stops_the_check(setup, web, status):
     c, *_ = setup
     web.put("https://pib.gov.in/robots.txt", "", status=status)
@@ -453,3 +455,95 @@ def test_page_links_are_bounded_and_need_the_launch_token(setup):
         ("GET", "tracker/bill/suggestions"),
     ):
         assert c.request(method, f"{BASE}/{path}", headers={"Authorization": ""}).status_code == 401
+
+
+def test_exact_approval_and_revocation(setup, web):
+    c, *_ = setup
+    approved = fetcher.APPROVED.pop(PIB)
+    assert turn_on(c, PIB).status_code == 422
+    fetcher.APPROVED[PIB] = approved
+    assert turn_on(c, PIB).status_code == 200
+    fetcher.APPROVED[PIB] += "&changed"
+    assert not fetch(c)[PIB]["enabled"]
+    assert turn_on(c, PIB).status_code == 422
+    assert not web.calls
+
+
+def test_one_shot(setup, web):
+    c, _, now, _ = setup
+    turn_on(c, PIB)
+    for body in ({}, {"opt_in": False}, {"opt_in": 1}):
+        assert c.post(f"{BASE}/fetch", json=body).status_code == 422
+    assert not web.calls
+    assert fetch(c)[PIB]["new_items"] == 1
+    now[0] += timedelta(days=2)
+    web.calls.clear()
+    assert c.post(f"{BASE}/fetch", json={}).status_code == 422
+    assert not web.calls
+
+
+def test_mixed_january_origins(setup, web, monkeypatch):
+    c, _, now, _ = setup
+    monkeypatch.setattr("jarvis.current_affairs.service.MAX_FETCHED", 1)
+    url = str(load_sources()[PIB].feed_url)
+    live = RSS.replace("Wed, 23 Dec 2026 10:00:00 +0530", "Thu, 31 Dec 2026 18:31:00 +0000")
+    offline = live.replace("9990001", "9990002")
+    web.put(url, live)
+    turn_on(c, PIB)
+    assert fetch(c)[PIB]["new_items"] == 1
+    assert (
+        c.post(f"{BASE}/import/{PIB}", content=offline, headers={"Content-Type": "application/xml"}).json()[
+            "inserted"
+        ]
+        == 1
+    )
+    now[0] += timedelta(hours=2)
+    web.put(url, offline)
+    assert fetch(c)[PIB]["new_items"] == 0
+    review = c.get(f"{BASE}/monthly?month=2027-01").json()
+    for items in (review["items"], digest(c)):
+        assert [item["provenance"] for item in items] == ["publisher_feed", "owner_supplied_snapshot"]
+    assert review["items"][0]["publication_date_ist"] == "2027-01-01"
+    compilation = c.get(f"{BASE}/monthly/compilation?month=2027-01").json()
+    for result in (review, compilation):
+        assert "Origin: Live feed" in result["markdown"]
+        assert "Origin: Local snapshot" in result["markdown"]
+
+
+def test_live_study_views(setup):
+    from tests.test_current_affairs_places import pin
+    from tests.test_current_affairs_tracker import save
+
+    client, *_ = setup
+    turn_on(client, PIB)
+    assert fetch(client)[PIB]["new_items"] == 1
+    base = "/current-affairs"
+    item = client.get(f"{base}/digest").json()["items"][0]
+    ref = {k: item[k] for k in ("source_id", "url")}
+    place = pin(client, {**ref, "title": item["title"], "published_at": item["published_at"]}).json()
+    brief = client.get(f"{base}/study-brief?day=2026-12-23").json()
+    views = [
+        place,
+        client.get(f"{base}/places").json()["items"][0],
+        brief["groups"][0]["items"][0],
+        client.post(f"{base}/related", json=ref).json(),
+        client.post(f"{base}/reading", json={}).json()["items"][0],
+        save(client, **ref).json(),
+    ]
+    assert [view["provenance"] for view in views] == ["publisher_feed"] * len(views)
+
+
+def test_the_owner_approved_five_publisher_addresses():
+    """The owner approved these five on 25 December 2026. Each stays off until its terms are confirmed."""
+    approved = {
+        "pib-press-releases": "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1",
+        "prs-bills": "https://prsindia.org/billtrack/field_bill_category/all",
+        "rbi-press-releases": "https://rbi.org.in/pressreleases_rss.xml",
+        "down-to-earth": "https://www.downtoearth.org.in/feed",
+        "upsc-whats-new": "https://www.upsc.gov.in/whats-new",
+    }
+    assert fetcher.APPROVED == approved
+    configured = load_sources()
+    for source_id, url in approved.items():
+        assert str(configured[source_id].feed_url) == url
+        assert configured[source_id].kind != "manual"

@@ -268,6 +268,13 @@ export function ModsScreen(): React.JSX.Element {
               <p className="text-sm text-danger wrap-anywhere">Last error: {mod.last_error}</p>
             )}
             {manifest && <ThemeChoice key={mod.digest} manifest={manifest} />}
+            {mod.previous_version && manifest?.capabilities.includes('storage') && (
+              <p className="text-sm text-muted">
+                Each version keeps its own saved data. If you go back to {mod.previous_version}, you
+                see what it had saved; anything {manifest.version} saved returns when you come back
+                to {manifest.version}.
+              </p>
+            )}
             {asking === mod.id && manifest ? (
               <PermissionPrompt
                 key={mod.digest}

@@ -105,6 +105,43 @@ PAPERS = {
 }
 
 
+# Original links in the bundled Markdown, before UPSC moved these PDFs to /uploads/.
+BUNDLED = {
+    "cs16": "GENERAL_STUDIES_PAPER-II.pdf",
+    "gs16": "GENERAL_STUDIES_PAPER-I.pdf",
+    "cs17": "CSP-17-GS_PAPER-II-C.pdf",
+    "gs17": "CSP-17-GS_PAPER-1-C.pdf",
+    "cs18": "QP-CSP-18-GS-II-C.pdf",
+    "gs18": "QP-CSP-18-GS-I-C.pdf",
+    "cs19": "csp-p2.pdf",
+    "gs19": "csp-p1.pdf",
+    "cs20": "CSP_2020_GS_Paper-2.pdf",
+    "gs20": "CSP_2020_GS_Paper-1.pdf",
+    "cs21": "QP-CSP-21-GeneralStudiesPaper-II-121021.pdf",
+    "gs21": "QP-CSP-21-GeneralStudiesPaper-I-121021.pdf",
+    "cs22": "GENERAL%20STUDIES%20PAPER%20II.pdf",
+    "gs22": "GENERAL%20STUDIES%20PAPER%20I.pdf",
+    "cs23": "QP_CS_Pre_Exam_2023_GENERAL_STUDIES_PAPER_II_280523.pdf",
+    "gs23": "QP_CS_Pre_Exam_2023_280523.pdf",
+    "cs24": "QP-CSP-24-GENERAL-STUDIES-PAPER-II-180624.pdf",
+    "gs24": "QP-CSP-24-GENERAL-STUDIES-PAPER-I-180624.pdf",
+    "cs25": "QP-CSP-25-GENERAL-STUDIES-PAPER-II-26052025.pdf",
+    "gs25": "QP-CSP-25-GENERAL-STUDIES-PAPER-I-26052025.pdf",
+    "cs26": "QP_CSP_2026_GENERAL_STUDIES_PAPER-II_25052026.pdf",
+    "gs26": "QP_CSP_2026_GENERAL_STUDIES_PAPER-I_25052026.pdf",
+}
+
+
+def booklet_id(year: int, paper: str) -> str | None:
+    prefix = {"gs-paper-1": "gs", "csat": "cs"}.get(paper)
+    key = f"{prefix}{year - 2000:02d}"
+    return key if key in PAPERS else None
+
+
+def official_urls(key: str) -> tuple[str, str]:
+    return "https://www.upsc.gov.in/sites/default/files/" + BUNDLED[key], BASE + PAPERS[key][0]
+
+
 class BookletUnavailable(ValueError):
     """No exact usable local edition was found."""
 
@@ -174,11 +211,7 @@ def download_booklet(root: Path, paper: str) -> None:
             data = _fetch(path)
         except (OSError, HTTPException) as exc:  # URLError and timeouts are OSError
             raise BookletUnavailable("Could not download this paper from UPSC. Check the internet.") from exc
-        if (
-            len(data) > LIMIT
-            or not data.startswith(b"%PDF-")
-            or hashlib.sha256(data).hexdigest() != digest
-        ):
+        if len(data) > LIMIT or not data.startswith(b"%PDF-") or hashlib.sha256(data).hexdigest() != digest:
             raise BookletUnavailable("UPSC now serves a different file. Nothing was saved.")
         staged: Path | None = None
         try:

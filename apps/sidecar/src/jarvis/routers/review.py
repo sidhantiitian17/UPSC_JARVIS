@@ -9,8 +9,10 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
+from jarvis.brain.decisions import DecisionClient, DecisionInput, StudyDecision
+from jarvis.db.migrate import transaction
 from jarvis.pyq.review_binding import ReviewBindingError
-from jarvis.review import calibration, fsrs_service, phone_export
+from jarvis.review import calibration, fsrs_service, personal, phone_export
 from jarvis.review.cycles import snapshot as cycle_snapshot
 from jarvis.review.fsrs_service import (
     StaleReview,
@@ -339,6 +341,22 @@ def build_router(state: AppState) -> APIRouter:
     def delayed_retrieval() -> dict:
         with review_access(state):
             return objective_summary(state.conn)
+
+    @router.post("/decisions")
+    def decisions(body: DecisionInput, response: Response) -> dict[str, StudyDecision]:
+        response.headers["Cache-Control"] = "no-store"
+        return DecisionClient(state).decide(body)
+
+    @router.get("/personal")
+    def schedule(response: Response) -> personal.PersonalSchedule:
+        response.headers["Cache-Control"] = "no-store"
+        with review_access(state):
+            return personal.current(state.conn)
+
+    @router.post("/personal")
+    def set_schedule(body: personal.PersonalAction) -> personal.PersonalSchedule:
+        with review_access(state), transaction(state.conn):
+            return personal.change(state.conn, body, fsrs_service._utc(None))
 
     @router.get("/calibration", response_model=calibration.CalibrationOut)
     def calibration_report(response: Response) -> calibration.CalibrationOut:

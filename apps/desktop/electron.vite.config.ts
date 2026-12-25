@@ -1,3 +1,4 @@
+import { version } from './package.json'
 import { resolve } from 'path'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import react from '@vitejs/plugin-react'
@@ -9,6 +10,7 @@ export default defineConfig({
   main: { plugins: [externalizeDepsPlugin({ exclude: ['@jarvis/shared'] })] },
   preload: { plugins: [externalizeDepsPlugin({ exclude: ['@jarvis/shared'] })] },
   renderer: {
+    define: { 'import.meta.env.JARVIS_VERSION': JSON.stringify(version) },
     resolve: {
       alias: {
         '@renderer': resolve('src/renderer/src')

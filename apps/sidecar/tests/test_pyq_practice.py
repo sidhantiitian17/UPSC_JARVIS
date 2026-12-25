@@ -286,3 +286,44 @@ def test_concurrent_starts_from_distinct_connections_have_one_open_attempt(local
     assert len({a["expires_at"] for a in responses}) == 1
     assert sum(not a["resumed"] for a in responses) == 1
     assert conn.execute("select count(*) from pyq_practice_attempt").fetchone()[0] == 1
+
+
+def test_platform_quarantine(local):
+    client, conn = local
+    attempt = start(client)
+    report = {"kind": "pyq", "target": QID}
+    assert client.post("/platform/reports", headers=H, json=report).status_code == 200
+    assert client.post(PRACTICE, headers=H).is_error
+    assert finish(client, attempt, "b")["outcome"] == "stale"
+    pending = client.get("/platform", headers=H).json()["reports"]
+    assert pending[0]["target"] == QID
+    assert client.post(f"/platform/reports/{pending[0]['id']}/fixed", headers=H).is_success
+    assert start(client)["question_id"] == QID
+
+
+def test_platform_usage(local):
+    client, conn = local
+    for day, task, hit in [(1, "ask", 0), (1, "ask", 1), (1, "gate", 0), (2, "ask", 0)]:
+        conn.execute(
+            "insert into llm_usage(ts,provider,model,task,tokens_in,tokens_out,status,cache_hit) "
+            "values (?,'local','model',?,4,2,'ok',?)",
+            (f"2026-01-0{day}T10:00:00+00:00", task, hit),
+        )
+    assert client.get("/platform").is_error
+    usage = client.get("/platform", headers=H).json()["usage"]
+    assert len(usage) == 3
+    assert all(row["calls"] == 1 and row["tokens"] == 6 for row in usage)
+    assert sum(row["hits"] for row in usage) == 1
+
+
+def test_reported_card_removed_from_review(local):
+    client, conn = local
+    record_owner_key(client)
+    attempt = start(client)
+    finish(client, attempt, "a")
+    card = autopsy(client, attempt).json()["card_id"]
+    due = datetime.now(UTC) + timedelta(days=7)
+    assert queue(conn, due)
+    body = {"kind": "card", "target": str(card)}
+    assert client.post("/platform/reports", headers=H, json=body).is_success
+    assert not queue(conn, due)

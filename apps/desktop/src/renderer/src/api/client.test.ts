@@ -56,6 +56,13 @@ describe('renderer api client', () => {
   })
 })
 
+it('does not keep platform status waiting once local startup has failed', async () => {
+  const call = bridge({ status: 503, body: { error: 'sidecar-not-ready' } })
+  window.jarvis.status = async () => ({ ready: false, error: 'startup failed' })
+  await expect(api('GET', '/platform')).rejects.toMatchObject({ status: 503 })
+  expect(call).toHaveBeenCalledTimes(1)
+})
+
 it('never retries explicit shutdown mutations during a sidecar restart', async () => {
   const call = bridge({ status: 503, body: { error: 'sidecar-not-ready' } })
   const revision = 'a'.repeat(64)

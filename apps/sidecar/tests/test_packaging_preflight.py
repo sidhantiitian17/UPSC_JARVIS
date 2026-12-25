@@ -413,3 +413,15 @@ def test_windows_native_handle_denies_write_delete_and_releases(tmp_path):
     # Once closed, an ordinary local owner operation can proceed.
     path.replace(renamed)
     assert renamed.read_bytes() == b"owner synthetic fixture"
+
+
+def test_only_pinned_public_ca_bundle_is_allowed(staged):
+    import certifi
+
+    pem = staged / "jarvis-sidecar/_internal/certifi/cacert.pem"
+    pem.parent.mkdir(parents=True)
+    shutil.copyfile(certifi.where(), pem)
+    inspect_staging(staged, "windows", "x64")
+    pem.write_bytes(b"not the locked certifi public bundle")
+    with pytest.raises(ValueError):
+        inspect_staging(staged, "windows", "x64")

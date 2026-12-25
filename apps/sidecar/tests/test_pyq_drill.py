@@ -131,3 +131,11 @@ def test_reopening_late_advances_to_original_time_budget_and_stays_unscored(fixt
     if stage == "done":
         assert save(client, drill, "Too late").status_code == 422
         assert begin(client)["drill_id"] != drill["drill_id"]
+
+
+def test_report_stops_pending_drill(fixture):
+    client, _ = fixture
+    begin(client)
+    body = {"kind": "pyq", "target": QPATH.split("/")[-1]}
+    assert client.post("/platform/reports", json=body).is_success
+    assert client.post(f"{QPATH}/drill").is_error

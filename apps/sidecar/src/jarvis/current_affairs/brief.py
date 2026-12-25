@@ -13,6 +13,7 @@ from pydantic import BaseModel, ValidationError
 
 from jarvis.current_affairs import edition
 from jarvis.current_affairs.feeds import MAX_TITLE_CHARS, Source, canonical_article_url
+from jarvis.current_affairs.origin import PROVENANCE_SQL, Provenance
 from jarvis.current_affairs.related import LINK_KIND, SOURCE_TYPE
 from jarvis.current_affairs.service import IST
 from jarvis.syllabus.active_ontology import CheckedRoster, checked_roster
@@ -39,7 +40,7 @@ class BriefEntry(BaseModel):
     title: str
     url: str | None
     published_at: str | None
-    provenance: Literal["owner_supplied_snapshot"] = "owner_supplied_snapshot"
+    provenance: Provenance
     classification: Classification
     edition_verified: bool = False
     edition_status: Literal[
@@ -118,6 +119,7 @@ def _entry(
             entry_id=entry_id,
             source_id=source.id,
             source_name=source.name,
+            provenance=row["provenance"],
             title="Stored metadata needs review",
             url=None,
             published_at=None,
@@ -189,6 +191,7 @@ def _entry(
         entry_id=entry_id,
         source_id=source.id,
         source_name=source.name,
+        provenance=row["provenance"],
         title=row["title"],
         url=row["url"],
         published_at=row["published_at"],
@@ -252,7 +255,8 @@ def _study_brief(
     total = conn.execute(f"select count(*) from current_affairs_entry where {where}", params).fetchone()[0]
     offset = (page - 1) * limit
     rows = conn.execute(
-        f"""select source_id,url_key,url,title,published_at from current_affairs_entry where {where}
+        f"""select source_id,url_key,url,title,published_at,{PROVENANCE_SQL}
+        from current_affairs_entry e where {where}
         order by published_at desc,url_key asc,source_id asc limit ? offset ?""",
         (*params, limit, offset),
     ).fetchall()

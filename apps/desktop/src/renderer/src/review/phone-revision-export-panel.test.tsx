@@ -76,3 +76,32 @@ it('requires explicit selection and exact reviewed private preview before native
     screen.queryByRole('button', { name: 'Save private revision TSV' })
   ).not.toBeInTheDocument()
 })
+
+it('saves the same reviewed cards as an Anki deck', async () => {
+  const api = vi.fn(async (req: { path: string }) =>
+    req.path.endsWith('/eligible')
+      ? { status: 200, body: inventory }
+      : { status: 200, body: preview }
+  )
+  const save = vi.fn(async () => ({ kind: 'saved', path: 'C:\\Study\\deck.apkg' }))
+  const exportPhoneRevision = vi.fn()
+  vi.stubGlobal('crypto', webcrypto)
+  vi.stubGlobal('jarvis', { api, exportPhoneRevision, ext: { 'phone-pack': { save } } })
+  render(<PhoneRevisionExportPanel />)
+  fireEvent.click(screen.getByRole('button', { name: 'Open phone revision export' }))
+  fireEvent.click(await screen.findByRole('checkbox', { name: /Fictional question/ }))
+  fireEvent.click(screen.getByRole('checkbox', { name: /confirm my private use/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Preview selected phone cards' }))
+  const deck = await screen.findByRole('button', { name: 'Save Anki deck' })
+  expect(deck).toBeDisabled()
+  fireEvent.click(screen.getByRole('checkbox', { name: /reviewed this exact private TSV/ }))
+  fireEvent.click(deck)
+  expect(
+    await screen.findByText('Saved private Anki deck: C:\\Study\\deck.apkg')
+  ).toBeInTheDocument()
+  expect(save).toHaveBeenCalledExactlyOnceWith({
+    cards: [card],
+    preview_digest: preview.preview_digest
+  })
+  expect(exportPhoneRevision).not.toHaveBeenCalled()
+})
