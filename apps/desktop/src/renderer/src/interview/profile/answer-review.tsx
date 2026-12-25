@@ -70,13 +70,12 @@ export function AnswerReviewView({ value }: { value: Answer }): React.JSX.Elemen
   )
 }
 
-export function AnswerReview({
-  question,
-  onQuestion
-}: {
-  question: string
-  onQuestion: (text: string) => void
-}): React.JSX.Element {
+type ReviewProps = { question: string } & (
+  | { onQuestion: (text: string) => void; practice?: never }
+  | { practice: { draft: string; transcript?: string }; onQuestion?: never }
+)
+
+export function AnswerReview({ question, onQuestion, practice }: ReviewProps): React.JSX.Element {
   const ids = useId()
   const [answer, setAnswer] = useState('')
   const [open, setOpen] = useState<Answer | null>(null)
@@ -88,6 +87,7 @@ export function AnswerReview({
   const openId = open?.id
 
   useEffect(() => {
+    if (practice) return
     let current = true
     api<Item[]>('GET', PATH)
       .then((found) => current && setItems(found))
@@ -95,7 +95,7 @@ export function AnswerReview({
     return () => {
       current = false
     }
-  }, [open])
+  }, [open, practice])
   useEffect(() => {
     if (!running || openId === undefined) return
     let current = true
@@ -119,52 +119,93 @@ export function AnswerReview({
     })
   }
   return (
-    <Card role="region" aria-label="Answer review" className="flex flex-col gap-4">
-      <div>
-        <h2 className="text-xl font-semibold">Review one answer</h2>
-        <p className="mt-1 text-sm text-muted">
-          The answer is saved on this PC until you delete it. The checks need no AI.
-        </p>
-      </div>
-      <form
-        className="flex flex-col gap-3"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (question.trim() && answer.trim())
-            show('POST', PATH, { question, answer, source: 'typed' })
-        }}
-      >
-        <label htmlFor={`${ids}-q`} className="text-sm font-semibold">
-          Question to answer
-          <input
-            id={`${ids}-q`}
-            className={field}
-            maxLength={500}
-            value={question}
-            onChange={(e) => onQuestion(e.target.value)}
-          />
-        </label>
-        <label htmlFor={`${ids}-a`} className="text-sm font-semibold">
-          Answer to review
-          <textarea
-            id={`${ids}-a`}
-            className={field}
-            rows={6}
-            maxLength={MAX_ANSWER}
-            value={answer}
-            onChange={(e) => setAnswer(e.target.value)}
-          />
-        </label>
-        <div>
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={busy || !question.trim() || !answer.trim()}
-          >
-            Save and check answer
-          </Button>
+    <Card
+      role="region"
+      aria-label={practice ? 'Practice content review' : 'Answer review'}
+      className="flex flex-col gap-4"
+    >
+      {practice ? (
+        <div className="flex flex-wrap gap-2">
+          <p className="w-full text-sm text-muted">
+            Save the question and selected text on this PC until deleted. No audio or video is
+            saved. AI review is optional.
+          </p>
+          {!open && practice.draft.trim() && (
+            <Button
+              disabled={busy}
+              onClick={() =>
+                show('POST', PATH, { question, answer: practice.draft, source: 'typed' })
+              }
+            >
+              Save and check draft
+            </Button>
+          )}
+          {!open && practice.transcript?.trim() && (
+            <Button
+              disabled={busy}
+              onClick={() =>
+                show('POST', PATH, { question, answer: practice.transcript, source: 'spoken' })
+              }
+            >
+              Save and check transcript
+            </Button>
+          )}
+          {open && (
+            <p>
+              Reviewing {open.source === 'typed' ? 'saved draft' : 'saved transcript'}. Saved
+              answers remain in Answer review after practice.
+            </p>
+          )}
         </div>
-      </form>
+      ) : (
+        <>
+          <div>
+            <h2 className="text-xl font-semibold">Review one answer</h2>
+            <p className="mt-1 text-sm text-muted">
+              The answer is saved on this PC until you delete it. The checks need no AI.
+            </p>
+          </div>
+          <form
+            className="flex flex-col gap-3"
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (question.trim() && answer.trim())
+                show('POST', PATH, { question, answer, source: 'typed' })
+            }}
+          >
+            <label htmlFor={`${ids}-q`} className="text-sm font-semibold">
+              Question to answer
+              <input
+                id={`${ids}-q`}
+                className={field}
+                maxLength={500}
+                value={question}
+                onChange={(e) => onQuestion(e.target.value)}
+              />
+            </label>
+            <label htmlFor={`${ids}-a`} className="text-sm font-semibold">
+              Answer to review
+              <textarea
+                id={`${ids}-a`}
+                className={field}
+                rows={6}
+                maxLength={MAX_ANSWER}
+                value={answer}
+                onChange={(e) => setAnswer(e.target.value)}
+              />
+            </label>
+            <div>
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={busy || !question.trim() || !answer.trim()}
+              >
+                Save and check answer
+              </Button>
+            </div>
+          </form>
+        </>
+      )}
       {error && (
         <p role="alert" className="text-sm text-danger">
           {error}
