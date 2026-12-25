@@ -29,8 +29,9 @@ export type TimerApi = {
   clock: string
   focusedSeconds: number
   minutes: { focus: number; break: number }
-  startFocus: () => void
-  startBreak: () => void
+  /** Without a length the saved one is used. */
+  startFocus: (minutes?: number) => void
+  startBreak: (minutes?: number) => void
   pause: () => void
   resume: () => void
   stop: () => void
@@ -136,15 +137,15 @@ export function TimerProvider({ children }: { children: React.ReactNode }): Reac
       ),
       focusedSeconds: focusedSeconds(state, now),
       minutes,
-      startFocus: () => {
+      startFocus: (length = minutes.focus) => {
         const t = Date.now()
         setNow(t)
-        setState(start('focus', minutes.focus * 60_000, t))
+        setState(start('focus', length * 60_000, t))
       },
-      startBreak: () => {
+      startBreak: (length = minutes.break) => {
         const t = Date.now()
         setNow(t)
-        setState(start('break', minutes.break * 60_000, t))
+        setState(start('break', length * 60_000, t))
       },
       pause: doPause,
       resume: doResume,

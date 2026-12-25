@@ -226,6 +226,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agent/wake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check Wake */
+        get: operations["check_wake_agent_wake_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/antigravity/pair": {
         parameters: {
             query?: never;
@@ -9423,6 +9440,11 @@ export interface components {
         Effect: {
             /** Document Id */
             document_id?: number | null;
+            /**
+             * Minutes
+             * @description Length of a started timer block
+             */
+            minutes?: number | null;
             /** Op */
             op?: ("start_focus" | "start_break" | "pause" | "resume" | "stop") | null;
             /** Page */
@@ -16377,6 +16399,14 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** WakeCheckOut */
+        WakeCheckOut: {
+            /**
+             * Open
+             * @description false once what the suggestion asks for is done
+             */
+            open: boolean;
+        };
         /** WeakTopic */
         WeakTopic: {
             /** Headlines */
@@ -17661,6 +17691,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Wake"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_wake_agent_wake_get: {
+        parameters: {
+            query: {
+                reason: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WakeCheckOut"];
                 };
             };
             /** @description Validation Error */
