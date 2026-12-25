@@ -1,0 +1,189 @@
+import { useLayoutEffect, useRef, useState } from 'react'
+import { useGate } from '../gate/gate-host'
+
+const button = 'rounded-lg border border-line px-3 py-2 hover:bg-surface-2 disabled:opacity-50'
+const fallback = 'Microphone disabled, denied or unavailable. Continue typing your answer.'
+
+export function InterviewMic({ question }: { question: number }): React.JSX.Element | null {
+  const { privacyPending, privacyUncertain, privacyRevision } = useGate()
+  if (privacyPending || privacyUncertain) return null
+  return (
+    <VoiceDraft
+      key={question + ':' + privacyRevision}
+      question={question}
+      generation={privacyRevision}
+    />
+  )
+}
+
+function VoiceDraft({
+  question,
+  generation
+}: {
+  question: number
+  generation: number
+}): React.JSX.Element {
+  const [consent, setConsent] = useState(false)
+  const [error, setError] = useState(false)
+  const [phase, setPhase] = useState<'idle' | 'starting' | 'recording' | 'stopping' | 'review'>(
+    'idle'
+  )
+  const [url, setUrl] = useState('')
+  const cleanup = useRef<() => void>(undefined)
+  const stop = useRef<() => void>(undefined)
+
+  function discard(): void {
+    cleanup.current?.()
+    cleanup.current = undefined
+    stop.current = undefined
+    setUrl('')
+    setPhase('idle')
+    setConsent(false)
+  }
+  useLayoutEffect(() => {
+    const blur = (): void => discard()
+    window.addEventListener('blur', blur)
+    return () => {
+      window.removeEventListener('blur', blur)
+      cleanup.current?.()
+    }
+  }, [])
+
+  async function record(): Promise<void> {
+    const api = window.jarvis?.ext?.['interview-mic']
+    setConsent(false)
+    setError(false)
+    if (
+      !consent ||
+      !api ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === 'undefined'
+    ) {
+      setError(true)
+      return
+    }
+    const turn = {
+      turnId: 'classic:' + question + ':' + crypto.randomUUID(),
+      privacyGeneration: generation
+    }
+    let active = true
+    let stream: MediaStream | undefined
+    let recorder: MediaRecorder | undefined
+    let preview = ''
+    const chunks: Blob[] = []
+    function release(): void {
+      clearTimeout(timer)
+      stream?.getTracks().forEach((track) => track.stop())
+      stream = undefined
+    }
+    function fail(): void {
+      if (!active) return
+      discard()
+      setError(true)
+    }
+    let timer = setTimeout(fail, 10000)
+    cleanup.current = () => {
+      if (!active) return
+      active = false
+      if (recorder?.state === 'recording') recorder.stop()
+      release()
+      if (preview) URL.revokeObjectURL(preview)
+      void api.cancel(turn).catch(() => {})
+    }
+    setPhase('starting')
+    try {
+      const result = await api.start({ ...turn, consent: true })
+      if (!active) return
+      if (result.kind !== 'started') return fail()
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+      if (!active) {
+        release()
+        return
+      }
+      recorder = new MediaRecorder(stream)
+      const current = recorder
+      current.onerror = fail
+      current.ondataavailable = (e) => {
+        if (active && e.data.size) chunks.push(e.data)
+      }
+      current.onstop = () => {
+        if (!active) return
+        release()
+        void api.stop(turn).catch(() => {})
+        if (!chunks.length) return fail()
+        preview = URL.createObjectURL(new Blob(chunks, { type: current.mimeType }))
+        setUrl(preview)
+        setPhase('review')
+      }
+      stop.current = () => {
+        if (!active) return
+        setPhase('stopping')
+        current.stop()
+        release()
+      }
+      current.start()
+      clearTimeout(timer)
+      timer = setTimeout(stop.current, 60000)
+      setPhase('recording')
+    } catch {
+      fail()
+    }
+  }
+
+  return (
+    <section
+      className="mt-4 space-y-2 rounded-lg border border-line p-3 text-sm"
+      aria-label="Spoken answer"
+    >
+      <p className="font-medium">Spoken answer · local preview</p>
+      <p className="text-muted">
+        Requires owner opt-in. Up to 60 seconds for playback only. Nothing is uploaded or
+        transcribed. Changing questions, leaving or switching windows clears audio.
+      </p>
+      {phase === 'idle' && (
+        <>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={consent}
+              onChange={(e) => setConsent(e.target.checked)}
+            />
+            Allow microphone for this answer
+          </label>
+          <button
+            className={button}
+            type="button"
+            disabled={!consent}
+            onClick={() => void record()}
+          >
+            Record answer
+          </button>
+        </>
+      )}
+      <div role="status">
+        {error
+          ? fallback
+          : phase === 'starting'
+            ? 'Requesting microphone…'
+            : phase === 'recording'
+              ? 'Recording…'
+              : phase === 'stopping'
+                ? 'Stopping…'
+                : ''}
+      </div>
+      {url && <audio controls aria-label="Recorded answer" src={url} />}
+      <div className="flex gap-2">
+        {phase === 'recording' && (
+          <button type="button" className={button} onClick={() => stop.current?.()}>
+            Stop recording
+          </button>
+        )}
+        {phase !== 'idle' && (
+          <button type="button" className={button} onClick={discard}>
+            {url ? 'Discard recording' : 'Cancel recording'}
+          </button>
+        )}
+      </div>
+    </section>
+  )
+}

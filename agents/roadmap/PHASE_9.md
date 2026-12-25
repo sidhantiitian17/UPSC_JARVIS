@@ -42,5 +42,13 @@ Real-time AI speech, 'predicted UPSC marks'.
 
 WU-P09-007 is a bounded interim slice, not Phase 9 acceptance and not a replacement for its camera/audio, quality or owner-review gates. Use **Interview** in the desktop navigation. Do not enter personal identifiers: optional topics and typed drafts are held only while this screen is open.
 
+### WU-P09-008 — Private spoken rehearsal (ready-for-review)
+
+Classic practice only. Launch with `JARVIS_INTERVIEW_MIC=1` for owner review; disabled by default.
+Each answer requires fresh consent. Replay stays in memory for the current question.
+No ASR, prosody, model download or scoring; P09-004 prerequisites and owner acceptance still apply.
+After building, run `node src/renderer/src/interview/interview-mic-smoke.mjs` from apps/desktop
+for the synthetic-device and disabled paths. Physical microphone verification on Windows remains open.
+
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.
