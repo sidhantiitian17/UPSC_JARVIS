@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { TimerContext, type TimerApi } from '../timer/timer-context'
+import { api as callApi } from '../api/client'
 import { AgentProvider, type AgentState, type AgentTurn } from './agent-context'
 import { AgentScreen } from './agent-screen'
 import { AgentWakeCard } from './agent-wake-card'
@@ -19,7 +20,7 @@ const card = {
   title: 'Delete private data',
   effect: 'Permanently delete “Focus samples” (3 records).',
   reason: 'always' as const,
-  expires_at: '2026-12-25T10:05:00Z'
+  expires_at: new Date(Date.now() + 300_000).toISOString()
 }
 const entry = {
   id: 'log1',
@@ -161,7 +162,7 @@ it('runs window effects and keeps the chat when another screen opens', async () 
   replies['POST /agent/chat'] = () =>
     turnOf({
       effects: [
-        { type: 'timer', op: 'start_focus' },
+        { type: 'timer', op: 'start_focus', minutes: 25 },
         { type: 'navigate', screen: 'mains' }
       ]
     })
@@ -170,6 +171,26 @@ it('runs window effects and keeps the chat when another screen opens', async () 
   await user.type(await screen.findByLabelText('Message to the agent'), 'go{Enter}')
   await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/mains'))
   expect(clock.startFocus).toHaveBeenCalledTimes(1)
+  // The sidebar may still hold the old length (50) when the reply arrives.
+  expect(clock.startFocus).toHaveBeenCalledWith(25)
+})
+
+it('applies a look the agent changed, or put back, without a restart', async () => {
+  const changed = vi.fn()
+  window.addEventListener('jarvis:mods-changed', changed)
+  const step = { title: 'Look', summary: 'light', lines: [], log_id: null, undoable: false }
+  let status: 'done' | 'waiting' = 'waiting'
+  replies['POST /agent/chat'] = () =>
+    turnOf({ steps: [{ ...step, action: 'look.update', status }] })
+  show()
+  const box = await screen.findByLabelText('Message to the agent')
+  await userEvent.type(box, 'light{Enter}')
+  await screen.findByText('Waiting for you')
+  expect(changed).not.toHaveBeenCalled()
+  status = 'done'
+  await userEvent.type(box, 'light{Enter}')
+  await waitFor(() => expect(changed).toHaveBeenCalledTimes(1))
+  window.removeEventListener('jarvis:mods-changed', changed)
 })
 
 it('shows the exact effect and confirms only on the owner tap, once', async () => {
@@ -192,6 +213,31 @@ it('shows the exact effect and confirms only on the owner tap, once', async () =
   await act(async () => release(turnOf({ reply: 'Deleted the focus category' })))
   expect(await screen.findByText('Deleted the focus category')).toBeInTheDocument()
   expect(screen.queryByText('Needs your OK')).toBeNull()
+})
+
+it('shows a waiting card beside the message box, and on the screen the agent opened', async () => {
+  replies['POST /agent/chat'] = () => {
+    state = { ...state, pending: [card] }
+    return turnOf({ effects: [{ type: 'navigate', screen: 'mains' }] })
+  }
+  show()
+  const box = await screen.findByLabelText('Message to the agent')
+  await userEvent.type(box, 'go{Enter}')
+  await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/mains'))
+  expect(
+    await screen.findByRole('region', { name: 'Confirm: Delete private data' })
+  ).toBeInTheDocument()
+})
+
+it('puts waiting cards between the chat and the message box, once', async () => {
+  state.pending = [card]
+  show()
+  const cards = await screen.findAllByRole('region', { name: 'Needs your OK' })
+  expect(cards).toHaveLength(1)
+  const after = Node.DOCUMENT_POSITION_FOLLOWING
+  expect(screen.getByRole('log').compareDocumentPosition(cards[0]) & after).toBeTruthy()
+  const input = screen.getByLabelText('Message to the agent')
+  expect(cards[0].compareDocumentPosition(input) & after).toBeTruthy()
 })
 
 it('a No drops the card without running it', async () => {
@@ -222,6 +268,29 @@ it('explains a refusal and keeps the unsent message', async () => {
   await userEvent.type(box, 'hello{Enter}')
   expect(await screen.findByRole('alert')).toHaveTextContent('missing')
   expect(box).toHaveValue('hello')
+  // Not shown as sent, and the reason stays in view however far the page is scrolled.
+  expect(within(screen.getByRole('log')).queryByText('hello')).toBeNull()
+  expect(screen.getByRole('alert')).toHaveClass('sticky')
+})
+
+it('takes the next message after Stop and Start without waiting for the old reply', async () => {
+  let refuse: (reason: Error) => void = () => undefined
+  replies['POST /agent/chat'] = () => new Promise((_, reject) => (refuse = reject))
+  replies['PUT /agent/running'] = () => (state = { ...state, running: !state.running })
+  show()
+  const user = userEvent.setup()
+  const box = await screen.findByLabelText('Message to the agent')
+  await user.type(box, 'old{Enter}')
+  await user.click(screen.getByRole('button', { name: 'Stop agent' }))
+  await user.click(await screen.findByRole('button', { name: 'Start agent' }))
+  await screen.findByRole('button', { name: 'Stop agent' })
+  const late = refuse
+  replies['POST /agent/chat'] = () => turnOf({ reply: 'second answer' })
+  await user.type(box, 'new{Enter}')
+  expect(await screen.findByText('second answer')).toBeInTheDocument()
+  await act(async () => late(new Error('stopped')))
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(box).toHaveValue('')
 })
 
 it('sends to an online AI only after the exact text is accepted', async () => {
@@ -285,6 +354,31 @@ it('shows a wake with one-tap actions and asks again each minute', async () => {
   expect(screen.queryByText('Today has no plan yet.')).toBeNull()
   await act(async () => vi.advanceTimersByTimeAsync(60_000))
   expect(sent('/agent/tick').at(-1)?.body?.event).toBe('schedule')
+})
+
+it('takes a suggestion down when its work was done elsewhere, and keeps it while it holds', async () => {
+  vi.useFakeTimers()
+  state.preferences.proactive = true
+  let open = true
+  replies['POST /agent/tick'] = () => ({
+    reason: 'plan',
+    text: 'Today has no plan yet.',
+    ai_text: null,
+    suggestions: [],
+    steps: []
+  })
+  replies['GET /agent/wake?reason=plan'] = () => ({ open })
+  replies['POST /planner/commit'] = () => ({})
+  show()
+  await act(async () => vi.advanceTimersByTimeAsync(10))
+  await act(async () => vi.advanceTimersByTimeAsync(1000))
+  expect(screen.getByText('Today has no plan yet.')).toBeInTheDocument()
+  open = false
+  await act(async () => {
+    await callApi('POST', '/planner/commit') // what the Today screen does
+    await vi.advanceTimersByTimeAsync(1000)
+  })
+  expect(screen.queryByText('Today has no plan yet.')).toBeNull()
 })
 
 it('reports the end of a focus block', async () => {

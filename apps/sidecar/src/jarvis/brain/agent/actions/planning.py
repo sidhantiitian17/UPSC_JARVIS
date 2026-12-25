@@ -66,6 +66,24 @@ def _raw(ctx: Context, key: str) -> str | None:
     return row[0] if row else None
 
 
+def _replaces(ctx: Context, _: Hours) -> bool:
+    return (
+        ctx.state.planner_snapshot_available()
+        and planner_status(ctx.conn, ctx.now)["committed_today"] is not None
+    )
+
+
+def _describe_commit(ctx: Context, args: Hours) -> str:
+    _available(ctx)
+    old = planner_status(ctx.conn, ctx.now)["committed_today"]
+    if old is None:
+        return f"Plan today for {args.free_hours:g} hours"
+    return (
+        f"Replace today's committed plan ({old['study_minutes']} study minutes) with a new one for "
+        f"{args.free_hours:g} hours"
+    )
+
+
 def _commit(ctx: Context, args: Hours) -> Outcome:
     _available(ctx)
     key = f"plan:{_day(ctx)}"
@@ -242,11 +260,14 @@ def register(registry: Registry) -> None:
         Action(
             "plan.commit_today",
             "Plan today",
-            "Make and commit today's plan for a number of free hours.",
+            "Make and commit today's plan for a number of free hours. Replacing a committed plan waits "
+            "for the owner's tap.",
             Risk.REVERSIBLE,
             Hours,
             _commit,
+            describe=_describe_commit,
             undo=_uncommit,
+            asks=_replaces,
         ),
         Action(
             "plan.weak_subjects",
