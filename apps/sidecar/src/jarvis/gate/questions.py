@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 MIN_QUOTE_CHARS = 15
 
 
@@ -71,3 +73,12 @@ def validate_batch(
                 }
             )
     return accepted, discarded
+
+
+def exact_quote(quote: str, text: str) -> str | None:
+    """The passage's own characters for a model's quote: only line breaks and spacing may differ."""
+    words = quote.strip().strip('"“”').split()
+    if len(" ".join(words)) < MIN_QUOTE_CHARS:
+        return None
+    found = re.search(r"\s+".join(re.escape(word) for word in words), text)
+    return found.group() if found else None

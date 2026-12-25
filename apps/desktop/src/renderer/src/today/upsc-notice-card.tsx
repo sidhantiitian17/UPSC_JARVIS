@@ -41,11 +41,20 @@ type Item = Notice & {
   freshness: 'recent-owner-check' | 'recheck' | 'future-check-date'
   days_until_deadline: number | null
 }
+type InboxNotice = {
+  id: string
+  title: string
+  kind: Kind
+  url: string
+  first_seen: string
+  status: 'unconfirmed' | 'opened'
+}
 type Snapshot = {
   revision: string
   items: Item[]
   as_of_ist: string
-  live_fetch_enabled: false
+  live_fetch_enabled: boolean
+  inbox?: InboxNotice[]
   official_links: string[]
 }
 type ImportResult = { inserted: number; duplicates: number; rechecked: number; snapshot: Snapshot }
@@ -99,11 +108,30 @@ function officialUrl(value: unknown): value is string {
     !path.split('/').some((part) => part === '.' || part === '..')
   )
 }
+function validInbox(rows: unknown): boolean {
+  if (rows === undefined) return true
+  return (
+    Array.isArray(rows) &&
+    rows.length <= 250 &&
+    rows.every(
+      (row: InboxNotice) =>
+        !!row &&
+        /^[a-f0-9]{64}$/.test(row.id) &&
+        typeof row.title === 'string' &&
+        !!row.title.trim() &&
+        KINDS.includes(row.kind) &&
+        typeof row.url === 'string' &&
+        /^https:\/\/(?:www\.)?upsc\.gov\.in\/whats-new\//.test(row.url) &&
+        ['unconfirmed', 'opened'].includes(row.status)
+    )
+  )
+}
 function validSnapshot(s: Snapshot): boolean {
   if (
     !s ||
     !/^[a-f0-9]{32}$/.test(s.revision) ||
-    s.live_fetch_enabled !== false ||
+    typeof s.live_fetch_enabled !== 'boolean' ||
+    !validInbox(s.inbox) ||
     typeof s.as_of_ist !== 'string' ||
     !s.as_of_ist.endsWith('+05:30') ||
     !Number.isFinite(Date.parse(s.as_of_ist)) ||
@@ -257,6 +285,8 @@ export function UpscNoticeCard(): React.JSX.Element {
     (!draft.deadline_time_ist || (!!draft.deadline_date && timeOk(draft.deadline_time_ist)))
   const due =
     data?.items.filter((item) => item.cue === 'due-soon' || item.cue === 'today-time-unknown') ?? []
+  const inbox = data?.inbox ?? []
+  const unopened = inbox.filter((row) => row.status === 'unconfirmed')
   const conflicts = data?.items.filter((item) => item.cue === 'conflicting-snapshot') ?? []
   return (
     <Card className="space-y-3" role="region" aria-label="UPSC notice snapshots">
@@ -264,7 +294,10 @@ export function UpscNoticeCard(): React.JSX.Element {
         <div>
           <h2 className="text-xl font-semibold">UPSC notice snapshots</h2>
           <p className="text-xs text-muted">
-            Owner-reviewed official locator metadata · no live monitoring.
+            Owner-reviewed official locator metadata ·{' '}
+            {data?.live_fetch_enabled
+              ? 'UPSC’s public list is checked once a day while the app is open.'
+              : 'no live monitoring.'}
           </p>
         </div>
         <Button variant="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -274,7 +307,9 @@ export function UpscNoticeCard(): React.JSX.Element {
       {data && (
         <p className="text-sm">
           {data.items.length} saved · {due.length} saved deadline cue(s) · {conflicts.length}{' '}
-          conflicting record(s). Snapshot {data.as_of_ist.slice(0, 16).replace('T', ' ')} IST.
+          conflicting record(s).{' '}
+          {unopened.length > 0 && `${unopened.length} found online, unconfirmed. `}Snapshot{' '}
+          {data.as_of_ist.slice(0, 16).replace('T', ' ')} IST.
         </p>
       )}
       {!data && busy && <p className="text-xs text-muted">Reading local notice register…</p>}
@@ -327,6 +362,42 @@ export function UpscNoticeCard(): React.JSX.Element {
           </Button>
           {error && <p role="alert">{error}</p>}
           {message && <p role="status">{message}</p>}
+          {inbox.length > 0 && (
+            <section aria-label="Notices found online" className="space-y-2">
+              <h3 className="font-medium">Found on UPSC’s What’s New page</h3>
+              <p className="text-xs text-muted">
+                Unconfirmed until you open the official page. No date or deadline is read from it.
+              </p>
+              <ul className="max-h-72 space-y-2 overflow-auto">
+                {inbox.map((row) => (
+                  <li key={row.id} className="rounded border border-line p-2 text-sm">
+                    <a
+                      className="break-words underline"
+                      href={row.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => {
+                        if (row.status === 'unconfirmed')
+                          void run(async (alive) => {
+                            const next = await api<Snapshot>(
+                              'POST',
+                              `${PATH}/inbox/${row.id}/opened`
+                            )
+                            if (alive()) receive(next)
+                          })
+                      }}
+                    >
+                      {row.title}
+                    </a>
+                    <p className="text-xs text-muted">
+                      {row.kind} ·{' '}
+                      {row.status === 'opened' ? 'Opened by you, not verified' : 'Unconfirmed'}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {data && (
             <>
               <div className="space-y-2 max-h-96 overflow-auto">

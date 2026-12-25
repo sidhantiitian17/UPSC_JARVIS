@@ -3,6 +3,7 @@ import {
   ApiError,
   comparePyqSources,
   findPyqSources,
+  getPyqQuestion,
   removePyqSource,
   savePyqSource,
   type PyqSource,
@@ -12,6 +13,7 @@ import {
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { useGate } from '../gate/gate-host'
+import { SplitView, type SplitQuestion } from '../reader/split-view/split-view'
 
 export function SourcePanel({ questionId }: { questionId: string }): React.JSX.Element {
   const [sources, setSources] = useState<PyqSources | null>(null)
@@ -19,6 +21,10 @@ export function SourcePanel({ questionId }: { questionId: string }): React.JSX.E
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<number[]>([])
   const [comparison, setComparison] = useState<PyqSourceComparison | null>(null)
+  const [split, setSplit] = useState<{
+    comparison: PyqSourceComparison
+    question: SplitQuestion
+  } | null>(null)
   const { requestReader } = useGate()
 
   function reason(error: unknown): string {
@@ -50,6 +56,22 @@ export function SourcePanel({ questionId }: { questionId: string }): React.JSX.E
     setComparison(null)
     try {
       setComparison(await comparePyqSources(questionId, selected))
+    } catch (e) {
+      setError(reason(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function sideBySide(shown: PyqSourceComparison): Promise<void> {
+    setBusy(true)
+    setError(null)
+    try {
+      const { year, stem } = await getPyqQuestion(questionId)
+      setSplit({
+        comparison: shown,
+        question: { year, stem, tags: shown.tags.map((tag) => tag.title) }
+      })
     } catch (e) {
       setError(reason(e))
     } finally {
@@ -156,6 +178,26 @@ export function SourcePanel({ questionId }: { questionId: string }): React.JSX.E
             Indexed excerpts from the editions you saved. Open the cited page in the Reader to see
             the full context.
           </p>
+          {split?.comparison === comparison ? (
+            <SplitView
+              panes={comparison.passages.map((p) => ({
+                key: p.chunk_id,
+                document_id: p.document_id,
+                page: p.page,
+                title: p.title,
+                quote: p.text,
+                book_sha256: p.book_sha256
+              }))}
+              question={split.question}
+              onClose={() => setSplit(null)}
+            />
+          ) : (
+            <div>
+              <Button disabled={busy} onClick={() => void sideBySide(comparison)}>
+                View pages side by side
+              </Button>
+            </div>
+          )}
           <div
             className={`grid gap-3 ${comparison.passages.length === 3 ? 'lg:grid-cols-3' : 'sm:grid-cols-2'}`}
           >

@@ -4,6 +4,7 @@ import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { recheckPassage, type CheckedPassage } from './checked-source'
 import { EvidencePacketCard } from './evidence-packet-card'
+import { SplitView } from './split-view/split-view'
 
 type Status = 'candidate' | 'no-match' | 'no-text' | 'missing' | 'unverified'
 type Source = {
@@ -33,6 +34,7 @@ export function BookComparison({
   const [result, setResult] = useState<Comparison | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [splitFor, setSplitFor] = useState<Comparison | null>(null)
   const version = useRef(0)
   useEffect(
     () => () => {
@@ -84,6 +86,21 @@ export function BookComparison({
       if (generation === version.current) setBusy(false)
     }
   }
+
+  const panes = (result?.sources ?? []).flatMap((source) =>
+    source.status === 'candidate' && source.passage
+      ? [
+          {
+            key: source.document_id,
+            document_id: source.document_id,
+            page: source.passage.page,
+            title: source.title ?? 'Indexed book',
+            quote: source.passage.quote,
+            book_sha256: source.passage.book_sha256
+          }
+        ]
+      : []
+  )
 
   return (
     <Card className="flex flex-col gap-3">
@@ -168,6 +185,14 @@ export function BookComparison({
           ))}
         </div>
       )}
+      {panes.length >= 2 &&
+        (splitFor === result ? (
+          <SplitView panes={panes} onClose={() => setSplitFor(null)} />
+        ) : (
+          <div>
+            <Button onClick={() => setSplitFor(result)}>View pages side by side</Button>
+          </div>
+        ))}
       {result &&
         result.sources.filter((s) => s.status === 'candidate' && s.passage).length >= 2 && (
           <EvidencePacketCard

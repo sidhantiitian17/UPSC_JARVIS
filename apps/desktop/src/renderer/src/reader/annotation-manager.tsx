@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
+import { saveMarksToVault } from './use-page-marks'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 
@@ -16,6 +17,7 @@ export function AnnotationManager({
   onBack: () => void
 }): React.JSX.Element {
   const [items, setItems] = useState<Item[] | null>(null)
+  const [vaultWarning, setVaultWarning] = useState('')
   const [after, setAfter] = useState('')
   const [reload, setReload] = useState(0)
   const [selected, setSelected] = useState('')
@@ -86,6 +88,9 @@ export function AnnotationManager({
       )
       if (!result.deleted) throw new Error('Invalid receipt')
       if (live.current) refresh()
+      saveMarksToVault(documentId)
+        .then(({ warning }) => live.current && setVaultWarning(warning ?? ''))
+        .catch(() => live.current && setVaultWarning('Your vault note was not updated.'))
     } catch {
       if (live.current) {
         setItems(null)
@@ -106,6 +111,7 @@ export function AnnotationManager({
         </Button>
         <h1 className="text-xl font-semibold">Manage highlights · {title}</h1>
       </header>
+      {vaultWarning && <p role="status">{vaultWarning}</p>}
       <p className="text-muted text-sm">
         Indexed locations only, not reverified against the original annotation. The PDF is not
         opened; private notes and quotes are not shown. Delete only the selected annotation, not the
