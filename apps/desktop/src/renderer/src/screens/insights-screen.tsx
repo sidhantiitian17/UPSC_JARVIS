@@ -42,6 +42,31 @@ function DayRow({
   )
 }
 
+function RetainedDayRow({
+  d,
+  max
+}: {
+  d: Truth['retained']['days'][number]
+  max: number
+}): React.JSX.Element {
+  const w = (m: number): string => `${max > 0 ? Math.round((100 * m) / max) : 0}%`
+  return (
+    <li
+      data-testid="retained-day-row"
+      className="grid grid-cols-[5rem_1fr_11rem] items-center gap-3 text-sm"
+    >
+      <span className="text-muted">{d.date.slice(5)}</span>
+      <span className="flex flex-col gap-1" aria-hidden>
+        <span className="h-2 rounded-full bg-line" style={{ width: w(d.verified_minutes) }} />
+        <span className="h-2 rounded-full bg-accent" style={{ width: w(d.retained_minutes) }} />
+      </span>
+      <span>
+        {d.retained_minutes} retained · {d.verified_minutes} verified min
+      </span>
+    </li>
+  )
+}
+
 export function InsightsScreen(): React.JSX.Element {
   const m = SCREEN_META.insights
   const [data, setData] = useState<Truth | null>(null)
@@ -68,6 +93,12 @@ export function InsightsScreen(): React.JSX.Element {
 
   const max = data
     ? Math.max(1, ...data.weekly.days.map((d) => Math.max(d.claimed_hours, d.verified_hours)))
+    : 1
+  const maxRetained = data
+    ? Math.max(
+        1,
+        ...data.retained.days.map((d) => Math.max(d.verified_minutes, d.retained_minutes))
+      )
     : 1
 
   return (
@@ -118,6 +149,31 @@ export function InsightsScreen(): React.JSX.Element {
             </section>
           </Card>
 
+          <Card>
+            <section aria-label="Verified Retained Minutes" className="flex flex-col gap-3">
+              <h2 className="text-xl font-semibold">Verified Retained Minutes, last 7 days</h2>
+              <p>
+                {data.retained.retained_minutes} retained min · {data.retained.verified_minutes}{' '}
+                verified min
+                {data.retained.retention_share_pct !== null && (
+                  <span> · {data.retained.retention_share_pct}% retention</span>
+                )}
+              </p>
+              <p className="text-sm text-muted">
+                28-day average: {data.retained.avg_daily_retained_minutes} retained min per day
+              </p>
+              <ul className="flex flex-col gap-2">
+                {data.retained.days.map((d) => (
+                  <RetainedDayRow key={d.date} d={d} max={maxRetained} />
+                ))}
+              </ul>
+              <p className="text-xs text-muted">
+                Verified Retained Minutes weight passed source-text sessions by their recall-gate
+                retention. Failed, skipped, legacy, and practice sessions stay outside this figure.
+              </p>
+            </section>
+          </Card>
+
           <Card className="flex flex-col gap-3">
             <h2 className="text-xl font-semibold">Calibration</h2>
             <p className="text-xs text-muted">
@@ -150,6 +206,51 @@ export function InsightsScreen(): React.JSX.Element {
               G = sure, A = 50-50, R = guess. The expected bands help you compare how your
               confidence matched this sample.
             </p>
+          </Card>
+
+          <Card>
+            <section aria-label="Forgetting risk overview" className="flex flex-col gap-3">
+              <h2 className="text-xl font-semibold">Forgetting risk overview</h2>
+              <p>
+                {data.forgetting_risk.below_target} below{' '}
+                {data.forgetting_risk.target_retention_pct}% target · {data.forgetting_risk.due_now}{' '}
+                due now · {data.forgetting_risk.total_cards} active cards
+              </p>
+              {data.forgetting_risk.at_risk_nodes.length > 0 ? (
+                <table aria-label="At-risk syllabus topics" className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-muted">
+                      <th>Topic</th>
+                      <th>Below target</th>
+                      <th>Due now</th>
+                      <th>Mean retrievability</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.forgetting_risk.at_risk_nodes.map((n) => (
+                      <tr key={n.node_id ?? n.title}>
+                        <td>{n.title}</td>
+                        <td>{n.below_target}</td>
+                        <td>{n.due_now}</td>
+                        <td>
+                          {n.mean_retrievability_pct !== null
+                            ? `${n.mean_retrievability_pct}%`
+                            : 'Unknown'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <p className="text-sm text-muted">
+                  No active review cards are below target retention right now.
+                </p>
+              )}
+              <p className="text-xs text-muted">
+                Read-only snapshot from active eligible FSRS review cards, not a mastery or exam
+                score estimate.
+              </p>
+            </section>
           </Card>
 
           <Card className="flex flex-col gap-1">

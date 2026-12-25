@@ -174,7 +174,37 @@ export const commitPlan = (body: Schemas['CommitIn']): Promise<Schemas['Committe
   api('POST', '/planner/commit', body)
 export const getPlannerStatus = (): Promise<PlannerStatus> => api('GET', '/planner/status')
 
-export type Truth = Schemas['TruthOut']
+export type TruthRetainedDay = {
+  date: string
+  verified_minutes: number
+  retained_minutes: number
+}
+export type TruthRetained = {
+  days: TruthRetainedDay[]
+  verified_minutes: number
+  retained_minutes: number
+  retention_share_pct: number | null
+  avg_daily_retained_minutes: number
+}
+export type TruthRiskNode = {
+  node_id: string | null
+  title: string
+  cards: number
+  due_now: number
+  below_target: number
+  mean_retrievability_pct: number | null
+}
+export type TruthForgettingRisk = {
+  total_cards: number
+  due_now: number
+  below_target: number
+  target_retention_pct: number
+  at_risk_nodes: TruthRiskNode[]
+}
+export type Truth = Schemas['TruthOut'] & {
+  retained: TruthRetained
+  forgetting_risk: TruthForgettingRisk
+}
 export const getTruth = (): Promise<Truth> => api('GET', '/insights/truth')
 
 export type PrivacySummary = Schemas['PrivacyOut']

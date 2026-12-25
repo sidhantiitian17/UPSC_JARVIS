@@ -23,6 +23,21 @@ const TRUTH = {
     verified_hours: 4,
     verified_share: 44
   },
+  retained: {
+    days: [
+      { date: '2026-11-01', verified_minutes: 60, retained_minutes: 54 },
+      { date: '2026-11-02', verified_minutes: 0, retained_minutes: 0 },
+      { date: '2026-11-03', verified_minutes: 0, retained_minutes: 0 },
+      { date: '2026-11-04', verified_minutes: 60, retained_minutes: 48 },
+      { date: '2026-11-05', verified_minutes: 0, retained_minutes: 0 },
+      { date: '2026-11-06', verified_minutes: 120, retained_minutes: 96 },
+      { date: '2026-11-07', verified_minutes: 0, retained_minutes: 0 }
+    ],
+    verified_minutes: 240,
+    retained_minutes: 198,
+    retention_share_pct: 83,
+    avg_daily_retained_minutes: 42
+  },
   calibration: [
     { tag: 'G', answers: 10, accuracy: 90, enough_data: true, expected: '90%+' },
     { tag: 'A', answers: 10, accuracy: 30, enough_data: true, expected: '60-70%' },
@@ -34,6 +49,22 @@ const TRUTH = {
     days_left: 570,
     avg_daily_verified_minutes: 60,
     projected_verified_hours: 570
+  },
+  forgetting_risk: {
+    total_cards: 12,
+    due_now: 3,
+    below_target: 2,
+    target_retention_pct: 90,
+    at_risk_nodes: [
+      {
+        node_id: 'gs2.polity',
+        title: 'Constitution and Polity',
+        cards: 5,
+        due_now: 2,
+        below_target: 2,
+        mean_retrievability_pct: 74
+      }
+    ]
   },
   report: [
     'In the last 7 days you verified 4 h of the 9 h you claimed (44%).',
@@ -336,5 +367,35 @@ describe('Insights (Truth Dashboard)', () => {
     expect(within(card).getByText(/not enough data yet/i)).toBeInTheDocument()
     expect(within(card).queryByRole('alert')).not.toBeInTheDocument()
     expect(within(card).getByText(/current syllabus authority unavailable/i)).toBeInTheDocument()
+  })
+
+  it('shows Verified Retained Minutes with 7-day share and 28-day average', async () => {
+    setup({ status: 200, body: TRUTH })
+    render(
+      <MemoryRouter>
+        <InsightsScreen />
+      </MemoryRouter>
+    )
+    const card = await screen.findByRole('region', { name: /verified retained minutes/i })
+    expect(within(card).getByText(/198 retained min/i)).toBeInTheDocument()
+    expect(within(card).getByText(/240 verified min/i)).toBeInTheDocument()
+    expect(within(card).getByText(/83% retention/i)).toBeInTheDocument()
+    expect(within(card).getByText(/42 retained min per day/i)).toBeInTheDocument()
+    expect(within(card).getAllByTestId('retained-day-row')).toHaveLength(7)
+  })
+
+  it('shows forgetting risk overview with at-risk syllabus topics', async () => {
+    setup({ status: 200, body: TRUTH })
+    render(
+      <MemoryRouter>
+        <InsightsScreen />
+      </MemoryRouter>
+    )
+    const card = await screen.findByRole('region', { name: /forgetting risk overview/i })
+    expect(within(card).getByText(/2 below 90% target/i)).toBeInTheDocument()
+    expect(within(card).getByText(/3 due now/i)).toBeInTheDocument()
+    expect(within(card).getByText(/12 active cards/i)).toBeInTheDocument()
+    expect(within(card).getByText('Constitution and Polity')).toBeInTheDocument()
+    expect(within(card).getByText('74%')).toBeInTheDocument()
   })
 })
