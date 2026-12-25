@@ -49,6 +49,7 @@ Each answer requires fresh consent. Replay stays in memory for the current quest
 No ASR, prosody, model download or scoring; P09-004 prerequisites and owner acceptance still apply.
 After building, run `node src/renderer/src/interview/interview-mic-smoke.mjs` from apps/desktop
 for the synthetic-device and disabled paths. Physical microphone verification on Windows remains open.
+Regression: twelve start/cancel cycles must leave no permission listeners before or after reload.
 
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.

@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { BrowserWindow } from 'electron'
 import type { ExtensionContext } from '../extensions'
+import { createPermissionGrants } from '../permission-grants'
 import register from './interview-mic'
 
 afterEach(() => {
@@ -32,4 +33,34 @@ it('requires opt-in, foreground consent and matching turn before releasing a sho
   expect(revoke).not.toHaveBeenCalled()
   vi.advanceTimersByTime(5001)
   expect(revoke).toHaveBeenCalledOnce()
+})
+
+it('releases all page listeners after repeated record/cancel and reload', () => {
+  vi.stubEnv('JARVIS_INTERVIEW_MIC', '1')
+  const grants = createPermissionGrants()
+  const handlers = new Map<string, Parameters<ExtensionContext['handle']>[1]>()
+  const contents = Object.assign(new EventEmitter(), {
+    getURL: () => 'file:///app.html#/interview'
+  })
+  const win = Object.assign(new EventEmitter(), {
+    isVisible: () => true,
+    isFocused: () => true,
+    webContents: contents
+  }) as unknown as BrowserWindow
+  register({
+    handle: (name, fn) => handlers.set(name, fn),
+    grant: (owner, permission, active) => grants.add(owner.webContents, permission, active),
+    send: vi.fn(),
+    api: vi.fn()
+  })
+  const count = (): number =>
+    contents.eventNames().reduce((total, name) => total + contents.listenerCount(name), 0)
+  for (let i = 0; i < 12; i++) {
+    const turn = { turnId: 'answer:' + i, privacyGeneration: 1, consent: true }
+    expect(handlers.get('start')!(win, turn)).toEqual({ kind: 'started' })
+    handlers.get('cancel')!(win, turn)
+  }
+  const afterCancel = count()
+  contents.emit('did-finish-load')
+  expect([afterCancel, count()]).toEqual([0, 0])
 })
