@@ -279,13 +279,13 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.post("/channels", response_model=TelegramStatus)
     def add_channel(body: TelegramChannelIn) -> TelegramStatus:
-        known = service.known(body.id)
-        if known is None:
-            raise HTTPException(404, "Open the channel list or search again, then add it.")
-        chat, origin = known
-        if chat.protected:
-            raise HTTPException(409, "This channel does not allow saving its files.")
         with state.lock:
+            known = service.known(body.id)
+            if known is None:
+                raise HTTPException(404, "Open the channel list or search again, then add it.")
+            chat, origin = known
+            if chat.protected:
+                raise HTTPException(409, "This channel does not allow saving its files.")
             store.add_channel(conn, chat, origin)
         return status()
 

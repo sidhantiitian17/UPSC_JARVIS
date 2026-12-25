@@ -337,8 +337,9 @@ class TelegramService:
             with self._state.lock:
                 self._state.secrets.set(SESSION, "")
                 store.forget_account(self._state.conn)
-            self._account, self._ticket, self.search, self.message = "signed_out", None, None, ""
-            self._known.clear()
+                self.search = None
+                self._known.clear()  # with the lock, so that no channel is added behind this
+            self._account, self._ticket, self.message = "signed_out", None, ""
         if self._worker is not None:
             self._worker = asyncio.create_task(self._work())
         return ended
@@ -446,23 +447,39 @@ class TelegramService:
             target, n = home / f"{name.stem} ({n}){name.suffix}", n + 1
         return target
 
+    def _publish(self, item: sqlite3.Row, part: Path) -> None:
+        """Put a finished download into the library folder, unless the owner decided otherwise meanwhile.
+
+        Skip, Cancel, removing the channel and deleting the data hold the same lock, so each of them comes
+        before all of this or after all of it."""
+        with self._state.lock:
+            if not store.wanted(self._state.conn, item):
+                return
+            target = self._target(item)  # again: the name may be taken by now
+            part.replace(target)
+            try:
+                store.settle(self._state.conn, item, "saved", path=str(target))
+            except Exception:
+                target.unlink(missing_ok=True)
+                raise
+            self._imported()
+
     async def fetch(self, item: sqlite3.Row) -> None:
         """Download one saved file into the library folder. The folder import adds it to the library."""
 
-        def finish(status: str, message: str = "", path: str | None = None) -> None:
+        def failed(message: str) -> None:
             with self._state.lock:
-                store.set_status(self._state.conn, item["id"], status, message, path)
+                store.settle(self._state.conn, item, "failed", message)
 
         with self._state.lock:
             row = self._state.conn.execute(
                 "select * from telegram_channel where id=?", (item["channel_id"],)
             ).fetchone()
         if row is None:
-            return finish("failed", "This channel is no longer in your list.")
+            return failed("This channel is no longer in your list.")
         self.busy, part = f"downloading {item['title']}", None
         try:
-            target = self._target(item)
-            part = target.with_name(f".jarvis-{item['id']}.part")
+            part = self._target(item).with_name(f".jarvis-{item['id']}.part")
             await self._ask(
                 "download",
                 store.as_chat(row),
@@ -477,22 +494,16 @@ class TelegramService:
             if not store.looks_like(item["file_type"], head):
                 kind = item["file_type"].upper()
                 raise TelegramError(f"This is not a real {kind} file, so it was not kept.")
-            with self._state.lock:
-                still = store.material(self._state.conn, item["id"])
-            if still is None or (still["status"], still["file_pin"]) != ("queued", item["file_pin"]):
-                return None  # the owner changed their mind
-            part.replace(target)
-            finish("saved", path=str(target))
-            self._imported()
+            self._publish(item, part)
         except (Refused, SignedOut):
             raise  # stays queued and goes on later
         except Changed as change:
             with self._state.lock:
                 store.changed(self._state.conn, item, change.now)
         except TelegramError as error:
-            finish("failed", str(error))
+            failed(str(error))
         except OSError:
-            finish("failed", "The file could not be written to the library folder.")
+            failed("The file could not be written to the library folder.")
         finally:
             self.busy = None
             if part is not None:

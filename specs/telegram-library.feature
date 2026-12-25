@@ -78,6 +78,11 @@ Feature: Telegram library, channel finder and material inbox
     Then the file is downloaded into the library folder and enters the library through the folder import
     And a file that is not what its name says is refused
 
+  Scenario: The owner changes their mind while a file is being saved
+    When Cancel, Skip, removing the channel, deleting the data or signing out comes before the file is saved
+    Then no file, unfinished file or import is left behind, and that decision stays
+    And one that comes later finds the file saved as a whole
+
   Scenario: The channel changes a file after it was suggested
     Given the message now holds another document, name or size than the owner looked at
     When the owner previews or saves it

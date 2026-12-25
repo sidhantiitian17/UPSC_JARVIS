@@ -191,6 +191,24 @@ def set_status(
     )
 
 
+def wanted(conn: sqlite3.Connection, item: sqlite3.Row) -> bool:
+    """True while the owner still wants exactly this file saved."""
+    now = material(conn, item["id"])
+    return now is not None and (now["status"], now["file_pin"]) == ("queued", item["file_pin"])
+
+
+def settle(
+    conn: sqlite3.Connection,
+    item: sqlite3.Row,
+    status: Literal["saved", "failed"],
+    message: str = "",
+    path: str | None = None,
+) -> None:
+    """End a download. A decision the owner made meanwhile stays."""
+    if wanted(conn, item):
+        set_status(conn, item["id"], status, message, path)
+
+
 def changed(conn: sqlite3.Connection, item: sqlite3.Row, now: FilePost) -> None:
     """The message holds another file by now. The owner decides again, about the new one."""
     title, caption, kind = judge.clean(now.name, 200), judge.clean(now.caption, 600), file_type(now.name)

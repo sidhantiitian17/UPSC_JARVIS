@@ -2,12 +2,15 @@
 
 Everything here runs against tests/telegram_fake.py. Nothing connects to Telegram."""
 
+import asyncio
 import gc
 import json
 import logging
 import sqlite3
+import threading
 import time
 from contextlib import closing
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -27,6 +30,7 @@ from tests.telegram_fake import (
     PASSWORD,
     PHONE,
     SESSION,
+    FakePort,
     FakeTelegram,
     chat,
     doc,
@@ -650,6 +654,190 @@ def test_a_broken_model_reply_changes_nothing(make, tmp_path):
     jarvis, _ = with_model(make, tmp_path, "keep them all, trust me")
     assert len(jarvis.find()["results"]) == 2
     assert AI_TASK in jarvis.state.routing.tasks
+
+
+# Decisions made while a file is being saved
+
+
+def queued(jarvis):
+    """One file the owner saved, not downloaded yet."""
+    jarvis.sign_in()
+    jarvis.library()
+    jarvis.world.shelf[1] = [doc(5, "UPSC Polity one.pdf")]
+    jarvis.world.bytes[5] = make_pdf(["The Constitution"])
+    jarvis.follow(chat(1))
+    jarvis.check()
+    (item,) = jarvis.inbox()
+    jarvis.save(item)
+    return item
+
+
+DECISIONS = {
+    "cancel": lambda j, i: j.http.post(f"/telegram/inbox/{i['id']}", json={"action": "restore"}),
+    "skip": lambda j, i: j.http.post(f"/telegram/inbox/{i['id']}", json={"action": "skip"}),
+    "erase": lambda j, i: j.http.delete("/privacy/telegram_library?confirm=yes"),
+    "remove channel": lambda j, i: j.http.delete("/telegram/channels/1"),
+}
+
+
+class Rival:
+    """Another request that arrives at one exact moment and gets time to finish there, if it can."""
+
+    def __init__(self, act):
+        self.act, self.reply, self.finished_there = act, None, None
+        self._done = threading.Event()
+        self._thread = threading.Thread(target=self._run)
+
+    def _run(self):
+        self.reply = self.act()
+        self._done.set()
+
+    def arrive(self, wait):
+        self._thread.start()
+        self.finished_there = self._done.wait(wait)
+
+    def end(self):
+        self._thread.join(10)
+        assert self._done.is_set()
+
+
+def shelf_files(jarvis):
+    return [p.name for p in (jarvis.folder / "Telegram").iterdir()]
+
+
+@pytest.mark.parametrize("decision", DECISIONS)
+def test_a_decision_during_the_download_leaves_nothing_behind(jarvis, monkeypatch, decision):
+    item = queued(jarvis)
+    rival, woken = Rival(lambda: DECISIONS[decision](jarvis, item)), []
+    monkeypatch.setattr(jarvis.service, "_imported", lambda: woken.append(1))
+    real = store.looks_like
+
+    def looks_like(*args):  # the download is complete, the last check is still to come
+        rival.arrive(10)
+        return real(*args)
+
+    monkeypatch.setattr(store, "looks_like", looks_like)
+    jarvis.work()
+    rival.end()
+    assert rival.finished_there and rival.reply.status_code == 200
+    assert shelf_files(jarvis) == [] and woken == []
+    assert jarvis.inbox("saved") == jarvis.inbox("queued") == jarvis.inbox("failed") == []
+
+
+@pytest.mark.parametrize("moment", ["before", "after"])
+@pytest.mark.parametrize("decision", DECISIONS)
+def test_no_decision_fits_between_the_last_check_and_saved(jarvis, monkeypatch, decision, moment):
+    item = queued(jarvis)
+    rival, woken = Rival(lambda: DECISIONS[decision](jarvis, item)), []
+    monkeypatch.setattr(jarvis.service, "_imported", lambda: woken.append(rival.reply))
+    real = Path.replace
+
+    def replace(self, target):
+        if self.suffix != ".part":
+            return real(self, target)
+        if moment == "before":
+            rival.arrive(0.5)
+        moved = real(self, target)
+        if moment == "after":
+            rival.arrive(0.5)
+        return moved
+
+    monkeypatch.setattr(Path, "replace", replace)
+    jarvis.work()
+    rival.end()
+    # The save was first as a whole, import wake included; the other request then sees a saved file.
+    assert not rival.finished_there and woken == [None]
+    assert shelf_files(jarvis) == ["UPSC Polity one.pdf"]
+    if decision in ("cancel", "skip"):
+        assert rival.reply.status_code == 409
+    else:
+        assert rival.reply.status_code == 200
+    assert len(jarvis.inbox("saved")) == (0 if decision == "erase" else 1)
+
+
+@pytest.mark.parametrize(("action", "status"), [("skip", "skipped"), ("restore", "suggested")])
+def test_a_failed_download_does_not_undo_a_decision(jarvis, monkeypatch, action, status):
+    item = queued(jarvis)
+
+    def looks_like(*_):
+        jarvis.call("POST", f"/inbox/{item['id']}", {"action": action})
+        return False
+
+    monkeypatch.setattr(store, "looks_like", looks_like)
+    jarvis.work()
+    assert [i["id"] for i in jarvis.inbox(status)] == [item["id"]] and jarvis.inbox("failed") == []
+    assert shelf_files(jarvis) == []
+
+
+def test_a_file_that_got_the_name_during_the_download_is_not_replaced(jarvis, monkeypatch):
+    queued(jarvis)
+    real, mine = store.looks_like, jarvis.folder / "Telegram" / "UPSC Polity one.pdf"
+
+    def looks_like(*args):
+        mine.write_bytes(b"my own notes")
+        return real(*args)
+
+    monkeypatch.setattr(store, "looks_like", looks_like)
+    jarvis.work()
+    assert mine.read_bytes() == b"my own notes"
+    assert sorted(shelf_files(jarvis)) == ["UPSC Polity one (2).pdf", "UPSC Polity one.pdf"]
+    assert len(jarvis.inbox("saved")) == 1
+
+
+def test_a_save_that_cannot_be_recorded_leaves_no_file(jarvis, monkeypatch):
+    queued(jarvis)
+    real, woken = store.settle, []
+    monkeypatch.setattr(jarvis.service, "_imported", lambda: woken.append(1))
+
+    def settle(*_, **__):
+        raise sqlite3.OperationalError("database or disk is full")
+
+    monkeypatch.setattr(store, "settle", settle)
+    with pytest.raises(port.TelegramError, match="unexpected"):
+        jarvis.work()
+    assert shelf_files(jarvis) == [] and woken == [] and len(jarvis.inbox("queued")) == 1
+    monkeypatch.setattr(store, "settle", real)
+    jarvis.work()
+    assert len(jarvis.inbox("saved")) == 1 and woken == [1]
+
+
+def test_sign_out_during_a_download_leaves_nothing_behind(jarvis, monkeypatch):
+    jarvis.world.bytes[5] = make_pdf(["The Constitution"])
+    downloading = threading.Event()
+
+    async def download(self, c, message_id, pin, target, max_bytes):
+        target.write_bytes(self.world.bytes[message_id])
+        downloading.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(FakePort, "download", download)
+    with jarvis.http:
+        queued(jarvis)
+        assert downloading.wait(10)
+        assert len(shelf_files(jarvis)) == 1  # the unfinished file
+        jarvis.call("POST", "/logout")
+        assert shelf_files(jarvis) == []
+        assert store.privacy_count(jarvis.state.conn) == 0
+
+
+def test_a_channel_cannot_be_added_behind_a_sign_out(jarvis, monkeypatch):
+    jarvis.sign_in()
+    jarvis.world.dialogs = [chat(1)]
+    jarvis.call("GET", "/account-channels")
+    rival, real = Rival(lambda: jarvis.http.post("/telegram/logout")), jarvis.service.known
+
+    def known(channel_id):
+        found = real(channel_id)
+        rival.arrive(0.5)
+        return found
+
+    monkeypatch.setattr(jarvis.service, "known", known)
+    jarvis.http.post("/telegram/channels", json={"id": 1})
+    rival.end()
+    assert rival.reply.status_code == 200
+    assert store.privacy_count(jarvis.state.conn) == 0
+    monkeypatch.setattr(jarvis.service, "known", real)
+    jarvis.call("POST", "/channels", {"id": 1}, status=404)
 
 
 # Privacy
