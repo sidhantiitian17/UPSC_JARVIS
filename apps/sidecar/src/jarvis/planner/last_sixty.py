@@ -4,12 +4,18 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import date
+from datetime import UTC, date, datetime, timedelta, timezone
 
 from pydantic import BaseModel, ConfigDict, StrictBool
 
 KEY = "planner_last_60_override_v1"
 DAYS = 60
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def ist_today(now: datetime | None = None) -> date:
+    """Current calendar date in IST (Asia/Kolkata), independent of host OS timezone."""
+    return (now or datetime.now(UTC)).astimezone(IST).date()
 
 
 class Conflict(ValueError):

@@ -335,6 +335,27 @@ def test_last_sixty_has_revision_and_tests_only_with_a_one_day_override(kit):
     assert kit.c.put("/planner/last-60", json=body).status_code == 409
 
 
+def test_last_sixty_rolls_over_at_ist_midnight(kit):
+    # Exam date 2027-01-05: 60 days left starts on 2026-11-06 00:00 IST (= 2026-11-05 18:30 UTC).
+    kit.setting("exam_date", "2027-01-05")
+    kit.clock[0] = datetime(2026, 11, 5, 18, 29, tzinfo=UTC)  # 2026-11-05 23:59 IST
+    before = kit.ok("GET", "/status")["last_60"]
+    assert before["days_left"] == 61 and before["in_last_60"] is False and before["active"] is False
+
+    kit.clock[0] = datetime(2026, 11, 5, 18, 30, tzinfo=UTC)  # 2026-11-06 00:00 IST
+    after = kit.ok("GET", "/status")["last_60"]
+    assert after["days_left"] == 60 and after["in_last_60"] is True and after["active"] is True
+    assert kit.plan(5)["mode"] == "last_60"
+
+    # Existing committed plan for the day is never rewritten by toggling override.
+    committed = {"study_minutes": 120, "blocks": [{"kind": "study", "minutes": 120}]}
+    kit.setting("plan:2026-11-05", committed)
+    # UTC date is still 2026-11-05, so override must reject it in favor of IST date 2026-11-06.
+    assert kit.c.put("/planner/last-60", json={"day": "2026-11-05", "normal_plan": True}).status_code == 409
+    assert kit.ok("PUT", "/last-60", day="2026-11-06", normal_plan=True)["overridden_today"] is True
+    assert json.loads(kit.conn.execute("select value_json from setting where key='plan:2026-11-05'").fetchone()[0]) == committed
+
+
 def missed_yesterday(kit):
     kit.setting(f"plan:{DAY - timedelta(days=1)}", {"study_minutes": 200, "blocks": []})
 
