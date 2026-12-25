@@ -30,6 +30,9 @@ MAX_CONFIG_BYTES = 1024**2
 MAX_RELEASE_MANIFEST_BYTES = 2 * 1024**2
 CHECKOUT_CONFIG = Path(__file__).resolve().parents[4] / "config"
 _ALLOWED_TOP_LEVEL = {"jarvis-sidecar", "config", "notices", "build-info.json"}
+# Only the public trust store from locked certifi 2026.10.23, never an arbitrary PEM.
+_PUBLIC_CA = "jarvis-sidecar/_internal/certifi/cacert.pem"
+_PUBLIC_CA_SHA256 = "2ef52ad56b4803e264045c915e55c236cbfa045b84b81efefc218a19eb44bd2b"
 _PRIVATE_COMPONENTS = {"profiles", "profile", "datasets", "corpus", "study", "secrets", "credentials"}
 _PRIVATE_SUFFIXES = {".db", ".sqlite", ".sqlite3", ".key", ".pfx", ".p12", ".pem", ".pdf"}
 
@@ -139,7 +142,7 @@ def _inventory(root: Path, *, release: bool = False) -> dict[str, Path]:
                 rel.split("/")[0] not in _ALLOWED_TOP_LEVEL
                 or path.name.casefold() in _PRIVATE_COMPONENTS
                 or path.name.casefold().startswith((".env", "id_rsa", "credentials"))
-                or path.suffix.casefold() in _PRIVATE_SUFFIXES
+                or (path.suffix.casefold() in _PRIVATE_SUFFIXES and rel != _PUBLIC_CA)
             ):
                 raise ValueError(f"Unexpected or private-looking staging resource: {rel}")
             if stat.S_ISDIR(info.st_mode):
@@ -462,6 +465,8 @@ def inspect_staging(root: Path, target_os: str, arch: str, *, release: bool = Fa
             if _digest(files[name]) != _digest(CHECKOUT_CONFIG / name.removeprefix("config/")):
                 raise ValueError("Release config bytes differ from checkout")
     inventory = [{"path": name, **_digest(files[name])} for name in sorted(files)]
+    if any(row["path"] == _PUBLIC_CA and row["sha256"] != _PUBLIC_CA_SHA256 for row in inventory):
+        raise ValueError("Unexpected public CA bundle")
     if sum(row["bytes"] for row in inventory) > MAX_TOTAL_BYTES:
         raise ValueError("Staging resource size limit exceeded during scan")
     return {

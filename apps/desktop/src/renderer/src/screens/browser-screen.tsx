@@ -19,12 +19,20 @@ function measure(pane: HTMLElement): Parameters<FocusBrowserApi['resize']>[0] {
   const rect = pane.getBoundingClientRect()
   const x = Math.max(0, Math.ceil(rect.left))
   const y = Math.max(0, Math.ceil(rect.top))
-  return {
-    x,
-    y,
-    width: Math.floor(Math.min(rect.right, innerWidth)) - x,
-    height: Math.floor(Math.min(rect.bottom, innerHeight)) - y
+  const right = Math.floor(Math.min(rect.right, innerWidth))
+  let bottom = Math.floor(Math.min(rect.bottom, innerHeight))
+  // The native page is drawn over all HTML. Hide it under a gate or dialog, and keep it
+  // above a timer or notice in the bottom corner.
+  const over = (px: number, py: number): Element | null => {
+    const hit = document.elementFromPoint(px, py)
+    return pane.contains(hit) ? null : (hit ?? document.body)
   }
+  const middle = (x + right) / 2
+  if (over(middle, y + 8) || over(middle, (y + bottom) / 2))
+    return { x: 0, y: 0, width: 0, height: 0 }
+  const corner = over(right - 24, bottom - 8)?.closest('.fixed')
+  if (corner) bottom = Math.min(bottom, Math.floor(corner.getBoundingClientRect().top))
+  return { x, y, width: right - x, height: bottom - y }
 }
 
 function clock(ms: number): string {
@@ -206,6 +214,7 @@ function StudyWeb(): React.JSX.Element {
       </p>
       <div
         ref={pane}
+        data-testid="page-pane"
         className="grid h-[calc(100vh-280px)] min-h-48 place-items-center rounded-lg border border-line bg-surface-2"
       >
         {!active && (

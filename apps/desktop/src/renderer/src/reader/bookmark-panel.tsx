@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import {
   ApiError,
   cancelSession,
-  endSession,
   getActiveSession,
   getSyllabusTree,
   listChunks,
@@ -16,6 +15,8 @@ import { Button } from '../components/ui/button'
 import { petEvent } from '../lib/pet'
 import { LateNightNotice } from '../timer/late-night-notice'
 import { useTimer } from '../timer/timer-context'
+import { finishSession, pauseLog } from '../study-log/session-api'
+import { qualityLabel, qualityReason } from '../study-log/quality-text'
 import { AnnotationPanel } from './annotation-panel'
 import { SourceAnswerPanel } from './source-answer-panel'
 import { StudyCardPanel } from './study-card-panel'
@@ -205,7 +206,7 @@ export function BookmarkPanel({
     !!startPos && (c.page < startPos[0] || (c.page === startPos[0] && c.ordinal < startPos[1]))
   const finish = (sessionId: number, chunkId: number): Promise<void> =>
     run(async () => {
-      const s = await endSession(sessionId, chunkId, focusedSeconds)
+      const s = await finishSession(sessionId, chunkId, focusedSeconds, pauseLog(timer, Date.now()))
       setActive(null)
       onEnded?.(s)
       setSaved(s)
@@ -252,6 +253,15 @@ export function BookmarkPanel({
             Pages {saved.start?.page}–{saved.end?.page}, {Math.round(saved.focused_seconds / 60)}{' '}
             min focused. The recall gate is next.
           </p>
+          {saved.quality && (
+            <details className="text-muted">
+              <summary className="cursor-pointer">
+                Session quality: {qualityLabel(saved.quality)}
+              </summary>
+              <p>{qualityReason(saved.quality)}</p>
+              {saved.quality.status === 'scored' && <p>Quality = {saved.quality.formula}.</p>}
+            </details>
+          )}
           {saved.tags.length > 0 && (
             <ul className="mt-2 flex flex-wrap gap-1">
               {saved.tags.map((t) => (

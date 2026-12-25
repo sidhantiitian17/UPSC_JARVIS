@@ -4,6 +4,9 @@
  */
 export type TimerKind = 'focus' | 'break'
 
+/** Pauses that have ended. A timer saved by an older version has none, which means "not recorded". */
+export type Pauses = { userCount: number; userMs: number; idleCount: number; idleMs: number }
+
 export type TimerState =
   | { status: 'idle' }
   | {
@@ -14,6 +17,7 @@ export type TimerState =
       segmentStart: number
       /** focus milliseconds banked before the current run segment */
       bankedMs: number
+      pauses?: Pauses
     }
   | {
       status: 'paused'
@@ -22,13 +26,43 @@ export type TimerState =
       remainingMs: number
       bankedMs: number
       reason: 'user' | 'idle'
+      pausedAt?: number
+      pauses?: Pauses
     }
-  | { status: 'expired'; kind: TimerKind; totalMs: number; focusedMs: number }
+  | {
+      status: 'expired'
+      kind: TimerKind
+      totalMs: number
+      focusedMs: number
+      pauses?: Pauses
+    }
 
 export const IDLE: TimerState = { status: 'idle' }
 
+const NO_PAUSES: Pauses = { userCount: 0, userMs: 0, idleCount: 0, idleMs: 0 }
+
 export function start(kind: TimerKind, totalMs: number, now: number): TimerState {
-  return { status: 'running', kind, totalMs, endsAt: now + totalMs, segmentStart: now, bankedMs: 0 }
+  return {
+    status: 'running',
+    kind,
+    totalMs,
+    endsAt: now + totalMs,
+    segmentStart: now,
+    bankedMs: 0,
+    pauses: NO_PAUSES
+  }
+}
+
+/** Every pause of this block up to `now`, an open one included. Undefined when it was not recorded. */
+export function pausesUntil(s: TimerState, now: number): Pauses | undefined {
+  if (s.status === 'idle' || !s.pauses) return undefined
+  if (s.status !== 'paused') return s.pauses
+  if (s.pausedAt === undefined) return undefined
+  const { userCount, userMs, idleCount, idleMs } = s.pauses
+  const ms = Math.max(0, now - s.pausedAt)
+  return s.reason === 'user'
+    ? { userCount: userCount + 1, userMs: userMs + ms, idleCount, idleMs }
+    : { userCount, userMs, idleCount: idleCount + 1, idleMs: idleMs + ms }
 }
 
 const segmentFocus = (s: Extract<TimerState, { status: 'running' }>, at: number): number =>
@@ -40,7 +74,8 @@ export function tick(s: TimerState, now: number): TimerState {
     status: 'expired',
     kind: s.kind,
     totalMs: s.totalMs,
-    focusedMs: s.bankedMs + segmentFocus(s, s.endsAt)
+    focusedMs: s.bankedMs + segmentFocus(s, s.endsAt),
+    pauses: s.pauses
   }
 }
 
@@ -54,7 +89,9 @@ export function pause(s: TimerState, at: number, reason: 'user' | 'idle'): Timer
     totalMs: s.totalMs,
     remainingMs: Math.max(0, s.endsAt - stopAt),
     bankedMs: s.bankedMs + segmentFocus(s, stopAt),
-    reason
+    reason,
+    pausedAt: stopAt,
+    pauses: s.pauses
   }
 }
 
@@ -66,7 +103,8 @@ export function resume(s: TimerState, now: number): TimerState {
     totalMs: s.totalMs,
     endsAt: now + s.remainingMs,
     segmentStart: now,
-    bankedMs: s.bankedMs
+    bankedMs: s.bankedMs,
+    pauses: pausesUntil(s, now)
   }
 }
 

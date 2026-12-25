@@ -341,9 +341,7 @@ describe('BookmarkPanel', () => {
         body: session({ status: 'ended', end: point(21, 6, 0), focused_seconds: 3000 })
       }
     })
-    render(
-      <BookmarkPanel documentId={7} page={7} timeUp focusedSeconds={3000} onEnded={onEnded} />
-    )
+    render(<BookmarkPanel documentId={7} page={7} timeUp focusedSeconds={3000} onEnded={onEnded} />)
     fireEvent.click(
       await screen.findByRole('button', { name: 'Set end bookmark at paragraph 1 of page 6' })
     )

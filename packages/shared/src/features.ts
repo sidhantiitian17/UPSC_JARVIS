@@ -19,13 +19,21 @@ export const featureRequests = {
 
 type Turn = { turnId: string; privacyGeneration: number }
 type MicFailure = { kind: 'denied' | 'unavailable' | 'cancelled' | 'stale' }
+export type SpokenAnswer = {
+  kind: 'transcribed'
+  text: string
+  wpm: number
+  pauses: number
+  fillers: string[]
+  pitchVariationHz: number | null
+}
 export type InterviewMicApi = {
   start: (turn: {
     turnId: string
     privacyGeneration: number
     consent: true
   }) => Promise<{ kind: 'started' } | MicFailure>
-  stop: (turn: Turn) => Promise<{ kind: 'transcribed'; text: string } | MicFailure>
+  stop: (turn: Turn, pcm?: ArrayBuffer) => Promise<SpokenAnswer | MicFailure>
   cancel: (turn: Turn) => Promise<void>
 }
 
