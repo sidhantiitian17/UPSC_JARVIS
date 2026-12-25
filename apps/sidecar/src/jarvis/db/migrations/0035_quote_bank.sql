@@ -1,3 +1,4 @@
+-- up
 -- Temporary migration number (renumber with python -m jarvis.db.renumber at merge time).
 -- Public-domain quote bank (M12.7, M12.9). Popups may only show owner_verified = 1 rows.
 create table if not exists quote_bank (
@@ -12,3 +13,6 @@ create table if not exists quote_bank (
     owner_verified integer not null default 0 check (owner_verified in (0, 1)),
     created_at text not null
 );
+
+-- down
+drop table if exists quote_bank;
