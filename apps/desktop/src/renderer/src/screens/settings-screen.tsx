@@ -18,6 +18,7 @@ import { ProactiveConsentCard } from './proactive-consent-card'
 import { AgentActionCard } from './agent-action-card'
 import { PrivacyPanel } from '../privacy/privacy-panel'
 import { VaultDashboardCard } from '../vault/vault-dashboard-card'
+import { TelegramNudgesCard } from '../settings/telegram-nudges-card'
 import { QuoteBankCard } from '../settings/quote-bank-card'
 import { WellbeingCard } from '../settings/wellbeing-card'
 
@@ -662,6 +663,8 @@ export function SettingsScreen(): React.JSX.Element {
           onError={setError}
         />
       )}
+
+      <TelegramNudgesCard />
 
       <QuoteBankCard />
 
