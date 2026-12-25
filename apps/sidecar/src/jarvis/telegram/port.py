@@ -68,6 +68,8 @@ class Post:
     text: str
     posted_at: datetime
     file_name: str | None = None
+    protected: bool = False
+    """It may not be copied, or it deletes itself. Its text stays out of every use."""
 
 
 @dataclass(frozen=True)
@@ -298,16 +300,20 @@ class TelethonPort:
 
     @staticmethod
     def _locked(message: object) -> bool:
+        """Copying is not allowed, or the message or its file deletes itself."""
         return bool(
             getattr(message, "noforwards", False)
             or getattr(getattr(message, "chat", None), "noforwards", False)
             or getattr(message, "ttl_period", None)
+            or getattr(getattr(message, "media", None), "ttl_seconds", None)
         )
 
     async def posts(self, chat: Chat, limit: int) -> list[Post]:
         async with self._asking():
             return [
-                Post(
+                Post("", m.date, protected=True)
+                if self._locked(m)
+                else Post(
                     text=m.message or "",
                     posted_at=m.date,
                     file_name=m.file.name if m.document and m.file else None,
@@ -321,7 +327,7 @@ class TelethonPort:
             message_id=m.id,
             name=m.file.name or "",
             size=m.file.size or 0,
-            caption=m.message or "",
+            caption="" if self._locked(m) else m.message or "",
             posted_at=m.date,
             document_id=m.document.id,
             protected=self._locked(m),

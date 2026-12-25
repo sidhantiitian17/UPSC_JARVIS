@@ -16,8 +16,8 @@ def chat(i, title="UPSC Polity Notes", **more):
     return Chat(id=i, access_hash=1000 + i, title=title, **values)
 
 
-def post(text, days=1, file=None):
-    return Post(text, NOW - timedelta(days=days), file)
+def post(text, days=1, file=None, protected=False):
+    return Post(text, NOW - timedelta(days=days), file, protected)
 
 
 def doc(i, name, caption="", size=2000, protected=False, document=None):

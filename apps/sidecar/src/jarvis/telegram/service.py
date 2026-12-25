@@ -578,7 +578,11 @@ class TelegramService:
             return judge.judge_channel(chat, "", [], topic, now), None, []
         about, members = await self._ask("about", chat)
         chat = Chat(**{**chat.__dict__, "members": members or chat.members})
-        posts = await self._ask("posts", chat, POSTS_READ)
+        read = await self._ask("posts", chat, POSTS_READ)
+        # Before anything looks at them: what is left may go to an AI provider.
+        posts = [p for p in read if not p.protected]
+        if read and not posts:
+            return judge.ChannelVerdict(False, "protected"), None, []
         verdict = judge.judge_channel(chat, about, posts, topic, now)
         if not verdict.show:
             return verdict, None, posts

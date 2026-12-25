@@ -609,6 +609,34 @@ def test_a_model_can_only_remove_channels(make, tmp_path):
     assert PHONE not in user and SESSION not in user
 
 
+def test_protected_posts_and_files_never_reach_a_model_or_the_database(make, tmp_path, caplog):
+    caplog.set_level(logging.DEBUG)
+    jarvis, model = with_model(make, tmp_path, '{"remove": []}')
+    secret = post("Polity SECRETWORDS for UPSC", file="SECRETNAME.pdf", protected=True)
+    jarvis.world.wall = {
+        1: [secret, post("Polity OPENWORDS for UPSC", file="OPENNAME.pdf"), secret, *GOOD],
+        2: [secret] * 12,
+    }
+    found = jarvis.find()
+    assert [r["id"] for r in found["results"]] == [1]
+    assert found["left_out"] == {"protected": 1}
+    assert "13 of the last 13 posts" in found["results"][0]["reason"]
+    (messages,) = model.seen
+    sent = "".join(m.content for m in messages)
+    assert "OPENWORDS" in sent and "OPENNAME" in sent
+    assert "SECRET" not in sent
+
+    jarvis.world.shelf[1] = [
+        doc(5, "UPSC Polity SECRETNAME.pdf", "SECRETWORDS", protected=True),
+        doc(6, "UPSC Polity OPENNAME.pdf"),
+    ]
+    jarvis.follow(chat(1))
+    jarvis.check()
+    dump = "\n".join(jarvis.state.conn.iterdump())
+    assert "OPENNAME" in dump and "SECRET" not in dump + caplog.text + json.dumps(jarvis.inbox())
+    assert len(model.seen) == 1  # the inbox asks no model
+
+
 @pytest.mark.parametrize("change", [{"mode": "off"}, {"offline": True}])
 def test_nothing_is_sent_to_a_model_when_ai_is_off(make, tmp_path, change):
     jarvis, model = with_model(make, tmp_path, '{"remove": [0, 1]}')

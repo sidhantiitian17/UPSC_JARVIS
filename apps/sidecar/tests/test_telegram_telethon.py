@@ -161,3 +161,28 @@ def test_real_errors_are_understood(make):
     ):
         with pytest.raises(kind):
             run(make(Client(error)).search_names("x", 5))
+
+
+LOCKED = {
+    "message": {"noforwards": True},
+    "channel": {"chat": channel(noforwards=True)},
+    "message timer": {"ttl_period": 86400},
+    "media timer": {"media": types.MessageMediaDocument(ttl_seconds=30)},
+}
+
+
+@pytest.mark.parametrize("more", LOCKED.values(), ids=LOCKED)
+def test_protected_and_expiring_posts_never_leave_the_adapter_readable(make, tmp_path, more):
+    locked = message(2, name="private.pdf", **({"message": "private words"} | more))
+    made = make(Client(messages=[message(1, message="open words"), locked]))
+    shown, hidden = run(made.posts(CHAT, 20))
+    assert (shown.text, shown.file_name, shown.protected) == ("open words", "a.pdf", False)
+    assert (hidden.text, hidden.file_name, hidden.protected) == ("", None, True)
+    files = run(made.files(CHAT, 0, 20))
+    assert [(f.caption, f.protected) for f in files] == [("open words", False), ("", True)]
+    for ask in (
+        made.download(CHAT, 2, pin("private.pdf"), tmp_path / "b", 100),
+        made.thumbnail(CHAT, 2, pin("private.pdf")),
+    ):
+        with pytest.raises(port.Protected):
+            run(ask)

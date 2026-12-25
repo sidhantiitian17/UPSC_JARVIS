@@ -42,6 +42,11 @@ Feature: Telegram library, channel finder and material inbox
     Given a channel or message that does not allow saving or forwarding
     Then its files are counted and never downloaded or previewed
 
+  Scenario: Protected and self-deleting posts stay out of the channel check
+    Given a found channel with posts that do not allow copying or that delete themselves
+    Then those posts are dropped before the rules or an AI check read them, and only the others are used
+    And a channel with no other posts is left out as protected
+
   # Channel finder
   Scenario: Find channels for a topic
     When the owner searches for a topic
