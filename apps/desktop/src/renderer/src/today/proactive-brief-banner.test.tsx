@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
+import { DATA_CHANGED } from '../api/client'
 import { COACH_KEY, COACH_CHANGE } from './daily-coach'
 import { BRIEF_RECEIPT } from './proactive-brief'
 import { ProactiveBriefBanner } from './proactive-brief-banner'
@@ -132,4 +133,24 @@ it('does not consume the receipt if focus is lost while a read is pending', asyn
   })
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
   expect(localStorage.getItem(BRIEF_RECEIPT)).toBeNull()
+})
+
+it('follows a plan made while the briefing is on screen', async () => {
+  clock()
+  configure()
+  let planned = false
+  const api = vi.fn(async () => ({
+    ...payload,
+    body: { ...payload.body, facts: { ...payload.body.facts, plan_committed: planned } }
+  }))
+  ;(window as unknown as { jarvis: unknown }).jarvis = { api }
+  await act(async () => {
+    show()
+  })
+  expect(screen.getByRole('status')).toHaveTextContent('Choose a plan')
+  planned = true
+  await act(async () => {
+    window.dispatchEvent(new Event(DATA_CHANGED))
+  })
+  expect(screen.getByRole('status')).toHaveTextContent('Plan committed.')
 })

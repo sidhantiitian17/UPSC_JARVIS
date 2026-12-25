@@ -222,3 +222,7 @@ describe('Main-only backup writer', () => {
     }
   })
 })
+
+it.each(['COM¹', 'LPT²', 'NUL ', 'CONOUT$', 'CONIN$'])('refuses Windows device %s', (name) => {
+  expect(isBackupDestination(`C:/Private/${name}.zip`, 'win32')).toBe(false)
+})

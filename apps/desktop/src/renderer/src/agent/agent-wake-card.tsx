@@ -1,9 +1,25 @@
+import { useLocation } from 'react-router-dom'
 import { Button } from '../components/ui/button'
 import { useAgent } from './agent-context'
 import { AgentSteps } from './agent-steps'
+import { ConfirmCards } from './confirm-cards'
 
-/** One opt-in suggestion at a time, shown on any screen. Nothing here takes focus or blocks work. */
-export function AgentWakeCard(): React.JSX.Element | null {
+/** What the agent shows on any screen: waiting steps, then one opt-in suggestion. Nothing takes focus. */
+export function AgentWakeCard(): React.JSX.Element {
+  const { pathname } = useLocation()
+  return (
+    <>
+      {pathname !== '/agent' && (
+        <div className="mb-4 empty:hidden">
+          <ConfirmCards />
+        </div>
+      )}
+      <Suggestion />
+    </>
+  )
+}
+
+function Suggestion(): React.JSX.Element | null {
   const { wake, busy, run, dismissWake } = useAgent()
   if (!wake) return null
   return (

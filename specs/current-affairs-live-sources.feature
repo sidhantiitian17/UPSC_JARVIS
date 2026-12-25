@@ -4,11 +4,11 @@ Feature: Check chosen current-affairs sources without saving XML by hand
 
   Scenario: A fresh install contacts nobody
     Given a new profile
-    When the app starts, the daily check runs and I ask for a check
+    When the app starts, I ask for a check
     Then no network request is made and every source shows as off
 
   Scenario: Turn on one source after reading its terms
-    Given a source with a publisher feed address and a publisher terms page
+    Given a reviewed source with an approved publisher feed address and a publisher terms page
     When I turn it on without confirming the terms
     Then the change is refused
     When I confirm the terms
@@ -21,7 +21,7 @@ Feature: Check chosen current-affairs sources without saving XML by hand
 
   Scenario: Fetch headlines
     Given a source that is on
-    When I ask for a check or a day has passed while the app is open
+    When I ask for a check with explicit one-shot consent
     Then new headlines appear in the digest marked as fetched from the publisher feed
     And the feed's own summary is shown as plain text of at most 500 characters
 
@@ -34,9 +34,9 @@ Feature: Check chosen current-affairs sources without saving XML by hand
   Scenario: Stay small and polite
     Given a source that is on
     When it is checked
-    Then robots.txt is read first and a disallowed or unreadable robots.txt stops the check
+    Then robots.txt is read first and a missing, malformed, disallowed or unreadable robots.txt stops the check
     And an unchanged feed is answered through its ETag without saving anything
-    And temporary failures are retried twice with growing pauses, then wait longer before the next daily check
+    And temporary failures are retried twice with growing pauses, then wait longer before the next manual check
     And oversized, compressed or slow answers are refused
 
   Scenario: One broken source never blocks the others
@@ -65,3 +65,19 @@ Feature: Check chosen current-affairs sources without saving XML by hand
     When I delete the current-affairs data
     Then every source is off, fetched items are gone and the running check saves nothing
     And a restored backup also starts with every source off
+
+  Scenario: Approval and consent are separate
+    Given a source without exact approval for its ID and URL
+    Then its Turn on button is unavailable and confirming terms cannot enable it
+    And no saved grant can trigger an automatic check
+
+  Scenario: Monthly exports keep the first origin
+    Given a publisher headline at 18:31 UTC on December 31 and an offline import
+    Then January in India shows both origins even after duplicates and summary eviction
+    And the shared client offers no second refresh route
+
+  Scenario: Only the addresses the owner approved can be switched on
+    Given the owner approved PIB, PRS bills, RBI, Down To Earth and UPSC What's New
+    Then only those exact addresses can be switched on
+    And each stays off until the owner confirms its terms in the app
+

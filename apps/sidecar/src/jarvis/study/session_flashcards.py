@@ -8,7 +8,7 @@ import sqlite3
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
-from jarvis.gate.fallback import _answer_span, _cue_in_remaining_text, _sentences, cloze_questions
+from jarvis.gate.recall import possible_answers, recall_questions
 from jarvis.library import annotations, study_cards
 from jarvis.study.session_range import RangeUnavailable, verify_done_range
 from jarvis.syllabus.active_ontology import authority_write
@@ -41,25 +41,15 @@ class SaveSessionFlashcard(BaseModel):
     confirmed: StrictBool
 
 
-def _term_pool(rows: list[dict]) -> set[str]:
-    pool = set()
-    for _, sentence in _sentences(rows):
-        if match := _answer_span(sentence):
-            span, kind = match
-            if not _cue_in_remaining_text(sentence, span, kind):
-                pool.add(span.group())
-    return pool
-
-
 def _proposals(conn: sqlite3.Connection, session_id: int) -> tuple[SessionFlashcards, dict]:
     record, rows, digest = verify_done_range(conn, session_id)
     by_id = {row["id"]: row for row in rows}
-    options_from_range = _term_pool(rows)
+    options_from_range = possible_answers(rows)
     cards = []
     authority = {}
     # The same local seed as the ordinary gate intentionally encourages reuse,
     # including cases where a source checked gate question is already enrolled.
-    generated = cloze_questions(rows, MAX_CANDIDATES, set(), seed=session_id)
+    generated = recall_questions(rows, MAX_CANDIDATES, set(), seed=session_id)
     for candidate in generated:
         row = by_id[candidate["source_chunk_id"]]
         source = annotations.verified_identity(row)

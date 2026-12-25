@@ -141,7 +141,7 @@ export function CurrentAffairsScreen(): React.JSX.Element {
         <p className="mt-1 text-sm text-muted">
           Read saved headlines by publication date.{' '}
           {live
-            ? 'Sources you turned on are checked once a day.'
+            ? 'Sources you turned on are checked only when you choose Check now.'
             : 'No automatic downloads: every live source is off.'}
         </p>
       </header>

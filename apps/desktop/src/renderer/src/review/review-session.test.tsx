@@ -34,7 +34,7 @@ function answer(req: { body?: unknown }, stem = 'First?'): Res {
 }
 function setup(queue: object[] | Res): ReturnType<typeof vi.fn> {
   const api = vi.fn(async (req: { method: string; path: string; body?: unknown }): Promise<Res> => {
-    if (req.path === '/review/queue')
+    if (req.path === '/review/queue' || req.path === '/review/shutdown')
       return Array.isArray(queue) ? { status: 200, body: queue } : queue
     if (req.path.endsWith('/answer')) {
       const id = Number(req.path.split('/')[3])
@@ -159,7 +159,7 @@ describe('ReviewSession', () => {
     const api = setup([card(1, 'First?'), card(2, 'Second?')])
     let resolve!: (res: Res) => void
     api.mockImplementation(async (req) => {
-      if (req.path === '/review/queue')
+      if (req.path === '/review/queue' || req.path === '/review/shutdown')
         return { status: 200, body: [card(1, 'First?'), card(2, 'Second?')] }
       if (req.path.endsWith('/answer')) return answer(req)
       return new Promise<Res>((done) => {
@@ -189,7 +189,7 @@ describe('ReviewSession', () => {
     let loads = 0
     let calls = 0
     api.mockImplementation(async (req) => {
-      if (req.path === '/review/queue') {
+      if (req.path === '/review/queue' || req.path === '/review/shutdown') {
         loads++
         return { status: 200, body: loads === 1 ? [card(1, 'First?')] : [] }
       }
@@ -238,7 +238,8 @@ describe('ReviewSession', () => {
   it('never offers a rating for an answer acknowledgment missing the bound token', async () => {
     const api = setup([card(1, 'First?')])
     api.mockImplementation(async (req) => {
-      if (req.path === '/review/queue') return { status: 200, body: [card(1, 'First?')] }
+      if (req.path === '/review/queue' || req.path === '/review/shutdown')
+        return { status: 200, body: [card(1, 'First?')] }
       if (req.path.endsWith('/answer')) {
         const reply = answer(req)
         return { ...reply, body: { ...(reply.body as object), answer_receipt: undefined } }
@@ -375,4 +376,37 @@ it('Hindi review controls preserve the original question, quote and exact rating
     })
   )
   expect(await screen.findByRole('button', { name: 'पूरा हुआ' })).toBeVisible()
+})
+
+it('reviews a fixed fresh shutdown queue, then offers an explicit intention handoff', async () => {
+  const api = setup([card(1, 'Fresh shutdown card?')])
+  const handoff = vi.fn()
+  render(<ReviewSession shutdown onClose={() => {}} onShutdownDone={handoff} />)
+  await screen.findByText('Fresh shutdown card?')
+  expect(screen.queryByTestId('verdict')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('radio', { name: 'Beta' }))
+  await screen.findByTestId('verdict')
+  expect(api.mock.calls.find(([req]) => req.path.endsWith('/answer'))?.[0].body).toMatchObject({
+    chosen_index: 1,
+    first_response_only: true
+  })
+  await userEvent.click(screen.getByRole('button', { name: /good/i }))
+  const next = await screen.findByRole('button', { name: 'Continue to tomorrow’s intention' })
+  expect(handoff).not.toHaveBeenCalled()
+  await userEvent.click(next)
+  expect(handoff).toHaveBeenCalledOnce()
+  expect(api.mock.calls.filter(([req]) => req.method === 'GET')).toHaveLength(1)
+  expect(api.mock.calls.find(([req]) => req.path.endsWith('/rate'))?.[0].body).toMatchObject({
+    answer_receipt: RECEIPT,
+    first_response_only: true
+  })
+})
+
+it('refuses an invalid shutdown snapshot without silently refilling', async () => {
+  const api = setup([card(1, 'duplicate'), card(1, 'duplicate')])
+  render(<ReviewSession shutdown onClose={() => {}} />)
+  expect(await screen.findByRole('alert')).toBeInTheDocument()
+  expect(screen.queryByText('duplicate')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /reload/i })).not.toBeInTheDocument()
+  expect(api).toHaveBeenCalledTimes(1)
 })

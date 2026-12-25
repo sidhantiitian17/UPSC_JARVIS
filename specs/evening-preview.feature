@@ -43,3 +43,12 @@ Feature: Optional evening review and planning preview
     Then the restored record is visible only for its original target date
     And Privacy includes the saved record even if its date expired
     And clearing Study history removes all intentions without editing ordinary plan commitments
+
+  Scenario: Explicitly start a bounded first-response shutdown ritual
+    Given Today is idle and review and privacy are unlocked
+    When the owner starts the shutdown ritual
+    Then a fixed snapshot of up to five fresh eligible cards is retrieved without answers
+    And existing exposure or pending answers are excluded and rechecked before revealing
+    And stale or replayed receipts cannot award extra credit
+    And the open ritual never refills its snapshot; a deliberate new opening is not a nightly quota
+    And tomorrow's intention uses a separate explicit save, not automatic scheduling

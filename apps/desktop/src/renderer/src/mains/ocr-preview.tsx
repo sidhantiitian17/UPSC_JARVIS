@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
+import { useGate } from '../gate/gate-host'
 import { Button } from '../components/ui/button'
 import { OcrCorrectionPractice } from './ocr-correction-practice'
+import { rasterPdf, rasterPhoto } from './ocr-photo-pdf'
 
 type Status = { available: boolean; engine: 'tesseract'; language: 'eng'; limitations: string }
 type Preview = {
@@ -9,7 +11,14 @@ type Preview = {
   engine: 'tesseract'
   language: 'eng'
   source_sha256: string
-  pages: { page: number; text: string }[]
+  pages: {
+    page: number
+    text: string
+    width?: number
+    height?: number
+    unclear?: { text: string; box: [number, number, number, number] }[]
+    unclear_truncated?: boolean
+  }[]
   text: string
   limitations: string
 }
@@ -45,6 +54,43 @@ const validStatus = (value: Status): boolean =>
   value.engine === 'tesseract' &&
   value.language === 'eng' &&
   typeof value.limitations === 'string'
+function validPageMarks(page: Preview['pages'][number]): boolean {
+  const { width, height, unclear, unclear_truncated } = page
+  if (
+    width === undefined &&
+    height === undefined &&
+    unclear === undefined &&
+    unclear_truncated === undefined
+  )
+    return true
+  return (
+    typeof width === 'number' &&
+    Number.isInteger(width) &&
+    width >= 1 &&
+    width <= 3200 &&
+    typeof height === 'number' &&
+    Number.isInteger(height) &&
+    height >= 1 &&
+    height <= 3200 &&
+    typeof unclear_truncated === 'boolean' &&
+    Array.isArray(unclear) &&
+    unclear.length <= 60 &&
+    unclear.every((word) => {
+      if (
+        !word ||
+        typeof word.text !== 'string' ||
+        !word.text.trim() ||
+        word.text.length > 120 ||
+        !Array.isArray(word.box) ||
+        word.box.length !== 4 ||
+        !word.box.every(Number.isInteger)
+      )
+        return false
+      const [x, y, w, h] = word.box
+      return x >= 0 && y >= 0 && w >= 1 && h >= 1 && x + w <= width && y + h <= height
+    })
+  )
+}
 function validPreview(value: Preview): boolean {
   return (
     !!value &&
@@ -61,7 +107,8 @@ function validPreview(value: Preview): boolean {
         !!page &&
         page.page === index + 1 &&
         typeof page.text === 'string' &&
-        page.text.length <= MAX_TEXT
+        page.text.length <= MAX_TEXT &&
+        validPageMarks(page)
     ) &&
     typeof value.text === 'string' &&
     !!value.text.trim() &&
@@ -75,15 +122,17 @@ function validPreview(value: Preview): boolean {
   )
 }
 
-export function OcrPreview({
-  draft,
-  disabled,
-  onUse
-}: {
-  draft: string
-  disabled: boolean
-  onUse: (text: string) => void
-}): React.JSX.Element {
+type OcrPreviewProps = { draft: string; disabled: boolean; onUse: (text: string) => void }
+
+export function OcrPreview(props: OcrPreviewProps): React.JSX.Element | null {
+  const { annotationsLocked, privacyRevision, privacyPending, privacyUncertain } = useGate()
+  if (annotationsLocked || privacyPending || privacyUncertain) return null
+  return <ActiveOcrPreview key={privacyRevision} {...props} />
+}
+
+function ActiveOcrPreview({ draft, disabled, onUse }: OcrPreviewProps): React.JSX.Element {
+  const [showMarkSheet, setShowMarkSheet] = useState(false)
+  const [photos, setPhotos] = useState<Awaited<ReturnType<typeof rasterPhoto>>[]>([])
   const [open, setOpen] = useState(false)
   const [status, setStatus] = useState<Status | null>(null)
   const [busy, setBusy] = useState(false)
@@ -103,6 +152,8 @@ export function OcrPreview({
   const cancel = (): void => {
     request.current += 1
     setOpen(false)
+    setPhotos([])
+    setShowMarkSheet(false)
     setPreview(null)
     setCorrected('')
     setApproval(null)
@@ -133,33 +184,59 @@ export function OcrPreview({
       setStatus(found)
     })
   }
+  const readPdf = async (
+    pdfBase64: string,
+    active: () => boolean,
+    expectedPages?: number
+  ): Promise<void> => {
+    const expectedDigest = await pickedPdfDigest(pdfBase64)
+    if (!active()) return
+    const result = await api<Preview>('POST', '/mains/ocr/preview', { pdf_base64: pdfBase64 })
+    if (!active()) return
+    if (
+      !validPreview(result) ||
+      result.source_sha256 !== expectedDigest ||
+      (expectedPages !== undefined && result.pages.length !== expectedPages)
+    )
+      throw Error('invalid OCR preview')
+    setPreview(result)
+    setCorrected(result.text)
+  }
   const pick = (): void => {
     void run(async (active) => {
       if (!status?.available) return
+      setPhotos([])
       setPreview(null)
       setCorrected('')
       setApproval(null)
       const selected = await window.jarvis.pickMainsOcrPdf()
       if (!active()) return
-      if (selected.kind !== 'selected') {
+      if (selected.kind === 'photos') {
+        if (!selected.images.length || selected.images.length > 3)
+          throw Error('invalid photo count')
+        const raster: Awaited<ReturnType<typeof rasterPhoto>>[] = []
+        for (const photo of selected.images) {
+          raster.push(await rasterPhoto(photo))
+          if (!active()) return
+        }
+        setPhotos(raster)
+      } else if (selected.kind === 'selected') {
+        await readPdf(selected.pdf_base64, active)
+      } else {
         setMessage(
           selected.kind === 'cancelled'
             ? 'No PDF selected. Your draft is unchanged.'
-            : 'Select a readable PDF no larger than 8 MiB. Your draft is unchanged.'
+            : 'Select up to three JPG/PNG photos or one PDF, no larger than 8 MiB total.'
         )
-        return
       }
-      const pdfBase64 = selected.pdf_base64
-      const expectedDigest = await pickedPdfDigest(pdfBase64)
-      if (!active()) return
-      const result = await api<Preview>('POST', '/mains/ocr/preview', {
-        pdf_base64: pdfBase64
-      })
-      if (!active()) return
-      if (!validPreview(result) || result.source_sha256 !== expectedDigest)
-        throw Error('invalid OCR preview')
-      setPreview(result)
-      setCorrected(result.text)
+    })
+  }
+  const reorder = (index: number, next: number): void => {
+    if (disabled || busy || next < 0 || next >= photos.length) return
+    setPhotos((pages) => {
+      const updated = [...pages]
+      ;[updated[index], updated[next]] = [updated[next], updated[index]]
+      return updated
     })
   }
   const replaceApproved =
@@ -180,16 +257,16 @@ export function OcrPreview({
             check()
           }}
         >
-          Preview scanned PDF answer
+          Preview scanned answer
         </Button>
       ) : (
         <>
           <h3 className="font-semibold text-sm">Review machine transcription</h3>
           <p className="text-sm text-muted">
-            English, up to three PDF pages and 8 MiB. Local OCR is an unverified text suggestion,
-            not handwriting accuracy or grading. It sends no document to an AI provider and never
-            saves or submits your answer to the study database. Local OCR uses temporary files; an
-            abnormal shutdown may leave temporary data.
+            English, up to three JPG/PNG photos or one PDF of up to three pages, 8 MiB total. Local
+            OCR is an unverified text suggestion, not handwriting accuracy or grading. It sends no
+            document to an AI provider and never saves or submits your answer to the study database.
+            Local OCR uses temporary files; an abnormal shutdown may leave temporary data.
           </p>
           {status?.available === false && (
             <p role="status" className="text-sm">
@@ -202,10 +279,52 @@ export function OcrPreview({
               Check local OCR availability
             </Button>
           )}
-          {status?.available && !preview && (
+          {status?.available && !preview && photos.length === 0 && (
             <Button type="button" disabled={disabled || busy} onClick={pick}>
-              Choose PDF and preview locally
+              Choose photos or PDF
             </Button>
+          )}
+          {photos.length > 0 && !preview && (
+            <div className="space-y-2">
+              <p className="text-sm">
+                Check photo order. Only fresh raster pixels are sent to local OCR.
+              </p>
+              {photos.map((photo, index) => (
+                <div className="flex items-center gap-2" key={index}>
+                  <img
+                    className="max-h-32"
+                    alt={`Photo page ${index + 1}`}
+                    src={`data:image/jpeg;base64,${photo.jpeg}`}
+                  />
+                  <Button
+                    type="button"
+                    disabled={disabled || busy || index === 0}
+                    onClick={() => reorder(index, index - 1)}
+                  >
+                    Move page {index + 1} up
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={disabled || busy || index + 1 === photos.length}
+                    onClick={() => reorder(index, index + 1)}
+                  >
+                    Move page {index + 1} down
+                  </Button>
+                </div>
+              ))}
+              <Button
+                type="button"
+                disabled={disabled || busy}
+                onClick={() =>
+                  void run((active) => readPdf(rasterPdf(photos), active, photos.length))
+                }
+              >
+                Read ordered photos locally
+              </Button>
+              <Button type="button" disabled={disabled || busy} onClick={() => setPhotos([])}>
+                Discard photos
+              </Button>
+            </div>
           )}
           {busy && (
             <p role="status" className="text-sm">
@@ -230,6 +349,76 @@ export function OcrPreview({
                   </section>
                 ))}
               </details>
+              {preview.pages.some((page) => page.unclear?.length) && (
+                <details className="text-sm">
+                  <summary>Review low-confidence machine words</summary>
+                  <p>
+                    Boxes are OCR review cues, not a handwriting score. Compare against the source.
+                  </p>
+                  {preview.pages.map((page, index) => {
+                    const { width, height, unclear } = page
+                    if (!unclear?.length || !width || !height) return null
+                    const photo = photos[index]
+                    return (
+                      <section key={page.page} className="space-y-2">
+                        <h4>Page {page.page}</h4>
+                        {photo && (
+                          <div className="relative max-w-lg">
+                            <img
+                              className="block w-full"
+                              alt={`OCR source page ${page.page}`}
+                              src={`data:image/jpeg;base64,${photo.jpeg}`}
+                            />
+                            {unclear.map(({ text, box: [x, y, w, h] }, n) => (
+                              <span
+                                key={n}
+                                aria-hidden="true"
+                                title={text}
+                                className="absolute border-2 border-amber-600"
+                                style={{
+                                  left: `${(100 * x) / width}%`,
+                                  top: `${(100 * y) / height}%`,
+                                  width: `${(100 * w) / width}%`,
+                                  height: `${(100 * h) / height}%`
+                                }}
+                              />
+                            ))}
+                          </div>
+                        )}
+                        <p>{unclear.map((word) => word.text).join(' · ')}</p>
+                        {page.unclear_truncated && (
+                          <p>More review cues exist; only the first 60 are shown.</p>
+                        )}
+                      </section>
+                    )
+                  })}
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={disabled}
+                    onClick={() => setShowMarkSheet(!showMarkSheet)}
+                  >
+                    Toggle word review practice sheet
+                  </Button>
+                  {showMarkSheet && (
+                    <label className="block">
+                      Verify the source before practising these machine readings
+                      <textarea
+                        className="block w-full"
+                        readOnly
+                        rows={5}
+                        value={preview.pages
+                          .flatMap((page) =>
+                            (page.unclear ?? []).map(
+                              (word) => `Page ${page.page}: ${word.text} → ______`
+                            )
+                          )
+                          .join('\n')}
+                      />
+                    </label>
+                  )}
+                </details>
+              )}
               <label className="block text-sm">
                 Correct machine transcription
                 <textarea

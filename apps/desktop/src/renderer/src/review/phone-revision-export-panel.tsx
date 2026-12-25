@@ -3,6 +3,7 @@ import { api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import type { PhoneRevisionExportRequest, PhoneRevisionExportResult } from '@jarvis/shared'
+import type {} from '@jarvis/shared/src/ipc-ext/phone-pack'
 
 const PATH = '/review/phone-export'
 type Ref = PhoneRevisionExportRequest['cards'][number]
@@ -103,6 +104,7 @@ export function PhoneRevisionExportPanel(): React.JSX.Element {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState<PhoneRevisionExportResult | null>(null)
+  const [savedAs, setSavedAs] = useState<'TSV' | 'Anki deck'>('TSV')
   const lock = useRef(false)
   function clear(): void {
     setPreview(null)
@@ -148,7 +150,7 @@ export function PhoneRevisionExportPanel(): React.JSX.Element {
       setPreview(value)
     })
   }
-  function save(): void {
+  function save(as: 'TSV' | 'Anki deck'): void {
     if (
       !preview ||
       !approved ||
@@ -158,10 +160,12 @@ export function PhoneRevisionExportPanel(): React.JSX.Element {
     )
       return
     void run(async () => {
-      const outcome = await window.jarvis.exportPhoneRevision({
-        cards: selected,
-        preview_digest: preview.preview_digest
-      })
+      const request = { cards: selected, preview_digest: preview.preview_digest }
+      const outcome: PhoneRevisionExportResult =
+        as === 'TSV'
+          ? await window.jarvis.exportPhoneRevision(request)
+          : ((await window.jarvis.ext?.['phone-pack']?.save(request)) ?? { kind: 'unavailable' })
+      setSavedAs(as)
       setResult(outcome)
       setApproved(false)
       if (outcome.kind === 'stale') {
@@ -178,9 +182,9 @@ export function PhoneRevisionExportPanel(): React.JSX.Element {
     <Card role="region" aria-label="Private phone revision export" className="space-y-3 min-w-0">
       <h2 className="text-xl font-semibold">Phone revision export</h2>
       <p className="text-sm text-muted">
-        Private Anki-importable UTF-8 TSV, not an APKG deck. Only due cards whose exact current
-        answer was already exposed locally are eligible. Export never reveals a new answer, changes
-        review history or schedules any card.
+        A private Anki deck (.apkg) or a plain text file (TSV) for your phone. Only due cards whose
+        exact current answer was already exposed locally are eligible. Export never reveals a new
+        answer, changes review history or schedules any card.
       </p>
       {!open ? (
         <Button
@@ -281,11 +285,11 @@ export function PhoneRevisionExportPanel(): React.JSX.Element {
                 ))}
               </ol>
               <p className="text-xs text-muted">
-                Keep HTML off. Map the first column to a stable Note ID field in your own Anki note
-                type, the Front and Back to the question and answer, and optionally the due/source
-                labels. Choose a private deck; imported cards have Anki&apos;s own scheduling, not JARVIS
-                FSRS. Native TSV save is unavailable on Windows until local volumes can be verified.
-                On other systems choose a private local folder, not a remote mount or synced folder.
+                The Anki deck needs no setup: open it on your phone, and importing a newer deck
+                later updates the same cards. For the TSV, keep HTML off and map the columns
+                yourself; a card whose text changed comes in as a new note. Imported cards have
+                Anki&apos;s own scheduling, not JARVIS FSRS. Choose a private folder on this
+                computer or a USB drive, not a network drive or a synced folder.
               </p>
               <label className="flex gap-2 text-sm">
                 <input
@@ -294,22 +298,34 @@ export function PhoneRevisionExportPanel(): React.JSX.Element {
                   checked={approved}
                   onChange={(e) => setApproved(e.target.checked)}
                 />
-                I reviewed this exact private TSV preview and want to choose a new local file.
+                I reviewed this exact private TSV preview and want to choose a new local file. The
+                Anki deck holds the same cards.
               </label>
-              <Button variant="primary" disabled={!approved || busy} onClick={save}>
-                Save private revision TSV
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="primary"
+                  disabled={!approved || busy}
+                  onClick={() => save('Anki deck')}
+                >
+                  Save Anki deck
+                </Button>
+                <Button disabled={!approved || busy} onClick={() => save('TSV')}>
+                  Save private revision TSV
+                </Button>
+              </div>
             </section>
           )}
           {result && result.kind !== 'error' && result.kind !== 'stale' && (
             <p role="status" className="text-sm break-all">
               {result.kind === 'saved'
-                ? 'Saved private TSV: ' + result.path
+                ? `Saved private ${savedAs}: ${result.path}`
                 : result.kind === 'exists'
                   ? 'The chosen file already exists. Choose another filename.'
                   : result.kind === 'cancelled'
                     ? 'Export cancelled.'
-                    : 'Export not completed: ' + result.kind + '.'}
+                    : result.kind === 'invalid'
+                      ? 'This place cannot be used. Choose a folder on this computer or a USB drive, not a network drive.'
+                      : 'Export not completed: ' + result.kind + '.'}
             </p>
           )}
           <Button
