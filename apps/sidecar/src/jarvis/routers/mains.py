@@ -28,6 +28,7 @@ from jarvis.mains import (
     paper_import,
     practice,
     question_bank,
+    question_generator,
     source_builder,
     timed_sets,
 )
@@ -385,6 +386,23 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
     @router.post("/questions/import", response_model=question_bank.MainsQuestionOut, status_code=201)
     def confirm_official_question(body: paper_import.ConfirmQuestion) -> question_bank.MainsQuestionOut:
         return run_unlocked(lambda: paper_import.save_question(state, body))
+
+    @router.get("/questions/generator/topics", response_model=question_generator.StudiedTopics)
+    def studied_topics() -> question_generator.StudiedTopics:
+        return run_practice(
+            lambda: question_generator.StudiedTopics(
+                topics=question_generator.studied(state.conn, state.current_affairs_sources)
+            )
+        )
+
+    @router.post("/questions/generator/draft", response_model=question_generator.DraftOut)
+    def draft_question(body: question_generator.DraftIn, response: Response) -> question_generator.DraftOut:
+        response.headers["Cache-Control"] = "no-store"
+        return run_unlocked(lambda: question_generator.draft(state, body))
+
+    @router.post("/questions/generator/save", response_model=question_bank.MainsQuestionOut, status_code=201)
+    def save_generated_question(body: question_generator.SaveIn) -> question_bank.MainsQuestionOut:
+        return run_practice(lambda: question_generator.save(state, body))
 
     @router.get("/questions", response_model=question_bank.MainsQuestionPage)
     def get_mains_questions(

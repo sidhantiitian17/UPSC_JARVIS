@@ -6237,6 +6237,108 @@
         "title": "DraftDay",
         "type": "object"
       },
+      "DraftIn": {
+        "additionalProperties": false,
+        "properties": {
+          "directive": {
+            "enum": [
+              "Discuss",
+              "Analyse",
+              "Evaluate"
+            ],
+            "title": "Directive",
+            "type": "string"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HeadlineRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "marks": {
+            "enum": [
+              10,
+              15
+            ],
+            "title": "Marks",
+            "type": "integer"
+          },
+          "node_id": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+            "title": "Node Id",
+            "type": "string"
+          },
+          "use_ai": {
+            "default": true,
+            "title": "Use Ai",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "node_id",
+          "directive",
+          "marks"
+        ],
+        "title": "DraftIn",
+        "type": "object"
+      },
+      "DraftOut": {
+        "properties": {
+          "label": {
+            "const": "Generated practice question, not from UPSC",
+            "default": "Generated practice question, not from UPSC",
+            "title": "Label",
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "template",
+              "ai"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the template was used",
+            "title": "Notice"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt",
+          "method",
+          "model",
+          "notice"
+        ],
+        "title": "DraftOut",
+        "type": "object"
+      },
       "DriftAlert": {
         "properties": {
           "kind": {
@@ -20154,6 +20256,61 @@
         "title": "SaveDashboardOut",
         "type": "object"
       },
+      "SaveIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HeadlineRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "marks": {
+            "enum": [
+              10,
+              15
+            ],
+            "title": "Marks",
+            "type": "integer"
+          },
+          "method": {
+            "enum": [
+              "template",
+              "ai"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "node_id": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+            "title": "Node Id",
+            "type": "string"
+          },
+          "prompt": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "marks",
+          "method",
+          "prompt",
+          "confirmed"
+        ],
+        "title": "SaveIn",
+        "type": "object"
+      },
       "SaveIntention": {
         "additionalProperties": false,
         "properties": {
@@ -22914,6 +23071,69 @@
         "title": "StructuredUse",
         "type": "object"
       },
+      "StudiedTopic": {
+        "properties": {
+          "headlines": {
+            "items": {
+              "$ref": "#/components/schemas/TopicHeadline"
+            },
+            "title": "Headlines",
+            "type": "array"
+          },
+          "last_studied": {
+            "title": "Last Studied",
+            "type": "string"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "path": {
+            "description": "Where it stands in the syllabus",
+            "title": "Path",
+            "type": "string"
+          },
+          "reviewed": {
+            "title": "Reviewed",
+            "type": "boolean"
+          },
+          "sessions": {
+            "title": "Sessions",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "title",
+          "path",
+          "reviewed",
+          "sessions",
+          "last_studied",
+          "headlines"
+        ],
+        "title": "StudiedTopic",
+        "type": "object"
+      },
+      "StudiedTopics": {
+        "properties": {
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/StudiedTopic"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "topics"
+        ],
+        "title": "StudiedTopics",
+        "type": "object"
+      },
       "StudyAiIn": {
         "additionalProperties": false,
         "properties": {
@@ -24634,6 +24854,38 @@
           "existing_topic_plan"
         ],
         "title": "TopicDayOut",
+        "type": "object"
+      },
+      "TopicHeadline": {
+        "additionalProperties": false,
+        "properties": {
+          "published_at": {
+            "title": "Published At",
+            "type": "string"
+          },
+          "source_id": {
+            "pattern": "^[a-z][a-z0-9-]{0,63}$",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "url",
+          "title",
+          "published_at"
+        ],
+        "title": "TopicHeadline",
         "type": "object"
       },
       "TopicIn": {
@@ -37632,6 +37884,109 @@
           }
         },
         "summary": "Post Mains Question",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/questions/generator/draft": {
+      "post": {
+        "operationId": "draft_question_mains_questions_generator_draft_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Draft Question",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/questions/generator/save": {
+      "post": {
+        "operationId": "save_generated_question_mains_questions_generator_save_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MainsQuestionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Generated Question",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/questions/generator/topics": {
+      "get": {
+        "operationId": "studied_topics_mains_questions_generator_topics_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudiedTopics"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Studied Topics",
         "tags": [
           "mains"
         ]

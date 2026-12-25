@@ -2560,6 +2560,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mains/questions/generator/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Draft Question */
+        post: operations["draft_question_mains_questions_generator_draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/questions/generator/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save Generated Question */
+        post: operations["save_generated_question_mains_questions_generator_save_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/questions/generator/topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Studied Topics */
+        get: operations["studied_topics_mains_questions_generator_topics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mains/questions/import": {
         parameters: {
             query?: never;
@@ -8493,6 +8544,50 @@ export interface components {
             /** Unallocated Minutes */
             unallocated_minutes: number | null;
         };
+        /** DraftIn */
+        DraftIn: {
+            /**
+             * Directive
+             * @enum {string}
+             */
+            directive: "Discuss" | "Analyse" | "Evaluate";
+            headline?: components["schemas"]["HeadlineRef"] | null;
+            /**
+             * Marks
+             * @enum {integer}
+             */
+            marks: 10 | 15;
+            /** Node Id */
+            node_id: string;
+            /**
+             * Use Ai
+             * @default true
+             */
+            use_ai: boolean;
+        };
+        /** DraftOut */
+        DraftOut: {
+            /**
+             * Label
+             * @default Generated practice question, not from UPSC
+             * @constant
+             */
+            label: "Generated practice question, not from UPSC";
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "template" | "ai";
+            /** Model */
+            model: string | null;
+            /**
+             * Notice
+             * @description Why the template was used
+             */
+            notice: string | null;
+            /** Prompt */
+            prompt: string;
+        };
         /** DriftAlert */
         DriftAlert: {
             /** Kind */
@@ -13267,6 +13362,26 @@ export interface components {
             /** Filename */
             filename: string;
         };
+        /** SaveIn */
+        SaveIn: {
+            /** Confirmed */
+            confirmed: boolean;
+            headline?: components["schemas"]["HeadlineRef"] | null;
+            /**
+             * Marks
+             * @enum {integer}
+             */
+            marks: 10 | 15;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "template" | "ai";
+            /** Node Id */
+            node_id: string;
+            /** Prompt */
+            prompt: string;
+        };
         /** SaveIntention */
         SaveIntention: {
             /** Available Minutes */
@@ -14136,6 +14251,31 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** StudiedTopic */
+        StudiedTopic: {
+            /** Headlines */
+            headlines: components["schemas"]["TopicHeadline"][];
+            /** Last Studied */
+            last_studied: string;
+            /** Node Id */
+            node_id: string;
+            /**
+             * Path
+             * @description Where it stands in the syllabus
+             */
+            path: string;
+            /** Reviewed */
+            reviewed: boolean;
+            /** Sessions */
+            sessions: number;
+            /** Title */
+            title: string;
+        };
+        /** StudiedTopics */
+        StudiedTopics: {
+            /** Topics */
+            topics: components["schemas"]["StudiedTopic"][];
+        };
         /** StudyAiIn */
         StudyAiIn: {
             /** Accept Notice */
@@ -14727,6 +14867,17 @@ export interface components {
             topics: components["schemas"]["TopicAllocation"][];
             /** Unallocated Minutes */
             unallocated_minutes: number;
+        };
+        /** TopicHeadline */
+        TopicHeadline: {
+            /** Published At */
+            published_at: string;
+            /** Source Id */
+            source_id: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
         };
         /** TopicIn */
         TopicIn: {
@@ -21876,6 +22027,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    draft_question_mains_questions_generator_draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_generated_question_mains_questions_generator_save_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MainsQuestionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    studied_topics_mains_questions_generator_topics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudiedTopics"];
                 };
             };
         };
