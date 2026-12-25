@@ -298,3 +298,66 @@ def test_clearing_while_it_is_prepared_stops_it_and_nothing_comes_back(app, monk
     monkeypatch.setattr(YouTube, "__call__", answer)
     app.answer = {"relevant": True}
     assert app.ids() == ["good", "next"]  # asking again works
+
+
+RIGHTS, POWERS = (
+    "Fundamental Rights",
+    "Separation of powers between various organs, dispute redressal mechanisms",
+)
+
+
+@pytest.mark.parametrize(
+    ("topic", "title", "about"),
+    [
+        (RIGHTS, "Photography fundamentals for beginners", "Fundamentals of light, lens and camera."),
+        (RIGHTS, "Photography fundamentals and your rights", "Learn the fundamentals and image rights."),
+        (RIGHTS, "Photo editing: fundamentals, rights, pricing", "Fundamentals. Rights. Pricing of prints."),
+        (RIGHTS, "Fundamental Rights explained", "Camera fundamentals and image rights for photographers."),
+        (RIGHTS, "Fundamentals of stock trading", "Fundamental analysis. All rights reserved."),
+        (RIGHTS, "Movie rights explained", "All rights reserved. The fundamental deal behind film rights."),
+        (POWERS, "Super powers of the human body", "Which organs have hidden powers?"),
+        (POWERS, "How a car engine mechanism works", "Mechanisms and powers of an engine."),
+        ("Caste System", "Casting for beginners: rod systems", "Fishing casts and reel systems."),
+        ("Caste System", "Best sound system for home", "Home system compared."),
+        (
+            "Awareness in the fields of IT, Space, Computers",
+            "Best gaming computer",
+            "Computer with disk space.",
+        ),
+        ("Case Studies on above issues.", "Case studies in fashion", "Fashion case studies."),
+        ("Contemporary trends.", "Contemporary trends in hair", "Contemporary trends for summer."),
+        ("Policy", "New privacy policy", "Our policy."),
+        ("", GOOD, ABOUT),
+    ],
+)
+def test_words_shared_by_other_subjects_do_not_make_a_video_fit(topic, title, about):
+    assert not lecture_feed.on_topic(topic, title, about)
+
+
+@pytest.mark.parametrize(
+    ("topic", "title", "about"),
+    [
+        (RIGHTS, GOOD, ABOUT),
+        (RIGHTS, "FUNDAMENTAL RIGHTS | Laxmikanth Chapter 7", "Every fundamental right in one lecture."),
+        (POWERS, "Separation of Powers in India", "Articles on the separation of powers, with cases."),
+        ("Federalism", "Indian federalism in one lecture", "Federalism, Centre and States."),
+        ("Monsoon mechanism", "Indian monsoon for Prelims", "The monsoon mechanism, ENSO and IOD."),
+        (
+            "Land reforms in India.",
+            "Land Reform after 1947",
+            "Land reforms: zamindari abolition and ceilings.",
+        ),
+        ("Issues relating to poverty and hunger.", "Poverty in India", "Causes of poverty and hunger."),
+        ("Industrialisation & urbanisation", "Urbanization in India", "Industrialization and urbanization."),
+    ],
+)
+def test_a_clear_lecture_on_the_topic_still_fits(topic, title, about):
+    assert lecture_feed.on_topic(topic, title, about)
+
+
+def test_a_misleading_photography_video_never_reaches_the_ai(app):
+    app.youtube.add(
+        "photo", "Photography fundamentals: know your rights", "Camera fundamentals, image rights."
+    )
+    app.youtube.add("good")
+    assert app.ids() == ["good"] and len(app.judged) == 1

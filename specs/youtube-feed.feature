@@ -11,7 +11,9 @@ Feature: The YouTube home that JARVIS prepares
   Scenario: Leave out anything not clearly relevant
     Given an allowed channel with clickbait, a misleading title, an off-topic video and a live stream
     When the feed is prepared
-    Then a video needs a topic word in its title and in its description, and a yes from Study AI
+    Then a video needs the topic's own phrase in its title and in its description, and a yes from Study AI
+    And one word is enough only if few other subjects use it and the description names more of the topic
+    And "Photography fundamentals and your rights" does not fit "Fundamental Rights"
     And each video is judged alone, so text in one description cannot approve another
     And everything else is left out
 

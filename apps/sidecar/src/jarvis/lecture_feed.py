@@ -1,7 +1,8 @@
 """The YouTube home JARVIS prepares: a few checked lectures for today's study, from allowed channels only.
 
-A video is shown only when every check says yes: allowed channel, normal finished video, a topic word in both
-its title and description, no clickbait words, and a yes from Study AI. Any doubt or failure leaves it out.
+A video is shown only when every check says yes: allowed channel, normal finished video, the topic's own words
+in both its title and description, no clickbait words, and a yes from Study AI. Any doubt or failure leaves it
+out.
 """
 
 from __future__ import annotations
@@ -49,10 +50,29 @@ JUNK = re.compile(
 )
 # Words found in too many syllabus topics to show what a video is about.
 COMMON = frozenset(
-    "about achievements also aspects between challenges changes concepts development effects features from "
-    "general history important including india indian introduction issues main major other part parts "
-    "related role salient significant some study syllabus their them these this topics types upsc various "
-    "with world".split()
+    "about above achievements also aspects between case challenges changes concepts contemporary "
+    "development effects features from general history important including india indian introduction "
+    "issues main major other part parts related role salient significant some studies study syllabus "
+    "their them these this topics trends types upsc various with world".split()
+)
+# Words many other subjects share. They count only as part of a phrase of the topic ("fundamental rights").
+GENERIC = frozenset(
+    "access act action activity agency application approach area art basic behaviour body border "
+    "business case cause centre class code collection common communication community company computer "
+    "condition conduct content control country crime culture data design digital dimension distribution "
+    "economic economy education energy environment event evolution family field food force foreign form "
+    "freedom function fundamental global government group growth health history human impact individual "
+    "industrial industry influence information institution interest international investment labour "
+    "land language law level life limitation literature local management market marriage material "
+    "measure mechanism media mental method mission mobility model modern moral movement national "
+    "natural nature network objective open organ organization people performance person personality "
+    "physical plan planning policy political politics population power practice press pressure price "
+    "principle private problem process processing production protection provision public quality "
+    "question reform region regional regulation relation relationship religion resource responsibility "
+    "right road rule safety scheme science sector security service settlement skill social society "
+    "solution source space sport stage standard state status storage strategy structure student success "
+    "supply support sustainable system technique technology test theory thought time trade training "
+    "transport union urban value water woman women work".split()
 )
 Params = dict[str, str | int]
 Ask = Callable[[str, Params], list[dict]]
@@ -209,16 +229,44 @@ def view(state: AppState, shorts: bool) -> Feed:
         return Feed(items=items, problem=problem, prepared=saved.tried == today(), auto=saved.auto)
 
 
-def _terms(text: str) -> list[str]:
-    return [w for w in re.findall(r"[^\W\d_]{4,}", text.casefold()) if w not in COMMON]
+def _words(text: str) -> list[str]:
+    """Words in one spelling and number, with each punctuation mark kept so that it ends a phrase."""
+    words = []
+    for word in re.findall(r"[^\W\d_]+|\d+|[^\w\s'’-]", text.casefold().replace("&", " and ")):
+        if len(word) > 3 and word not in COMMON:
+            word = re.sub(r"(?<=[a-z]{2})is(?=ation|e|ing)", "iz", word)
+            word = re.sub(r"ies$", "y", word)
+            word = re.sub(r"(?<=ss|sh|ch)es$|(?<=[^su])s$", "", word)
+        words.append(word)
+    return words
+
+
+def _phrases(words: list[str], terms: set[str]) -> set[tuple[str, ...]]:
+    """Two neighbouring topic words with at most two small words between them."""
+    at = [n for n, word in enumerate(words) if word in terms]
+    spans = [tuple(words[a : b + 1]) for a, b in zip(at, at[1:], strict=False) if b - a <= 3]
+    return {s for s in spans if s[0] != s[-1] and all(w.isalpha() for w in s)}
 
 
 def on_topic(topic: str, title: str, about: str) -> bool:
-    """Local check: no clickbait, and a word of the topic in the title and in the description."""
+    """Local check: no clickbait, and what sets the topic apart is in the title and in the description.
+
+    That is a phrase of the topic in both. One word is enough only when few other subjects use it and the
+    description names more of the topic.
+    """
     if JUNK.search(title):
         return False
-    stems = tuple(w[: max(4, len(w) - 2)] for w in _terms(topic))
-    return bool(stems) and all(any(w.startswith(stems) for w in _terms(text)) for text in (title, about))
+    asked, titled, told = _words(topic), _words(title), _words(about)
+    terms = {w for w in asked if len(w) > 3 and w.isalpha() and w not in COMMON}
+    phrases = _phrases(asked, terms)
+    in_about = phrases & _phrases(told, terms)
+    if in_about & _phrases(titled, terms):
+        return True
+    own = terms - GENERIC
+    return any(
+        len(terms) == 1 or len(own & set(told)) > 1 or any(word in phrase for phrase in in_about)
+        for word in own & set(titled) & set(told)
+    )
 
 
 def _seconds(value: str) -> int | None:
