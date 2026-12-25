@@ -3,7 +3,7 @@ import type { ScreenId } from '@jarvis/shared'
 export type Locale = 'en' | 'hi'
 
 /** Only authored interface copy. Never pass source text, identifiers or model output here. */
-const en = {
+export const en = {
   navToday: 'Today',
   navStudy: 'Study',
   navSyllabus: 'Syllabus',
@@ -73,7 +73,7 @@ const en = {
 
 export type Message = keyof typeof en
 
-const hi: Record<Message, string> = {
+export const hi: Record<Message, string> = {
   navToday: 'आज',
   navStudy: 'अध्ययन',
   navSyllabus: 'पाठ्यक्रम',

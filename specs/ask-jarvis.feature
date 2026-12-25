@@ -57,10 +57,20 @@ Feature: Ask a question and get an answer from your own books
     And a question that names its own subject is searched on its own
 
   # Opening the page
-  Scenario: A citation opens the book
-    When the owner presses a citation
-    Then the reader opens that book at that page
+  Scenario: A citation opens the checked PDF page and highlights only the cited words
+    Given the local text-native PDF still matches the edition and paragraph used for the answer
+    When the owner presses that sentence's citation
+    Then the reader rechecks the local source and opens the exact page of that edition
     And the answers are folded away so that the page is in view
+    And only a unique, visible text-layer match within the indexed paragraph may be highlighted
+    And absent, ambiguous or unmeasurable text receives a clear no-highlight notice on the verified page
+
+  Scenario: An unverifiable citation cannot point to a different document or line
+    Given the saved citation has no edition binding, uses OCR, or its source changed
+    When the owner attempts to open the cited words
+    Then the reader does not guess another PDF, page or line
+    And the app explains why exact source opening or highlighting is unavailable
+    And a privacy change hides any previous Ask quote and highlight
 
   Scenario: The panel is locked during recall
     Given a recall gate is locking notes

@@ -8193,6 +8193,8 @@ export interface components {
         };
         /** AskPassage */
         AskPassage: {
+            /** @description Indexed source binding; exact local PDF bytes must be rechecked on opening. */
+            citation?: components["schemas"]["ComparedPassage"] | null;
             /** Confidence */
             confidence?: number | null;
             /** Document Id */
