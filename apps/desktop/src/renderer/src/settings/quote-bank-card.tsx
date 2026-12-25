@@ -1,30 +1,11 @@
-import { useState } from 'react'
-import { createQuoteBank, type QuoteEntry } from '@jarvis/shared'
+import { useCallback, useEffect, useState } from 'react'
+import { api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
-
-export const QUOTE_BANK_STORAGE_KEY = 'jarvis.quote_bank.v1'
-
-function loadQuotes(): QuoteEntry[] {
-  try {
-    const raw = window.localStorage.getItem(QUOTE_BANK_STORAGE_KEY)
-    const parsed = raw ? (JSON.parse(raw) as QuoteEntry[]) : []
-    return Array.isArray(parsed) ? createQuoteBank(parsed).list() : []
-  } catch {
-    return []
-  }
-}
-
-function saveQuotes(items: QuoteEntry[]): void {
-  try {
-    window.localStorage.setItem(QUOTE_BANK_STORAGE_KEY, JSON.stringify(items))
-  } catch {
-    /* ignore storage errors */
-  }
-}
+import { QuotePopup, type QuoteApiItem } from '../quotes/quote-popup'
 
 export function QuoteBankCard(): React.JSX.Element {
-  const [entries, setEntries] = useState<QuoteEntry[]>(() => loadQuotes())
+  const [entries, setEntries] = useState<QuoteApiItem[]>([])
   const [text, setText] = useState('')
   const [author, setAuthor] = useState('')
   const [sourceTitle, setSourceTitle] = useState('')
@@ -32,50 +13,85 @@ export function QuoteBankCard(): React.JSX.Element {
   const [basis, setBasis] = useState('')
   const [excerpt, setExcerpt] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [refreshKey, setRefreshKey] = useState(0)
 
-  const sync = (bank: ReturnType<typeof createQuoteBank>): void => {
-    const next = bank.list()
-    saveQuotes(next)
-    setEntries(next)
-  }
+  const load = useCallback(async (): Promise<void> => {
+    try {
+      const data = await api<QuoteApiItem[]>('GET', '/quotes')
+      setEntries(Array.isArray(data) ? data : [])
+    } catch {
+      setError('Could not load quotes from the local database.')
+    }
+  }, [])
 
-  const handleAdd = (): void => {
-    const bank = createQuoteBank(entries)
-    const id = `quote-${Date.now()}-${entries.length}`
-    const res = bank.add({
-      id,
-      text,
-      author,
-      sourceTitle,
-      citation,
-      publicDomainBasis: basis,
-      sourceExcerpt: excerpt
-    })
-    if (!res.ok) {
-      setError(
-        res.reason === 'not_exact_match'
-          ? 'Quote must match the public-domain excerpt verbatim.'
-          : 'Fill all required citation and public-domain fields.'
-      )
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const handleAdd = async (): Promise<void> => {
+    if (
+      !text.trim() ||
+      !author.trim() ||
+      !sourceTitle.trim() ||
+      !citation.trim() ||
+      !basis.trim() ||
+      !excerpt.trim()
+    ) {
+      setError('Fill all required citation and public-domain fields.')
       return
     }
-    setError(null)
-    setText('')
-    setAuthor('')
-    setSourceTitle('')
-    setCitation('')
-    setBasis('')
-    setExcerpt('')
-    sync(bank)
+    if (!excerpt.includes(text)) {
+      setError('Quote must match the public-domain excerpt verbatim.')
+      return
+    }
+    const id = `quote-${Date.now()}-${entries.length}`
+    try {
+      await api<QuoteApiItem>('POST', '/quotes', {
+        id,
+        text,
+        author,
+        source_title: sourceTitle,
+        citation,
+        public_domain_basis: basis,
+        source_excerpt: excerpt
+      })
+      setError(null)
+      setText('')
+      setAuthor('')
+      setSourceTitle('')
+      setCitation('')
+      setBasis('')
+      setExcerpt('')
+      await load()
+      setRefreshKey((k) => k + 1)
+    } catch {
+      setError('Could not save quote to the local database.')
+    }
   }
 
-  const toggleVerify = (id: string, confirmed: boolean): void => {
-    const bank = createQuoteBank(entries)
-    if (!bank.verify(id, confirmed)) return
-    sync(bank)
+  const toggleVerify = async (id: string, confirmed: boolean): Promise<void> => {
+    try {
+      await api<QuoteApiItem>('PUT', `/quotes/${encodeURIComponent(id)}/verify`, { confirmed })
+      setError(null)
+      await load()
+      setRefreshKey((k) => k + 1)
+    } catch {
+      setError('Could not update verification status.')
+    }
   }
 
-  const verified = entries.filter((item) => item.ownerVerified)
+  const handleDelete = async (id: string): Promise<void> => {
+    try {
+      await api<void>('DELETE', `/quotes/${encodeURIComponent(id)}`)
+      setError(null)
+      await load()
+      setRefreshKey((k) => k + 1)
+    } catch {
+      setError('Could not delete quote.')
+    }
+  }
+
+  const verifiedCount = entries.filter((item) => item.owner_verified).length
 
   return (
     <Card className="space-y-3" aria-label="Quote bank">
@@ -83,9 +99,10 @@ export function QuoteBankCard(): React.JSX.Element {
         <h2 className="text-lg font-semibold">Verified quote bank</h2>
         <p className="text-sm text-muted">
           Quotes must match a public-domain excerpt verbatim with a citation. Popups show only
-          owner-verified quotes ({verified.length} verified).
+          owner-verified quotes ({verifiedCount} verified).
         </p>
       </div>
+      <QuotePopup refreshKey={refreshKey} />
       <div className="grid gap-2 sm:grid-cols-2">
         <input
           aria-label="Quote text"
@@ -131,7 +148,7 @@ export function QuoteBankCard(): React.JSX.Element {
         />
       </div>
       {error && <p className="text-sm text-red-500">{error}</p>}
-      <Button onClick={handleAdd}>Add unverified quote</Button>
+      <Button onClick={() => void handleAdd()}>Add unverified quote</Button>
       {entries.length > 0 && (
         <ul className="space-y-2 text-sm">
           {entries.map((item) => (
@@ -142,13 +159,16 @@ export function QuoteBankCard(): React.JSX.Element {
               <div>
                 <p>“{item.text}”</p>
                 <p className="text-xs text-muted">
-                  {item.author} — {item.sourceTitle} ({item.citation}) ·{' '}
-                  {item.ownerVerified ? 'Verified for popups' : 'Unverified'}
+                  {item.author} — {item.source_title} ({item.citation}) ·{' '}
+                  {item.owner_verified ? 'Verified for popups' : 'Unverified'}
                 </p>
               </div>
-              <Button onClick={() => toggleVerify(item.id, !item.ownerVerified)}>
-                {item.ownerVerified ? 'Revoke' : 'Verify'}
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button onClick={() => void toggleVerify(item.id, !item.owner_verified)}>
+                  {item.owner_verified ? 'Revoke' : 'Verify'}
+                </Button>
+                <Button onClick={() => void handleDelete(item.id)}>Delete</Button>
+              </div>
             </li>
           ))}
         </ul>
