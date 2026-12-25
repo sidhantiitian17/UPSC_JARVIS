@@ -363,8 +363,16 @@ def _save(conn: sqlite3.Connection, records: dict[str, Record]) -> None:
     )
 
 
-# Exact ID and URL pairs reviewed for publisher policy and approved by the owner.
-APPROVED: dict[str, str] = {}
+# Exact ID and URL pairs the owner approved (25 December 2026). Nobody has reviewed the publishers'
+# terms: each source stays off until the owner confirms its terms in the app, and robots.txt is
+# checked on every request.
+APPROVED: dict[str, str] = {
+    "pib-press-releases": "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1",
+    "prs-bills": "https://prsindia.org/billtrack/field_bill_category/all",
+    "rbi-press-releases": "https://rbi.org.in/pressreleases_rss.xml",
+    "down-to-earth": "https://www.downtoearth.org.in/feed",
+    "upsc-whats-new": "https://www.upsc.gov.in/whats-new",
+}
 
 
 def _approved(source: Source) -> bool:
