@@ -110,8 +110,8 @@ export function LibraryScreen(): React.JSX.Element {
           setNotice(
             screenText(LIBRARY_MESSAGES, locale, 'addedNotice', {
               title: res.title,
-              pages: res.page_count,
-              chunks: res.chunks
+              pages: res.page_count ?? 0,
+              chunks: res.chunks ?? 0
             })
           )
         setReloads((n) => n + 1)
@@ -326,7 +326,7 @@ export function LibraryScreen(): React.JSX.Element {
                     </Button>
                   )}
                   <span className="text-sm text-muted">
-                    {txt('docMeta', { pages: d.page_count, chunks: d.chunks })}
+                    {txt('docMeta', { pages: d.page_count ?? 0, chunks: d.chunks ?? 0 })}
                     {d.scanned && (
                       <span className="ml-2 rounded border border-warning px-1.5 text-xs text-warning">
                         {d.chunks > 0 ? txt('scannedOcr') : txt('scannedReadOnly')}
