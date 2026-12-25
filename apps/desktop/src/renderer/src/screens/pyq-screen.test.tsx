@@ -505,6 +505,7 @@ describe('PYQ screen', () => {
         'Practice lab & original papers',
         'Private custom mock',
         'Sectional mini-mock',
+        'Full Prelims mock',
         'Statement count trainer',
         'CSAT numeracy, reasoning & reading'
       ],
@@ -529,6 +530,25 @@ describe('PYQ screen', () => {
     expect(screen.getByRole('button', { name: 'Original booklet checker' })).toHaveFocus()
     await user.keyboard('{Enter}')
     expect(screen.getByText('Original booklet edition checker')).toBeVisible()
+  })
+
+  it('opens the full mock from Practice and only reads the saved session on entry', async () => {
+    const api = setup()
+    const fallback = api.getMockImplementation()!
+    api.mockImplementation((req) =>
+      req.method === 'GET' && req.path === '/pyq/full-exams/current'
+        ? Promise.resolve({ status: 200, body: null })
+        : fallback(req)
+    )
+    const user = userEvent.setup()
+    render(<PyqScreen />)
+    const entry = await screen.findByRole('button', { name: 'Full Prelims mock' })
+    await user.click(entry)
+    expect(await screen.findByRole('button', { name: 'Check local paper' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Start timed paper' })).toBeDisabled()
+    expect(api.mock.calls.filter(([req]) => req.path.startsWith('/pyq/full-exams'))).toEqual([
+      [expect.objectContaining({ method: 'GET', path: '/pyq/full-exams/current' })]
+    ])
   })
 
   it('offers timed practice, but no GS-only tools, for a readable CSAT question', async () => {

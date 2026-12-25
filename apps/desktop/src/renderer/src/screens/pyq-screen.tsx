@@ -25,6 +25,7 @@ import { BookletShelf } from '../pyq/booklet-shelf'
 import { CandidateThemesPanel } from '../pyq/candidate-themes-panel'
 import { BouncerList, BouncerMark } from '../pyq/bouncer-list'
 import { DrillPanel } from '../pyq/drill-panel'
+import { FullExamPanel } from '../pyq/full-exam-panel'
 import { PracticeLab } from '../pyq/lab/practice-lab'
 import { PracticeInsights } from '../pyq/practice-insights'
 import { PracticePanel } from '../pyq/practice-panel'
@@ -265,6 +266,7 @@ export function PyqScreen({
   const [trapsOpen, setTrapsOpen] = useState(false)
   const [insightsOpen, setInsightsOpen] = useState(false)
   const [sectionalOpen, setSectionalOpen] = useState(false)
+  const [fullExamOpen, setFullExamOpen] = useState(false)
   const [bouncersOpen, setBouncersOpen] = useState(false)
   const [csatOpen, setCsatOpen] = useState(false)
   const [strategyOpen, setStrategyOpen] = useState(false)
@@ -383,6 +385,7 @@ export function PyqScreen({
   if (privateMockOpen) return <PrivateMockPanel onBack={() => setPrivateMockOpen(false)} />
   if (insightsOpen) return <PracticeInsights onBack={() => setInsightsOpen(false)} />
   if (sectionalOpen) return <SectionalPanel onBack={() => setSectionalOpen(false)} />
+  if (fullExamOpen) return <FullExamPanel onBack={() => setFullExamOpen(false)} />
   if (statementOpen) return <StatementCountPanel onBack={() => setStatementOpen(false)} />
   if (threePass)
     return (
@@ -482,6 +485,7 @@ export function PyqScreen({
               { label: 'Practice lab & original papers', open: () => setLabOpen(true) },
               { label: 'Private custom mock', open: () => setPrivateMockOpen(true) },
               { label: 'Sectional mini-mock', open: () => setSectionalOpen(true) },
+              { label: 'Full Prelims mock', open: () => setFullExamOpen(true) },
               { label: 'Statement count trainer', open: () => setStatementOpen(true) },
               { label: 'CSAT numeracy, reasoning & reading', open: () => setCsatOpen(true) }
             ]}

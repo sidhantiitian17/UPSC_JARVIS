@@ -1856,6 +1856,21 @@
             "minLength": 2,
             "title": "Question",
             "type": "string"
+          },
+          "related_only": {
+            "description": "Unsaved offline related passage search.",
+            "title": "Related Only",
+            "type": "boolean"
+          },
+          "related_scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RelatedScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -9981,6 +9996,607 @@
           "left_out"
         ],
         "title": "FullCopyResult",
+        "type": "object"
+      },
+      "FullExamChoiceIn": {
+        "additionalProperties": false,
+        "properties": {
+          "choice": {
+            "anyOf": [
+              {
+                "enum": [
+                  "a",
+                  "b",
+                  "c",
+                  "d"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
+          },
+          "expected_version": {
+            "maximum": 2147483648.0,
+            "minimum": 0.0,
+            "title": "Expected Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "choice",
+          "expected_version"
+        ],
+        "title": "FullExamChoiceIn",
+        "type": "object"
+      },
+      "FullExamChoiceOut": {
+        "properties": {
+          "choice": {
+            "anyOf": [
+              {
+                "enum": [
+                  "a",
+                  "b",
+                  "c",
+                  "d"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id",
+          "version",
+          "position",
+          "choice"
+        ],
+        "title": "FullExamChoiceOut",
+        "type": "object"
+      },
+      "FullExamHistoryOut": {
+        "properties": {
+          "a_attempted": {
+            "title": "A Attempted",
+            "type": "integer"
+          },
+          "a_expected_points": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "A Expected Points"
+          },
+          "attempted": {
+            "title": "Attempted",
+            "type": "integer"
+          },
+          "b_attempted": {
+            "title": "B Attempted",
+            "type": "integer"
+          },
+          "b_expected_points": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "B Expected Points"
+          },
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          },
+          "difference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difference"
+          },
+          "editions": {
+            "title": "Editions",
+            "type": "integer"
+          },
+          "historical_accuracy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Historical Accuracy"
+          },
+          "receipt_scan_limit": {
+            "title": "Receipt Scan Limit",
+            "type": "integer"
+          },
+          "receipts_scanned": {
+            "title": "Receipts Scanned",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "hypothetical",
+              "insufficient_history"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "editions",
+          "receipts_scanned",
+          "receipt_scan_limit",
+          "correct",
+          "attempted",
+          "a_attempted",
+          "b_attempted"
+        ],
+        "title": "FullExamHistoryOut",
+        "type": "object"
+      },
+      "FullExamItemOut": {
+        "properties": {
+          "choice": {
+            "anyOf": [
+              {
+                "enum": [
+                  "a",
+                  "b",
+                  "c",
+                  "d"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "question_id": {
+            "title": "Question Id",
+            "type": "string"
+          },
+          "stem": {
+            "title": "Stem",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position",
+          "number",
+          "page",
+          "question_id",
+          "stem",
+          "options",
+          "choice"
+        ],
+        "title": "FullExamItemOut",
+        "type": "object"
+      },
+      "FullExamPreviewOut": {
+        "properties": {
+          "can_start": {
+            "title": "Can Start",
+            "type": "boolean"
+          },
+          "eligible": {
+            "title": "Eligible",
+            "type": "integer"
+          },
+          "expected": {
+            "title": "Expected",
+            "type": "integer"
+          },
+          "preview_id": {
+            "title": "Preview Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "eligible",
+          "expected",
+          "can_start",
+          "preview_id",
+          "reason"
+        ],
+        "title": "FullExamPreviewOut",
+        "type": "object"
+      },
+      "FullExamResultOut": {
+        "properties": {
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          },
+          "incorrect": {
+            "title": "Incorrect",
+            "type": "integer"
+          },
+          "max_points": {
+            "title": "Max Points",
+            "type": "string"
+          },
+          "points": {
+            "title": "Points",
+            "type": "string"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "correct",
+          "incorrect",
+          "skipped",
+          "points",
+          "max_points"
+        ],
+        "title": "FullExamResultOut",
+        "type": "object"
+      },
+      "FullExamRunOut": {
+        "properties": {
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked Reason"
+          },
+          "expires_at": {
+            "title": "Expires At",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FullExamItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FullExamResultOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/FullExamSpecIn"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "finished",
+              "timed_out",
+              "invalidated"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id",
+          "version",
+          "spec",
+          "started_at",
+          "expires_at",
+          "finished_at",
+          "status",
+          "blocked_reason",
+          "result",
+          "items"
+        ],
+        "title": "FullExamRunOut",
+        "type": "object"
+      },
+      "FullExamSpecIn": {
+        "additionalProperties": false,
+        "properties": {
+          "correct_points": {
+            "maxLength": 9,
+            "minLength": 1,
+            "title": "Correct Points",
+            "type": "string"
+          },
+          "duration_seconds": {
+            "maximum": 21600.0,
+            "minimum": 1.0,
+            "title": "Duration Seconds",
+            "type": "integer"
+          },
+          "paper": {
+            "enum": [
+              "gs-paper-1",
+              "csat"
+            ],
+            "title": "Paper",
+            "type": "string"
+          },
+          "question_count": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Question Count",
+            "type": "integer"
+          },
+          "series": {
+            "enum": [
+              "A",
+              "B",
+              "C",
+              "D"
+            ],
+            "title": "Series",
+            "type": "string"
+          },
+          "wrong_deduction": {
+            "maxLength": 9,
+            "minLength": 1,
+            "title": "Wrong Deduction",
+            "type": "string"
+          },
+          "year": {
+            "maximum": 2099.0,
+            "minimum": 2016.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "paper",
+          "series",
+          "question_count",
+          "duration_seconds",
+          "correct_points",
+          "wrong_deduction"
+        ],
+        "title": "FullExamSpecIn",
+        "type": "object"
+      },
+      "FullExamStartIn": {
+        "additionalProperties": false,
+        "properties": {
+          "correct_points": {
+            "maxLength": 9,
+            "minLength": 1,
+            "title": "Correct Points",
+            "type": "string"
+          },
+          "duration_seconds": {
+            "maximum": 21600.0,
+            "minimum": 1.0,
+            "title": "Duration Seconds",
+            "type": "integer"
+          },
+          "paper": {
+            "enum": [
+              "gs-paper-1",
+              "csat"
+            ],
+            "title": "Paper",
+            "type": "string"
+          },
+          "preview_id": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Preview Id",
+            "type": "string"
+          },
+          "question_count": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Question Count",
+            "type": "integer"
+          },
+          "series": {
+            "enum": [
+              "A",
+              "B",
+              "C",
+              "D"
+            ],
+            "title": "Series",
+            "type": "string"
+          },
+          "wrong_deduction": {
+            "maxLength": 9,
+            "minLength": 1,
+            "title": "Wrong Deduction",
+            "type": "string"
+          },
+          "year": {
+            "maximum": 2099.0,
+            "minimum": 2016.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "paper",
+          "series",
+          "question_count",
+          "duration_seconds",
+          "correct_points",
+          "wrong_deduction",
+          "preview_id"
+        ],
+        "title": "FullExamStartIn",
+        "type": "object"
+      },
+      "FullExamStrategyIn": {
+        "additionalProperties": false,
+        "properties": {
+          "attempts_a": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Attempts A",
+            "type": "integer"
+          },
+          "attempts_b": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Attempts B",
+            "type": "integer"
+          },
+          "correct_points": {
+            "maxLength": 9,
+            "minLength": 1,
+            "title": "Correct Points",
+            "type": "string"
+          },
+          "duration_seconds": {
+            "maximum": 21600.0,
+            "minimum": 1.0,
+            "title": "Duration Seconds",
+            "type": "integer"
+          },
+          "paper": {
+            "enum": [
+              "gs-paper-1",
+              "csat"
+            ],
+            "title": "Paper",
+            "type": "string"
+          },
+          "question_count": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Question Count",
+            "type": "integer"
+          },
+          "series": {
+            "enum": [
+              "A",
+              "B",
+              "C",
+              "D"
+            ],
+            "title": "Series",
+            "type": "string"
+          },
+          "wrong_deduction": {
+            "maxLength": 9,
+            "minLength": 1,
+            "title": "Wrong Deduction",
+            "type": "string"
+          },
+          "year": {
+            "maximum": 2099.0,
+            "minimum": 2016.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "paper",
+          "series",
+          "question_count",
+          "duration_seconds",
+          "correct_points",
+          "wrong_deduction",
+          "attempts_a",
+          "attempts_b"
+        ],
+        "title": "FullExamStrategyIn",
         "type": "object"
       },
       "GateMix": {
@@ -22324,6 +22940,55 @@
         "title": "RejectIn",
         "type": "object"
       },
+      "RelatedBook": {
+        "properties": {
+          "book_sha256": {
+            "title": "Book Sha256",
+            "type": "string"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "page_count": {
+            "title": "Page Count",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "title",
+          "page_count",
+          "book_sha256"
+        ],
+        "title": "RelatedBook",
+        "type": "object"
+      },
+      "RelatedBooks": {
+        "properties": {
+          "books": {
+            "items": {
+              "$ref": "#/components/schemas/RelatedBook"
+            },
+            "title": "Books",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "books",
+          "truncated"
+        ],
+        "title": "RelatedBooks",
+        "type": "object"
+      },
       "RelatedOut": {
         "properties": {
           "match_basis": {
@@ -22392,6 +23057,42 @@
           "url"
         ],
         "title": "RelatedQuery",
+        "type": "object"
+      },
+      "RelatedScope": {
+        "additionalProperties": false,
+        "properties": {
+          "book_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Book Sha256",
+            "type": "string"
+          },
+          "document_id": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 9007199254740991.0,
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "first_page": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000.0,
+            "title": "First Page",
+            "type": "integer"
+          },
+          "last_page": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000.0,
+            "title": "Last Page",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "document_id",
+          "book_sha256",
+          "first_page",
+          "last_page"
+        ],
+        "title": "RelatedScope",
         "type": "object"
       },
       "RelatedTarget": {
@@ -35109,6 +35810,27 @@
           }
         },
         "summary": "Read Ask Chat",
+        "tags": [
+          "ask"
+        ]
+      }
+    },
+    "/ask/related-books": {
+      "get": {
+        "operationId": "related_books_ask_related_books_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelatedBooks"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Related Books",
         "tags": [
           "ask"
         ]
@@ -51309,6 +52031,263 @@
         "summary": "Start Mock",
         "tags": [
           "pyq-explore"
+        ]
+      }
+    },
+    "/pyq/full-exams": {
+      "post": {
+        "operationId": "start_pyq_full_exams_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FullExamStartIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullExamRunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/full-exams/current": {
+      "get": {
+        "operationId": "current_pyq_full_exams_current_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/FullExamRunOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Current Pyq Full Exams Current Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Current",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/full-exams/preview": {
+      "post": {
+        "operationId": "preview_pyq_full_exams_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FullExamSpecIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullExamPreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/full-exams/strategy": {
+      "post": {
+        "operationId": "strategy_pyq_full_exams_strategy_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FullExamStrategyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullExamHistoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Strategy",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/full-exams/{run_id}/choices/{position}": {
+      "put": {
+        "operationId": "choose_pyq_full_exams__run_id__choices__position__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "position",
+            "required": true,
+            "schema": {
+              "title": "Position",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FullExamChoiceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullExamChoiceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/full-exams/{run_id}/finish": {
+      "post": {
+        "operationId": "finish_pyq_full_exams__run_id__finish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullExamRunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Finish",
+        "tags": [
+          "pyq"
         ]
       }
     },

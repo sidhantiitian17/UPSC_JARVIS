@@ -100,7 +100,15 @@ function Text({ text, quotes }: { text: string; quotes: string[] }): React.JSX.E
   )
 }
 
-function Answer({ turn, open }: { turn: Turn; open: Open }): React.JSX.Element {
+function Answer({
+  turn,
+  open,
+  relatedOnly = false
+}: {
+  turn: Turn
+  open: Open
+  relatedOnly?: boolean
+}): React.JSX.Element {
   const cited = new Set(turn.sentences.map((s) => s.source))
   const candidates = new Map(
     turn.passages.map((p) => [
@@ -110,11 +118,13 @@ function Answer({ turn, open }: { turn: Turn; open: Open }): React.JSX.Element {
   )
   const shown =
     turn.status === 'answered' ? turn.passages.filter((p) => cited.has(p.id)) : turn.passages
-  const heading = {
-    answered: 'Where this comes from',
-    passages: 'Best passages in your books',
-    not_in_books: 'Closest passages, which may not answer this'
-  }[turn.status]
+  const heading = relatedOnly
+    ? 'Related passages in your books'
+    : {
+        answered: 'Where this comes from',
+        passages: 'Best passages in your books',
+        not_in_books: 'Closest passages, which may not answer this'
+      }[turn.status]
   return (
     <li>
       <article aria-label={turn.question} className="flex flex-col gap-3 border-t border-line pt-4">
@@ -176,7 +186,7 @@ function Answer({ turn, open }: { turn: Turn; open: Open }): React.JSX.Element {
                       <button
                         type="button"
                         className="text-left text-sm text-accent underline wrap-anywhere"
-                        onClick={() => open(candidate, candidate.quote)}
+                        onClick={() => open(candidate, relatedOnly ? null : candidate.quote)}
                       >
                         {place(p)}
                       </button>
@@ -250,12 +260,36 @@ function Ask(): React.JSX.Element {
   const [folded, setFolded] = useState(false)
   const [question, setQuestion] = useState('')
   const [turns, setTurns] = useState<Turn[]>([])
+  const [relatedTurn, setRelatedTurn] = useState<Turn | null>(null)
+  const [scopeOpen, setScopeOpen] = useState(false)
+  const [books, setBooks] = useState<Schemas['RelatedBooks'] | null>(null)
+  const [bookId, setBookId] = useState(0)
+  const [firstPage, setFirstPage] = useState('1')
+  const [lastPage, setLastPage] = useState('1')
   const [chats, setChats] = useState<Chats['chats']>([])
   const [busy, setBusy] = useState(false)
   const [sure, setSure] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const alive = useRef(true)
   const chatId = turns.at(-1)?.chat_id ?? null
+  const selectedBook = books?.books.find((book) => book.document_id === bookId)
+  const first = Number(firstPage)
+  const last = Number(lastPage)
+  const validScope =
+    selectedBook &&
+    /^[a-f0-9]{64}$/.test(selectedBook.book_sha256) &&
+    /^[1-9][0-9]{0,6}$/.test(firstPage) &&
+    /^[1-9][0-9]{0,6}$/.test(lastPage) &&
+    last >= first &&
+    last <= selectedBook.page_count &&
+    last - first < 64
+      ? {
+          document_id: selectedBook.document_id,
+          book_sha256: selectedBook.book_sha256,
+          first_page: first,
+          last_page: last
+        }
+      : null
 
   const loadChats = useCallback(async (): Promise<void> => {
     try {
@@ -290,9 +324,11 @@ function Ask(): React.JSX.Element {
 
   const ask = (event: React.FormEvent): void => {
     event.preventDefault()
+    if (scopeOpen) return // Enter may never upgrade a PDF-scoped offline query to normal Ask.
     const text = question.trim()
     if (text.length < 2) return setError('Type a question first.')
     void run(async () => {
+      setRelatedTurn(null)
       const turn = await api<Turn>('POST', '/ask', { question: text, chat_id: chatId })
       if (!alive.current) return
       setTurns((old) => [...old, turn])
@@ -300,13 +336,43 @@ function Ask(): React.JSX.Element {
       await loadChats()
     })
   }
+  const loadScope = (): void => {
+    void run(async () => {
+      setScopeOpen(true)
+      setBooks(null)
+      setBookId(0)
+      setFirstPage('1')
+      setLastPage('1')
+      setRelatedTurn(null)
+      const found = await api<Schemas['RelatedBooks']>('GET', '/ask/related-books')
+      if (alive.current) setBooks(found)
+    })
+  }
+  const findRelated = (): void => {
+    if (scopeOpen && !validScope) return setError('Select a PDF and a valid page range.')
+    const text = question.trim()
+    if (text.length < 2) return setError('Type a question first.')
+    void run(async () => {
+      setRelatedTurn(null)
+      const turn = await api<Turn>('POST', '/ask', {
+        question: text,
+        related_only: true,
+        ...(scopeOpen && validScope ? { related_scope: validScope } : {})
+      })
+      if (!alive.current) return
+      setRelatedTurn(turn)
+      setQuestion((current) => (current.trim() === text ? '' : current))
+    })
+  }
   const openChat = (id: string): Promise<void> =>
     run(async () => {
+      setRelatedTurn(null)
       const found = await api<Schemas['AskTurns']>('GET', `/ask/chats/${id}`)
       if (alive.current) setTurns(found.turns)
     })
   const remove = (id?: string): Promise<void> =>
     run(async () => {
+      setRelatedTurn(null)
       const left = await api<Chats>('DELETE', id ? `/ask/chats/${id}` : '/ask/chats')
       if (!alive.current) return
       setChats(left.chats)
@@ -328,7 +394,11 @@ function Ask(): React.JSX.Element {
     return (
       <div>
         <Button onClick={() => setFolded(false)}>
-          {turns.length > 0 ? 'Back to your answer' : 'Ask your books'}
+          {turns.length > 0
+            ? 'Back to your answer'
+            : relatedTurn
+              ? 'Back to related passages'
+              : 'Ask your books'}
         </Button>
       </div>
     )
@@ -347,6 +417,11 @@ function Ask(): React.JSX.Element {
           ))}
         </ul>
       )}
+      {relatedTurn && (
+        <ul>
+          <Answer turn={relatedTurn} open={open} relatedOnly />
+        </ul>
+      )}
       <form onSubmit={ask} className="flex flex-wrap items-end gap-2">
         <div className="min-w-60 flex-1">
           <label htmlFor={input} className="text-sm font-semibold">
@@ -360,18 +435,115 @@ function Ask(): React.JSX.Element {
             className="mt-1 block min-h-10 w-full rounded-lg border border-line bg-app-bg px-3"
           />
         </div>
-        <Button type="submit" variant="primary" disabled={busy}>
+        <Button type="submit" variant="primary" disabled={busy || scopeOpen}>
           Ask
         </Button>
+        <Button type="button" disabled={busy || (scopeOpen && !validScope)} onClick={findRelated}>
+          Find related passages offline
+        </Button>
+        {!scopeOpen && (
+          <Button type="button" variant="ghost" disabled={busy} onClick={loadScope}>
+            Choose PDF pages
+          </Button>
+        )}
+        {scopeOpen && (
+          <fieldset disabled={busy} className="basis-full rounded-lg border border-line p-3">
+            <legend className="px-1 text-sm font-semibold">Offline search scope</legend>
+            <div className="flex flex-wrap gap-3">
+              <label className="min-w-56 flex-1 text-sm">
+                PDF for offline related search
+                <select
+                  className="mt-1 block w-full rounded border border-line bg-app-bg p-2"
+                  value={bookId}
+                  onChange={(event) => {
+                    const id = Number(event.target.value)
+                    setBookId(id)
+                    setFirstPage('1')
+                    const book = books?.books.find((item) => item.document_id === id)
+                    setLastPage(String(Math.min(book?.page_count ?? 1, 64)))
+                    setRelatedTurn(null)
+                  }}
+                >
+                  <option value={0}>Select an indexed PDF</option>
+                  {books?.books.map((book) => (
+                    <option key={book.document_id} value={book.document_id}>
+                      {book.title} · {book.page_count} pages · {book.book_sha256.slice(0, 8)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="w-24 text-sm">
+                First page
+                <input
+                  className="mt-1 block w-full rounded border border-line bg-app-bg p-2"
+                  value={firstPage}
+                  inputMode="numeric"
+                  maxLength={7}
+                  disabled={!selectedBook}
+                  onChange={(event) => {
+                    setFirstPage(event.target.value)
+                    setRelatedTurn(null)
+                  }}
+                />
+              </label>
+              <label className="w-24 text-sm">
+                Last page
+                <input
+                  className="mt-1 block w-full rounded border border-line bg-app-bg p-2"
+                  value={lastPage}
+                  inputMode="numeric"
+                  maxLength={7}
+                  disabled={!selectedBook}
+                  onChange={(event) => {
+                    setLastPage(event.target.value)
+                    setRelatedTurn(null)
+                  }}
+                />
+              </label>
+            </div>
+            <p className="mt-2 text-sm text-muted">
+              Choose up to 64 pages. Only the selected edition and range will be searched. Normal
+              Ask is disabled while this scope is open.
+            </p>
+            {books?.truncated && (
+              <p className="text-sm text-muted">Showing the 100 most recently indexed PDFs.</p>
+            )}
+            {books && !books.books.length && (
+              <p className="text-sm text-muted">No searchable, text-native PDFs are indexed.</p>
+            )}
+            <Button type="button" variant="ghost" onClick={loadScope}>
+              Reload PDF list
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setScopeOpen(false)
+                setBooks(null)
+                setRelatedTurn(null)
+                setError(null)
+              }}
+            >
+              Clear PDF scope
+            </Button>
+          </fieldset>
+        )}
         {chatId && (
-          <Button disabled={busy} onClick={() => setTurns([])}>
+          <Button
+            disabled={busy}
+            onClick={() => {
+              setTurns([])
+              setRelatedTurn(null)
+            }}
+          >
             New question
           </Button>
         )}
       </form>
       <p className="text-sm text-muted">
         Searches the text of every book in your library. If you turned on study AI in Settings, the
-        question and the passages found are sent to that AI to word an answer.
+        question and the passages found are sent to that AI to word an answer. Offline related
+        search does not send or save your question.
       </p>
       {busy && (
         <p role="status" className="text-sm">
