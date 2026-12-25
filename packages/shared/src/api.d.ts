@@ -1210,6 +1210,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/doubt/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Doubt Answer */
+        post: operations["doubt_answer_doubt_answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/doubt/hint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Doubt Hint */
+        post: operations["doubt_hint_doubt_hint_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/focus/day": {
         parameters: {
             query?: never;
@@ -9583,6 +9617,90 @@ export interface components {
             path: string;
             /** Scanned */
             scanned: boolean;
+            /** Title */
+            title: string;
+        };
+        /** DoubtAnswer */
+        DoubtAnswer: {
+            /**
+             * Hinglish
+             * @description One for each sentence of the turn; null keeps the original
+             */
+            hinglish: (string | null)[];
+            /** Hinglish Model */
+            hinglish_model: string | null;
+            /**
+             * Notice
+             * @description Why some or all sentences stay as they are
+             */
+            notice: string | null;
+            /** Terms */
+            terms: string[];
+            turn: components["schemas"]["AskTurn"];
+        };
+        /** DoubtAnswerIn */
+        DoubtAnswerIn: {
+            /** Chat Id */
+            chat_id?: null;
+            /** Question */
+            question: string;
+            /**
+             * Terms
+             * @description The English words of the hint. Leave out when no hint was asked for.
+             */
+            terms?: string[] | null;
+        };
+        /** DoubtHint */
+        DoubtHint: {
+            /**
+             * Kind
+             * @description book: made by code from the passage
+             * @enum {string}
+             */
+            kind: "ai" | "book" | "none";
+            /** Model */
+            model: string | null;
+            /**
+             * Notice
+             * @description Why there is no AI hint or no search in English
+             */
+            notice: string | null;
+            place: components["schemas"]["DoubtPlace"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "found" | "weak" | "none";
+            /**
+             * Terms
+             * @description English words the books were searched for as well
+             */
+            terms: string[];
+            /**
+             * Text
+             * @description The AI hint, or a line of the book with its new words left blank
+             */
+            text: string | null;
+        };
+        /** DoubtIn */
+        DoubtIn: {
+            /** Chat Id */
+            chat_id?: null;
+            /** Question */
+            question: string;
+        };
+        /** DoubtPlace */
+        DoubtPlace: {
+            /** Confidence */
+            confidence?: number | null;
+            /** Document Id */
+            document_id: number;
+            /** Page */
+            page: number;
+            /** Paragraph */
+            paragraph: number;
+            /** Text Source */
+            text_source?: ("ocr" | "owner") | null;
             /** Title */
             title: string;
         };
@@ -20888,6 +21006,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TodayOut"];
+                };
+            };
+        };
+    };
+    doubt_answer_doubt_answer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DoubtAnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DoubtAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    doubt_hint_doubt_hint_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DoubtIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DoubtHint"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

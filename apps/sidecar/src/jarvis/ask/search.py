@@ -29,8 +29,15 @@ _STOP = frozenset(
     aur baare bare batao bataiye bhi hai hain ho hota hote hua hui iska iske iski ka kab kahan kaise kaun
     ke ki kis kisne ko kya kyon kyu kyun main matlab mein mujhe par samjhao se tha the thi uska uske uski ye
     yeh woh
+    aa aap aata aati agar aisa aise apna apne apni bhai bol bolo chahiye diya farak farq gaya gaye gayi hoga
+    hogi honge hum jaise jaata jaati jab jata jati jo kar kare karke karna karne karo karta karte karti kitna
+    kitne kitni kiya kiye koi kuch kyunki lekin liya liye nahi nahin phir raha rahe rahi sab sakta sakte sakti
+    samajh samajhna sirf thoda toh wahan wala wale wali yaar yahan
     और का कब कहाँ की के को कैसे कौन क्या क्यों था थी थे तथा पर बताओ बताइए में से है हैं हो यह वह इसका उसका इसके
-    उसके""".split()
+    उसके
+    अगर इसे उसे एक करता करते करती करना करने करें कर किया किस किसी किसे कुछ कोई चाहिए जब जो तो नहीं फिर बीच
+    मतलब मुझे यार रहा रहे रही लिए लेकिन वाला वाले वाली वे सकता सकते सकती समझ
+    सिर्फ हम ही होता होती होते होगा भी अंतर फर्क""".split()
 )
 # Words that point back at the last question.
 _BACK = re.compile(
