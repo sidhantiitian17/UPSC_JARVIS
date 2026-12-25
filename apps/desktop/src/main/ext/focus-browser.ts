@@ -124,7 +124,7 @@ const start: MainExtension = ({ handle, send }) => {
       })
       views.set(window, view)
       const page = view.webContents
-      gates.set(window, new LectureGate(view, () => true))
+      gates.set(window, new LectureGate(view, () => free(page.id) || shortsEnabled()))
       if (pauseAds === true) {
         const id = page.id
         paused.add(id)

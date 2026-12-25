@@ -1,5 +1,5 @@
-import { stopAutoplay } from './media-page'
-import { mayPlay } from './shorts-check'
+import { stopAutoplay, watchUrl } from './media-page'
+import { mayPlay, readLength } from './shorts-check'
 import { captureReply } from './web-assist'
 import type { BrowserWindow, WebContentsView } from 'electron'
 import type { LecturePage } from '@jarvis/shared'
@@ -15,6 +15,8 @@ function videoId(value: string): string {
       : url.pathname.match(/^\/(?:embed|live|v|shorts)\/([^/]+)/)?.[1]
   return id && /^[\w-]{11}$/.test(id) ? id : ''
 }
+
+const mayBeShort = 'This may be a Short, which your setting keeps out'
 
 // Only read the guest DOM in a separate JS world. No bridge or app data enters it.
 const metadata = `(()=>{
@@ -117,7 +119,25 @@ export class LectureGate {
     const data = await this.read<Omit<LecturePage, 'id' | 'unlocked'>>(metadata)
     return epoch === this.epoch ? { ...data, id: this.id, unlocked: !this.locked } : null
   }
+  /**
+   * Whether the newest Shorts setting lets this page's video in. YouTube changes video without a
+   * page load and then still describes the one before, so such a page is loaded once in full.
+   */
+  private async allowed(): Promise<boolean> {
+    const page = this.view.webContents
+    const id = this.id
+    if (!id || this.shortsOn()) return true
+    if (!(await readLength(page, id))) {
+      const url = new URL(watchUrl('youtube', id))
+      for (const [name, value] of new URL(page.getURL()).searchParams)
+        if (name === 'list' || name === 't') url.searchParams.set(name, value)
+      await page.loadURL(url.href)
+    }
+    return mayPlay(page, id, this.shortsOn, () => this.id === id && !page.isDestroyed())
+  }
   async check(api: ExtensionContext['api']): Promise<string> {
+    if (this.view.webContents.isDestroyed()) return 'Page changed'
+    if (!(await this.allowed().catch(() => false))) return mayBeShort
     const epoch = this.epoch
     const data = await this.snapshot()
     if (!data) return 'Page changed'
@@ -135,7 +155,7 @@ export class LectureGate {
     const same = (): boolean => epoch === this.epoch && !page.isDestroyed()
     const stays = same() && (await mayPlay(page, data.id, this.shortsOn, same).catch(() => false))
     if (!same()) return 'Page changed'
-    if (!stays) return 'This may be a Short, which your setting keeps out'
+    if (!stays) return mayBeShort
     this.unlocked = true
     this.guard()
     this.sync()
