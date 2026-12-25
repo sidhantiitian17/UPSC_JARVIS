@@ -74,3 +74,4 @@ Feature: Check chosen current-affairs sources without saving XML by hand
   Scenario: Monthly exports keep the first origin
     Given a publisher headline at 18:31 UTC on December 31 and an offline import
     Then January in India shows both origins even after duplicates and summary eviction
+    And the shared client offers no second refresh route
