@@ -663,6 +663,54 @@ class SectionalRunOut(BaseModel):
     items: list[SectionalItemOut]
 
 
+class SectionalTotalsOut(BaseModel):
+    runs: int
+    scored_runs: int
+    invalidated_runs: int
+    questions: int
+    attempted: int
+    correct: int
+    incorrect: int
+    skipped: int
+    accuracy_pct: int | None
+    total_seconds: float
+    avg_seconds_per_question: float | None
+
+
+class SectionalTopicTotalsOut(SectionalTotalsOut):
+    topic_id: str
+    topic_title: str
+
+
+class SectionalHistoryGrade(BaseModel):
+    points_thirds: int
+    max_points_thirds: int
+    correct: int
+    incorrect: int
+    skipped: int
+
+
+class SectionalHistoryOut(BaseModel):
+    run_id: str
+    topic_id: str
+    topic_title: str
+    size: int
+    rubric: SectionalRubric
+    status: Literal["timed_out", "finished", "invalidated"]
+    started_at: str
+    finished_at: str
+    duration_seconds: float
+    seconds_per_question: float | None
+    accuracy_pct: int | None
+    result: SectionalHistoryGrade | None
+
+
+class SectionalAggregateOut(BaseModel):
+    combined: SectionalTotalsOut
+    topics: list[SectionalTopicTotalsOut]
+    history: list[SectionalHistoryOut]
+
+
 class BouncerMarkOut(BaseModel):
     saved: bool
     current: bool
@@ -916,6 +964,10 @@ def build_router(state: AppState) -> APIRouter:
     @router.get("/sectional/latest", response_model=SectionalRunOut | None)
     def latest_sectional() -> dict | None:
         return guarded(lambda: sectional.latest(state.conn))
+
+    @router.get("/sectional/aggregate", response_model=SectionalAggregateOut)
+    def sectional_aggregate(limit: int = Query(50, ge=1, le=200)) -> dict:
+        return guarded(lambda: sectional.aggregate(state.conn, limit))
 
     @router.post("/sectional", response_model=SectionalRunOut)
     def start_sectional(body: SectionalStartIn) -> dict:
