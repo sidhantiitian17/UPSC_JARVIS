@@ -20,7 +20,10 @@ type State = {
  * keeps working, logs sanitized details locally, and lets the user retry cleanly.
  */
 export class ErrorBoundary extends Component<Props, State> {
-  state: State = { failed: false, attempt: 0, lastResetKey: this.props.resetKey }
+  constructor(props: Props) {
+    super(props)
+    this.state = { failed: false, attempt: 0, lastResetKey: props.resetKey }
+  }
 
   static getDerivedStateFromError(): Partial<State> {
     return { failed: true }
