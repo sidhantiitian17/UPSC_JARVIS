@@ -92,3 +92,8 @@ Feature: Obsidian vault mirror
     Then past sessions, daily notes, cards, topics, papers and books are written
     And I see how many notes were written, unchanged and left alone
     And nothing in my study record changes
+
+  Scenario: Check every completed note for stored secrets
+    Given I have a stored API key and a new vault
+    When I finish a gate and the initial vault export completes
+    Then the index exists and no exported Markdown file contains the stored key
