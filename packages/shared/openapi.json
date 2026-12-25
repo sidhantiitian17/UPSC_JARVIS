@@ -6394,6 +6394,45 @@
         "title": "DecisionIn",
         "type": "object"
       },
+      "DecisionInput": {
+        "additionalProperties": false,
+        "properties": {
+          "ai": {
+            "default": false,
+            "title": "Ai",
+            "type": "boolean"
+          },
+          "answer": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Answer",
+            "type": "string"
+          },
+          "prompt": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          },
+          "quote": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Quote",
+            "type": "string"
+          },
+          "topic": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "title": "DecisionInput",
+        "type": "object"
+      },
       "DelayedRetrievalCohort": {
         "properties": {
           "correct": {
@@ -16666,6 +16705,78 @@
         "title": "PendingOut",
         "type": "object"
       },
+      "PersonalAction": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "apply",
+              "reset"
+            ],
+            "title": "Action",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "PersonalAction",
+        "type": "object"
+      },
+      "PersonalSchedule": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "default": false,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "cards": {
+            "default": 0,
+            "title": "Cards",
+            "type": "integer"
+          },
+          "decay": {
+            "default": 0.1542,
+            "title": "Decay",
+            "type": "number"
+          },
+          "default_brier": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Brier"
+          },
+          "personal_brier": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Personal Brier"
+          },
+          "reason": {
+            "default": "Default schedule",
+            "title": "Reason",
+            "type": "string"
+          },
+          "weights": {
+            "default": "a00444e09ca114a3ce9704158c2abb90200f9aa76e4892ef87fe7d4c79b85f56",
+            "title": "Weights",
+            "type": "string"
+          }
+        },
+        "title": "PersonalSchedule",
+        "type": "object"
+      },
       "PlaceAdd": {
         "additionalProperties": false,
         "properties": {
@@ -25194,6 +25305,24 @@
           "schedulable"
         ],
         "title": "StudyCards",
+        "type": "object"
+      },
+      "StudyDecision": {
+        "properties": {
+          "by": {
+            "default": "rules",
+            "title": "By",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "StudyDecision",
         "type": "object"
       },
       "StudyLogCsv": {
@@ -48664,6 +48793,51 @@
         ]
       }
     },
+    "/review/decisions": {
+      "post": {
+        "operationId": "decisions_review_decisions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/StudyDecision"
+                  },
+                  "title": "Response Decisions Review Decisions Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decisions",
+        "tags": [
+          "review"
+        ]
+      }
+    },
     "/review/delayed-retrieval": {
       "get": {
         "operationId": "delayed_retrieval_review_delayed_retrieval_get",
@@ -48701,6 +48875,66 @@
           }
         },
         "summary": "Next Focus",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/review/personal": {
+      "get": {
+        "operationId": "schedule_review_personal_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalSchedule"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Schedule",
+        "tags": [
+          "review"
+        ]
+      },
+      "post": {
+        "operationId": "set_schedule_review_personal_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonalAction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalSchedule"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Schedule",
         "tags": [
           "review"
         ]

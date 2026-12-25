@@ -10,18 +10,18 @@ import sqlite3
 from collections import defaultdict
 from datetime import UTC, date, datetime, time, timedelta
 
-from fsrs import Card, Rating, Scheduler
+from fsrs import Card, Rating
 
 from jarvis.gate.evidence import SOURCE_CHECKED
 from jarvis.library.annotations import AnnotationConflict, preview
 from jarvis.pyq.review_binding import bound_source, require_bound_source
 from jarvis.review.cycles import current_binding
 from jarvis.review.objective import previous_delay
+from jarvis.review.personal import scheduler
 from jarvis.syllabus.active_ontology import CheckedRoster
 
 DEFAULT_DAILY_LIMIT = 40
 ANSWER_WINDOW = timedelta(minutes=10)
-_scheduler = Scheduler()
 REVIEW_EVIDENCE = f"q.source='pyq' or ({SOURCE_CHECKED})"
 
 
@@ -123,14 +123,14 @@ def create_or_lapse_card(
     at = _utc(now)
     row = conn.execute("select * from card where question_id = ?", (question_id,)).fetchone()
     if row is None:
-        card, _ = _scheduler.review_card(Card(), Rating.Again, at)
+        card, _ = scheduler(conn).review_card(Card(), Rating.Again, at)
         cur = conn.execute(
             "insert into card(question_id,due,state_json,created_at,subject_id) values (?,?,?,?,?)",
             (question_id, card.due.isoformat(), json.dumps(card.to_dict()), at.isoformat(), subject_id),
         )
         return cur.lastrowid
     before = row["state_json"]
-    card, _ = _scheduler.review_card(Card.from_dict(json.loads(before)), Rating.Again, at)
+    card, _ = scheduler(conn).review_card(Card.from_dict(json.loads(before)), Rating.Again, at)
     conn.execute(
         "update card set due = ?, state_json = ?, suspended = 0 where id = ?",
         (card.due.isoformat(), json.dumps(card.to_dict()), row["id"]),
@@ -198,7 +198,7 @@ def rate_card(
     if expected_revision is not None and expected_revision != _revision(conn, row):
         raise StaleReview("This card has changed or already been rated. Reload the review queue.")
     at = _utc(now)
-    card, _ = _scheduler.review_card(Card.from_dict(json.loads(row["state_json"])), Rating(rating), at)
+    card, _ = scheduler(conn).review_card(Card.from_dict(json.loads(row["state_json"])), Rating(rating), at)
     days = (card.due - at).total_seconds() / 86400
     conn.execute(
         "update card set due = ?, state_json = ? where id = ?",

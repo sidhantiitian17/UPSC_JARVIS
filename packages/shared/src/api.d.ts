@@ -5439,6 +5439,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/review/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decisions */
+        post: operations["decisions_review_decisions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/review/delayed-retrieval": {
         parameters: {
             query?: never;
@@ -5467,6 +5484,24 @@ export interface paths {
         get: operations["next_focus_review_next_focus_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/review/personal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Schedule */
+        get: operations["schedule_review_personal_get"];
+        put?: never;
+        /** Set Schedule */
+        post: operations["set_schedule_review_personal_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8952,6 +8987,31 @@ export interface components {
         DecisionIn: {
             /** Decision */
             decision: string;
+        };
+        /** DecisionInput */
+        DecisionInput: {
+            /**
+             * Ai
+             * @default false
+             */
+            ai: boolean;
+            /**
+             * Answer
+             * @default
+             */
+            answer: string;
+            /** Prompt */
+            prompt: string;
+            /**
+             * Quote
+             * @default
+             */
+            quote: string;
+            /**
+             * Topic
+             * @default
+             */
+            topic: string;
         };
         /** DelayedRetrievalCohort */
         DelayedRetrievalCohort: {
@@ -12444,6 +12504,46 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** PersonalAction */
+        PersonalAction: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "apply" | "reset";
+        };
+        /** PersonalSchedule */
+        PersonalSchedule: {
+            /**
+             * Active
+             * @default false
+             */
+            active: boolean;
+            /**
+             * Cards
+             * @default 0
+             */
+            cards: number;
+            /**
+             * Decay
+             * @default 0.1542
+             */
+            decay: number;
+            /** Default Brier */
+            default_brier?: number | null;
+            /** Personal Brier */
+            personal_brier?: number | null;
+            /**
+             * Reason
+             * @default Default schedule
+             */
+            reason: string;
+            /**
+             * Weights
+             * @default a00444e09ca114a3ce9704158c2abb90200f9aa76e4892ef87fe7d4c79b85f56
+             */
+            weights: string;
+        };
         /** PlaceAdd */
         PlaceAdd: {
             /** Confirm */
@@ -15329,6 +15429,16 @@ export interface components {
             schedulable: components["schemas"]["SchedulableCard"][];
             /** Source Digest */
             source_digest: string;
+        };
+        /** StudyDecision */
+        StudyDecision: {
+            /**
+             * By
+             * @default rules
+             */
+            by: string;
+            /** Value */
+            value: string;
         };
         /** StudyLogCsv */
         StudyLogCsv: {
@@ -29118,6 +29228,41 @@ export interface operations {
             };
         };
     };
+    decisions_review_decisions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: components["schemas"]["StudyDecision"];
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     delayed_retrieval_review_delayed_retrieval_get: {
         parameters: {
             query?: never;
@@ -29154,6 +29299,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NextFocusOut"];
+                };
+            };
+        };
+    };
+    schedule_review_personal_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalSchedule"];
+                };
+            };
+        };
+    };
+    set_schedule_review_personal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonalAction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalSchedule"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -57,5 +57,7 @@ Multi-user, cloud sync.
 
 | WU-P10-007 | Private external practice results (M15.5) | Bounded owner CSV, exact preview before explicit save, idempotent practice ledger, schema 19 backup and scoped deletion | Insights, local sidecar, Privacy | Independent of official corpus | Sidecar and renderer RED→GREEN, locked build and native Linux ledger/restart/privacy smoke | ready-for-review | this WU |
 
+| WU-P10-008 | Attributed decisions and personal review schedule (M1.11, M5.9) | Five advisory rule heads, optional relevance teacher, reversible FSRS decay gated on distinct delayed outcomes and held-out Brier | Insights + review sidecar | Calibration cohorts | API and renderer RED→GREEN; synthetic scheduling smoke, not prospective validation | ready-for-review | this WU |
+
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.
