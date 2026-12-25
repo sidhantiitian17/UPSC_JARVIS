@@ -60,8 +60,7 @@ function sanitizeStack(stack: unknown): string[] {
 }
 
 function normalizeEntry(input: CrashReportInput, nowIso: string): CrashEntry {
-  const scope: CrashScope =
-    input.scope && VALID_SCOPES.has(input.scope) ? input.scope : 'app'
+  const scope: CrashScope = input.scope && VALID_SCOPES.has(input.scope) ? input.scope : 'app'
   const name =
     typeof input.name === 'string' && input.name.trim().length > 0
       ? sanitizeErrorText(input.name).slice(0, 64)

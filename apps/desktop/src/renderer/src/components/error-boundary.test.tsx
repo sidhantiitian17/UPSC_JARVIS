@@ -2,8 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ErrorBoundary } from './error-boundary'
 
-function Flaky({ fail }: { fail: boolean }): React.JSX.Element {
-  if (fail) throw new Error('boom sk-secret1234567890123456')
+function Flaky({ shouldFail }: { shouldFail: () => boolean }): React.JSX.Element {
+  if (shouldFail()) throw new Error('boom sk-secret1234567890123456')
   return <p>Recovered content</p>
 }
 
@@ -20,13 +20,13 @@ describe('ErrorBoundary', () => {
       ext: { 'crash-recovery': { record } }
     }
 
-    let shouldFail = true
+    let fail = true
     function Harness(): React.JSX.Element {
       return (
         <div>
           <nav>Sidebar still works</nav>
           <ErrorBoundary scope="screen" name="mains">
-            <Flaky fail={shouldFail} />
+            <Flaky shouldFail={() => fail} />
           </ErrorBoundary>
         </div>
       )
@@ -42,7 +42,7 @@ describe('ErrorBoundary', () => {
       errorName: 'Error'
     })
 
-    shouldFail = false
+    fail = false
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(screen.getByText('Recovered content')).toBeInTheDocument()
   })
@@ -51,7 +51,7 @@ describe('ErrorBoundary', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     render(
       <ErrorBoundary scope="slot" name="broken-panel">
-        <Flaky fail />
+        <Flaky shouldFail={() => true} />
       </ErrorBoundary>
     )
     expect(screen.getByRole('status')).toHaveTextContent(
