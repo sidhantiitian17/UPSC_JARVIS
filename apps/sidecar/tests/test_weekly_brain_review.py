@@ -387,6 +387,10 @@ FACT = "You kept your plan on 3 of 5 planned days."
         ("You kept your plan on four of 5 days.", False),
         ("You kept half of your plan.", False),
         ("3 of 5 days is worth a high score.", False),
+        ("You kept your plan on 5 days.", False),  # a number left out can turn the meaning
+        ("You did not keep your plan on 3 of 5 planned days.", False),
+        ("You never kept it, 3 of 5 days.", False),
+        ("You didn’t keep your plan on 3 of 5 days.", False),
     ],
 )
 def test_reworded_sentences_must_keep_the_numbers(text, ok):
@@ -397,6 +401,19 @@ def test_reworded_sentences_cannot_turn_a_fact_around():
     fact = "That is 10 minutes less than the 50 of the week before."
     assert not matches("That is 10 minutes more than the 50 before.", fact)
     assert matches("10 minutes less than last week's 50.", fact)
+
+
+def test_reworded_numbers_keep_their_units():
+    fact = "You verified 60 minutes of study on 1 day."
+    assert matches("60 good minutes verified on 1 day.", fact)
+    assert not matches("You verified study on 60 days, 1 minute each.", fact)
+    assert not matches("You verified 60 hours on 1 day.", fact)
+    assert not matches("You verified 1 day.", fact)
+
+
+def test_a_fact_about_a_failure_may_keep_its_own_negation():
+    assert matches("1 recall check did not pass this time.", "1 recall check did not pass.")
+    assert not matches("1 recall check did pass.", "1 recall check did not pass.")
 
 
 class Fake:

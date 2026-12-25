@@ -13,6 +13,7 @@ Feature: Weekly review, topic recalls and a finish date from real speed
     Given topic recalls are due today
     When I preview today's plan
     Then up to three recalls, oldest first, get a short revision block within a quarter of my free time
+    And a short day of an hour or more still gets one
     And each block names the topic, the recall and how long it has been due
     And with no recall due the plan has no such block
 
@@ -45,7 +46,8 @@ Feature: Weekly review, topic recalls and a finish date from real speed
   Scenario: AI may reword the week but not change it
     Given study AI is available and I ask for a reworded summary
     Then only the listed facts are sent
-    And a sentence is shown only when each number in it stands in the fact it rewords, in the same order
+    And a sentence is shown only when it has all numbers of its fact, in the same order and with the same units, or none
+    And a sentence that adds or drops a "not", or turns a fact into its opposite, is refused
     And number words, marks, scores and ranks are refused
     And the checked facts stay visible
 
