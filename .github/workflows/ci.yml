@@ -46,6 +46,10 @@ jobs:
       - name: Workflow rules (specs/ci.feature)
         run: node tools/check-workflows.mjs
 
+      - name: Install the Telegram extra, so its adapter tests are not skipped
+        working-directory: apps/sidecar
+        run: uv sync --frozen --extra telegram
+
       - name: Lint, typecheck, unit tests (JS + Python)
         run: node scripts/verify.mjs
 
