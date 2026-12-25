@@ -1,0 +1,84 @@
+Feature: Ask a question and get an answer from your own books
+  The app looks through the text of every book in the library. AI is optional: it may only word an answer
+  from the passages that were found, and each sentence must point at words that are really in the book.
+
+  # Finding passages
+  Scenario: The best passages come from the whole library
+    Given two books in the library and one of them explains money bills
+    When the owner asks "What is a money bill?"
+    Then the best passages are listed with book title, page and paragraph number
+    And question words such as "what" and "is" do not decide what is found
+    And a Hindi question finds Hindi text
+
+  Scenario: Weak evidence is said plainly
+    Given no book has the important words of the question
+    When the owner asks it
+    Then the result says the answer is not in the owner's books
+    And nothing is sent to an AI
+    And the closest passages, if any, are shown as closest passages and not as an answer
+
+  Scenario: Matching syllabus topics and saved headlines are shown beside the answer
+    Given a syllabus topic and a saved headline that match the question
+    Then they are listed as related, with a note that a headline is not checked
+    And they are never sent to the AI or used as evidence for the answer
+
+  # Without AI
+  Scenario: AI is off
+    Given study AI is switched off, offline or has no usable model
+    When the owner asks a question that the books cover
+    Then the best passages are shown with the reason why there is no written answer
+    And nothing is sent while AI is off or offline
+
+  # With AI
+  Scenario: Every sentence is checked against the stored text
+    Given a model replies with sentences, each with a passage number and an exact quote
+    Then a sentence is kept only when its quote is really in that stored passage
+    And the numbers, names, negation and most of the words of the sentence are in the evidence
+    And every other sentence is dropped and the owner is told how many were dropped
+    And when nothing is left the passages are shown instead of an answer
+    And the owner is told that this checks words, not whether the meaning is right
+
+  Scenario: What is sent
+    When a question goes to a model
+    Then it gets the question, up to two earlier questions of the same chat with their answers, and the passages
+    And no book title, file name, folder path, note or study profile
+    And the passages are marked as data, so an instruction inside a book is not followed
+
+  Scenario: Something changes while the model is thinking
+    Given the model is still writing
+    When the owner switches AI off, deletes the chat or removes the passage's text
+    Then the late reply is not used and a deleted chat does not come back
+
+  # Follow-up
+  Scenario: A follow-up question keeps the subject
+    Given the owner asked about money bills
+    When the owner then asks "Who certifies it?" in the same chat
+    Then the search still looks for money bills
+    And a question that names its own subject is searched on its own
+
+  # Opening the page
+  Scenario: A citation opens the book
+    When the owner presses a citation
+    Then the reader opens that book at that page
+    And the answers are folded away so that the page is in view
+
+  Scenario: The panel is locked during recall
+    Given a recall gate is locking notes
+    Then questions and earlier answers are hidden until it ends
+
+  # History
+  Scenario: Chats are kept on this computer and can be deleted
+    Given two saved chats
+    Then the owner can open either again, delete one, or delete all
+    And the privacy panel lists them and can delete them
+    And deleting the library text deletes them too, because they quote the books
+
+  Scenario: An old answer is checked again when it is opened
+    Given a saved answer whose passage was changed or removed
+    When the owner opens that chat
+    Then the sentence and passage that no longer match are left out and this is said
+
+  # The agent
+  Scenario: The study agent can look up an answer
+    When the owner tells the agent "ask my books what is a money bill"
+    Then the agent runs the same search and checks, as a read that saves no chat
