@@ -18,6 +18,7 @@ import { ProactiveConsentCard } from './proactive-consent-card'
 import { AgentActionCard } from './agent-action-card'
 import { PrivacyPanel } from '../privacy/privacy-panel'
 import { VaultDashboardCard } from '../vault/vault-dashboard-card'
+import { QuoteBankCard } from '../settings/quote-bank-card'
 import { WellbeingCard } from '../settings/wellbeing-card'
 
 type SettingsOut = components['schemas']['SettingsOut']
@@ -661,6 +662,8 @@ export function SettingsScreen(): React.JSX.Element {
           onError={setError}
         />
       )}
+
+      <QuoteBankCard />
 
       <WellbeingCard />
 
