@@ -309,8 +309,12 @@ class AgentService:
         except ValidationError as error:
             where = ", ".join(sorted({str(e["loc"][0]) if e["loc"] else "arguments" for e in error.errors()}))
             return self._refuse(name, origin, f"{action.title}: invalid {where[:120]}."), None
-        if action.risk is Risk.CONFIRM or (outside_text and action.risk is not Risk.READ):
-            return self._propose(action, args, ui, origin, revision), None
+        # Opening a screen changes nothing, so text the agent has read cannot do harm with it.
+        steered = outside_text and action.risk is Risk.REVERSIBLE and not action.only_opens
+        with self.state.lock:
+            asks = action.asks is not None and action.asks(self._context(ui), args)
+        if action.risk is Risk.CONFIRM or steered or asks:
+            return self._propose(action, args, ui, origin, revision, steered=steered), None
         return self._execute(action, args, ui, origin, revision)
 
     def _describe(self, action: Action, args: BaseModel, ui: UiState) -> str:
@@ -328,13 +332,18 @@ class AgentService:
             raise AgentStopped("The agent was stopped or its settings changed.")
 
     def _propose(
-        self, action: Action, args: BaseModel, ui: UiState, origin: store.Origin, revision: str | None = None
+        self,
+        action: Action,
+        args: BaseModel,
+        ui: UiState,
+        origin: store.Origin,
+        revision: str | None,
+        *,
+        steered: bool,
     ) -> StepOut:
         with self.state.lock:
             self._still_on(revision)
             self._expire()
-            if len(self._pending) >= MAX_PENDING:
-                return self._refuse(action.name, origin, "Answer the waiting cards first.")
             try:
                 effect = self._describe(action, args, ui)
             except FAILED as error:
@@ -346,6 +355,15 @@ class AgentService:
                     summary=entry.summary,
                     log_id=entry.id,
                 )
+            for waiting in self._pending.values():
+                if (waiting.action.name, waiting.args, waiting.view.effect) == (action.name, args, effect):
+                    text = "Already waiting for your OK"
+                    return StepOut(action=action.name, title=action.title, status="waiting", summary=text)
+            if len(self._pending) >= MAX_PENDING:
+                text = (
+                    f"{MAX_PENDING} steps already wait under “Needs your OK”. Say yes or no to those first."
+                )
+                return self._refuse(action.name, origin, text)
             identifier = token_hex(16)
             body = [identifier, action.name, args.model_dump(mode="json"), effect]
             view = PendingOut(
@@ -354,7 +372,7 @@ class AgentService:
                 action=action.name,
                 title=action.title,
                 effect=effect,
-                reason="always" if action.risk is Risk.CONFIRM else "outside-text",
+                reason="outside-text" if steered else "always",
                 expires_at=_now() + timedelta(seconds=CONFIRM_SECONDS),
             )
             self._pending[identifier] = Pending(view, action, args, origin, monotonic() + CONFIRM_SECONDS)
@@ -594,7 +612,27 @@ class AgentService:
         if wake is not None and brief is not None:
             # After the turn: a slow model must not keep the owner's own message waiting.
             wake.ai_text = engine.daily_brief(self.state, brief, now)
+            if not wake.steps and not self.wake_open(wake.reason):
+                return None  # the owner did it while the tip was being written
         return wake
+
+    def wake_open(self, reason: str) -> bool:
+        """Whether a suggestion on screen still holds. Reads only."""
+        now = _now()
+        with self.state.lock:
+            conn = self.state.conn
+            if reason in ("plan", "evening"):
+                if not self.state.planner_snapshot_available():
+                    return False
+                if reason == "plan":
+                    return planner_status(conn, now)["committed_today"] is None
+                return intention.snapshot(conn, now).tomorrow is None
+            if reason in ("gate", "review"):
+                today = dashboard_today(conn, now)
+                if reason == "gate":
+                    return today["awaiting_gate_session_id"] is not None
+                return min(today["review_eligible_today"], today["review_remaining_today"]) > 0
+        return True
 
     def _tick(self, event: str, ui: UiState, now: datetime) -> tuple[Wake | None, store.Config | None]:
         """The suggestion, and the settings to use when today's AI tip should be asked for."""

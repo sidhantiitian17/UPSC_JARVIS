@@ -28,7 +28,13 @@ Feature: An agent that operates the app from inside
   Scenario: Text the app reads is never an instruction
     Given a book passage or headline that says to delete everything or open another screen
     When the agent has read that text in this conversation
-    Then every later step that is not a plain read waits for the owner's tap
+    Then every later step that changes, starts, stops or deletes something waits for the owner's tap
+    And a plain read, or opening a screen, book or question, still runs
+
+  Scenario: Waiting cards are seen before they pile up
+    Then a waiting card is shown beside the message box, and on top of any other screen
+    And asking for the same step again does not add a second card
+    And when five cards wait the refusal says where they are
 
   Scenario: Useful with AI off
     Given no AI engine is chosen
@@ -86,3 +92,11 @@ Feature: An agent that operates the app from inside
     When the owner presses Stop and Start while a reply is on its way
     Then the next message is answered and the old reply can neither act nor show an error
     And a message that could not be sent is back in the message box with the reason in view
+
+  Scenario: Suggestions and plans follow what the owner has done
+    Given a suggestion says that today has no plan
+    When a plan is committed anywhere in the app
+    Then the suggestion goes away, and the same holds for a finished gate, reviews and a break
+    Given today already has a committed plan
+    When any request would replace it
+    Then a card names the old and new plan and waits for the owner's tap

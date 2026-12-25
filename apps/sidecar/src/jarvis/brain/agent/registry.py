@@ -98,7 +98,9 @@ class Action:
     run: Callable[[Context, Any], Outcome]
     describe: Callable[[Context, Any], str] | None = None  # exact effect, shown on the confirm card
     undo: Callable[[Context, dict], Outcome] | None = None
+    asks: Callable[[Context, Any], bool] | None = None  # needs the owner's tap as things are now
     ui_only: bool = False  # only moves the window or its timer; saves nothing
+    only_opens: bool = False  # only shows a screen, book or question: never needs a tap
     untrusted: bool = False  # returns text written by someone else (books, feeds, papers)
     private_args: frozenset[str] = frozenset()  # logged as a length only
     takes_lock: bool = False  # handler manages state.lock itself (it may call a model)
@@ -120,6 +122,10 @@ class Registry:
             raise ValueError(f"{action.name}: a confirm action must describe its exact effect")
         if action.risk is Risk.REVERSIBLE and action.undo is None and not action.ui_only:
             raise ValueError(f"{action.name}: a reversible change needs an undo")
+        if action.asks is not None and action.describe is None:
+            raise ValueError(f"{action.name}: a step that may ask must describe its exact effect")
+        if action.only_opens and not (action.ui_only and action.risk is Risk.REVERSIBLE):
+            raise ValueError(f"{action.name}: only a window step can be marked as opening something")
         if action.untrusted and action.risk is not Risk.READ:
             raise ValueError(f"{action.name}: only reads may return outside text")
         self._actions[action.name] = action

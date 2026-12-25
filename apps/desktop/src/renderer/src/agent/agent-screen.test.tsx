@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { TimerContext, type TimerApi } from '../timer/timer-context'
+import { api as callApi } from '../api/client'
 import { AgentProvider, type AgentState, type AgentTurn } from './agent-context'
 import { AgentScreen } from './agent-screen'
 import { AgentWakeCard } from './agent-wake-card'
@@ -19,7 +20,7 @@ const card = {
   title: 'Delete private data',
   effect: 'Permanently delete “Focus samples” (3 records).',
   reason: 'always' as const,
-  expires_at: '2026-12-25T10:05:00Z'
+  expires_at: new Date(Date.now() + 300_000).toISOString()
 }
 const entry = {
   id: 'log1',
@@ -196,6 +197,31 @@ it('shows the exact effect and confirms only on the owner tap, once', async () =
   expect(screen.queryByText('Needs your OK')).toBeNull()
 })
 
+it('shows a waiting card beside the message box, and on the screen the agent opened', async () => {
+  replies['POST /agent/chat'] = () => {
+    state = { ...state, pending: [card] }
+    return turnOf({ effects: [{ type: 'navigate', screen: 'mains' }] })
+  }
+  show()
+  const box = await screen.findByLabelText('Message to the agent')
+  await userEvent.type(box, 'go{Enter}')
+  await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/mains'))
+  expect(
+    await screen.findByRole('region', { name: 'Confirm: Delete private data' })
+  ).toBeInTheDocument()
+})
+
+it('puts waiting cards between the chat and the message box, once', async () => {
+  state.pending = [card]
+  show()
+  const cards = await screen.findAllByRole('region', { name: 'Needs your OK' })
+  expect(cards).toHaveLength(1)
+  const after = Node.DOCUMENT_POSITION_FOLLOWING
+  expect(screen.getByRole('log').compareDocumentPosition(cards[0]) & after).toBeTruthy()
+  const input = screen.getByLabelText('Message to the agent')
+  expect(cards[0].compareDocumentPosition(input) & after).toBeTruthy()
+})
+
 it('a No drops the card without running it', async () => {
   state.pending = [{ ...card, reason: 'outside-text' }]
   replies[`POST /agent/pending/${card.id}/reject`] = () => (state = { ...state, pending: [] })
@@ -310,6 +336,31 @@ it('shows a wake with one-tap actions and asks again each minute', async () => {
   expect(screen.queryByText('Today has no plan yet.')).toBeNull()
   await act(async () => vi.advanceTimersByTimeAsync(60_000))
   expect(sent('/agent/tick').at(-1)?.body?.event).toBe('schedule')
+})
+
+it('takes a suggestion down when its work was done elsewhere, and keeps it while it holds', async () => {
+  vi.useFakeTimers()
+  state.preferences.proactive = true
+  let open = true
+  replies['POST /agent/tick'] = () => ({
+    reason: 'plan',
+    text: 'Today has no plan yet.',
+    ai_text: null,
+    suggestions: [],
+    steps: []
+  })
+  replies['GET /agent/wake?reason=plan'] = () => ({ open })
+  replies['POST /planner/commit'] = () => ({})
+  show()
+  await act(async () => vi.advanceTimersByTimeAsync(10))
+  await act(async () => vi.advanceTimersByTimeAsync(1000))
+  expect(screen.getByText('Today has no plan yet.')).toBeInTheDocument()
+  open = false
+  await act(async () => {
+    await callApi('POST', '/planner/commit') // what the Today screen does
+    await vi.advanceTimersByTimeAsync(1000)
+  })
+  expect(screen.queryByText('Today has no plan yet.')).toBeNull()
 })
 
 it('reports the end of a focus block', async () => {

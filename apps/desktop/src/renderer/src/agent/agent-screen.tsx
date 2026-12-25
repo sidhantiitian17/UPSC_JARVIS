@@ -5,47 +5,12 @@ import { SCREEN_META } from '../screens'
 import { useAgent } from './agent-context'
 import { AgentSettings } from './agent-settings'
 import { AgentSteps } from './agent-steps'
+import { ConfirmCards } from './confirm-cards'
 import { STATUS_WORDS } from './status-words'
 
 const ORIGIN = { owner: 'You', agent: 'Agent, for you', proactive: 'Agent, by itself' } as const
 const time = (iso: string): string =>
   new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
-
-function ConfirmCards(): React.JSX.Element | null {
-  const { state, busy, confirm, reject } = useAgent()
-  if (!state || state.pending.length === 0) return null
-  return (
-    <Card className="flex flex-col gap-3">
-      <h2 className="text-xl font-semibold">Needs your OK</h2>
-      <p className="text-sm text-muted">
-        Nothing below has happened yet. Each card works once and expires after five minutes.
-      </p>
-      {state.pending.map((card) => (
-        <section
-          key={card.id}
-          aria-label={`Confirm: ${card.title}`}
-          className="flex flex-col gap-3 rounded-lg border border-line p-3"
-        >
-          <p className="break-words">{card.effect}</p>
-          {card.reason === 'outside-text' && (
-            <p className="text-sm text-muted">
-              The agent has read text from a book, paper or headline in this chat, so it asks before
-              every change.
-            </p>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <Button variant="danger" disabled={busy} onClick={() => void confirm(card)}>
-              Yes, {card.title.charAt(0).toLowerCase() + card.title.slice(1)}
-            </Button>
-            <Button disabled={busy} onClick={() => void reject(card)}>
-              No
-            </Button>
-          </div>
-        </section>
-      ))}
-    </Card>
-  )
-}
 
 function Chat(): React.JSX.Element {
   const { state, lines, busy, send, clearChat } = useAgent()
@@ -115,6 +80,7 @@ function Chat(): React.JSX.Element {
         )}
         <div ref={end} />
       </div>
+      <ConfirmCards />
       <form onSubmit={(event) => void submit(event)} className="flex flex-wrap items-end gap-2">
         <label className="flex min-w-60 flex-1 flex-col gap-1 text-sm">
           Message to the agent
@@ -226,7 +192,6 @@ export function AgentScreen(): React.JSX.Element {
           {error}
         </p>
       )}
-      <ConfirmCards />
       <Chat />
       <ActivityLog />
       {state && <AgentSettings key={state.revision} state={state} />}

@@ -27951,6 +27951,20 @@
         "title": "Wake",
         "type": "object"
       },
+      "WakeCheckOut": {
+        "properties": {
+          "open": {
+            "description": "false once what the suggestion asks for is done",
+            "title": "Open",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "open"
+        ],
+        "title": "WakeCheckOut",
+        "type": "object"
+      },
       "WeakTopic": {
         "properties": {
           "headlines": {
@@ -30987,6 +31001,49 @@
           }
         },
         "summary": "Tick",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/wake": {
+      "get": {
+        "operationId": "check_wake_agent_wake_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "reason",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "title": "Reason",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WakeCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Wake",
         "tags": [
           "agent"
         ]

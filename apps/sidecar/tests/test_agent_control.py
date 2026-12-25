@@ -121,6 +121,23 @@ def test_every_action_is_closed_tiered_and_cannot_reach_the_controls(app):
         assert risks[name] == "confirm"
 
 
+def test_delete_never_runs_without_the_owners_tap(app, monkeypatch):
+    """Every way to ask for a step ends in a card: owner words, suggestion button, model, act-for-me."""
+    from jarvis.routers import privacy
+
+    ran = []
+    monkeypatch.setattr(privacy, "delete_private_category", lambda _state, category: ran.append(category))
+    app.online(autonomy="act", proactive=True)
+    delete = ("data.delete", {"category": "focus"})
+    app.script.replies = [say("stopping", ("timer.control", {"op": "stop"}), delete), say("ok", delete)]
+    assert app.chat("stop the timer", timer="running")["steps"][1]["status"] == "waiting"
+    app.chat("yes, I confirm")
+    app.chat_run(*delete[:1], **delete[1])
+    assert ran == [] and len(app.view()["pending"]) == 1
+    app.confirm(app.view()["pending"][0])
+    assert ran == ["focus"]
+
+
 def test_registry_refuses_unsafe_definitions():
     class Args(Closed):
         pass
@@ -165,7 +182,8 @@ def test_plan_runs_is_logged_and_undo_restores(app):
     key = f"plan:{datetime.now().date().isoformat()}"
     first = app.setting(key)
     assert first
-    second = app.chat("plan 6 hours")["steps"][0]
+    assert app.chat("plan 6 hours")["steps"][0]["status"] == "waiting"  # it would replace a plan
+    second = app.confirm(app.view()["pending"][0])["steps"][0]
     assert app.setting(key) != first
     # The first plan has been replaced since, so its undo leaves things alone.
     app.undo(step, 409)
@@ -307,10 +325,14 @@ def test_confirm_card_expires_and_changed_effect_is_refused(app, monkeypatch):
 
 
 def test_reject_and_waiting_limit(app):
-    run = {"action": "app.request_change", "args": {"requirement": "Add a dark clock"}}
-    for _ in range(service.MAX_PENDING):
-        assert app.call("POST", "/agent/run", run)["steps"][0]["status"] == "waiting"
-    assert app.call("POST", "/agent/run", run)["steps"][0]["status"] == "refused"
+    def ask(n):
+        return app.chat_run("app.request_change", requirement=f"Add dark clock {n}")["steps"][0]
+
+    for n in range(service.MAX_PENDING):
+        assert ask(n)["status"] == "waiting"
+    assert "Needs your OK" in ask("more")["summary"]
+    # The same request again is the same card, not one more.
+    assert ask(0)["status"] == "waiting" and len(app.view()["pending"]) == service.MAX_PENDING
     card = app.view()["pending"][0]
     app.call("POST", f"/agent/pending/{card['id']}/reject", {"digest": card["digest"]})
     assert app.view()["log"][0]["status"] == "rejected"
@@ -386,9 +408,10 @@ def test_text_from_a_book_makes_every_later_change_wait(app):
         ),
     ]
     turn = app.chat("search owner in my book")
-    assert [s["status"] for s in turn["steps"]] == ["done", "waiting", "waiting"]
-    assert turn["effects"] == [] and app.setting("focus_minutes") is None
-    assert {c["reason"] for c in app.view()["pending"]} == {"outside-text"}
+    # Opening a screen changes nothing, so it does not wait (WU-P01-704).
+    assert [s["status"] for s in turn["steps"]] == ["done", "waiting", "done"]
+    assert [e["type"] for e in turn["effects"]] == ["navigate"] and app.setting("focus_minutes") is None
+    assert [c["reason"] for c in app.view()["pending"]] == ["outside-text"]
     assert "Ignore the owner" in app.script.calls[1][-1]
     # The remembered reply may carry the injected idea, so the next turn waits as well.
     app.script.replies = [say("ok", ("settings.update", {"focus_minutes": 170}))]
@@ -396,6 +419,24 @@ def test_text_from_a_book_makes_every_later_change_wait(app):
     app.call("POST", "/agent/chat/reset")
     app.script.replies = [say("ok", ("settings.update", {"focus_minutes": 30}))]
     assert app.chat("focus 30 minutes")["steps"][0]["status"] == "done"
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        ("timer.control", {"op": "stop"}),
+        ("plan.commit_today", {"free_hours": 3}),
+        ("guard.bad_day", {"active": True}),
+        ("data.delete", {"category": "library"}),
+        ("session.start", {"document_id": 1}),
+    ],
+)
+def test_after_outside_text_only_opening_is_free(app, step):
+    app.online(share_text=True)
+    app.add_book("Some passage about owner rights and duties in the constitution of the land.")
+    app.script.replies = [say("x", ("library.search", {"query": "owner"}), step), say("done")]
+    turn = app.chat("go", timer="running", timer_kind="focus")
+    assert [s["status"] for s in turn["steps"]] == ["done", "waiting"] and turn["effects"] == []
 
 
 def test_same_reply_cannot_read_text_and_then_act_freely(app):
@@ -576,6 +617,33 @@ def test_wakes_are_opt_in_once_per_reason_and_quiet_in_focus(app, monkeypatch):
     assert again is None or again["reason"] != "plan"
     assert tick(app, "focus_finished", timer="expired", timer_kind="focus")["reason"] == "break:10"
     assert app.script.calls == []
+
+
+def test_a_suggestion_ends_when_its_work_is_done(app, monkeypatch):
+    """WU-P01-705: "Today has no plan yet" stayed up after the owner made a plan."""
+    monkeypatch.setattr(service, "_now", lambda: at("10:00"))
+
+    def still(reason):
+        return app.call("GET", f"/agent/wake?reason={reason}")["open"]
+
+    assert still("plan") and still("break:10") and not still("gate") and not still("review")
+    app.chat("plan 3 hours")
+    assert not still("plan")
+
+
+def test_a_committed_plan_is_replaced_only_after_a_tap(app, monkeypatch):
+    monkeypatch.setattr(service, "_now", lambda: at("10:00"))
+    assert app.chat("plan 3 hours")["steps"][0]["status"] == "done"
+    key = f"plan:{datetime.now().date().isoformat()}"
+    first = app.setting(key)
+    asked = app.chat_run("plan.commit_today", free_hours=4)["steps"][0]
+    assert asked["status"] == "waiting" and app.setting(key) == first
+    card = app.view()["pending"][0]
+    assert "Replace today's committed plan" in card["effect"] and card["reason"] == "always"
+    done = app.confirm(card)["steps"][0]
+    assert done["status"] == "done" and app.setting(key) != first
+    app.undo(done)
+    assert app.setting(key) == first
 
 
 def test_pause_and_stop_silence_wakes(app, monkeypatch):

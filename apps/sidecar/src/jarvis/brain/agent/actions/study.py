@@ -313,6 +313,7 @@ def register(registry: Registry) -> None:
             _navigate,
             undo=_navigate_back,
             ui_only=True,
+            only_opens=True,
         ),
         Action(
             "library.list",
@@ -350,6 +351,7 @@ def register(registry: Registry) -> None:
             Book,
             _open_book,
             ui_only=True,
+            only_opens=True,
         ),
         Action(
             "library.add_note",
