@@ -16,6 +16,7 @@ import { StudyLinks } from '../current-affairs/study-links'
 import { PlacesPanel } from '../current-affairs/places-panel'
 import { TrackerPanel } from '../current-affairs/tracker-panel'
 import { StudyBrief } from '../current-affairs/study-brief'
+import { DailyDigest } from '../current-affairs/daily-digest'
 import { LiveSources } from '../current-affairs/live-sources'
 import { BillSuggestions } from '../current-affairs/bill-observation'
 import { useGate } from '../gate/gate-host'
@@ -149,6 +150,7 @@ export function CurrentAffairsScreen(): React.JSX.Element {
         onRegistry={(registry) => setSources(registry.sources)}
         onChecked={refresh}
       />
+      <DailyDigest day={day} revision={briefRevision} onLinksChanged={linksChanged} />
       <ReadingPanel day={day} hasItems={!!digest?.items.length} />
       <StudyBrief revision={briefRevision} onLinksChanged={linksChanged} />
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,23rem)]">

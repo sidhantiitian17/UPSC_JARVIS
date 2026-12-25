@@ -1,0 +1,256 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useState } from 'react'
+import { beforeEach, expect, it, vi } from 'vitest'
+import type { components } from '@jarvis/shared'
+import { api, ApiError } from '../api/client'
+import { DailyDigest } from './daily-digest'
+
+vi.mock('../api/client', async (original) => ({
+  ...(await original<typeof import('../api/client')>()),
+  api: vi.fn()
+}))
+
+type Digest = components['schemas']['DailyDigestOut']
+type Story = Digest['stories'][number]
+type Quiz = components['schemas']['DailyQuizOut']
+const DAY = '2026-12-24'
+const story = (title: string, more: Partial<Story> = {}): Story => {
+  const url = `https://bureau.example/${encodeURIComponent(title)}`
+  const source = {
+    source_id: 'bureau',
+    source_name: 'Fictional Bureau',
+    title,
+    url,
+    published_at: `${DAY}T06:00:00+00:00`,
+    provenance: 'publisher_feed' as const
+  }
+  return {
+    source_id: 'bureau',
+    url,
+    title,
+    published_at: source.published_at,
+    sources: [source],
+    relevance: 3,
+    reason: 'Environment: matches your syllabus topic.',
+    relevance_by: 'rules',
+    rule_relevance: 3,
+    in_brief: true,
+    publisher_summary: null,
+    generated_summary: [],
+    linked_topics: [],
+    suggested_topics: [],
+    read_first: [],
+    ...more
+  }
+}
+const digest = (stories: Story[], more: Partial<Digest> = {}): Digest => ({
+  day: DAY,
+  timezone: 'Asia/Kolkata',
+  minutes: 35,
+  headline_count: stories.length,
+  stories,
+  weak_topics: [],
+  unlinked_relevant: 0,
+  ai_pending: stories.length,
+  notice: null,
+  ...more
+})
+const topic = {
+  node_id: 'env',
+  title: 'Disaster management',
+  matched_words: ['disaster'],
+  by: 'rules' as const
+}
+
+let routes: Record<string, unknown>
+beforeEach(() => {
+  routes = { 'GET /current-affairs/daily/quiz?day=2026-12-24': null }
+  vi.mocked(api)
+    .mockReset()
+    .mockImplementation(async (method, path) => {
+      const found = routes[`${method} ${path}`]
+      if (found instanceof Error) throw found
+      if (found === undefined) throw new ApiError(404, null)
+      return found
+    })
+})
+
+function Host(): React.JSX.Element {
+  const [revision, setRevision] = useState(0)
+  return (
+    <DailyDigest day="" revision={revision} onLinksChanged={() => setRevision((old) => old + 1)} />
+  )
+}
+
+it('shows the brief first, says why, and keeps the rest one click away', async () => {
+  const lead = story('Cyclone plan')
+  lead.sources.push({
+    ...lead.sources[0]!,
+    title: 'Cyclone plan out',
+    url: 'https://other.example'
+  })
+  routes['GET /current-affairs/daily'] = digest([
+    lead,
+    story('Building opened', { relevance: 1, rule_relevance: 1, in_brief: false })
+  ])
+  render(<Host />)
+  expect(await screen.findByRole('link', { name: 'Cyclone plan' })).toBeVisible()
+  expect(screen.getByText(/Relevance 3 of 4 · Environment: matches/)).toBeVisible()
+  expect(screen.getByText('1 similar headline merged')).toBeVisible()
+  expect(screen.queryByText('Building opened')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Show all (1 more)' }))
+  expect(screen.getByRole('link', { name: 'Building opened' })).toBeVisible()
+  // Opening the digest asks no model.
+  expect(vi.mocked(api).mock.calls.every(([method]) => method === 'GET')).toBe(true)
+})
+
+it('shows everything when nothing is relevant', async () => {
+  routes['GET /current-affairs/daily'] = digest([
+    story('Building opened', { relevance: 1, in_brief: false })
+  ])
+  render(<Host />)
+  expect(await screen.findByRole('link', { name: 'Building opened' })).toBeVisible()
+  expect(screen.queryByRole('button', { name: /Show all/ })).not.toBeInTheDocument()
+})
+
+it('links a suggested topic only when accepted, then shows what to read first', async () => {
+  const plain = story('Cyclone plan', { suggested_topics: [topic] })
+  routes['GET /current-affairs/daily'] = digest([plain])
+  routes['PUT /current-affairs/related/link'] = {}
+  render(<Host />)
+  const accept = await screen.findByRole('button', { name: /Accept topic Disaster management/ })
+  expect(vi.mocked(api).mock.calls.some(([method]) => method === 'PUT')).toBe(false)
+  routes['GET /current-affairs/daily'] = digest(
+    [
+      story('Cyclone plan', {
+        linked_topics: [topic],
+        read_first: [
+          {
+            node_id: 'env',
+            title: 'Disaster management',
+            verified_sessions: 0,
+            percent: null,
+            book: { document_id: 4, title: 'Geo Reader', page: 12 }
+          }
+        ]
+      })
+    ],
+    {
+      weak_topics: [
+        {
+          node_id: 'env',
+          title: 'Disaster management',
+          headlines: 2,
+          verified_sessions: 0,
+          percent: null
+        }
+      ],
+      unlinked_relevant: 1
+    }
+  )
+  fireEvent.click(accept)
+  expect(await screen.findByText(/Read this static topic first/)).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Open Geo Reader, page 12' })).toBeVisible()
+  expect(screen.getByText('This week: 1 news topic with weak static reading')).toBeVisible()
+  expect(api).toHaveBeenCalledWith('PUT', '/current-affairs/related/link', {
+    source_id: 'bureau',
+    url: plain.url,
+    kind: 'node',
+    target_id: 'env',
+    confirm: true
+  })
+})
+
+it('marks AI work as generated and keeps the rules when AI is off', async () => {
+  const before = story('Cyclone plan', { publisher_summary: 'The plan covers 13 states.' })
+  routes['GET /current-affairs/daily'] = digest([before])
+  routes['POST /current-affairs/daily/improve'] = digest([before], {
+    notice: 'Study AI is switched off in Settings.'
+  })
+  render(<Host />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Improve with AI' }))
+  expect(await screen.findByText('Study AI is switched off in Settings.')).toBeVisible()
+  expect(screen.getByText('Publisher summary: The plan covers 13 states.')).toBeVisible()
+
+  routes['POST /current-affairs/daily/improve'] = digest(
+    [
+      story('Cyclone plan', {
+        relevance: 4,
+        relevance_by: 'ai',
+        publisher_summary: 'The plan covers 13 states.',
+        generated_summary: [{ text: 'Plan for 13 states.', quote: 'covers 13 states' }]
+      })
+    ],
+    { ai_pending: 0 }
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Improve with AI' }))
+  expect(await screen.findByText('Generated by AI from the publisher summary')).toBeVisible()
+  expect(screen.getByText(/Relevance 4 of 4 by AI \(rules: 3\)/)).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Improved with AI' })).toBeDisabled()
+})
+
+it('runs the quiz and shows the exact source only after submitting', async () => {
+  routes['GET /current-affairs/daily'] = digest([story('Cyclone plan')])
+  const open: Quiz = {
+    day: DAY,
+    quiz_id: 'a'.repeat(32),
+    status: 'open',
+    questions: [
+      {
+        stem: 'Fill in the blank: The plan covers _____ states.',
+        options: ['12', '13', '14', '15'],
+        by: 'ai'
+      }
+    ],
+    results: [],
+    correct: null,
+    notice: null
+  }
+  routes['POST /current-affairs/daily/quiz'] = open
+  routes['POST /current-affairs/daily/quiz/answers'] = {
+    ...open,
+    status: 'done',
+    correct: 1,
+    results: [
+      {
+        choice: 1,
+        answer_index: 1,
+        correct: true,
+        source_quote: 'The plan covers 13 states.',
+        title: 'Cyclone plan',
+        url: 'https://bureau.example/1'
+      }
+    ]
+  }
+  render(<Host />)
+  const start = await screen.findByRole('button', { name: 'Start quiz' })
+  await waitFor(() => expect(start).toBeEnabled())
+  fireEvent.click(start)
+  const quiz = screen.getByRole('region', { name: 'Daily quiz' })
+  const option = await within(quiz).findByRole('radio', { name: '13' })
+  expect(within(quiz).getByRole('button', { name: 'Submit 0 of 1' })).toBeDisabled()
+  expect(within(quiz).queryByText('The plan covers 13 states.')).not.toBeInTheDocument()
+  fireEvent.click(option)
+  fireEvent.click(within(quiz).getByRole('button', { name: 'Submit 1 of 1' }))
+  expect(await within(quiz).findByText('Practice score: 1 of 1')).toBeVisible()
+  expect(within(quiz).getByText('The plan covers 13 states.')).toBeVisible()
+  expect(api).toHaveBeenCalledWith('POST', '/current-affairs/daily/quiz', {
+    day: DAY,
+    use_ai: false,
+    replace: false
+  })
+  expect(api).toHaveBeenCalledWith('POST', '/current-affairs/daily/quiz/answers', {
+    day: DAY,
+    quiz_id: open.quiz_id,
+    choices: [1]
+  })
+})
+
+it('offers a retry when the digest cannot load', async () => {
+  routes['GET /current-affairs/daily'] = new ApiError(503, { detail: 'Local engine is starting.' })
+  render(<Host />)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Local engine is starting.')
+  routes['GET /current-affairs/daily'] = digest([], { day: null })
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByText('Nothing to sort for this day yet.')).toBeVisible()
+})
