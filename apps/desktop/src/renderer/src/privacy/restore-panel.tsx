@@ -1,8 +1,11 @@
 import { useRef, useState } from 'react'
 import type { BackupRestoreResult } from '@jarvis/shared'
+import type { SwitchResult } from '@jarvis/shared/src/ipc-ext/study-profile'
 import { Button } from '../components/ui/button'
 import { clearPaperEditor } from '../mains/full-paper-draft-cache'
 import { clearNonGsEditor } from '../mains/non-gs-paper-draft-cache'
+import { studyProfile, switchMessage } from './study-profile'
+import { useCopyProgress } from './use-copy-progress'
 
 const MESSAGES: Partial<Record<BackupRestoreResult['kind'], string>> = {
   exists: 'Choose a new database filename without an existing file or SQLite sidecars.',
@@ -18,17 +21,28 @@ export function RestorePanel(): React.JSX.Element {
   const pending = useRef(false)
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<BackupRestoreResult | null>(null)
+  const [reason, setReason] = useState<string | null>(null)
+  const [switched, setSwitched] = useState<SwitchResult | null>(null)
+  const progress = useCopyProgress(busy)
+  const profile = studyProfile()
 
   async function run(): Promise<void> {
     if (pending.current) return
     pending.current = true
     setBusy(true)
     setResult(null)
+    setReason(null)
+    setSwitched(null)
     try {
       const outcome = await window.jarvis.restoreStudyBackup()
       if (outcome.kind === 'restored') {
         clearPaperEditor()
         clearNonGsEditor()
+      }
+      if (outcome.kind === 'error' && profile) {
+        // Main keeps the plain reason of a refused full copy, for example too little free space.
+        const status = await profile.status().catch(() => null)
+        setReason(status?.message ?? null)
       }
       setResult(outcome)
     } catch {
@@ -39,7 +53,23 @@ export function RestorePanel(): React.JSX.Element {
     }
   }
 
-  const message = result && MESSAGES[result.kind]
+  async function switchToIt(): Promise<void> {
+    if (pending.current || !profile) return
+    pending.current = true
+    setBusy(true)
+    setSwitched(null)
+    try {
+      setSwitched(await profile.useRestored('last'))
+    } catch {
+      setSwitched({ kind: 'error', message: 'Try again.' })
+    } finally {
+      pending.current = false
+      setBusy(false)
+    }
+  }
+
+  const message = reason ?? (result && MESSAGES[result.kind])
+  const outcome = switched && switchMessage(switched)
   return (
     <section
       aria-labelledby="private-restore-heading"
@@ -49,16 +79,18 @@ export function RestorePanel(): React.JSX.Element {
         Restore a private study backup
       </h3>
       <p className="text-sm text-muted">
-        Select your own backup ZIP, choose a new database path in a private local folder, and review
-        its declared metadata in a native confirmation. Your active profile is not replaced or
-        switched. The restored file is unencrypted and still contains private study records.
+        Select your own backup or full copy ZIP, choose a new database path in a private local
+        folder, and review its declared metadata in a native confirmation. Your active profile is
+        not replaced; you can choose to use the new database afterwards. PDFs and notes of a full
+        copy go into a new folder beside it. The restored file is unencrypted and still contains
+        private study records.
       </p>
       <Button onClick={() => void run()} disabled={busy}>
         Restore to a new database
       </Button>
       {busy && (
         <p role="status" className="text-sm text-muted">
-          Waiting for your choices or validating the backup…
+          {progress ?? 'Waiting for your choices or validating the backup…'}
         </p>
       )}
       {result?.kind === 'cancelled' && (
@@ -71,7 +103,20 @@ export function RestorePanel(): React.JSX.Element {
           <p className="font-semibold">New database restored</p>
           <code className="break-all">{result.path}</code>
           <p className="text-muted">Your active profile remains unchanged.</p>
+          {profile && (
+            <Button className="mt-2" disabled={busy} onClick={() => void switchToIt()}>
+              Use this database and restart
+            </Button>
+          )}
         </div>
+      )}
+      {outcome && (
+        <p
+          role={outcome.problem ? 'alert' : 'status'}
+          className={outcome.problem ? 'text-sm text-danger' : 'text-sm text-muted'}
+        >
+          {outcome.text}
+        </p>
       )}
       {message && (
         <p role="alert" className="text-sm text-danger">
