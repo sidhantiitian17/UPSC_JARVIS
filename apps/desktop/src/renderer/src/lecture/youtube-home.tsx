@@ -98,8 +98,8 @@ function PreparedFeed({ player }: { player: DesktopPlayerApi }): React.JSX.Eleme
         </label>
       </div>
       <p className="text-xs text-muted">
-        Preparing sends today&apos;s topic names and your allowed channels to YouTube, and each
-        video&apos;s title and description to your Study AI.
+        Preparing sends today&apos;s study topics and your allowed channels to YouTube. Your Study
+        AI gets each video&apos;s title and description together with the study topic it should fit.
       </p>
       {error && <p role="alert">{error}</p>}
       {(busy || status) && <p role="status">{busy ? 'Working…' : status}</p>}

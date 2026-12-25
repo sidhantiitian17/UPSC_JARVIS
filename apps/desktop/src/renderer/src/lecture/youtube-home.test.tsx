@@ -101,3 +101,12 @@ it('says so when the search fails and shows no video', async () => {
   expect(await screen.findByRole('alert')).toBeVisible()
   expect(screen.queryByRole('listitem')).toBeNull()
 })
+
+it('says everything that goes to YouTube and to the AI', async () => {
+  serve({ 'GET /lecture-feed?shorts=false': empty })
+  render(<YouTubeHome />)
+  await readyButton()
+  expect(screen.getByText(/^Preparing sends/)).toHaveTextContent(
+    "Preparing sends today's study topics and your allowed channels to YouTube. Your Study AI gets each video's title and description together with the study topic it should fit."
+  )
+})

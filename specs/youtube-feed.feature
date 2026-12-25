@@ -37,6 +37,7 @@ Feature: The YouTube home that JARVIS prepares
 
   Scenario: Prepare by itself
     Given the owner read what is sent and turned on the daily feed
+    And that text names the study topic, title and description as what the Study AI gets
     When YouTube is opened for the first time that day
     Then the feed is prepared once without asking, within the shared daily search limit
 
