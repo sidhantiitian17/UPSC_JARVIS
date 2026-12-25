@@ -239,7 +239,7 @@ function FocusControls(): React.JSX.Element {
   const timer = useTimer()
   return (
     <>
-      <button onClick={timer.startFocus}>Start focus fixture</button>
+      <button onClick={() => timer.startFocus()}>Start focus fixture</button>
       <button onClick={timer.stop}>Stop focus fixture</button>
     </>
   )

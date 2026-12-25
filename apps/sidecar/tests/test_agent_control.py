@@ -67,6 +67,9 @@ class App:
     def chat(self, message, status=200, **ui):
         return self.call("POST", "/agent/chat", {"message": message, "ui": ui}, status)
 
+    def chat_run(self, action, ui=None, **args):
+        return self.call("POST", "/agent/run", {"action": action, "args": args, "ui": ui or {}})
+
     def confirm(self, card, status=200, **changes):
         body = {"digest": card["digest"], "confirmed": True, **changes}
         return self.call("POST", f"/agent/pending/{card['id']}/confirm", body, status)
@@ -205,6 +208,25 @@ def test_window_actions_return_effects_and_respect_the_timer(app):
     assert app.chat("start timer")["effects"][0]["op"] == "start_focus"
     failed = app.chat("start timer", timer="running", timer_kind="focus")
     assert failed["steps"][0]["status"] == "failed" and failed["effects"] == []
+
+
+def test_timer_effect_carries_the_length_that_was_just_set(app):
+    """WU-P01-701: the window's own copy of the saved length is older than this turn."""
+    app.online()
+    app.script.replies = [
+        say("ok", ("settings.update", {"focus_minutes": 25}), ("timer.control", {"op": "start_focus"}))
+    ]
+    turn = app.chat("start a 25 minute focus timer")
+    assert turn["effects"] == [{**turn["effects"][0], "type": "timer", "op": "start_focus", "minutes": 25}]
+    assert "25 minutes" in turn["steps"][1]["summary"]
+    assert app.chat_run("timer.control", op="start_break")["effects"][0]["minutes"] == 10
+
+
+def test_timer_length_for_one_block_leaves_the_saved_one(app):
+    turn = app.chat_run("timer.control", op="start_break", minutes=5)
+    assert turn["effects"][0]["minutes"] == 5 and app.setting("break_minutes") is None
+    for bad in ({"op": "stop", "minutes": 5}, {"op": "start_break", "minutes": 90}):
+        assert app.chat_run("timer.control", **bad)["steps"][0]["status"] == "refused"
 
 
 def test_session_note_and_open_book(app):

@@ -7478,6 +7478,18 @@
             ],
             "title": "Document Id"
           },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Length of a started timer block",
+            "title": "Minutes"
+          },
           "op": {
             "anyOf": [
               {

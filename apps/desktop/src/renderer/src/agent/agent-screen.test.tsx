@@ -161,7 +161,7 @@ it('runs window effects and keeps the chat when another screen opens', async () 
   replies['POST /agent/chat'] = () =>
     turnOf({
       effects: [
-        { type: 'timer', op: 'start_focus' },
+        { type: 'timer', op: 'start_focus', minutes: 25 },
         { type: 'navigate', screen: 'mains' }
       ]
     })
@@ -170,6 +170,8 @@ it('runs window effects and keeps the chat when another screen opens', async () 
   await user.type(await screen.findByLabelText('Message to the agent'), 'go{Enter}')
   await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/mains'))
   expect(clock.startFocus).toHaveBeenCalledTimes(1)
+  // The sidebar may still hold the old length (50) when the reply arrives.
+  expect(clock.startFocus).toHaveBeenCalledWith(25)
 })
 
 it('shows the exact effect and confirms only on the owner tap, once', async () => {

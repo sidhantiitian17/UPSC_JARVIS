@@ -61,6 +61,7 @@ class Effect(Closed):
     document_id: int | None = None
     page: int | None = None
     op: Literal["start_focus", "start_break", "pause", "resume", "stop"] | None = None
+    minutes: int | None = Field(default=None, description="Length of a started timer block")
     question_id: str | None = None
 
 

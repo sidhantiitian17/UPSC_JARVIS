@@ -71,3 +71,10 @@ Feature: An agent that operates the app from inside
     And Stop agent works while a reply is on its way
     And the chat stays when an action opens another screen, and is gone when the app closes
     And timer lengths and the pet mode changed by the agent apply without a restart
+
+  Scenario: Timer work in one request
+    Given the owner asks for a 25 minute focus timer while the saved length is 50
+    Then the block that starts is 25 minutes long, whatever the sidebar still shows
+    And a length for one block does not change the saved length
+    When a focus block runs and the owner asks to stop it and take a break
+    Then each step sees the timer as the step before left it, and the break starts

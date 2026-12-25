@@ -9338,6 +9338,11 @@ export interface components {
         Effect: {
             /** Document Id */
             document_id?: number | null;
+            /**
+             * Minutes
+             * @description Length of a started timer block
+             */
+            minutes?: number | null;
             /** Op */
             op?: ("start_focus" | "start_break" | "pause" | "resume" | "stop") | null;
             /** Page */

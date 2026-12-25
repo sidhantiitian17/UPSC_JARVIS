@@ -116,8 +116,8 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
         else if (effect.type === 'open_question' && effect.question_id)
           navigate(`/pyq/question/${encodeURIComponent(effect.question_id)}`)
         else if (effect.type === 'timer') {
-          if (effect.op === 'start_focus') now.startFocus()
-          else if (effect.op === 'start_break') now.startBreak()
+          if (effect.op === 'start_focus') now.startFocus(effect.minutes ?? undefined)
+          else if (effect.op === 'start_break') now.startBreak(effect.minutes ?? undefined)
           else if (effect.op === 'pause') now.pause()
           else if (effect.op === 'resume') now.resume()
           else if (effect.op === 'stop') now.stop()
