@@ -8,3 +8,9 @@ Feature: Local platform status
     When I report a PYQ, review card, digest story or Ask answer as wrong
     Then it is excluded from practice or reuse even after restart
     And only explicit confirmation of a fix restores it
+
+  Scenario: Preserve headline origin through quarantine
+    Given a saved publisher headline or an owner-supplied snapshot
+    When I report the headline as wrong
+    Then related practice cannot use it until I confirm a fix
+    And the restored headline has its original provenance

@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from jarvis.coverage.service import distinct_scope_coverage
 from jarvis.current_affairs.feeds import MAX_URL_CHARS, Source, canonical_article_url
 from jarvis.current_affairs.mixed_epoch import rotate as rotate_mixed_epoch
+from jarvis.current_affairs.origin import PROVENANCE_SQL, Provenance
 from jarvis.library.service import search
 from jarvis.syllabus.active_ontology import authority_write
 
@@ -72,7 +73,7 @@ class RelatedTarget(BaseModel):
 
 
 class RelatedOut(BaseModel):
-    provenance: Literal["owner_supplied_snapshot"] = "owner_supplied_snapshot"
+    provenance: Provenance
     match_basis: Literal["headline", "owner_search"]
     saved: list[RelatedTarget]
     suggestions: list[RelatedTarget]
@@ -82,6 +83,7 @@ class RelatedOut(BaseModel):
 class _Headline:
     key: str
     title: str
+    provenance: Provenance
 
 
 def resolve_headline(conn: sqlite3.Connection, sources: dict[str, Source], ref: HeadlineRef) -> _Headline:
@@ -91,11 +93,12 @@ def resolve_headline(conn: sqlite3.Connection, sources: dict[str, Source], ref: 
         raise KeyError("headline")
     _, url_key = candidate
     row = conn.execute(
-        "select title from practice_headline where source_id=? and url_key=?", (ref.source_id, url_key)
+        f"select title,{PROVENANCE_SQL} from practice_headline e where source_id=? and url_key=?",
+        (ref.source_id, url_key),
     ).fetchone()
     if row is None:
         raise KeyError("headline")
-    return _Headline(f"{ref.source_id}:{url_key}", row["title"])
+    return _Headline(f"{ref.source_id}:{url_key}", row["title"], row["provenance"])
 
 
 def _tokens(text: str) -> list[str]:
@@ -220,6 +223,7 @@ def _related(conn: sqlite3.Connection, headline: _Headline, search_query: str = 
                     direct_recorded_sessions=recorded,
                 )
     return RelatedOut(
+        provenance=headline.provenance,
         match_basis="owner_search" if manual else "headline",
         saved=saved,
         suggestions=_suggestions(conn, terms, {(item.kind, item.target_id) for item in saved}, manual),
