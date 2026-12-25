@@ -37,6 +37,7 @@ Full-auto web-chat automation (experimental flag only, default OFF, separate dec
 | WU-P08-004 | Allowlist + relevance gate | User-managed channel list; LLM classify; cache | sidecar + desktop | prev WU | scoped tests + manual check | planned | — |
 | WU-P08-005 | AI side panel + timestamped notes | Transcript (if available) + notes to vault | desktop + sidecar | prev WU | scoped tests + manual check | planned | — |
 | WU-P08-006 | Web Assist capture | Prompt to clipboard; Capture button reads DOM; import markdown | desktop | prev WU | scoped tests + manual check | planned | — |
+| WU-P08-008 | Break-glass | Five minutes, then close and charge a 25-minute cooldown | desktop | WU-P08-002 | Electron focus-controls smoke | ready-for-review | — |
 
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.

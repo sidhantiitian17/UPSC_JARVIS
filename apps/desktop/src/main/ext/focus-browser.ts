@@ -60,7 +60,7 @@ const focusCSS = `
   .ytp-endscreen-content, .ytp-ce-element { display: none !important; }
 `
 
-function isolatedSession(paused: Set<number>): Electron.Session {
+function isolatedSession(paused: Set<number>, free: (id?: number) => boolean): Electron.Session {
   const guest = session.fromPartition('focus-browser')
   guest.setPermissionCheckHandler(() => false)
   guest.setPermissionRequestHandler((_contents, _permission, reply) => reply(false))
@@ -72,7 +72,7 @@ function isolatedSession(paused: Set<number>): Electron.Session {
     reply({
       cancel:
         !allowed(request.url) ||
-        shorts(request.url) ||
+        (!free(request.webContentsId) && shorts(request.url)) ||
         (!paused.has(request.webContentsId ?? -1) && isAd(request))
     })
   )
@@ -91,12 +91,49 @@ const start: MainExtension = ({ handle, send }) => {
     if (!view.webContents.isDestroyed()) view.webContents.close()
   }
 
+  let owner: BrowserWindow | undefined
+  let deadline = 0
+  let nextBreak = 0
+  let timer: ReturnType<typeof setInterval> | undefined
+  function finish(): void {
+    if (!owner) return
+    clearInterval(timer)
+    close(owner)
+    owner = undefined
+    nextBreak = Math.min(Date.now(), deadline) + 25 * 60_000
+  }
+  function expire(): void {
+    if (owner && (owner.isDestroyed() || Date.now() >= deadline)) finish()
+  }
+  function free(id?: number): boolean {
+    return (
+      !!owner &&
+      id !== undefined &&
+      Date.now() < deadline &&
+      views.get(owner)?.webContents.id === id
+    )
+  }
+  handle('break-time', (window, action) => {
+    expire()
+    if (action === 'start' && !owner && Date.now() >= nextBreak) {
+      close(window)
+      owner = window
+      deadline = Date.now() + 5 * 60_000
+      timer = setInterval(expire, 500)
+    } else if (action === 'end' && owner === window) finish()
+    return {
+      remaining: owner === window ? Math.max(0, deadline - Date.now()) : 0,
+      cooldown: Math.max(0, (owner ? deadline + 25 * 60_000 : nextBreak) - Date.now())
+    }
+  })
+
   const tracked = new WeakSet<BrowserWindow>()
   handle('open', async (window, url, input, pauseAds) => {
     close(window)
     const rect = bounds(window, input)
     if (!rect || !allowed(url)) return { kind: 'blocked' }
-    if (shorts(url)) return { kind: 'shorts' }
+    expire()
+    if (owner !== window && shorts(url)) return { kind: 'shorts' }
     if (!tracked.has(window)) {
       tracked.add(window)
       window.once('closed', () => close(window))
@@ -107,7 +144,7 @@ const start: MainExtension = ({ handle, send }) => {
     }
     let view: WebContentsView | undefined
     try {
-      partition ??= isolatedSession(paused)
+      partition ??= isolatedSession(paused, free)
       view = new WebContentsView({
         webPreferences: { ...browserPreferences, session: partition, disableDialogs: true }
       })
@@ -120,18 +157,18 @@ const start: MainExtension = ({ handle, send }) => {
       }
       page.setWindowOpenHandler(() => ({ action: 'deny' }))
       page.on('will-frame-navigate', (event) => {
-        if (!allowed(event.url) || shorts(event.url)) event.preventDefault()
+        if (!allowed(event.url) || (!free(page.id) && shorts(event.url))) event.preventDefault()
       })
       page.on('will-redirect', (event) => {
-        if (!allowed(event.url) || shorts(event.url)) event.preventDefault()
+        if (!allowed(event.url) || (!free(page.id) && shorts(event.url))) event.preventDefault()
       })
       page.on('dom-ready', () => {
-        if (youtube(new URL(page.getURL())))
+        if (!free(page.id) && youtube(new URL(page.getURL())))
           void page.insertCSS(focusCSS, { cssOrigin: 'user' }).catch(() => {})
       })
       // YouTube can switch routes via history without making a navigation request.
       page.on('did-navigate-in-page', (_event, address, main) => {
-        if (main && shorts(address) && views.get(window) === view) {
+        if (main && !free(page.id) && shorts(address) && views.get(window) === view) {
           close(window)
           send(window, 'shorts')
         }

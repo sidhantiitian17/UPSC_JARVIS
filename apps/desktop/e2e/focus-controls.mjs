@@ -48,6 +48,7 @@ try {
       )
     })
   })
+  // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- native JS smoke
   async function submit(url) {
     await input.fill(url)
     await input.press('Enter')
@@ -56,6 +57,7 @@ try {
       .filter({ hasText: /Page opened|Shorts blocked|Use a public/ })
       .waitFor()
   }
+  // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- native JS smoke
   async function inspect(js) {
     return app.evaluate(
       ({ BrowserWindow }, code) =>
@@ -65,6 +67,7 @@ try {
       js
     )
   }
+  // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- native JS smoke
   async function capture(label) {
     if (process.env.FOCUS_SHOTS) {
       const { execFileSync } = await import('node:child_process')
@@ -85,7 +88,8 @@ try {
   const results = {
     blocked,
     hidden: body.includes('Indian Polity') && !/Shorts|Home feed|Recommended/.test(body),
-    ads: body.includes('Ad request blocked')
+    ads: body.includes('Ad request blocked'),
+    break: await win.getByRole('button', { name: /5 min break/ }).isVisible()
   }
   console.log(results)
   assert.ok(Object.values(results).every(Boolean))
@@ -97,6 +101,23 @@ try {
   assert.match(await inspect('document.body.innerText'), /Ad loaded/)
   await submit(shorts)
   assert.equal(await count(), initial)
+  await win.getByRole('button', { name: /5 min break/ }).click()
+  await win.getByText(/End break/).waitFor()
+  await submit('https://127.0.0.1/')
+  assert.equal(await count(), initial)
+  await submit(shorts)
+  assert.match(await inspect('document.body.innerText'), /Recommended/)
+  await capture('break')
+  await app.evaluate(() => {
+    const now = Date.now
+    Date.now = () => now() + 300001
+  })
+  await win.getByText(/Cooldown/).waitFor()
+  assert.equal(await count(), initial)
+  await submit(shorts)
+  assert.equal(await count(), initial)
+  await capture('expired')
+  console.log('PASS navigation, ad fallback, break expiry and cooldown')
 } finally {
   await app.close()
   rmSync(userData, { recursive: true, force: true })

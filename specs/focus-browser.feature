@@ -18,3 +18,9 @@ Feature: Read one study page inside Focus Browser
     When a page requests an ad from DoubleClick
     Then Ghostery blocks it even if list refresh fails
     And I can pause ad filtering for incompatible sites without disabling Shorts protection
+
+  Scenario: Spend a break
+    When I start a five minute free browsing break
+    Then I can open Shorts but not local addresses
+    And the page closes after five minutes
+    And I cannot spend another break for 25 minutes in this app session

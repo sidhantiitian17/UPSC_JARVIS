@@ -1,5 +1,5 @@
 import type { FocusBrowserApi } from '@jarvis/shared'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '../components/ui/button'
 
 const messages = {
@@ -23,6 +23,11 @@ function measure(pane: HTMLElement): Parameters<FocusBrowserApi['resize']>[0] {
   }
 }
 
+function clock(ms: number): string {
+  const seconds = Math.ceil(ms / 1000)
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+}
+
 export function BrowserScreen(): React.JSX.Element {
   const api = window.jarvis?.ext?.['focus-browser']
   const pane = useRef<HTMLDivElement>(null)
@@ -30,6 +35,34 @@ export function BrowserScreen(): React.JSX.Element {
   const [url, setUrl] = useState('')
   const [state, setState] = useState<keyof typeof messages>('idle')
   const [pauseAds, setPauseAds] = useState(false)
+  const [time, setTime] = useState<{ remaining: number; cooldown: number }>()
+  const wasFree = useRef(false)
+  const syncBreak = useCallback(
+    async (action?: 'start' | 'end'): Promise<void> => {
+      if (!api) return
+      try {
+        const result = await api.breakTime(action)
+        const free = result.remaining > 0
+        if (wasFree.current !== free) {
+          request.current++
+          setState('idle')
+          wasFree.current = free
+        }
+        setTime(result)
+      } catch {
+        setTime(undefined)
+      }
+    },
+    [api]
+  )
+  useEffect(() => {
+    const initial = setTimeout(() => void syncBreak(), 0)
+    const interval = setInterval(() => void syncBreak(), 1000)
+    return () => {
+      clearTimeout(initial)
+      clearInterval(interval)
+    }
+  }, [syncBreak])
   const active = state === 'opened' || state === 'loading'
   useEffect(
     () =>
@@ -117,7 +150,7 @@ export function BrowserScreen(): React.JSX.Element {
           Close page
         </Button>
       </form>
-      <div>
+      <div className="flex flex-wrap items-center gap-3">
         <Button
           disabled={active}
           title="Close the page to change ad filtering for incompatible sites"
@@ -125,13 +158,30 @@ export function BrowserScreen(): React.JSX.Element {
         >
           {pauseAds ? 'Ads: allowed' : 'Ads: blocked'}
         </Button>
+        {time &&
+          (time.remaining > 0 ? (
+            <Button variant="danger" onClick={() => void syncBreak('end')}>
+              End break · {clock(time.remaining)}
+            </Button>
+          ) : time.cooldown > 0 ? (
+            <span className="text-sm text-muted">Cooldown · {clock(time.cooldown)}</span>
+          ) : (
+            <Button disabled={active} onClick={() => void syncBreak('start')}>
+              5 min break
+            </Button>
+          ))}
+        <span className="text-sm text-muted">
+          {time?.remaining
+            ? 'Free browsing · page closes when break ends'
+            : 'Break cost: 25 min cooldown · close page to change controls'}
+        </span>
       </div>
       <p role="status" className="text-sm text-muted">
         {api ? messages[state] : 'Focus Browser is unavailable.'}
       </p>
       <div
         ref={pane}
-        className="grid h-[calc(100vh-220px)] min-h-48 place-items-center rounded-lg border border-line bg-surface-2"
+        className="grid h-[calc(100vh-280px)] min-h-48 place-items-center rounded-lg border border-line bg-surface-2"
       >
         {!active && (
           <div data-testid="empty-state" className="p-6 text-center">

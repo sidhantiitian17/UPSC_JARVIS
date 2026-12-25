@@ -49,6 +49,7 @@ export const browserPreferences = Object.freeze({
 
 type Bounds = { x: number; y: number; width: number; height: number }
 export type FocusBrowserApi = {
+  breakTime: (action?: 'start' | 'end') => Promise<{ remaining: number; cooldown: number }>
   onShorts: (listener: () => void) => () => void
   open: (
     url: string,
