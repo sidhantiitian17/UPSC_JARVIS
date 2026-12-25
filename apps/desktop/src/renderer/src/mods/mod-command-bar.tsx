@@ -8,8 +8,7 @@ import { parseModCommand } from './mod-packages'
 /** Ctrl+K. Text goes to the one mod that owns the command and nowhere else. */
 export function ModCommandBar({ onClose }: { onClose: () => void }): React.JSX.Element {
   const { locale } = useLocale()
-  const msg = (key: keyof typeof MODS_MESSAGES.en): string =>
-    screenText(MODS_MESSAGES, locale, key)
+  const msg = (key: keyof typeof MODS_MESSAGES.en): string => screenText(MODS_MESSAGES, locale, key)
   const { commands, runCommand } = useModHost()
   const [text, setText] = useState('')
   const [problem, setProblem] = useState<string | null>(null)

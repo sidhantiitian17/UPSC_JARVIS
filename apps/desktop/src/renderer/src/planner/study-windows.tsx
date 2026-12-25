@@ -40,9 +40,7 @@ export function StudyWindows({
     try {
       await work()
     } catch (err) {
-      setError(
-        err instanceof ApiError && err.status === 422 ? msg('studyHoursInvalid') : failed
-      )
+      setError(err instanceof ApiError && err.status === 422 ? msg('studyHoursInvalid') : failed)
     } finally {
       lock.current = false
       setBusy(false)
@@ -57,9 +55,7 @@ export function StudyWindows({
     run(async () => {
       const saved = await api<Windows>('PUT', '/planner/windows', { windows: rows ?? [] })
       setRows(saved.windows)
-      setNotice(
-        saved.windows.length ? msg('studyHoursSaved') : msg('studyHoursRemoved')
-      )
+      setNotice(saved.windows.length ? msg('studyHoursSaved') : msg('studyHoursRemoved'))
       onSaved()
     }, msg('studyHoursSaveError'))
   const change = (index: number, patch: Partial<StudyWindow>): void => {

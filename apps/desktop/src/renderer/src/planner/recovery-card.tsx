@@ -128,11 +128,16 @@ export function RecoveryCard(): React.JSX.Element {
           <p className="text-sm font-medium">
             {preview.deficit_minutes === null
               ? msg('deficitUnknown')
-              : msg('deficitSummary', {
-                  deficit: preview.deficit_minutes,
-                  allocated: preview.allocated_recovery_minutes,
-                  unallocated: preview.unallocated_deficit_minutes
-                })}
+              : preview.unallocated_deficit_minutes === null
+                ? msg('deficitSummaryUnknownRemaining', {
+                    deficit: preview.deficit_minutes,
+                    allocated: preview.allocated_recovery_minutes
+                  })
+                : msg('deficitSummary', {
+                    deficit: preview.deficit_minutes,
+                    allocated: preview.allocated_recovery_minutes,
+                    unallocated: preview.unallocated_deficit_minutes
+                  })}
           </p>
           <PlanPreview title={msg('ordinaryPlanTitle')} plan={preview.ordinary} />
           {preview.recovery ? (

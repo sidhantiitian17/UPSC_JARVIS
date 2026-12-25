@@ -1,5 +1,6 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { components } from '@jarvis/shared'
 import { LocaleProvider } from './locale-context'
 import { ModCommandBar } from '../mods/mod-command-bar'
 import { ModsPanel } from '../mods/mods-panel'
@@ -13,6 +14,7 @@ import { PLANNER_MESSAGES } from './screens/planner'
 
 afterEach(() => {
   cleanup()
+  Reflect.deleteProperty(window, 'jarvis')
   vi.restoreAllMocks()
 })
 
@@ -33,27 +35,42 @@ describe('Hindi UI Wave 2 screen rendering (M16.4)', () => {
     expect(screen.getByText(MODS_MESSAGES.hi.cmdBarEmpty)).toBeTruthy()
   })
 
-  it('renders PlanCard, HorizonCard, RecoveryCard, CatchUpGate, and StudyWindows in Hindi', () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(
-        new Response(JSON.stringify({ catch_up: null, catch_up_due: false }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' }
-        })
-      )
-    )
+  it('renders PlanCard, HorizonCard, RecoveryCard, CatchUpGate, and StudyWindows in Hindi', async () => {
+    const status: components['schemas']['StatusOut'] = {
+      catch_up: null,
+      catch_up_due: false,
+      committed_today: null,
+      yesterday: null
+    }
+    const bridge = vi.fn(async ({ method, path }: Parameters<typeof window.jarvis.api>[0]) => {
+      if (method === 'GET' && path === '/planner/status') return { status: 200, body: status }
+      return { status: 404, body: null }
+    })
+    Object.defineProperty(window, 'jarvis', { configurable: true, value: { api: bridge } })
     renderHindi(
       <>
         <PlanCard />
         <HorizonCard />
         <RecoveryCard />
         <CatchUpGate
-          gate={{ status: 'due', route: 'review', done_count: 0, needed: 3 }}
+          gate={{
+            status: 'due',
+            route: 'review',
+            done_count: 0,
+            needed: 3,
+            missed_day: '2026-12-24'
+          }}
           onChange={() => undefined}
         />
         <StudyWindows disabled={false} onSaved={() => undefined} />
       </>
+    )
+    await waitFor(() =>
+      expect(bridge).toHaveBeenCalledWith({
+        method: 'GET',
+        path: '/planner/status',
+        body: undefined
+      })
     )
     expect(screen.getByRole('button', { name: PLANNER_MESSAGES.hi.horizonToggle })).toBeTruthy()
     expect(screen.getByText(PLANNER_MESSAGES.hi.recoveryHeading)).toBeTruthy()
@@ -63,3 +80,74 @@ describe('Hindi UI Wave 2 screen rendering (M16.4)', () => {
     ).toBeGreaterThan(0)
   })
 })
+
+it('re-renders core Mods and planner exact labels across English → Hindi → English', () => {
+  const draw = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <ModsPanel />
+      <HorizonCard />
+      <RecoveryCard />
+    </LocaleProvider>
+  )
+  const view = render(draw('en'))
+  expect(screen.getByRole('button', { name: 'Open experience mods' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Exam horizon preview' })).toBeInTheDocument()
+  view.rerender(draw('hi'))
+  expect(screen.getByRole('button', { name: 'मॉड्स खोलें' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'परीक्षा अवधि पूर्वावलोकन' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Open experience mods' })).not.toBeInTheDocument()
+  view.rerender(draw('en'))
+  expect(screen.getByRole('button', { name: 'Open experience mods' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Exam horizon preview' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'मॉड्स खोलें' })).not.toBeInTheDocument()
+})
+
+it.each(['en', 'hi'] as const)(
+  'does not turn unknown catch-up or exam counts into zero in %s',
+  async (locale) => {
+    const status: components['schemas']['StatusOut'] = {
+      catch_up: {
+        missed_day: '2026-12-24',
+        status: 'started',
+        route: 'review',
+        needed: null,
+        done_count: 1
+      },
+      catch_up_due: true,
+      committed_today: null,
+      yesterday: null,
+      last_60: {
+        active: true,
+        days_left: null,
+        exam_date: null,
+        in_last_60: true,
+        overridden_today: false
+      }
+    }
+    const bridge = vi.fn(async ({ method, path }: Parameters<typeof window.jarvis.api>[0]) => {
+      if (method === 'GET' && path === '/planner/status') return { status: 200, body: status }
+      return { status: 404, body: null }
+    })
+    Object.defineProperty(window, 'jarvis', { configurable: true, value: { api: bridge } })
+    render(
+      <LocaleProvider locale={locale}>
+        <PlanCard />
+      </LocaleProvider>
+    )
+    expect(
+      await screen.findByText(
+        locale === 'en'
+          ? 'Catch-up gate: 1 recall cards answered; target unknown.'
+          : 'कैच-अप गेट: 1 रिकॉल कार्ड पूरे हुए; लक्ष्य अज्ञात है।'
+      )
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        locale === 'en'
+          ? 'Days until your exam are unknown. Today’s plan has revision and tests only.'
+          : 'परीक्षा में शेष दिनों की संख्या अज्ञात है। आज की योजना में केवल रिवीज़न और टेस्ट हैं।'
+      )
+    ).toBeInTheDocument()
+    expect(bridge.mock.calls.every(([req]) => req.method === 'GET')).toBe(true)
+  }
+)

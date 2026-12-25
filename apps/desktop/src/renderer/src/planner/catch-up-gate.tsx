@@ -60,10 +60,12 @@ export function CatchUpGate({
         <>
           <p>
             {review
-              ? msg('catchUpReviewProgress', {
-                  done: gate.done_count,
-                  needed: gate.needed ?? 0
-                })
+              ? gate.needed == null
+                ? msg('catchUpReviewUnknown', { done: gate.done_count })
+                : msg('catchUpReviewProgress', {
+                    done: gate.done_count,
+                    needed: gate.needed
+                  })
               : msg('catchUpReadProgress')}
           </p>
           <div className="flex flex-wrap gap-2">

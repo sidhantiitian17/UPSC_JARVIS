@@ -7,8 +7,7 @@ const en = {
     'Customize the study layout with supported local preferences. Commands never run scripts, change study records or authorize code edits. Preview and approve each change separately.',
   refreshMods: 'Refresh experience mods',
   openMods: 'Open experience mods',
-  errorVerify:
-    'Could not verify this request. Refresh before trying again. No change is assumed.',
+  errorVerify: 'Could not verify this request. Refresh before trying again. No change is assumed.',
   errorUnsupported:
     'Unsupported customization request. No change was made or sent to an AI provider.',
   errorVisualDesign:
@@ -57,8 +56,7 @@ const en = {
   sampleAria: 'Study visual sample',
   sampleQuote: 'Read, revise, recall.',
   samplePreview: 'Study preview',
-  minContrast:
-    'Minimum contrast on the three surfaces: text {fg}:1; accent {accent}:1.',
+  minContrast: 'Minimum contrast on the three surfaces: text {fg}:1; accent {accent}:1.',
   visualDesignHeading: 'Visual design',
   visualDesignBody:
     'Choose local appearance preferences. Colors must keep text and accent contrast at least 4.5:1 against all surfaces. Only an approved preview changes the app.',
@@ -149,8 +147,7 @@ const hi: Record<ModsMessageKey, string> = {
   sampleAria: 'अध्ययन दृश्य नमूना',
   sampleQuote: 'पढ़ें, दोहराएँ, याद करें।',
   samplePreview: 'अध्ययन पूर्वावलोकन',
-  minContrast:
-    'तीनों सतहों पर न्यूनतम कॉन्ट्रास्ट: टेक्स्ट {fg}:1; एक्सेंट {accent}:1।',
+  minContrast: 'तीनों सतहों पर न्यूनतम कॉन्ट्रास्ट: टेक्स्ट {fg}:1; एक्सेंट {accent}:1।',
   visualDesignHeading: 'दृश्य डिज़ाइन',
   visualDesignBody:
     'स्थानीय उपस्थिति प्राथमिकताएँ चुनें। सभी सतहों पर टेक्स्ट और एक्सेंट का कॉन्ट्रास्ट कम से कम 4.5:1 होना चाहिए। केवल अनुमोदित पूर्वावलोकन ही ऐप बदलता है।',

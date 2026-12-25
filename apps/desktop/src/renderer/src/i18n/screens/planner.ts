@@ -16,6 +16,9 @@ const en = {
   committedToday: 'You committed to {minutes} min of study today.',
   fromTopicCalendar: 'From your topic calendar: {items}.',
   last60DaysLeft: '{days} days to your exam.',
+  last60DaysUnknown: 'Days until your exam are unknown.',
+  weakSubject: 'Weak subject (optional)',
+  useRecallResults: 'Use my recall results',
   last60Active: 'Today’s plan has revision and tests only.',
   last60Normal: 'You chose a normal plan for today.',
   useNormalPlan: 'Use a normal plan today',
@@ -29,6 +32,7 @@ const en = {
   catchUpDue: 'A short recall gate is ready for yesterday’s plan. It takes about 15 minutes.',
   startCatchUp: 'Start catch-up gate',
   catchUpReviewProgress: 'Catch-up gate: {done} of {needed} recall cards answered.',
+  catchUpReviewUnknown: 'Catch-up gate: {done} recall cards answered; target unknown.',
   catchUpReadProgress:
     'Catch-up gate: read a few pages and pass one recall gate checked against the source.',
   answerRecallCards: 'Answer recall cards',
@@ -73,6 +77,8 @@ const en = {
   deficitUnknown: 'Deficit unknown without a commitment.',
   deficitSummary:
     '{deficit} min deficit · {allocated} min optional allocation · {unallocated} min unallocated',
+  deficitSummaryUnknownRemaining:
+    '{deficit} min deficit · {allocated} min optional allocation · Unallocated minutes unknown',
   ordinaryPlanTitle: 'Ordinary plan',
   optionalRecoveryTitle: 'Optional recovery variant',
   noBlocksFit: 'No blocks fit.',
@@ -117,6 +123,9 @@ const hi: Record<PlannerMessageKey, string> = {
   committedToday: 'आपने आज {minutes} मिनट अध्ययन का संकल्प लिया है।',
   fromTopicCalendar: 'आपके विषय कैलेंडर से: {items}।',
   last60DaysLeft: 'परीक्षा में {days} दिन शेष हैं।',
+  last60DaysUnknown: 'परीक्षा में शेष दिनों की संख्या अज्ञात है।',
+  weakSubject: 'कमज़ोर विषय (वैकल्पिक)',
+  useRecallResults: 'मेरे रिकॉल परिणाम उपयोग करें',
   last60Active: 'आज की योजना में केवल रिवीज़न और टेस्ट हैं।',
   last60Normal: 'आपने आज के लिए सामान्य योजना चुनी है।',
   useNormalPlan: 'आज सामान्य योजना उपयोग करें',
@@ -130,8 +139,8 @@ const hi: Record<PlannerMessageKey, string> = {
   catchUpDue: 'कल की योजना के लिए एक छोटा रिकॉल गेट तैयार है। इसमें लगभग 15 मिनट लगेंगे।',
   startCatchUp: 'कैच-अप गेट शुरू करें',
   catchUpReviewProgress: 'कैच-अप गेट: {needed} में से {done} रिकॉल कार्ड पूरे हुए।',
-  catchUpReadProgress:
-    'कैच-अप गेट: कुछ पृष्ठ पढ़ें और स्रोत से जाँचा गया एक रिकॉल गेट पूरा करें।',
+  catchUpReviewUnknown: 'कैच-अप गेट: {done} रिकॉल कार्ड पूरे हुए; लक्ष्य अज्ञात है।',
+  catchUpReadProgress: 'कैच-अप गेट: कुछ पृष्ठ पढ़ें और स्रोत से जाँचा गया एक रिकॉल गेट पूरा करें।',
   answerRecallCards: 'रिकॉल कार्ड हल करें',
   openReading: 'पठन खोलें',
   checkCatchUp: 'मेरा कैच-अप गेट जाँचें',
@@ -147,8 +156,7 @@ const hi: Record<PlannerMessageKey, string> = {
     'पूर्वावलोकन नहीं बन सका। 730 दिनों के भीतर की भविष्य की परीक्षा तिथि दर्ज करें या स्थानीय सेवा जाँचें।',
   horizonSummary: '{days} कैलेंडर दिन · {minutes} मिनट उपलब्ध क्षमता',
   horizonRange: '{asOf} से परीक्षा दिवस {examDate} से पहले तक।',
-  horizonPhases:
-    'प्रारंभिक चरण: {earlier} उपलब्ध दिन · अंतिम 60 दिन: {final60} उपलब्ध दिन',
+  horizonPhases: 'प्रारंभिक चरण: {earlier} उपलब्ध दिन · अंतिम 60 दिन: {final60} उपलब्ध दिन',
   horizonInLast60: 'अंतिम 60 दिन: रिवीज़न और कमज़ोर क्षेत्रों को प्राथमिकता दें।',
   horizonBeforeLast60: 'अंतिम 60 दिन {starts} से शुरू होंगे। सत्यापित कवरेज बढ़ाते रहें।',
   horizonDueCards: 'अभी {due} कार्ड देय हैं · आज {remaining} रिव्यू स्लॉट शेष हैं',
@@ -174,6 +182,8 @@ const hi: Record<PlannerMessageKey, string> = {
   deficitUnknown: 'प्रतिबद्धता के बिना कमी अज्ञात है।',
   deficitSummary:
     '{deficit} मिनट कमी · {allocated} मिनट वैकल्पिक आवंटन · {unallocated} मिनट अनआवंटित',
+  deficitSummaryUnknownRemaining:
+    '{deficit} मिनट कमी · {allocated} मिनट वैकल्पिक आवंटन · अनआवंटित मिनट अज्ञात',
   ordinaryPlanTitle: 'सामान्य योजना',
   optionalRecoveryTitle: 'वैकल्पिक रिकवरी विकल्प',
   noBlocksFit: 'कोई ब्लॉक फिट नहीं हुआ।',

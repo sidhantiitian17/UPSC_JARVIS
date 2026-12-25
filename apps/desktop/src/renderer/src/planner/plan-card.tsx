@@ -59,6 +59,7 @@ export function PlanCard({
   const msg = (key: PlannerMessageKey, vars?: Record<string, string | number>): string =>
     screenText(PLANNER_MESSAGES, locale, key, vars)
   const [hours, setHours] = useState('4')
+  const [weak, setWeak] = useState('')
   const [plan, setPlan] = useState<DayPlan | null>(null)
   const [status, setStatus] = useState<PlannerStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -95,7 +96,7 @@ export function PlanCard({
     setBusy(true)
     setPlan(null)
     try {
-      setPlan(await makePlan(n))
+      setPlan(await makePlan(n, weak))
       setCommitted(false)
     } catch {
       setError(msg('errBuildPlan'))
@@ -114,6 +115,7 @@ export function PlanCard({
     try {
       const saved = await commitPlan({
         free_hours: n,
+        ...(weak && { weak_subject: weak }),
         preview_date: plan.preview_date,
         preview_digest: plan.preview_digest,
         clock_from: plan.clock_from
@@ -124,7 +126,9 @@ export function PlanCard({
       setPlan(null)
       setCommitted(false)
       setError(
-        err instanceof ApiError && err.status === 409 ? msg('errPreviewChanged') : msg('errSavePlan')
+        err instanceof ApiError && err.status === 409
+          ? msg('errPreviewChanged')
+          : msg('errSavePlan')
       )
     } finally {
       lock.current = false
@@ -223,7 +227,9 @@ export function PlanCard({
       {last60?.in_last_60 && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line p-3 text-sm">
           <p>
-            {msg('last60DaysLeft', { days: last60.days_left ?? 0 })}{' '}
+            {last60.days_left == null
+              ? msg('last60DaysUnknown')
+              : msg('last60DaysLeft', { days: last60.days_left })}{' '}
             {last60.active ? msg('last60Active') : msg('last60Normal')}
           </p>
           <Button disabled={busy} onClick={() => void setNormalPlan(last60.active)}>
@@ -234,7 +240,7 @@ export function PlanCard({
 
       <TodayIntention disabled={busy} prepareApply={prepareIntention} />
 
-      <div className="flex items-end gap-3">
+      <div className="flex flex-wrap items-end gap-3">
         <label lang={locale} className="flex flex-col gap-1 text-sm">
           {t('freeHoursToday')}
           <input
@@ -255,6 +261,27 @@ export function PlanCard({
             className="min-h-10 w-24 rounded-lg border border-line bg-app-bg px-3"
           />
         </label>
+        {!!status?.subjects?.length && (
+          <label className="flex min-w-0 flex-col gap-1 text-sm">
+            {msg('weakSubject')}
+            <select
+              value={weak}
+              disabled={busy}
+              onChange={(e) => {
+                setWeak(e.target.value)
+                stale()
+              }}
+              className="min-h-10 w-64 max-w-full rounded-lg border border-line bg-app-bg px-3"
+            >
+              <option value="">{msg('useRecallResults')}</option>
+              {status.subjects.map((subject) => (
+                <option key={subject.id} value={subject.id}>
+                  {subject.title}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <Button lang={locale} disabled={busy} onClick={make}>
           {t('makePlan')}
         </Button>

@@ -41,10 +41,36 @@ export const getHealth = (): Promise<components['schemas']['Health']> => api('GE
 
 type Schemas = components['schemas']
 
-export type CsatStart = Schemas['CsatStartIn']
-export type CsatSession = Schemas['CsatSessionOut']
+export type CsatTopic =
+  Schemas['CsatStartIn']['topic'] | 'syllogisms' | 'number_series' | 'data_interpretation'
+export type CsatStart = { topic: CsatTopic; size: 5 | 10 }
+export type CsatSession = Omit<Schemas['CsatSessionOut'], 'topic' | 'items'> & {
+  topic: CsatTopic
+  items: Array<Omit<Schemas['CsatItemOut'], 'topic'> & { topic: CsatTopic }>
+}
 export type CsatReceipt = Schemas['CsatReceiptOut']
 export type CsatChoice = Schemas['CsatChoiceIn']['choice']
+export type CsatHistory = {
+  entries: Array<{
+    session_id: string
+    topic: CsatTopic
+    size: 5 | 10
+    answered: number
+    correct: number
+    incorrect: number
+    accuracy_pct: number | null
+    completed: boolean
+  }>
+  by_topic: Array<{
+    topic: CsatTopic
+    sets: number
+    answered: number
+    correct: number
+    accuracy_pct: number | null
+  }>
+  note: string
+}
+export const getCsatHistory = (): Promise<CsatHistory> => api('GET', '/csat/history')
 export const getCurrentCsat = (): Promise<CsatSession | null> =>
   api('GET', '/csat/sessions/current')
 export const startCsat = (body: CsatStart): Promise<CsatSession> =>
@@ -204,7 +230,37 @@ export const commitPlan = (body: Schemas['CommitIn']): Promise<Schemas['Committe
   api('POST', '/planner/commit', body)
 export const getPlannerStatus = (): Promise<PlannerStatus> => api('GET', '/planner/status')
 
-export type Truth = Schemas['TruthOut']
+export type TruthRetainedDay = {
+  date: string
+  verified_minutes: number
+  retained_minutes: number
+}
+export type TruthRetained = {
+  days: TruthRetainedDay[]
+  verified_minutes: number
+  retained_minutes: number
+  retention_share_pct: number | null
+  avg_daily_retained_minutes: number
+}
+export type TruthRiskNode = {
+  node_id: string | null
+  title: string
+  cards: number
+  due_now: number
+  below_target: number
+  mean_retrievability_pct: number | null
+}
+export type TruthForgettingRisk = {
+  total_cards: number
+  due_now: number
+  below_target: number
+  target_retention_pct: number
+  at_risk_nodes: TruthRiskNode[]
+}
+export type Truth = Schemas['TruthOut'] & {
+  retained: TruthRetained
+  forgetting_risk: TruthForgettingRisk
+}
 export const getTruth = (): Promise<Truth> => api('GET', '/insights/truth')
 
 export type PrivacySummary = Schemas['PrivacyOut']

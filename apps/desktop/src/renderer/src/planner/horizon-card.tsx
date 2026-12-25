@@ -164,8 +164,8 @@ export function HorizonCard(): React.JSX.Element {
                   <ul className="space-y-1 text-sm">
                     {result.today_preview.blocks.map((block, index) => (
                       <li key={index}>
-                        {block.subject ?? block.kind} · {msg('minutesShort', { minutes: block.minutes })}{' '}
-                        · {block.reason}
+                        {block.subject ?? block.kind} ·{' '}
+                        {msg('minutesShort', { minutes: block.minutes })} · {block.reason}
                       </li>
                     ))}
                   </ul>
