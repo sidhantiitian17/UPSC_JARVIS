@@ -80,7 +80,7 @@ def test_no_generic_bearer_authorization(archive, tmp_path, endpoint):
                 "bytes": 123,
                 "sha256": "a" * 64,
                 "archive_sha256": "b" * 64,
-                "current_schema_version": 27,
+                "current_schema_version": 28,
             },
         )
     )
