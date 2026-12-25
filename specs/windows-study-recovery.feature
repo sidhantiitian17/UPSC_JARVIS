@@ -24,3 +24,8 @@ Feature: Windows study recovery rehearsal
     When Windows staging runs the frozen executable before writing the manifest
     Then it must import TelegramClient and WhisperModel without login or model downloads
     And a missing package or native dependency fails staging
+
+  Scenario: Symlink checks distinguish privilege denial from a broken fixture
+    When a test cannot create its symlink
+    Then only Windows privilege error 1314 skips that test
+    And every other filesystem error fails the check

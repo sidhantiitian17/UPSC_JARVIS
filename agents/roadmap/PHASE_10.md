@@ -81,3 +81,4 @@ Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exi
 ### WU-P10-009 — Frozen Telegram and audio imports (ready-for-review)
 
 - Staging runs the frozen executable with `--check-packaged-imports` before manifest generation. Linux freeze failed without the extras and imported both classes with them. No login, transcription or installer acceptance implied.
+- WU-P10-569 ready-for-review: Only WinError 1314 skips symlink fixtures. Other filesystem failures propagate in both cache and packaging checks.
