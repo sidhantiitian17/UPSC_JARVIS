@@ -5,6 +5,7 @@ import { QuoteBankCard } from './quote-bank-card'
 
 function mockQuotesApi(): QuoteApiItem[] {
   const rows: QuoteApiItem[] = []
+  let deleted = false
   ;(window as unknown as { jarvis?: unknown }).jarvis = {
     api: vi.fn(
       async ({
@@ -20,6 +21,7 @@ function mockQuotesApi(): QuoteApiItem[] {
           return { status: 200, body: [...rows] }
         }
         if (method === 'GET' && path === '/quotes/popups') {
+          if (deleted) return new Promise<never>(() => {})
           return {
             status: 200,
             body: rows.filter((r) => r.owner_verified && r.source_excerpt.includes(r.text))
@@ -55,6 +57,7 @@ function mockQuotesApi(): QuoteApiItem[] {
           const idx = rows.findIndex((r) => r.id === id)
           if (idx === -1) return { status: 404, body: { detail: 'not found' } }
           rows.splice(idx, 1)
+          deleted = true
           return { status: 204, body: null }
         }
         return { status: 404, body: null }

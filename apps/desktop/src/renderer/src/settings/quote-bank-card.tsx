@@ -72,8 +72,8 @@ export function QuoteBankCard(): React.JSX.Element {
       setCitation('')
       setBasis('')
       setExcerpt('')
-      await load()
       setRefreshKey((k) => k + 1)
+      await load()
     } catch {
       setError('Could not save quote to the local database.')
     }
@@ -83,8 +83,8 @@ export function QuoteBankCard(): React.JSX.Element {
     try {
       await api<QuoteApiItem>('PUT', `/quotes/${encodeURIComponent(id)}/verify`, { confirmed })
       setError(null)
-      await load()
       setRefreshKey((k) => k + 1)
+      await load()
     } catch {
       setError('Could not update verification status.')
     }
@@ -94,8 +94,8 @@ export function QuoteBankCard(): React.JSX.Element {
     try {
       await api<void>('DELETE', `/quotes/${encodeURIComponent(id)}`)
       setError(null)
-      await load()
       setRefreshKey((k) => k + 1)
+      await load()
     } catch {
       setError('Could not delete quote.')
     }
@@ -112,7 +112,7 @@ export function QuoteBankCard(): React.JSX.Element {
           owner-verified quotes ({verifiedCount} verified).
         </p>
       </div>
-      <QuotePopup refreshKey={refreshKey} />
+      <QuotePopup key={refreshKey} />
       <div className="grid gap-2 sm:grid-cols-2">
         <input
           aria-label="Quote text"

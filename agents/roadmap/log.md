@@ -221,3 +221,4 @@ Append-only. One line per event. Never edit past entries.
 | 2026-12-25 | WU-P06-470 ready-for-review | The owner approved five publisher addresses (PIB, PRS bills, RBI, Down To Earth, UPSC What's New) on 25 Dec 2026; their terms are unreviewed and each source stays off until the owner confirms its terms in the app. |
 | 2026-12-25 | WU-P10-568 ready-for-review | Related practice excludes reported stories and restores the original publisher or snapshot label after correction. Both regression cases failed before the fix and now pass. |
 | 2026-12-25 | WU-P02-713 ready-for-review | Run the initial vault export synchronously in the two secret checks and require the index for a successful export before reading every note. Test only. |
+| 2026-12-25 | WU-P12-412 ready-for-review | Reset the Settings quote preview after confirmed changes. Delaying the popup list after deletion reproduced stale text before the fix. |

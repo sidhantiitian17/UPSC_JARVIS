@@ -26,7 +26,7 @@ function isEligiblePopup(item: QuoteApiItem): boolean {
 }
 
 /** Shows only owner-verified verbatim public-domain quotes from GET /quotes/popups. */
-export function QuotePopup({ refreshKey = 0 }: { refreshKey?: number }): React.JSX.Element | null {
+export function QuotePopup(): React.JSX.Element | null {
   const [quotes, setQuotes] = useState<QuoteApiItem[]>([])
   const [index, setIndex] = useState(0)
   const [dismissed, setDismissed] = useState(false)
@@ -47,7 +47,7 @@ export function QuotePopup({ refreshKey = 0 }: { refreshKey?: number }): React.J
     return () => {
       alive = false
     }
-  }, [refreshKey])
+  }, [])
 
   if (dismissed || quotes.length === 0) return null
   const current = quotes[index % quotes.length]
