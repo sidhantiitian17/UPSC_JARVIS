@@ -5024,6 +5024,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pyq/companion/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Decide */
+        put: operations["decide_pyq_companion_items__item_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pyq/companion/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Queue */
+        get: operations["queue_pyq_companion_queue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pyq/drift": {
         parameters: {
             query?: never;
@@ -9091,6 +9125,68 @@ export interface components {
             source: "daily" | "topic_calendar";
             /** Study Minutes */
             study_minutes: number;
+        };
+        /** CompanionDecisionIn */
+        CompanionDecisionIn: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "compared" | "deferred" | "needs_correction";
+            /** Edition Sha */
+            edition_sha: string;
+            /** Expected Revision */
+            expected_revision: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Options */
+            options?: string[] | null;
+            /** Owner Confirmed */
+            owner_confirmed: boolean;
+            /** Source */
+            source?: components["schemas"]["_Location"][] | null;
+            /** Stem */
+            stem?: string | null;
+        };
+        /** CompanionItem */
+        CompanionItem: {
+            /** Booklet Id */
+            booklet_id: string;
+            candidate: components["schemas"]["_Slot"];
+            comparison: components["schemas"]["OwnerComparison"] | null;
+            /**
+             * Comparison State
+             * @enum {string}
+             */
+            comparison_state: "pending" | "compared" | "deferred" | "needs_correction";
+            /** Edition Current */
+            edition_current: boolean;
+            /** Edition Sha */
+            edition_sha: string;
+            /** Id */
+            id: string;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "hi";
+            /** Number */
+            number: number;
+            /** Report Sha */
+            report_sha: string;
+            /** Revision */
+            revision: string;
+        };
+        /** CompanionQueue */
+        CompanionQueue: {
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            item: components["schemas"]["CompanionItem"] | null;
         };
         /** CompareBooks */
         CompareBooks: {
@@ -13589,6 +13685,25 @@ export interface components {
             day: string;
             /** Normal Plan */
             normal_plan: boolean;
+        };
+        /** OwnerComparison */
+        OwnerComparison: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "compared" | "deferred" | "needs_correction";
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Options */
+            options?: string[] | null;
+            /** Source */
+            source?: components["schemas"]["_Location"][] | null;
+            /** Stem */
+            stem?: string | null;
         };
         /** OwnerStatus */
         OwnerStatus: {
@@ -18349,6 +18464,33 @@ export interface components {
             missed: boolean;
             /** Verified Minutes */
             verified_minutes: number;
+        };
+        /** _Location */
+        _Location: {
+            /** Column */
+            column: number;
+            /** Page */
+            page: number;
+        };
+        /** _Slot */
+        _Slot: {
+            /** Number */
+            number: number;
+            /** Options */
+            options: {
+                [key: string]: string;
+            };
+            /** Reasons */
+            reasons: string[];
+            /** Source */
+            source: components["schemas"]["_Location"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "failed" | "missing";
+            /** Stem */
+            stem: string;
         };
         /** Suggestion */
         jarvis__brain__agent__service__Suggestion: {
@@ -30339,6 +30481,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CandidateQuestionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_pyq_companion_items__item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanionDecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanionItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    queue_pyq_companion_queue_get: {
+        parameters: {
+            query?: {
+                language?: "en" | "hi";
+                state?: "pending" | "compared" | "deferred" | "needs_correction";
+                after?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanionQueue"];
                 };
             };
             /** @description Validation Error */

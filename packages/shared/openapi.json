@@ -4689,6 +4689,210 @@
         "title": "Committed",
         "type": "object"
       },
+      "CompanionDecisionIn": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "compared",
+              "deferred",
+              "needs_correction"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "edition_sha": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Edition Sha",
+            "type": "string"
+          },
+          "expected_revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Expected Revision",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 24000,
+                  "type": "string"
+                },
+                "maxItems": 4,
+                "minItems": 4,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
+          },
+          "owner_confirmed": {
+            "title": "Owner Confirmed",
+            "type": "boolean"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/_Location"
+                },
+                "maxItems": 320,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "stem": {
+            "anyOf": [
+              {
+                "maxLength": 24000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stem"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "edition_sha",
+          "decision",
+          "owner_confirmed"
+        ],
+        "title": "CompanionDecisionIn",
+        "type": "object"
+      },
+      "CompanionItem": {
+        "additionalProperties": false,
+        "properties": {
+          "booklet_id": {
+            "title": "Booklet Id",
+            "type": "string"
+          },
+          "candidate": {
+            "$ref": "#/components/schemas/_Slot"
+          },
+          "comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnerComparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "comparison_state": {
+            "enum": [
+              "pending",
+              "compared",
+              "deferred",
+              "needs_correction"
+            ],
+            "title": "Comparison State",
+            "type": "string"
+          },
+          "edition_current": {
+            "title": "Edition Current",
+            "type": "boolean"
+          },
+          "edition_sha": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Edition Sha",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "language": {
+            "enum": [
+              "en",
+              "hi"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "report_sha": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Report Sha",
+            "type": "string"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "booklet_id",
+          "language",
+          "number",
+          "edition_sha",
+          "report_sha",
+          "revision",
+          "candidate",
+          "comparison_state",
+          "comparison",
+          "edition_current"
+        ],
+        "title": "CompanionItem",
+        "type": "object"
+      },
+      "CompanionQueue": {
+        "additionalProperties": false,
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "pending",
+                "compared",
+                "deferred",
+                "needs_correction"
+              ]
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "item": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompanionItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "counts",
+          "item"
+        ],
+        "title": "CompanionQueue",
+        "type": "object"
+      },
       "CompareBooks": {
         "additionalProperties": false,
         "properties": {
@@ -17427,6 +17631,75 @@
           "normal_plan"
         ],
         "title": "OverrideIn",
+        "type": "object"
+      },
+      "OwnerComparison": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "compared",
+              "deferred",
+              "needs_correction"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 24000,
+                  "type": "string"
+                },
+                "maxItems": 4,
+                "minItems": 4,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/_Location"
+                },
+                "maxItems": 320,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "stem": {
+            "anyOf": [
+              {
+                "maxLength": 24000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stem"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "OwnerComparison",
         "type": "object"
       },
       "OwnerStatus": {
@@ -31312,6 +31585,89 @@
           "missed"
         ],
         "title": "Yesterday",
+        "type": "object"
+      },
+      "_Location": {
+        "additionalProperties": false,
+        "properties": {
+          "column": {
+            "maximum": 2.0,
+            "minimum": 1.0,
+            "title": "Column",
+            "type": "integer"
+          },
+          "page": {
+            "maximum": 160.0,
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page",
+          "column"
+        ],
+        "title": "_Location",
+        "type": "object"
+      },
+      "_Slot": {
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Number",
+            "type": "integer"
+          },
+          "options": {
+            "additionalProperties": {
+              "maxLength": 24000,
+              "type": "string"
+            },
+            "maxProperties": 4,
+            "title": "Options",
+            "type": "object"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 12,
+            "title": "Reasons",
+            "type": "array"
+          },
+          "source": {
+            "items": {
+              "$ref": "#/components/schemas/_Location"
+            },
+            "maxItems": 320,
+            "title": "Source",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "failed",
+              "missing"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "stem": {
+            "maxLength": 24000,
+            "title": "Stem",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "status",
+          "reasons",
+          "source",
+          "stem",
+          "options"
+        ],
+        "title": "_Slot",
         "type": "object"
       },
       "jarvis__brain__agent__service__Suggestion": {
@@ -50141,6 +50497,137 @@
           }
         },
         "summary": "Get Candidate Question",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/companion/items/{item_id}": {
+      "put": {
+        "operationId": "decide_pyq_companion_items__item_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompanionDecisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanionItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/companion/queue": {
+      "get": {
+        "operationId": "queue_pyq_companion_queue_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "default": "en",
+              "enum": [
+                "en",
+                "hi"
+              ],
+              "title": "Language",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "default": "pending",
+              "enum": [
+                "pending",
+                "compared",
+                "deferred",
+                "needs_correction"
+              ],
+              "title": "State",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanionQueue"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Queue",
         "tags": [
           "pyq"
         ]
