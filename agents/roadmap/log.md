@@ -154,3 +154,5 @@ Append-only. One line per event. Never edit past entries.
 | 2026-12-25 | WU-P02-453 ready-for-review | Built-app smoke for reader marks (e2e/reader-marks-smoke.mjs: real PDF.js selection against the PDFium index, zoom, vault, time). Words split at a line end read whole in the list and the vault. |
 | 2026-12-25 | WU-P02-454 ready-for-review | Launch smoke reads the current schema from the migrations and accepts privacy categories that features declare, instead of pinned lists. |
 | 2026-12-25 | WU-P09-223 ready-for-review | Joined batch 3 (live current affairs, PYQ trends and compare, Ask Jarvis, gate question mix, reader marks); migrations renumbered to 0028-0030. |
+| 2026-12-25 | WU-P01-604 red | Feature contracts: three Vitest failures and missing shared exports and extension types before implementation. |
+| 2026-12-25 | WU-P01-604 ready-for-review | Shared Prelims, feed, interview, browser and backup contracts; shared lint added to verify. Six shared tests and workspace typecheck pass. No new runtime permission, network access or release. |
