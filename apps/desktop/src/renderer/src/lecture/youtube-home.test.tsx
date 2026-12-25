@@ -32,6 +32,13 @@ afterEach(() => {
   vi.mocked(api).mockReset()
 })
 
+/** The button waits for the saved feed before it can be pressed. */
+async function readyButton(): Promise<HTMLElement> {
+  const button = screen.getByRole('button', { name: "Prepare today's feed" })
+  await waitFor(() => expect(button).toBeEnabled(), { timeout: 10_000 })
+  return button
+}
+
 it('shows each checked video with why it is there and opens it in the player', async () => {
   const open = serve({
     'GET /lecture-feed?shorts=false': { ...empty, prepared: true, items: [item] }
@@ -54,7 +61,7 @@ it('does not send anything until asked, then says why the feed is empty', async 
     true
   )
   render(<YouTubeHome />)
-  const prepare = await screen.findByRole('button', { name: "Prepare today's feed" })
+  const prepare = await readyButton()
   expect(api).toHaveBeenCalledTimes(1)
   fireEvent.click(prepare)
   expect(await screen.findByText('Allow a channel first.')).toBeVisible()
@@ -90,7 +97,7 @@ it('does not repeat a try that already happened today, and can be turned off', a
 it('says so when the search fails and shows no video', async () => {
   serve({ 'GET /lecture-feed?shorts=false': empty })
   render(<YouTubeHome />)
-  fireEvent.click(await screen.findByRole('button', { name: "Prepare today's feed" }))
+  fireEvent.click(await readyButton())
   expect(await screen.findByRole('alert')).toBeVisible()
   expect(screen.queryByRole('listitem')).toBeNull()
 })
