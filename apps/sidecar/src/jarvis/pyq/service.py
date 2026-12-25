@@ -45,8 +45,11 @@ def _row(r: sqlite3.Row) -> dict:
     except (TypeError, ValueError):
         options = []
     # Corrupt options fail closed (no options -> not markable/practisable),
-    # never a 500 for bouncers or any other PYQ read.
-    d["options"] = options if isinstance(options, list) else []
+    # never a 500 for bouncers or any other PYQ read. Nested/non-string
+    # entries are corrupt too: they are unhashable in the flag cache key.
+    d["options"] = (
+        options if isinstance(options, list) and all(isinstance(o, str) for o in options) else []
+    )
     if d["answer_source"] == "official-key":
         # Older versions accepted this label without separate key or edition evidence.
         # Keep the underlying record intact; expose the letter only as an unscored suggestion.

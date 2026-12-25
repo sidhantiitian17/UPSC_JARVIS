@@ -7,12 +7,16 @@ the count key is recomputed in code (zero tolerance); bouncer suggestions
 carry reasons and only the owner's confirmation saves them.
 """
 
+import hashlib
 import json
+import tempfile
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from jarvis.app import create_app
+from tests.pdfgen import make_pdf
 
 TOKEN = "test-token-trainers"  # noqa: S105 - local test fixture
 H = {"Authorization": f"Bearer {TOKEN}"}
@@ -47,9 +51,14 @@ _book_seq = [0]
 
 def seed_book(conn, lines=BOOK_LINES, studied=True, title="Indian Geography"):
     _book_seq[0] += 1
+    # A real PDF on disk whose digest is the indexed edition, so the trainer
+    # can prove the cached lines still belong to the current native file.
+    pdf = make_pdf([" ".join(lines), f"{title} edition {_book_seq[0]}"])
+    path = Path(tempfile.mkdtemp()) / "geo.pdf"
+    path.write_bytes(pdf)
     cur = conn.execute(
         "insert into document(sha256,path,title,kind,page_count,added_at) values (?,?,?,'pdf',10,'x')",
-        (f"{_book_seq[0]:064d}", "/books/geo.pdf", title),
+        (hashlib.sha256(pdf).hexdigest(), str(path), title),
     )
     doc_id = cur.lastrowid
     text = " ".join(lines)
@@ -207,3 +216,77 @@ def test_corrupt_options_json_never_500s_bouncers_or_trainer(local):
     assert suggestions.is_success and QID not in [s["question_id"] for s in suggestions.json()]
     round_ = client.get("/pyq/statement-trainer", params={"pyq_id": QID})
     assert round_.is_success and round_.json()["available"] is False
+
+
+def test_deleted_or_changed_book_edition_never_serves_cached_lines(local):
+    client, conn = local
+    seed_pyq(conn)
+    doc_id = seed_book(conn)
+    body = client.get("/pyq/statement-trainer", params={"pyq_id": QID}).json()
+    assert body["available"] is True
+    path = Path(conn.execute("select path from document where id=?", (doc_id,)).fetchone()[0])
+
+    # The native PDF is gone: cached chunk lines alone are not a source.
+    path.unlink()
+    gone = client.get("/pyq/statement-trainer", params={"pyq_id": QID})
+    assert gone.is_success and gone.json()["available"] is False
+    stale = client.post(
+        "/pyq/statement-trainer/check",
+        json={"pyq_id": QID, "fingerprint": body["fingerprint"], "chosen_count": 2},
+    )
+    assert stale.status_code == 422
+
+    # A different edition at the same path is not the indexed edition either.
+    path.write_bytes(make_pdf(["A newer edition with different monsoon rainfall text."]))
+    changed = client.get("/pyq/statement-trainer", params={"pyq_id": QID})
+    assert changed.is_success and changed.json()["available"] is False
+
+
+def test_fingerprint_is_bound_to_question_revision_and_source_identity(local):
+    client, conn = local
+    seed_pyq(conn)
+    doc_id = seed_book(conn)
+    body = client.get("/pyq/statement-trainer", params={"pyq_id": QID}).json()
+    assert body["available"] is True
+
+    # Same statements, edited question revision: the old round is stale.
+    conn.execute(
+        "update pyq set options_json=? where id=?",
+        (json.dumps(["Alpha", "Beta", "Gamma", "Delta"]), QID),
+    )
+    edited = client.post(
+        "/pyq/statement-trainer/check",
+        json={"pyq_id": QID, "fingerprint": body["fingerprint"], "chosen_count": 2},
+    )
+    assert edited.status_code == 422
+    conn.execute(
+        "update pyq set options_json=? where id=?",
+        (json.dumps(["One", "Two", "Three", "Four"]), QID),
+    )
+
+    # Same lines from a different book edition/chunk: a different source
+    # identity must not honour the old fingerprint.
+    seed_book(conn, title="Indian Geography (reprint)")
+    conn.execute("delete from chunk where document_id=?", (doc_id,))
+    conn.execute("delete from study_session where document_id=?", (doc_id,))
+    conn.execute("delete from document where id=?", (doc_id,))
+    rebuilt = client.get("/pyq/statement-trainer", params={"pyq_id": QID}).json()
+    assert rebuilt["available"] is True
+    assert rebuilt["statements"] == body["statements"]
+    assert rebuilt["fingerprint"] != body["fingerprint"]
+    swapped = client.post(
+        "/pyq/statement-trainer/check",
+        json={"pyq_id": QID, "fingerprint": body["fingerprint"], "chosen_count": 2},
+    )
+    assert swapped.status_code == 422
+
+
+def test_nested_options_fail_closed_instead_of_cache_key_type_error(local):
+    client, conn = local
+    # Malformed nested options in a parsed question reach the flag cache key.
+    seed_pyq(conn, options=[["One"], ["Two"], ["Three"], ["Four"]], status="parsed")
+    seed_book(conn)
+    round_ = client.get("/pyq/statement-trainer", params={"pyq_id": QID})
+    assert round_.is_success and round_.json()["available"] is False
+    suggestions = client.get("/pyq/bouncers/suggestions")
+    assert suggestions.is_success and QID not in [s["question_id"] for s in suggestions.json()]

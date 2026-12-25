@@ -370,7 +370,7 @@ export type StatementReceipt = {
     truth: boolean
     mark: boolean | null
     mark_correct: boolean | null
-    source: { title: string; page: number; chunk_id: number; line: string }
+    source: { title: string; page: number; chunk_id: number; book_sha256: string; line: string }
   }[]
   label: string
 }

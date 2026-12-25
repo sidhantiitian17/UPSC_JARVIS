@@ -721,6 +721,7 @@ class StatementSourceOut(BaseModel):
     title: str
     page: int
     chunk_id: int
+    book_sha256: str
     line: str
 
 

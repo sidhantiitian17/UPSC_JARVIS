@@ -14,10 +14,13 @@ nothing is saved until the owner confirms through the existing bouncer mark.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import sqlite3
 
+from jarvis.library.service import LibraryError, indexed_pdf
 from jarvis.pyq import bouncers, sources
+from jarvis.pyq.provenance import question_revision
 from jarvis.pyq.service import PyqError, get_question
 
 LABEL = (
@@ -35,23 +38,47 @@ _NEGATIVE = re.compile(r"\b(not correct|incorrect|not true)\b", re.IGNORECASE)
 _MAX_CHUNKS = 400
 
 
-def _studied_chunks(conn: sqlite3.Connection) -> list[dict]:
+def _studied_chunks(
+    conn: sqlite3.Connection, verified: dict[int, bool] | None = None
+) -> list[dict]:
+    """Cached chunks only from books whose native PDF is still the indexed edition.
+
+    A deleted/moved file or a replaced edition proves nothing about the
+    cached lines, so those chunks are excluded. ``verified`` memoises the
+    per-document proof within one request only.
+    """
     rows = conn.execute(
-        "select c.id, c.document_id, c.page, c.text, d.title from chunk c "
-        "join document d on d.id = c.document_id "
+        "select c.id, c.document_id, c.page, c.text, d.title, d.path, d.sha256 as book_sha256 "
+        "from chunk c join document d on d.id = c.document_id "
         "where c.document_id in (select document_id from study_session) "
         "order by c.document_id, c.page, c.ordinal limit ?",
         (_MAX_CHUNKS,),
     )
-    return [dict(r) for r in rows]
+    if verified is None:
+        verified = {}
+    out = []
+    for row in rows:
+        chunk = dict(row)
+        doc_id = chunk["document_id"]
+        if doc_id not in verified:
+            try:
+                indexed_pdf({"path": chunk["path"], "sha256": chunk["book_sha256"]})
+                verified[doc_id] = True
+            except LibraryError:
+                verified[doc_id] = False
+        if verified[doc_id]:
+            out.append(chunk)
+    return out
 
 
-def _candidate_lines(conn: sqlite3.Connection, terms: list[str]) -> list[dict]:
+def _candidate_lines(
+    conn: sqlite3.Connection, terms: list[str], verified: dict[int, bool] | None = None
+) -> list[dict]:
     """Exact studied-book lines mentioning the PYQ topic, best overlap first."""
     term_set = set(terms)
     out: list[dict] = []
     seen: set[str] = set()
-    for chunk in _studied_chunks(conn):
+    for chunk in _studied_chunks(conn, verified):
         for match in _SENTENCE.finditer(chunk["text"]):
             line = match.group(0).strip()
             if not 40 <= len(line) <= 280 or line in seen:
@@ -66,6 +93,7 @@ def _candidate_lines(conn: sqlite3.Connection, terms: list[str]) -> list[dict]:
                     "title": chunk["title"],
                     "page": chunk["page"],
                     "chunk_id": chunk["id"],
+                    "book_sha256": chunk["book_sha256"],
                     "matched": len(matched),
                 }
             )
@@ -83,9 +111,11 @@ def _mutate(line: str) -> str | None:
     return line[: match.start()] + text + line[match.end() :]
 
 
-def _build_round(conn: sqlite3.Connection, q: dict, variant: int) -> dict | None:
+def _build_round(
+    conn: sqlite3.Connection, q: dict, variant: int, verified: dict[int, bool] | None = None
+) -> dict | None:
     terms = sources._terms(q["stem"][:4096])[:24]
-    candidates = _candidate_lines(conn, terms)
+    candidates = _candidate_lines(conn, terms, verified)
     if len(candidates) < 3:
         return None
     start = variant % max(1, len(candidates) - 2)
@@ -109,13 +139,35 @@ def _build_round(conn: sqlite3.Connection, q: dict, variant: int) -> dict | None
     # Deterministic shuffle so the false statement is not always first.
     seed = hashlib.sha256(f"{q['id']}:{variant}".encode()).digest()
     statements.sort(key=lambda s: hashlib.sha256(seed + s["statement"].encode()).digest())
+    # Bound to the exact question revision and each source's identity
+    # (book edition digest + chunk + page + exact line), so an edited
+    # question or a swapped source can never honour a stale round.
     fingerprint = hashlib.sha256(
-        "|".join([q["id"], str(variant), *(s["statement"] for s in statements)]).encode()
+        json.dumps(
+            [
+                q["id"],
+                question_revision(q),
+                variant,
+                [
+                    [
+                        s["statement"],
+                        s["truth"],
+                        s["source"]["book_sha256"],
+                        s["source"]["chunk_id"],
+                        s["source"]["page"],
+                        s["source"]["line"],
+                    ]
+                    for s in statements
+                ],
+            ]
+        ).encode()
     ).hexdigest()
     return {"statements": statements, "fingerprint": fingerprint}
 
 
-def _eligible(conn: sqlite3.Connection, qid: str | None) -> dict | None:
+def _eligible(
+    conn: sqlite3.Connection, qid: str | None, verified: dict[int, bool] | None = None
+) -> dict | None:
     if qid:
         q = get_question(conn, qid)
         return q if bouncers._can_mark(q) else None
@@ -125,14 +177,15 @@ def _eligible(conn: sqlite3.Connection, qid: str | None) -> dict | None:
     )
     for row in rows:
         q = get_question(conn, row["id"])
-        if bouncers._can_mark(q) and _build_round(conn, q, 0) is not None:
+        if bouncers._can_mark(q) and _build_round(conn, q, 0, verified) is not None:
             return q
     return None
 
 
 def statement_round(conn: sqlite3.Connection, qid: str | None = None, variant: int = 0) -> dict:
-    q = _eligible(conn, qid)
-    built = _build_round(conn, q, variant) if q is not None else None
+    verified: dict[int, bool] = {}
+    q = _eligible(conn, qid, verified)
+    built = _build_round(conn, q, variant, verified) if q is not None else None
     if q is None or built is None:
         return {
             "available": False,
@@ -170,8 +223,9 @@ def check_statement_round(
     marks: list[bool | None] | None = None,
     variant: int = 0,
 ) -> dict:
-    q = _eligible(conn, qid)
-    built = _build_round(conn, q, variant) if q is not None else None
+    verified: dict[int, bool] = {}
+    q = _eligible(conn, qid, verified)
+    built = _build_round(conn, q, variant, verified) if q is not None else None
     if built is None or built["fingerprint"] != fingerprint:
         raise PyqError("This statement round changed or its source is gone. Start a fresh round.")
     if chosen_count is not None and chosen_count not in (0, 1, 2, 3):
@@ -191,6 +245,7 @@ def check_statement_round(
                     "title": item["source"]["title"],
                     "page": item["source"]["page"],
                     "chunk_id": item["source"]["chunk_id"],
+                    "book_sha256": item["source"]["book_sha256"],
                     "line": item["source"]["line"],
                 },
             }
@@ -208,7 +263,9 @@ def check_statement_round(
     }
 
 
-def _has_studied_source(conn: sqlite3.Connection, q: dict) -> bool:
+def _has_studied_source(
+    conn: sqlite3.Connection, q: dict, verified: dict[int, bool] | None = None
+) -> bool:
     saved = conn.execute(
         "select 1 from link where src_type='pyq' and src_id=? and dst_type='chunk' and kind='source'",
         (q["id"],),
@@ -218,7 +275,7 @@ def _has_studied_source(conn: sqlite3.Connection, q: dict) -> bool:
     terms = set(sources._terms(q["stem"][:4096])[:24])
     if len(terms) < 2:
         return False
-    return any(len(terms & set(sources._terms(c["text"]))) >= 2 for c in _studied_chunks(conn))
+    return any(len(terms & set(sources._terms(c["text"]))) >= 2 for c in _studied_chunks(conn, verified))
 
 
 def bouncer_suggestions(conn: sqlite3.Connection, limit: int = 10) -> list[dict]:
@@ -235,13 +292,14 @@ def bouncer_suggestions(conn: sqlite3.Connection, limit: int = 10) -> list[dict]
         "order by year desc, number, id limit 500"
     )
     out: list[dict] = []
+    verified: dict[int, bool] = {}
     for row in rows:
         q = get_question(conn, row["id"])
         if q["id"] in saved or not bouncers._can_mark(q):
             continue
         reasons: list[str] = []
         score = 0
-        if not _has_studied_source(conn, q):
+        if not _has_studied_source(conn, q, verified):
             score += 2
             reasons.append("No passage in your studied books matches this question yet.")
         attempts = conn.execute(
