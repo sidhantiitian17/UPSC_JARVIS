@@ -1474,6 +1474,154 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/interview/home-facts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Facts */
+        get: operations["facts_interview_home_facts_get"];
+        put?: never;
+        /** Add Fact */
+        post: operations["add_fact_interview_home_facts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/home-facts/{fact_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Fact */
+        put: operations["change_fact_interview_home_facts__fact_id__put"];
+        post?: never;
+        /** Delete Fact */
+        delete: operations["delete_fact_interview_home_facts__fact_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/home-facts/{fact_id}/tick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Tick Fact */
+        put: operations["tick_fact_interview_home_facts__fact_id__tick_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/opinion-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Drafts */
+        get: operations["drafts_interview_opinion_drafts_get"];
+        put?: never;
+        /** Start Draft */
+        post: operations["start_draft_interview_opinion_drafts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/opinion-drafts/{draft_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Draft */
+        delete: operations["delete_draft_interview_opinion_drafts__draft_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/opinion-drafts/{draft_id}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keep Draft */
+        post: operations["keep_draft_interview_opinion_drafts__draft_id__keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Profile */
+        get: operations["read_profile_interview_profile_get"];
+        /** Save Profile */
+        put: operations["save_profile_interview_profile_put"];
+        post?: never;
+        /**
+         * Delete Profile
+         * @description Removes the profile and every question made from it. Home-state facts stay.
+         */
+        delete: operations["delete_profile_interview_profile_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/profile/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Questions */
+        get: operations["questions_interview_profile_questions_get"];
+        put?: never;
+        /**
+         * Ai Questions
+         * @description Add AI questions through the study gateway. Without AI the note says why.
+         */
+        post: operations["ai_questions_interview_profile_questions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/interview/route": {
         parameters: {
             query?: never;
@@ -10266,6 +10414,56 @@ export interface components {
             /** Page */
             page: number;
         };
+        /** HomeFact */
+        HomeFact: {
+            /** Checked At */
+            checked_at: string | null;
+            /** Id */
+            id: number;
+            /** Source Place */
+            source_place: string;
+            /** Source Title */
+            source_title: string;
+            /** Statement */
+            statement: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "needs_source" | "not_checked" | "checked_by_you";
+        };
+        /** HomeFactIn */
+        HomeFactIn: {
+            /**
+             * Source Place
+             * @description Page, table or web address where the fact stands
+             * @default
+             */
+            source_place: string;
+            /**
+             * Source Title
+             * @description Report, book or official site
+             * @default
+             */
+            source_title: string;
+            /** Statement */
+            statement: string;
+        };
+        /** HomeFactTick */
+        HomeFactTick: {
+            /** Checked */
+            checked: boolean;
+        };
+        /** HomeFacts */
+        HomeFacts: {
+            /** Facts */
+            facts: components["schemas"]["HomeFact"][];
+            /**
+             * Look Up
+             * @description What to look up. Never a statement about the state
+             */
+            look_up: string[];
+        };
         /** HorizonCoverage */
         HorizonCoverage: {
             /** Id */
@@ -10522,6 +10720,75 @@ export interface components {
             /** Unmapped */
             unmapped: number;
         };
+        /** InterviewProfileIn */
+        InterviewProfileIn: {
+            /**
+             * Cadres
+             * @description Cadre preferences, first choice first
+             */
+            cadres?: string[];
+            /**
+             * District
+             * @default
+             */
+            district: string;
+            /**
+             * Graduation
+             * @default
+             */
+            graduation: string;
+            /** Hobbies */
+            hobbies?: string[];
+            /**
+             * Services
+             * @description Service preferences, first choice first
+             */
+            services?: string[];
+            /**
+             * State
+             * @default
+             */
+            state: string;
+            /** Work */
+            work?: string[];
+        };
+        /** InterviewProfileOut */
+        InterviewProfileOut: {
+            /**
+             * Cadres
+             * @description Cadre preferences, first choice first
+             */
+            cadres: string[];
+            /**
+             * District
+             * @default
+             */
+            district: string;
+            /**
+             * Graduation
+             * @default
+             */
+            graduation: string;
+            /** Hobbies */
+            hobbies: string[];
+            /**
+             * Saved At
+             * @description Null when no profile is saved
+             */
+            saved_at: string | null;
+            /**
+             * Services
+             * @description Service preferences, first choice first
+             */
+            services: string[];
+            /**
+             * State
+             * @default
+             */
+            state: string;
+            /** Work */
+            work: string[];
+        };
         /** InterviewSignal */
         InterviewSignal: {
             /** Count */
@@ -10663,6 +10930,44 @@ export interface components {
             title: string;
             /** Video Id */
             video_id: string;
+        };
+        /** LikelyQuestion */
+        LikelyQuestion: {
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "rules" | "ai";
+            /** Text */
+            text: string;
+        };
+        /** LikelyQuestions */
+        LikelyQuestions: {
+            /**
+             * Label
+             * @default practice questions, not predictions
+             * @constant
+             */
+            label: "practice questions, not predictions";
+            /** Lines */
+            lines: components["schemas"]["LineQuestions"][];
+            /**
+             * Note
+             * @description Why no AI question was added, when one was asked for
+             */
+            note: string | null;
+        };
+        /** LineQuestions */
+        LineQuestions: {
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "state" | "district" | "graduation" | "work" | "hobbies" | "services" | "cadres";
+            /** Line */
+            line: string;
+            /** Questions */
+            questions: components["schemas"]["LikelyQuestion"][];
         };
         /** LinkEdit */
         LinkEdit: {
@@ -12141,6 +12446,81 @@ export interface components {
              * @constant
              */
             version: 1;
+        };
+        /** OpinionDraft */
+        OpinionDraft: {
+            /**
+             * Figures To Check
+             * @description Figures in the draft that no headline states
+             */
+            figures_to_check: string[];
+            /** Guide */
+            guide: {
+                [key: string]: string;
+            };
+            /** Headlines */
+            headlines: components["schemas"]["OpinionHeadline"][];
+            /** Id */
+            id: number;
+            /** Issue */
+            issue: string;
+            /** Model */
+            model: string | null;
+            /**
+             * Note
+             * @description Why there is no AI draft, when one was asked for
+             */
+            note: string | null;
+            /**
+             * Parts
+             * @description Empty text without AI
+             */
+            parts: {
+                [key: string]: string;
+            };
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "guide" | "unverified" | "in_opinion_bank";
+        };
+        /** OpinionDraftIn */
+        OpinionDraftIn: {
+            /** Headlines */
+            headlines: components["schemas"]["HeadlineRef"][];
+            /**
+             * Use Ai
+             * @default false
+             */
+            use_ai: boolean;
+        };
+        /** OpinionHeadline */
+        OpinionHeadline: {
+            /** Published At */
+            published_at: string;
+            /** Source Name */
+            source_name: string;
+            /** Summary */
+            summary: string | null;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
+        /** OpinionKeepIn */
+        OpinionKeepIn: {
+            /** Con */
+            con: string;
+            /** Conclusion */
+            conclusion: string;
+            /** Confirmed */
+            confirmed: boolean;
+            /** Issue */
+            issue: string;
+            /** Pro */
+            pro: string;
+            /** Tradeoff */
+            tradeoff: string;
         };
         /** Option */
         Option: {
@@ -20560,6 +20940,386 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InterviewContext"];
+                };
+            };
+        };
+    };
+    facts_interview_home_facts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeFacts"];
+                };
+            };
+        };
+    };
+    add_fact_interview_home_facts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HomeFactIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeFact"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_fact_interview_home_facts__fact_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fact_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HomeFactIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeFact"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_fact_interview_home_facts__fact_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fact_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tick_fact_interview_home_facts__fact_id__tick_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fact_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HomeFactTick"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeFact"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drafts_interview_opinion_drafts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpinionDraft"][];
+                };
+            };
+        };
+    };
+    start_draft_interview_opinion_drafts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpinionDraftIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpinionDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_draft_interview_opinion_drafts__draft_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_draft_interview_opinion_drafts__draft_id__keep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpinionKeepIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpinionDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_profile_interview_profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewProfileOut"];
+                };
+            };
+        };
+    };
+    save_profile_interview_profile_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InterviewProfileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_profile_interview_profile_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    questions_interview_profile_questions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LikelyQuestions"];
+                };
+            };
+        };
+    };
+    ai_questions_interview_profile_questions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LikelyQuestions"];
                 };
             };
         };
