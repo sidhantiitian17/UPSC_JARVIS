@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createSecretStore, type SafeStorageLike } from './secret-store'
 import {
   TELEGRAM_TOKEN_SECRET,
+  createTelegramNudgeScheduler,
   createTelegramNudgeService,
   formatPlanNudge,
   normalizeTelegramNudgeSettings
@@ -179,6 +180,42 @@ describe('telegram phone nudges (M13.8)', () => {
       const res = await svc.sendPlan([{ kind: 'revision', minutes: 30 }])
       expect(res).toEqual({ ok: false, reason: 'http_error', status: 401 })
       expect(JSON.stringify(res)).not.toContain(FAKE_TOKEN)
+    } finally {
+      await tg.close()
+    }
+  })
+
+  it('schedules at most one plan nudge per IST day while enabled', async () => {
+    const tg = await startFakeTelegram()
+    try {
+      const { store } = tempStore(true)
+      const svc = createTelegramNudgeService({
+        secretStore: store,
+        apiBase: tg.url,
+        initial: { enabled: false, chatId: '123456789' }
+      })
+      svc.setToken(FAKE_TOKEN)
+      // 2026-12-25 02:29 UTC = 07:59 IST (before 08:00), 02:30 UTC = 08:00 IST.
+      let current = new Date('2026-12-25T02:29:00Z')
+      const scheduler = createTelegramNudgeScheduler({
+        service: svc,
+        loadBlocks: async () => [{ kind: 'study', minutes: 50, subject: 'Polity' }],
+        timeIst: '08:00',
+        now: () => current
+      })
+
+      expect(await scheduler.tick()).toBe(false)
+      svc.updateSettings({ enabled: true, chatId: '123456789' })
+      expect(await scheduler.tick()).toBe(false) // 07:59 IST
+
+      current = new Date('2026-12-25T02:30:00Z') // 08:00 IST
+      expect(await scheduler.tick()).toBe(true)
+      expect(await scheduler.tick()).toBe(false) // already sent today
+      expect(tg.requests).toHaveLength(1)
+
+      current = new Date('2026-12-26T02:30:00Z') // next IST day 08:00
+      expect(await scheduler.tick()).toBe(true)
+      expect(tg.requests).toHaveLength(2)
     } finally {
       await tg.close()
     }

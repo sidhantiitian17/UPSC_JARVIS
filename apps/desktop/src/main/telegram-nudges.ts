@@ -189,3 +189,73 @@ export function createTelegramNudgeService({
     }
   }
 }
+
+function istParts(now: Date): { day: string; hhmm: string } {
+  const ist = new Date(now.getTime() + 5.5 * 60 * 60_000)
+  return {
+    day: ist.toISOString().slice(0, 10),
+    hhmm: ist.toISOString().slice(11, 16)
+  }
+}
+
+/** Runs at most one scheduled plan nudge per IST day while enabled. */
+export function createTelegramNudgeScheduler({
+  service,
+  loadBlocks,
+  timeIst = '08:00',
+  now = () => new Date(),
+  pollMs = 60_000,
+  timers = {
+    setInterval: (fn, ms) => setInterval(fn, ms),
+    clearInterval: (id) => clearInterval(id)
+  }
+}: {
+  service: ReturnType<typeof createTelegramNudgeService>
+  loadBlocks: () => Promise<PlanNudgeBlock[]>
+  timeIst?: string
+  now?: () => Date
+  pollMs?: number
+  timers?: {
+    setInterval: (fn: () => void, ms: number) => ReturnType<typeof setInterval>
+    clearInterval: (id: ReturnType<typeof setInterval>) => void
+  }
+}): {
+  tick: () => Promise<boolean>
+  start: () => void
+  stop: () => void
+  isRunning: () => boolean
+} {
+  let lastSentDay: string | null = null
+  let timer: ReturnType<typeof setInterval> | null = null
+
+  const tick = async (): Promise<boolean> => {
+    const status = service.getStatus()
+    if (!status.enabled) return false
+    const { day, hhmm } = istParts(now())
+    if (lastSentDay === day || hhmm < timeIst) return false
+    const blocks = await loadBlocks()
+    const res = await service.sendPlan(blocks)
+    if (res.ok) {
+      lastSentDay = day
+      return true
+    }
+    return false
+  }
+
+  return {
+    tick,
+    start() {
+      if (timer !== null) return
+      timer = timers.setInterval(() => {
+        void tick()
+      }, pollMs)
+    },
+    stop() {
+      if (timer !== null) {
+        timers.clearInterval(timer)
+        timer = null
+      }
+    },
+    isRunning: () => timer !== null
+  }
+}

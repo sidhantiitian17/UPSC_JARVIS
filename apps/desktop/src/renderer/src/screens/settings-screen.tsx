@@ -16,6 +16,7 @@ import { ProactiveConsentCard } from './proactive-consent-card'
 import { AgentActionCard } from './agent-action-card'
 import { PrivacyPanel } from '../privacy/privacy-panel'
 import { VaultDashboardCard } from '../vault/vault-dashboard-card'
+import { TelegramNudgesCard } from '../settings/telegram-nudges-card'
 
 type SettingsOut = components['schemas']['SettingsOut']
 type ProviderInfo = components['schemas']['ProviderInfo']
@@ -654,6 +655,8 @@ export function SettingsScreen(): React.JSX.Element {
           onError={setError}
         />
       )}
+
+      <TelegramNudgesCard />
 
       {settings && (
         <SleepCard
