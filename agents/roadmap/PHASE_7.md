@@ -31,7 +31,7 @@ Any channel lists, any bypass of protections.
 ## Work Units
 | ID | Goal | Acceptance | Scope | Deps | Verification | Status | Commit |
 |---|---|---|---|---|---|---|---|
-| WU-P07-001 | Official sources downloader | Per-source scripts with URL + date; checksum | sidecar library | P2 accepted | scoped tests + manual check | planned | — |
+| WU-P07-001 | Official sources downloader | Manual direct PDFs, directory allowlist, dated SHA-256 receipt and explicit library import | Study + sidecar | P2 | Fake transport, failure cleanup, import and renderer RED→GREEN; live sites untested | ready-for-review | this commit |
 | WU-P07-002 | Telethon login wizard + secure session | OTP flow; session encrypted with `safeStorage`; logout deletes session | sidecar telegram, desktop | prev WU | scoped tests + manual check | planned | — |
 | WU-P07-003 | Channel picker + incremental sync + rate limits | last_message_id per chat; random delay; concurrency cap; skip noforwards/protected | sidecar telegram | prev WU | scoped tests + manual check | planned | — |
 | WU-P07-004 | Auto-ingest pipeline | Download -> extract -> chunk -> index -> tag; dedupe by sha256 | sidecar library | prev WU | scoped tests + manual check | planned | — |

@@ -11,10 +11,17 @@ import {
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { TodayIntention } from '../today/intention-handoff'
-import { localStudyDay } from '../today/daily-coach'
 import { useLocale } from '../i18n/locale-context'
 import { CatchUpGate } from './catch-up-gate'
 import { StudyWindows } from './study-windows'
+
+const istStudyDay = (now: Date): string =>
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(now)
 
 /** Coming back from the answers records a finished catch-up gate without another click. */
 async function readStatus(): Promise<PlannerStatus> {
@@ -139,7 +146,7 @@ export function PlanCard({
     setBusy(true)
     try {
       const last_60 = await api<NonNullable<PlannerStatus['last_60']>>('PUT', '/planner/last-60', {
-        day: localStudyDay(new Date()),
+        day: istStudyDay(new Date()),
         normal_plan: normal
       })
       setStatus((previous) => previous && { ...previous, last_60 })

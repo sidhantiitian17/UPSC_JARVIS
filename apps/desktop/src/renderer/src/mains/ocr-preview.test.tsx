@@ -1,6 +1,19 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi, type Mock } from 'vitest'
 import { createHash, webcrypto } from 'node:crypto'
+import { rasterPhoto } from './ocr-photo-pdf'
+vi.mock('./ocr-photo-pdf', async (load) => ({
+  ...(await load<typeof import('./ocr-photo-pdf')>()),
+  rasterPhoto: vi.fn()
+}))
+import { OcrPreview } from './ocr-preview'
+const gate = vi.hoisted(() => ({
+  annotationsLocked: false,
+  privacyRevision: 0,
+  privacyPending: false,
+  privacyUncertain: false
+}))
+vi.mock('../gate/gate-host', () => ({ useGate: () => gate }))
 import { DraftAnswer, type Attempt } from './attempt-forms'
 
 const available = {
@@ -27,7 +40,7 @@ function setup(
   status = available
 ): {
   api: Mock<(request: FixtureRequest) => Promise<FixtureResponse>>
-  pickMainsOcrPdf: Mock<() => Promise<{ kind: string; pdf_base64: string }>>
+  pickMainsOcrPdf: Mock<() => Promise<import('@jarvis/shared').MainsOcrPdfResult>>
   onSave: Mock
 } {
   vi.stubGlobal('crypto', webcrypto)
@@ -35,7 +48,10 @@ function setup(
     status: 200,
     body: request.path === '/mains/ocr/status' ? status : suggestion
   }))
-  const pickMainsOcrPdf = vi.fn(async () => ({ kind: 'selected', pdf_base64: pickedPdf }))
+  const pickMainsOcrPdf = vi.fn(async (): Promise<import('@jarvis/shared').MainsOcrPdfResult> => ({
+    kind: 'selected',
+    pdf_base64: pickedPdf
+  }))
   vi.stubGlobal('jarvis', { api, pickMainsOcrPdf })
   const onSave = vi.fn()
   const now = Date.now()
@@ -49,10 +65,16 @@ function setup(
   render(<DraftAnswer attempt={attempt} busy={false} onSave={onSave} onAutosave={vi.fn()} />)
   return { api, pickMainsOcrPdf, onSave }
 }
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  gate.annotationsLocked = false
+  gate.privacyPending = false
+  gate.privacyUncertain = false
+  gate.privacyRevision = 0
+})
 async function openPreview(): Promise<void> {
-  fireEvent.click(screen.getByRole('button', { name: 'Preview scanned PDF answer' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Choose PDF and preview locally' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Preview scanned answer' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Choose photos or PDF' }))
   await screen.findByLabelText('Correct machine transcription')
 }
 
@@ -98,8 +120,8 @@ it('cancel discards a late OCR response and preserves old answer', async () => {
           resolve = r
         }) as never
     )
-  fireEvent.click(screen.getByRole('button', { name: 'Preview scanned PDF answer' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Choose PDF and preview locally' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Preview scanned answer' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Choose photos or PDF' }))
   await waitFor(() => expect(api).toHaveBeenCalledTimes(2))
   fireEvent.click(screen.getByRole('button', { name: 'Cancel OCR preview' }))
   await act(async () => resolve({ status: 200, body: suggestion }))
@@ -110,11 +132,9 @@ it('cancel discards a late OCR response and preserves old answer', async () => {
 
 it('unavailable local engine never opens picker or requests preview', async () => {
   const { api, pickMainsOcrPdf, onSave } = setup('original', { ...available, available: false })
-  fireEvent.click(screen.getByRole('button', { name: 'Preview scanned PDF answer' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Preview scanned answer' }))
   expect(await screen.findByText(/local Tesseract OCR is unavailable/i)).toBeVisible()
-  expect(
-    screen.queryByRole('button', { name: 'Choose PDF and preview locally' })
-  ).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Choose photos or PDF' })).not.toBeInTheDocument()
   expect(pickMainsOcrPdf).not.toHaveBeenCalled()
   expect(api).toHaveBeenCalledExactlyOnceWith({
     method: 'GET',
@@ -132,8 +152,8 @@ it('refuses a malformed machine preview inconsistent with per-page text', async 
       status: 200,
       body: { ...suggestion, text: 'unbound extra text' }
     }))
-  fireEvent.click(screen.getByRole('button', { name: 'Preview scanned PDF answer' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Choose PDF and preview locally' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Preview scanned answer' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Choose photos or PDF' }))
   expect(await screen.findByText(/local OCR could not complete/i)).toBeVisible()
   expect(screen.queryByLabelText('Correct machine transcription')).not.toBeInTheDocument()
   expect(screen.getByLabelText('Your answer')).toHaveValue('original')
@@ -149,8 +169,8 @@ it('refuses valid-shaped OCR text from a different selected PDF digest', async (
       status: 200,
       body: { ...suggestion, source_sha256: unrelatedDigest }
     }))
-  fireEvent.click(screen.getByRole('button', { name: 'Preview scanned PDF answer' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Choose PDF and preview locally' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Preview scanned answer' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Choose photos or PDF' }))
   expect(await screen.findByText(/local OCR could not complete/i)).toBeVisible()
   expect(screen.queryByLabelText('Correct machine transcription')).not.toBeInTheDocument()
   expect(screen.getByLabelText('Your answer')).toHaveValue('original')
@@ -160,8 +180,8 @@ it('refuses valid-shaped OCR text from a different selected PDF digest', async (
 it('cannot preview when actual selected bytes cannot be independently hashed', async () => {
   const { api, onSave } = setup('original')
   vi.stubGlobal('crypto', {})
-  fireEvent.click(screen.getByRole('button', { name: 'Preview scanned PDF answer' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Choose PDF and preview locally' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Preview scanned answer' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Choose photos or PDF' }))
   expect(await screen.findByText(/local OCR could not complete/i)).toBeVisible()
   expect(api).toHaveBeenCalledTimes(1)
   expect(screen.queryByLabelText('Correct machine transcription')).not.toBeInTheDocument()
@@ -179,8 +199,8 @@ it('cancel during selected-byte hashing discards result without sending any prev
       })
   )
   vi.stubGlobal('crypto', { subtle: { digest } })
-  fireEvent.click(screen.getByRole('button', { name: 'Preview scanned PDF answer' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Choose PDF and preview locally' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Preview scanned answer' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Choose photos or PDF' }))
   await waitFor(() => expect(digest).toHaveBeenCalledTimes(1))
   fireEvent.click(screen.getByRole('button', { name: 'Cancel OCR preview' }))
   await act(async () => completeDigest(Uint8Array.from(Buffer.from(selectedHash, 'hex')).buffer))
@@ -195,8 +215,8 @@ it.each(['JVBERi0xLjc', 'JVBERi0xLjc=\n', 'JVBERi0xLjd=', 'YWJj'])(
   async (badBase64) => {
     const { api, pickMainsOcrPdf, onSave } = setup('original')
     pickMainsOcrPdf.mockResolvedValueOnce({ kind: 'selected', pdf_base64: badBase64 })
-    fireEvent.click(screen.getByRole('button', { name: 'Preview scanned PDF answer' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Choose PDF and preview locally' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Preview scanned answer' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose photos or PDF' }))
     expect(await screen.findByText(/local OCR could not complete/i)).toBeVisible()
     expect(api).toHaveBeenCalledTimes(1)
     expect(screen.queryByLabelText('Correct machine transcription')).not.toBeInTheDocument()
@@ -248,4 +268,86 @@ it('creates only explicitly selected corrected text worksheet, never alters the 
     if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard)
     else Reflect.deleteProperty(navigator, 'clipboard')
   }
+})
+
+it('permits explicit photo reorder, verifies local PDF identity and exposes word cues without submitting', async () => {
+  const { api, pickMainsOcrPdf, onSave } = setup()
+  pickMainsOcrPdf.mockResolvedValueOnce({
+    kind: 'photos',
+    images: [
+      { media_type: 'image/png', base64: 'first' },
+      { media_type: 'image/jpeg', base64: 'second' }
+    ]
+  })
+  vi.mocked(rasterPhoto)
+    .mockResolvedValueOnce({ width: 200, height: 400, jpeg: '/9j/AQ==' })
+    .mockResolvedValueOnce({ width: 600, height: 400, jpeg: '/9j/Ag==' })
+  let posted = ''
+  api.mockImplementation(async ({ path, body }) => {
+    if (path.endsWith('/status')) return { status: 200, body: available }
+    const bytes = Buffer.from((body as { pdf_base64: string }).pdf_base64, 'base64')
+    posted = bytes.toString('ascii')
+    return {
+      status: 200,
+      body: {
+        ...suggestion,
+        source_sha256: createHash('sha256').update(bytes).digest('hex'),
+        pages: [
+          {
+            page: 1,
+            text: suggestion.text,
+            width: 750,
+            height: 500,
+            unclear: [{ text: 'machine', box: [10, 20, 30, 40] }],
+            unclear_truncated: false
+          },
+          { page: 2, text: '', width: 250, height: 500, unclear: [], unclear_truncated: false }
+        ]
+      }
+    }
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Preview scanned answer' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Choose photos or PDF' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Move page 2 up' }))
+  expect(api).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Read ordered photos locally' }))
+  await screen.findByLabelText('Correct machine transcription')
+  expect(posted.indexOf('/Width 600 /Height 400')).toBeLessThan(
+    posted.indexOf('/Width 200 /Height 400')
+  )
+  const marker = screen.getByTitle('machine')
+  expect(marker).toHaveStyle({ left: `${(100 * 10) / 750}%` })
+  expect(onSave).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel OCR preview' }))
+  expect(screen.queryByTitle('machine')).not.toBeInTheDocument()
+})
+
+it('drops an in-flight source response as soon as privacy locks, without reappearing after unlock', async () => {
+  vi.stubGlobal('crypto', webcrypto)
+  let resolve: (result: FixtureResponse) => void = () => undefined
+  const api = vi.fn(async ({ path }: FixtureRequest) =>
+    path.endsWith('/status')
+      ? { status: 200, body: available }
+      : new Promise<FixtureResponse>((r) => {
+          resolve = r
+        })
+  )
+  vi.stubGlobal('jarvis', {
+    api,
+    pickMainsOcrPdf: vi.fn(async () => ({ kind: 'selected', pdf_base64: pickedPdf }))
+  })
+  const onUse = vi.fn()
+  const view = render(<OcrPreview draft="" disabled={false} onUse={onUse} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Preview scanned answer' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Choose photos or PDF' }))
+  await waitFor(() => expect(api).toHaveBeenCalledTimes(2))
+  gate.privacyPending = true
+  view.rerender(<OcrPreview draft="" disabled={false} onUse={onUse} />)
+  await act(async () => resolve({ status: 200, body: suggestion }))
+  gate.privacyPending = false
+  gate.privacyRevision++
+  view.rerender(<OcrPreview draft="" disabled={false} onUse={onUse} />)
+  expect(screen.queryByLabelText('Correct machine transcription')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Preview scanned answer' })).toBeInTheDocument()
+  expect(onUse).not.toHaveBeenCalled()
 })

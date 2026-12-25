@@ -94,4 +94,5 @@ export type AgyBrainApi = {
 /** Native picker only; PDF bytes bounded, no path, file name or arbitrary read action exposed. */
 export type MainsOcrPdfResult =
   | { kind: 'selected'; pdf_base64: string }
+  | { kind: 'photos'; images: { media_type: 'image/png' | 'image/jpeg'; base64: string }[] }
   | { kind: 'cancelled' | 'busy' | 'invalid' | 'unavailable' }
