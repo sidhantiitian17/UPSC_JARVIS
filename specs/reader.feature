@@ -48,3 +48,11 @@ Feature: PDF reader
     When the owner looks at the Bookmarks panel
     Then the paragraphs of the last readable page of the session are offered as the end bookmark
     And the session is saved with its focused time instead of being cancelled
+
+  Scenario: Time runs out and the owner is guided to the recall gate in one click (M3.2)
+    Given a study session is running and the focus timer has expired
+    When the owner looks at the Bookmarks panel
+    Then a prominent card offers to end at the last eligible paragraph of the current page
+      (or of the last readable page when the current page has none) and open the recall gate
+    And nothing ends until the owner clicks it; choosing another paragraph by hand still works
+    And one click saves the end bookmark with its focused time and opens the recall gate

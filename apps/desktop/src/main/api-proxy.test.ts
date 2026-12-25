@@ -112,4 +112,54 @@ describe('api proxy (token never leaves the main process)', () => {
       base64: Buffer.from(bytes).toString('base64')
     })
   })
+
+  it.each([
+    '/telegram/login/session',
+    '/telegram/login/start',
+    '/telegram/login/code',
+    '/telegram/login/password',
+    '/telegram/login/cancel',
+    '/telegram/logout',
+    '/telegram/login/session/',
+    '/telegram/login/session?x=1',
+    '/telegram/login?x=/a',
+    '/telegram/%6Cogin/session',
+    '/telegram/login%2Fsession',
+    '/telegram/login/%73ession/',
+    '/%74elegram/%6c%6F%67in/session?x=1',
+    '/telegram/%256Cogin/session',
+    '/telegram//login/session',
+    '/telegram/./login/session',
+    '/telegram/%2e/login/session',
+    '/health/%2e%2e/telegram/login/session',
+    '/health/.%2E/telegram/login/session',
+    '/TELEGRAM/Login/session'
+  ])('never lets the page reach the Telegram sign-in, %j', async (path) => {
+    const f = okFetch({ session: 'secret' })
+    const proxy = createApiProxy({ baseUrl: BASE, token: TOKEN, fetchImpl: f })
+    for (const method of ['GET', 'POST'] as const)
+      await expect(proxy({ method, path, body: { ticket: 'k'.repeat(43) } })).rejects.toThrow(
+        /only the main process/
+      )
+    expect(f).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    '/telegram/status',
+    '/telegram/inbox?status=saved',
+    '/telegram/channels/7',
+    '/library/search?q=/telegram/login/session',
+    '/syllabus/100%25'
+  ])('keeps the rest open, %j', async (path) => {
+    const f = okFetch()
+    await createApiProxy({ baseUrl: BASE, token: TOKEN, fetchImpl: f })({ method: 'GET', path })
+    expect(f).toHaveBeenCalledOnce()
+  })
+
+  it('lets the main process reach the sign-in', async () => {
+    const f = okFetch({ session: 'secret' })
+    const main = createApiProxy({ baseUrl: BASE, token: TOKEN, fetchImpl: f, mainProcess: true })
+    const res = await main({ method: 'POST', path: '/telegram/login/session', body: {} })
+    expect(res.body).toEqual({ session: 'secret' })
+  })
 })

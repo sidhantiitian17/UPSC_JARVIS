@@ -355,6 +355,69 @@ describe('BookmarkPanel', () => {
     )
   })
 
+  it('guides expiry to one click: end at the last eligible paragraph and open the recall gate', async () => {
+    const onEnded = vi.fn()
+    const api = setup({
+      ...chunksRoute,
+      'GET /sessions/active': { status: 200, body: session() },
+      'POST /sessions/3/end': {
+        status: 200,
+        body: session({ status: 'gate', end: point(12, 5, 1), focused_seconds: 3000 })
+      }
+    })
+    render(<BookmarkPanel documentId={7} page={5} timeUp focusedSeconds={3000} onEnded={onEnded} />)
+    const guided = await screen.findByRole('button', {
+      name: 'End at page 5, paragraph 2 and open recall gate'
+    })
+    // Manual choice is retained, and nothing ends silently before the click.
+    expect(screen.getByRole('button', { name: /set end bookmark at paragraph 1/i })).toBeEnabled()
+    expect(api.mock.calls.some(([req]) => req.path === '/sessions/3/end')).toBe(false)
+    expect(onEnded).not.toHaveBeenCalled()
+    await userEvent.click(guided)
+    await waitFor(() => expect(onEnded).toHaveBeenCalled())
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'POST',
+        path: '/sessions/3/end',
+        body: { end_chunk_id: 12, focused_seconds: 3000 }
+      })
+    )
+  })
+
+  it('guides expiry on a textless page to the last readable page in one click', async () => {
+    const onEnded = vi.fn()
+    const api = setup({
+      'GET /library/documents/7/pages/7/chunks': { status: 200, body: [] },
+      'GET /library/documents/7/pages/6/chunks': PAGE_SIX,
+      'GET /sessions/active': { status: 200, body: session() },
+      'POST /sessions/3/end': {
+        status: 200,
+        body: session({ status: 'gate', end: point(21, 6, 0), focused_seconds: 3000 })
+      }
+    })
+    render(<BookmarkPanel documentId={7} page={7} timeUp focusedSeconds={3000} onEnded={onEnded} />)
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'End at page 6, paragraph 1 and open recall gate'
+      })
+    )
+    await waitFor(() => expect(onEnded).toHaveBeenCalled())
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'POST',
+        path: '/sessions/3/end',
+        body: { end_chunk_id: 21, focused_seconds: 3000 }
+      })
+    )
+  })
+
+  it('shows no guided expiry card before time is up', async () => {
+    setup({ ...chunksRoute, 'GET /sessions/active': { status: 200, body: session() } })
+    render(<BookmarkPanel documentId={7} page={5} />)
+    await screen.findByRole('button', { name: /set end bookmark at paragraph 2/i })
+    expect(screen.queryByRole('button', { name: /open recall gate/i })).not.toBeInTheDocument()
+  })
+
   it('tells the reader when a session starts, ends (with focused seconds) and is cancelled', async () => {
     const onStarted = vi.fn()
     const onEnded = vi.fn()

@@ -97,6 +97,8 @@ TELEGRAM_SECRETS = {
     "telegram_api_id": r"[1-9][0-9]{0,11}",
     "telegram_api_hash": r"[0-9a-f]{32}",
     "telegram_bot_token": r"[0-9]{6,12}:[A-Za-z0-9_-]{30,64}",
+    # Written by the main process after sign-in, and only there: jarvis/telegram never stores it.
+    "telegram_session": r"1[A-Za-z0-9_=-]{300,500}",
 }
 FOLDER_KEYS = ("library_path", "vault_path")
 DEFAULT_FOCUS_MINUTES = 50
