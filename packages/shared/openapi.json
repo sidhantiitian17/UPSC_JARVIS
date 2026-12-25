@@ -5929,6 +5929,20 @@
         "title": "DailyDigestOut",
         "type": "object"
       },
+      "DailyFeedIn": {
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "DailyFeedIn",
+        "type": "object"
+      },
       "DailyIn": {
         "additionalProperties": false,
         "properties": {
@@ -8652,6 +8666,80 @@
           "text"
         ],
         "title": "FactFlag",
+        "type": "object"
+      },
+      "Feed": {
+        "properties": {
+          "auto": {
+            "description": "Prepare once a day without asking",
+            "title": "Auto",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FeedItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "prepared": {
+            "description": "Tried today",
+            "title": "Prepared",
+            "type": "boolean"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the feed is empty or short",
+            "title": "Problem"
+          }
+        },
+        "required": [
+          "items",
+          "problem",
+          "prepared",
+          "auto"
+        ],
+        "title": "Feed",
+        "type": "object"
+      },
+      "FeedItem": {
+        "properties": {
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "topic": {
+            "title": "Topic",
+            "type": "string"
+          },
+          "video_id": {
+            "title": "Video Id",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id",
+          "title",
+          "channel",
+          "topic",
+          "why"
+        ],
+        "title": "FeedItem",
         "type": "object"
       },
       "Feedback": {
@@ -17979,6 +18067,18 @@
           }
         },
         "title": "Preferences",
+        "type": "object"
+      },
+      "PrepareIn": {
+        "additionalProperties": false,
+        "properties": {
+          "shorts": {
+            "default": false,
+            "title": "Shorts",
+            "type": "boolean"
+          }
+        },
+        "title": "PrepareIn",
         "type": "object"
       },
       "PresetTheme": {
@@ -35402,6 +35502,120 @@
         "tags": [
           "interview"
         ]
+      }
+    },
+    "/lecture-feed": {
+      "get": {
+        "operationId": "feed_lecture_feed_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "shorts",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Shorts",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Feed"
+      },
+      "post": {
+        "operationId": "prepare_lecture_feed_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrepareIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Prepare"
+      }
+    },
+    "/lecture-feed/auto": {
+      "put": {
+        "operationId": "auto_lecture_feed_auto_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DailyFeedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Auto"
       }
     },
     "/lecture-search/approve": {

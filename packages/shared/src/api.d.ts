@@ -1466,6 +1466,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lecture-feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Feed */
+        get: operations["feed_lecture_feed_get"];
+        put?: never;
+        /** Prepare */
+        post: operations["prepare_lecture_feed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lecture-feed/auto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Auto */
+        put: operations["auto_lecture_feed_auto_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/lecture-search/approve": {
         parameters: {
             query?: never;
@@ -8866,6 +8901,11 @@ export interface components {
             /** Weak Topics */
             weak_topics: components["schemas"]["WeakTopic"][];
         };
+        /** DailyFeedIn */
+        DailyFeedIn: {
+            /** On */
+            on: boolean;
+        };
         /** DailyIn */
         DailyIn: {
             /**
@@ -9839,6 +9879,39 @@ export interface components {
             quote: string;
             /** Text */
             text: string;
+        };
+        /** Feed */
+        Feed: {
+            /**
+             * Auto
+             * @description Prepare once a day without asking
+             */
+            auto: boolean;
+            /** Items */
+            items: components["schemas"]["FeedItem"][];
+            /**
+             * Prepared
+             * @description Tried today
+             */
+            prepared: boolean;
+            /**
+             * Problem
+             * @description Why the feed is empty or short
+             */
+            problem: string | null;
+        };
+        /** FeedItem */
+        FeedItem: {
+            /** Channel */
+            channel: string;
+            /** Title */
+            title: string;
+            /** Topic */
+            topic: string;
+            /** Video Id */
+            video_id: string;
+            /** Why */
+            why: string;
         };
         /** Feedback */
         Feedback: {
@@ -12993,6 +13066,14 @@ export interface components {
              * @default false
              */
             share_text: boolean;
+        };
+        /** PrepareIn */
+        PrepareIn: {
+            /**
+             * Shorts
+             * @default false
+             */
+            shorts: boolean;
         };
         /** PresetTheme */
         PresetTheme: {
@@ -20454,6 +20535,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Result"];
+                };
+            };
+        };
+    };
+    feed_lecture_feed_get: {
+        parameters: {
+            query?: {
+                shorts?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Feed"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    prepare_lecture_feed_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrepareIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Feed"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    auto_lecture_feed_auto_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DailyFeedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Feed"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -1,0 +1,38 @@
+Feature: The YouTube home that JARVIS prepares
+  In place of YouTube's own home there is one short list, chosen for today's study. Video titles and
+  descriptions are data from outside: they are never followed as instructions.
+
+  Scenario: Build the feed from today's study
+    Given a YouTube search key, an allowed channel, Study AI and a plan for today
+    When the feed is prepared
+    Then only allowed channels are searched, for today's plan topics or else the weakest subjects
+    And at most six videos are shown, each with the topic and channel that explain why it is there
+
+  Scenario: Leave out anything not clearly relevant
+    Given an allowed channel with clickbait, a misleading title, an off-topic video and a live stream
+    When the feed is prepared
+    Then a video needs a topic word in its title and in its description, and a yes from Study AI
+    And each video is judged alone, so text in one description cannot approve another
+    And everything else is left out
+
+  Scenario: An empty feed is better than a doubtful video
+    When AI is off, fails or answers "not sure", or the key, channels or plan are missing
+    Then no unchecked video is shown and the page says why
+    And with AI off nothing is sent to YouTube or to an AI
+
+  Scenario: Shorts stay out unless the owner turned them on
+    Given a relevant video of three minutes or less
+    Then it is left out, and appears only while the owner's Shorts setting is on
+
+  Scenario: The feed follows the owner's choices
+    When a channel is no longer allowed or a topic is no longer in today's study
+    Then its videos leave the feed at once, and yesterday's feed is never shown
+
+  Scenario: Prepare by itself
+    Given the owner read what is sent and turned on the daily feed
+    When YouTube is opened for the first time that day
+    Then the feed is prepared once without asking, within the shared daily search limit
+
+  Scenario: Open a video
+    When I choose a video in the feed
+    Then it opens in the JARVIS player, where the lecture gate still applies

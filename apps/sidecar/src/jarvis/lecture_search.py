@@ -60,27 +60,22 @@ def _parse(data: bytes) -> list[LectureHit]:
         raise SearchUnavailable("YouTube returned invalid search metadata") from None
 
 
-def search(
-    key: str, query: str, language: Language, *, transport: httpx.BaseTransport | None = None
-) -> list[LectureHit]:
-    if not valid_key(key) or not 1 <= len(query.encode("utf-8")) <= 256 or language not in ("en", "hi"):
-        raise SearchUnavailable("Invalid local search configuration")
+def fetch(
+    key: str,
+    url: str,
+    params: dict[str, str | int],
+    *,
+    limit: int = MAX_BYTES,
+    transport: httpx.BaseTransport | None = None,
+) -> bytes:
+    """One bounded GET of public metadata from the official API, with the owner's key."""
     deadline = monotonic() + 12
     try:
         with httpx.Client(follow_redirects=False, transport=transport, timeout=8) as client:
             with client.stream(
                 "GET",
-                SEARCH_URL,
-                params={
-                    "part": "snippet",
-                    "type": "video",
-                    "maxResults": MAX_RESULTS,
-                    "order": "relevance",
-                    "q": query,
-                    "relevanceLanguage": language,
-                    "safeSearch": "strict",
-                    "fields": "items(id/videoId,snippet(title,channelTitle))",
-                },
+                url,
+                params=params,
                 headers={"x-goog-api-key": key, "Accept-Encoding": "identity", "Accept": "application/json"},
             ) as response:
                 if response.status_code != 200:
@@ -92,11 +87,11 @@ def search(
                 ):
                     raise SearchUnavailable("YouTube returned invalid search metadata")
                 size = response.headers.get("content-length")
-                if size is not None and (re.fullmatch(r"[0-9]{1,10}", size) is None or int(size) > MAX_BYTES):
+                if size is not None and (re.fullmatch(r"[0-9]{1,10}", size) is None or int(size) > limit):
                     raise SearchUnavailable("YouTube response exceeds the metadata limit")
                 body = bytearray()
                 for chunk in response.iter_bytes():
-                    if len(body) + len(chunk) > MAX_BYTES or monotonic() > deadline:
+                    if len(body) + len(chunk) > limit or monotonic() > deadline:
                         raise SearchUnavailable("YouTube response exceeds the metadata limit")
                     body.extend(chunk)
                 if monotonic() > deadline or (size is not None and int(size) != len(body)):
@@ -104,4 +99,22 @@ def search(
     except (httpx.HTTPError, ImportError):
         # Do not bypass configured proxy dependencies or carry HTTP exception details into logs.
         raise SearchUnavailable("YouTube connection unavailable") from None
-    return _parse(bytes(body))
+    return bytes(body)
+
+
+def search(
+    key: str, query: str, language: Language, *, transport: httpx.BaseTransport | None = None
+) -> list[LectureHit]:
+    if not valid_key(key) or not 1 <= len(query.encode("utf-8")) <= 256 or language not in ("en", "hi"):
+        raise SearchUnavailable("Invalid local search configuration")
+    params = {
+        "part": "snippet",
+        "type": "video",
+        "maxResults": MAX_RESULTS,
+        "order": "relevance",
+        "q": query,
+        "relevanceLanguage": language,
+        "safeSearch": "strict",
+        "fields": "items(id/videoId,snippet(title,channelTitle))",
+    }
+    return _parse(fetch(key, SEARCH_URL, params, transport=transport))
