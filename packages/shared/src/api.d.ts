@@ -1398,6 +1398,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/interview/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Answers */
+        get: operations["answers_interview_answers_get"];
+        put?: never;
+        /**
+         * Add Answer
+         * @description Save a typed or transcribed answer on this PC and run the code checks. Sends nothing.
+         */
+        post: operations["add_answer_interview_answers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/answers/{answer_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Answer */
+        get: operations["answer_interview_answers__answer_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Answer */
+        delete: operations["delete_answer_interview_answers__answer_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/answers/{answer_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review
+         * @description Start the AI readings in the background; read the result with GET.
+         */
+        post: operations["review_interview_answers__answer_id__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/interview/context": {
         parameters: {
             query?: never;
@@ -8461,6 +8520,105 @@ export interface components {
              */
             worker_connected: boolean;
         };
+        /** ContentCheck */
+        ContentCheck: {
+            /**
+             * Criterion
+             * @enum {string}
+             */
+            criterion: "facts" | "balance" | "ethics" | "structure";
+            /** Quote */
+            quote: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "look" | "info";
+            /** Text */
+            text: string;
+        };
+        /** ContentCriterion */
+        ContentCriterion: {
+            /** @description Null when no reading quoted exact words for it */
+            evidence: components["schemas"]["ContentEvidence"] | null;
+            /** High */
+            high: number;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "facts" | "balance" | "ethics" | "structure";
+            /** Low */
+            low: number;
+            /** Median */
+            median: number;
+            /** Title */
+            title: string;
+            /** Weight */
+            weight: number;
+        };
+        /**
+         * ContentEvidence
+         * @description The aspirant's exact words. `answer[start:end] == quote`, counted in Unicode code points.
+         */
+        ContentEvidence: {
+            /** Comment */
+            comment: string;
+            /** End */
+            end: number;
+            /** Quote */
+            quote: string;
+            /** Start */
+            start: number;
+        };
+        /** ContentScore */
+        ContentScore: {
+            /**
+             * Answer Sha256
+             * @description UTF-8 text the score belongs to
+             */
+            answer_sha256: string;
+            /**
+             * Criteria
+             * @description Always all four, in the order of CRITERIA
+             */
+            criteria: components["schemas"]["ContentCriterion"][];
+            /**
+             * Format
+             * @default interview-content-score
+             * @constant
+             */
+            format: "interview-content-score";
+            /** High */
+            high: number;
+            /**
+             * Label
+             * @default practice score
+             * @constant
+             */
+            label: "practice score";
+            /** Low */
+            low: number;
+            /** Median */
+            median: number;
+            /** Models */
+            models: string[];
+            /** Passes */
+            passes: number;
+            /** Scored At */
+            scored_at: string;
+            /**
+             * Version
+             * @default 1
+             * @constant
+             */
+            version: 1;
+            /**
+             * Wide
+             * @description The readings differ by 20 or more
+             */
+            wide: boolean;
+        };
         /** CriterionScore */
         CriterionScore: {
             /** High */
@@ -10272,6 +10430,68 @@ export interface components {
             tomorrow: components["schemas"]["IntentionOut"] | null;
             /** Tomorrow Date */
             tomorrow_date: string;
+        };
+        /** InterviewAnswerIn */
+        InterviewAnswerIn: {
+            /** Answer */
+            answer: string;
+            /** Question */
+            question: string;
+            /**
+             * Source
+             * @default typed
+             * @enum {string}
+             */
+            source: "typed" | "spoken";
+        };
+        /** InterviewAnswerItem */
+        InterviewAnswerItem: {
+            /** Created At */
+            created_at: string;
+            /** Id */
+            id: number;
+            /**
+             * Median
+             * @description Middle practice score, null without a score
+             */
+            median: number | null;
+            /** Question */
+            question: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "typed" | "spoken";
+        };
+        /** InterviewAnswerOut */
+        InterviewAnswerOut: {
+            /** Answer */
+            answer: string;
+            /** Checks */
+            checks: components["schemas"]["ContentCheck"][];
+            /** Created At */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Question */
+            question: string;
+            result: components["schemas"]["ReviewResult"] | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "typed" | "spoken";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "checks" | "running" | "done" | "stopped";
+            /** Steps Done */
+            steps_done: number;
+            /** Steps Total */
+            steps_total: number;
+            /** Words */
+            words: number;
         };
         /** InterviewContext */
         InterviewContext: {
@@ -13986,6 +14206,14 @@ export interface components {
             source_url: string;
             /** Year */
             year: number;
+        };
+        /** ReviewResult */
+        ReviewResult: {
+            /** Facts To Check */
+            facts_to_check: string[];
+            /** Notes */
+            notes: string[];
+            score: components["schemas"]["ContentScore"] | null;
         };
         /** ReviewStats */
         ReviewStats: {
@@ -20168,6 +20396,150 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TruthOut"];
+                };
+            };
+        };
+    };
+    answers_interview_answers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewAnswerItem"][];
+                };
+            };
+        };
+    };
+    add_answer_interview_answers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InterviewAnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewAnswerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_interview_answers__answer_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                answer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewAnswerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_answer_interview_answers__answer_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                answer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_interview_answers__answer_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                answer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewAnswerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

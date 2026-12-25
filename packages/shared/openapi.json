@@ -5161,6 +5161,243 @@
         "title": "ConsentView",
         "type": "object"
       },
+      "ContentCheck": {
+        "properties": {
+          "criterion": {
+            "enum": [
+              "facts",
+              "balance",
+              "ethics",
+              "structure"
+            ],
+            "title": "Criterion",
+            "type": "string"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "look",
+              "info"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "criterion",
+          "status",
+          "text",
+          "quote"
+        ],
+        "title": "ContentCheck",
+        "type": "object"
+      },
+      "ContentCriterion": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContentEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when no reading quoted exact words for it"
+          },
+          "high": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "High",
+            "type": "number"
+          },
+          "id": {
+            "enum": [
+              "facts",
+              "balance",
+              "ethics",
+              "structure"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "low": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Low",
+            "type": "number"
+          },
+          "median": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Median",
+            "type": "number"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "weight": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Weight",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "low",
+          "median",
+          "high",
+          "id",
+          "title",
+          "weight",
+          "evidence"
+        ],
+        "title": "ContentCriterion",
+        "type": "object"
+      },
+      "ContentEvidence": {
+        "additionalProperties": false,
+        "description": "The aspirant's exact words. `answer[start:end] == quote`, counted in Unicode code points.",
+        "properties": {
+          "comment": {
+            "title": "Comment",
+            "type": "string"
+          },
+          "end": {
+            "minimum": 1.0,
+            "title": "End",
+            "type": "integer"
+          },
+          "quote": {
+            "minLength": 1,
+            "title": "Quote",
+            "type": "string"
+          },
+          "start": {
+            "minimum": 0.0,
+            "title": "Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quote",
+          "start",
+          "end",
+          "comment"
+        ],
+        "title": "ContentEvidence",
+        "type": "object"
+      },
+      "ContentScore": {
+        "additionalProperties": false,
+        "properties": {
+          "answer_sha256": {
+            "description": "UTF-8 text the score belongs to",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Answer Sha256",
+            "type": "string"
+          },
+          "criteria": {
+            "description": "Always all four, in the order of CRITERIA",
+            "items": {
+              "$ref": "#/components/schemas/ContentCriterion"
+            },
+            "title": "Criteria",
+            "type": "array"
+          },
+          "format": {
+            "const": "interview-content-score",
+            "default": "interview-content-score",
+            "title": "Format",
+            "type": "string"
+          },
+          "high": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "High",
+            "type": "number"
+          },
+          "label": {
+            "const": "practice score",
+            "default": "practice score",
+            "title": "Label",
+            "type": "string"
+          },
+          "low": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Low",
+            "type": "number"
+          },
+          "median": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Median",
+            "type": "number"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "passes": {
+            "maximum": 3.0,
+            "minimum": 2.0,
+            "title": "Passes",
+            "type": "integer"
+          },
+          "scored_at": {
+            "title": "Scored At",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "default": 1,
+            "title": "Version",
+            "type": "integer"
+          },
+          "wide": {
+            "description": "The readings differ by 20 or more",
+            "title": "Wide",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "low",
+          "median",
+          "high",
+          "format",
+          "version",
+          "label",
+          "answer_sha256",
+          "passes",
+          "wide",
+          "criteria",
+          "models",
+          "scored_at"
+        ],
+        "title": "ContentScore",
+        "type": "object"
+      },
       "CriterionScore": {
         "properties": {
           "high": {
@@ -10196,6 +10433,165 @@
           "subjects"
         ],
         "title": "IntentionSnapshot",
+        "type": "object"
+      },
+      "InterviewAnswerIn": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "maxLength": 6000,
+            "minLength": 1,
+            "title": "Answer",
+            "type": "string"
+          },
+          "question": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "source": {
+            "default": "typed",
+            "enum": [
+              "typed",
+              "spoken"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "answer"
+        ],
+        "title": "InterviewAnswerIn",
+        "type": "object"
+      },
+      "InterviewAnswerItem": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "median": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Middle practice score, null without a score",
+            "title": "Median"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "typed",
+              "spoken"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "question",
+          "source",
+          "created_at",
+          "median"
+        ],
+        "title": "InterviewAnswerItem",
+        "type": "object"
+      },
+      "InterviewAnswerOut": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/ContentCheck"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "enum": [
+              "typed",
+              "spoken"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "checks",
+              "running",
+              "done",
+              "stopped"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "steps_done": {
+            "title": "Steps Done",
+            "type": "integer"
+          },
+          "steps_total": {
+            "title": "Steps Total",
+            "type": "integer"
+          },
+          "words": {
+            "title": "Words",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "question",
+          "answer",
+          "source",
+          "created_at",
+          "state",
+          "steps_done",
+          "steps_total",
+          "words",
+          "checks",
+          "result"
+        ],
+        "title": "InterviewAnswerOut",
         "type": "object"
       },
       "InterviewContext": {
@@ -21033,6 +21429,41 @@
           "source_sha256"
         ],
         "title": "ReviewPyqSource",
+        "type": "object"
+      },
+      "ReviewResult": {
+        "properties": {
+          "facts_to_check": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Facts To Check",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContentScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "score",
+          "facts_to_check",
+          "notes"
+        ],
+        "title": "ReviewResult",
         "type": "object"
       },
       "ReviewStats": {
@@ -34992,6 +35423,195 @@
         "summary": "Get Truth",
         "tags": [
           "insights"
+        ]
+      }
+    },
+    "/interview/answers": {
+      "get": {
+        "operationId": "answers_interview_answers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InterviewAnswerItem"
+                  },
+                  "title": "Response Answers Interview Answers Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Answers",
+        "tags": [
+          "interview"
+        ]
+      },
+      "post": {
+        "description": "Save a typed or transcribed answer on this PC and run the code checks. Sends nothing.",
+        "operationId": "add_answer_interview_answers_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterviewAnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewAnswerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Answer",
+        "tags": [
+          "interview"
+        ]
+      }
+    },
+    "/interview/answers/{answer_id}": {
+      "delete": {
+        "operationId": "delete_answer_interview_answers__answer_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "answer_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Answer Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Answer",
+        "tags": [
+          "interview"
+        ]
+      },
+      "get": {
+        "operationId": "answer_interview_answers__answer_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "answer_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Answer Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewAnswerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer",
+        "tags": [
+          "interview"
+        ]
+      }
+    },
+    "/interview/answers/{answer_id}/review": {
+      "post": {
+        "description": "Start the AI readings in the background; read the result with GET.",
+        "operationId": "review_interview_answers__answer_id__review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "answer_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Answer Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewAnswerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review",
+        "tags": [
+          "interview"
         ]
       }
     },
