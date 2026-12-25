@@ -55,7 +55,7 @@ async function startFakeTelegram(status = 200, okBody = true): Promise<{
 }
 
 const dirs: string[] = []
-function tempStore(available = true) {
+function tempStore(available = true): { dir: string; store: ReturnType<typeof createSecretStore> } {
   const dir = mkdtempSync(join(tmpdir(), 'jarvis-tg-'))
   dirs.push(dir)
   return { dir, store: createSecretStore({ dir, safeStorage: fakeSafeStorage(available) }) }
