@@ -7,17 +7,10 @@ import {
   type LibraryDocument,
   type SearchHit
 } from '../api/client'
-import {
-  getBookTopics,
-  getMissingFiles,
-  reason,
-  relocateBook,
-  type BookTopic
-} from '../api/library-folder'
+import { getBookTopics, getMissingFiles, relocateBook, type BookTopic } from '../api/library-folder'
 import { EmptyState } from '../components/empty-state'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
-import { SCREEN_META } from '../screens'
 import { BookTopics } from '../library/book-topics'
 import { FolderImportCard } from '../library/folder-import-card'
 import { RemoveBook } from '../library/remove-book'
@@ -33,21 +26,29 @@ import { useLocale } from '../i18n/locale-context'
 import { LIBRARY_MESSAGES, type LibraryMessageKey } from '../i18n/screens/library'
 import { screenText } from '../i18n/screens/types'
 
-function addError(e: unknown, fallback: string, offline: string): string {
-  if (e instanceof ApiError && e.status === 422) {
-    return (e.body as { detail?: string } | null)?.detail ?? fallback
-  }
-  return offline
+// Store authored notification keys, not translated snapshots. Server text remains verbatim.
+type Message = { key: LibraryMessageKey; vars?: Record<string, string | number> } | { raw: string }
+
+function detailOr(e: unknown, fallback: LibraryMessageKey): Message {
+  const detail = e instanceof ApiError ? (e.body as { detail?: unknown } | null)?.detail : undefined
+  return typeof detail === 'string' ? { raw: detail } : { key: fallback }
+}
+
+function addError(e: unknown): Message {
+  return e instanceof ApiError && e.status === 422
+    ? detailOr(e, 'addErrorFallback')
+    : { key: 'addErrorOffline' }
 }
 
 export function LibraryScreen(): React.JSX.Element {
   const { locale } = useLocale()
   const txt = (key: LibraryMessageKey, vars?: Record<string, string | number>): string =>
     screenText(LIBRARY_MESSAGES, locale, key, vars)
-  const m = SCREEN_META.study
+  const showMessage = (message: Message): string =>
+    'raw' in message ? message.raw : txt(message.key, message.vars)
   const [docs, setDocs] = useState<LibraryDocument[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [error, setError] = useState<Message | null>(null)
+  const [notice, setNotice] = useState<Message | null>(null)
   const [busy, setBusy] = useState(false)
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<SearchHit[] | null>(null)
@@ -83,7 +84,7 @@ export function LibraryScreen(): React.JSX.Element {
     let alive = true
     listDocuments()
       .then((d) => alive && setDocs(d))
-      .catch(() => alive && setError(screenText(LIBRARY_MESSAGES, locale, 'loadError')))
+      .catch(() => alive && setError({ key: 'loadError' }))
     // Extras: the list of books works without them.
     getMissingFiles()
       .then((ids) => alive && setMissing(ids))
@@ -94,41 +95,32 @@ export function LibraryScreen(): React.JSX.Element {
     return () => {
       alive = false
     }
-  }, [reloads, locale])
+  }, [reloads])
 
-  const addPath = useCallback(
-    async (path: string): Promise<void> => {
-      setBusy(true)
-      setError(null)
-      setNotice(null)
-      try {
-        const res = await addDocument(path)
-        if (res.duplicate)
-          setNotice(screenText(LIBRARY_MESSAGES, locale, 'duplicateNotice', { title: res.title }))
-        else if (res.warning) setNotice(res.warning)
-        else
-          setNotice(
-            screenText(LIBRARY_MESSAGES, locale, 'addedNotice', {
-              title: res.title,
-              pages: res.page_count ?? 0,
-              chunks: res.chunks ?? 0
-            })
-          )
-        setReloads((n) => n + 1)
-      } catch (e) {
-        setError(
-          addError(
-            e,
-            screenText(LIBRARY_MESSAGES, locale, 'addErrorFallback'),
-            screenText(LIBRARY_MESSAGES, locale, 'addErrorOffline')
-          )
+  const addPath = useCallback(async (path: string): Promise<void> => {
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const res = await addDocument(path)
+      if (res.duplicate) setNotice({ key: 'duplicateNotice', vars: { title: res.title } })
+      else if (res.warning) setNotice({ raw: res.warning })
+      else
+        setNotice(
+          res.page_count === null
+            ? { key: 'addedNoticeUnknownPages', vars: { title: res.title, chunks: res.chunks } }
+            : {
+                key: 'addedNotice',
+                vars: { title: res.title, pages: res.page_count, chunks: res.chunks }
+              }
         )
-      } finally {
-        setBusy(false)
-      }
-    },
-    [locale]
-  )
+      setReloads((n) => n + 1)
+    } catch (e) {
+      setError(addError(e))
+    } finally {
+      setBusy(false)
+    }
+  }, [])
 
   const reload = useCallback(() => setReloads((n) => n + 1), [])
 
@@ -144,10 +136,10 @@ export function LibraryScreen(): React.JSX.Element {
       const path = await window.jarvis.pickPdf()
       if (!path) return
       await relocateBook(doc.id, path)
-      setNotice(txt('relocatedNotice', { title: doc.title }))
+      setNotice({ key: 'relocatedNotice', vars: { title: doc.title } })
       reload()
     } catch (e) {
-      setError(reason(e, txt('relocateError')))
+      setError(detailOr(e, 'relocateError'))
     }
   }
 
@@ -165,7 +157,7 @@ export function LibraryScreen(): React.JSX.Element {
     try {
       setHits(await searchLibrary(query))
     } catch {
-      setError(txt('searchFailed'))
+      setError({ key: 'searchFailed' })
     }
   }
 
@@ -198,10 +190,10 @@ export function LibraryScreen(): React.JSX.Element {
       onDragOver={(e) => e.preventDefault()}
       onDrop={onDrop}
     >
-      <header className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">{m.label}</h1>
-          <p className="mt-1 text-muted">{m.description}</p>
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 wrap-anywhere">
+          <h1 className="text-3xl font-semibold tracking-tight">{txt('heading')}</h1>
+          <p className="mt-1 text-muted">{txt('description')}</p>
         </div>
         {docs && docs.length > 0 && (
           <Button variant="primary" onClick={pick} disabled={busy}>
@@ -211,20 +203,23 @@ export function LibraryScreen(): React.JSX.Element {
       </header>
 
       {error && (
-        <div role="alert" className="rounded-lg border border-danger p-3 text-sm text-danger">
-          {error}
+        <div
+          role="alert"
+          className="rounded-lg border border-danger p-3 text-sm text-danger wrap-anywhere"
+        >
+          {showMessage(error)}
         </div>
       )}
       {notice && (
-        <p role="status" className="rounded-lg border border-line p-3 text-sm">
-          {notice}
+        <p role="status" className="rounded-lg border border-line p-3 text-sm wrap-anywhere">
+          {showMessage(notice)}
         </p>
       )}
 
       {docs && docs.length === 0 && (
         <EmptyState
-          title={m.emptyTitle}
-          body={`${m.emptyBody} ${txt('dropHint')}`}
+          title={txt('emptyTitle')}
+          body={`${txt('emptyBody')} ${txt('dropHint')}`}
           action={
             <Button variant="primary" onClick={pick} disabled={busy}>
               {txt('addPdf')}
@@ -303,7 +298,7 @@ export function LibraryScreen(): React.JSX.Element {
                     type="button"
                     aria-label={txt('openDocAria', { title: d.title })}
                     onClick={() => setReader({ documentId: d.id, revision: 0 })}
-                    className="text-left font-semibold underline-offset-4 hover:underline"
+                    className="min-w-0 max-w-full wrap-anywhere text-left font-semibold underline-offset-4 hover:underline"
                   >
                     {d.title}
                   </button>
@@ -326,7 +321,9 @@ export function LibraryScreen(): React.JSX.Element {
                     </Button>
                   )}
                   <span className="text-sm text-muted">
-                    {txt('docMeta', { pages: d.page_count ?? 0, chunks: d.chunks ?? 0 })}
+                    {d.page_count === null
+                      ? txt('docMetaUnknownPages', { chunks: d.chunks })
+                      : txt('docMeta', { pages: d.page_count, chunks: d.chunks })}
                     {d.scanned && (
                       <span className="ml-2 rounded border border-warning px-1.5 text-xs text-warning">
                         {d.chunks > 0 ? txt('scannedOcr') : txt('scannedReadOnly')}
@@ -359,7 +356,7 @@ export function LibraryScreen(): React.JSX.Element {
                       onDone={() => {
                         setRemoving(null)
                         setHits(null)
-                        setNotice(txt('removedNotice', { title: d.title }))
+                        setNotice({ key: 'removedNotice', vars: { title: d.title } })
                         reload()
                       }}
                     />

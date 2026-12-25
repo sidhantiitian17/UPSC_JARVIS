@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from
 import { SCREENS } from '@jarvis/shared'
 import { Shell } from './Shell'
 import { ScreenSlots } from './screen-slots'
+import { ErrorBoundary } from './components/error-boundary'
 import { buildSlots, type SlotLoader } from './slot-files'
 import { NotFound } from './screens/not-found'
 import { ScreenView } from './screens/screen-view'
@@ -76,14 +77,37 @@ export function AppRoutes(): React.JSX.Element {
             path={id}
             element={
               <ScreenSlots slots={SLOTS} screen={id}>
-                {SCREEN_ELEMENT[id] ?? <ScreenView id={id} />}
+                <ErrorBoundary scope="screen" name={id} resetKey={id}>
+                  {SCREEN_ELEMENT[id] ?? <ScreenView id={id} />}
+                </ErrorBoundary>
               </ScreenSlots>
             }
           />
         ))}
-        <Route path="pyq/question/:questionId" element={<OriginalPyq />} />
-        <Route path="ca/topic/:nodeId" element={<TopicHeadlines />} />
-        <Route path="*" element={<NotFound />} />
+        <Route
+          path="pyq/question/:questionId"
+          element={
+            <ErrorBoundary scope="screen" name="pyq-question">
+              <OriginalPyq />
+            </ErrorBoundary>
+          }
+        />
+        <Route
+          path="ca/topic/:nodeId"
+          element={
+            <ErrorBoundary scope="screen" name="ca-topic">
+              <TopicHeadlines />
+            </ErrorBoundary>
+          }
+        />
+        <Route
+          path="*"
+          element={
+            <ErrorBoundary scope="screen" name="not-found">
+              <NotFound />
+            </ErrorBoundary>
+          }
+        />
       </Route>
     </Routes>
   )

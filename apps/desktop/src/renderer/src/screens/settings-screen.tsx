@@ -574,7 +574,7 @@ export function SettingsScreen(): React.JSX.Element {
           <p id="test-ai-description" className="mt-4 text-sm text-muted">
             {txt('testAiDescription')}
           </p>
-          <div className="mt-2 flex items-center gap-4">
+          <div className="mt-2 flex flex-wrap items-center gap-4">
             <Button
               variant="primary"
               onClick={runTest}
@@ -606,11 +606,11 @@ export function SettingsScreen(): React.JSX.Element {
             ['vault_path', txt('vaultFolder'), 'vault']
           ] as const
         ).map(([key, label, short]) => (
-          <div key={key} className="flex items-center justify-between gap-4">
-            <div>
+          <div key={key} className="flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0 max-w-full wrap-anywhere">
               <div className="text-sm text-muted">{label}</div>
               {settings?.[key] ? (
-                <code className="text-sm">{settings[key]}</code>
+                <code className="text-sm wrap-anywhere">{settings[key]}</code>
               ) : (
                 <span className="text-sm">{txt('folderNotChosen')}</span>
               )}

@@ -1,10 +1,12 @@
 import hashlib
 import json
+import ssl
 from datetime import datetime
 from pathlib import Path
 
 import httpx
 import pytest
+import truststore
 from fastapi.testclient import TestClient
 
 from jarvis.app import create_app
@@ -81,9 +83,108 @@ def test_bad_response_leaves_nothing(client, tmp_path, monkeypatch, status, body
     assert not list(tmp_path.rglob("*.pdf"))
 
 
+def test_ncert_uses_system_trust(client, monkeypatch):
+    init = httpx.HTTPTransport.__init__
+    contexts = []
+
+    def capture(self, *args, **kwargs):
+        contexts.append(kwargs.get("verify"))
+        init(self, *args, **kwargs)
+
+    monkeypatch.setattr(httpx.HTTPTransport, "__init__", capture)
+    assert client.post(PATH, headers=H, json={"url": NCERT}).status_code == 200
+    (context,) = contexts
+    assert isinstance(context, truststore.SSLContext)
+    assert context.verify_mode == ssl.CERT_REQUIRED
+    assert context.check_hostname
+
+
+def test_ncert_certificate_failure_stops_download(client, monkeypatch, tmp_path):
+    def reject(self, request):
+        client.calls.append(str(request.url))
+        raise httpx.ConnectError("CERTIFICATE_VERIFY_FAILED", request=request)
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", reject)
+    assert client.post(PATH, headers=H, json={"url": NCERT}).status_code == 502
+    assert client.calls == [NCERT]
+    assert not list((tmp_path / "official").iterdir())
+
+
 def test_byte_limit(client, monkeypatch, tmp_path):
     from jarvis.routers.ext import official_downloads
 
     monkeypatch.setattr(official_downloads, "MAX_BYTES", len(PDF) - 1)
     assert client.post(PATH, headers=H, json={"url": NCERT}).status_code == 502
     assert not list(tmp_path.rglob("*.pdf"))
+
+
+def test_retries_transient_drops_then_succeeds_with_fresh_hash(client, monkeypatch):
+    from jarvis.routers.ext import official_downloads
+
+    sleeps = []
+    monkeypatch.setattr(official_downloads.time, "sleep", sleeps.append)
+    errors = [
+        httpx.RemoteProtocolError("peer closed connection"),
+        httpx.ReadTimeout("read timed out"),
+    ]
+
+    class _PartialStream(httpx.SyncByteStream):
+        def __init__(self, first_chunk, err):
+            self._first = first_chunk
+            self._err = err
+
+        def __iter__(self):
+            yield self._first
+            raise self._err
+
+    def send(self, request):
+        client.calls.append(str(request.url))
+        idx = len(client.calls) - 1
+        if idx < len(errors):
+            return httpx.Response(200, stream=_PartialStream(b"%PDF-stale-", errors[idx]), request=request)
+        return httpx.Response(200, content=PDF, request=request)
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", send)
+    result = client.post(PATH, headers=H, json={"url": NCERT})
+    assert result.status_code == 200
+    receipt = result.json()
+    assert client.calls == [NCERT, NCERT, NCERT]
+    assert sleeps == [1, 2]
+    assert receipt["sha256"] == hashlib.sha256(PDF).hexdigest()
+    assert Path(receipt["path"]).read_bytes() == PDF
+
+
+def test_retries_exhausted_returns_502_and_cleans_partial_file(client, monkeypatch, tmp_path):
+    from jarvis.routers.ext import official_downloads
+
+    sleeps = []
+    monkeypatch.setattr(official_downloads.time, "sleep", sleeps.append)
+
+    def drop(self, request):
+        client.calls.append(str(request.url))
+        raise httpx.ReadError("connection reset", request=request)
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", drop)
+    assert client.post(PATH, headers=H, json={"url": NCERT}).status_code == 502
+    assert client.calls == [NCERT, NCERT, NCERT]
+    assert sleeps == [1, 2]
+    assert not list(tmp_path.rglob("*.pdf"))
+    assert not list((tmp_path / "official").iterdir())
+
+
+def test_certificate_error_does_not_retry_or_sleep(client, monkeypatch, tmp_path):
+    from jarvis.routers.ext import official_downloads
+
+    sleeps = []
+    monkeypatch.setattr(official_downloads.time, "sleep", sleeps.append)
+
+    def reject(self, request):
+        client.calls.append(str(request.url))
+        raise httpx.ConnectError("CERTIFICATE_VERIFY_FAILED", request=request)
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", reject)
+    assert client.post(PATH, headers=H, json={"url": NCERT}).status_code == 502
+    assert client.calls == [NCERT]
+    assert sleeps == []
+    assert not list((tmp_path / "official").iterdir())
+

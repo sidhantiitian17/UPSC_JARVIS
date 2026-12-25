@@ -1,12 +1,17 @@
 import type { ScreenCatalogue } from './types'
 
 const en = {
+  heading: 'Study',
+  description: 'Library, reader, bookmarks and the focus timer.',
+  emptyTitle: 'Your library is empty',
+  emptyBody: 'Add a PDF, set a start bookmark, read, and finish with the recall gate.',
   addPdf: 'Add PDF',
   addErrorFallback: 'That file could not be added.',
   addErrorOffline: 'Could not add the file. Is the local service running?',
   loadError: 'Could not load the library. Is the local service running?',
   duplicateNotice: '“{title}” is already in your library.',
   addedNotice: 'Added “{title}” ({pages} pages, {chunks} chunks).',
+  addedNoticeUnknownPages: 'Added “{title}” (page count unknown, {chunks} chunks).',
   relocatedNotice: '“{title}” now opens from its new place.',
   relocateError: 'Could not use that file. Nothing was changed.',
   searchFailed: 'Search failed. Is the local service running?',
@@ -25,6 +30,7 @@ const en = {
   removeButton: 'Remove…',
   removeAria: 'Remove {title}',
   docMeta: '{pages} pages · {chunks} chunks',
+  docMetaUnknownPages: 'Page count unknown · {chunks} chunks',
   scannedOcr: 'Scanned · OCR text',
   scannedReadOnly: 'Scanned · reading only',
   missingWarning: 'The PDF is not at its saved place. Your notes and cards are safe.',
@@ -36,12 +42,17 @@ const en = {
 export type LibraryMessageKey = keyof typeof en
 
 const hi: Record<LibraryMessageKey, string> = {
+  heading: 'अध्ययन',
+  description: 'पुस्तकालय, रीडर, बुकमार्क और फ़ोकस टाइमर।',
+  emptyTitle: 'आपका पुस्तकालय खाली है',
+  emptyBody: 'PDF जोड़ें, शुरू करने का बुकमार्क लगाएँ, पढ़ें और रिकॉल गेट पूरा करें।',
   addPdf: 'PDF जोड़ें',
   addErrorFallback: 'वह फ़ाइल जोड़ी नहीं जा सकी।',
   addErrorOffline: 'फ़ाइल जोड़ी नहीं जा सकी। क्या स्थानीय सेवा चल रही है?',
   loadError: 'पुस्तकालय लोड नहीं हो सका। क्या स्थानीय सेवा चल रही है?',
   duplicateNotice: '“{title}” पहले से आपके पुस्तकालय में है।',
   addedNotice: '“{title}” जोड़ी गई ({pages} पृष्ठ, {chunks} हिस्से)।',
+  addedNoticeUnknownPages: '“{title}” जोड़ी गई (पृष्ठों की संख्या अज्ञात, {chunks} हिस्से)।',
   relocatedNotice: '“{title}” अब अपनी नई जगह से खुलती है।',
   relocateError: 'उस फ़ाइल का उपयोग नहीं हो सका। कुछ भी नहीं बदला।',
   searchFailed: 'खोज विफल रही। क्या स्थानीय सेवा चल रही है?',
@@ -60,6 +71,7 @@ const hi: Record<LibraryMessageKey, string> = {
   removeButton: 'हटाएँ…',
   removeAria: '{title} हटाएँ',
   docMeta: '{pages} पृष्ठ · {chunks} हिस्से',
+  docMetaUnknownPages: 'पृष्ठों की संख्या अज्ञात · {chunks} हिस्से',
   scannedOcr: 'स्कैन की गई · OCR पाठ',
   scannedReadOnly: 'स्कैन की गई · केवल पढ़ने हेतु',
   missingWarning: 'PDF अपने सहेजे हुए स्थान पर नहीं है। आपके नोट्स और कार्ड सुरक्षित हैं।',
