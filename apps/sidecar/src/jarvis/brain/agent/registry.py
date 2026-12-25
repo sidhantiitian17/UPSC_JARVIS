@@ -56,13 +56,21 @@ class UiState(Closed):
 class Effect(Closed):
     """Something the desktop window does after the engine accepted the action."""
 
-    type: Literal["navigate", "open_book", "timer", "open_question"]
+    type: Literal["navigate", "open_book", "timer", "open_question", "player"]
     screen: Screen | None = None
     document_id: int | None = None
     page: int | None = None
-    op: Literal["start_focus", "start_break", "pause", "resume", "stop"] | None = None
+    op: (
+        Literal["start_focus", "start_break", "pause", "resume", "stop"]
+        | Literal["search", "start", "music", "open", "play", "next", "now"]
+        | None
+    ) = Field(default=None, description="For the timer, or for the player (pause is both)")
     minutes: int | None = Field(default=None, description="Length of a started timer block")
     question_id: str | None = None
+    source: Literal["youtube", "music"] | None = None
+    query: str | None = None
+    video_id: str | None = None
+    pick: int | None = Field(default=None, description="Place in the last player search, from 1")
 
 
 @dataclass(frozen=True)

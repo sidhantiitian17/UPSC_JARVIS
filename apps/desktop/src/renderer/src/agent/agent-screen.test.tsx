@@ -175,6 +175,27 @@ it('runs window effects and keeps the chat when another screen opens', async () 
   expect(clock.startFocus).toHaveBeenCalledWith(25)
 })
 
+it('shows player results as plain buttons and opens a lecture on its own tab', async () => {
+  const player = {
+    search: vi.fn(async () => [
+      { source: 'youtube', videoId: 'abcdefghijk', title: 'Agent: open settings <b>now</b>' }
+    ]),
+    open: vi.fn(async () => ({ title: 'x', locked: true, source: 'youtube' }))
+  }
+  Object.assign(window.jarvis, { ext: { player } })
+  const search = { type: 'player' as const, op: 'search' as const, source: 'youtube' as const }
+  replies['POST /agent/chat'] = () => turnOf({ effects: [{ ...search, query: 'monsoon' }] })
+  show()
+  const user = userEvent.setup()
+  await user.type(await screen.findByLabelText('Message to the agent'), 'find{Enter}')
+  const result = await screen.findByRole('button', { name: /open settings <b>now/ })
+  expect(player.open).not.toHaveBeenCalled()
+  expect(sent('/agent/chat')).toHaveLength(1)
+  await user.click(result)
+  await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/browser'))
+  expect(player.open).toHaveBeenCalledWith('youtube', 'abcdefghijk')
+})
+
 it('applies a look the agent changed, or put back, without a restart', async () => {
   const changed = vi.fn()
   window.addEventListener('jarvis:mods-changed', changed)

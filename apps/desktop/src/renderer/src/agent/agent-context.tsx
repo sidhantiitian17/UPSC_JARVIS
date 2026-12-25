@@ -1,10 +1,17 @@
 /* eslint-disable react-refresh/only-export-components -- the provider and its hook belong together */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { SCREENS, type ApiMethod, type components, type ScreenId } from '@jarvis/shared'
+import {
+  SCREENS,
+  type ApiMethod,
+  type components,
+  type PlayerResult,
+  type ScreenId
+} from '@jarvis/shared'
 import { ApiError, DATA_CHANGED, api } from '../api/client'
 import { useGate } from '../gate/gate-host'
 import { SETTINGS_CHANGED, useTimer } from '../timer/timer-context'
+import { runPlayer, type PlayerReply } from './player-effects'
 
 type Schemas = components['schemas']
 export type AgentState = Schemas['AgentStateOut']
@@ -18,7 +25,9 @@ type Effect = Schemas['Effect']
 type WakeEvent = Schemas['TickIn']['event']
 
 export type ChatLine =
-  { id: number; from: 'owner'; text: string } | { id: number; from: 'agent'; turn: AgentTurn }
+  | { id: number; from: 'owner'; text: string }
+  | { id: number; from: 'agent'; turn: AgentTurn }
+  | ({ id: number; from: 'player' } & PlayerReply)
 
 const TICK_MS = 60_000
 /** Saving often comes in bursts; one check after it is enough. */
@@ -44,6 +53,8 @@ type AgentApi = {
   control: (method: ApiMethod, path: string, body?: unknown) => Promise<boolean>
   clearChat: () => Promise<boolean>
   dismissWake: () => void
+  /** The owner tapped a player result in the chat. */
+  openResult: (result: PlayerResult) => void
 }
 
 const nothing = async (): Promise<boolean> => false
@@ -61,7 +72,8 @@ const AgentContext = createContext<AgentApi>({
   undo: nothing,
   control: nothing,
   clearChat: nothing,
-  dismissWake: () => undefined
+  dismissWake: () => undefined,
+  openResult: () => undefined
 })
 export const useAgent = (): AgentApi => useContext(AgentContext)
 
@@ -112,6 +124,36 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
     }
   }, [])
 
+  const add = useCallback(
+    (
+      line:
+        | { from: 'owner'; text: string }
+        | { from: 'agent'; turn: AgentTurn }
+        | ({ from: 'player' } & PlayerReply)
+    ): number => {
+      const id = nextId.current++
+      setLines((old) => [...old, { ...line, id }].slice(-MAX_LINES))
+      return id
+    },
+    []
+  )
+
+  // What the player finds is shown here and never sent back to the agent's model.
+  const found = useRef<PlayerResult[]>([])
+  const playerRun = useRef(0)
+  const player = useCallback(
+    async (effect: Effect): Promise<void> => {
+      const run = ++playerRun.current
+      const current = (): boolean => run === playerRun.current
+      const reply = await runPlayer(effect, window.jarvis?.ext?.player, found.current, current)
+      if (!current()) return
+      if (reply.results) found.current = reply.results
+      add({ from: 'player', ...reply })
+      if (reply.lecture) navigate('/browser', { state: { player: 'youtube' } })
+    },
+    [add, navigate]
+  )
+
   const apply = useCallback(
     (effects: Effect[]) => {
       for (const effect of effects) {
@@ -121,6 +163,7 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
           requestReader({ documentId: effect.document_id, page: effect.page ?? 1 })
         else if (effect.type === 'open_question' && effect.question_id)
           navigate(`/pyq/question/${encodeURIComponent(effect.question_id)}`)
+        else if (effect.type === 'player') void player(effect)
         else if (effect.type === 'timer') {
           if (effect.op === 'start_focus') now.startFocus(effect.minutes ?? undefined)
           else if (effect.op === 'start_break') now.startBreak(effect.minutes ?? undefined)
@@ -130,7 +173,7 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
         }
       }
     },
-    [navigate, requestReader]
+    [navigate, player, requestReader]
   )
 
   const refresh = useCallback(async () => {
@@ -140,15 +183,6 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
       setError(problem(e))
     }
   }, [])
-
-  const add = useCallback(
-    (line: { from: 'owner'; text: string } | { from: 'agent'; turn: AgentTurn }): number => {
-      const id = nextId.current++
-      setLines((old) => [...old, { ...line, id }].slice(-MAX_LINES))
-      return id
-    },
-    []
-  )
 
   /** One owner request at a time, so a double tap cannot act twice. */
   const once = useCallback(async (work: () => Promise<void>): Promise<boolean> => {
@@ -205,6 +239,7 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
         return ok
       }
       setError(null)
+      playerRun.current++ // a song still being looked up must not start after Stop
       try {
         await work()
         working.current = 0
@@ -333,9 +368,11 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
         if (ok) setLines([])
         return ok
       },
-      dismissWake: () => setWake(null)
+      dismissWake: () => setWake(null),
+      openResult: ({ source, videoId }) =>
+        void player({ type: 'player', op: 'open', source, video_id: videoId })
     }),
-    [state, lines, wake, busy, error, refresh, send, turn, control]
+    [state, lines, wake, busy, error, refresh, send, turn, control, player]
   )
   return <AgentContext.Provider value={value}>{children}</AgentContext.Provider>
 }

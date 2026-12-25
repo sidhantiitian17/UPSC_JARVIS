@@ -9485,19 +9485,33 @@ export interface components {
              * @description Length of a started timer block
              */
             minutes?: number | null;
-            /** Op */
-            op?: ("start_focus" | "start_break" | "pause" | "resume" | "stop") | null;
+            /**
+             * Op
+             * @description For the timer, or for the player (pause is both)
+             */
+            op?: ("start_focus" | "start_break" | "pause" | "resume" | "stop") | ("search" | "start" | "music" | "open" | "play" | "next" | "now") | null;
             /** Page */
             page?: number | null;
+            /**
+             * Pick
+             * @description Place in the last player search, from 1
+             */
+            pick?: number | null;
+            /** Query */
+            query?: string | null;
             /** Question Id */
             question_id?: string | null;
             /** Screen */
             screen?: ("today" | "study" | "syllabus" | "pyq" | "mains" | "ca" | "interview" | "browser" | "insights" | "mods" | "agent" | "settings") | null;
+            /** Source */
+            source?: ("youtube" | "music") | null;
             /**
              * Type
              * @enum {string}
              */
-            type: "navigate" | "open_book" | "timer" | "open_question";
+            type: "navigate" | "open_book" | "timer" | "open_question" | "player";
+            /** Video Id */
+            video_id?: string | null;
         };
         /** EligibleNode */
         EligibleNode: {

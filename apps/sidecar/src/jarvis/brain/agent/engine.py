@@ -21,7 +21,7 @@ from jarvis.routers.coach import _snapshot as coach_route
 from jarvis.state import AppState
 
 TASK = "agent_control"
-CONSENT_VERSION = "agent-consent-v1"
+CONSENT_VERSION = "agent-consent-v2"
 TIMEOUT = 45.0
 MAX_PROMPT_CHARS = 24_000
 
@@ -31,7 +31,8 @@ BASE_DATA = (
     "change, and the result line of each action"
 )
 TEXT_DATA = (
-    "book titles and passages, review questions, previous-year questions, saved headlines and mock titles"
+    "book titles and passages, review questions, previous-year questions, saved headlines, mock titles and "
+    "lecture titles in today's feed"
 )
 
 Failure = Literal["unavailable", "invalid", "cap", "secret", "stopped"]

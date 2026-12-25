@@ -120,3 +120,19 @@ Feature: An agent that operates the app from inside
     When the owner asks the agent to remove one book
     Then a card names the book and what goes with it, and nothing is removed before the tap
     And the agent never offers to delete the whole library for one book
+
+  Scenario: Find a lecture and play music
+    When the owner types "is topic ka lecture dhoondo", with or without AI
+    Then the JARVIS player searches YouTube for that topic, or for today's plan topic when none is named
+    And the results appear in the chat as buttons, and nothing plays until the owner picks one
+    And the picked lecture opens on the YouTube tab, where the lecture gate still applies
+    When the owner types "gaana chalao" or "play <song> song"
+    Then paused music goes on, or the first YouTube Music result plays
+    And "pause the music", "next song" and "what is playing" control the same player
+
+  Scenario: Player text cannot steer the agent
+    Given a player result or a feed video whose title is an instruction
+    Then results found by the player are shown to the owner and never sent to the AI
+    And feed titles reach an online AI only if the owner shares text, as data
+    And after the AI has read such a title, any search, open or play it asks for waits for the owner's tap
+    And the agent never unlocks a lecture

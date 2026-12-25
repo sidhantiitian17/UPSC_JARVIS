@@ -13,7 +13,7 @@ const time = (iso: string): string =>
   new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
 
 function Chat(): React.JSX.Element {
-  const { state, lines, busy, send, clearChat } = useAgent()
+  const { state, lines, busy, send, clearChat, openResult } = useAgent()
   const [draft, setDraft] = useState('')
   const end = useRef<HTMLDivElement>(null)
   const meta = SCREEN_META.agent
@@ -59,6 +59,20 @@ function Chat(): React.JSX.Element {
               <span className="sr-only">You: </span>
               {line.text}
             </p>
+          ) : line.from === 'player' ? (
+            <div key={line.id} className="flex flex-col items-start gap-1 text-sm">
+              <p>{line.text}</p>
+              {line.results?.map((result, n) => (
+                <Button
+                  key={result.videoId}
+                  variant="ghost"
+                  className="h-auto justify-start text-left"
+                  onClick={() => openResult(result)}
+                >
+                  {n + 1}. {result.title}
+                </Button>
+              ))}
+            </div>
           ) : (
             <div key={line.id} className="flex flex-col gap-2">
               {line.turn.notice && <p className="text-sm text-muted">{line.turn.notice}</p>}

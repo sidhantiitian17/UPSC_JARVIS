@@ -27,7 +27,8 @@ HELP = (
     "I can do these without AI: “plan 4 hours”, “show plan”, “start timer”, “take a break”, “stop timer”, "
     "“open mains”, “open <book name> page 12”, “search <words>”, "
     "“ask my books <question>”, “pyq <words>”, “due cards”, “weak subjects”, "
-    "“headlines”, “bad day”, “light theme”, “undo theme”, “status”."
+    "“headlines”, “bad day”, “light theme”, “undo theme”, “status”, "
+    "“find a lecture on <topic>”, “play music”, “pause the music”, “next song”."
 )
 
 
@@ -42,6 +43,56 @@ _ASK = (
 _WHOSE = r"(?:(?:my|the|any|all|today'?s|current|latest|upcoming|mera|meri|mere|aaj (?:ka|ke|ki)) )*"
 _REST = r"(?: (?:for|due|are|is|ready|left|there|do i have|i have|today|now|right now|aaj|batao|dikhao))*"
 _MINUTES = r"(\d{1,3})[ -]?(?:minutes?|mins?|min|m)"
+
+
+_FIND = r"(?:dhoo?nd(?:o|h?o| ?do| ?de| ke do)?|khojo|dikhao|chahiye|search karo|find)"
+_LECTURES = r"(?:(?:a|an|some|koi|ek|achh?a|achh?e|good|upsc|youtube) )*(?:lectures?|videos?)"
+_SONG = r"(?:gaa?na|gaa?ne|songs?|music|sangeet)"
+_PLAY = r"(?:chala(?:o|ao| ?do)|baja(?:o| ?do)|laga(?:o| ?do)|play(?: karo)?|sunao)"
+_THIS = r"(?:(?:is|iss|this|the|current|today'?s|aaj ke?) )+(?:topic|chapter)"
+
+
+def _player(low: str) -> list[Step]:
+    """The in-app player: find a lecture, play music, pause, next, now playing."""
+
+    def full(pattern: str) -> re.Match | None:
+        return re.fullmatch(pattern, low)
+
+    match = full(
+        rf"(?:find|search|show|get)(?: me)?(?: for)? {_LECTURES}(?: (?:on|about|for|of) (.+))?"
+    ) or full(rf"(?:(.+) (?:ka|ke|ki|par|pe) )?{_LECTURES} {_FIND}")
+    if not match and (match := full(r"(?:search )?youtube (?:for|par|pe) (.+?)")):
+        match = re.fullmatch(rf"(.+?)(?: {_FIND})?", match[1])
+    if match:
+        topic = _strip(match[1] or "")
+        if re.fullmatch(rf"{_THIS}|topic", topic):
+            topic = ""
+        return [("player.search", {"source": "youtube", "query": topic})]
+    what = rf"(?:{_SONG}|videos?|lectures?|player)"
+    if full(
+        rf"(?:pause|stop|roko)(?: the| my)? {what}|{what} (?:pause|stop|roko|rok do|band)(?: ?karo| ?do)?"
+    ):
+        return [("player.control", {"op": "pause"})]
+    if full(rf"(?:play|resume)(?: the| my)? (?:videos?|lectures?|player)|(?:videos?|lectures?) {_PLAY}"):
+        return [("player.control", {"op": "play"})]
+    if full(rf"(?:next|skip|agla)(?: the| this)? {what}(?: {_PLAY})?"):
+        return [("player.control", {"op": "next"})]
+    if full(
+        rf"(?:what(?:'s| is) (?:now )?playing|now playing|kaunsa {_SONG} chal raha hai|kya chal raha hai)"
+    ):
+        return [("player.now_playing", {})]
+    if full(rf"(?:(?:koi|ek|some|a|the|my|achh?a) )*{_SONG} {_PLAY}") or full(
+        rf"(?:play|start|resume)(?: (?:some|a|the|my))* {_SONG}"
+    ):
+        return [("player.music", {})]
+    if match := full(rf"(.+?)(?: (?:ka|ke|wala))? {_SONG} {_PLAY}") or full(rf"play (.+?) {_SONG}"):
+        return [("player.music", {"query": _strip(match[1])})]
+    if match := full(rf"play (?:the )?{_SONG} (.+)"):
+        return [("player.music", {"query": _strip(match[1])})]
+    if match := full(r"(?:open|play) (?:result|number) (\d{1,2})|(\d{1,2}) number (?:kholo|chalao)"):
+        pick = int(match[1] or match[2])
+        return [("player.open", {"pick": pick})] if 1 <= pick <= 12 else []
+    return []
 
 
 def _strip(words: str) -> str:
@@ -132,6 +183,8 @@ def parse(message: str) -> list[Step]:
         return [("look.undo", {})]
     if match := full(r"(?:today is a |aaj )?bad day(?: mode)?(?: (on|off))?"):
         return [("guard.bad_day", {"active": match[1] != "off"})]
+    if player := _player(low):
+        return player
     if match := full(rf"(?:{_OPEN} )?(?:(?:me|the|my) )*(.+?)(?: screen)?(?: kholo| dikhao| pe chalo)?"):
         asked_to_open = low != match[1]
         for screen, names in SCREENS.items():

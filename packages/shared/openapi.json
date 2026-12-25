@@ -7523,9 +7523,22 @@
                 "type": "string"
               },
               {
+                "enum": [
+                  "search",
+                  "start",
+                  "music",
+                  "open",
+                  "play",
+                  "next",
+                  "now"
+                ],
+                "type": "string"
+              },
+              {
                 "type": "null"
               }
             ],
+            "description": "For the timer, or for the player (pause is both)",
             "title": "Op"
           },
           "page": {
@@ -7538,6 +7551,29 @@
               }
             ],
             "title": "Page"
+          },
+          "pick": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Place in the last player search, from 1",
+            "title": "Pick"
+          },
+          "query": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Query"
           },
           "question_id": {
             "anyOf": [
@@ -7575,15 +7611,42 @@
             ],
             "title": "Screen"
           },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "youtube",
+                  "music"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
           "type": {
             "enum": [
               "navigate",
               "open_book",
               "timer",
-              "open_question"
+              "open_question",
+              "player"
             ],
             "title": "Type",
             "type": "string"
+          },
+          "video_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Id"
           }
         },
         "required": [
