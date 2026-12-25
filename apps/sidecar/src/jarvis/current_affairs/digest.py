@@ -285,7 +285,7 @@ def headlines(
     return with_details(conn, rows)
 
 
-def with_details(conn: sqlite3.Connection, rows: Iterable[sqlite3.Row]) -> list[Headline]:
+def with_details(conn: sqlite3.Connection, rows: Iterable[sqlite3.Row | dict]) -> list[Headline]:
     """Add the feed summary and the owner's topic links. Rows need source_id, url_key, url, title, date."""
     fetched = load_setting(conn, FETCHED_KEY)
     found = []
@@ -468,6 +468,18 @@ def day_stories(
     digest_ai.apply(conn, stories, index)
     stories.sort(key=lambda story: -story.score)
     return stories
+
+
+def rank(conn: sqlite3.Connection, rows: Iterable[sqlite3.Row | dict]) -> dict[str, tuple[int, str]]:
+    """Relevance and reason per `source_id:url_key`, for a list that shows headlines one by one."""
+    from jarvis.current_affairs import digest_ai
+
+    alone = [Story(lead=item, members=[item], linked=item.linked) for item in with_details(conn, rows)]
+    index = SyllabusIndex(conn)
+    for story in alone:
+        score(story, index)
+    digest_ai.apply(conn, alone, index)
+    return {story.lead.key: (story.score, story.reason) for story in alone}
 
 
 def _source(sources: dict[str, Source], item: Headline) -> DailySource:

@@ -501,3 +501,29 @@ def test_two_quizzes_at_once_keep_the_first(app):
 
     app.script.replies = [slow]
     assert quiz(app, use_ai=True)["quiz_id"] == first["quiz_id"]
+
+
+# --- The reading timer ----------------------------------------------------------------------------
+
+
+def test_timer_puts_relevant_items_first_and_keeps_all(app):
+    app.news("Supreme Court hears petition", hour=1)
+    app.news("Minister opens a new building", hour=5)
+    app.news(DISASTER, hour=2)
+    for day in (DAY, None):
+        window = app.call("GET", "/reading")
+        body = {"day": day}
+        if window:
+            app.call("POST", "/reading/finish", {"session_id": window["id"], "revision": window["revision"]})
+            window = app.call("GET", "/reading")
+            body |= {"replace_session_id": window["id"], "replace_revision": window["revision"]}
+        items = app.call("POST", "/reading", body, 201)["items"]
+        assert [i["relevance"] for i in items] == [3, 2, 1] and all(i["reason"] for i in items)
+
+
+def test_busy_day_window_keeps_its_most_relevant_fifty(app):
+    app.news("Supreme Court hears petition", hour=0)
+    for n in range(55):
+        app.news(f"Minister visits town number {n}", hour=5)
+    items = app.call("POST", "/reading", {"day": DAY}, 201)["items"]
+    assert len(items) == 50 and items[0]["title"] == "Supreme Court hears petition"

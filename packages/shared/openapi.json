@@ -17390,6 +17390,16 @@
             "title": "Published At",
             "type": "string"
           },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "relevance": {
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Relevance",
+            "type": "integer"
+          },
           "reviewed": {
             "title": "Reviewed",
             "type": "boolean"
@@ -17421,7 +17431,9 @@
           "source_name",
           "published_at",
           "reviewed",
-          "note"
+          "note",
+          "relevance",
+          "reason"
         ],
         "title": "ReadingItem",
         "type": "object"

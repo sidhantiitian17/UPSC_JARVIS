@@ -12398,6 +12398,10 @@ export interface components {
             provenance: "owner_supplied_snapshot";
             /** Published At */
             published_at: string;
+            /** Reason */
+            reason: string;
+            /** Relevance */
+            relevance: number;
             /** Reviewed */
             reviewed: boolean;
             /** Source Id */
