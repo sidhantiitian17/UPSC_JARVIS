@@ -353,7 +353,8 @@ def test_last_sixty_rolls_over_at_ist_midnight(kit):
     # UTC date is still 2026-11-05, so override must reject it in favor of IST date 2026-11-06.
     assert kit.c.put("/planner/last-60", json={"day": "2026-11-05", "normal_plan": True}).status_code == 409
     assert kit.ok("PUT", "/last-60", day="2026-11-06", normal_plan=True)["overridden_today"] is True
-    assert json.loads(kit.conn.execute("select value_json from setting where key='plan:2026-11-05'").fetchone()[0]) == committed
+    saved_row = kit.conn.execute("select value_json from setting where key='plan:2026-11-05'").fetchone()
+    assert json.loads(saved_row[0]) == committed
 
 
 def missed_yesterday(kit):
