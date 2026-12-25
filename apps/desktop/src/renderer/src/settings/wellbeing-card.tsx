@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
+  DEFAULT_WELLBEING_SETTINGS,
   WELLBEING_MAX_INTERVAL_MINUTES,
   WELLBEING_MIN_INTERVAL_MINUTES,
   normalizeWellbeingSettings,
@@ -8,35 +9,51 @@ import {
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 
-export const WELLBEING_STORAGE_KEY = 'jarvis.wellbeing.v1'
-
-function loadWellbeingSettings(): WellbeingSettings {
-  try {
-    const raw = window.localStorage.getItem(WELLBEING_STORAGE_KEY)
-    return normalizeWellbeingSettings(raw ? JSON.parse(raw) : undefined)
-  } catch {
-    return normalizeWellbeingSettings(undefined)
-  }
-}
-
-function saveWellbeingSettings(next: unknown): WellbeingSettings {
-  const clean = normalizeWellbeingSettings(next)
-  try {
-    window.localStorage.setItem(WELLBEING_STORAGE_KEY, JSON.stringify(clean))
-  } catch {
-    /* ignore quota/storage errors; state remains safe */
-  }
-  return clean
-}
-
 export function WellbeingCard(): React.JSX.Element {
-  const [settings, setSettings] = useState<WellbeingSettings>(() => loadWellbeingSettings())
+  const [settings, setSettings] = useState<WellbeingSettings>({ ...DEFAULT_WELLBEING_SETTINGS })
+  const [loaded, setLoaded] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-  const handleSave = (): void => {
-    const clean = saveWellbeingSettings(settings)
-    setSettings(clean)
-    setSaved(true)
+  useEffect(() => {
+    const bridge = window.jarvis?.ext?.wellbeing
+    if (!bridge) {
+      setLoaded(true)
+      return
+    }
+    let alive = true
+    bridge
+      .get()
+      .then((raw) => {
+        if (alive) setSettings(normalizeWellbeingSettings(raw))
+      })
+      .catch(() => {
+        if (alive) setError('Could not load wellbeing settings.')
+      })
+      .finally(() => {
+        if (alive) setLoaded(true)
+      })
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  const handleSave = async (): Promise<void> => {
+    const bridge = window.jarvis?.ext?.wellbeing
+    const clean = normalizeWellbeingSettings(settings)
+    if (!bridge) {
+      setError('Wellbeing background service is unavailable.')
+      return
+    }
+    try {
+      const updated = await bridge.save(clean)
+      setSettings(normalizeWellbeingSettings(updated))
+      setError(null)
+      setSaved(true)
+    } catch {
+      setSaved(false)
+      setError('Could not save wellbeing settings.')
+    }
   }
 
   return (
@@ -51,6 +68,7 @@ export function WellbeingCard(): React.JSX.Element {
         <input
           type="checkbox"
           checked={settings.enabled}
+          disabled={!loaded}
           onChange={(e) => {
             setSaved(false)
             setSettings((prev) => ({ ...prev, enabled: e.target.checked }))
@@ -65,6 +83,7 @@ export function WellbeingCard(): React.JSX.Element {
           min={WELLBEING_MIN_INTERVAL_MINUTES}
           max={WELLBEING_MAX_INTERVAL_MINUTES}
           value={settings.intervalMinutes}
+          disabled={!loaded}
           onChange={(e) => {
             setSaved(false)
             setSettings((prev) => ({ ...prev, intervalMinutes: Number(e.target.value) }))
@@ -72,8 +91,11 @@ export function WellbeingCard(): React.JSX.Element {
           className="min-h-10 w-28 rounded-lg border border-line bg-app-bg px-3"
         />
       </label>
+      {error && <p className="text-sm text-red-500">{error}</p>}
       <div className="flex items-center gap-3">
-        <Button onClick={handleSave}>Save wellbeing</Button>
+        <Button disabled={!loaded} onClick={() => void handleSave()}>
+          Save wellbeing
+        </Button>
         {saved && <span className="text-sm text-muted">Saved.</span>}
       </div>
     </Card>

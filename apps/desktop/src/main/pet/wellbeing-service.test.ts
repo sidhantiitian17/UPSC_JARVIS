@@ -160,4 +160,30 @@ describe('wellbeing service (M12.10)', () => {
     expect(svc.isRunning()).toBe(false)
     expect(cleared).toBe(1)
   })
+
+  it('persists settings to disk and restores enabled state after restart', async () => {
+    const { mkdtempSync, rmSync } = await import('node:fs')
+    const { tmpdir } = await import('node:os')
+    const { join } = await import('node:path')
+    const { createWellbeingStore } = await import('./wellbeing-store')
+    const dir = mkdtempSync(join(tmpdir(), 'jarvis-wb-'))
+    try {
+      const store1 = createWellbeingStore(dir)
+      expect(store1.load()).toEqual({
+        enabled: false,
+        intervalMinutes: WELLBEING_DEFAULT_INTERVAL_MINUTES
+      })
+      store1.save({ enabled: true, intervalMinutes: 25 })
+
+      // Simulate restart with a fresh store + service instance.
+      const transport = fakeTransport()
+      const store2 = createWellbeingStore(dir)
+      const svc2 = createWellbeingService({ transport, initial: store2.load() })
+      expect(svc2.getSettings()).toEqual({ enabled: true, intervalMinutes: 25 })
+      expect(await svc2.tick()).toBe(true)
+      expect(transport.calls.react).toEqual(['waving'])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })
