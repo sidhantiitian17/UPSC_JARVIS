@@ -140,10 +140,22 @@ it.each(['success', 'unavailable', 'discard'])('handles opted-in analysis: %s', 
   expect(await screen.findByText('Um, yes.')).toBeVisible()
   fireEvent.click(screen.getByText('Coaching report'))
   expect(screen.getByText(/Practice score: 0\/100/)).toBeVisible()
+  const api = vi.fn().mockResolvedValue({ status: 503, body: {} })
+  Object.assign(window.jarvis, { api })
+  fireEvent.click(screen.getByText('Save and check transcript'))
+  expect(api).toHaveBeenCalledWith(
+    expect.objectContaining({
+      method: 'POST',
+      path: '/interview/answers',
+      body: expect.objectContaining({ answer: 'Um, yes.', source: 'spoken' })
+    })
+  )
+  expect(await screen.findByRole('alert')).toBeVisible()
   expect(screen.getByText(/Camera unavailable/)).toBeVisible()
   expect(screen.getByText(/60 wpm.*1 pauses.*1 fillers.*12 Hz/)).toBeVisible()
   expect(screen.getByLabelText('Private answer draft')).toHaveValue('')
   fireEvent.click(screen.getByText('Discard recording'))
   expect(screen.queryByText('Um, yes.')).toBeNull()
   expect(screen.getByText(/Practice score: unavailable/)).toBeVisible()
+  expect(screen.queryByText('Save and check transcript')).toBeNull()
 })

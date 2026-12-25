@@ -28,7 +28,7 @@ from jarvis.pyq import (
 )
 from jarvis.pyq.importer import import_dataset
 from jarvis.pyq.insights import practice_insights
-from jarvis.pyq.provenance import owner_answer, question_revision
+from jarvis.pyq.provenance import question_revision
 from jarvis.pyq.service import (
     PyqError,
     get_question,
@@ -952,7 +952,9 @@ def build_router(state: AppState) -> APIRouter:
     def one(qid: str, review_revision: Annotated[str | None, Query(pattern="^[0-9a-f]{64}$")] = None) -> dict:
         def read() -> dict:
             q = get_question(state.conn, qid)
-            if review_revision and (review_revision != question_revision(q) or owner_answer(q) is None):
+            # The revision covers the prompt, source, status and recorded answer. Whether the answer was
+            # verified is for practice and review to check: Explore also lists unverified questions.
+            if review_revision and review_revision != question_revision(q):
                 raise HTTPException(status_code=409, detail="The original PYQ edition has changed.")
             return q
 

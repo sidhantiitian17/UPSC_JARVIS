@@ -68,9 +68,12 @@ Feature: Marks on the page, time per page and PYQs of a range
   # PYQs of a range
   Scenario: PYQs that link to a range before it is started
     Given paragraphs in the chosen pages are mapped by the owner to syllabus topics
-    When the owner has not started a session yet
+    When the owner explicitly checks up to 12 pages in the loaded edition
     Then the number of different PYQs with an accepted tag on those topics is shown, with each topic
-    And suggested tags, failed questions and changed sources are not counted
+    And only verified Prelims GS I questions with an owner answer and a current accepted tag/link count
+    And stale or ambiguous mappings are omitted and reported; bounded results are labelled
+    And no answer, revision, score, reminder or study credit is produced
+    And changed bytes, incomplete indexed pages and a wrong edition are refused
 
   Scenario: Nothing is mapped in the range
     Then "Not enough data" is shown instead of a zero

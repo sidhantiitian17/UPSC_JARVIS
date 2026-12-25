@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { BookComparison } from './book-comparison'
 
+vi.mock('../gate/gate-host', () => ({ useGate: () => ({ privacyRevision: 0 }) }))
 vi.mock('./split-view/split-view', () => ({
   SplitView: ({ panes }: { panes: { title: string; page: number }[] }) => (
     <div>{panes.map((pane) => `${pane.title} p${pane.page}`).join(' | ')}</div>
@@ -55,16 +56,20 @@ it('compares only selected books and opens only a rechecked exact passage', asyn
     target: { value: 'canal' }
   })
   expect(api).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: 'Compare selected books' }))
-  expect(await screen.findByText(p.quote)).toBeInTheDocument()
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Compare selected books' }))
+  })
+  expect(screen.getByText(p.quote)).toBeInTheDocument()
   expect(api).toHaveBeenCalledWith({
     method: 'POST',
     path: '/library/compare',
     body: { document_ids: [1, 2], query: 'canal' }
   })
   expect(screen.getByText(/no lexical candidate/i)).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Recheck and open page 2' }))
-  await waitFor(() => expect(onOpen).toHaveBeenCalledWith(p))
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Recheck and open page 2' }))
+  })
+  expect(onOpen).toHaveBeenCalledWith(p)
   expect(api).toHaveBeenLastCalledWith({
     method: 'POST',
     path: '/library/compare/recheck',
@@ -75,8 +80,10 @@ it('compares only selected books and opens only a rechecked exact passage', asyn
     }
   })
   changed = true
-  fireEvent.click(screen.getByRole('button', { name: 'Recheck and open page 2' }))
-  await screen.findByRole('alert')
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Recheck and open page 2' }))
+  })
+  expect(screen.getByRole('alert')).toBeInTheDocument()
   expect(onOpen).toHaveBeenCalledTimes(1)
 })
 
@@ -104,7 +111,7 @@ it('opens two found passages side by side', async () => {
       }
     }))
   })
-  render(
+  const view = render(
     <BookComparison
       docs={[
         { id: 1, title: 'One' },
@@ -118,7 +125,13 @@ it('opens two found passages side by side', async () => {
   fireEvent.change(screen.getByLabelText('Comparison topic or question'), {
     target: { value: 'canal' }
   })
-  fireEvent.click(screen.getByRole('button', { name: 'Compare selected books' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'View pages side by side' }))
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Compare selected books' }))
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'View pages side by side' }))
   expect(screen.getByText('One p2 | Two p7')).toBeInTheDocument()
+  expect(screen.queryByText('quote 1')).not.toBeInTheDocument()
+  view.rerender(<BookComparison docs={[{ id: 1, title: 'One' }]} onOpen={vi.fn()} />)
+  expect(screen.queryByText('One p2 | Two p7')).not.toBeInTheDocument()
+  expect(screen.queryByText('quote 1')).not.toBeInTheDocument()
 })

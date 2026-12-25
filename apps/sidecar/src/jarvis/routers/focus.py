@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from jarvis.focus.service import add_samples, local_date, summary
+from jarvis.focus.service import add_samples, day_hours, local_date, summary
 from jarvis.state import AppState
 
 
@@ -31,6 +32,17 @@ class SamplesIn(BaseModel):
 
 class StoredOut(BaseModel):
     stored: int
+
+
+class FocusHourSeconds(BaseModel):
+    study: int
+    neutral: int
+    distraction: int
+
+
+class FocusDayView(BaseModel):
+    enabled: bool
+    hours: list[FocusHourSeconds]
 
 
 class DayOut(BaseModel):
@@ -73,6 +85,12 @@ def build_router(state: AppState) -> APIRouter:
             if not enabled():
                 raise HTTPException(status_code=409, detail="Focus Guard is off, so no samples are stored.")
             return {"stored": add_samples(state.conn, [s.model_dump() for s in body.samples])}
+
+    @router.get("/day", response_model=FocusDayView)
+    def get_day(day: date) -> dict:
+        with state.lock:
+            active = enabled()
+            return {"enabled": active, "hours": day_hours(state.conn, day) if active else []}
 
     @router.get("/summary", response_model=FocusSummaryOut)
     def get_summary(days: int = Query(7, ge=1, le=31)) -> dict:

@@ -39,3 +39,15 @@ Feature: XP, levels, streaks and freezes
     Then both raw XP awards remain in the level total and legacy XP is identified
     And only the source-checked gate earns evidence-backed streak minutes, coverage or time-share signals
     And new vault summaries label the legacy result without rewriting it
+
+  Scenario: Weekly verified-work quests and permanent badge
+    Given a new local calendar week
+    When the owner opens weekly quests
+    Then distinct checked days, checked gates and checked minutes use only retained valid receipts
+    And legacy, skipped, impossible and future receipts do not count
+    And an earned badge can be explicitly claimed once and remains visible in later weeks
+    And deliberate study-history deletion clears the achievement
+
+  Scenario: Journey map distinguishes unconfigured targets
+    Given a paper has no configured page target
+    Then its progress is shown as unknown rather than zero percent

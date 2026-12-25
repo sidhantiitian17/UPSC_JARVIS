@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { getProgress } from '../api/client'
+import { useGate } from '../gate/gate-host'
 import { Button } from '../components/ui/button'
 import { contrastRatio } from '../lib/contrast'
 
@@ -44,6 +46,69 @@ const fontFamily: Record<Font, string> = {
   noto: 'Noto Sans Devanagari, sans-serif',
   'source-serif': 'Source Serif 4 Variable, Georgia, serif',
   mono: 'ui-monospace, monospace'
+}
+
+const earnedAccents = [
+  { name: 'Jade', level: 2, colors: ['#70CBA9', '#17634D'] },
+  { name: 'Sunrise', level: 3, colors: ['#F3AF64', '#7B390B'] }
+]
+
+function EarnedAccents({
+  busy,
+  palette,
+  choose
+}: {
+  busy: boolean
+  palette: Record<CoreColor, string>
+  choose: (color: string) => void
+}): React.JSX.Element {
+  const [level, setLevel] = useState<number | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(false)
+  async function load(): Promise<void> {
+    setLoading(true)
+    setError(false)
+    setLevel(null)
+    try {
+      const progress = await getProgress()
+      if (!Number.isSafeInteger(progress.level) || progress.level < 1)
+        throw Error('Level unavailable')
+      setLevel(progress.level)
+    } catch {
+      setError(true)
+    } finally {
+      setLoading(false)
+    }
+  }
+  return (
+    <section aria-label="Earned accents" className="space-y-2">
+      <Button type="button" disabled={busy || loading} onClick={() => void load()}>
+        Check unlocked accents
+      </Button>
+      {error && (
+        <p role="status">Could not check your level. Custom colours are still available.</p>
+      )}
+      {level !== null &&
+        earnedAccents.map(({ name, level: required, colors: candidates }) => {
+          const pick = candidates.find((color) =>
+            (['bg', 'surface', 'surface2'] as const).every(
+              (key) => HEX.test(palette[key]) && contrastRatio(color, palette[key]) >= 4.5
+            )
+          )
+          return (
+            <Button
+              key={name}
+              type="button"
+              disabled={busy || required > level || !pick}
+              onClick={() => pick && choose(pick)}
+            >
+              {name}
+              {required > level ? ` (level ${required})` : !pick ? ' (contrast unavailable)' : ''}
+            </Button>
+          )
+        })}
+    </section>
+  )
 }
 
 function minimumContrast(theme: Theme, foreground: 'fg' | 'accent'): number {
@@ -139,6 +204,7 @@ export function ThemeDesign({
         >)
       : coreDefaults
   )
+  const gate = useGate()
   const valid = mode !== 'custom' || coreColors.every((key) => HEX.test(palette[key]))
   function submit(): void {
     if (!valid || busy) return
@@ -163,6 +229,17 @@ export function ThemeDesign({
         Choose local appearance preferences. Colors must keep text and accent contrast at least
         4.5:1 against all surfaces. Only an approved preview changes the app.
       </p>
+      {!gate.privacyPending && !gate.privacyUncertain && !gate.annotationsLocked && (
+        <EarnedAccents
+          key={gate.privacyRevision}
+          busy={busy}
+          palette={palette}
+          choose={(accent) => {
+            setMode('custom')
+            setPalette((current) => ({ ...current, accent }))
+          }}
+        />
+      )}
       <div className="grid gap-2 sm:grid-cols-3">
         <label className="block text-sm">
           Theme mode

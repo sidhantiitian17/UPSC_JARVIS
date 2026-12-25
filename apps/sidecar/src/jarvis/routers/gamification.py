@@ -1,9 +1,11 @@
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel
 
+from jarvis.db.migrate import transaction
 from jarvis.gamification.service import progress
+from jarvis.gamification.weekly import claim_weekly_badge, weekly_quests
 from jarvis.state import AppState
 
 
@@ -22,6 +24,7 @@ class Comeback(BaseModel):
 
 class ProgressOut(BaseModel):
     xp_total: int
+    xp_spent: int = 0
     legacy_xp_total: int = 0
     source_checked_xp_total: int = 0
     level: int
@@ -39,6 +42,19 @@ class ProgressOut(BaseModel):
     events: list[Event]
 
 
+class WeeklyQuest(BaseModel):
+    key: str
+    target: int
+    done: int
+
+
+class WeeklyQuestsOut(BaseModel):
+    week_start: str
+    quests: list[WeeklyQuest]
+    badge_earned: bool
+    claimable: bool
+
+
 def build_router(state: AppState) -> APIRouter:
     router = APIRouter(tags=["gamification"])
 
@@ -46,5 +62,20 @@ def build_router(state: AppState) -> APIRouter:
     def get_progress() -> dict:
         with state.lock:
             return progress(state.conn)
+
+    @router.get("/gamification/weekly-quests", response_model=WeeklyQuestsOut)
+    def get_weekly_quests(response: Response) -> dict:
+        response.headers["Cache-Control"] = "no-store"
+        with state.lock:
+            return weekly_quests(state.conn)
+
+    @router.post("/gamification/weekly-quests/claim", response_model=WeeklyQuestsOut)
+    def claim_badge(response: Response) -> dict:
+        response.headers["Cache-Control"] = "no-store"
+        with state.lock, transaction(state.conn):
+            result = claim_weekly_badge(state.conn)
+            if result is None:
+                raise HTTPException(409, "Complete the weekly quests to claim this badge.")
+            return result
 
     return router
