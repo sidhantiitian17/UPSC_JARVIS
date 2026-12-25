@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { OpinionBank } from '../opinions/opinion-bank'
 import { InterviewMic } from '../interview/interview-mic'
+import { InterviewCamera } from '../interview/interview-camera'
 import { HomeStateInterviewPack } from '../interview/home-state-pack'
 import { AdaptiveInterviewPanel } from '../interview/adaptive-panel'
 import {
@@ -121,6 +122,7 @@ export function InterviewScreen(): React.JSX.Element {
             </p>
           </div>
           <InterviewMic question={rehearsal.position} />
+          <InterviewCamera question={rehearsal.position} />
           <div className="mt-5 flex flex-wrap gap-2">
             {rehearsal.position + 1 < rehearsal.questions.length && (
               <button
