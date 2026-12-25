@@ -448,10 +448,43 @@ function FocusGuardCard({
   onError: (m: string) => void
 }): React.JSX.Element {
   const [enabled, setEnabled] = useState(settings.focus_guard_enabled)
+  const [doomscroll, setDoomscroll] = useState(settings.doomscroll_enabled)
+  const [rulesText, setRulesText] = useState(
+    settings.focus_app_rules.map((r) => `${r.app} = ${r.category}`).join('\n')
+  )
+  const [rulesError, setRulesError] = useState<string | null>(null)
   const save = async (): Promise<void> => {
+    const rules: { app: string; category: 'study' | 'neutral' | 'distraction' }[] = []
+    for (const line of rulesText.split('\n')) {
+      const trimmed = line.trim()
+      if (!trimmed) continue
+      const match = /^(.+?)\s*=\s*(study|neutral|distraction)$/i.exec(trimmed)
+      if (!match || match[1].trim().length > 80) {
+        setRulesError(
+          `Could not read "${trimmed}". Use one app per line, like: Steam = distraction`
+        )
+        return
+      }
+      rules.push({
+        app: match[1].trim(),
+        category: match[2].toLowerCase() as 'study' | 'neutral' | 'distraction'
+      })
+    }
+    if (rules.length > 50) {
+      setRulesError('At most 50 app rules.')
+      return
+    }
+    setRulesError(null)
     try {
-      onSaved(await putSettings({ focus_guard_enabled: enabled }))
+      onSaved(
+        await putSettings({
+          focus_guard_enabled: enabled,
+          doomscroll_enabled: doomscroll,
+          focus_app_rules: rules
+        })
+      )
       await window.jarvis?.focus?.setEnabled(enabled)
+      await window.jarvis?.focus?.sync?.()
     } catch (e) {
       onError(describeError(e))
     }
@@ -478,6 +511,35 @@ function FocusGuardCard({
         />
         Turn on Focus Guard
       </label>
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={doomscroll}
+          onChange={(e) => setDoomscroll(e.target.checked)}
+          aria-label="Doomscroll detector"
+        />
+        <span>
+          Turn on the doomscroll detector (separate opt-in). It also watches during the planned
+          study window from your daily plan, even before a focus block starts, so planned-versus-
+          actual distraction shows in Insights. Same storage: category and app name only, on this PC
+          only.
+        </span>
+      </label>
+      <label className="flex flex-col gap-1 text-sm">
+        Your app rules (one per line, they win over the built-in rules)
+        <textarea
+          className="min-h-20 rounded-md border border-line bg-transparent p-2 text-sm"
+          value={rulesText}
+          onChange={(e) => setRulesText(e.target.value)}
+          placeholder={'Steam = distraction\nAnki = study'}
+          aria-label="Custom app rules"
+        />
+      </label>
+      {rulesError && (
+        <p role="alert" className="text-sm">
+          {rulesError}
+        </p>
+      )}
       <div>
         <Button onClick={save} aria-label="Save Focus Guard">
           Save
@@ -648,7 +710,7 @@ export function SettingsScreen(): React.JSX.Element {
 
       {settings && (
         <FocusGuardCard
-          key={String(settings.focus_guard_enabled)}
+          key={`${settings.focus_guard_enabled}-${settings.doomscroll_enabled}-${JSON.stringify(settings.focus_app_rules)}`}
           settings={settings}
           onSaved={setSettings}
           onError={setError}

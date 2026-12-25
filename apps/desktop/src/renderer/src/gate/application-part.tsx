@@ -21,15 +21,23 @@ export function useApplicationPart(sessionId: number, enabled: boolean): Applica
   useEffect(() => {
     if (!enabled) return
     let alive = true
+    let failures = 0
     let timer: ReturnType<typeof setTimeout> | undefined
     const check = (): void => {
       prepareApplication(sessionId)
         .then((next) => {
           if (!alive) return
+          failures = 0
           setPart(next)
           if (next.state === 'preparing') timer = setTimeout(check, POLL_MS)
         })
-        .catch(() => undefined)
+        .catch(() => {
+          // A busy sidecar must not silently drop the part: retry a few times.
+          if (alive && failures < 3) {
+            failures += 1
+            timer = setTimeout(check, POLL_MS)
+          }
+        })
     }
     check()
     return () => {
@@ -51,6 +59,7 @@ function QuestionCard({
   const [reported, setReported] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [lastChoice, setLastChoice] = useState<number | null>(null)
   const run = async (work: () => Promise<void>): Promise<void> => {
     setBusy(true)
     setFailed(false)
@@ -73,8 +82,8 @@ function QuestionCard({
     <li className="flex flex-col gap-3 rounded-lg border border-line p-4">
       <p className="text-xs text-muted">
         {question.kind === 'application'
-          ? 'Written by AI and checked against one exact quote. It can still be wrong.'
-          : 'Source-text blank from the pages you read.'}
+          ? 'Application question · not scored. Written by AI and checked against one exact quote. It can still be wrong.'
+          : 'Source-text blank · not scored. From the pages you read.'}
       </p>
       <p>{question.stem}</p>
       <div role="group" aria-label="Options" className="flex flex-col gap-2">
@@ -84,11 +93,12 @@ function QuestionCard({
             className="justify-start text-left"
             disabled={busy || answer !== null}
             aria-pressed={answer?.chosen_index === i}
-            onClick={() =>
+            onClick={() => {
+              setLastChoice(i)
               void run(async () =>
                 setAnswer(await api<Answer>('POST', `${url}/answer`, { chosen_index: i }))
               )
-            }
+            }}
           >
             {option}
           </Button>
@@ -111,9 +121,25 @@ function QuestionCard({
         </div>
       )}
       {failed && (
-        <p role="alert" className="text-sm text-danger">
-          That was not saved. The source may have changed. Try again or continue.
-        </p>
+        <div className="flex items-center gap-2">
+          <p role="alert" className="text-sm text-danger">
+            That was not saved. The source may have changed. Try again or continue.
+          </p>
+          {lastChoice !== null && answer === null && (
+            <Button
+              disabled={busy}
+              onClick={() =>
+                void run(async () =>
+                  setAnswer(
+                    await api<Answer>('POST', `${url}/answer`, { chosen_index: lastChoice })
+                  )
+                )
+              }
+            >
+              Retry saving
+            </Button>
+          )}
+        </div>
       )}
       <Button
         className="self-start"

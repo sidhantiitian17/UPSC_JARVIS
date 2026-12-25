@@ -53,5 +53,7 @@ None (`docs/architecture.md`, `agents/project/*`).
 
 | WU-P01-016c | Static packaged distribution preflight | Inspect explicit local staging, PE/ELF header/config/migration/notice checks, bounded SHA-256 inventory, optional non-overwriting manifest | Python preflight + documentation | 016b | Synthetic headers, malformed resources, bounds, no execution; actual installer pending | ready-for-review | this commit |
 
+| WU-P01-017 | Prompt regression guard (M1.12) | Golden cases must name the exact prompt_version their task sends (mains/essay fixtures fixed from `v1` to `mains-eval-v1-remarks`); checked-in prompt-manifest hash fails offline PR CI on silent prompt/schema/version change; live eval only in scheduled/manual `prompt-eval.yml`, never a PR gate | llm tasks/evals, golden fixtures, workflow | 008 | 4 RED→GREEN regressions in test_golden.py; check-workflows; no live provider run | ready-for-review | this commit |
+
 ## Verification Strategy
 Per WU: scoped tests + lint/typecheck of the touched surface. Phase closeout: full `pnpm verify`, CI green, manual launch checklist (window opens, Test AI works, restart persists settings).

@@ -41,6 +41,7 @@ Any channel lists, any bypass of protections.
 | WU-P07-007 | Explicit vault dashboard snapshot (M5.7 bounded) | Show exact aggregate Markdown before writing; bind preview to current metric values and vault identity; create without replacing owner files | Existing vault writer and study metrics, sidecar API and Settings | P02 vault mirror and P03 dashboard | Missing API/UI RED, focused actual FastAPI/SQLite/filesystem and rendered Settings GREEN; no Obsidian runtime or Windows sign-off | ready-for-review | this WU |
 
 | WU-P07-007a | Preserve vault publication result across cleanup failures | Report saved snapshot or original refusal accurately; retain and disclose staging if path fallback no longer points to original folder | Vault writer, Settings receipt and focused regressions | 007 | Three cleanup cases RED→GREEN, 23 backend + 18 Settings tests; no Windows claim | ready-for-review | this WU |
+| WU-P07-008 | Live vault dashboard (M5.7 remainder) | Opt-in Dataview DQL note + auto-refreshed data note under a sealed managed-file protocol; snapshot limits unchanged (aggregate only, exact preview, owner files never replaced); no migration | Sidecar vault/API, Settings card, generated API types | 007 | Failing live tests RED→GREEN, focused backend + Settings tests; no Obsidian runtime or Windows sign-off | ready-for-review | this WU |
 
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.

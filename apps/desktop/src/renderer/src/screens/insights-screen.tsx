@@ -52,6 +52,7 @@ export function InsightsScreen(): React.JSX.Element {
   const [focus, setFocus] = useState<FocusSummary | null>(null)
   const [pyq, setPyq] = useState<PyqDrift | null>(null)
   const [driftUnavailable, setDriftUnavailable] = useState(false)
+  const [driftLevel, setDriftLevel] = useState<'subject' | 'topic' | 'microtheme'>('subject')
 
   useEffect(() => {
     let alive = true
@@ -175,14 +176,47 @@ export function InsightsScreen(): React.JSX.Element {
           </Card>
 
           <Card>
-            <section aria-label="During focus blocks" className="flex flex-col gap-1">
-              <h2 className="text-xl font-semibold">During focus blocks, last 7 days</h2>
-              {focus?.enabled ? (
+            <section aria-label="Focus and doomscroll trend" className="flex flex-col gap-1">
+              <h2 className="text-xl font-semibold">Distraction trend, last 14 days</h2>
+              {focus?.enabled || focus?.doomscroll_enabled ? (
                 <>
                   <p>
                     {focus.totals.study_minutes} min study · {focus.totals.neutral_minutes} min
-                    neutral · {focus.totals.distraction_minutes} min distraction
+                    neutral · {focus.totals.distraction_minutes} min distraction (
+                    {focus.totals.session_distraction_minutes} min in focus blocks,{' '}
+                    {focus.totals.planned_distraction_minutes} min in the planned window)
                   </p>
+                  <ul className="flex flex-col gap-1" aria-label="Distraction minutes per day">
+                    {focus.days.map((d) => {
+                      const max = Math.max(1, ...focus.days.map((x) => x.distraction_minutes))
+                      const w = (m: number): string => `${Math.round((100 * m) / max)}%`
+                      return (
+                        <li
+                          key={d.date}
+                          className="grid grid-cols-[5rem_1fr_12rem] items-center gap-3 text-sm"
+                        >
+                          <span className="text-muted">{d.date.slice(5)}</span>
+                          <span
+                            className="flex h-2 overflow-hidden rounded-full bg-line"
+                            aria-hidden
+                          >
+                            <span
+                              className="h-full bg-accent"
+                              style={{ width: w(d.session_distraction_minutes) }}
+                            />
+                            <span
+                              className="h-full bg-muted"
+                              style={{ width: w(d.planned_distraction_minutes) }}
+                            />
+                          </span>
+                          <span>
+                            {d.distraction_minutes} min distraction ·{' '}
+                            {d.planned_distraction_minutes} planned
+                          </span>
+                        </li>
+                      )
+                    })}
+                  </ul>
                   {focus.top_distraction_apps.length > 0 && (
                     <p className="text-sm text-muted">
                       Most distracting apps:{' '}
@@ -195,7 +229,8 @@ export function InsightsScreen(): React.JSX.Element {
               ) : (
                 <p className="text-sm text-muted">
                   Focus Guard is off. Turn it on in Settings if you want to see where focus blocks
-                  go.
+                  go, or turn on the doomscroll detector there to also watch your planned study
+                  window.
                 </p>
               )}
             </section>
@@ -235,39 +270,164 @@ export function InsightsScreen(): React.JSX.Element {
                 {!pyq.evidence.roster_available && (
                   <p role="status">Current syllabus authority unavailable; no direction alerts.</p>
                 )}
-                <p className="text-sm">{pyq.message}</p>
-                {pyq.alerts.map((a) => (
-                  <p
-                    key={a.subject_id}
-                    role="alert"
-                    className="rounded-lg border border-warning p-2 text-sm"
-                  >
-                    {a.text}
-                  </p>
-                ))}
-                {pyq.rows.length > 0 && (
-                  <table aria-label="Weightage and time" className="w-full text-sm">
-                    <thead>
-                      <tr className="text-left text-muted">
-                        <th>Subject</th>
-                        <th>Share of tagged sample</th>
-                        <th>Share of mapped checked time</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {pyq.rows.map((r) => (
-                        <tr key={r.subject_id}>
-                          <td>{r.title}</td>
-                          <td>
-                            {pyq.evidence.tagged_questions ? `${r.weight_share_pct}%` : 'Unknown'}
-                          </td>
-                          <td>
-                            {pyq.evidence.mapped_minutes ? `${r.time_share_pct}%` : 'Unknown'}
-                          </td>
-                        </tr>
+                {(pyq.levels ?? []).length > 0 && (
+                  <div className="flex gap-2" role="group" aria-label="Direction level">
+                    {(
+                      [
+                        ['subject', 'Subject'],
+                        ['topic', 'Topic'],
+                        ['microtheme', 'Micro-theme']
+                      ] as const
+                    ).map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-pressed={driftLevel === value}
+                        onClick={() => setDriftLevel(value)}
+                        className={
+                          driftLevel === value
+                            ? 'rounded-lg border border-accent px-3 py-1 text-sm font-semibold'
+                            : 'rounded-lg border border-line px-3 py-1 text-sm text-muted'
+                        }
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {(() => {
+                  const selected = (pyq.levels ?? []).find((l) => l.level === driftLevel)
+                  const alerts = selected ? selected.alerts : pyq.alerts
+                  const rows = selected
+                    ? selected.rows.map((r) => ({
+                        id: r.node_id,
+                        title:
+                          r.subject_title && selected.level !== 'subject'
+                            ? `${r.title} (${r.subject_title})`
+                            : r.title,
+                        weight_share_pct: r.weight_share_pct,
+                        time_share_pct: r.time_share_pct
+                      }))
+                    : pyq.rows.map((r) => ({ id: r.subject_id, ...r }))
+                  const tagged = selected
+                    ? selected.evidence.tagged_questions
+                    : pyq.evidence.tagged_questions
+                  const mapped = selected
+                    ? selected.evidence.mapped_minutes
+                    : pyq.evidence.mapped_minutes
+                  return (
+                    <>
+                      <p className="text-sm">{selected ? selected.message : pyq.message}</p>
+                      {selected && selected.level !== 'subject' && (
+                        <p className="text-sm text-muted">
+                          {selected.evidence.tagged_questions} of{' '}
+                          {selected.evidence.eligible_questions} eligible questions tagged at this
+                          level across {selected.evidence.tagged_years} years.{' '}
+                          {selected.evidence.mapped_minutes} mapped of{' '}
+                          {selected.evidence.checked_minutes} checked minutes at this level; each
+                          level abstains on its own evidence.
+                        </p>
+                      )}
+                      {alerts.map((a) => (
+                        <p
+                          key={'node_id' in a ? a.node_id : a.subject_id}
+                          role="alert"
+                          className="rounded-lg border border-warning p-2 text-sm"
+                        >
+                          {a.text}
+                        </p>
                       ))}
-                    </tbody>
-                  </table>
+                      {rows.length > 0 && (
+                        <table aria-label="Weightage and time" className="w-full text-sm">
+                          <thead>
+                            <tr className="text-left text-muted">
+                              <th>
+                                {driftLevel === 'topic'
+                                  ? 'Topic'
+                                  : driftLevel === 'microtheme'
+                                    ? 'Micro-theme'
+                                    : 'Subject'}
+                              </th>
+                              <th>Share of tagged sample</th>
+                              <th>Share of mapped checked time</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {rows.map((r) => (
+                              <tr key={r.id}>
+                                <td>{r.title}</td>
+                                <td>{tagged ? `${r.weight_share_pct}%` : 'Unknown'}</td>
+                                <td>{mapped ? `${r.time_share_pct}%` : 'Unknown'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
+                      {selected && selected.omitted_rows > 0 && (
+                        <p className="text-xs text-muted">
+                          {selected.omitted_rows} more rows not shown.
+                        </p>
+                      )}
+                    </>
+                  )
+                })()}
+                {pyq.mains && (
+                  <section
+                    aria-label="Mains marks-weighted direction"
+                    className="flex flex-col gap-3"
+                  >
+                    <h3 className="text-lg font-semibold">
+                      Mains direction: tagged marks and study time
+                    </h3>
+                    <p className="text-sm text-muted">
+                      Local Mains sample weighted by marks, not official weightage or a prediction.{' '}
+                      {pyq.mains.evidence.tagged_questions} of{' '}
+                      {pyq.mains.evidence.eligible_questions} eligible questions tagged across{' '}
+                      {pyq.mains.evidence.tagged_years} years; {pyq.mains.evidence.total_marks}{' '}
+                      tagged marks; {pyq.mains.evidence.questions_without_marks} questions without
+                      usable marks; {pyq.mains.evidence.duplicate_locator_rows} duplicate locator
+                      rows excluded. {pyq.mains.evidence.mapped_minutes} mapped of{' '}
+                      {pyq.mains.evidence.checked_minutes} checked minutes in the last 28 days.
+                    </p>
+                    <p className="text-sm">{pyq.mains.message}</p>
+                    {pyq.mains.alerts.map((a) => (
+                      <p
+                        key={a.node_id}
+                        role="alert"
+                        className="rounded-lg border border-warning p-2 text-sm"
+                      >
+                        {a.text}
+                      </p>
+                    ))}
+                    {pyq.mains.rows.length > 0 && (
+                      <table aria-label="Mains marks and time" className="w-full text-sm">
+                        <thead>
+                          <tr className="text-left text-muted">
+                            <th>Subject</th>
+                            <th>Share of tagged marks</th>
+                            <th>Share of mapped checked time</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {pyq.mains.rows.map((r) => (
+                            <tr key={r.node_id}>
+                              <td>{r.title}</td>
+                              <td>
+                                {pyq.mains.evidence.total_marks
+                                  ? `${r.marks_share_pct}%`
+                                  : 'Unknown'}
+                              </td>
+                              <td>
+                                {pyq.mains.evidence.mapped_minutes
+                                  ? `${r.time_share_pct}%`
+                                  : 'Unknown'}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                  </section>
                 )}
               </section>
             </Card>

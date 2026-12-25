@@ -61,6 +61,8 @@ function setup(
     exam_date: null,
     pet_mode: 'coach',
     focus_guard_enabled: false,
+    doomscroll_enabled: false,
+    focus_app_rules: [],
     sleep_guard_enabled: true,
     sleep_start: '23:30',
     sleep_end: '05:30',
@@ -152,6 +154,25 @@ function setup(
           body: { detail: 'Study metrics or the vault folder changed. Preview again.' }
         }
       )
+    if (req.method === 'GET' && req.path === '/vault/dashboard/live')
+      return {
+        status: 200,
+        body: {
+          revision: 'b'.repeat(64),
+          dashboard_filename: 'JARVIS/Dashboard.md',
+          dashboard_markdown: '# Live\n```dataview\nTABLE due_cards\n```',
+          data_filename: 'JARVIS/Dashboard data.md',
+          data_markdown: '---\ndue_cards: 3\n---\n# Data'
+        }
+      }
+    if (req.method === 'POST' && req.path === '/vault/dashboard/live')
+      return {
+        status: 200,
+        body: {
+          dashboard_filename: 'JARVIS/Dashboard.md',
+          data_filename: 'JARVIS/Dashboard data.md'
+        }
+      }
     return { status: 404, body: null }
   })
   const secrets = {
@@ -415,7 +436,8 @@ describe('Settings screen', () => {
     const setEnabled = vi.fn(async () => undefined)
     ;(window as unknown as { jarvis: { focus: unknown } }).jarvis.focus = {
       setEnabled,
-      setSession: vi.fn()
+      setSession: vi.fn(),
+      sync: vi.fn(async () => undefined)
     }
     render(<SettingsScreen />)
     const box = await screen.findByRole('checkbox', { name: /focus guard/i })
@@ -428,10 +450,37 @@ describe('Settings screen', () => {
       expect(api).toHaveBeenCalledWith({
         method: 'PUT',
         path: '/settings',
-        body: { focus_guard_enabled: true }
+        body: { focus_guard_enabled: true, doomscroll_enabled: false, focus_app_rules: [] }
       })
     )
     expect(setEnabled).toHaveBeenCalledWith(true)
+  })
+
+  it('doomscroll detector is a separate opt-in and custom app rules are saved', async () => {
+    const { api } = setup()
+    ;(window as unknown as { jarvis: { focus: unknown } }).jarvis.focus = {
+      setEnabled: vi.fn(async () => undefined),
+      setSession: vi.fn(),
+      sync: vi.fn(async () => undefined)
+    }
+    render(<SettingsScreen />)
+    const box = await screen.findByRole('checkbox', { name: /doomscroll detector/i })
+    expect(box).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /focus guard/i })).not.toBeChecked()
+    await userEvent.click(box)
+    await userEvent.type(screen.getByLabelText(/custom app rules/i), 'My Game = distraction')
+    await userEvent.click(screen.getByRole('button', { name: /save focus guard/i }))
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith({
+        method: 'PUT',
+        path: '/settings',
+        body: {
+          focus_guard_enabled: false,
+          doomscroll_enabled: true,
+          focus_app_rules: [{ app: 'My Game', category: 'distraction' }]
+        }
+      })
+    )
   })
 })
 
@@ -538,6 +587,31 @@ describe('vault dashboard snapshot', () => {
     ).findByRole('status')
     expect(receipt).toHaveTextContent('Saved to your vault: JARVIS study dashboard.md')
     expect(receipt).toHaveTextContent('A temporary staging file may remain in the original vault.')
+  })
+
+  it('previews and enables the live Dataview dashboard pair with the exact revision', async () => {
+    const { api } = setup({ picked: '/synthetic/vault' })
+    const user = userEvent.setup()
+    render(<SettingsScreen />)
+    await user.click(await screen.findByRole('button', { name: 'Choose vault folder' }))
+    const panel = screen.getByRole('region', { name: 'Vault dashboard' })
+    const liveButton = within(panel).getByRole('button', { name: 'Preview live dashboard' })
+    await waitFor(() => expect(liveButton).toBeEnabled())
+    expect(api.mock.calls.filter(([req]) => req.path === '/vault/dashboard/live')).toHaveLength(0)
+
+    await user.click(liveButton)
+    expect(await within(panel).findByText(/TABLE due_cards/)).toBeVisible()
+    expect(within(panel).getByText(/due_cards: 3/)).toBeVisible()
+    expect(within(panel).getByText(/Dataview plugin/i)).toBeVisible()
+    await user.click(within(panel).getByRole('button', { name: 'Enable live dashboard' }))
+    expect(api).toHaveBeenCalledWith({
+      method: 'POST',
+      path: '/vault/dashboard/live',
+      body: { revision: 'b'.repeat(64) }
+    })
+    const receipt = await within(panel).findByRole('status')
+    expect(receipt).toHaveTextContent('Live dashboard on: JARVIS/Dashboard.md')
+    expect(receipt).toHaveTextContent('JARVIS/Dashboard data.md')
   })
 })
 

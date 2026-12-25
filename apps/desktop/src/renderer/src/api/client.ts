@@ -68,6 +68,12 @@ export type VaultDashboard = Schemas['DashboardSnapshotOut']
 export const previewVaultDashboard = (): Promise<VaultDashboard> => api('GET', '/vault/dashboard')
 export const saveVaultDashboard = (revision: string): Promise<Schemas['SaveDashboardOut']> =>
   api('POST', '/vault/dashboard', { revision })
+export type LiveVaultDashboard = Schemas['LiveDashboardOut']
+export const previewLiveVaultDashboard = (): Promise<LiveVaultDashboard> =>
+  api('GET', '/vault/dashboard/live')
+export const saveLiveVaultDashboard = (
+  revision: string
+): Promise<Schemas['SaveLiveDashboardOut']> => api('POST', '/vault/dashboard/live', { revision })
 
 export const getSyllabusTree = (): Promise<SyllabusNode[]> => api('GET', '/syllabus/tree')
 export const reloadSyllabus = (): Promise<Schemas['ReloadOut']> => api('POST', '/syllabus/reload')
@@ -138,6 +144,14 @@ export type ReviewStats = Schemas['ReviewStats']
 export const getShutdownQueue = (): Promise<ReviewCard[]> => api('GET', '/review/shutdown')
 export const getReviewQueue = (): Promise<ReviewCard[]> => api('GET', '/review/queue')
 export const getReviewStats = (): Promise<ReviewStats> => api('GET', '/review/stats')
+export type WeeklyTest = Schemas['WeeklyTestOut']
+export const getWeeklyTest = (): Promise<WeeklyTest> => api('GET', '/review/weekly-test')
+export const saveWeeklyTestDraft = (
+  answers: { question_id: number; chosen_index: number }[]
+): Promise<WeeklyTest> => api('PUT', '/review/weekly-test/draft', { answers })
+export const submitWeeklyTest = (
+  answers: { question_id: number; chosen_index: number }[]
+): Promise<WeeklyTest> => api('POST', '/review/weekly-test/submit', { answers })
 export type ReviewPreview = { answer_index: number; explanation: string; source_quote: string }
 export type ReviewAnswer = ReviewPreview & {
   chosen_index: number
@@ -195,6 +209,7 @@ export type GuardStatus = Schemas['GuardOut']
 export const getGuard = (): Promise<GuardStatus> => api('GET', '/guard/status')
 export const setBadDay = (active: boolean): Promise<GuardStatus> =>
   api('PUT', '/guard/bad-day', { active })
+export const ackRestDay = (): Promise<GuardStatus> => api('POST', '/guard/rest-day/ack')
 
 export type DayPlan = Schemas['DailyPreview']
 export type PlannerStatus = Schemas['StatusOut']
@@ -213,7 +228,7 @@ export const deletePrivacyCategory = (id: string): Promise<PrivacySummary> =>
   api('DELETE', `/privacy/${id}?confirm=yes`)
 
 export type FocusSummary = Schemas['FocusSummaryOut']
-export const getFocusSummary = (): Promise<FocusSummary> => api('GET', '/focus/summary?days=7')
+export const getFocusSummary = (): Promise<FocusSummary> => api('GET', '/focus/summary?days=14')
 
 export type PyqPaper = Schemas['PaperOut']
 export type PyqQuestion = Schemas['PyqOut']

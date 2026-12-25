@@ -60,5 +60,7 @@ Mains PYQ, CA, LightRAG (trigger check hi hoga, build nahi).
 
 | WU-P04-019 | Practice lab with original papers (port of PR #1) | Owner-requested download of 22 digest-pinned UPSC papers, 2025 Series A scoring from the official final keys, 39 unofficial bilingual solutions, filters/search/timed tests, versioned private history in schema 27, covered by Study history deletion and schema 21-26 backup upgrades. Third-party 2024 mirror keys left out | PYQ sidecar + desktop | P04-001/P04-002/P04-008 | sidecar and renderer tests; all 180 key letters compared with the official page; every page of all 22 real papers rendered in the native app | ready-for-review | this commit |
 
+| WU-P04-020 | Direction Drift at topic/micro-theme levels + Mains marks-weighted section (M1.4) | Prelims drift generalises to subject/topic/micro-theme levels, each abstaining on its own tagged-question and mapped-time evidence (topic level also counts topic-tagged questions; subject/micro-theme keep the reviewed-micro-theme rule); separate Mains section weights subjects by tagged marks with independent abstention; Insights level switcher + Mains section; local samples only, no prediction or target allocation | sidecar analytics, Insights, generated API types | P04-003 | scoped sidecar + renderer RED/GREEN, OpenAPI regen; asli app mein test nahi hua, owner relevance check pending | ready-for-review | this commit |
+
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.
