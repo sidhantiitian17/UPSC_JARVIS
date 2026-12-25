@@ -23,6 +23,8 @@ type ProviderInfo = components['schemas']['ProviderInfo']
 type AiTestOut = components['schemas']['AiTestOut']
 
 function describeError(e: unknown): string {
+  if (e instanceof ApiError && e.status === 503)
+    return 'Local service unavailable. Check the engine status and retry.'
   const msg = e instanceof Error ? e.message : String(e)
   if (msg.includes('encryption-unavailable'))
     return 'Could not save the key: your system’s secure storage (encryption) is unavailable, so nothing was stored.'

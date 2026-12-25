@@ -19,6 +19,8 @@ const notReady = (res: { status: number; body: unknown }): boolean =>
 export async function api<T>(method: ApiMethod, path: string, body?: unknown): Promise<T> {
   let res = await window.jarvis.api({ method, path, body })
   for (let i = 0; i < startupRetry.tries && notReady(res); i++) {
+    const engine = await window.jarvis.status?.().catch(() => null)
+    if (engine?.error && !engine.ready) break
     await new Promise((r) => setTimeout(r, startupRetry.delayMs))
     res = await window.jarvis.api({ method, path, body })
   }
