@@ -1,0 +1,9 @@
+import type { FocusBrowserApi } from '@jarvis/shared'
+import type { PreloadExtension } from '../extensions'
+
+const build: PreloadExtension<FocusBrowserApi> = ({ invoke }) => ({
+  open: (url, bounds) => invoke('open', url, bounds) as ReturnType<FocusBrowserApi['open']>,
+  resize: (bounds) => invoke('resize', bounds) as Promise<void>,
+  close: () => invoke('close') as Promise<void>
+})
+export default build
