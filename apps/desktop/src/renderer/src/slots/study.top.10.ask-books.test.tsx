@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -77,6 +77,7 @@ beforeEach(() => {
   answer = turn()
   chats = []
   gate.annotationsLocked = false
+  gate.privacyRevision = 0
   gate.privacyPending = false
   gate.privacyUncertain = false
   api.mockClear()
@@ -224,4 +225,104 @@ it('keeps Ask closed while privacy state is uncertain', () => {
   show()
   expect(screen.queryByRole('textbox')).toBeNull()
   expect(screen.getByRole('status')).toHaveTextContent(/privacy/i)
+})
+
+it('uses only the explicit standalone related search and never puts it into the next chat', async () => {
+  answer = turn({
+    question: 'Related study topic',
+    status: 'passages',
+    sentences: [],
+    notice: 'Related passages only, not a verified answer. Nothing was sent to AI.',
+    model: null
+  })
+  show()
+  await userEvent.type(screen.getByRole('textbox'), 'Related study topic')
+  await userEvent.click(screen.getByRole('button', { name: 'Find related passages offline' }))
+  expect(
+    await screen.findByText(/Related passages only, not a verified answer/)
+  ).toBeInTheDocument()
+  expect(posts()[0].body).toEqual({ question: 'Related study topic', related_only: true })
+  answer = turn()
+  await ask('A new question')
+  await waitFor(() => expect(posts()).toHaveLength(2))
+  expect(posts()[1].body).toEqual({ question: 'A new question', chat_id: null })
+  expect(screen.queryByText(/Related passages only, not a verified answer/)).toBeNull()
+})
+
+it.each(['privacy', 'recall'] as const)(
+  'discards a delayed offline result across a %s lock and remount',
+  async (reason) => {
+    const screenTree = (): React.JSX.Element => (
+      <MemoryRouter>
+        <AskBooks />
+      </MemoryRouter>
+    )
+    const view = render(screenTree())
+    let settle: (result: { status: number; body: Turn }) => void = () => {
+      throw new Error('Offline request did not start')
+    }
+    await userEvent.type(screen.getByRole('textbox'), 'Private related question')
+    api.mockImplementationOnce(() => new Promise((resolve) => (settle = resolve)))
+    await userEvent.click(screen.getByRole('button', { name: 'Find related passages offline' }))
+    expect(posts()).toHaveLength(1)
+
+    if (reason === 'privacy') {
+      gate.privacyPending = true
+      gate.privacyRevision++
+    } else {
+      gate.annotationsLocked = true
+    }
+    view.rerender(screenTree())
+    expect(screen.queryByRole('textbox')).toBeNull()
+    await act(async () =>
+      settle({
+        status: 200,
+        body: turn({
+          id: 0,
+          question: 'Private related question',
+          status: 'passages',
+          sentences: [],
+          model: null
+        })
+      })
+    )
+    gate.privacyPending = false
+    gate.annotationsLocked = false
+    view.rerender(screenTree())
+    expect(screen.getByRole('textbox')).toHaveValue('')
+    expect(screen.queryByRole('article', { name: 'Private related question' })).toBeNull()
+    expect(gate.requestReader).not.toHaveBeenCalled()
+  }
+)
+
+it('pins one explicit PDF edition and range without a normal Ask fallback', async () => {
+  show()
+  const sha = 'd'.repeat(64)
+  api.mockImplementationOnce(async () => ({
+    status: 200,
+    body: {
+      books: [{ document_id: 7, title: 'Local Polity', book_sha256: sha, page_count: 80 }],
+      truncated: false
+    }
+  }))
+  await userEvent.click(screen.getByRole('button', { name: 'Choose PDF pages' }))
+  const picker = await screen.findByRole('combobox', { name: 'PDF for offline related search' })
+  expect(screen.getByRole('button', { name: 'Ask' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Find related passages offline' })).toBeDisabled()
+  await userEvent.selectOptions(picker, '7')
+  await userEvent.type(screen.getByLabelText('Your question'), 'Water storage')
+  await userEvent.clear(screen.getByLabelText('First page'))
+  await userEvent.type(screen.getByLabelText('First page'), '2')
+  await userEvent.clear(screen.getByLabelText('Last page'))
+  await userEvent.type(screen.getByLabelText('Last page'), '81')
+  expect(screen.getByRole('button', { name: 'Find related passages offline' })).toBeDisabled()
+  await userEvent.clear(screen.getByLabelText('Last page'))
+  await userEvent.type(screen.getByLabelText('Last page'), '5')
+  await userEvent.click(screen.getByRole('button', { name: 'Find related passages offline' }))
+  await waitFor(() => expect(posts()).toHaveLength(1))
+  expect(posts()[0].body).toEqual({
+    question: 'Water storage',
+    related_only: true,
+    related_scope: { document_id: 7, book_sha256: sha, first_page: 2, last_page: 5 }
+  })
 })
