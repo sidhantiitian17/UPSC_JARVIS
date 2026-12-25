@@ -2615,6 +2615,24 @@
         "title": "BookCandidate",
         "type": "object"
       },
+      "BookFile": {
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "path"
+        ],
+        "title": "BookFile",
+        "type": "object"
+      },
       "BookOcr": {
         "properties": {
           "confidence": {
@@ -2755,6 +2773,66 @@
           "page"
         ],
         "title": "BookPage",
+        "type": "object"
+      },
+      "BookRemoved": {
+        "properties": {
+          "removed": {
+            "title": "Removed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "removed"
+        ],
+        "title": "BookRemoved",
+        "type": "object"
+      },
+      "BookTopic": {
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "words",
+                  "local_model"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "state": {
+            "enum": [
+              "suggested",
+              "accepted"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "node_id",
+          "title",
+          "state"
+        ],
+        "title": "BookTopic",
         "type": "object"
       },
       "BookletOut": {
@@ -8693,6 +8771,52 @@
         "title": "Feedback",
         "type": "object"
       },
+      "FindFile": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "FindFile",
+        "type": "object"
+      },
+      "FirstRun": {
+        "properties": {
+          "show": {
+            "title": "Show",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "show"
+        ],
+        "title": "FirstRun",
+        "type": "object"
+      },
+      "FirstRunIn": {
+        "additionalProperties": false,
+        "properties": {
+          "finished": {
+            "default": false,
+            "title": "Finished",
+            "type": "boolean"
+          },
+          "started": {
+            "default": false,
+            "title": "Started",
+            "type": "boolean"
+          }
+        },
+        "title": "FirstRunIn",
+        "type": "object"
+      },
       "FocusSummaryOut": {
         "properties": {
           "days": {
@@ -10035,6 +10159,180 @@
           "first_seen"
         ],
         "title": "InboxNotice",
+        "type": "object"
+      },
+      "IngestCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "retry_failed": {
+            "default": false,
+            "title": "Retry Failed",
+            "type": "boolean"
+          }
+        },
+        "title": "IngestCheck",
+        "type": "object"
+      },
+      "IngestFile": {
+        "properties": {
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "added",
+              "duplicate",
+              "moved",
+              "failed",
+              "removed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "name",
+          "status",
+          "message",
+          "document_id",
+          "updated_at"
+        ],
+        "title": "IngestFile",
+        "type": "object"
+      },
+      "IngestOut": {
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "added",
+                "duplicate",
+                "moved",
+                "failed",
+                "removed"
+              ]
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/IngestFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder"
+          },
+          "limited": {
+            "title": "Limited",
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "no_folder",
+              "paused",
+              "folder_missing",
+              "working",
+              "watching"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "folder",
+          "enabled",
+          "state",
+          "current",
+          "waiting",
+          "limited",
+          "checked_at",
+          "counts",
+          "files"
+        ],
+        "title": "IngestOut",
+        "type": "object"
+      },
+      "IngestSwitch": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "IngestSwitch",
         "type": "object"
       },
       "InputExcerpt": {
@@ -20182,6 +20480,80 @@
         "title": "Remark",
         "type": "object"
       },
+      "RemovalItem": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "count"
+        ],
+        "title": "RemovalItem",
+        "type": "object"
+      },
+      "RemovalPreview": {
+        "properties": {
+          "blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "goes": {
+            "items": {
+              "$ref": "#/components/schemas/RemovalItem"
+            },
+            "title": "Goes",
+            "type": "array"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "stays": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stays",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "title",
+          "path",
+          "goes",
+          "stays",
+          "blocked",
+          "revision"
+        ],
+        "title": "RemovalPreview",
+        "type": "object"
+      },
       "Remove": {
         "additionalProperties": false,
         "properties": {
@@ -20201,6 +20573,26 @@
           "confirmed"
         ],
         "title": "Remove",
+        "type": "object"
+      },
+      "RemoveBook": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "confirmed"
+        ],
+        "title": "RemoveBook",
         "type": "object"
       },
       "RemoveRef": {
@@ -26674,6 +27066,32 @@
           "existing_topic_plan"
         ],
         "title": "TopicDayOut",
+        "type": "object"
+      },
+      "TopicDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "accept",
+              "dismiss",
+              "remove"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "node_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Node Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "action"
+        ],
+        "title": "TopicDecision",
         "type": "object"
       },
       "TopicHeadline": {
@@ -34613,6 +35031,67 @@
         ]
       }
     },
+    "/first-run": {
+      "get": {
+        "operationId": "first_run_first_run_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirstRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "First Run",
+        "tags": [
+          "first-run"
+        ]
+      },
+      "put": {
+        "description": "`started` keeps the steps open after the first one is saved; `finished` closes them for good.",
+        "operationId": "save_first_run_first_run_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirstRunIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirstRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save First Run",
+        "tags": [
+          "first-run"
+        ]
+      }
+    },
     "/focus/samples": {
       "post": {
         "operationId": "post_samples_focus_samples_post",
@@ -35629,6 +36108,56 @@
       }
     },
     "/library/documents/{doc_id}": {
+      "delete": {
+        "operationId": "remove_document_library_documents__doc_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveBook"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookRemoved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Document",
+        "tags": [
+          "library"
+        ]
+      },
       "get": {
         "operationId": "document_library_documents__doc_id__get",
         "parameters": [
@@ -36608,6 +37137,329 @@
         ]
       }
     },
+    "/library/documents/{doc_id}/relocate": {
+      "post": {
+        "operationId": "relocate_library_documents__doc_id__relocate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FindFile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookFile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Relocate",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/documents/{doc_id}/removal": {
+      "get": {
+        "operationId": "removal_preview_library_documents__doc_id__removal_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemovalPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Removal Preview",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/documents/{doc_id}/topics": {
+      "post": {
+        "operationId": "decide_topic_library_documents__doc_id__topics_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TopicDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BookTopic"
+                  },
+                  "title": "Response Decide Topic Library Documents  Doc Id  Topics Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Topic",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/documents/{doc_id}/topics/suggest": {
+      "post": {
+        "operationId": "suggest_topics_library_documents__doc_id__topics_suggest_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BookTopic"
+                  },
+                  "title": "Response Suggest Topics Library Documents  Doc Id  Topics Suggest Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Suggest Topics",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/ingest": {
+      "get": {
+        "operationId": "ingest_status_library_ingest_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ingest Status",
+        "tags": [
+          "library"
+        ]
+      },
+      "put": {
+        "operationId": "ingest_switch_library_ingest_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IngestSwitch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ingest Switch",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/ingest/check": {
+      "post": {
+        "operationId": "ingest_check_library_ingest_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IngestCheck"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ingest Check",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/missing-files": {
+      "get": {
+        "description": "Books whose PDF is not at its saved place now.",
+        "operationId": "missing_files_library_missing_files_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "title": "Response Missing Files Library Missing Files Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Missing Files",
+        "tags": [
+          "library"
+        ]
+      }
+    },
     "/library/ocr/engine": {
       "get": {
         "operationId": "ocr_engine_status_library_ocr_engine_get",
@@ -36722,6 +37574,31 @@
           }
         },
         "summary": "Search Chunks",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/topics": {
+      "get": {
+        "operationId": "book_topics_library_topics_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BookTopic"
+                  },
+                  "title": "Response Book Topics Library Topics Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Book Topics",
         "tags": [
           "library"
         ]
