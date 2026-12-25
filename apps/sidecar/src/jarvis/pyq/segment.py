@@ -201,6 +201,12 @@ def _codes(option: str) -> list[int] | None:
 
 def _list_problem(lines: list[str]) -> tuple[str | None, int]:
     """(problem, length) of the numbered or Roman statement list in a stem."""
+    # Count side-by-side Roman entries without rewriting the stored text.
+    lines = [
+        part
+        for line in lines
+        for part in (re.split(r"\s+(?=[IVXilL]{2,4}\.\s)", line) if _ROMAN.match(line) else [line])
+    ]
     items = [(line, _STATEMENT.match(line), _ROMAN.match(line)) for line in lines]
     is_roman = any(r and len(r[1]) > 1 and not r[1].isdigit() for _, _, r in items)
     numbered: list[int] = []
@@ -460,5 +466,39 @@ def repair_paper(blocks: list[Block], fixed: set[int], total: int) -> list[Segme
     for lo, hi in zip(anchors, anchors[1:], strict=False):
         run = [b for b in todo if lo < b.number < hi]
         if run:
-            out += resegment(run, lo, hi)
+            segments = resegment(run, lo, hi)
+            if len(segments) < len(run):
+                segments = [Segment(b.number, b.page, b.raw) for b in run]
+            for index, seg in enumerate(segments):
+                ceiling = segments[index + 1].number if index + 1 < len(segments) else hi
+                out.extend([seg] if seg.parsed else _retry_printed(seg, ceiling))
     return out
+
+
+_PRINTED = re.compile(r"^(?:[|\]]\s*|[a-z0-9] )?(\d{1,3})\.\s+([A-Z].*)$")
+
+
+def _retry_printed(seg: Segment, ceiling: int) -> list[Segment]:
+    """Isolate complete numbered records from damaged options in adjacent questions."""
+    lines = seg.raw.splitlines()
+    starts = [(0, seg.number)]
+    for i, line in enumerate(lines[1:], 1):
+        match = _PRINTED.match(line)
+        if match and starts[-1][1] + 1 == int(match[1]) < ceiling and int(match[1]) > 10:
+            if any(_marker(x) for x in lines[starts[-1][0] : i]):
+                starts.append((i, int(match[1])))
+    result = []
+    for (start, number), end in zip(starts, [i for i, _ in starts[1:]] + [len(lines)], strict=True):
+        raw = "\n".join(lines[start:end]).strip()
+        match = _PRINTED.match(lines[start])
+        candidate = Segment(number, seg.page, raw)
+        if match and int(match[1]) == number:
+            body = [f"{number}. {match[2]}", *lines[start + 1 : end]]
+            cuts = resegment([Block(number, seg.page, "\n".join(body))], number - 1, number + 1)
+            if len(cuts) == 1 and cuts[0].parsed:
+                candidate = cuts[0]
+                candidate.raw = raw
+                if start:
+                    candidate.flags.append("page-unconfirmed")
+        result.append(candidate)
+    return result if any(s.parsed for s in result) else [seg]
