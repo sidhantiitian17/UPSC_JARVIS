@@ -36,6 +36,29 @@ function bounds(window: BrowserWindow, input: unknown): Rectangle | null {
   return { x, y, width, height }
 }
 
+function youtube(url: URL): boolean {
+  return /(^|\.)youtube(?:-nocookie)?\.com\.?$/.test(url.hostname)
+}
+
+function shorts(value: string): boolean {
+  const url = new URL(value)
+  if (!youtube(url)) return false
+  try {
+    return /^\/+shorts(?:\/|$)/i.test(decodeURIComponent(url.pathname))
+  } catch {
+    return true
+  }
+}
+
+const focusCSS = `
+  a[href^="/shorts/"], a[href="/shorts"], a[href*="youtube.com/shorts/"],
+  ytd-reel-shelf-renderer, ytd-rich-shelf-renderer[is-shorts], ytd-shorts,
+  ytm-reel-shelf-renderer, ytm-shorts-lockup-view-model, yt-shorts-lockup-view-model,
+  ytd-browse[page-subtype="home"], ytm-browse[tab-identifier="FEwhat_to_watch"],
+  #related, ytd-watch-next-secondary-results-renderer, ytm-watch-next-secondary-results-renderer,
+  .ytp-endscreen-content, .ytp-ce-element { display: none !important; }
+`
+
 function isolatedSession(): Electron.Session {
   const guest = session.fromPartition('focus-browser')
   guest.setPermissionCheckHandler(() => false)
@@ -43,11 +66,13 @@ function isolatedSession(): Electron.Session {
   guest.setDevicePermissionHandler(() => false)
   guest.setDisplayMediaRequestHandler((_request, reply) => reply(null), { useSystemPicker: false })
   guest.on('will-download', (event) => event.preventDefault())
-  guest.webRequest.onBeforeRequest((request, reply) => reply({ cancel: !allowed(request.url) }))
+  guest.webRequest.onBeforeRequest((request, reply) =>
+    reply({ cancel: !allowed(request.url) || shorts(request.url) })
+  )
   return guest
 }
 
-const start: MainExtension = ({ handle }) => {
+const start: MainExtension = ({ handle, send }) => {
   let partition: Electron.Session | undefined
   const views = new WeakMap<BrowserWindow, WebContentsView>()
   function close(window: BrowserWindow): void {
@@ -63,6 +88,7 @@ const start: MainExtension = ({ handle }) => {
     close(window)
     const rect = bounds(window, input)
     if (!rect || !allowed(url)) return { kind: 'blocked' }
+    if (shorts(url)) return { kind: 'shorts' }
     if (!tracked.has(window)) {
       tracked.add(window)
       window.once('closed', () => close(window))
@@ -81,10 +107,21 @@ const start: MainExtension = ({ handle }) => {
       const page = view.webContents
       page.setWindowOpenHandler(() => ({ action: 'deny' }))
       page.on('will-frame-navigate', (event) => {
-        if (!allowed(event.url)) event.preventDefault()
+        if (!allowed(event.url) || shorts(event.url)) event.preventDefault()
       })
       page.on('will-redirect', (event) => {
-        if (!allowed(event.url)) event.preventDefault()
+        if (!allowed(event.url) || shorts(event.url)) event.preventDefault()
+      })
+      page.on('dom-ready', () => {
+        if (youtube(new URL(page.getURL())))
+          void page.insertCSS(focusCSS, { cssOrigin: 'user' }).catch(() => {})
+      })
+      // YouTube can switch routes via history without making a navigation request.
+      page.on('did-navigate-in-page', (_event, address, main) => {
+        if (main && shorts(address) && views.get(window) === view) {
+          close(window)
+          send(window, 'shorts')
+        }
       })
       view.setBounds(rect)
       window.contentView.addChildView(view)

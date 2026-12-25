@@ -8,3 +8,8 @@ Feature: Read one study page inside Focus Browser
   Scenario: Reject unsafe input
     When I submit a local or non-HTTPS address
     Then no page opens and I can correct the address
+
+  Scenario: Watch a lecture without distractions
+    When I submit a YouTube Shorts URL or navigate to one within a page
+    Then no Shorts page remains open
+    And YouTube Shorts links, home feeds and related videos are hidden but lectures remain visible

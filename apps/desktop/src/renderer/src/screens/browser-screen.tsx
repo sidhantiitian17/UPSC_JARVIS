@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '../components/ui/button'
 
 const messages = {
+  shorts: 'Shorts blocked. Choose a lecture instead.',
   idle: 'Open a study page to begin. Site data stays in memory until you quit.',
   loading: 'Loading…',
   opened: 'Page opened',
@@ -29,6 +30,14 @@ export function BrowserScreen(): React.JSX.Element {
   const [url, setUrl] = useState('')
   const [state, setState] = useState<keyof typeof messages>('idle')
   const active = state === 'opened' || state === 'loading'
+  useEffect(
+    () =>
+      api?.onShorts(() => {
+        request.current++
+        setState('shorts')
+      }),
+    [api]
+  )
 
   useEffect(
     () => () => {
