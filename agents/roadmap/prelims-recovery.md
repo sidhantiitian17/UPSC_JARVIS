@@ -24,3 +24,11 @@ Both scans lack readable text. Linux Electron opened the CSAT booklet, gated com
 and refused a scan reread without changing counts. The app checks edition and page;
 the owner must compare wording, number and option order, save, then separately mark verified.
 No automatic semantic comparison, legacy verification migration or custom corpus policy change.
+
+## WU-P04-605a — ready-for-review
+Treat the exact current UPSC download URL as an alias for the original bundled citation.
+Keep the same edition digest check and preserve the supplied citation. The 2025 GS
+regression reproduced HTTP 422 before the fix; all 90 records import after it.
+Empty-bank reread previously allowed review without a saved page (HTTP 200).
+Both aliases now require the cached page and owner comparison. A matching pin
+alone triggers the gate but cannot substitute for an exact official URL.

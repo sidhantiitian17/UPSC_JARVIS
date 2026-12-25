@@ -206,16 +206,20 @@ def update_question(
 
 
 def bundled(q: dict) -> bool:
-    return (
-        q["phase"] == "prelims"
-        and bool(q["source_url"])
-        and q["source_url"] == booklets.bundled_url(q["year"], q["paper"])
+    key = booklets.booklet_id(q["year"], q["paper"])
+    return q["phase"] == "prelims" and key is not None and (
+        q["source_url"] in booklets.official_urls(key) or q["source_sha256"] == booklets.PAPERS[key][1]
     )
 
 
 def require_page(conn: sqlite3.Connection, q: dict) -> None:
-    paper = ("gs" if q["paper"] == "gs-paper-1" else "cs") + str(q["year"] - 2000)
-    if booklets.PAPERS[paper][1] != q["source_sha256"] or not q["page"]:
+    paper = booklets.booklet_id(q["year"], q["paper"])
+    if (
+        not paper
+        or q["source_url"] not in booklets.official_urls(paper)
+        or booklets.PAPERS[paper][1] != q["source_sha256"]
+        or not q["page"]
+    ):
         raise PyqError("The source does not match the official booklet or lacks a page.")
     database = conn.execute("pragma database_list").fetchone()[2]
     if not database:

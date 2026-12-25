@@ -132,12 +132,14 @@ BUNDLED = {
 }
 
 
-def bundled_url(year: int, paper: str) -> str | None:
+def booklet_id(year: int, paper: str) -> str | None:
     prefix = {"gs-paper-1": "gs", "csat": "cs"}.get(paper)
     key = f"{prefix}{year - 2000:02d}"
-    if key in BUNDLED:
-        return "https://www.upsc.gov.in/sites/default/files/" + BUNDLED[key]
-    return None
+    return key if key in PAPERS else None
+
+
+def official_urls(key: str) -> tuple[str, str]:
+    return "https://www.upsc.gov.in/sites/default/files/" + BUNDLED[key], BASE + PAPERS[key][0]
 
 
 class BookletUnavailable(ValueError):

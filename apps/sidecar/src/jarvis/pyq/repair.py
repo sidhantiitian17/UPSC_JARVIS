@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 
 from jarvis.db.migrate import transaction
 from jarvis.library.extract import ExtractError, extract_pages
-from jarvis.pyq.booklets import PAPERS
+from jarvis.pyq.booklets import PAPERS, booklet_id
 from jarvis.pyq.segment import HOLD_FLAGS, NUMBER_FLAGS, Block, resegment
 from jarvis.pyq.service import (
     NUMBER_FLAGS_KEY,
@@ -26,12 +26,6 @@ from jarvis.pyq.service import (
 TOTALS = {"gs-paper-1": 100, "csat": 80}
 KINDS = ("compare", "failed", "minor")
 _MIN_WORDS = 500
-
-
-def booklet_id(year: int, paper: str) -> str | None:
-    """The pinned booklet of a paper, when the app knows its exact bytes."""
-    name = {"gs-paper-1": "gs", "csat": "cs"}.get(paper, "") + f"{year % 100:02d}"
-    return name if year >= 2000 and name in PAPERS else None
 
 
 def kind_of(q: dict) -> str | None:

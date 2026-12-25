@@ -10,8 +10,8 @@ from pathlib import Path
 
 import yaml
 
-from jarvis.pyq.booklets import PAPERS, bundled_url
-from jarvis.pyq.repair import TOTALS, booklet_id, save_number_flags
+from jarvis.pyq.booklets import PAPERS, booklet_id, official_urls
+from jarvis.pyq.repair import TOTALS, save_number_flags
 from jarvis.pyq.segment import NUMBER_FLAGS
 from jarvis.pyq.service import PyqError, number_flags
 
@@ -144,7 +144,7 @@ def import_dataset(conn: sqlite3.Connection, root: Path) -> dict[str, int]:
             if meta.get("phase") == "prelims" and meta.get("expected_question_count") in TOTALS.values():
                 known = booklet_id(meta["year"], meta["paper"])
                 if known and (
-                    meta.get("source_url") != bundled_url(meta["year"], meta["paper"])
+                    meta.get("source_url") not in official_urls(known)
                     or meta.get("source_sha256") != PAPERS[known][1]
                     or any(
                         (q["phase"], q["year"], q["paper"]) != ("prelims", meta["year"], meta["paper"])
