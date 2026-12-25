@@ -50,6 +50,7 @@ const digest = (stories: Story[], more: Partial<Digest> = {}): Digest => ({
   minutes: 35,
   headline_count: stories.length,
   stories,
+  pasted: [],
   topics: ['Environment', 'Other'],
   weak_topics: [],
   unlinked_relevant: 0,
@@ -313,4 +314,61 @@ it('groups small cards under newspaper topics and marks only words of the text',
   expect(
     screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
   ).toEqual(['Economy (1)', 'Other (1)', 'Daily quiz'])
+})
+
+it('makes a snapshot of a pasted article, asks AI only when ticked, and removes it', async () => {
+  const own: Digest['pasted'] = [
+    {
+      id: 'abc',
+      url: 'https://www.thehindu.com/a',
+      title: 'River board to dig wells',
+      source_name: 'The Hindu',
+      saved_at: `${DAY}T06:00:00+00:00`,
+      snapshot: {
+        topic: 'Environment',
+        lines: [{ text: 'It will dig 14 wells.', quote: 'It will dig 14 wells.' }],
+        lines_by: 'text',
+        keywords: [{ text: '14', kind: 'figure' }]
+      }
+    }
+  ]
+  routes['GET /current-affairs/daily'] = digest([])
+  routes['POST /current-affairs/daily/pasted'] = new ApiError(422, { detail: 'Add the headline.' })
+  render(<Host />)
+  fireEvent.click(await screen.findByText('Paste an article you are reading'))
+  const change = (label: string | RegExp, value: string): void => {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } })
+  }
+  change('Article link', 'https://www.thehindu.com/a')
+  change('Article text', 'River board to dig wells')
+  const submit = screen.getByRole('button', { name: 'Make snapshot' })
+  fireEvent.click(submit)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Add the headline.')
+  expect(screen.getByLabelText('Article text')).toHaveValue('River board to dig wells')
+  expect(api).toHaveBeenLastCalledWith('POST', '/current-affairs/daily/pasted', {
+    day: DAY,
+    url: 'https://www.thehindu.com/a',
+    title: '',
+    text: 'River board to dig wells',
+    use_ai: false
+  })
+
+  routes['POST /current-affairs/daily/pasted'] = digest([], {
+    pasted: own,
+    notice: 'Study AI is switched off in Settings.'
+  })
+  fireEvent.click(screen.getByLabelText(/Let study AI write the lines/))
+  fireEvent.click(submit)
+  const environment = await screen.findByRole('region', { name: 'Environment' })
+  expect(within(environment).getByText('The Hindu · Pasted by you')).toBeVisible()
+  expect(screen.getByText(/article text was not kept. Study AI is switched off/)).toBeVisible()
+  expect(screen.getByLabelText('Article text')).toHaveValue('')
+  expect(vi.mocked(api).mock.calls.at(-1)![2]).toMatchObject({ use_ai: true })
+
+  routes['DELETE /current-affairs/daily/pasted/2026-12-24/abc'] = digest([])
+  fireEvent.click(within(environment).getByText('Details'))
+  fireEvent.click(screen.getByRole('button', { name: 'Remove snapshot River board to dig wells' }))
+  await waitFor(() =>
+    expect(screen.queryByRole('region', { name: 'Environment' })).not.toBeInTheDocument()
+  )
 })

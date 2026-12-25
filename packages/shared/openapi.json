@@ -6073,6 +6073,10 @@
             "title": "Licence Note",
             "type": "string"
           },
+          "link_only": {
+            "title": "Link Only",
+            "type": "boolean"
+          },
           "live": {
             "$ref": "#/components/schemas/LiveStatus"
           },
@@ -6095,6 +6099,7 @@
           "name",
           "kind",
           "role",
+          "link_only",
           "feed_url",
           "catalogue_url",
           "copyright_url",
@@ -6394,6 +6399,15 @@
               }
             ],
             "title": "Notice"
+          },
+          "pasted": {
+            "default": [],
+            "description": "Snapshots of articles the owner pasted",
+            "items": {
+              "$ref": "#/components/schemas/PastedStory"
+            },
+            "title": "Pasted",
+            "type": "array"
           },
           "stories": {
             "items": {
@@ -18330,6 +18344,82 @@
           "target_id"
         ],
         "title": "PassageRequest",
+        "type": "object"
+      },
+      "PastedIn": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 40000,
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 2048,
+            "title": "Url",
+            "type": "string"
+          },
+          "use_ai": {
+            "default": false,
+            "title": "Use Ai",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "day",
+          "url",
+          "text"
+        ],
+        "title": "PastedIn",
+        "type": "object"
+      },
+      "PastedStory": {
+        "description": "An article the owner pasted. Its text is not kept.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "saved_at": {
+            "title": "Saved At",
+            "type": "string"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/Snapshot"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "title",
+          "source_name",
+          "snapshot",
+          "saved_at"
+        ],
+        "title": "PastedStory",
         "type": "object"
       },
       "Patch": {
@@ -34620,6 +34710,99 @@
           }
         },
         "summary": "Improve Daily Digest",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
+    "/current-affairs/daily/pasted": {
+      "post": {
+        "operationId": "paste_article_current_affairs_daily_pasted_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PastedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyDigestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Paste Article",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
+    "/current-affairs/daily/pasted/{day}/{story_id}": {
+      "delete": {
+        "operationId": "remove_pasted_current_affairs_daily_pasted__day___story_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "day",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Day",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "story_id",
+            "required": true,
+            "schema": {
+              "title": "Story Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyDigestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Pasted",
         "tags": [
           "current-affairs"
         ]

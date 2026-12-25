@@ -109,7 +109,7 @@ def titles(daily):
 def test_newest_day_in_india_is_the_default(app):
     assert app.daily() == {
         "day": None, "timezone": "Asia/Kolkata", "minutes": 35, "headline_count": 0, "stories": [],
-        "topics": list(TOPICS),
+        "topics": list(TOPICS), "pasted": [],
         "weak_topics": [], "unlinked_relevant": 0, "ai_pending": 0, "notice": None,
     }  # fmt: skip
     app.news("Older bulletin", day="2026-12-20")

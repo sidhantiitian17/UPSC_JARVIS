@@ -202,8 +202,8 @@ function LiveSourcesCurrent({ sources, onRegistry, onChecked }: Props): React.JS
             {manual.length} sources to open yourself
           </summary>
           <p className="mt-2 text-xs text-muted">
-            We could not confirm a feed address or its terms for these, so the app never contacts
-            them.
+            The app never contacts these: their terms forbid it, or no feed address and terms could
+            be confirmed.
           </p>
           <ul className="mt-2 space-y-2">
             {manual.map((source) => (

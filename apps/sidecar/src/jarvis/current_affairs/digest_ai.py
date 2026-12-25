@@ -184,6 +184,30 @@ def _save(conn: sqlite3.Connection, item: digest.Headline, result: dict) -> None
     )
 
 
+def article_lines(state: AppState, item: digest.Headline) -> tuple[list[digest.SummaryLine], str | None]:
+    """Checked lines for one pasted article (its text as `summary`), or why there are none.
+
+    Do not hold `state.lock`: a model may take a minute.
+    """
+    try:
+        reply = state.study_llm(
+            TASK,
+            _messages([item], []),
+            json_schema=SCHEMA,
+            prompt_version=PROMPT_VERSION,
+            context_pack=False,
+        )
+    except AIUnavailable as error:
+        return [], error.message
+    if reason := state.ai_policy.blocked():
+        return [], REASONS[reason]
+    raw = next((story for story in reply.data["stories"] if story["id"].strip() == "N1"), None)
+    found = _checked(raw, item, set())["lines"] if raw else []
+    if not found:
+        return [], "The AI wrote no line that the article supports, so its own sentences are shown."
+    return [digest.SummaryLine(**line) for line in found], None
+
+
 def improve(state: AppState, sources: dict[str, Source], day: date) -> str | None:
     """Ask about the stories no model has seen. Returns why it stopped early, if it did.
 

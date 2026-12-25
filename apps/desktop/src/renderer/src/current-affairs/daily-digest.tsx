@@ -6,6 +6,7 @@ import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { useGate } from '../gate/gate-host'
 import { DailyQuiz } from './daily-quiz'
+import { PasteArticle, PastedRow } from './paste-article'
 import { Quotes, SnapshotCard } from './snapshot-card'
 
 type Digest = components['schemas']['DailyDigestOut']
@@ -38,7 +39,7 @@ function CurrentDigest({ day, revision, onLinksChanged }: Props): React.JSX.Elem
   const [digest, setDigest] = useState<Digest | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [busy, setBusy] = useState<'' | 'ai' | 'link'>('')
+  const [busy, setBusy] = useState<'' | 'ai' | 'link' | 'remove'>('')
   const [showAll, setShowAll] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const mounted = useRef(true)
@@ -105,7 +106,38 @@ function CurrentDigest({ day, revision, onLinksChanged }: Props): React.JSX.Elem
     }
   }
 
+  async function remove(id: string): Promise<void> {
+    if (busy || !digest?.day) return
+    setBusy('remove')
+    setError('')
+    try {
+      await api('DELETE', `/current-affairs/daily/pasted/${digest.day}/${id}`)
+      if (mounted.current) setAttempt((old) => old + 1)
+    } catch (failure) {
+      if (mounted.current)
+        setError(detail(failure, 'The snapshot could not be removed. Try again.'))
+    } finally {
+      if (mounted.current) setBusy('')
+    }
+  }
+
+  function pasted(result: Digest): void {
+    const here = !digest?.day || result.day === digest.day
+    if (here) setDigest(result)
+    setNotice(
+      [
+        here
+          ? 'Snapshot saved. The article text was not kept.'
+          : `Snapshot saved under ${result.day}. Choose that publication date to see it.`,
+        result.notice
+      ]
+        .filter(Boolean)
+        .join(' ')
+    )
+  }
+
   const stories = digest?.stories ?? []
+  const own = digest?.pasted ?? []
   const brief = stories.filter((story) => story.in_brief)
   const rest = stories.length - brief.length
   const everything = showAll || brief.length === 0
@@ -150,7 +182,7 @@ function CurrentDigest({ day, revision, onLinksChanged }: Props): React.JSX.Elem
           Sorting the saved news…
         </p>
       )}
-      {digest && stories.length === 0 && (
+      {digest && stories.length === 0 && own.length === 0 && (
         <p className="text-sm text-muted">Nothing to sort for this day yet.</p>
       )}
       {stories.length > 0 && brief.length === 0 && (
@@ -160,13 +192,22 @@ function CurrentDigest({ day, revision, onLinksChanged }: Props): React.JSX.Elem
       )}
       {(digest?.topics ?? []).map((name) => {
         const group = visible.filter((story) => story.snapshot.topic === name)
-        if (group.length === 0) return null
+        const mine = own.filter((story) => story.snapshot.topic === name)
+        if (group.length + mine.length === 0) return null
         return (
           <section key={name} aria-label={name}>
             <h3 className="border-b border-line pb-1 text-sm font-semibold">
-              {name} <span className="font-normal text-muted">({group.length})</span>
+              {name} <span className="font-normal text-muted">({group.length + mine.length})</span>
             </h3>
             <ol className="divide-y divide-line">
+              {mine.map((story) => (
+                <PastedRow
+                  key={story.id}
+                  story={story}
+                  busy={!!busy}
+                  onRemove={() => void remove(story.id)}
+                />
+              ))}
               {group.map((story) => (
                 <StoryRow
                   key={`${story.source_id}:${story.url}`}
@@ -188,6 +229,7 @@ function CurrentDigest({ day, revision, onLinksChanged }: Props): React.JSX.Elem
           {showAll ? 'Show only the brief' : `Show all (${rest} more)`}
         </Button>
       )}
+      {digest && <PasteArticle day={day || digest.day || ''} onSaved={pasted} />}
       {digest?.day && (digest.weak_topics.length > 0 || digest.unlinked_relevant > 0) && (
         <WeakTopics digest={digest} />
       )}

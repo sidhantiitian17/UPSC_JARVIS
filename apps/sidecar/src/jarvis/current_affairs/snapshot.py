@@ -320,6 +320,8 @@ def lines(text: str, title: str = "") -> list[SummaryLine]:
         for place, piece in enumerate(sentences(text))
         if len(piece.split()) >= 4 and fold(piece).strip(" .") != known
     ]
+    # A byline or a button text has no full stop.
+    pieces = [item for item in pieces if item[1].rstrip("”\"’')]")[-1:] in ".!?।"] or pieces
 
     def weight(item: tuple[int, str]) -> tuple[float, int]:
         place, piece = item

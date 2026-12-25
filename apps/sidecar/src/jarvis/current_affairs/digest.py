@@ -110,6 +110,17 @@ class DailyStory(BaseModel):
     read_first: list[StaticGap]
 
 
+class PastedStory(BaseModel):
+    """An article the owner pasted. Its text is not kept."""
+
+    id: str
+    url: str
+    title: str
+    source_name: str
+    snapshot: Snapshot
+    saved_at: str
+
+
 class WeakTopic(BaseModel):
     node_id: str
     title: str
@@ -127,6 +138,7 @@ class DailyDigestOut(BaseModel):
         default=list(TOPICS), description="Newspaper topics in reading order"
     )
     stories: list[DailyStory]
+    pasted: list[PastedStory] = Field(default=[], description="Snapshots of articles the owner pasted")
     weak_topics: list[WeakTopic]
     unlinked_relevant: int = Field(description="Relevant headlines of the week without a linked topic")
     ai_pending: int = Field(description="Stories a model has not looked at yet")
@@ -464,7 +476,9 @@ def _snapshot(story: Story, index: SyllabusIndex) -> Snapshot:
 
 def build(conn: sqlite3.Connection, sources: dict[str, Source], day: date | None) -> DailyDigestOut:
     """Caller holds the lock."""
-    day = day or newest_day(conn, sources)
+    from jarvis.current_affairs import pasted
+
+    day = day or max(filter(None, (newest_day(conn, sources), pasted.newest_day(conn))), default=None)
     if day is None:
         return DailyDigestOut(
             day=None, headline_count=0, stories=[], weak_topics=[], unlinked_relevant=0, ai_pending=0
@@ -502,6 +516,7 @@ def build(conn: sqlite3.Connection, sources: dict[str, Source], day: date | None
         day=day,
         headline_count=sum(len(story.members) for story in stories),
         stories=shown,
+        pasted=pasted.read(conn, day),
         weak_topics=weak,
         unlinked_relevant=unlinked,
         ai_pending=sum(not story.has_ai for story in stories),

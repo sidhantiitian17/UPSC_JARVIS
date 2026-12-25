@@ -119,8 +119,17 @@ sources:
     name: The Hindu
     kind: manual
     catalogue_url: https://www.thehindu.com/
-    licence_note: Feed addresses were seen only on other sites and the terms could not be confirmed. Subscriber content stays with the publisher.
+    link_only: true
+    licence_note: Link only, because its terms forbid scraping and caching. Paste an article you are reading to get a snapshot.
     article_hosts: [www.thehindu.com, thehindu.com]
+    article_path_prefixes: [/]
+  - id: economic-times
+    name: The Economic Times
+    kind: manual
+    link_only: true
+    catalogue_url: https://economictimes.indiatimes.com/
+    licence_note: Link only, because its feed terms forbid changing and collecting the feed. Paste an article you are reading to get a snapshot.
+    article_hosts: [economictimes.indiatimes.com]
     article_path_prefixes: [/]
   - id: indian-express
     name: The Indian Express

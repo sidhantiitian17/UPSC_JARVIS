@@ -104,7 +104,24 @@ Feature: A daily news digest worth 35 minutes
     And a word that only a model wrote is never highlighted
     And it works with AI off
 
+  Scenario: Make a snapshot of an article I am reading
+    WU-P06-482. The app never opens the link itself.
+    Given I paste the text of an article from any newspaper with its https link and date
+    When I press "Make snapshot"
+    Then I get the same card: headline, up to three lines with exact quotes, keywords, source and link
+    And it stands under its newspaper topic on that date, marked as pasted by me
+    And the snapshot and the link are saved, but not the article text
+    And pasting the same link again for that date replaces its snapshot
+    And I can remove a snapshot
+
+  Scenario: Study AI for a pasted article
+    WU-P06-482.
+    Given I paste an article
+    Then no model is asked unless I tick "Let study AI write the lines"
+    And with study AI off, offline or without a model nothing is sent and exact sentences are used with the reason
+    And a line of the model is kept only with an exact quote from the article behind it
+
   Scenario: Delete it
     When I delete current affairs in the privacy panel
-    Then AI results and daily quizzes are removed too
+    Then AI results, daily quizzes and pasted snapshots are removed too
     And AI results are left out of study backups

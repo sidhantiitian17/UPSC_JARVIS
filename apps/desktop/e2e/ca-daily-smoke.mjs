@@ -65,6 +65,18 @@ try {
     console.log('PASS  accepted topic asks for static reading first')
   }
 
+  await digest.getByText('Paste an article you are reading').click()
+  await digest.getByLabel('Article link').fill('https://www.thehindu.com/news/fictional.ece')
+  await digest
+    .getByLabel('Article text')
+    .fill(
+      'Fictional river board to dig wells\n\nThe Fictional River Board will spend Rs 90 crore on wells in 14 districts. The plan does not cover the coast.'
+    )
+  await digest.getByRole('button', { name: 'Make snapshot' }).click()
+  await digest.getByText('The Hindu · Pasted by you').waitFor()
+  await digest.locator('mark', { hasText: 'Rs 90 crore' }).first().waitFor()
+  console.log('PASS  pasted article becomes a highlighted snapshot without AI')
+
   await digest.getByRole('button', { name: 'Improve with AI' }).click()
   await digest.getByText(/No AI model|only use a model on this computer/).waitFor()
   assert.equal((await call('GET', '/current-affairs/daily')).body.ai_pending, 5)
