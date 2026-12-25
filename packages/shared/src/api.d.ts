@@ -416,6 +416,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/csat/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History */
+        get: operations["history_csat_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/csat/sessions": {
         parameters: {
             query?: never;
@@ -9859,6 +9876,40 @@ export interface components {
              */
             choice: "a" | "b" | "c" | "d";
         };
+        /** CsatHistoryEntryOut */
+        CsatHistoryEntryOut: {
+            /** Accuracy Pct */
+            accuracy_pct: number | null;
+            /** Answered */
+            answered: number;
+            /** Completed */
+            completed: boolean;
+            /** Correct */
+            correct: number;
+            /** Incorrect */
+            incorrect: number;
+            /** Session Id */
+            session_id: string;
+            /**
+             * Size
+             * @enum {integer}
+             */
+            size: 5 | 10;
+            /**
+             * Topic
+             * @enum {string}
+             */
+            topic: "mixed" | "percentages" | "ratios" | "work" | "averages" | "ordering" | "reading" | "syllogisms" | "number_series" | "data_interpretation";
+        };
+        /** CsatHistoryOut */
+        CsatHistoryOut: {
+            /** By Topic */
+            by_topic: components["schemas"]["CsatTopicSummaryOut"][];
+            /** Entries */
+            entries: components["schemas"]["CsatHistoryEntryOut"][];
+            /** Note */
+            note: string;
+        };
         /** CsatItemOut */
         CsatItemOut: {
             /** Answered */
@@ -9873,7 +9924,7 @@ export interface components {
              * Topic
              * @enum {string}
              */
-            topic: "mixed" | "percentages" | "ratios" | "work" | "averages" | "ordering" | "reading";
+            topic: "mixed" | "percentages" | "ratios" | "work" | "averages" | "ordering" | "reading" | "syllogisms" | "number_series" | "data_interpretation";
         };
         /** CsatReceiptOut */
         CsatReceiptOut: {
@@ -9916,7 +9967,7 @@ export interface components {
              * Topic
              * @enum {string}
              */
-            topic: "mixed" | "percentages" | "ratios" | "work" | "averages" | "ordering" | "reading";
+            topic: "mixed" | "percentages" | "ratios" | "work" | "averages" | "ordering" | "reading" | "syllogisms" | "number_series" | "data_interpretation";
         };
         /** CsatStartIn */
         CsatStartIn: {
@@ -9929,7 +9980,23 @@ export interface components {
              * Topic
              * @enum {string}
              */
-            topic: "mixed" | "percentages" | "ratios" | "work" | "averages" | "ordering" | "reading";
+            topic: "mixed" | "percentages" | "ratios" | "work" | "averages" | "ordering" | "reading" | "syllogisms" | "number_series" | "data_interpretation";
+        };
+        /** CsatTopicSummaryOut */
+        CsatTopicSummaryOut: {
+            /** Accuracy Pct */
+            accuracy_pct: number | null;
+            /** Answered */
+            answered: number;
+            /** Correct */
+            correct: number;
+            /** Sets */
+            sets: number;
+            /**
+             * Topic
+             * @enum {string}
+             */
+            topic: "mixed" | "percentages" | "ratios" | "work" | "averages" | "ordering" | "reading" | "syllogisms" | "number_series" | "data_interpretation";
         };
         /** CurrentAffairsDigestOut */
         CurrentAffairsDigestOut: {
@@ -11279,6 +11346,19 @@ export interface components {
             exam_date: string;
             /** Projected Verified Hours */
             projected_verified_hours: number;
+        };
+        /** ForgettingRiskSummary */
+        ForgettingRiskSummary: {
+            /** At Risk Nodes */
+            at_risk_nodes: components["schemas"]["RiskNodeSummary"][];
+            /** Below Target */
+            below_target: number;
+            /** Due Now */
+            due_now: number;
+            /** Target Retention Pct */
+            target_retention_pct: number;
+            /** Total Cards */
+            total_cards: number;
         };
         /** Frame */
         Frame: {
@@ -16047,6 +16127,28 @@ export interface components {
              */
             source: "YouTube";
         };
+        /** RetainedDay */
+        RetainedDay: {
+            /** Date */
+            date: string;
+            /** Retained Minutes */
+            retained_minutes: number;
+            /** Verified Minutes */
+            verified_minutes: number;
+        };
+        /** RetainedSummary */
+        RetainedSummary: {
+            /** Avg Daily Retained Minutes */
+            avg_daily_retained_minutes: number;
+            /** Days */
+            days: components["schemas"]["RetainedDay"][];
+            /** Retained Minutes */
+            retained_minutes: number;
+            /** Retention Share Pct */
+            retention_share_pct: number | null;
+            /** Verified Minutes */
+            verified_minutes: number;
+        };
         /** ReviewAnswerIn */
         ReviewAnswerIn: {
             /** Chosen Index */
@@ -16293,6 +16395,21 @@ export interface components {
             title: string;
             /** Unknown */
             unknown: number;
+        };
+        /** RiskNodeSummary */
+        RiskNodeSummary: {
+            /** Below Target */
+            below_target: number;
+            /** Cards */
+            cards: number;
+            /** Due Now */
+            due_now: number;
+            /** Mean Retrievability Pct */
+            mean_retrievability_pct: number | null;
+            /** Node Id */
+            node_id: string | null;
+            /** Title */
+            title: string;
         };
         /** RiskOut */
         RiskOut: {
@@ -18639,8 +18756,10 @@ export interface components {
             /** Calibration */
             calibration: components["schemas"]["Calibration"][];
             forecast: components["schemas"]["Forecast"];
+            forgetting_risk: components["schemas"]["ForgettingRiskSummary"];
             /** Report */
             report: string[];
+            retained: components["schemas"]["RetainedSummary"];
             weekly: components["schemas"]["Weekly"];
         };
         /** Turn */
@@ -20640,6 +20759,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NodeCoverage"][];
+                };
+            };
+        };
+    };
+    history_csat_history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CsatHistoryOut"];
                 };
             };
         };

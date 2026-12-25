@@ -1,11 +1,18 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { CsatPanel } from './csat-panel'
-import { answerCsat, getCurrentCsat, startCsat, type CsatSession } from '../api/client'
+import {
+  answerCsat,
+  getCsatHistory,
+  getCurrentCsat,
+  startCsat,
+  type CsatSession
+} from '../api/client'
 
 vi.mock('../api/client', () => ({
   ApiError: Error,
   answerCsat: vi.fn(),
+  getCsatHistory: vi.fn(),
   getCsatReceipt: vi.fn(),
   getCurrentCsat: vi.fn(),
   startCsat: vi.fn()
@@ -25,6 +32,11 @@ const session: CsatSession = {
     }
   ]
 }
+const emptyHistory = {
+  entries: [],
+  by_topic: [],
+  note: 'Local session practice history only — kept in memory until the app restarts, and never official UPSC marks.'
+}
 afterEach(() => {
   vi.resetAllMocks()
   vi.restoreAllMocks()
@@ -32,6 +44,7 @@ afterEach(() => {
 })
 
 async function setup(): Promise<void> {
+  vi.mocked(getCsatHistory).mockResolvedValue(emptyHistory)
   vi.mocked(getCurrentCsat).mockResolvedValue(null)
   vi.mocked(startCsat).mockResolvedValue(session)
   await act(async () => {
@@ -76,6 +89,7 @@ it('updates after a delayed tick and discards the timer on returning to setup', 
 })
 
 it('requires a clear untimed continuation when reopening an existing receipt-bound set', async () => {
+  vi.mocked(getCsatHistory).mockResolvedValue(emptyHistory)
   vi.mocked(getCurrentCsat).mockResolvedValue(session)
   await act(async () => {
     render(<CsatPanel onBack={() => undefined} />)
@@ -83,4 +97,38 @@ it('requires a clear untimed continuation when reopening an existing receipt-bou
   expect(screen.queryByText('Original exercise')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Continue untimed' }))
   expect(screen.getByText('Original exercise')).toBeVisible()
+})
+
+it('exposes reasoning/DI topics and displays local session practice history', async () => {
+  vi.mocked(getCurrentCsat).mockResolvedValue(null)
+  vi.mocked(getCsatHistory).mockResolvedValue({
+    entries: [
+      {
+        session_id: 'hist-1',
+        topic: 'syllogisms',
+        size: 5,
+        answered: 5,
+        correct: 4,
+        incorrect: 1,
+        accuracy_pct: 80,
+        completed: true
+      }
+    ],
+    by_topic: [{ topic: 'syllogisms', sets: 1, answered: 5, correct: 4, accuracy_pct: 80 }],
+    note: emptyHistory.note
+  })
+  await act(async () => {
+    render(<CsatPanel onBack={() => undefined} />)
+  })
+  const select = screen.getByLabelText('Practice topic')
+  expect(within(select).getByRole('option', { name: /syllogisms/i })).toBeInTheDocument()
+  expect(within(select).getByRole('option', { name: /number series/i })).toBeInTheDocument()
+  expect(within(select).getByRole('option', { name: /data interpretation/i })).toBeInTheDocument()
+  const hist = screen.getByRole('region', { name: 'Session practice history' })
+  expect(within(hist).getByText(/4\/5 correct/i)).toBeInTheDocument()
+  // 80% appears twice inside the history card: the entry row and the
+  // by-topic summary line, so scope each assertion to its own element.
+  expect(within(hist).getByText(/4\/5 correct.*80%/i)).toBeInTheDocument()
+  expect(within(hist).getByText(/by topic:.*80%/i)).toBeInTheDocument()
+  expect(within(hist).getAllByText(/80%/i)).toHaveLength(2)
 })

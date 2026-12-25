@@ -1,4 +1,4 @@
-"""WU-P03-008: Truth Dashboard metrics (specs/truth-dashboard.feature)."""
+"""WU-P03-008 & WU-P03-008b: Truth Dashboard metrics (specs/truth-dashboard.feature)."""
 
 import json
 from datetime import UTC, date, datetime, timedelta
@@ -8,6 +8,8 @@ from fastapi.testclient import TestClient
 
 from jarvis.app import create_app
 from jarvis.insights.service import truth
+from jarvis.review.fsrs_service import create_or_lapse_card
+from tests.test_review import question as review_question
 
 H = {"Authorization": "Bearer " + "t" * 32}
 NOW = datetime(2026, 11, 5, 18, 0).astimezone()
@@ -22,11 +24,12 @@ def conn_of(client):
     return client.app.state.jarvis.conn
 
 
-def add_session(conn, when, minutes, passed=None):
+def add_session(conn, when, minutes, passed=None, retention_pct=None):
     """passed=None: no gate result; True/False: gate result with that outcome."""
+    seq = conn.execute("select count(*) from document").fetchone()[0]
     conn.execute(
         "insert into document(sha256,path,title,page_count,added_at) values (?, 'p','B',10,'x')",
-        (str(when) + str(minutes),),
+        (f"{when}-{minutes}-{seq}",),
     )
     did = conn.execute("select max(id) from document").fetchone()[0]
     sid = conn.execute(
@@ -35,11 +38,12 @@ def add_session(conn, when, minutes, passed=None):
         (did, when.isoformat(), when.isoformat(), minutes * 60),
     ).lastrowid
     if passed is not None:
+        pct = retention_pct if retention_pct is not None else (90 if passed else 40)
         conn.execute(
             "insert into gate_result(session_id,total,correct,retention_pct,passed,skipped,xp,finished_at,"
             "evidence_status) "
             "values (?,10,?,?,?,0,5,?,'source_text_checked')",
-            (sid, 9 if passed else 4, 90 if passed else 40, int(passed), when.astimezone(UTC).isoformat()),
+            (sid, 9 if passed else 4, pct, int(passed), when.astimezone(UTC).isoformat()),
         )
     return sid
 
@@ -71,6 +75,54 @@ def test_claimed_versus_verified_hours(client):
         "claimed_hours": 2.0,
         "verified_hours": 2.0,
     }
+
+
+def test_verified_retained_minutes_weights_passed_source_text_time(client):
+    conn = conn_of(client)
+    add_session(conn, NOW, 100, passed=True, retention_pct=80)  # 80 retained, 100 verified
+    add_session(conn, NOW - timedelta(days=1), 60, passed=True, retention_pct=90)  # 54 retained, 60 verified
+    add_session(conn, NOW - timedelta(days=2), 120, passed=False, retention_pct=40)  # failed -> 0
+    old = add_session(conn, NOW - timedelta(days=3), 50, passed=True, retention_pct=100)
+    conn.execute("update gate_result set evidence_status='legacy_unchecked' where session_id=?", (old,))
+    short = add_session(conn, NOW - timedelta(days=4), 30, passed=True, retention_pct=100)
+    conn.execute("update gate_result set evidence_status='practice_short' where session_id=?", (short,))
+    add_session(conn, NOW - timedelta(days=20), 140, passed=True, retention_pct=50)  # 70 retained in 28d
+
+    r = truth(conn, NOW)["retained"]
+    assert r["retained_minutes"] == 134
+    assert r["verified_minutes"] == 160
+    assert r["retention_share_pct"] == 84
+    assert r["avg_daily_retained_minutes"] == round((80 + 54 + 70) / 28)
+    assert len(r["days"]) == 7
+    assert r["days"][-1] == {
+        "date": NOW.date().isoformat(),
+        "verified_minutes": 100,
+        "retained_minutes": 80,
+    }
+
+
+def test_forgetting_risk_summary_surfaces_at_risk_nodes(client):
+    conn = conn_of(client)
+    conn.execute(
+        "insert or ignore into syllabus_node(id,parent_id,title,kind,paper,reviewed) "
+        "values ('gs2.polity', null, 'Constitution and Polity', 'subject', 'GS2', 1)"
+    )
+    create_or_lapse_card(conn, review_question(conn, "Article 14"), "gs2.polity", NOW - timedelta(days=30))
+
+    risk = truth(conn, NOW)["forgetting_risk"]
+    assert risk["total_cards"] == 1
+    assert risk["below_target"] == 1
+    assert risk["due_now"] == 1
+    assert risk["target_retention_pct"] == 90
+    assert len(risk["at_risk_nodes"]) == 1
+    node = risk["at_risk_nodes"][0]
+    assert node["node_id"] == "gs2.polity"
+    assert node["title"] == "Constitution and Polity"
+    assert node["below_target"] == 1
+    assert node["due_now"] == 1
+    assert node["cards"] == 1
+    assert node["mean_retrievability_pct"] is not None
+    assert node["mean_retrievability_pct"] < 90
 
 
 def test_calibration_by_confidence_tag(client):
@@ -116,12 +168,13 @@ def test_exam_date_setting_validates(client):
 def test_report_is_plain_and_kind(client):
     conn = conn_of(client)
     sid = add_session(conn, NOW, 120, passed=False)
-    add_session(conn, NOW - timedelta(days=1), 60, passed=True)
+    add_session(conn, NOW - timedelta(days=1), 60, passed=True, retention_pct=85)
     add_attempts(conn, sid, "G", right=2, total=10)  # overconfident
     freeze_fixture_membership(conn, sid)
     rep = truth(conn, NOW)["report"]
     text = " ".join(rep).lower()
     assert "verified" in text and "claimed" in text and "confident" in text
+    assert "retained" in text
     for banned in ("lazy", "fail", "shame", "behind", "weak", "pathetic", "predicted"):
         assert banned not in text
 
@@ -129,20 +182,20 @@ def test_report_is_plain_and_kind(client):
 def test_empty_state_is_calm(client):
     t = truth(conn_of(client), NOW)
     assert t["weekly"]["claimed_hours"] == 0 and t["weekly"]["verified_share"] is None
+    assert t["retained"]["retained_minutes"] == 0 and t["retained"]["retention_share_pct"] is None
+    assert t["forgetting_risk"]["total_cards"] == 0 and t["forgetting_risk"]["at_risk_nodes"] == []
     assert all(c["answers"] == 0 for c in t["calibration"])
     assert t["report"]
 
 
 def test_nothing_is_called_predicted_marks(client):
-    import json
-
     assert "predicted" not in json.dumps(truth(conn_of(client), NOW)).lower()
 
 
 def test_api(client):
     assert client.get("/insights/truth").status_code == 401
     body = client.get("/insights/truth", headers=H).json()
-    assert set(body) == {"weekly", "calibration", "forecast", "report"}
+    assert set(body) == {"weekly", "retained", "calibration", "forecast", "forgetting_risk", "report"}
 
 
 def freeze_fixture_membership(conn, sid):
