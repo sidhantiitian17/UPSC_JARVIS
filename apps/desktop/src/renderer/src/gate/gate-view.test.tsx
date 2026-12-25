@@ -25,12 +25,45 @@ const gate = (over: object = {}): object => ({
 })
 const KEY: Record<number, number> = { 1: 1, 2: 2 } // correct option index per question
 
+const APPLICATION = {
+  session_id: 3,
+  state: 'ready',
+  target: 1,
+  note: null,
+  questions: [
+    {
+      id: 8,
+      kind: 'application',
+      stem: 'A new case arises?',
+      options: ['One', 'Two', 'Three', 'Four'],
+      page: 101,
+      ordinal: 0,
+      answer: null
+    }
+  ]
+}
+const RESULT_AFTER_REPORT = {
+  session_id: 3,
+  total: 11,
+  correct: 8,
+  retention_pct: 73,
+  passed: false,
+  skipped: false,
+  xp: 0,
+  pass_mark: 70,
+  score_note: 'reported_answer_still_counts',
+  restudy: [],
+  nodes: []
+}
+
 type Res = { status: number; body: unknown }
 function setup(opts: {
   gate?: object | Res
   result?: object
   failFinish?: boolean
   skipResult?: object
+  application?: object
+  reportEffect?: string
 }): ReturnType<typeof vi.fn> {
   const api = vi.fn(
     async (req: {
@@ -97,7 +130,16 @@ function setup(opts: {
           }
         }
       if (req.path.startsWith('/questions/') && req.path.endsWith('/report'))
-        return { status: 200, body: { question_id: 1, status: 'reported' } }
+        return {
+          status: 200,
+          body: {
+            question_id: 1,
+            status: 'reported',
+            gate_effect: opts.reportEffect ?? 'practice_only'
+          }
+        }
+      if (req.path === '/sessions/3/gate/application' && opts.application)
+        return { status: 200, body: opts.application }
       return { status: 404, body: null }
     }
   )
@@ -310,6 +352,56 @@ describe('GateView', () => {
     })
     expect(await screen.findByText('Second question?')).toBeInTheDocument()
     expect(screen.getByText(/question 1 of 1/i)).toBeInTheDocument()
+  })
+
+  it('keeps the gate scored after one report and says so', async () => {
+    setup({ reportEffect: 'rescored', result: RESULT_AFTER_REPORT })
+    open()
+    await screen.findByText('First question?')
+    await userEvent.click(screen.getByRole('button', { name: /report bad question/i }))
+    expect(await screen.findByText(/the rest is still scored/i)).toBeInTheDocument()
+    await userEvent.keyboard('3g')
+    await userEvent.click(await screen.findByRole('button', { name: /see result/i }))
+    expect(await screen.findByText(/answered wrong before the report/i)).toBeInTheDocument()
+  })
+
+  it('says how each part counts and offers application practice before the score', async () => {
+    const api = setup({
+      gate: gate({ mix: { scored: 2, due_target: 3, application_target: 1 } }),
+      application: APPLICATION
+    })
+    open()
+    await screen.findByText('First question?')
+    const mix = screen.getByRole('list', { name: /how this check counts/i })
+    expect(mix).toHaveTextContent(/2 questions from the pages you just read: scored/i)
+    expect(mix).toHaveTextContent(/up to 3 related due cards: optional/i)
+    expect(mix).toHaveTextContent(/1 application question at the end: practice, not scored/i)
+    await userEvent.keyboard('2g')
+    await userEvent.click(await screen.findByRole('button', { name: /next question/i }))
+    await userEvent.keyboard('3g')
+    await userEvent.click(await screen.findByRole('button', { name: /see result/i }))
+    expect(await screen.findByText('A new case arises?')).toBeInTheDocument()
+    expect(api).not.toHaveBeenCalledWith(
+      expect.objectContaining({ path: '/sessions/3/gate/finish' })
+    )
+    await userEvent.click(screen.getByRole('button', { name: /see scored result/i }))
+    expect(await screen.findByText('100%')).toBeInTheDocument()
+    expect(screen.queryByText('A new case arises?')).not.toBeInTheDocument()
+  })
+
+  it('scores without waiting while application questions are still being prepared', async () => {
+    setup({
+      gate: gate({
+        answered_question_ids: [1],
+        mix: { scored: 2, due_target: 3, application_target: 1 }
+      }),
+      application: { ...APPLICATION, state: 'preparing', questions: [] }
+    })
+    open()
+    await screen.findByText('Second question?')
+    await userEvent.keyboard('3g')
+    await userEvent.click(await screen.findByRole('button', { name: /see result/i }))
+    expect(await screen.findByText('100%')).toBeInTheDocument()
   })
 
   it('emergency skip asks for confirmation and states the cost', async () => {

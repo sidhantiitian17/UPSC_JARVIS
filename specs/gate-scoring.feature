@@ -66,9 +66,22 @@ Feature: Recall gate answering, scoring and consequences
     Then they are not reused in a new scored gate, the due queue or direct card rating
     And the original saved rows and eligible official/owner-confirmed PYQ cards are preserved
 
-  Scenario: The initial evidence denominator cannot be reduced to obtain a pass
-    Given the exact question identities and their source evidence were frozen when the gate opened
-    When reporting, deletion or stale evidence removes any original scored member
+  Scenario: One reported question is left out and the rest is rescored
+    Given the scored question identities and their source evidence were frozen when the gate opened
+    When the owner reports one of those questions while the gate is open
+    Then that question leaves the gate and the pass mark applies to the remaining ones
+    And a gate that opened with 10 questions stays a scored check with 9
+    And the result says that one reported question was left out
+    And skipping afterwards costs the same as skipping the unreported gate
+
+  Scenario: Reporting an answer that was already shown cannot buy a pass
+    Given the owner reports a question after its answer was saved
+    Then the gate passes only if it passes both without that question and with that saved answer
+    And when the saved answer holds back the pass, the result says so
+
+  Scenario: The evidence denominator cannot be reduced any further
+    Given the frozen scored set
+    When a second question is reported, or deletion or stale evidence removes any scored member
     Then that entire score is practice-only even if the surviving subset exceeds the pass percentage
     And the application never silently replaces the set or awards XP, coverage or review cards
 

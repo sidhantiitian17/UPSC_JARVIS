@@ -1,0 +1,7 @@
+{
+  "sha256": "6030296fe8ea1dce433cb280f965179890544ec6f6bdad7074da2396c4fadd08",
+  "tables": [
+    "reader_highlight",
+    "reader_page_time"
+  ]
+}

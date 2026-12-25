@@ -143,3 +143,28 @@ def remove(conn: sqlite3.Connection, annotation_id: str, version: int, *, confir
             raise AnnotationConflict("Annotation changed. Refresh before deleting.")
         conn.execute("delete from paragraph_annotation where id=?", (annotation_id,))
         return True
+
+
+def notes_of(conn: sqlite3.Connection, doc_id: int, page: int | None = None) -> tuple[list[dict], int]:
+    """Verified annotations of a page or a whole book, and how many cannot be verified and stay hidden.
+
+    The PDF is read once, however many annotations there are.
+    """
+    rows = [
+        dict(row)
+        for row in conn.execute(
+            "select c.*,d.sha256,d.path,d.kind,d.scanned,a.id as annotation_id,a.note,a.version,"
+            "a.source_digest as saved_digest from paragraph_annotation a join chunk c on c.id=a.chunk_id "
+            "join document d on d.id=c.document_id where c.document_id=? and (? is null or c.page=?) "
+            "order by c.page,c.ordinal",
+            (doc_id, page, page),
+        )
+    ]
+    if not rows or not verify_exact_chunks(rows):
+        return [], len(rows)
+    out = []
+    for row in rows:
+        source = verified_identity(row)
+        if source["source_digest"] == row["saved_digest"]:
+            out.append({**source, "id": row["annotation_id"], "note": row["note"], "version": row["version"]})
+    return out, len(rows) - len(out)

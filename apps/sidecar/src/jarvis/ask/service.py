@@ -1,0 +1,275 @@
+"""One question: search, optional AI wording, checks, and the saved chat (specs/ask-jarvis.feature)."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import sqlite3
+import uuid
+from datetime import UTC, datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from jarvis.ask import check, search
+from jarvis.llm.client import AIUnavailable
+from jarvis.llm.policy import REASONS
+from jarvis.state import AppState
+
+MAX_TURNS = 50
+MAX_CHATS = 100
+EARLIER = 2
+
+Status = Literal["answered", "passages", "not_in_books"]
+
+
+class AskError(ValueError):
+    """A refusal whose message is safe to show."""
+
+    def __init__(self, status: int, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+class AskPassage(BaseModel):
+    id: str = Field(description="S1, S2, … as cited by the sentences")
+    document_id: int
+    title: str
+    page: int
+    paragraph: int
+    text: str
+    text_source: Literal["ocr", "owner"] | None = None
+    confidence: float | None = None
+
+
+class AskSentence(BaseModel):
+    text: str
+    source: str = Field(description="id of the passage it was checked against")
+    quote: str = Field(description="exact words of that passage")
+
+
+class AskRelated(BaseModel):
+    kind: Literal["syllabus", "headline"]
+    title: str
+    detail: str
+
+
+class AskTurn(BaseModel):
+    id: int
+    chat_id: str
+    question: str
+    asked_at: str
+    status: Status
+    sentences: list[AskSentence]
+    passages: list[AskPassage]
+    related: list[AskRelated]
+    notice: str | None = Field(description="Why there is no written answer")
+    dropped: int = Field(description="AI sentences left out because the books did not back them")
+    gone: int = Field(description="Passages that were changed or removed since")
+    model: str | None
+
+
+class AskChat(BaseModel):
+    chat_id: str
+    title: str
+    turns: int
+    last_at: str
+
+
+class AskChats(BaseModel):
+    chats: list[AskChat]
+
+
+class AskTurns(BaseModel):
+    chat_id: str
+    turns: list[AskTurn]
+
+
+def _digest(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def _related(conn: sqlite3.Connection, result: dict) -> list[AskRelated]:
+    out = []
+    for node_id in result["syllabus"]:
+        row = conn.execute(
+            "select title, paper, reviewed from syllabus_node where id=?", (node_id,)
+        ).fetchone()
+        if row:
+            state = "Syllabus" if row["reviewed"] else "Syllabus, not reviewed by you yet"
+            out.append(
+                AskRelated(
+                    kind="syllabus",
+                    title=row["title"],
+                    detail=f"{state} · {row['paper']}" if row["paper"] else state,
+                )
+            )
+    for source_id, url_key in result["headlines"]:
+        row = conn.execute(
+            "select title, published_at from current_affairs_entry where source_id=? and url_key=?",
+            (source_id, url_key),
+        ).fetchone()
+        if row:
+            out.append(
+                AskRelated(
+                    kind="headline", title=row["title"], detail=f"Headline · {row['published_at'][:10]}"
+                )
+            )
+    return out
+
+
+def _view(conn: sqlite3.Connection, turn: dict, result: dict) -> AskTurn:
+    """Read every cited passage again; what no longer matches its stored digest is left out."""
+    now = search.read_passages(conn, [p["chunk_id"] for p in result["passages"]])
+    passages: dict[int, AskPassage] = {}
+    for place, ref in enumerate(result["passages"]):
+        row = now.get(ref["chunk_id"])
+        if row is None or _digest(row["text"]) != ref["digest"]:
+            continue
+        passages[place] = AskPassage(
+            id=f"S{place + 1}",
+            document_id=row["document_id"],
+            title=row["title"],
+            page=row["page"],
+            paragraph=row["ordinal"] + 1,
+            text=row["text"],
+            text_source=row.get("text_source"),
+            confidence=row.get("confidence"),
+        )
+    sentences = [
+        AskSentence(
+            text=s["text"],
+            source=passages[s["passage"]].id,
+            quote=passages[s["passage"]].text[s["start"] : s["end"]],
+        )
+        for s in result["sentences"]
+        if s["passage"] in passages
+    ]
+    status: Status = result["status"]
+    if status == "answered" and not sentences:
+        status = "passages"
+    return AskTurn(
+        **turn,
+        status=status,
+        sentences=sentences,
+        passages=list(passages.values()),
+        related=_related(conn, result),
+        notice=result["notice"],
+        dropped=result["dropped"],
+        gone=len(result["passages"]) - len(passages),
+        model=result["model"],
+    )
+
+
+def _row(conn: sqlite3.Connection, row: sqlite3.Row) -> AskTurn:
+    turn = {key: row[key] for key in ("id", "chat_id", "question", "asked_at")}
+    return _view(conn, turn, json.loads(row["result_json"]))
+
+
+def _start(conn: sqlite3.Connection, question: str, chat_id: str | None) -> tuple[dict, dict, list[str]]:
+    """The earlier turns, the search result and the exact passage texts, from one read of the database."""
+    rows = []
+    if chat_id is not None:
+        rows = conn.execute("select * from ask_turn where chat_id=? order by id", (chat_id,)).fetchall()
+        if not rows:
+            raise AskError(404, "That chat was deleted. Start a new one.")
+        if len(rows) >= MAX_TURNS:
+            raise AskError(409, "This chat is full. Start a new one.")
+    terms = json.loads(rows[-1]["result_json"])["terms"] if rows else []
+    found = search.find(conn, question, terms)
+    texts = [p["text"] for p in found.passages]
+    result = {
+        "status": "passages" if found.strength >= search.STRONG else "not_in_books",
+        "terms": found.terms,
+        "passages": [{"chunk_id": p["id"], "digest": _digest(p["text"])} for p in found.passages],
+        "sentences": [],
+        "syllabus": found.syllabus,
+        "headlines": found.headlines,
+        "notice": None,
+        "dropped": 0,
+        "model": None,
+    }
+    earlier = []
+    if search.is_follow_up(question):
+        for row in rows[-EARLIER:]:
+            old = _row(conn, row)
+            earlier.append({"question": old.question, "answer": " ".join(s.text for s in old.sentences)})
+    return {"earlier": earlier, "ask_ai": found.strength >= search.POSSIBLE}, result, texts
+
+
+def _word_answer(state: AppState, question: str, earlier: list[dict], texts: list[str], result: dict) -> None:
+    """Ask the model without holding the lock and keep only what the passages back."""
+    try:
+        reply = state.study_llm(
+            check.TASK,
+            check.build_messages(question, earlier, texts),
+            json_schema=check.SCHEMA,
+            prompt_version=check.PROMPT_VERSION,
+            context_pack=False,  # a question about a book does not need the study profile
+        )
+    except AIUnavailable as error:
+        result["notice"] = error.message
+        return
+    if reason := state.ai_policy.blocked():
+        result["notice"] = REASONS[reason]
+        return
+    kept, result["dropped"] = check.keep_supported(reply.data, texts)
+    if kept:
+        result |= {"status": "answered", "sentences": kept, "model": reply.reported_model or reply.model}
+    elif result["dropped"]:
+        result["notice"] = "The AI's answer could not be matched to your books, so it is not shown."
+    else:
+        result["notice"] = "The AI found no direct answer in these passages."
+
+
+def ask(state: AppState, question: str, chat_id: str | None = None, *, save: bool = True) -> AskTurn:
+    """Do not hold `state.lock`: a model may take a minute."""
+    question = " ".join(question.split())
+    turn = {
+        "id": 0,
+        "chat_id": chat_id or uuid.uuid4().hex,
+        "question": question,
+        "asked_at": datetime.now(UTC).isoformat(),
+    }
+    with state.lock:
+        plan, result, texts = _start(state.conn, question, chat_id)
+        if save:
+            # Saved first, so that a chat deleted while the model writes stays deleted.
+            turn["id"] = state.conn.execute(
+                "insert into ask_turn(chat_id,question,asked_at,result_json) values (?,?,?,?)",
+                (turn["chat_id"], question, turn["asked_at"], json.dumps(result)),
+            ).lastrowid
+    if plan["ask_ai"]:
+        _word_answer(state, question, plan["earlier"], texts, result)
+    with state.lock:
+        if save and plan["ask_ai"]:
+            changed = state.conn.execute(
+                "update ask_turn set result_json=? where id=?", (json.dumps(result), turn["id"])
+            ).rowcount
+            if not changed:
+                raise AskError(409, "This chat was deleted, so the answer was thrown away.")
+        return _view(state.conn, turn, result)
+
+
+def chats(conn: sqlite3.Connection) -> AskChats:
+    rows = conn.execute(
+        "select t.chat_id, t.question as title, g.turns, g.last_at from ask_turn t join "
+        "(select min(id) first, max(id) last, count(*) turns, max(asked_at) last_at from ask_turn "
+        "group by chat_id) g on g.first=t.id order by g.last desc limit ?",
+        (MAX_CHATS,),
+    )
+    return AskChats(chats=[AskChat(**dict(row)) for row in rows])
+
+
+def chat(conn: sqlite3.Connection, chat_id: str) -> AskTurns:
+    rows = conn.execute("select * from ask_turn where chat_id=? order by id", (chat_id,)).fetchall()
+    if not rows:
+        raise AskError(404, "That chat was deleted.")
+    return AskTurns(chat_id=chat_id, turns=[_row(conn, row) for row in rows])
+
+
+def forget(conn: sqlite3.Connection, chat_id: str | None = None) -> None:
+    if chat_id is None:
+        conn.execute("delete from ask_turn")
+    else:
+        conn.execute("delete from ask_turn where chat_id=?", (chat_id,))
