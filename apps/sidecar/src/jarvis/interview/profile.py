@@ -66,7 +66,7 @@ class InterviewProfileIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     state: Short = ""
     district: Short = ""
-    graduation: Annotated[Short, StringConstraints(max_length=160)] = ""
+    graduation: Short = ""
     work: list[Line] = Field(default_factory=list, max_length=MAX_LINES)
     hobbies: list[Line] = Field(default_factory=list, max_length=MAX_LINES)
     services: list[Line] = Field(

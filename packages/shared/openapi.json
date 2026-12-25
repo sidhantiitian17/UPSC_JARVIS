@@ -10814,7 +10814,7 @@
           },
           "graduation": {
             "default": "",
-            "maxLength": 160,
+            "maxLength": 80,
             "title": "Graduation",
             "type": "string"
           },
@@ -10881,7 +10881,7 @@
           },
           "graduation": {
             "default": "",
-            "maxLength": 160,
+            "maxLength": 80,
             "title": "Graduation",
             "type": "string"
           },
