@@ -516,8 +516,8 @@ export function ReaderView({
             >
               <h2 className="text-2xl font-semibold">Time is up</h2>
               <p className="max-w-sm text-muted">
-                Reading is locked. Set your end bookmark in the Bookmarks panel to finish this
-                session.
+                Reading is locked. Use the highlighted finish card in the Bookmarks panel to end
+                this session and open the recall gate.
               </p>
             </div>
           )}
