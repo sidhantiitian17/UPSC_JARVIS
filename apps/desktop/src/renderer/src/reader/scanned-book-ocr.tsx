@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import type {} from '@jarvis/shared/src/ipc-ext/ocr-engine'
 import { ApiError, api, type LibraryDocument } from '../api/client'
+import { dispatchBackgroundTask } from '../background-progress/progress-context'
 import { Button } from '../components/ui/button'
 
 type BookOcr = components['schemas']['BookOcr']
@@ -39,6 +40,7 @@ export function ScannedBookOcr({
   const [error, setError] = useState<string | null>(null)
   const [polls, setPolls] = useState(0)
   const changed = useRef(onChanged)
+  const startedAtRef = useRef<number | null>(null)
   useEffect(() => {
     changed.current = onChanged
   })
@@ -52,7 +54,36 @@ export function ScannedBookOcr({
           .then((next) => {
             if (!alive) return
             setState(next)
-            if (running && next.status !== 'running') changed.current()
+            if (next.status === 'running') {
+              if (startedAtRef.current === null) startedAtRef.current = Date.now()
+              dispatchBackgroundTask({
+                id: `ocr:${id}`,
+                kind: 'ocr',
+                title: `OCR: ${title}`,
+                state: 'running',
+                startedAt: startedAtRef.current,
+                updatedAt: Date.now(),
+                current: next.pages_done,
+                total: next.page_count > 0 ? next.page_count : null,
+                unit: 'pages',
+                closeBehavior: 'resumes'
+              })
+            } else if (running && next.status !== 'running') {
+              dispatchBackgroundTask({
+                id: `ocr:${id}`,
+                kind: 'ocr',
+                title: `OCR: ${title}`,
+                state: next.status === 'done' ? 'completed' : 'canceled',
+                startedAt: startedAtRef.current ?? Date.now(),
+                updatedAt: Date.now(),
+                current: next.pages_done,
+                total: next.page_count > 0 ? next.page_count : null,
+                unit: 'pages',
+                closeBehavior: 'resumes'
+              })
+              startedAtRef.current = null
+              changed.current()
+            }
           })
           .catch(() => undefined) // a missed poll is not an error; the next one tries again
           .finally(() => alive && running && setPolls((n) => n + 1))
@@ -63,7 +94,7 @@ export function ScannedBookOcr({
       alive = false
       clearTimeout(timer)
     }
-  }, [id, running, polls])
+  }, [id, title, running, polls])
 
   async function run(work: () => Promise<void>): Promise<void> {
     setBusy(true)

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { BACKGROUND_PROGRESS_EN } from '../i18n/screens/background-progress'
 import { useOptionalBackgroundProgress } from '../background-progress/progress-context'
 import {
@@ -8,8 +9,8 @@ import {
 } from '../background-progress/progress-model'
 import { Button } from './ui/button'
 
-function etaText(task: BackgroundTask, historicalMs?: number): string {
-  const eta = estimateEta(task, task.updatedAt, historicalMs)
+function etaText(task: BackgroundTask, now: number, historicalMs?: number): string {
+  const eta = estimateEta(task, now, historicalMs)
   if (eta.kind === 'seconds') {
     return BACKGROUND_PROGRESS_EN.etaAboutSeconds.replace('{value}', String(eta.value))
   }
@@ -33,6 +34,15 @@ export function BackgroundProgressStrip({
   compact?: boolean
 }): React.JSX.Element | null {
   const ctx = useOptionalBackgroundProgress()
+  const [now, setNow] = useState<number>(() => Date.now())
+  const active = Boolean(ctx?.hasActiveTasks)
+
+  useEffect(() => {
+    if (!active) return
+    const timer = window.setInterval(() => setNow(Date.now()), 10_000)
+    return () => window.clearInterval(timer)
+  }, [active])
+
   if (!ctx || ctx.tasks.length === 0) return null
   const { tasks, historyMs, announcement, cancelTask, dismissTask, canCancel } = ctx
 
@@ -69,7 +79,9 @@ export function BackgroundProgressStrip({
 
               <div className="flex items-center gap-2">
                 {running && !compact && (
-                  <span className="text-xs text-muted">{etaText(task, historyMs[task.kind])}</span>
+                  <span className="text-xs text-muted">
+                    {etaText(task, Math.max(now, task.updatedAt), historyMs[task.kind])}
+                  </span>
                 )}
                 {showCancel && (
                   <Button

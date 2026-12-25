@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { reason } from '../api/library-folder'
+import { dispatchBackgroundTask } from '../background-progress/progress-context'
 import {
   decideMaterial,
   getMaterial,
@@ -29,6 +30,37 @@ export function MaterialInbox(): React.JSX.Element | null {
     const [fresh, queued, failed, saved] = await Promise.all(
       (['suggested', 'queued', 'failed', 'saved'] as const).map(getMaterial)
     )
+    const now = Date.now()
+    for (const item of queued) {
+      dispatchBackgroundTask({
+        id: `telegram:${item.id}`,
+        kind: 'telegram-download',
+        title: `Telegram: ${item.title}`,
+        state: 'running',
+        startedAt: now,
+        updatedAt: now,
+        current: 0,
+        total: null,
+        unit: 'files',
+        phase: 'Waiting to download',
+        closeBehavior: 'resumes'
+      })
+    }
+    for (const item of failed) {
+      dispatchBackgroundTask({
+        id: `telegram:${item.id}`,
+        kind: 'telegram-download',
+        title: `Telegram: ${item.title}`,
+        state: 'failed',
+        startedAt: now,
+        updatedAt: now,
+        current: 0,
+        total: null,
+        unit: 'files',
+        closeBehavior: 'resumes',
+        error: item.message || undefined
+      })
+    }
     setLists({ fresh, moving: [...queued, ...failed], saved })
   }, [])
 
