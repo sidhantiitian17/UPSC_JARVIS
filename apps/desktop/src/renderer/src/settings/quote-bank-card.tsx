@@ -25,8 +25,18 @@ export function QuoteBankCard(): React.JSX.Element {
   }, [])
 
   useEffect(() => {
-    void load()
-  }, [load])
+    let alive = true
+    api<QuoteApiItem[]>('GET', '/quotes')
+      .then((data) => {
+        if (alive) setEntries(Array.isArray(data) ? data : [])
+      })
+      .catch(() => {
+        if (alive) setError('Could not load quotes from the local database.')
+      })
+    return () => {
+      alive = false
+    }
+  }, [])
 
   const handleAdd = async (): Promise<void> => {
     if (

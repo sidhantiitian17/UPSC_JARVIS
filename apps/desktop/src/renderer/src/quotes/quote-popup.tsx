@@ -33,13 +33,13 @@ export function QuotePopup({ refreshKey = 0 }: { refreshKey?: number }): React.J
 
   useEffect(() => {
     let alive = true
-    setDismissed(false)
     api<QuoteApiItem[]>('GET', '/quotes/popups')
       .then((items) => {
         if (!alive) return
         const verified = Array.isArray(items) ? items.filter(isEligiblePopup) : []
         setQuotes(verified)
         setIndex(0)
+        setDismissed(false)
       })
       .catch(() => {
         if (alive) setQuotes([])
