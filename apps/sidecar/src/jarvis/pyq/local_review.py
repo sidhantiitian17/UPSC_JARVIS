@@ -15,9 +15,10 @@ import re
 import sqlite3
 import stat
 import sys
-from contextlib import closing
+from contextlib import closing, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from html import escape
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -30,6 +31,7 @@ from jarvis.pyq.repair import TOTALS
 from jarvis.pyq.service import PyqError
 
 _MAX_REPORT = 12 * 1024 * 1024
+_MAX_REVIEW_DOCUMENT = 24 * 1024 * 1024
 _Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 _Page = Annotated[int, Field(ge=1, le=160)]
 _Column = Annotated[int, Field(ge=1, le=2)]
@@ -326,6 +328,117 @@ def apply(conn: sqlite3.Connection, profile: Path, payload: bytes, *, accepted_d
     return {**summary, "inserted": len(eligible)}
 
 
+def _unresolved_slots(report: _Report, language: str) -> list[_Slot]:
+    slots = getattr(report.languages, language).slots
+    if language == "hi":
+        return slots
+    return [slot for slot in slots if slot.status != "draft" or len({loc.page for loc in slot.source}) != 1]
+
+
+def _review_html(plan: _Plan) -> tuple[bytes, dict]:
+    """A static, private human-reading view; no copied PDF, scripts, network resources or form."""
+    report = plan.report
+    src = report.source
+    out = [
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">',
+        '<meta name="viewport" content="width=device-width,initial-scale=1">',
+        '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
+        "style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'\">",
+        "<title>Private unresolved PYQ review</title>",
+        "<style>body{font:16px/1.5 system-ui,sans-serif;max-width:980px;margin:2rem auto;padding:1rem;"
+        "background:#fff;color:#17202a} summary{cursor:pointer;padding:.5rem} details{border:1px solid #ccc;"
+        "border-radius:.3rem;margin:.5rem 0;padding:.3rem} pre{white-space:pre-wrap;overflow-wrap:anywhere;"
+        "font:inherit;background:#f4f5f6;padding:.5rem}code{overflow-wrap:anywhere}</style></head><body>",
+        "<h1>Private unresolved PYQ review</h1>",
+        "<p>Manual comparison pending. This document does not record or accept comparison, score a question, "
+        "or change any app row. No decision is inherited from an English question.</p>",
+        f"<p>Paper: {src.year} {escape(src.paper)} · Source SHA-256: <code>{escape(src.sha256)}</code></p>",
+        f"<p>Report SHA-256: <code>{escape(plan.report_sha)}</code> · "
+        f"Extraction method: {escape(src.method)}</p>",
+        "<p>Open the same saved original PDF independently. The source regions reproduce the local "
+        "extraction, not a proof that the extracted words or choices match the paper. Inspect the printed "
+        "number, every listed page/column and the shared passage or figure. Keep this document private.</p>",
+    ]
+    totals: dict = {}
+    for language, name, key in (("en", "English", "english_slots"), ("hi", "Hindi", "hindi_slots")):
+        slots = _unresolved_slots(report, language)
+        totals[key] = len(slots)
+        out.append(f"<h2>{name} unresolved slots ({len(slots)})</h2>")
+        for slot in slots:
+            status = {
+                "draft": "Manual comparison pending",
+                "failed": "Source attention required",
+                "missing": "No printed anchor",
+            }[slot.status]
+            out.append(
+                f"<details><summary>{name} — Q{slot.number:03d} · {status}</summary>"
+                "<p>Comparison decision: not recorded in the app for this unresolved candidate.</p>"
+            )
+            if slot.source:
+                out.append("<p>Original PDF regions: ")
+                for loc in slot.source:
+                    out.append(
+                        f'<a href="#region-{loc.page}-{loc.column}">Page {loc.page}, column {loc.column}</a> '
+                    )
+                out.append("</p>")
+            else:
+                out.append("<p>No exact source page was found. Inspect the region inventory manually.</p>")
+            if slot.reasons:
+                out.append("<p>Flags: " + escape(", ".join(slot.reasons)) + "</p>")
+            if slot.status == "draft":
+                out.append(f'<pre lang="{language}">{escape(slot.stem)}</pre><ol type="a">')
+                for value in slot.options.values():
+                    out.append(f'<li lang="{language}">{escape(value)}</li>')
+                out.append("</ol>")
+            out.append("</details>")
+    unassigned = [r for r in report.regions if r.language == "unresolved"]
+    totals["unassigned_regions"] = len(unassigned)
+    totals["comparison_decisions_recorded"] = 0
+    out.append(f"<h2>Unassigned regions ({len(unassigned)})</h2>")
+    for r in unassigned:
+        out.append(f'<p><a href="#region-{r.page}-{r.column}">Page {r.page}, column {r.column}</a></p>')
+    out.append("<h2>Extracted region inventory</h2>")
+    for region in sorted(report.regions, key=lambda r: (r.page, r.column)):
+        out.append(
+            f'<details id="region-{region.page}-{region.column}"><summary>Page {region.page}, '
+            f"column {region.column} · {escape(region.language)}</summary>"
+            f"<pre>{escape(region.text) if region.text.strip() else '(no extracted text)'}</pre></details>"
+        )
+    out.append("</body></html>")
+    document = "\n".join(out).encode("utf-8")
+    if len(document) > _MAX_REVIEW_DOCUMENT:
+        raise PyqError("The private review document exceeds the local export limit.")
+    return document, totals
+
+
+def export_unresolved(conn: sqlite3.Connection, profile: Path, payload: bytes, output: Path) -> dict:
+    """Read-only SQLite and source handling; only the explicitly requested private file is created."""
+    target = _profile_path(output)
+    if os.path.lexists(output) or os.path.lexists(target):
+        raise PyqError("The private unresolved review directory already exists.")
+    if not target.parent.is_dir():
+        raise PyqError("Choose a new review directory with an existing local parent.")
+    plan = _prepare(profile, payload)
+    _assert_profile(conn, plan)
+    document, summary = _review_html(plan)
+    try:
+        target.mkdir(mode=0o700)
+    except OSError as exc:
+        raise PyqError("Could not reserve the private unresolved review directory.") from exc
+    staged = target / ".unresolved.tmp"
+    try:
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+        with os.fdopen(os.open(staged, flags, 0o600), "wb") as file:
+            file.write(document)
+        os.replace(staged, target / "unresolved-review.html")
+    except OSError as exc:
+        with suppress(OSError):
+            staged.unlink(missing_ok=True)
+            target.rmdir()
+        raise PyqError("Could not export the private unresolved review.") from exc
+    return summary
+
+
 def _read_report(path: Path) -> bytes:
     _on_disk(path)
     try:
@@ -353,8 +466,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--report", type=Path, required=True, help="Private review.json prepared from the same booklet"
     )
-    parser.add_argument(
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument(
         "--accept-digest", help="Stage missing unscored drafts using the full digest from preview"
+    )
+    actions.add_argument(
+        "--unresolved-dir", type=Path, help="Export a private static unresolved review document"
     )
     args = parser.parse_args(argv)
     try:
@@ -368,7 +485,9 @@ def main(argv: list[str] | None = None) -> int:
             conn.row_factory = sqlite3.Row
             conn.execute("pragma foreign_keys=on")
             conn.execute("pragma busy_timeout=5000")
-            if args.accept_digest is None:
+            if args.unresolved_dir is not None:
+                result = export_unresolved(conn, profile, payload, args.unresolved_dir)
+            elif args.accept_digest is None:
                 result = preview(conn, profile, payload)
             else:
                 result = apply(conn, profile, payload, accepted_digest=args.accept_digest)

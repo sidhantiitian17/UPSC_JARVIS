@@ -253,3 +253,23 @@ profile directory containing `jarvis.db`, following your usual backup routine.
    the Hindi view are not overwritten or staged; keep those for separate
    human review. The app's normal comparison and verification are still
    required. No imported draft receives an answer, score, or verified status.
+
+### Inspect unresolved bilingual and multi-page candidates
+
+The app has one English question identity and one source page per row. Do not
+collapse Hindi translations or multi-page drafts into those rows. Instead,
+use the validated private report to export a static review document:
+
+```text
+uv run --project apps/sidecar python -m jarvis.pyq.local_review --profile "/path/to/JARVIS-data" --report "/path/to/gs24-review/review.json" --unresolved-dir "/new/private/unresolved-dir"
+```
+
+Open the resulting `unresolved-review.html` in your browser alongside the same
+saved PDF. Choose the new directory outside Git and shared or synced folders.
+The document has no scripts, forms, external links or resources. It shows Hindi
+and English unresolved numbers independently, with exact page/column references,
+the report digest, and local extracted regions. Unlocated/failed slots are not
+presented as text ready to verify. Manual comparison decisions for this lane
+are deliberately **not** recorded in the app. The report, PDF and database
+remain unchanged; this is only a private view for human inspection, not a
+change to the shipped corpus or an answer source.

@@ -238,3 +238,90 @@ def test_stale_comparison_state_is_not_revived(sandbox):
     with pytest.raises(PyqError, match="retained review state"):
         local_review.preview(conn, profile, report_bytes(report))
     assert conn.execute("select count(*) from pyq").fetchone()[0] == 0
+
+
+def test_unresolved_review_html_preserves_language_pages_and_never_inherits_english_comparison(
+    sandbox,
+    tmp_path,
+):
+    conn, _, profile, report, _ = sandbox
+    first = report_bytes(report)
+    digest = local_review.preview(conn, profile, first)["accept_digest"]
+    assert local_review.apply(conn, profile, first, accepted_digest=digest)["inserted"] == 1
+    row_before = tuple(conn.execute("select * from pyq").fetchone())
+    # Independent language and cross-page observations share a printed number,
+    # not an identity or an app comparison decision.
+    report["regions"].extend(
+        [
+            {"page": 1, "column": 2, "language": "hi", "text": "काल्पनिक स्रोत <script>NO</script>"},
+            {"page": 2, "column": 1, "language": "en", "text": "Synthetic continuation"},
+            {"page": 2, "column": 2, "language": "unresolved", "text": "???"},
+        ]
+    )
+    report["diagnostics"].update(regions=4, nonblank_unresolved=1)
+    report["languages"]["en"]["slots"][0]["source"].append({"page": 2, "column": 1})
+    candidate = report["languages"]["hi"]["slots"][0]
+    candidate.update(
+        status="draft",
+        reasons=[],
+        source=[{"page": 1, "column": 2}],
+        stem="कौन-सा नमूना?",
+        options=dict(zip("abcd", ["क", "ख", "ग", "घ"], strict=True)),
+    )
+    report["languages"]["hi"]["coverage"].update(draft=1, missing=99)
+    data = report_bytes(report)
+    out = tmp_path / "unresolved"
+    before = conn.total_changes
+    result = local_review.export_unresolved(conn, profile, data, out)
+    assert result["hindi_slots"] == 100 and result["english_slots"] == 100
+    assert result["unassigned_regions"] == 1
+    assert result["comparison_decisions_recorded"] == 0
+    html = (out / "unresolved-review.html").read_text(encoding="utf-8")
+    assert "Hindi — Q001" in html and "English — Q001" in html
+    assert "Page 1, column 2" in html and "Page 2, column 1" in html
+    assert "&lt;script&gt;NO&lt;/script&gt;" in html and "<script" not in html
+    assert "Manual comparison pending" in html
+    assert "No printed anchor" in html and "Unassigned regions" in html
+    assert "default-src 'none'" in html
+    assert str(profile) not in html
+    assert conn.total_changes == before and tuple(conn.execute("select * from pyq").fetchone()) == row_before
+    with pytest.raises(PyqError, match="exists"):
+        local_review.export_unresolved(conn, profile, data, out)
+
+
+def test_unresolved_cli_is_readonly_and_refuses_a_changed_source(sandbox, tmp_path, capsys):
+    conn, _, profile, report, cache = sandbox
+    report_path = tmp_path / "report.json"
+    data = report_bytes(report)
+    report_path.write_bytes(data)
+    out = tmp_path / "unresolved"
+    args = ["--profile", str(profile), "--report", str(report_path), "--unresolved-dir", str(out)]
+    assert local_review.main(args) == 0
+    assert "fictional sample" not in capsys.readouterr().out
+    assert not conn.execute("select 1 from pyq").fetchall()
+    assert report_path.read_bytes() == data
+    cache.write_bytes(cache.read_bytes() + b"x")
+    out1 = tmp_path / "changed-source"
+    with pytest.raises(PyqError, match="saved"):
+        local_review.export_unresolved(conn, profile, data, out1)
+    assert not out1.exists()
+    cache.unlink()
+    out2 = tmp_path / "missing-source"
+    with pytest.raises(PyqError, match="saved"):
+        local_review.export_unresolved(conn, profile, data, out2)
+    assert not out2.exists()
+
+
+def test_unresolved_output_rejects_repository_and_missing_page(sandbox, tmp_path):
+    conn, _, profile, report, _ = sandbox
+    repo = tmp_path / "checkout"
+    repo.mkdir()
+    (repo / ".git").write_text("synthetic worktree", encoding="utf-8")
+    with pytest.raises(PyqError, match="git"):
+        local_review.export_unresolved(conn, profile, report_bytes(report), repo / "review")
+    assert not (repo / "review").exists()
+    report["regions"][0]["page"] = 3
+    report["languages"]["en"]["slots"][0]["source"][0]["page"] = 3
+    with pytest.raises(PyqError, match="page"):
+        local_review.export_unresolved(conn, profile, report_bytes(report), tmp_path / "bad-page")
+    assert not (tmp_path / "bad-page").exists()

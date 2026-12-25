@@ -36,3 +36,11 @@ Feature: Prepare a private Prelims booklet review from authorized local PDF byte
     Then a stale receipt cannot write
     And malformed or ambiguous input cannot be trusted as a draft
     And repeat acceptance of a completed unchanged import inserts nothing
+
+  Scenario: Review unresolved languages and multi-page candidates without altering the app
+    Given a private report with Hindi candidates, English multi-page candidates and out-of-scope regions
+    When the owner explicitly requests the unresolved review document
+    Then the exact report and saved booklet are checked before exporting a private static local document
+    And every listed language, question number, and source page/column retains its own provenance
+    And missing and uncertain locations are clearly visible, with no comparison or verification inferred from the English app row
+    And private report contents are escaped, not sent elsewhere, and the original report and SQLite data remain unchanged
