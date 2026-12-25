@@ -6,14 +6,13 @@ import asyncio
 import json
 import math
 import sqlite3
-from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager, suppress
+from collections.abc import Callable
 from datetime import UTC, date, datetime
 from pathlib import Path
 from secrets import token_hex
 from typing import Literal, TypeVar
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, HttpUrl
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
@@ -72,6 +71,7 @@ class LiveSwitchIn(BaseModel):
 
 class LiveFetchIn(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
+    opt_in: bool
     source_id: str | None = None
 
 
@@ -180,19 +180,6 @@ def make_fetcher() -> fetcher.Fetcher:
     return fetcher.Fetcher()
 
 
-_FIRST_CHECK_SECONDS = 45
-_CHECK_EVERY_SECONDS = 15 * 60
-
-
-async def _daily_checks(live: fetcher.LiveChecks) -> None:
-    """While the app is open, look every 15 minutes for a source whose day has passed."""
-    await asyncio.sleep(_FIRST_CHECK_SECONDS)
-    while True:
-        with suppress(fetcher.Busy, sqlite3.Error, RuntimeError):
-            await run_in_threadpool(live.check_due)
-        await asyncio.sleep(_CHECK_EVERY_SECONDS)
-
-
 def _notice_schema(model: type[BaseModel]) -> dict:
     schema = model.model_json_schema()
     definitions = schema.pop("$defs", {})
@@ -230,18 +217,7 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
     sources = load_sources(sources_path) if sources_path is not None else load_sources()
     live = fetcher.LiveChecks(state, sources, lambda: notice_time(), lambda: make_fetcher())
 
-    @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        app.state.ca_live = live
-        daily = asyncio.create_task(_daily_checks(live))
-        try:
-            yield
-        finally:
-            daily.cancel()
-            with suppress(asyncio.CancelledError):
-                await daily
-
-    router = APIRouter(prefix="/current-affairs", tags=["current-affairs"], lifespan=lifespan)
+    router = APIRouter(prefix="/current-affairs", tags=["current-affairs"])
     state.current_affairs_sources = dict(sources)
     compiler = monthly_compilation.Compiler()
 
@@ -349,6 +325,8 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
 
     @router.post("/fetch", response_model=CurrentAffairsSourcesOut)
     def check_sources(body: LiveFetchIn) -> dict:
+        if not body.opt_in:
+            raise HTTPException(422, "Consent required for this check.")
         if body.source_id is not None and body.source_id not in sources:
             raise HTTPException(404, "unknown current-affairs source")
         try:
