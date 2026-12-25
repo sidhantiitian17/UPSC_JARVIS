@@ -15119,6 +15119,55 @@
         "title": "OcrStatus",
         "type": "object"
       },
+      "OfficialDownloadIn": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "maxLength": 1024,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "OfficialDownloadIn",
+        "type": "object"
+      },
+      "OfficialReceipt": {
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "retrieved_at": {
+            "format": "date-time",
+            "title": "Retrieved At",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "url",
+          "retrieved_at",
+          "sha256",
+          "path"
+        ],
+        "title": "OfficialReceipt",
+        "type": "object"
+      },
       "OntologyStamp": {
         "additionalProperties": false,
         "properties": {
@@ -36663,6 +36712,47 @@
           }
         },
         "summary": "Choose Ocr Engine",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/official-downloads": {
+      "post": {
+        "operationId": "download_library_official_downloads_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfficialDownloadIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfficialReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download",
         "tags": [
           "library"
         ]

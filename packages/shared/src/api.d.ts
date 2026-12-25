@@ -1884,6 +1884,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/library/official-downloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download */
+        post: operations["download_library_official_downloads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/library/search": {
         parameters: {
             query?: never;
@@ -11906,6 +11923,27 @@ export interface components {
              */
             limitations: string;
         };
+        /** OfficialDownloadIn */
+        OfficialDownloadIn: {
+            /** Url */
+            url: string;
+        };
+        /** OfficialReceipt */
+        OfficialReceipt: {
+            /** Path */
+            path: string;
+            /**
+             * Retrieved At
+             * Format: date-time
+             */
+            retrieved_at: string;
+            /** Sha256 */
+            sha256: string;
+            /** Source */
+            source: string;
+            /** Url */
+            url: string;
+        };
         /** OntologyStamp */
         OntologyStamp: {
             /** Lineages */
@@ -21287,6 +21325,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OcrEngineOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_library_official_downloads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfficialDownloadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfficialReceipt"];
                 };
             };
             /** @description Validation Error */
