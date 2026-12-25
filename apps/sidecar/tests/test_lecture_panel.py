@@ -55,3 +55,26 @@ def test_question(tmp_path, monkeypatch):
 
     monkeypatch.setattr(c.app.state.jarvis, "study_llm", ai)
     assert c.post("/lectures/ask", json={"question": "What?", "context": "article 14"}).json() == "Equality"
+
+
+def test_lecture_privacy_and_restore(tmp_path):
+    import sqlite3
+    from contextlib import closing
+
+    from jarvis.db.migrate import connect, migrate
+    from jarvis.privacy import service
+    from jarvis.study_backup import create_backup, restore_backup
+
+    live, archive, restored = tmp_path / "live.db", tmp_path / "study.zip", tmp_path / "restored.db"
+    with closing(connect(live)) as conn:
+        migrate(conn)
+        conn.execute("insert into syllabus_node (id,title,kind) values ('test','Rights','topic')")
+        conn.execute("insert into lecture_watch values ('fixture0001','test',42)")
+        conn.execute("insert into setting values ('lecture_sources','[]')")
+        create_backup(live, archive)
+        service.delete_category(conn, "study_history")
+        assert conn.execute("select count(*) from lecture_watch").fetchone()[0] == 0
+    restore_backup(archive, restored)
+    with closing(sqlite3.connect(restored)) as copy:
+        assert copy.execute("select node, seconds from lecture_watch").fetchone() == ("test", 42)
+        assert not copy.execute("select 1 from setting where key='lecture_sources'").fetchone()

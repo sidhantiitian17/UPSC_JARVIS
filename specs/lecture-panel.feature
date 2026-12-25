@@ -11,3 +11,9 @@ Feature: Lecture desk
   Scenario: Manual Web Assist
     When I copy a prompt and personally paste and send it in a supported chat
     Then Capture imports the latest assistant response without sending anything
+
+  Scenario: Control lecture history
+    Given a watched lecture with a syllabus link
+    When I back up my study data
+    Then its link and watched seconds survive restore but source approvals stay on this device
+    And deleting study history clears the live lecture log
