@@ -318,10 +318,10 @@ def test_a_doubted_fact_is_flagged_and_never_declared_wrong(tmp_path):
     client = make(tmp_path, Model(remarks=reply))
     result = feedback(client, submitted(client))["feedback"]
     assert result["remarks"] == []
-    assert [f["text"] for f in result["facts"]] == [
-        "Check this statement against a reliable source.",
-        "Check this figure against a reliable source.",
-    ]
+    # Both doubts are in one sentence, so the owner is asked once, with the whole sentence.
+    assert [f["text"] for f in result["facts"]] == ["Check this figure against a reliable source."]
+    assert "in 2019 under a state scheme" in result["facts"][0]["quote"]
+    assert result["facts"][0]["quote"].endswith(".") and result["facts"][0]["quote"] in ANSWER
     assert "61%" not in json.dumps(result) and "incorrect" not in json.dumps(result)
 
 

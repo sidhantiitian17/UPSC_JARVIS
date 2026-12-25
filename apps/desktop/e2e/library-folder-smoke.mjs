@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/explicit-function-return-type -- standalone built-app smoke */
 // Synthetic proof in the built app with a disposable profile: first steps, background import from the
 // library folder, a search result that opens its page, and removal. Build first. Not a Windows sign-off.
 import assert from 'node:assert/strict'

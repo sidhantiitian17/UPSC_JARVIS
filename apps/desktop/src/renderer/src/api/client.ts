@@ -15,6 +15,9 @@ export const startupRetry = { tries: 60, delayMs: 500 }
 const notReady = (res: { status: number; body: unknown }): boolean =>
   res.status === 503 && (res.body as { error?: string } | null)?.error === 'sidecar-not-ready'
 
+/** Sent after a request that may have changed saved data, so a notice on screen can check itself. */
+export const DATA_CHANGED = 'jarvis:data-changed'
+
 /** Calls the sidecar through the preload bridge (main adds the token). */
 export async function api<T>(method: ApiMethod, path: string, body?: unknown): Promise<T> {
   let res = await window.jarvis.api({ method, path, body })
@@ -23,6 +26,7 @@ export async function api<T>(method: ApiMethod, path: string, body?: unknown): P
     res = await window.jarvis.api({ method, path, body })
   }
   if (res.status < 200 || res.status >= 300) throw new ApiError(res.status, res.body)
+  if (method !== 'GET') window.dispatchEvent(new Event(DATA_CHANGED))
   return res.body as T
 }
 
@@ -168,8 +172,8 @@ export const setBadDay = (active: boolean): Promise<GuardStatus> =>
 
 export type DayPlan = Schemas['DailyPreview']
 export type PlannerStatus = Schemas['StatusOut']
-export const makePlan = (free_hours: number): Promise<DayPlan> =>
-  api('POST', '/planner/plan', { free_hours })
+export const makePlan = (free_hours: number, weak_subject?: string): Promise<DayPlan> =>
+  api('POST', '/planner/plan', { free_hours, ...(weak_subject && { weak_subject }) })
 export const commitPlan = (body: Schemas['CommitIn']): Promise<Schemas['Committed']> =>
   api('POST', '/planner/commit', body)
 export const getPlannerStatus = (): Promise<PlannerStatus> => api('GET', '/planner/status')

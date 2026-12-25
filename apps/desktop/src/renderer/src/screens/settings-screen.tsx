@@ -1,3 +1,4 @@
+import { ShortsToggle } from '../shorts-toggle'
 import { useCallback, useEffect, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { ApiError, getSettings, putSettings, testAi } from '../api/client'
@@ -536,6 +537,7 @@ export function SettingsScreen(): React.JSX.Element {
         </div>
       )}
 
+      <ShortsToggle />
       <section aria-labelledby="study-brain-heading" className="flex flex-col gap-4">
         <header className="border-l-4 border-accent py-1 pl-4">
           <h2 id="study-brain-heading" className="text-2xl font-semibold">

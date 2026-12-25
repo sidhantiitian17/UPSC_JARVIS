@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import csv
 import hashlib
 import io
@@ -9,11 +10,12 @@ import json
 import re
 import sqlite3
 import unicodedata
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
+from jarvis.review import anki_pack
 from jarvis.review import fsrs_service as fsrs
 
 MAX_CARDS = 100
@@ -103,6 +105,14 @@ class Receipt(Closed):
     file_sha256: Digest
     byte_count: int
     tsv: str
+
+
+class PackReceipt(Closed):
+    format: Literal["anki-apkg"] = "anki-apkg"
+    preview_digest: Digest
+    file_sha256: Digest
+    byte_count: int
+    apkg_base64: str
 
 
 def _safe(value: str, limit: int) -> str:
@@ -240,4 +250,37 @@ def materialize(conn: sqlite3.Connection, selection: Materialize) -> Receipt:
         file_sha256=checked.file_sha256,
         byte_count=checked.byte_count,
         tsv=tsv,
+    )
+
+
+def _stable_id(conn: sqlite3.Connection, card_id: int) -> str:
+    """One Anki note for the life of a card: its text, answer and due date are not part of the ID."""
+    row = conn.execute("select question_id, created_at from card where id=?", (card_id,)).fetchone()
+    return "jarvis-" + _hash([card_id, row["question_id"], row["created_at"]])[:32]
+
+
+def pack(conn: sqlite3.Connection, selection: Materialize, at: datetime | None = None) -> PackReceipt:
+    """The same reviewed rows as an Anki deck. The digest is the one of the reviewed preview."""
+    checked, _ = preview(conn, selection)
+    if checked.preview_digest != selection.preview_digest:
+        raise Conflict("The selected export changed. Preview again.")
+    notes = [
+        anki_pack.PackNote(
+            card_id=row.card_id,
+            guid=_stable_id(conn, row.card_id),
+            front=row.front,
+            back=row.back,
+            source=row.source,
+            due=row.due,
+        )
+        for row in checked.rows
+    ]
+    raw = anki_pack.build(notes, at or datetime.now(UTC))
+    if len(raw) > MAX_BYTES:
+        raise ValueError("Select fewer cards: private export exceeds the byte limit.")
+    return PackReceipt(
+        preview_digest=checked.preview_digest,
+        file_sha256=hashlib.sha256(raw).hexdigest(),
+        byte_count=len(raw),
+        apkg_base64=base64.b64encode(raw).decode("ascii"),
     )

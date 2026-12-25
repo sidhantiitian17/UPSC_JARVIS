@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Literal
 
@@ -25,6 +26,7 @@ from jarvis.library import annotations
 from jarvis.library.service import get_document, list_documents, page_chunks, search
 from jarvis.planner.service import planner_status
 from jarvis.review.fsrs_service import public_queue
+from jarvis.routers.settings import DEFAULT_BREAK_MINUTES, DEFAULT_FOCUS_MINUTES
 from jarvis.study.sessions import active_session, cancel_session, end_session, start_session
 
 
@@ -56,6 +58,20 @@ class Book(Closed):
 
 class Timer(Closed):
     op: Literal["start_focus", "start_break", "pause", "resume", "stop"]
+    minutes: int | None = Field(
+        default=None,
+        ge=1,
+        le=180,
+        description="Length of this block only (focus 5-180, break 1-60). Leave out for the saved length",
+    )
+
+    @model_validator(mode="after")
+    def length_fits(self):
+        if self.minutes is not None:
+            low, high = {"start_focus": (5, 180), "start_break": (1, 60)}.get(self.op, (0, -1))
+            if not low <= self.minutes <= high:
+                raise ValueError("That length does not fit this timer.")
+        return self
 
 
 class EndSession(Closed):
@@ -149,6 +165,11 @@ def _open_book(ctx: Context, args: Book) -> Outcome:
     return Outcome(f"Opened book #{doc['id']} at page {page}", effects=[effect])
 
 
+def _saved_minutes(ctx: Context, key: str, default: int) -> int:
+    row = ctx.conn.execute("select value_json from setting where key=?", (key,)).fetchone()
+    return int(json.loads(row[0])) if row else default
+
+
 def _timer(ctx: Context, args: Timer) -> Outcome:
     allowed = {
         "pause": ctx.ui.timer == "running",
@@ -156,17 +177,26 @@ def _timer(ctx: Context, args: Timer) -> Outcome:
         "stop": ctx.ui.timer != "idle",
     }
     if not allowed.get(args.op, ctx.ui.timer in ("idle", "expired")):
-        raise ActionError(f"The timer is {ctx.ui.timer}, so it cannot do that now.")
+        first = " Stop it first." if args.op.startswith("start") else ""
+        raise ActionError(f"The timer is {ctx.ui.timer}, so it cannot do that now.{first}")
+    # The window is told the length: its own copy of the saved one may be older than this turn.
+    minutes = args.minutes
+    if minutes is None and args.op == "start_focus":
+        minutes = _saved_minutes(ctx, "focus_minutes", DEFAULT_FOCUS_MINUTES)
+    elif minutes is None and args.op == "start_break":
+        minutes = _saved_minutes(ctx, "break_minutes", DEFAULT_BREAK_MINUTES)
     words = {
-        "start_focus": "Focus timer started",
-        "start_break": "Break timer started",
+        "start_focus": f"Focus timer started for {minutes} minutes",
+        "start_break": f"Break timer started for {minutes} minutes",
         "pause": "Timer paused",
         "resume": "Timer resumed",
         "stop": "Timer stopped",
     }
     back = {"pause": "resume", "resume": "pause", "start_focus": "stop", "start_break": "stop"}.get(args.op)
     return Outcome(
-        words[args.op], effects=[Effect(type="timer", op=args.op)], undo={"op": back} if back else None
+        words[args.op],
+        effects=[Effect(type="timer", op=args.op, minutes=minutes)],
+        undo={"op": back} if back else None,
     )
 
 
@@ -283,6 +313,7 @@ def register(registry: Registry) -> None:
             _navigate,
             undo=_navigate_back,
             ui_only=True,
+            only_opens=True,
         ),
         Action(
             "library.list",
@@ -320,6 +351,7 @@ def register(registry: Registry) -> None:
             Book,
             _open_book,
             ui_only=True,
+            only_opens=True,
         ),
         Action(
             "library.add_note",
@@ -334,7 +366,8 @@ def register(registry: Registry) -> None:
         Action(
             "timer.control",
             "Study timer",
-            "Start a focus or break block, pause, resume or stop the timer.",
+            "Start a focus or break block (needs an idle timer), pause, resume or stop the timer. "
+            "A length for one block goes in minutes, not in the settings.",
             Risk.REVERSIBLE,
             Timer,
             _timer,
