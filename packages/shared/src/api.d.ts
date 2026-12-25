@@ -1210,6 +1210,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/focus/day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Day */
+        get: operations["get_day_focus_day_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/focus/samples": {
         parameters: {
             query?: never;
@@ -2172,6 +2189,23 @@ export interface paths {
         /** Choose Ocr Engine */
         put: operations["choose_ocr_engine_library_ocr_engine_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/official-downloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download */
+        post: operations["download_library_official_downloads_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10201,6 +10235,22 @@ export interface components {
             remarks: components["schemas"]["Remark"][];
             score: components["schemas"]["PracticeScore"] | null;
         };
+        /** FocusDayView */
+        FocusDayView: {
+            /** Enabled */
+            enabled: boolean;
+            /** Hours */
+            hours: components["schemas"]["FocusHourSeconds"][];
+        };
+        /** FocusHourSeconds */
+        FocusHourSeconds: {
+            /** Distraction */
+            distraction: number;
+            /** Neutral */
+            neutral: number;
+            /** Study */
+            study: number;
+        };
         /** FocusSummaryOut */
         FocusSummaryOut: {
             /** Days */
@@ -12623,6 +12673,27 @@ export interface components {
              * @default Local English OCR machine suggestion; handwriting accuracy is unverified. Correct text before use. Temporary PDF/image/text files are cleaned normally; a crash may leave local residue.
              */
             limitations: string;
+        };
+        /** OfficialDownloadIn */
+        OfficialDownloadIn: {
+            /** Url */
+            url: string;
+        };
+        /** OfficialReceipt */
+        OfficialReceipt: {
+            /** Path */
+            path: string;
+            /**
+             * Retrieved At
+             * Format: date-time
+             */
+            retrieved_at: string;
+            /** Sha256 */
+            sha256: string;
+            /** Source */
+            source: string;
+            /** Url */
+            url: string;
         };
         /** OntologyStamp */
         OntologyStamp: {
@@ -20714,6 +20785,37 @@ export interface operations {
             };
         };
     };
+    get_day_focus_day_get: {
+        parameters: {
+            query: {
+                day: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusDayView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     post_samples_focus_samples_post: {
         parameters: {
             query?: never;
@@ -22879,6 +22981,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OcrEngineOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_library_official_downloads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfficialDownloadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfficialReceipt"];
                 };
             };
             /** @description Validation Error */

@@ -101,3 +101,23 @@ it('shows stale source as stale without a live link or inferred location accurac
   expect(screen.queryByRole('link', { name: /Fictional district report/ })).not.toBeInTheDocument()
   expect(screen.getByText(/not verified/i)).toBeInTheDocument()
 })
+
+it('projects saved coordinates on versioned local outlines and never clamps overseas pins', async () => {
+  vi.mocked(api).mockResolvedValue({
+    items: [
+      { ...source, id: '1', name: 'Delhi', latitude: 28, longitude: 77 },
+      { ...source, id: '2', name: 'Elsewhere', latitude: 0, longitude: 0 }
+    ]
+  } as never)
+  render(<PlacesPanel entries={[]} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Open places in news' }))
+  await screen.findByRole('heading', { name: 'Delhi' })
+  const map = screen.getByRole('img', { name: /india/i })
+  expect(map.querySelectorAll('path')).toHaveLength(36)
+  expect(map.querySelectorAll('circle')).toHaveLength(1)
+  expect(map.querySelector('circle')).toHaveAttribute('cx', '110')
+  expect(map.querySelector('circle')).toHaveAttribute('cy', '110')
+  expect(screen.getByText(/DataMeet.*b3fbbde.*CC BY 4.0/)).toBeInTheDocument()
+  expect(screen.getByText(/outside map/i)).toBeInTheDocument()
+  expect(api).toHaveBeenCalledTimes(1)
+})
