@@ -41,7 +41,8 @@ Feature: Ask a question and get an answer from your own books
   Scenario: What is sent
     When a question goes to a model
     Then it gets the question, up to two earlier questions of the same chat with their answers, and the passages
-    And no book title, file name, folder path, note or study profile
+    And the Brain Context Pack (exam, today's plan, weak nodes, mistake types) so the wording fits the student
+    And no book title, file name, folder path or note
     And the passages are marked as data, so an instruction inside a book is not followed
 
   Scenario: Something changes while the model is thinking
