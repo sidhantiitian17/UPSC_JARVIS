@@ -229,6 +229,25 @@ def test_timer_length_for_one_block_leaves_the_saved_one(app):
         assert app.chat_run("timer.control", **bad)["steps"][0]["status"] == "refused"
 
 
+def test_stop_and_start_in_one_request(app):
+    """WU-P01-702: each step sees the timer as the step before left it."""
+    app.online()
+    running = {"timer": "running", "timer_kind": "focus"}
+    stop, rest = ("timer.control", {"op": "stop"}), ("timer.control", {"op": "start_break", "minutes": 5})
+    app.script.replies = [say("ok", stop, rest)]
+    turn = app.chat("take a break for 5 minutes", **running)
+    assert [e["op"] for e in turn["effects"]] == ["stop", "start_break"]
+    # The same over two rounds: refused first, then stopped and started.
+    app.script.replies = [say("", rest), say("", stop, rest)]
+    turn = app.chat("take a break for 5 minutes", **running)
+    assert [s["status"] for s in turn["steps"]] == ["failed", "done", "done"]
+    assert "Stop it first" in turn["steps"][0]["summary"]
+    # A later round is told the new state as well.
+    app.script.replies = [say("", stop, ("plan.show", {})), say("", rest)]
+    assert [e["op"] for e in app.chat("break", **running)["effects"]] == ["stop", "start_break"]
+    assert '"timer": "idle"' in app.script.calls[-1][-1]
+
+
 def test_session_note_and_open_book(app):
     doc = app.add_book("Fundamental rights are enforceable by courts under Article 32 of the text.")
     opened = app.chat("open polity reader page 2")
@@ -611,6 +630,21 @@ def test_deleting_a_category_forgets_old_undo_data(app):
 
 
 def test_agent_settings_are_excluded_from_backups():
+def test_a_slow_ai_tip_does_not_block_the_owner(app, monkeypatch):
+    """WU-P01-703: the first message was lost while the tip was being written."""
+    monkeypatch.setattr(service, "_now", lambda: at("10:00"))
+    app.prefer(proactive=True)
+    during = []
+
+    def slow_tip(*_args):
+        during.append(app.chat("status")["steps"][0]["status"])
+        return "A tip"
+
+    monkeypatch.setattr(service.engine, "daily_brief", slow_tip)
+    wake = tick(app)
+    assert during == ["done"] and wake["ai_text"] == "A tip"
+
+
     from jarvis.study_backup import LOCAL_PATH_KEYS
 
     assert {store.CONFIG_KEY, store.RUNTIME_KEY, store.LOG_KEY} <= set(LOCAL_PATH_KEYS)

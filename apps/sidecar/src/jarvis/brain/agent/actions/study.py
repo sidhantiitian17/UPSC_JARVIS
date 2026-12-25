@@ -177,7 +177,8 @@ def _timer(ctx: Context, args: Timer) -> Outcome:
         "stop": ctx.ui.timer != "idle",
     }
     if not allowed.get(args.op, ctx.ui.timer in ("idle", "expired")):
-        raise ActionError(f"The timer is {ctx.ui.timer}, so it cannot do that now.")
+        first = " Stop it first." if args.op.startswith("start") else ""
+        raise ActionError(f"The timer is {ctx.ui.timer}, so it cannot do that now.{first}")
     # The window is told the length: its own copy of the saved one may be older than this turn.
     minutes = args.minutes
     if minutes is None and args.op == "start_focus":
