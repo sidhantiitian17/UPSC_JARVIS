@@ -104,6 +104,7 @@ try {
 
   await page.waitForFunction(
     () => document.body.textContent?.includes('Step 16 · Finishing widget') ?? false,
+    undefined,
     { timeout: 5000 }
   )
   check(!((await region.textContent()) ?? '').includes('20%'), 'step 16 is not displayed as 20%')
@@ -136,9 +137,11 @@ try {
     )
   }, startedAt)
 
-  await page.waitForFunction(() => document.body.textContent?.includes('Completed') ?? false, {
-    timeout: 5000
-  })
+  await page.waitForFunction(
+    () => document.body.textContent?.includes('Completed') ?? false,
+    undefined,
+    { timeout: 5000 }
+  )
   const preventedAfterDone = await page.evaluate(() => {
     const evt = new Event('beforeunload', { cancelable: true })
     window.dispatchEvent(evt)
@@ -193,12 +196,22 @@ try {
   })
   await page.waitForFunction(
     () => document.body.textContent?.includes('Network dropped') ?? false,
+    undefined,
     { timeout: 5000 }
   )
   ok('failed state displays error message cleanly')
   await page.getByRole('button', { name: 'Dismiss Downloading keec101.pdf' }).click()
   check((await region.count()) === 0, 'failed task dismissed cleanly')
 } finally {
-  await app.close().catch(() => undefined)
+  const closed = await Promise.race([
+    app
+      .close()
+      .then(() => true)
+      .catch(() => true),
+    new Promise((resolve) => setTimeout(() => resolve(false), 5000))
+  ])
+  if (!closed) {
+    app.process()?.kill('SIGKILL')
+  }
   rmSync(userData, { recursive: true, force: true })
 }

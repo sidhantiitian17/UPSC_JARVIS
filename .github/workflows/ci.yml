@@ -98,4 +98,5 @@ jobs:
 
       - name: Background progress smoke
         working-directory: apps/desktop
+        timeout-minutes: 2
         run: xvfb-run -a node e2e/background-progress-smoke.mjs
