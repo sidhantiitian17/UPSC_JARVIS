@@ -51,5 +51,25 @@ After building, run `node src/renderer/src/interview/interview-mic-smoke.mjs` fr
 for the synthetic-device and disabled paths. Physical microphone verification on Windows remains open.
 Regression: twelve start/cancel cycles must leave no permission listeners before or after reload.
 
+### WU-P09-004 — Offline spoken answer analysis (ready-for-review)
+
+Run `uv sync --locked --extra audio` in apps/sidecar. Keep the mic opt-in above and set
+`JARVIS_INTERVIEW_PYTHON` to the absolute sidecar venv interpreter path (Windows:
+`.venv/Scripts/python.exe`) and `JARVIS_INTERVIEW_MODEL` to an absolute local faster-whisper
+model directory including tokenizer.json. Supply trusted weights separately; no automatic downloads.
+Check **Analyse locally** for one answer. A single CPU worker reads PCM via stdin and exits;
+the typed draft is never replaced. Playback works without a model.
+
+WPM counts whitespace tokens over the full recording. Pauses are internal quiet runs ≥500 ms.
+Pitch variation is the population standard deviation of voiced frame estimates (75–400 Hz)
+using NumPy autocorrelation, not GPL Parselmouth. Fillers are transcript matches, not ground
+truth: ASR may omit hesitations. Noise and accents can affect all estimates.
+
+To exercise the built Electron app with faster-whisper-tiny.en, set MIC_TEST_WAV to the
+absolute path of a synthetic WAV and run the mic smoke above. Generate it with:
+`ffmpeg -f lavfi -i "flite=text='The government should listen to the people.':voice=slt" -af apad=pad_dur=1 -ar 48000 answer.wav`.
+The sidecar test independently checks a known two-tone signal and fixed transcript.
+Windows physical mic and owner acceptance remain open.
+
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.

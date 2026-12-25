@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
 
+const clip = process.env.MIC_TEST_WAV
 for (const enabled of ['0', '1']) {
   const profile = mkdtempSync(join(tmpdir(), 'jarvis-mic-'))
   const app = await electron.launch({
@@ -14,6 +15,7 @@ for (const enabled of ['0', '1']) {
       process.cwd(),
       '--user-data-dir=' + profile,
       '--use-fake-device-for-media-stream',
+      ...(clip ? ['--use-file-for-fake-audio-capture=' + clip] : []),
       ...(process.platform === 'linux' ? ['--no-sandbox'] : [])
     ],
     env: { ...process.env, JARVIS_INTERVIEW_MIC: enabled }
@@ -29,11 +31,19 @@ for (const enabled of ['0', '1']) {
     await draft.fill('I would begin with a public consultation.')
     assert(await button('Record answer').isDisabled())
     await page.getByLabel('Allow microphone for this answer').check()
+    if (clip) await page.getByLabel(/Analyse locally/).check()
     await button('Record answer').click()
     if (enabled === '1') {
       await button('Stop recording').waitFor()
-      await page.waitForTimeout(1500)
+      await page.waitForTimeout(clip ? 3200 : 1500)
       await button('Stop recording').click()
+      if (clip) {
+        await page.getByText(/government should listen to the people/i).waitFor({ timeout: 50000 })
+        const measures = await page.getByText(/wpm ·/).innerText()
+        assert.match(measures, /1[23]\d wpm · 0 pauses .*0 fillers · Pitch variation: [\d.]+ Hz/)
+        console.log(measures)
+        assert.equal(await draft.inputValue(), 'I would begin with a public consultation.')
+      }
       const audio = page.getByLabel('Recorded answer')
       await audio.evaluate((el) => el.play())
       await page.waitForFunction(() => document.querySelector('audio')?.currentTime > 0)
@@ -48,6 +58,7 @@ for (const enabled of ['0', '1']) {
       await page.screenshot({ path: join(process.env.MIC_EVIDENCE, 'mic-' + enabled + '.png') })
     await button('Next question (clears draft)').click()
     assert.equal(await page.locator('audio').count(), 0)
+    assert.equal(await page.getByText(/wpm ·/).count(), 0)
     assert(await button('Record answer').isDisabled())
     await button('Finish and clear').click()
     await button('Start text practice').click()
