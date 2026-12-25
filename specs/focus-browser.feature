@@ -23,4 +23,4 @@ Feature: Read one study page inside Focus Browser
     When I start a five minute free browsing break
     Then I can open Shorts but not local addresses
     And the page closes after five minutes
-    And I cannot spend another break for 25 minutes in this app session
+    And I cannot spend another break for 25 minutes even if I quit and reopen the app

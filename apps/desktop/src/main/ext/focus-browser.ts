@@ -1,6 +1,8 @@
 import { adFilter } from '../focus-ads'
 import { isIP } from 'node:net'
-import { session, WebContentsView, type BrowserWindow, type Rectangle } from 'electron'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { app, session, WebContentsView, type BrowserWindow, type Rectangle } from 'electron'
 import { browserPreferences } from '@jarvis/shared'
 import type { MainExtension } from '../extensions'
 
@@ -93,14 +95,40 @@ const start: MainExtension = ({ handle, send }) => {
 
   let owner: BrowserWindow | undefined
   let deadline = 0
-  let nextBreak = 0
+  const cooldown = 25 * 60_000
+  let store: DatabaseSync | undefined
+  function breakStore(): DatabaseSync {
+    if (!store) {
+      const db = new DatabaseSync(join(app.getPath('userData'), 'focus-break.sqlite'))
+      try {
+        db.exec(
+          'CREATE TABLE IF NOT EXISTS cooldown (id INTEGER PRIMARY KEY, until_ms INTEGER NOT NULL)'
+        )
+        db.exec('INSERT OR IGNORE INTO cooldown VALUES (1, 0)')
+        store = db
+      } catch (error) {
+        db.close()
+        throw error
+      }
+    }
+    return store
+  }
   let timer: ReturnType<typeof setInterval> | undefined
   function finish(): void {
     if (!owner) return
     clearInterval(timer)
     close(owner)
     owner = undefined
-    nextBreak = Math.min(Date.now(), deadline) + 25 * 60_000
+    if (Date.now() < deadline) {
+      // Early return shortens the reservation. A failed write keeps the full cost.
+      try {
+        breakStore()
+          .prepare('UPDATE cooldown SET until_ms = ? WHERE id = 1 AND until_ms = ?')
+          .run(Date.now() + cooldown, deadline + cooldown)
+      } catch {
+        return
+      }
+    }
   }
   function expire(): void {
     if (owner && (owner.isDestroyed() || Date.now() >= deadline)) finish()
@@ -115,15 +143,27 @@ const start: MainExtension = ({ handle, send }) => {
   }
   handle('break-time', (window, action) => {
     expire()
-    if (action === 'start' && !owner && Date.now() >= nextBreak) {
-      close(window)
-      owner = window
-      deadline = Date.now() + 5 * 60_000
-      timer = setInterval(expire, 500)
+    const db = breakStore()
+    const now = Date.now()
+    if (action === 'start' && !owner) {
+      // Reserve before granting access so even a crash cannot reset the cost.
+      const end = now + 5 * 60_000
+      const result = db
+        .prepare('UPDATE cooldown SET until_ms = ? WHERE id = 1 AND until_ms <= ?')
+        .run(end + cooldown, now)
+      if (result.changes) {
+        close(window)
+        owner = window
+        deadline = end
+        timer = setInterval(expire, 500)
+      }
     } else if (action === 'end' && owner === window) finish()
+    const nextBreak = Number(
+      db.prepare('SELECT until_ms FROM cooldown WHERE id = 1').get()?.until_ms
+    )
     return {
       remaining: owner === window ? Math.max(0, deadline - Date.now()) : 0,
-      cooldown: Math.max(0, (owner ? deadline + 25 * 60_000 : nextBreak) - Date.now())
+      cooldown: Math.max(0, nextBreak - Date.now())
     }
   })
 

@@ -10,7 +10,7 @@ import { _electron as electron } from 'playwright-core'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const userData = mkdtempSync(path.join(tmpdir(), 'jarvis-browser-smoke-'))
-const app = await electron.launch({
+const options = {
   executablePath: createRequire(import.meta.url)('electron'),
   args: [
     root,
@@ -18,7 +18,8 @@ const app = await electron.launch({
     ...(process.platform === 'linux' ? ['--no-sandbox'] : [])
   ],
   cwd: root
-})
+}
+let app = await electron.launch(options)
 try {
   const win = await app.firstWindow()
   win.setDefaultTimeout(6000)
@@ -118,6 +119,18 @@ try {
   assert.equal(await count(), initial)
   await capture('expired')
   console.log('PASS navigation, ad fallback, break expiry and cooldown')
+  await app.close()
+  app = await electron.launch(options)
+  const restarted = await app.firstWindow()
+  await restarted.getByRole('link', { name: 'Focus Browser' }).click()
+  const after = await restarted.evaluate(() =>
+    window.jarvis.ext['focus-browser'].breakTime('start')
+  )
+  assert.equal(after.remaining, 0, 'restart must not grant another break')
+  assert.ok(after.cooldown > 0)
+  await restarted.getByText(/Cooldown/).waitFor({ timeout: 6000 })
+  await capture('restart')
+  console.log('PASS restart retains cooldown')
 } finally {
   await app.close()
   rmSync(userData, { recursive: true, force: true })
