@@ -35,7 +35,7 @@ describe('wellbeing rules (M12.10)', () => {
     })
     expect(normalizeWellbeingSettings({ enabled: 'yes', intervalMinutes: 5 })).toEqual({
       enabled: false,
-      intervalMinutes: WELLBEING_DEFAULT_INTERVAL_MINUTES
+      intervalMinutes: WELLBEING_MIN_INTERVAL_MINUTES
     })
     expect(normalizeWellbeingSettings({ enabled: true, intervalMinutes: 1 })).toEqual({
       enabled: true,
