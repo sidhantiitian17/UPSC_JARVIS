@@ -35,10 +35,6 @@ import { mainsArchiveSmoke } from './mains-archive-smoke.mjs'
 import { mainsArchiveAssociationSmoke } from './mains-archive-association-smoke.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-// Counted from the files, so that a feature with a migration does not have to edit this test.
-const schema = readdirSync(path.join(root, '../sidecar/src/jarvis/db/migrations')).filter((f) =>
-  f.endsWith('.sql')
-).length
 const electronPath = createRequire(import.meta.url)('electron')
 const SCREENS = [
   'today',
