@@ -71,6 +71,15 @@ describe('Repair queue', () => {
       compared: true
     })
   })
+
+  it('still lets the owner save a question that has no pinned booklet', async () => {
+    const user = userEvent.setup()
+    serve(() => ({ counts, question: question(1), booklet: null }))
+    render(<RepairPanel onBack={() => undefined} />)
+    expect(await screen.findByText(/no pinned booklet/)).toBeVisible()
+    await user.click(screen.getByRole('checkbox'))
+    expect(screen.getByRole('checkbox')).toBeChecked()
+  })
 })
 
 const preview = {

@@ -181,3 +181,4 @@ Append-only. One line per event. Never edit past entries.
 | 2026-12-25 | WU-P01-604 red | Feature contracts: three Vitest failures and missing shared exports and extension types before implementation. |
 | 2026-12-25 | WU-P01-604 ready-for-review | Shared Prelims, feed, interview, browser and backup contracts; shared lint added to verify. Six shared tests and workspace typecheck pass. No new runtime permission, network access or release. |
 | 2026-12-25 | WU-P08-fix ready-for-review | Review of PR #6: the native page was drawn over the gate, dialogs and the corner timer. It now hides while something covers it and stops above a fixed corner notice (two tests, red first). |
+| 2026-12-25 | WU-P04-fix ready-for-review | Review of PR #8: a question without a pinned booklet can again be compared and saved from the repair queue (one test, red first). |

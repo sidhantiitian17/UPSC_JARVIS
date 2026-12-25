@@ -297,7 +297,7 @@ export function RepairPanel({ onBack }: { onBack: () => void }): React.JSX.Eleme
               <RepairForm
                 key={q.id}
                 q={q}
-                opened={!!queue.booklet && opened === queue.booklet}
+                opened={!queue.booklet || opened === queue.booklet}
                 onSaved={() => {
                   setAfter(q.id)
                   setTurn((n) => n + 1)
