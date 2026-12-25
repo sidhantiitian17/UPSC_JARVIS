@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLocale } from '../i18n/locale-context'
+import { MODS_MESSAGES } from '../i18n/screens/mods'
+import { screenText } from '../i18n/screens/types'
 import { useModHost } from './mod-host-context'
 import { parseModCommand } from './mod-packages'
 
 /** Ctrl+K. Text goes to the one mod that owns the command and nowhere else. */
 export function ModCommandBar({ onClose }: { onClose: () => void }): React.JSX.Element {
+  const { locale } = useLocale()
+  const msg = (key: keyof typeof MODS_MESSAGES.en): string =>
+    screenText(MODS_MESSAGES, locale, key)
   const { commands, runCommand } = useModHost()
   const [text, setText] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
@@ -21,7 +27,7 @@ export function ModCommandBar({ onClose }: { onClose: () => void }): React.JSX.E
   const submit = (): void => {
     const parsed = parseModCommand(text, commands)
     if (!parsed) {
-      setProblem('No running mod has this command.')
+      setProblem(msg('cmdBarNotFound'))
       return
     }
     const refused = runCommand(parsed.command, parsed.args)
@@ -32,7 +38,7 @@ export function ModCommandBar({ onClose }: { onClose: () => void }): React.JSX.E
   return (
     <div
       role="dialog"
-      aria-label="Mod commands"
+      aria-label={msg('cmdBarAria')}
       className="fixed top-24 left-1/2 z-50 flex w-[32rem] max-w-[90vw] -translate-x-1/2 flex-col gap-2 rounded-card border border-line bg-surface p-4 shadow-xl"
       onKeyDown={(event) => {
         if (event.key === 'Escape') onClose()
@@ -49,11 +55,11 @@ export function ModCommandBar({ onClose }: { onClose: () => void }): React.JSX.E
       >
         <input
           ref={input}
-          aria-label="Mod command"
+          aria-label={msg('cmdBarInputAria')}
           autoComplete="off"
           spellCheck={false}
           maxLength={600}
-          placeholder="/command and any text"
+          placeholder={msg('cmdBarPlaceholder')}
           value={text}
           onChange={(event) => {
             setText(event.target.value)
@@ -68,9 +74,7 @@ export function ModCommandBar({ onClose }: { onClose: () => void }): React.JSX.E
         </p>
       )}
       {commands.length === 0 ? (
-        <p className="text-sm text-muted">
-          No commands yet. Turn on a mod that has one on the Mods screen.
-        </p>
+        <p className="text-sm text-muted">{msg('cmdBarEmpty')}</p>
       ) : (
         <ul className="flex max-h-64 flex-col overflow-auto">
           {shown.map((command) => (
