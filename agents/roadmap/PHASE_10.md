@@ -76,3 +76,4 @@ Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exi
 ### WU-P10-006y — Single authorized Windows rehearsal (ready-for-review)
 
 - [Installed app checks](../../docs/packaged-sidecar.md) passed on the build VM; no upgrade, clean offline device or real chooser proof. One unsigned build deleted; distribution hold unchanged.
+- WU-P10-569 ready-for-review: Only WinError 1314 skips symlink fixtures. Other filesystem failures propagate in both cache and packaging checks.

@@ -12,6 +12,8 @@ def _symlink_or_skip(link, target):
     try:
         link.symlink_to(target)
     except OSError as error:
+        if getattr(error, "winerror", None) != 1314:
+            raise
         pytest.skip(f"symlinks unavailable on this account: {error}")
 
 

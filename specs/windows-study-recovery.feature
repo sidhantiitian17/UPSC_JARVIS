@@ -19,3 +19,8 @@ Feature: Windows study recovery rehearsal
   Scenario: Explain the installer hold
     When the Windows build refuses an unverified installer
     Then its repository documentation link resolves to the Windows rehearsal and pending release checks
+
+  Scenario: Symlink checks distinguish privilege denial from a broken fixture
+    When a test cannot create its symlink
+    Then only Windows privilege error 1314 skips that test
+    And every other filesystem error fails the check
