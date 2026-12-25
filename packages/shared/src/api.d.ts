@@ -6629,6 +6629,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/vault/due-dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh Due Dates
+         * @description Without a vault, or with one that is gone, there is nothing to refresh.
+         */
+        post: operations["refresh_due_dates_vault_due_dates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vault/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Update Notes */
+        post: operations["update_notes_vault_notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -9207,6 +9244,13 @@ export interface components {
              * @default false
              */
             continue_to_notes: boolean;
+        };
+        /** DueDatesOut */
+        DueDatesOut: {
+            /** Left */
+            left: number;
+            /** Updated */
+            updated: number;
         };
         /** DueSource */
         DueSource: {
@@ -16199,6 +16243,17 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VaultNotesOut */
+        VaultNotesOut: {
+            /** Left */
+            left: number;
+            /** Reasons */
+            reasons: string[];
+            /** Unchanged */
+            unchanged: number;
+            /** Written */
+            written: number;
         };
         /** VerifiedLocalPassage */
         VerifiedLocalPassage: {
@@ -31567,6 +31622,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refresh_due_dates_vault_due_dates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueDatesOut"];
+                };
+            };
+        };
+    };
+    update_notes_vault_notes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VaultNotesOut"];
                 };
             };
         };

@@ -7106,6 +7106,24 @@
         "title": "DrillSyncIn",
         "type": "object"
       },
+      "DueDatesOut": {
+        "properties": {
+          "left": {
+            "title": "Left",
+            "type": "integer"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "updated",
+          "left"
+        ],
+        "title": "DueDatesOut",
+        "type": "object"
+      },
       "DueSource": {
         "properties": {
           "due": {
@@ -27805,6 +27823,37 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VaultNotesOut": {
+        "properties": {
+          "left": {
+            "title": "Left",
+            "type": "integer"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "unchanged": {
+            "title": "Unchanged",
+            "type": "integer"
+          },
+          "written": {
+            "title": "Written",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "written",
+          "unchanged",
+          "left",
+          "reasons"
+        ],
+        "title": "VaultNotesOut",
         "type": "object"
       },
       "VerifiedLocalPassage": {
@@ -52159,6 +52208,49 @@
           }
         },
         "summary": "Save",
+        "tags": [
+          "vault"
+        ]
+      }
+    },
+    "/vault/due-dates": {
+      "post": {
+        "description": "Without a vault, or with one that is gone, there is nothing to refresh.",
+        "operationId": "refresh_due_dates_vault_due_dates_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DueDatesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Refresh Due Dates",
+        "tags": [
+          "vault"
+        ]
+      }
+    },
+    "/vault/notes": {
+      "post": {
+        "operationId": "update_notes_vault_notes_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaultNotesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Update Notes",
         "tags": [
           "vault"
         ]
