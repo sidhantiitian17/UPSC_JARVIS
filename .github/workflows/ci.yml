@@ -95,3 +95,7 @@ jobs:
       - name: Mod isolation smoke
         working-directory: apps/desktop
         run: xvfb-run -a node e2e/mods-smoke.mjs
+
+      - name: Background progress smoke
+        working-directory: apps/desktop
+        run: xvfb-run -a node e2e/background-progress-smoke.mjs
