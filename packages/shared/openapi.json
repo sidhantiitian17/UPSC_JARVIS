@@ -11256,6 +11256,16 @@
           "then": {
             "$ref": "#/components/schemas/RightOf"
           },
+          "then_from": {
+            "format": "date",
+            "title": "Then From",
+            "type": "string"
+          },
+          "then_to": {
+            "format": "date",
+            "title": "Then To",
+            "type": "string"
+          },
           "verdict": {
             "enum": [
               "better",
@@ -11269,6 +11279,8 @@
         "required": [
           "kind",
           "label",
+          "then_from",
+          "then_to",
           "then",
           "now",
           "verdict",
@@ -28440,9 +28452,16 @@
             "type": "string"
           },
           "opens_on": {
-            "format": "date",
-            "title": "Opens On",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opens On"
           },
           "others": {
             "items": {

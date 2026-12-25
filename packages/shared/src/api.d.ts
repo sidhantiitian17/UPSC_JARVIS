@@ -11128,6 +11128,16 @@ export interface components {
             seen_before: number;
             then: components["schemas"]["RightOf"];
             /**
+             * Then From
+             * Format: date
+             */
+            then_from: string;
+            /**
+             * Then To
+             * Format: date
+             */
+            then_to: string;
+            /**
              * Verdict
              * @enum {string}
              */
@@ -16963,11 +16973,8 @@ export interface components {
             missing: string[];
             /** Node Id */
             node_id: string;
-            /**
-             * Opens On
-             * Format: date
-             */
-            opens_on: string;
+            /** Opens On */
+            opens_on: string | null;
             /** Others */
             others: components["schemas"]["KindThenAndNow"][];
             /** Sentence */

@@ -11,6 +11,10 @@ type RightOf = components['schemas']['RightOf']
 
 const VERDICT = { better: 'Better', lower: 'Lower', within_chance: 'Too close to call' }
 
+function spoken(day: string): string {
+  return new Date(`${day}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+}
+
 function Bar({
   when,
   side,
@@ -38,10 +42,15 @@ function Bar({
 
 function Bars({ kind }: { kind: Kind }): React.JSX.Element {
   return (
-    <dl className="space-y-1">
-      <Bar when="First 7 days" side={kind.then} fill="bg-muted" />
-      <Bar when="Last 14 days" side={kind.now} fill="bg-accent" />
-    </dl>
+    <>
+      <dl className="space-y-1">
+        <Bar when="At the start" side={kind.then} fill="bg-muted" />
+        <Bar when="Last 14 days" side={kind.now} fill="bg-accent" />
+      </dl>
+      <p className="text-xs text-muted">
+        Start: {spoken(kind.then_from)} to {spoken(kind.then_to)}.
+      </p>
+    </>
   )
 }
 
@@ -140,13 +149,14 @@ export function DayThirty(): React.JSX.Element {
           {data.topics.length === 0 ? (
             <p className="text-sm">
               No answers on a syllabus topic yet. A topic starts with your first recall check or
-              past question on it. Answer at least 5 different questions of one kind in its first 7
-              days, and the comparison opens 30 days after the first one.
+              past question on it. Once you have answered 5 different questions of one kind, the
+              comparison opens 30 days after the first one, or a little later if the 5 took long.
             </p>
           ) : (
             <p className="text-sm">
               {data.counts.better} better · {data.counts.within_chance} too close to call ·{' '}
-              {data.counts.lower} lower · {data.counts.waiting} waiting · {data.counts.thin} thin
+              {data.counts.lower} lower · {data.counts.waiting} waiting · {data.counts.thin} need
+              more answers
             </p>
           )}
           {compared.length > 0 && (

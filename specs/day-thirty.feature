@@ -6,21 +6,20 @@ Feature: Day 1 and now, topic by topic
     Given scored answers on microthemes, topics and subjects
     Then each one counts for the nearest topic above it, else its subject, else itself
 
-  Scenario Outline: The two windows
-    Given the first scored answer on a topic was on local day 1
-    When an answer is given on <when>
-    Then it is counted under <window>
-    Examples:
-      | when | window |
-      | day 1 to 7 | then |
-      | day 8 | neither |
-      | one of the last 14 local days | now |
+  Scenario: The two windows of one kind of question
+    Given the first answer of one kind on a topic was on local day 1
+    Then the start is day 1 to day 7, or longer until it holds 5 different questions
+    And the last 14 local days are "now"
+    And the comparison opens after 30 days, once "now" no longer reaches back into the start
+    And a kind of question begun later has its own day 1
 
   Scenario: The comparison is not open yet
-    Given fewer than 30 days have passed since day 1
+    Given the start holds 5 different questions but the comparison has not opened
     Then the topic is waiting, with its day number and the date it opens
-    And in the first 7 days it says how many different questions give it a fair start
-    And after them it says plainly when the start was too thin to compare with
+
+  Scenario: No start yet
+    Given fewer than 5 different questions of any kind so far
+    Then the topic says how many more questions give it a start, however long ago the first one was
 
   Scenario: Like is compared with like
     Given recall checks, reviews and past questions on one topic
@@ -30,7 +29,7 @@ Feature: Day 1 and now, topic by topic
 
   Scenario: Repeating one question does not inflate a side
     Given a question answered several times inside a window
-    Then it counts once: its first answer under then, its latest under now
+    Then it counts once: its first answer at the start, its latest under now
     And the result says how many of the recent questions had been answered before in that topic
 
   Scenario Outline: The verdict is honest about chance
@@ -46,9 +45,8 @@ Feature: Day 1 and now, topic by topic
     Given a topic whose headline is lower
     Then it says that forgetting is normal and suggests a short revision
 
-  Scenario: Thirty days passed but nothing can be compared
-    Then the topic is thin and names exactly what is missing, such as "2 of 5 different review questions in the last 14 days"
-    And when the first 7 days were too thin it says that they are over instead of asking for more
+  Scenario: The comparison is open but the last days are thin
+    Then the topic names exactly what is missing, such as "2 of 5 different review questions in the last 14 days"
 
   Scenario: What comes first
     Then better and lower topics come first, largest change first

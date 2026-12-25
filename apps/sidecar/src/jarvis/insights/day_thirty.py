@@ -5,6 +5,7 @@ from __future__ import annotations
 import sqlite3
 from collections import defaultdict
 from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from math import sqrt
 from typing import Literal, get_args
@@ -15,7 +16,7 @@ from jarvis.review.topic_evidence import Answer, Kind, Tree, answers, load_tree
 
 THEN_DAYS = 7
 NOW_DAYS = 14
-OPENS_AFTER_DAYS = 30  # more than THEN_DAYS + NOW_DAYS, so the two windows never overlap
+OPENS_AFTER_DAYS = 30
 MIN_QUESTIONS = 5
 Z_90 = 1.6449  # two-sided 90%
 
@@ -30,10 +31,11 @@ Verdict = Literal["better", "lower", "within_chance"]
 State = Literal["better", "lower", "within_chance", "waiting", "thin"]
 
 INTERPRETATION = (
-    "This counts right answers, not hours. Each question counts once: your first answer to it in the first "
-    "7 days, and your latest in the last 14. Better or lower is said only when the gap is wider than a 90% "
-    "chance range. Questions differ in difficulty, and among many topics one or two can still look changed "
-    "by luck, so read it as a sign, not as proof."
+    "This counts right answers, not hours. The start is your first 7 days with one kind of question, or "
+    "longer until it holds 5 different ones. Each question counts once: your first answer to it at the start, and "
+    "your latest in the last 14 days. Better or lower is said only when the gap is wider than a 90% chance "
+    "range. Questions differ in difficulty, and among many topics one or two can still look changed by luck, "
+    "so read it as a sign, not as proof."
 )
 
 
@@ -45,6 +47,8 @@ class RightOf(BaseModel):
 class KindThenAndNow(BaseModel):
     kind: Kind
     label: str
+    then_from: date
+    then_to: date
     then: RightOf
     now: RightOf
     verdict: Verdict
@@ -57,7 +61,7 @@ class TopicThenAndNow(BaseModel):
     title: str
     state: State
     day: int
-    opens_on: date
+    opens_on: date | None
     sentence: str
     headline: KindThenAndNow | None
     others: list[KindThenAndNow]
@@ -145,56 +149,106 @@ VERDICTS: dict[Verdict, str] = {
 }
 
 
-def _compare(kind: Kind, label: str, then: RightOf, now: list[Answer], seen: int) -> KindThenAndNow:
-    counted = _count(now)
-    low, high = change_range((then.right, then.total), (counted.right, counted.total))
+@dataclass(frozen=True)
+class _Kind:
+    """The answers of one kind on one topic, split into the start and the last days."""
+
+    kind: Kind
+    label: str
+    noun: str
+    first: date
+    then: dict[str, Answer]
+    then_to: date
+    now: dict[str, Answer]
+
+    @property
+    def opens_on(self) -> date | None:
+        """None while the start is still too thin. The last days never reach back into the start."""
+        if len(self.then) < MIN_QUESTIONS:
+            return None
+        return max(self.first + timedelta(days=OPENS_AFTER_DAYS), self.then_to + timedelta(days=NOW_DAYS))
+
+
+def _split(kind: Kind, label: str, noun: str, found: list[Answer], today: date) -> _Kind:
+    """`found` is oldest first. A quiet first week does not lock a topic out: its start just takes longer."""
+    first = _day(found[0].at)
+    then_to = first + timedelta(days=THEN_DAYS - 1)
+    now_from = today - timedelta(days=NOW_DAYS - 1)
+    then: dict[str, Answer] = {}
+    now: dict[str, Answer] = {}
+    for a in found:
+        day = _day(a.at)
+        if a.item not in then and (day <= then_to or len(then) < MIN_QUESTIONS):
+            then[a.item] = a
+            then_to = max(then_to, day)
+        if day >= now_from:
+            now[a.item] = a
+    return _Kind(kind, label, noun, first, then, then_to, now)
+
+
+def _compare(k: _Kind, first_seen: dict[str, datetime]) -> KindThenAndNow:
+    then, now = _count(k.then.values()), _count(k.now.values())
+    low, high = change_range((then.right, then.total), (now.right, now.total))
     verdict: Verdict = "better" if low > 0 else "lower" if high < 0 else "within_chance"
+    seen = sum(first_seen[a.item] < a.at for a in k.now.values())
     return KindThenAndNow(
-        kind=kind,
-        label=label,
+        kind=k.kind,
+        label=k.label,
+        then_from=k.first,
+        then_to=k.then_to,
         then=then,
-        now=counted,
+        now=now,
         verdict=verdict,
         seen_before=seen,
-        note=_note(seen, counted.total),
+        note=_note(seen, now.total),
     )
 
 
 def _topic(tree: Tree, node_id: str, found: list[Answer], today: date) -> TopicThenAndNow:
     """`found` holds every answer of the topic, oldest first."""
-    first = _day(found[0].at)
-    then_ends, now_starts = first + timedelta(days=THEN_DAYS - 1), today - timedelta(days=NOW_DAYS - 1)
     first_seen: dict[str, datetime] = {}
-    then: dict[Kind, dict[str, Answer]] = defaultdict(dict)
-    now: dict[Kind, dict[str, Answer]] = defaultdict(dict)
     for a in found:
         first_seen.setdefault(a.item, a.at)
-        if _day(a.at) <= then_ends:
-            then[a.kind].setdefault(a.item, a)
-        if _day(a.at) >= now_starts:
-            now[a.kind][a.item] = a
-
+    used = [
+        _split(kind, label, noun, own, today)
+        for kind, label, noun in KINDS
+        if (own := [a for a in found if a.kind == kind])
+    ]
+    open_now = [k for k in used if k.opens_on and k.opens_on <= today]
+    later = [k for k in used if k.opens_on and k.opens_on > today]
+    full = [k for k in open_now if len(k.now) >= MIN_QUESTIONS]
+    compared = [_compare(k, first_seen) for k in full]
+    first = full[0].first if full else min(k.first for k in used)
     day = (today - first).days + 1
-    opens_on = first + timedelta(days=OPENS_AFTER_DAYS)
-    used = [k for k in KINDS if any(a.kind == k[0] for a in found)]
-    compared: list[KindThenAndNow] = []
+    opens_on: date | None = None
     missing: list[str] = []
     state: State
-    if today < opens_on:
+    if compared:
+        state = compared[0].verdict
+        sentence = VERDICTS[state]
+    elif open_now:
+        state = "thin"
+        best = max(open_now, key=lambda k: len(k.now))
+        sentence = (
+            f"Too few recent answers. {MIN_QUESTIONS - len(best.now)} more different {best.noun} "
+            "would open the comparison."
+        )
+        missing = [
+            f"{len(k.now)} of {MIN_QUESTIONS} different {k.noun} in the last {NOW_DAYS} days"
+            for k in open_now
+        ]
+    elif later:
         state = "waiting"
-        sentence = _waiting(day, opens_on, then_ends, max((len(then[k]), noun) for k, _, noun in used))
+        opens_on = min(k.opens_on for k in later if k.opens_on)
+        sentence = f"Day {day}. The comparison opens on {_spoken(opens_on)}."
     else:
-        for kind, label, _ in used:
-            if len(then[kind]) >= MIN_QUESTIONS <= len(now[kind]):
-                recent = list(now[kind].values())
-                seen = sum(first_seen[a.item] < a.at for a in recent)
-                compared.append(_compare(kind, label, _count(then[kind].values()), recent, seen))
-        if compared:
-            state = compared[0].verdict
-            sentence = VERDICTS[state]
-        else:
-            state = "thin"
-            sentence, missing = _thin([(noun, len(then[k]), len(now[k])) for k, _, noun in used])
+        state = "thin"
+        best = max(used, key=lambda k: len(k.then))
+        sentence = (
+            f"{MIN_QUESTIONS - len(best.then)} more different {best.noun} will give this topic a start "
+            "to compare with."
+        )
+        missing = [f"{len(k.then)} of {MIN_QUESTIONS} different {k.noun} so far" for k in used]
     return TopicThenAndNow(
         node_id=node_id,
         title=tree.title(node_id),
@@ -208,47 +262,12 @@ def _topic(tree: Tree, node_id: str, found: list[Answer], today: date) -> TopicT
     )
 
 
-def _waiting(day: int, opens_on: date, then_ends: date, best: tuple[int, str]) -> str:
-    """`best` is the kind with the most questions in the first days: only it can still be compared."""
-    said = f"Day {day}. The comparison opens on {_spoken(opens_on)}."
-    count, noun = best
-    if count >= MIN_QUESTIONS:
-        return said
-    if day <= THEN_DAYS:
-        return (
-            f"{said} {MIN_QUESTIONS - count} more different {noun} by {_spoken(then_ends)} "
-            "will give it a fair start."
-        )
-    return (
-        f"{said} The first {THEN_DAYS} days had too few answers to compare with "
-        f"({count} of {MIN_QUESTIONS} different {noun}), so it will not show a change."
-    )
-
-
-def _thin(kinds: list[tuple[str, int, int]]) -> tuple[str, list[str]]:
-    def short(count: int, noun: str, when: str) -> str:
-        return f"{count} of {MIN_QUESTIONS} different {noun} in the {when} days"
-
-    if started := [k for k in kinds if k[1] >= MIN_QUESTIONS]:
-        noun, _, now = max(started, key=lambda k: k[2])
-        return (
-            f"Too few recent answers. {MIN_QUESTIONS - now} more different {noun} would open it.",
-            [short(now, noun, f"last {NOW_DAYS}") for noun, _, now in started],
-        )
-    # More answers now cannot repair the start, so only the start is named.
-    return (
-        f"The first {THEN_DAYS} days had too few answers of one kind, and they are over, "
-        "so this topic cannot be compared with its start.",
-        [short(then, noun, f"first {THEN_DAYS}") for noun, then, _ in kinds],
-    )
-
-
 def _order(topic: TopicThenAndNow) -> tuple:
     if topic.headline and topic.state != "within_chance":
         then, now = topic.headline.then, topic.headline.now
         return 0, -abs(now.right / now.total - then.right / then.total), topic.title, topic.node_id
     place = ("within_chance", "waiting", "thin").index(topic.state) + 1
-    return place, topic.opens_on.toordinal() if topic.state == "waiting" else 0, topic.title, topic.node_id
+    return place, topic.opens_on.toordinal() if topic.opens_on else 0, topic.title, topic.node_id
 
 
 def then_and_now(conn: sqlite3.Connection, now: datetime | None = None) -> ThenAndNow:

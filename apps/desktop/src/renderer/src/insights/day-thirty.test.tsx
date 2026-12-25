@@ -13,6 +13,8 @@ type Topic = components['schemas']['TopicThenAndNow']
 const pyq: components['schemas']['KindThenAndNow'] = {
   kind: 'pyq',
   label: 'Past UPSC questions',
+  then_from: '2026-11-22',
+  then_to: '2026-11-28',
   then: { right: 3, total: 9 },
   now: { right: 8, total: 10 },
   verdict: 'better',
@@ -59,6 +61,7 @@ it('reads only on request and shows both counts with the kind in plain words', a
   expect(within(row).getByText('8 of 10 right')).toBeVisible()
   expect(within(row).getByText('Better than at the start.')).toBeVisible()
   expect(within(row).getByText(pyq.note)).toBeVisible()
+  expect(within(row).getByText('Start: 22 Nov to 28 Nov.')).toBeVisible()
   expect(within(row).queryByRole('group')).toBeNull()
   expect(screen.getByText('Counts answers, not hours.')).toBeVisible()
 })
@@ -108,7 +111,7 @@ it('lists waiting and thin topics briefly, with what is missing', async () => {
   const thin = screen.getByRole('list', { name: 'Too few answers' })
   expect(within(thin).getByText(/2 of 5 different review questions/)).toBeVisible()
   expect(
-    screen.getByText('0 better · 0 too close to call · 0 lower · 1 waiting · 1 thin')
+    screen.getByText('0 better · 0 too close to call · 0 lower · 1 waiting · 1 need more answers')
   ).toBeVisible()
   expect(screen.queryByRole('list', { name: 'Compared topics' })).toBeNull()
 })

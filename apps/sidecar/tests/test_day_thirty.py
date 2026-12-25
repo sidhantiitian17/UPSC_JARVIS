@@ -87,12 +87,35 @@ def test_answers_go_to_the_nearest_topic_else_subject_else_the_node_itself(repor
     assert rows == {"s.a": "Parliament", "s": "Polity", "p": "Loose"}
 
 
-def test_day_7_counts_under_then_and_day_8_does_not(report):
+def test_day_7_counts_at_the_start_and_day_8_does_not_once_the_start_is_full(report):
     now = many(34, 5, 5, tag="n")
-    seven = report(many(1, 4, 4) + many(7, 0, 1, tag="late") + now).topics[0]
-    assert (seven.headline.then.right, seven.headline.then.total) == (4, 5)
-    eight = report(many(1, 4, 4) + many(8, 0, 1, tag="late") + now).topics[0]
-    assert eight.state == "thin" and eight.missing == ["4 of 5 different past questions in the first 7 days"]
+    seven = report(many(1, 5, 5) + many(7, 0, 1, tag="late") + now).topics[0].headline
+    assert (seven.then.right, seven.then.total) == (5, 6)
+    assert (seven.then_from, seven.then_to) == (date(2026, 11, 1), date(2026, 11, 7))
+    eight = report(many(1, 5, 5) + many(8, 0, 1, tag="late") + now).topics[0].headline
+    assert (eight.then.right, eight.then.total) == (5, 5)
+
+
+def test_a_quiet_first_week_only_makes_the_start_longer(report):
+    start = many(1, 1, 3) + many(12, 0, 1, tag="b") + many(25, 0, 3, tag="c")
+    k = report(start + many(40, 5, 5, tag="n"), day=40).topics[0].headline
+    # The day that completes the start counts whole.
+    assert (k.then.right, k.then.total, k.then_to) == (1, 7, date(2026, 11, 25))
+
+
+def test_the_last_days_never_reach_back_into_a_long_start(report):
+    start = many(1, 0, 4) + many(28, 0, 1, tag="b")
+    early = report(start, day=41).topics[0]
+    assert early.state == "waiting" and early.opens_on == date(2026, 12, 12)
+    k = report(start + many(29, 5, 5, tag="n"), day=42).topics[0].headline
+    assert (k.then.total, k.now.total) == (5, 5)
+
+
+def test_a_kind_begun_later_gets_its_own_day_1(report):
+    checks = many(1, 0, 2, kind="check", tag="c")
+    pyqs = many(20, 0, 5) + many(50, 5, 5, tag="n")
+    (topic,) = report(checks + pyqs, day=50).topics
+    assert topic.headline.kind == "pyq" and topic.day == 31
 
 
 def test_now_is_the_last_14_local_days(report):
@@ -114,14 +137,13 @@ def test_the_comparison_opens_once_30_days_have_passed(report):
     assert day_31.as_of == date(2026, 12, 1) and day_31.topics[0].state == "better"
 
 
-def test_a_waiting_topic_says_whether_its_start_is_enough(report):
-    def said(right, day):
-        return report(many(1, right, right, kind="review"), day=day).topics[0].sentence
-
-    assert "2 more" in said(3, 5) and "by 7 November 2026" in said(3, 5)
-    assert "more" not in said(5, 5)
-    assert "too few answers" in said(3, 8)
-    assert "too few answers" not in said(5, 8)
+def test_a_topic_without_a_start_asks_for_the_missing_questions(report):
+    for day in (5, 60):
+        (topic,) = report(many(1, 3, 3, kind="review"), day=day).topics
+        assert topic.state == "thin" and topic.opens_on is None
+        assert "2 more different review questions" in topic.sentence
+        assert topic.missing == ["3 of 5 different review questions so far"]
+    assert report(many(1, 5, 5, kind="review"), day=5).topics[0].state == "waiting"
 
 
 def test_local_midnight_decides_the_day(report, monkeypatch):
@@ -132,12 +154,12 @@ def test_local_midnight_decides_the_day(report, monkeypatch):
             patch.setenv("TZ", "IST-5:30")
             time.tzset()
             midnight = datetime(2026, 11, 7, 18, 30, tzinfo=UTC)  # 8 November 00:00 in India
-            start = many(1, 4, 4)
+            start = many(1, 5, 5)
             now = many(34, 5, 5, tag="n")
             before = Answer("s.a", midnight - timedelta(seconds=1), True, "pyq", "edge")
             after = Answer("s.a", midnight, True, "pyq", "edge")
-            assert report([*start, before, *now]).topics[0].headline.then.total == 5
-            assert report([*start, after, *now]).topics[0].state == "thin"
+            assert report([*start, before, *now]).topics[0].headline.then.total == 6
+            assert report([*start, after, *now]).topics[0].headline.then.total == 5
     finally:
         time.tzset()
 
@@ -169,12 +191,12 @@ def test_kinds_are_never_added_together(report):
     found = [
         a
         for kind in ("check", "review", "pyq")
-        for a in many(1, 0, 4, kind=kind, tag=kind) + many(34, 4, 4, kind=kind, tag=kind)
+        for a in many(1, 0, 5, kind=kind, tag=kind) + many(34, 4, 4, kind=kind, tag=kind)
     ]
     (topic,) = report(found).topics
     assert topic.state == "thin" and topic.headline is None
     assert topic.missing == [
-        f"4 of 5 different {noun} in the first 7 days"
+        f"4 of 5 different {noun} in the last 14 days"
         for noun in ("past questions", "review questions", "recall check questions")
     ]
 
@@ -194,8 +216,6 @@ def test_a_thin_topic_names_only_the_kind_that_can_still_be_filled(report):
     (topic,) = report(found).topics
     assert topic.missing == ["2 of 5 different review questions in the last 14 days"]
     assert "3 more" in topic.sentence
-    (closed,) = report(many(1, 1, 1) + many(34, 5, 5, tag="n")).topics
-    assert "cannot be compared" in closed.sentence
 
 
 def test_order_is_change_size_then_too_close_then_opening_date_then_thin(report):
@@ -209,8 +229,8 @@ def test_order_is_change_size_then_too_close_then_opening_date_then_thin(report)
 
     found = [
         *topic("thin", 1, (1, 1), (1, 1)),
-        *many(20, 1, 1, node="late"),
-        *many(10, 1, 1, node="soon"),
+        *many(20, 5, 5, node="late"),
+        *many(10, 5, 5, node="soon"),
         *topic("close", 1, (3, 6), (4, 6)),
         *topic("up", 1, (3, 10), (8, 10)),
         *topic("down", 1, (10, 10), (1, 10)),
