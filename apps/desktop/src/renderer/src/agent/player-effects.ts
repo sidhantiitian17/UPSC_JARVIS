@@ -37,6 +37,8 @@ export async function runPlayer(
 
   try {
     const { op, source, query } = effect
+    if (op === 'next' && (await player.nowPlaying())?.source === 'youtube')
+      return { text: 'Lectures stay on the video you chose. Pick the next one yourself.' }
     if (op === 'play' || op === 'pause' || op === 'next')
       return { text: describe(await player[op]()) }
     if (op === 'now') return { text: describe(await player.nowPlaying()) }

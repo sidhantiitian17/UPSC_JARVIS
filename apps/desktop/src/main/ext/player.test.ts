@@ -130,3 +130,31 @@ it('does not judge songs by their length', async () => {
   about.value = null
   expect(await player.open('music', ID)).toMatchObject({ videoId: ID, locked: false })
 })
+
+it('stays on the chosen lecture when YouTube moves on by itself', async () => {
+  await player.open('youtube', ID)
+  const [page] = pages
+  const chosen = 'https://www.youtube.com/watch?v=' + ID
+  page.move(chosen + '&t=20')
+  expect(page.loads).toEqual([chosen])
+  page.move('https://www.youtube.com/watch?v=12345678901')
+  expect(page.loads).toEqual([chosen, chosen])
+  expect(await player.nowPlaying()).toMatchObject({ videoId: ID, locked: true })
+  const event = { url: 'https://www.youtube.com/watch?v=12345678901', preventDefault: vi.fn() }
+  page.emit('will-navigate', event)
+  expect(event.preventDefault).toHaveBeenCalled()
+  for (let n = 0; n < 5; n++) page.move('https://www.youtube.com/')
+  expect(page.loads.length).toBeLessThan(6) // a page that insists is closed
+  expect(await player.nowPlaying()).toBeNull()
+})
+
+it('has no next video for a lecture, and lets music go on', async () => {
+  await player.open('youtube', ID)
+  await expect(player.next()).rejects.toThrow('lecture')
+  expect(pages[0].ran.join()).not.toContain('.click()')
+  await player.open('music', ID)
+  await player.next()
+  expect(pages[1].ran.join()).toContain('.click()')
+  pages[1].move('https://music.youtube.com/watch?v=12345678901')
+  expect(await player.nowPlaying()).toMatchObject({ source: 'music', videoId: '12345678901' })
+})

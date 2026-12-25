@@ -69,7 +69,9 @@ function create(window: BrowserWindow, session: () => Electron.Session): WindowP
     } else view.setVisible(!!rect)
   }
 
-  function guest(valid: (url: string) => boolean): WebContentsView {
+  /** `home` is where the page goes back to when it moves on by itself; without it the player closes. */
+  function guest(valid: (url: string) => boolean, home?: string): WebContentsView {
+    let returns = 0
     const view = new WebContentsView({
       webPreferences: { ...browserPreferences, session: session(), disableDialogs: true }
     })
@@ -83,7 +85,9 @@ function create(window: BrowserWindow, session: () => Electron.Session): WindowP
       if (e.isMainFrame && !valid(e.url)) e.preventDefault()
     })
     page.on('did-navigate-in-page', (_, url, main) => {
-      if (main && !valid(url) && view === current?.view) stop()
+      if (!main || valid(url) || view !== current?.view) return
+      if (home && returns++ < 3) void page.loadURL(home).catch(() => {})
+      else stop()
     })
     page.on('render-process-gone', () => {
       if (view === current?.view) stop()
@@ -111,6 +115,7 @@ function create(window: BrowserWindow, session: () => Electron.Session): WindowP
     const { view, gate, source } = track
     const videoId = watchId(source, view.webContents.getURL())
     if (!videoId) return null
+    if (action === 'next' && source === 'youtube') throw Error('A lecture has no next video')
     if (action && (!gate?.locked || action === 'pause')) await read(view, commands[action])
     if (current !== track) return null
     const state = await read<Pick<PlayerState, 'playing' | 'title'>>(view, commands.state)
@@ -169,7 +174,11 @@ function create(window: BrowserWindow, session: () => Electron.Session): WindowP
     async open(source, id) {
       const url = watchUrl(source, id)
       stop()
-      const view = guest((address) => !!watchId(source, address))
+      // Music may go on to the next song. YouTube stays on the video that was chosen and checked.
+      const view =
+        source === 'music'
+          ? guest((address) => !!watchId(source, address))
+          : guest((address) => watchId(source, address) === id, url)
       const gate = source === 'youtube' ? new LectureGate(view) : undefined
       const track: Track = { source, view, gate, checked: source === 'music' }
       current = track

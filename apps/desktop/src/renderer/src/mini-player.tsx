@@ -43,9 +43,7 @@ export function MiniPlayer(): React.JSX.Element | null {
       <Button disabled={track.locked} onClick={() => void send(track.playing ? 'pause' : 'play')}>
         {track.playing ? 'Pause' : 'Play'}
       </Button>
-      <Button disabled={track.locked} onClick={() => void send('next')}>
-        Next
-      </Button>
+      {track.source === 'music' && <Button onClick={() => void send('next')}>Next</Button>}
       <Button onClick={() => void send('stop')}>Stop</Button>
     </section>
   )

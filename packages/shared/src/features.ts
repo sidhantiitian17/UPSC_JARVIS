@@ -88,6 +88,7 @@ export type PlayerApi = {
   open(source: PlayerSource, videoId: string): Promise<PlayerState | null>
   play(): Promise<PlayerState | null>
   pause(): Promise<PlayerState | null>
+  /** Music only: a lecture stays on the chosen video, so this rejects. */
   next(): Promise<PlayerState | null>
   nowPlaying(): Promise<PlayerState | null>
 }

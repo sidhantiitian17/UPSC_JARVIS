@@ -47,5 +47,7 @@ Feature: Read one study page inside Focus Browser
   Scenario: Stop at the end of a lecture
     When a YouTube lecture ends
     Then autoplay cannot advance to the next video
+    And if the page still moves to another video, the player goes back to the chosen one, locked
+    And Next works for music only, which may go on to the next song
     And the home feed, sidebar and end suggestions remain hidden
     But Music may advance to another song

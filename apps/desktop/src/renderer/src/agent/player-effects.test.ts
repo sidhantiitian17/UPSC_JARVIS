@@ -81,3 +81,9 @@ it('says so when there is no player, no result or an error', async () => {
     'Try again'
   )
 })
+
+it('does not move a lecture on to another video', async () => {
+  const player = fake([], { ...talk, playing: true, locked: false })
+  expect((await run({ op: 'next' }, player)).text).toContain('stay on the video you chose')
+  expect(player.next).not.toHaveBeenCalled()
+})
