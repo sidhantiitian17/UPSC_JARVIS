@@ -104,7 +104,8 @@ def snapshot(conn: sqlite3.Connection, now: datetime, *, roster: CheckedRoster |
     groups: dict[str, dict] = {}
     unknown = 0
     for row in conn.execute(
-        "select k.id,k.question_id,q.source,q.pyq_id from card k join question q on q.id=k.question_id "
+        "select k.id,k.question_id,q.source,q.pyq_id from practice_card k "
+        "join question q on q.id=k.question_id "
         "where k.suspended=0 and q.status='active' order by k.id"
     ):
         binding = current_binding(conn, row["question_id"], roster=roster) if row["source"] == "pyq" else None

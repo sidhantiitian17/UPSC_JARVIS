@@ -91,7 +91,7 @@ def resolve_headline(conn: sqlite3.Connection, sources: dict[str, Source], ref: 
         raise KeyError("headline")
     _, url_key = candidate
     row = conn.execute(
-        "select title from current_affairs_entry where source_id=? and url_key=?", (ref.source_id, url_key)
+        "select title from practice_headline where source_id=? and url_key=?", (ref.source_id, url_key)
     ).fetchone()
     if row is None:
         raise KeyError("headline")

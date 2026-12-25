@@ -527,3 +527,13 @@ def test_busy_day_window_keeps_its_most_relevant_fifty(app):
         app.news(f"Minister visits town number {n}", hour=5)
     items = app.call("POST", "/reading", {"day": DAY}, 201)["items"]
     assert len(items) == 50 and items[0]["title"] == "Supreme Court hears petition"
+
+
+def test_report_digest_invalidates_open_quiz(app):
+    facts(app, 13)
+    quiz(app)
+    url = app.conn.execute("select json_extract(questions_json,'$[0].url') from ca_daily_quiz").fetchone()[0]
+    body = {"kind": "digest", "target": url}
+    assert app.client.post("/platform/reports", headers=H, json=body).is_success
+    assert app.call("GET", f"/daily/quiz?day={DAY}") is None
+    assert all(s["url"] != url for s in app.daily()["stories"])

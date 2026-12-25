@@ -61,7 +61,7 @@ def candidates(
         "select k.id as card_id,k.question_id,k.due,k.created_at,k.state_json,k.subject_id,"
         "q.stem,q.options_json,c.id as chunk_id,c.document_id,c.page,c.char_start,c.char_end,c.text,"
         "d.path,d.sha256,d.kind,d.scanned "
-        "from card k join question q on q.id=k.question_id join chunk c on c.id=q.source_chunk_id "
+        "from practice_card k join question q on q.id=k.question_id join chunk c on c.id=q.source_chunk_id "
         "join document d on d.id=c.document_id "
         f"where k.suspended=0 and q.status='active' and ({SOURCE_CHECKED}) and k.due<=? "
         "and not exists(select 1 from gate_question cur where cur.session_id=? and cur.question_id=q.id) "

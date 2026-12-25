@@ -89,7 +89,7 @@ def snapshot(conn: sqlite3.Connection, sources: dict[str, Source], body: MixedIn
             raise ValueError("Choose distinct canonical headlines.")
         sizes = conn.execute(
             "select length(cast(title as blob)),length(cast(url as blob)),length(cast(published_at as blob)) "
-            "from current_affairs_entry where source_id=? and url_key=?",
+            "from practice_headline where source_id=? and url_key=?",
             (source_id, url_key),
         ).fetchone()
         if sizes is None:
@@ -102,7 +102,7 @@ def snapshot(conn: sqlite3.Connection, sources: dict[str, Source], body: MixedIn
         ):
             raise Conflict
         row = conn.execute(
-            "select title,url,published_at from current_affairs_entry where source_id=? and url_key=?",
+            "select title,url,published_at from practice_headline where source_id=? and url_key=?",
             (source_id, url_key),
         ).fetchone()
         if row is None:
