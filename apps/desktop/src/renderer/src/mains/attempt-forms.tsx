@@ -144,7 +144,7 @@ export function DraftAnswer({
         }
         onAppend={(text) => setAnswer((previous) => appendSociologyDraft(previous, text))}
       />
-      <OcrPreview draft={answer} disabled={busy} onUse={setAnswer} />
+      <OcrPreview key={`ocr:${attempt.id}`} draft={answer} disabled={busy} onUse={setAnswer} />
       <ValueBank
         disabled={busy}
         remaining={16000 - answer.length}

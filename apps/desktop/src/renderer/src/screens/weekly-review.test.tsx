@@ -46,6 +46,7 @@ const EMPTY = {
 }
 function setup(reply: () => Res, cards?: () => object[]): ReturnType<typeof vi.fn> {
   const api = vi.fn(async ({ path }: { path: string }) => {
+    if (path === '/insights/week') return new Promise(() => undefined)
     if (path === '/review/weekly') return reply()
     if (path === '/review/queue') return { status: 200, body: cards?.() ?? [] }
     if (path.includes('/preview?revision=')) {
@@ -69,7 +70,7 @@ function setup(reply: () => Res, cards?: () => object[]): ReturnType<typeof vi.f
           awaiting_gate_session_id: 8,
           due_cards: 3,
           review_remaining_today: 2,
-        review_eligible_today: 2,
+          review_eligible_today: 2,
           heatmap: []
         }
       }
@@ -239,7 +240,7 @@ function FocusControls(): React.JSX.Element {
   const timer = useTimer()
   return (
     <>
-      <button onClick={timer.startFocus}>Start focus fixture</button>
+      <button onClick={() => timer.startFocus()}>Start focus fixture</button>
       <button onClick={timer.stop}>Stop focus fixture</button>
     </>
   )

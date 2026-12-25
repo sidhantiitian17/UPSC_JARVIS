@@ -1,5 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, type PyqSource } from '../api/client'
 import { SourcePanel } from './source-panel'
@@ -9,7 +8,9 @@ const mock = vi.hoisted(() => ({
   compare: vi.fn(),
   openPage: vi.fn(),
   question: vi.fn(),
-  split: vi.fn()
+  split: vi.fn(),
+  locked: false,
+  revision: 0
 }))
 vi.mock('../api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/client')>()),
@@ -23,7 +24,13 @@ vi.mock('../reader/split-view/split-view', () => ({
     return <div>side-by-side stub</div>
   }
 }))
-vi.mock('../gate/gate-host', () => ({ useGate: () => ({ requestReader: mock.openPage }) }))
+vi.mock('../gate/gate-host', () => ({
+  useGate: () => ({
+    requestReader: mock.openPage,
+    annotationsLocked: mock.locked,
+    privacyRevision: mock.revision
+  })
+}))
 
 const citation = (id: number, title: string, page: number, text: string): PyqSource => ({
   chunk_id: id,
@@ -48,34 +55,42 @@ const record = {
   ]
 }
 
+async function click(button: HTMLElement): Promise<void> {
+  await act(async () => {
+    fireEvent.click(button)
+  })
+}
+
 async function loadSaved(): Promise<void> {
   render(<SourcePanel questionId="sample-id" />)
-  await userEvent.click(await screen.findByRole('button', { name: /find local passages/i }))
-  const a = await screen.findByRole('checkbox', { name: /compare.*coastal notes.*page 2/i })
+  await click(screen.getByRole('button', { name: /find local passages/i }))
+  const a = screen.getByRole('checkbox', { name: /compare.*coastal notes.*page 2/i })
   const b = screen.getByRole('checkbox', { name: /compare.*water survey.*page 3/i })
   expect(screen.queryByRole('checkbox', { name: /unsaved reading/i })).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: /compare selected passages/i })).toBeDisabled()
-  await userEvent.click(a)
+  await click(a)
   expect(screen.getByRole('button', { name: /compare selected passages/i })).toBeDisabled()
-  await userEvent.click(b)
-  await userEvent.click(screen.getByRole('button', { name: /compare selected passages/i }))
+  await click(b)
+  await click(screen.getByRole('button', { name: /compare selected passages/i }))
 }
 
 describe('saved local source comparison', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    mock.locked = false
+    mock.revision = 0
     mock.find.mockResolvedValue({ saved: [coast, water], suggestions: [unsaved] })
   })
 
   it('compares only two selected saved citations and opens their verified page in Reader', async () => {
     mock.compare.mockResolvedValue(record)
     await loadSaved()
-    const area = await screen.findByRole('region', { name: /saved source comparison/i })
+    const area = screen.getByRole('region', { name: /saved source comparison/i })
     expect(within(area).getByText(/2025.*environment/i)).toBeInTheDocument()
     expect(within(area).getByText(coast.text)).toBeInTheDocument()
     expect(within(area).getByText(water.text)).toBeInTheDocument()
     expect(within(area).getByText(/indexed excerpt/i)).toBeInTheDocument()
-    await userEvent.click(within(area).getByRole('button', { name: /open water survey, page 3/i }))
+    await click(within(area).getByRole('button', { name: /open water survey, page 3/i }))
     expect(mock.compare).toHaveBeenCalledWith('sample-id', [1, 2])
     expect(mock.openPage).toHaveBeenCalledWith({ documentId: 22, page: 3 })
   })
@@ -83,7 +98,7 @@ describe('saved local source comparison', () => {
   it('shows the changed-file refusal and never presents the stale comparison', async () => {
     mock.compare.mockRejectedValue(new ApiError(409, { detail: 'The saved PDF has changed.' }))
     await loadSaved()
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/PDF has changed/i))
+    expect(screen.getByRole('alert')).toHaveTextContent(/PDF has changed/i)
     expect(
       screen.queryByRole('region', { name: /saved source comparison/i })
     ).not.toBeInTheDocument()
@@ -93,8 +108,8 @@ describe('saved local source comparison', () => {
     mock.compare.mockResolvedValue(record)
     mock.question.mockResolvedValue({ year: 2025, stem: 'Which wetland protects?' })
     await loadSaved()
-    await userEvent.click(await screen.findByRole('button', { name: 'View pages side by side' }))
-    expect(await screen.findByText('side-by-side stub')).toBeInTheDocument()
+    await click(screen.getByRole('button', { name: 'View pages side by side' }))
+    expect(screen.getByText('side-by-side stub')).toBeInTheDocument()
     expect(mock.question).toHaveBeenCalledWith('sample-id')
     expect(mock.split.mock.lastCall?.[0]).toMatchObject({
       question: { year: 2025, stem: 'Which wetland protects?', tags: ['Environment'] },
@@ -103,5 +118,27 @@ describe('saved local source comparison', () => {
         { document_id: 22, page: 3, quote: water.text, book_sha256: 'b'.repeat(64) }
       ]
     })
+  })
+
+  it('discards a pending local source result across privacy lock and revision', async () => {
+    let resolve!: (sources: unknown) => void
+    mock.find.mockReturnValue(
+      new Promise((done) => {
+        resolve = done
+      })
+    )
+    const view = render(<SourcePanel questionId="sample-id" />)
+    await click(screen.getByRole('button', { name: /find local passages/i }))
+    mock.locked = true
+    view.rerender(<SourcePanel questionId="sample-id" />)
+    expect(screen.queryByRole('region', { name: 'Local reading sources' })).not.toBeInTheDocument()
+    await act(async () => {
+      resolve({ saved: [coast, water], suggestions: [] })
+    })
+    mock.locked = false
+    mock.revision++
+    view.rerender(<SourcePanel questionId="sample-id" />)
+    expect(screen.getByRole('button', { name: /find local passages/i })).toBeEnabled()
+    expect(screen.queryByText(coast.text)).not.toBeInTheDocument()
   })
 })
