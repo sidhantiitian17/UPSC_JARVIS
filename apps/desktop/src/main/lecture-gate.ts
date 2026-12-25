@@ -1,4 +1,5 @@
 import { stopAutoplay } from './media-page'
+import { mayPlay } from './shorts-check'
 import { captureReply } from './web-assist'
 import type { BrowserWindow, WebContentsView } from 'electron'
 import type { LecturePage } from '@jarvis/shared'
@@ -41,7 +42,11 @@ export class LectureGate {
   get locked(): boolean {
     return !this.unlocked || !!this.held
   }
-  constructor(private view: WebContentsView) {
+  constructor(
+    private view: WebContentsView,
+    /** Whether a Short may play here now. Asked at approval, never remembered. */
+    private shortsOn: () => boolean
+  ) {
     const page = view.webContents
     const lock = (url: string, force = false): void => {
       const id = videoId(url)
@@ -125,7 +130,12 @@ export class LectureGate {
     if (result.status === 403) return 'Allow this source first'
     if (result.status !== 200) return 'Check unavailable. Review Study AI settings.'
     if (result.body !== true) return 'Not relevant to UPSC'
-    if (epoch !== this.epoch || this.view.webContents.isDestroyed()) return 'Page changed'
+    // The setting may have changed while the answer was on its way.
+    const page = this.view.webContents
+    const same = (): boolean => epoch === this.epoch && !page.isDestroyed()
+    const stays = same() && (await mayPlay(page, data.id, this.shortsOn, same).catch(() => false))
+    if (!same()) return 'Page changed'
+    if (!stays) return 'This may be a Short, which your setting keeps out'
     this.unlocked = true
     this.guard()
     this.sync()

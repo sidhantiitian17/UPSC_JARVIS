@@ -27,6 +27,7 @@ class Page extends EventEmitter {
   ): Promise<unknown> {
     this.ran.push(code)
     if (code.includes('lengthSeconds')) return about.value
+    if (code.includes('found.size')) return about.results
     return { playing: false, title: 'A lecture' }
   }
   /** YouTube changes video without a page load. */
@@ -37,7 +38,7 @@ class Page extends EventEmitter {
 }
 const pages: Page[] = []
 const views: { visible: boolean }[] = []
-const about = { value: null as unknown }
+const about = { value: null as unknown, results: [] as unknown }
 const setting = { shorts: false }
 
 vi.mock('electron', () => ({
@@ -239,4 +240,16 @@ it('does not play a Short that was still opening when Shorts were turned off', a
   toggle(false)
   expect(await opening).toBeNull()
   expect(pages[0].closed).toBe(true)
+})
+
+it('drops search results read before Shorts were turned off', async () => {
+  setting.shorts = true
+  let finish: (items: unknown) => void = vi.fn()
+  about.results = new Promise((resolve) => (finish = resolve))
+  const searching = player.search('youtube', 'polity')
+  await vi.waitFor(() => expect(pages[0].ran).toHaveLength(1))
+  toggle(false)
+  about.results = [{ videoId: ID, title: 'A lecture' }]
+  finish([{ videoId: '12345678901', title: 'A Short' }])
+  expect(await searching).toEqual([{ videoId: ID, title: 'A lecture', source: 'youtube' }])
 })

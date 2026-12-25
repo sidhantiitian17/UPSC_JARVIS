@@ -39,6 +39,7 @@ Feature: The YouTube home that JARVIS prepares
     Then the video is hidden and silent at once while its length is read again
     And a Short, or a video whose length cannot be read, is closed
     And a long lecture goes on with its approval, and songs are not touched
+    And a relevance check or a search that began before the switch cannot let a Short in
 
   Scenario: The feed follows the owner's choices
     When a channel is no longer allowed or a topic is no longer in today's study

@@ -148,10 +148,9 @@ function create(window: BrowserWindow, session: () => Electron.Session): WindowP
             new URL(view.webContents.getURL()).origin !== new URL(url).origin
           )
             throw Error('Search unavailable')
-          const results = await read<Omit<PlayerResult, 'source'>[]>(
-            view,
-            resultScript(source === 'youtube' && shortsEnabled())
-          )
+          const shorts = source === 'youtube' && shortsEnabled()
+          const results = await read<Omit<PlayerResult, 'source'>[]>(view, resultScript(shorts))
+          if (shorts && !shortsEnabled()) continue // turned off meanwhile: read them again
           if (results.length) return results.map((item) => ({ ...item, source }))
           await delay(200)
         }
@@ -172,7 +171,7 @@ function create(window: BrowserWindow, session: () => Electron.Session): WindowP
         source === 'music'
           ? guest((address) => !!watchId(source, address))
           : guest((address) => watchId(source, address) === id, url)
-      const gate = source === 'youtube' ? new LectureGate(view) : undefined
+      const gate = source === 'youtube' ? new LectureGate(view, shortsEnabled) : undefined
       const track: Track = { id, source, view, gate, checked: source === 'music' }
       current = track
       window.contentView.addChildView(view)

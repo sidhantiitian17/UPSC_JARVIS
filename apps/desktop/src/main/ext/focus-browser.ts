@@ -123,8 +123,8 @@ const start: MainExtension = ({ handle, send }) => {
         webPreferences: { ...browserPreferences, session: partition, disableDialogs: true }
       })
       views.set(window, view)
-      gates.set(window, new LectureGate(view))
       const page = view.webContents
+      gates.set(window, new LectureGate(view, () => true))
       if (pauseAds === true) {
         const id = page.id
         paused.add(id)
