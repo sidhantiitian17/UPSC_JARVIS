@@ -81,3 +81,8 @@ Feature: Check chosen current-affairs sources without saving XML by hand
     Then only those exact addresses can be switched on
     And each stays off until the owner confirms its terms in the app
 
+  Scenario: Papers that are a link only
+    WU-P06-482. The terms of The Hindu and The Economic Times rule out collecting their feeds.
+    Then both are listed as sources to open myself, with the reason
+    And they cannot be turned on
+    And a saved feed of either paper is refused

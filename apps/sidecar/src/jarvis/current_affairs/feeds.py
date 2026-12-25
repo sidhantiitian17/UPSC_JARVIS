@@ -40,6 +40,8 @@ class Source(BaseModel):
     # feed: RSS/Atom. page: one public list whose links are read. manual: a link the owner opens.
     kind: Literal["feed", "page", "manual"] = "feed"
     role: Literal["news", "bills", "notices"] = "news"
+    # The publisher's terms rule out saving its feed, so not even an owner's snapshot of it is read.
+    link_only: bool = False
     # The registry can never switch a source on; only the owner can, per profile.
     enabled: Literal[False] = False
     feed_url: HttpUrl | None = None
@@ -68,6 +70,8 @@ class Source(BaseModel):
             if self.feed_url is not None or self.fetch_hosts:
                 raise ValueError("a manual source is a link only")
             return self
+        if self.link_only:
+            raise ValueError("a link-only source must be manual")
         if self.feed_url is None or self.copyright_url is None:
             raise ValueError("a fetchable source needs its feed and terms addresses")
         if self.feed_url.port != 443:
