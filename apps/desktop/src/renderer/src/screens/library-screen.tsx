@@ -7,10 +7,20 @@ import {
   type LibraryDocument,
   type SearchHit
 } from '../api/client'
+import {
+  getBookTopics,
+  getMissingFiles,
+  reason,
+  relocateBook,
+  type BookTopic
+} from '../api/library-folder'
 import { EmptyState } from '../components/empty-state'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { SCREEN_META } from '../screens'
+import { BookTopics } from '../library/book-topics'
+import { FolderImportCard } from '../library/folder-import-card'
+import { RemoveBook } from '../library/remove-book'
 import { useGate } from '../gate/gate-host'
 import { ReaderView } from '../reader/reader-view'
 import { TextOrigin } from '../reader/text-origin'
@@ -36,6 +46,9 @@ export function LibraryScreen(): React.JSX.Element {
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<SearchHit[] | null>(null)
   const [reloads, setReloads] = useState(0)
+  const [missing, setMissing] = useState<number[]>([])
+  const [topics, setTopics] = useState<BookTopic[]>([])
+  const [removing, setRemoving] = useState<number | null>(null)
   const { readerRequest, clearReaderRequest, annotationsLocked } = useGate()
   const { state: timer } = useTimer()
   const annotationLock = annotationsLocked || (timer.status === 'expired' && timer.kind === 'focus')
@@ -65,6 +78,13 @@ export function LibraryScreen(): React.JSX.Element {
     listDocuments()
       .then((d) => alive && setDocs(d))
       .catch(() => alive && setError('Could not load the library. Is the local service running?'))
+    // Extras: the list of books works without them.
+    getMissingFiles()
+      .then((ids) => alive && setMissing(ids))
+      .catch(() => undefined)
+    getBookTopics()
+      .then((all) => alive && setTopics(all))
+      .catch(() => undefined)
     return () => {
       alive = false
     }
@@ -92,6 +112,20 @@ export function LibraryScreen(): React.JSX.Element {
   const pick = async (): Promise<void> => {
     const path = await window.jarvis.pickPdf()
     if (path) await addPath(path)
+  }
+
+  const findFile = async (doc: LibraryDocument): Promise<void> => {
+    setError(null)
+    setNotice(null)
+    try {
+      const path = await window.jarvis.pickPdf()
+      if (!path) return
+      await relocateBook(doc.id, path)
+      setNotice(`“${doc.title}” now opens from its new place.`)
+      reload()
+    } catch (e) {
+      setError(reason(e, 'Could not use that file. Nothing was changed.'))
+    }
   }
 
   const onDrop = async (e: React.DragEvent): Promise<void> => {
@@ -216,6 +250,15 @@ export function LibraryScreen(): React.JSX.Element {
                       <TextOrigin chunk={h} />
                     </div>
                     <p className="text-sm">{h.text}</p>
+                    <Button
+                      variant="ghost"
+                      aria-label={`Open ${titleOf(h.document_id)} at page ${h.page}`}
+                      onClick={() =>
+                        setReader({ documentId: h.document_id, page: h.page, revision: 0 })
+                      }
+                    >
+                      Open this page
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -246,6 +289,15 @@ export function LibraryScreen(): React.JSX.Element {
                       Manage highlights
                     </Button>
                   )}
+                  {!annotationLock && (
+                    <Button
+                      variant="ghost"
+                      aria-label={`Remove ${d.title}`}
+                      onClick={() => setRemoving(d.id)}
+                    >
+                      Remove…
+                    </Button>
+                  )}
                   <span className="text-sm text-muted">
                     {d.page_count} pages · {d.chunks} chunks
                     {d.scanned && (
@@ -255,12 +307,46 @@ export function LibraryScreen(): React.JSX.Element {
                     )}
                   </span>
                   {d.scanned && <ScannedBookOcr document={d} onChanged={reload} />}
+                  {missing.includes(d.id) && (
+                    <div className="flex w-full flex-wrap items-center gap-3 text-sm">
+                      <span className="text-warning">
+                        The PDF is not at its saved place. Your notes and cards are safe.
+                      </span>
+                      <Button
+                        aria-label={`Find file for ${d.title}`}
+                        onClick={() => void findFile(d)}
+                      >
+                        Find file
+                      </Button>
+                    </div>
+                  )}
+                  <BookTopics
+                    book={d}
+                    topics={topics.filter((t) => t.document_id === d.id)}
+                    onChange={(id, next) =>
+                      setTopics((all) => [...all.filter((t) => t.document_id !== id), ...next])
+                    }
+                  />
+                  {removing === d.id && !annotationLock && (
+                    <RemoveBook
+                      book={d}
+                      onCancel={() => setRemoving(null)}
+                      onDone={() => {
+                        setRemoving(null)
+                        setHits(null)
+                        setNotice(`Removed “${d.title}”. The PDF file is still on your PC.`)
+                        reload()
+                      }}
+                    />
+                  )}
                 </li>
               ))}
             </ul>
           </Card>
         </>
       )}
+
+      {docs && <FolderImportCard onChanged={reload} />}
     </section>
   )
 }

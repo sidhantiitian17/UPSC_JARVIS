@@ -9,10 +9,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from jarvis.app import create_app
+from jarvis.library import pyq_relevance
 from jarvis.library.highlights import fold, locate
 from jarvis.library.page_time import PageClock
+from jarvis.syllabus.source_reference import PREFIX
 from tests.pdfgen import make_pdf
-from tests.test_pyq_review_binding import seed
+from tests.test_pyq_review_binding import seed, verify
 
 TOKEN = "t" * 32
 PAGES = [
@@ -303,44 +305,71 @@ def map_node(book, node, page):
     assert book.client.put(path, json=body).is_success
 
 
-def test_range_counts_each_accepted_question_once(book):
-    def ask(start, end):
-        r = book.client.get(f"{book.url}/pyqs", params={"start_page": start, "end_page": end})
-        assert r.is_success, r.text
-        return r.json()
+def test_range_requires_explicit_current_edition_and_complete_index(book):
+    url = f"{book.url}/pyqs"
+    body = {"start_page": 1, "end_page": 3, "book_sha256": book.sha, "confirmed": True}
+    assert book.client.post(url, json={**body, "confirmed": False}).status_code == 422
+    assert book.client.post(url, json={**body, "confirmed": 1}).status_code == 422
+    assert book.client.post(url, json={**body, "end_page": 13}).status_code == 422
+    assert book.client.post(url, json={**body, "book_sha256": "d" * 64}).status_code == 409
+    out = book.client.post(url, json=body)
+    assert out.is_success, out.text
+    assert out.headers["Cache-Control"] == "no-store"
+    assert book.client.get(url).status_code == 405
+    book.conn.execute("delete from chunk where document_id=? and page=2", (book.id,))
+    assert book.client.post(url, json=body).status_code == 409
 
-    assert ask(1, 3) == {
-        "status": "not-enough-data",
-        "start_page": 1,
-        "end_page": 3,
-        "questions": 0,
-        "topics": [],
-        "unverified_mappings": 0,
-    }
+
+def test_range_counts_only_verified_linked_questions_and_never_exposes_answers(book, monkeypatch):
+    url = f"{book.url}/pyqs"
+    body = {"start_page": 1, "end_page": 3, "book_sha256": book.sha, "confirmed": True}
     map_node(book, "gs2.polity", 1)
     map_node(book, "gs2.governance", 2)
-    for qid in ("both", "one", "guess", "failed"):
+    for qid in ("both", "one", "unverified", "no-link"):
         seed(book.conn, qid)
-    book.conn.execute("update pyq set status='failed' where id='failed'")
-    book.conn.executemany(
-        "insert into pyq_tag(pyq_id,node_id,status,source,created_at) values (?,?,?,'owner','x')",
-        [
-            ("both", "gs2.polity", "accepted"),
-            ("both", "gs2.governance", "accepted"),
-            ("one", "gs2.polity", "accepted"),
-            ("guess", "gs2.polity", "suggested"),
-            ("failed", "gs2.polity", "accepted"),
+        if qid != "unverified":
+            verify(book.client, qid)
+        assert book.client.post(f"/pyq/questions/{qid}/tags", json={"node_id": "gs2.polity"}).is_success
+    assert book.client.post("/pyq/questions/both/tags", json={"node_id": "gs2.governance"}).is_success
+    book.conn.execute("delete from link where src_id='no-link' and src_type='pyq'")
+    before = book.conn.total_changes
+    out = book.client.post(url, json=body)
+    assert out.is_success, out.text
+    assert out.json() == {
+        "status": "linked",
+        "start_page": 1,
+        "end_page": 3,
+        "questions": 2,
+        "topics": [
+            {"node_id": "gs2.polity", "title": "Constitution and Polity", "questions": 2},
+            {"node_id": "gs2.governance", "title": "Governance and Social Justice", "questions": 1},
         ],
-    )
-    whole = ask(1, 3)
-    assert whole["status"] == "linked" and whole["questions"] == 2
-    assert [(t["node_id"], t["questions"]) for t in whole["topics"]] == [
-        ("gs2.polity", 2),
-        ("gs2.governance", 1),
-    ]
-    assert ask(2, 3)["questions"] == 1
-    assert ask(3, 3)["status"] == "not-enough-data"
-    assert book.client.get(f"{book.url}/pyqs", params={"start_page": 3, "end_page": 1}).status_code == 422
+        "unverified_mappings": 0,
+        "ambiguous_mappings": 0,
+        "truncated": False,
+    }
+    assert book.conn.total_changes == before
+    key = PREFIX + "gs2.polity"
+    raw = book.conn.execute("select value_json from setting where key=?", (key,)).fetchone()[0]
+    for invalid in (
+        {**json.loads(raw), "chunk_id": float(json.loads(raw)["chunk_id"])},
+        {**json.loads(raw), "unsupported_extra": True},
+    ):
+        book.conn.execute("update setting set value_json=? where key=?", (json.dumps(invalid), key))
+        assert book.client.post(url, json=body).json()["unverified_mappings"] == 1
+    book.conn.execute("update setting set value_json=? where key=?", (raw, key))
+    with monkeypatch.context() as patch:
+        patch.setattr(pyq_relevance, "MAX_RANGE_MAPPINGS", 1)
+        capped = book.client.post(url, json=body).json()
+        assert capped["truncated"] and capped["topics"] == []
+    with monkeypatch.context() as patch:
+        patch.setattr(pyq_relevance, "MAX_RANGE_LINKS", 1)
+        capped = book.client.post(url, json=body).json()
+        assert capped["truncated"] and capped["questions"] == 1
+    book.conn.execute("update pyq set answer_source='none' where id='one'")
+    assert book.client.post(url, json=body).json()["questions"] == 1
+    map_node(book, "gs2.governance", 1)
+    out = book.client.post(url, json=body).json()
+    assert out["status"] == "not-enough-data" and out["ambiguous_mappings"] == 2
     book.path.write_bytes(make_pdf(["Other"]))
-    changed = ask(1, 3)
-    assert (changed["status"], changed["unverified_mappings"]) == ("not-enough-data", 2)
+    assert book.client.post(url, json=body).status_code == 409

@@ -51,7 +51,12 @@ def preview(conn: sqlite3.Connection, doc_id: int, chunk_id: int) -> dict:
 
 
 def verified_identity(source: dict) -> dict:
-    """Identity only: caller must already have exact local source proof."""
+    """Identity of a passage after exact local source proof."""
+    return indexed_identity(source)
+
+
+def indexed_identity(source: dict) -> dict:
+    """Bind index metadata and text only; this is not a check of the PDF bytes."""
     identity = {
         "document_id": source["document_id"],
         "chunk_id": source["id"],

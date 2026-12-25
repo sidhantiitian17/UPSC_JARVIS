@@ -1,6 +1,77 @@
 {
   "components": {
     "schemas": {
+      "AcceptWeekPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "daily_minutes": {
+            "maximum": 600.0,
+            "minimum": 30.0,
+            "title": "Daily Minutes",
+            "type": "integer"
+          },
+          "digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "daily_minutes",
+          "digest"
+        ],
+        "title": "AcceptWeekPlan",
+        "type": "object"
+      },
+      "AcceptedWeekPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted_at": {
+            "format": "date-time",
+            "title": "Accepted At",
+            "type": "string"
+          },
+          "daily_minutes": {
+            "title": "Daily Minutes",
+            "type": "integer"
+          },
+          "days": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/WeekPlanItem"
+              },
+              "type": "array"
+            },
+            "maxProperties": 7,
+            "title": "Days",
+            "type": "object"
+          },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "first_day": {
+            "format": "date",
+            "title": "First Day",
+            "type": "string"
+          },
+          "last_day": {
+            "format": "date",
+            "title": "Last Day",
+            "type": "string"
+          }
+        },
+        "required": [
+          "accepted_at",
+          "digest",
+          "daily_minutes",
+          "first_day",
+          "last_day",
+          "days"
+        ],
+        "title": "AcceptedWeekPlan",
+        "type": "object"
+      },
       "ActionInfo": {
         "properties": {
           "args_schema": {
@@ -1795,6 +1866,17 @@
       },
       "AskPassage": {
         "properties": {
+          "citation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparedPassage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Indexed source binding; exact local PDF bytes must be rechecked on opening."
+          },
           "confidence": {
             "anyOf": [
               {
@@ -2719,6 +2801,24 @@
         "title": "BookCandidate",
         "type": "object"
       },
+      "BookFile": {
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "path"
+        ],
+        "title": "BookFile",
+        "type": "object"
+      },
       "BookOcr": {
         "properties": {
           "confidence": {
@@ -2859,6 +2959,66 @@
           "page"
         ],
         "title": "BookPage",
+        "type": "object"
+      },
+      "BookRemoved": {
+        "properties": {
+          "removed": {
+            "title": "Removed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "removed"
+        ],
+        "title": "BookRemoved",
+        "type": "object"
+      },
+      "BookTopic": {
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "words",
+                  "local_model"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "state": {
+            "enum": [
+              "suggested",
+              "accepted"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "node_id",
+          "title",
+          "state"
+        ],
+        "title": "BookTopic",
         "type": "object"
       },
       "BookletOut": {
@@ -4471,6 +4631,19 @@
             "pattern": "^[0-9a-f]{64}$",
             "title": "Preview Digest",
             "type": "string"
+          },
+          "weak_subject": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weak Subject"
           }
         },
         "required": [
@@ -5911,6 +6084,10 @@
             "title": "Licence Note",
             "type": "string"
           },
+          "link_only": {
+            "title": "Link Only",
+            "type": "boolean"
+          },
           "live": {
             "$ref": "#/components/schemas/LiveStatus"
           },
@@ -5933,6 +6110,7 @@
           "name",
           "kind",
           "role",
+          "link_only",
           "feed_url",
           "catalogue_url",
           "copyright_url",
@@ -6233,6 +6411,15 @@
             ],
             "title": "Notice"
           },
+          "pasted": {
+            "default": [],
+            "description": "Snapshots of articles the owner pasted",
+            "items": {
+              "$ref": "#/components/schemas/PastedStory"
+            },
+            "title": "Pasted",
+            "type": "array"
+          },
           "stories": {
             "items": {
               "$ref": "#/components/schemas/DailyStory"
@@ -6245,6 +6432,36 @@
             "default": "Asia/Kolkata",
             "title": "Timezone",
             "type": "string"
+          },
+          "topics": {
+            "default": [
+              "Polity & Governance",
+              "Economy",
+              "International Relations",
+              "Environment",
+              "Science & Tech",
+              "Social issues",
+              "Security",
+              "History & Culture",
+              "Other"
+            ],
+            "description": "Newspaper topics in reading order",
+            "items": {
+              "enum": [
+                "Polity & Governance",
+                "Economy",
+                "International Relations",
+                "Environment",
+                "Science & Tech",
+                "Social issues",
+                "Security",
+                "History & Culture",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "title": "Topics",
+            "type": "array"
           },
           "unlinked_relevant": {
             "description": "Relevant headlines of the week without a linked topic",
@@ -6527,6 +6744,9 @@
             "title": "Rule Relevance",
             "type": "integer"
           },
+          "snapshot": {
+            "$ref": "#/components/schemas/Snapshot"
+          },
           "source_id": {
             "title": "Source Id",
             "type": "string"
@@ -6568,6 +6788,7 @@
           "in_brief",
           "publisher_summary",
           "generated_summary",
+          "snapshot",
           "linked_topics",
           "suggested_topics",
           "read_first"
@@ -7489,6 +7710,24 @@
         "title": "DrillSyncIn",
         "type": "object"
       },
+      "DueDatesOut": {
+        "properties": {
+          "left": {
+            "title": "Left",
+            "type": "integer"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "updated",
+          "left"
+        ],
+        "title": "DueDatesOut",
+        "type": "object"
+      },
       "DueSource": {
         "properties": {
           "due": {
@@ -7863,6 +8102,18 @@
               }
             ],
             "title": "Document Id"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Length of a started timer block",
+            "title": "Minutes"
           },
           "op": {
             "anyOf": [
@@ -9077,6 +9328,171 @@
           "models"
         ],
         "title": "Feedback",
+        "type": "object"
+      },
+      "FindFile": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "FindFile",
+        "type": "object"
+      },
+      "FinishRange": {
+        "properties": {
+          "data_days": {
+            "title": "Data Days",
+            "type": "integer"
+          },
+          "earliest": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earliest"
+          },
+          "fast_pages_per_week": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fast Pages Per Week"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest"
+          },
+          "likely": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Likely"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "pages_per_week": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages Per Week"
+          },
+          "remaining_pages": {
+            "title": "Remaining Pages",
+            "type": "number"
+          },
+          "slow_pages_per_week": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slow Pages Per Week"
+          },
+          "state": {
+            "enum": [
+              "no_targets",
+              "too_early",
+              "no_progress",
+              "ready",
+              "done"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "study_days": {
+            "title": "Study Days",
+            "type": "integer"
+          },
+          "target_pages": {
+            "title": "Target Pages",
+            "type": "integer"
+          },
+          "targeted_nodes": {
+            "title": "Targeted Nodes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "state",
+          "message",
+          "targeted_nodes",
+          "target_pages",
+          "remaining_pages",
+          "data_days",
+          "study_days"
+        ],
+        "title": "FinishRange",
+        "type": "object"
+      },
+      "FirstRun": {
+        "properties": {
+          "show": {
+            "title": "Show",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "show"
+        ],
+        "title": "FirstRun",
+        "type": "object"
+      },
+      "FirstRunIn": {
+        "additionalProperties": false,
+        "properties": {
+          "finished": {
+            "default": false,
+            "title": "Finished",
+            "type": "boolean"
+          },
+          "started": {
+            "default": false,
+            "title": "Started",
+            "type": "boolean"
+          }
+        },
+        "title": "FirstRunIn",
         "type": "object"
       },
       "FocusDayView": {
@@ -10586,6 +11002,180 @@
         "title": "InboxNotice",
         "type": "object"
       },
+      "IngestCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "retry_failed": {
+            "default": false,
+            "title": "Retry Failed",
+            "type": "boolean"
+          }
+        },
+        "title": "IngestCheck",
+        "type": "object"
+      },
+      "IngestFile": {
+        "properties": {
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "added",
+              "duplicate",
+              "moved",
+              "failed",
+              "removed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "name",
+          "status",
+          "message",
+          "document_id",
+          "updated_at"
+        ],
+        "title": "IngestFile",
+        "type": "object"
+      },
+      "IngestOut": {
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "added",
+                "duplicate",
+                "moved",
+                "failed",
+                "removed"
+              ]
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/IngestFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder"
+          },
+          "limited": {
+            "title": "Limited",
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "no_folder",
+              "paused",
+              "folder_missing",
+              "working",
+              "watching"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "folder",
+          "enabled",
+          "state",
+          "current",
+          "waiting",
+          "limited",
+          "checked_at",
+          "counts",
+          "files"
+        ],
+        "title": "IngestOut",
+        "type": "object"
+      },
+      "IngestSwitch": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "IngestSwitch",
+        "type": "object"
+      },
       "InputExcerpt": {
         "properties": {
           "id": {
@@ -11331,6 +11921,33 @@
         "type": "object"
       },
       "JsonValue": {},
+      "Keyword": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "act",
+              "scheme",
+              "body",
+              "figure",
+              "term",
+              "name"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "description": "Exactly as the saved text writes it",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "kind"
+        ],
+        "title": "Keyword",
+        "type": "object"
+      },
       "LabAttempt": {
         "additionalProperties": false,
         "properties": {
@@ -13111,6 +13728,13 @@
       },
       "MainsFeedbackOut": {
         "properties": {
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/FactFlag"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
           "input_truncated": {
             "title": "Input Truncated",
             "type": "boolean"
@@ -13123,23 +13747,24 @@
             "title": "Mode",
             "type": "string"
           },
+          "remarks": {
+            "items": {
+              "$ref": "#/components/schemas/Remark"
+            },
+            "title": "Remarks",
+            "type": "array"
+          },
           "rubric_revision": {
             "title": "Rubric Revision",
             "type": "integer"
-          },
-          "suggestions": {
-            "items": {
-              "$ref": "#/components/schemas/MainsRevisionHint"
-            },
-            "title": "Suggestions",
-            "type": "array"
           }
         },
         "required": [
           "mode",
           "rubric_revision",
           "input_truncated",
-          "suggestions"
+          "remarks",
+          "facts"
         ],
         "title": "MainsFeedbackOut",
         "type": "object"
@@ -13891,34 +14516,6 @@
           "ratings"
         ],
         "title": "MainsReviewEdit",
-        "type": "object"
-      },
-      "MainsRevisionHint": {
-        "properties": {
-          "criterion_id": {
-            "title": "Criterion Id",
-            "type": "string"
-          },
-          "criterion_title": {
-            "title": "Criterion Title",
-            "type": "string"
-          },
-          "excerpt": {
-            "title": "Excerpt",
-            "type": "string"
-          },
-          "hint": {
-            "title": "Hint",
-            "type": "string"
-          }
-        },
-        "required": [
-          "criterion_id",
-          "criterion_title",
-          "excerpt",
-          "hint"
-        ],
-        "title": "MainsRevisionHint",
         "type": "object"
       },
       "MainsRubricEdit": {
@@ -16880,6 +17477,43 @@
         "title": "OwnerStatus",
         "type": "object"
       },
+      "PackReceipt": {
+        "additionalProperties": false,
+        "properties": {
+          "apkg_base64": {
+            "title": "Apkg Base64",
+            "type": "string"
+          },
+          "byte_count": {
+            "title": "Byte Count",
+            "type": "integer"
+          },
+          "file_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "File Sha256",
+            "type": "string"
+          },
+          "format": {
+            "const": "anki-apkg",
+            "default": "anki-apkg",
+            "title": "Format",
+            "type": "string"
+          },
+          "preview_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Preview Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preview_digest",
+          "file_sha256",
+          "byte_count",
+          "apkg_base64"
+        ],
+        "title": "PackReceipt",
+        "type": "object"
+      },
       "PageMarks": {
         "properties": {
           "hidden_notes": {
@@ -17723,6 +18357,82 @@
         "title": "PassageRequest",
         "type": "object"
       },
+      "PastedIn": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 40000,
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 2048,
+            "title": "Url",
+            "type": "string"
+          },
+          "use_ai": {
+            "default": false,
+            "title": "Use Ai",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "day",
+          "url",
+          "text"
+        ],
+        "title": "PastedIn",
+        "type": "object"
+      },
+      "PastedStory": {
+        "description": "An article the owner pasted. Its text is not kept.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "saved_at": {
+            "title": "Saved At",
+            "type": "string"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/Snapshot"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "title",
+          "source_name",
+          "snapshot",
+          "saved_at"
+        ],
+        "title": "PastedStory",
+        "type": "object"
+      },
       "Patch": {
         "additionalProperties": false,
         "description": "Owner-local preference patch; locale cannot be proposed by a paired agent.",
@@ -18341,6 +19051,19 @@
             "minimum": 1.0,
             "title": "Free Hours",
             "type": "number"
+          },
+          "weak_subject": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weak Subject"
           }
         },
         "required": [
@@ -20452,6 +21175,10 @@
       "RangeOut": {
         "description": "How often a page range was asked. A question on two topics counts once in the total.",
         "properties": {
+          "ambiguous_mappings": {
+            "title": "Ambiguous Mappings",
+            "type": "integer"
+          },
           "end_page": {
             "title": "End Page",
             "type": "integer"
@@ -20479,6 +21206,10 @@
             "title": "Topics",
             "type": "array"
           },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
           "unverified_mappings": {
             "title": "Unverified Mappings",
             "type": "integer"
@@ -20490,9 +21221,45 @@
           "end_page",
           "questions",
           "topics",
-          "unverified_mappings"
+          "unverified_mappings",
+          "ambiguous_mappings",
+          "truncated"
         ],
         "title": "RangeOut",
+        "type": "object"
+      },
+      "RangePyqsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "book_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Book Sha256",
+            "type": "string"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "end_page": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "End Page",
+            "type": "integer"
+          },
+          "start_page": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Start Page",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start_page",
+          "end_page",
+          "book_sha256",
+          "confirmed"
+        ],
+        "title": "RangePyqsIn",
         "type": "object"
       },
       "RangeTopic": {
@@ -20532,6 +21299,11 @@
               }
             ],
             "title": "Answer Receipt"
+          },
+          "first_response_only": {
+            "default": false,
+            "title": "First Response Only",
+            "type": "boolean"
           },
           "rating": {
             "maximum": 4.0,
@@ -21707,6 +22479,80 @@
         "title": "Remark",
         "type": "object"
       },
+      "RemovalItem": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "count"
+        ],
+        "title": "RemovalItem",
+        "type": "object"
+      },
+      "RemovalPreview": {
+        "properties": {
+          "blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "goes": {
+            "items": {
+              "$ref": "#/components/schemas/RemovalItem"
+            },
+            "title": "Goes",
+            "type": "array"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "stays": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stays",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "title",
+          "path",
+          "goes",
+          "stays",
+          "blocked",
+          "revision"
+        ],
+        "title": "RemovalPreview",
+        "type": "object"
+      },
       "Remove": {
         "additionalProperties": false,
         "properties": {
@@ -21726,6 +22572,26 @@
           "confirmed"
         ],
         "title": "Remove",
+        "type": "object"
+      },
+      "RemoveBook": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "confirmed"
+        ],
+        "title": "RemoveBook",
         "type": "object"
       },
       "RemoveRef": {
@@ -22310,6 +23176,11 @@
             "minimum": 0.0,
             "title": "Chosen Index",
             "type": "integer"
+          },
+          "first_response_only": {
+            "default": false,
+            "title": "First Response Only",
+            "type": "boolean"
           },
           "resume": {
             "default": false,
@@ -25407,6 +26278,56 @@
         "title": "SlotEdit",
         "type": "object"
       },
+      "Snapshot": {
+        "properties": {
+          "keywords": {
+            "items": {
+              "$ref": "#/components/schemas/Keyword"
+            },
+            "title": "Keywords",
+            "type": "array"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/SummaryLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "lines_by": {
+            "description": "text: sentences copied from the saved text",
+            "enum": [
+              "text",
+              "ai"
+            ],
+            "title": "Lines By",
+            "type": "string"
+          },
+          "topic": {
+            "enum": [
+              "Polity & Governance",
+              "Economy",
+              "International Relations",
+              "Environment",
+              "Science & Tech",
+              "Social issues",
+              "Security",
+              "History & Culture",
+              "Other"
+            ],
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic",
+          "lines",
+          "lines_by",
+          "keywords"
+        ],
+        "title": "Snapshot",
+        "type": "object"
+      },
       "SourceDay": {
         "properties": {
           "commitment_kind": {
@@ -26057,6 +26978,20 @@
                 "type": "null"
               }
             ]
+          },
+          "subjects": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SubjectOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subjects"
           },
           "yesterday": {
             "anyOf": [
@@ -26932,7 +27867,7 @@
       "SummaryLine": {
         "properties": {
           "quote": {
-            "description": "Exact words of the publisher summary behind this line",
+            "description": "Exact words of the saved text behind this line",
             "title": "Quote",
             "type": "string"
           },
@@ -28254,6 +29189,78 @@
         "title": "TopicDayOut",
         "type": "object"
       },
+      "TopicDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "accept",
+              "dismiss",
+              "remove"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "node_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Node Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "action"
+        ],
+        "title": "TopicDecision",
+        "type": "object"
+      },
+      "TopicDue": {
+        "properties": {
+          "days_overdue": {
+            "title": "Days Overdue",
+            "type": "integer"
+          },
+          "due": {
+            "format": "date",
+            "title": "Due",
+            "type": "string"
+          },
+          "next_recall": {
+            "title": "Next Recall",
+            "type": "string"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "title",
+          "subject",
+          "next_recall",
+          "due",
+          "days_overdue"
+        ],
+        "title": "TopicDue",
+        "type": "object"
+      },
       "TopicHeadline": {
         "additionalProperties": false,
         "properties": {
@@ -29463,6 +30470,37 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "VaultNotesOut": {
+        "properties": {
+          "left": {
+            "title": "Left",
+            "type": "integer"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "unchanged": {
+            "title": "Unchanged",
+            "type": "integer"
+          },
+          "written": {
+            "title": "Written",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "written",
+          "unchanged",
+          "left",
+          "reasons"
+        ],
+        "title": "VaultNotesOut",
+        "type": "object"
+      },
       "VerifiedLocalPassage": {
         "properties": {
           "char_end": {
@@ -29595,6 +30633,20 @@
         "title": "Wake",
         "type": "object"
       },
+      "WakeCheckOut": {
+        "properties": {
+          "open": {
+            "description": "false once what the suggestion asks for is done",
+            "title": "Open",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "open"
+        ],
+        "title": "WakeCheckOut",
+        "type": "object"
+      },
       "WeakTopic": {
         "properties": {
           "headlines": {
@@ -29633,6 +30685,270 @@
           "percent"
         ],
         "title": "WeakTopic",
+        "type": "object"
+      },
+      "WeekFact": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "text"
+        ],
+        "title": "WeekFact",
+        "type": "object"
+      },
+      "WeekOut": {
+        "properties": {
+          "accepted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AcceptedWeekPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "did_not": {
+            "items": {
+              "$ref": "#/components/schemas/WeekFact"
+            },
+            "title": "Did Not",
+            "type": "array"
+          },
+          "finish": {
+            "$ref": "#/components/schemas/FinishRange"
+          },
+          "first_date": {
+            "format": "date",
+            "title": "First Date",
+            "type": "string"
+          },
+          "has_data": {
+            "title": "Has Data",
+            "type": "boolean"
+          },
+          "last_date": {
+            "format": "date",
+            "title": "Last Date",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/WeekProposal"
+          },
+          "topics_due": {
+            "items": {
+              "$ref": "#/components/schemas/TopicDue"
+            },
+            "title": "Topics Due",
+            "type": "array"
+          },
+          "went_well": {
+            "items": {
+              "$ref": "#/components/schemas/WeekFact"
+            },
+            "title": "Went Well",
+            "type": "array"
+          }
+        },
+        "required": [
+          "first_date",
+          "last_date",
+          "has_data",
+          "message",
+          "went_well",
+          "did_not",
+          "finish",
+          "topics_due",
+          "plan",
+          "accepted"
+        ],
+        "title": "WeekOut",
+        "type": "object"
+      },
+      "WeekPlanDay": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WeekPlanItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "day",
+          "items"
+        ],
+        "title": "WeekPlanDay",
+        "type": "object"
+      },
+      "WeekPlanItem": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "recall",
+              "exam_plan",
+              "focus"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "minutes": {
+            "maximum": 600.0,
+            "minimum": 1.0,
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "new": {
+            "default": false,
+            "title": "New",
+            "type": "boolean"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "subject_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "node_id",
+          "title",
+          "subject_id",
+          "subject",
+          "minutes",
+          "reason"
+        ],
+        "title": "WeekPlanItem",
+        "type": "object"
+      },
+      "WeekProposal": {
+        "properties": {
+          "daily_minutes": {
+            "title": "Daily Minutes",
+            "type": "integer"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/WeekPlanDay"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "from_real_speed": {
+            "title": "From Real Speed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "daily_minutes",
+          "from_real_speed",
+          "days",
+          "digest"
+        ],
+        "title": "WeekProposal",
+        "type": "object"
+      },
+      "WeekWording": {
+        "properties": {
+          "dropped": {
+            "default": 0,
+            "title": "Dropped",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/WordingLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice"
+          }
+        },
+        "required": [
+          "lines"
+        ],
+        "title": "WeekWording",
         "type": "object"
       },
       "Weekly": {
@@ -29924,6 +31240,29 @@
           "removed_dates"
         ],
         "title": "Withdrawn",
+        "type": "object"
+      },
+      "WordingLine": {
+        "properties": {
+          "fact": {
+            "title": "Fact",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "text",
+          "fact"
+        ],
+        "title": "WordingLine",
         "type": "object"
       },
       "WrongItem": {
@@ -32716,6 +34055,49 @@
         ]
       }
     },
+    "/agent/wake": {
+      "get": {
+        "operationId": "check_wake_agent_wake_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "reason",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "title": "Reason",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WakeCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Wake",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
     "/antigravity/pair": {
       "post": {
         "operationId": "pair_antigravity_pair_post",
@@ -33057,6 +34439,31 @@
         "summary": "Put Setup"
       }
     },
+    "/coverage/heatmap": {
+      "get": {
+        "operationId": "heatmap_coverage_heatmap_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NodeCoverage"
+                  },
+                  "title": "Response Heatmap Coverage Heatmap Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Heatmap",
+        "tags": [
+          "coverage"
+        ]
+      }
+    },
     "/coverage/nodes": {
       "get": {
         "operationId": "nodes_coverage_nodes_get",
@@ -33393,6 +34800,99 @@
           }
         },
         "summary": "Improve Daily Digest",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
+    "/current-affairs/daily/pasted": {
+      "post": {
+        "operationId": "paste_article_current_affairs_daily_pasted_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PastedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyDigestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Paste Article",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
+    "/current-affairs/daily/pasted/{day}/{story_id}": {
+      "delete": {
+        "operationId": "remove_pasted_current_affairs_daily_pasted__day___story_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "day",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Day",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "story_id",
+            "required": true,
+            "schema": {
+              "title": "Story Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyDigestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Pasted",
         "tags": [
           "current-affairs"
         ]
@@ -36349,6 +37849,67 @@
         ]
       }
     },
+    "/first-run": {
+      "get": {
+        "operationId": "first_run_first_run_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirstRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "First Run",
+        "tags": [
+          "first-run"
+        ]
+      },
+      "put": {
+        "description": "`started` keeps the steps open after the first one is saved; `finished` closes them for good.",
+        "operationId": "save_first_run_first_run_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirstRunIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirstRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save First Run",
+        "tags": [
+          "first-run"
+        ]
+      }
+    },
     "/focus/day": {
       "get": {
         "operationId": "get_day_focus_day_get",
@@ -36811,6 +38372,132 @@
           }
         },
         "summary": "Get Truth",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/insights/week": {
+      "get": {
+        "description": "What went well, what did not, the finish range and next week's plan. No model is involved.",
+        "operationId": "get_week_insights_week_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "daily_minutes",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 600,
+                  "minimum": 30,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Daily Minutes"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Week",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/insights/week/plan": {
+      "delete": {
+        "operationId": "remove_week_plan_insights_week_plan_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Remove Week Plan",
+        "tags": [
+          "insights"
+        ]
+      },
+      "post": {
+        "operationId": "accept_week_plan_insights_week_plan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptWeekPlan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Week Plan",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/insights/week/wording": {
+      "post": {
+        "operationId": "reword_week_insights_week_wording_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekWording"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Reword Week",
         "tags": [
           "insights"
         ]
@@ -38397,6 +40084,56 @@
       }
     },
     "/library/documents/{doc_id}": {
+      "delete": {
+        "operationId": "remove_document_library_documents__doc_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveBook"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookRemoved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Document",
+        "tags": [
+          "library"
+        ]
+      },
       "get": {
         "operationId": "document_library_documents__doc_id__get",
         "parameters": [
@@ -39376,6 +41113,329 @@
         ]
       }
     },
+    "/library/documents/{doc_id}/relocate": {
+      "post": {
+        "operationId": "relocate_library_documents__doc_id__relocate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FindFile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookFile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Relocate",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/documents/{doc_id}/removal": {
+      "get": {
+        "operationId": "removal_preview_library_documents__doc_id__removal_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemovalPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Removal Preview",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/documents/{doc_id}/topics": {
+      "post": {
+        "operationId": "decide_topic_library_documents__doc_id__topics_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TopicDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BookTopic"
+                  },
+                  "title": "Response Decide Topic Library Documents  Doc Id  Topics Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Topic",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/documents/{doc_id}/topics/suggest": {
+      "post": {
+        "operationId": "suggest_topics_library_documents__doc_id__topics_suggest_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BookTopic"
+                  },
+                  "title": "Response Suggest Topics Library Documents  Doc Id  Topics Suggest Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Suggest Topics",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/ingest": {
+      "get": {
+        "operationId": "ingest_status_library_ingest_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ingest Status",
+        "tags": [
+          "library"
+        ]
+      },
+      "put": {
+        "operationId": "ingest_switch_library_ingest_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IngestSwitch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ingest Switch",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/ingest/check": {
+      "post": {
+        "operationId": "ingest_check_library_ingest_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IngestCheck"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ingest Check",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/missing-files": {
+      "get": {
+        "description": "Books whose PDF is not at its saved place now.",
+        "operationId": "missing_files_library_missing_files_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "title": "Response Missing Files Library Missing Files Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Missing Files",
+        "tags": [
+          "library"
+        ]
+      }
+    },
     "/library/ocr/engine": {
       "get": {
         "operationId": "ocr_engine_status_library_ocr_engine_get",
@@ -39531,6 +41591,31 @@
           }
         },
         "summary": "Search Chunks",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/topics": {
+      "get": {
+        "operationId": "book_topics_library_topics_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BookTopic"
+                  },
+                  "title": "Response Book Topics Library Topics Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Book Topics",
         "tags": [
           "library"
         ]
@@ -51195,8 +53280,8 @@
       }
     },
     "/reader-marks/documents/{doc_id}/pyqs": {
-      "get": {
-        "operationId": "range_pyqs_reader_marks_documents__doc_id__pyqs_get",
+      "post": {
+        "operationId": "range_pyqs_reader_marks_documents__doc_id__pyqs_post",
         "parameters": [
           {
             "in": "path",
@@ -51206,29 +53291,18 @@
               "title": "Doc Id",
               "type": "integer"
             }
-          },
-          {
-            "in": "query",
-            "name": "start_page",
-            "required": true,
-            "schema": {
-              "minimum": 1,
-              "title": "Start Page",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "end_page",
-            "required": true,
-            "schema": {
-              "maximum": 100000,
-              "minimum": 1,
-              "title": "End Page",
-              "type": "integer"
-            }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RangePyqsIn"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -51887,6 +53961,84 @@
         ]
       }
     },
+    "/review/phone-pack/materialize": {
+      "post": {
+        "operationId": "phone_pack_materialize_review_phone_pack_materialize_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "cards": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "card_id": {
+                          "maximum": 9007199254740991.0,
+                          "minimum": 1.0,
+                          "title": "Card Id",
+                          "type": "integer"
+                        },
+                        "revision": {
+                          "pattern": "^[0-9a-f]{64}$",
+                          "title": "Revision",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "card_id",
+                        "revision"
+                      ],
+                      "title": "Ref",
+                      "type": "object"
+                    },
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "title": "Cards",
+                    "type": "array"
+                  },
+                  "preview_digest": {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "title": "Preview Digest",
+                    "type": "string"
+                  },
+                  "private_use": {
+                    "const": true,
+                    "title": "Private Use",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "cards",
+                  "private_use",
+                  "preview_digest"
+                ],
+                "title": "Materialize",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Phone Pack Materialize",
+        "tags": [
+          "review"
+        ]
+      }
+    },
     "/review/queue": {
       "get": {
         "operationId": "get_queue_review_queue_get",
@@ -51949,6 +54101,31 @@
           }
         },
         "summary": "Get Risk",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/review/shutdown": {
+      "get": {
+        "operationId": "get_shutdown_queue_review_shutdown_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReviewCard"
+                  },
+                  "title": "Response Get Shutdown Queue Review Shutdown Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Shutdown Queue",
         "tags": [
           "review"
         ]
@@ -55169,6 +57346,49 @@
           }
         },
         "summary": "Save",
+        "tags": [
+          "vault"
+        ]
+      }
+    },
+    "/vault/due-dates": {
+      "post": {
+        "description": "Without a vault, or with one that is gone, there is nothing to refresh.",
+        "operationId": "refresh_due_dates_vault_due_dates_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DueDatesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Refresh Due Dates",
+        "tags": [
+          "vault"
+        ]
+      }
+    },
+    "/vault/notes": {
+      "post": {
+        "operationId": "update_notes_vault_notes_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaultNotesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Update Notes",
         "tags": [
           "vault"
         ]

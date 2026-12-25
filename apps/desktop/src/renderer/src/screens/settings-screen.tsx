@@ -18,6 +18,7 @@ import { ProactiveConsentCard } from './proactive-consent-card'
 import { AgentActionCard } from './agent-action-card'
 import { PrivacyPanel } from '../privacy/privacy-panel'
 import { VaultDashboardCard } from '../vault/vault-dashboard-card'
+import { WellbeingCard } from '../settings/wellbeing-card'
 
 type SettingsOut = components['schemas']['SettingsOut']
 type ProviderInfo = components['schemas']['ProviderInfo']
@@ -660,6 +661,8 @@ export function SettingsScreen(): React.JSX.Element {
           onError={setError}
         />
       )}
+
+      <WellbeingCard />
 
       {settings && (
         <SleepCard

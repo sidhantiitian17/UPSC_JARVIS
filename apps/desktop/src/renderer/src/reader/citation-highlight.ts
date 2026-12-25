@@ -28,8 +28,13 @@ function visibleTextParent(node: Text, root: HTMLElement): boolean {
   return false
 }
 
-/** Find one exact normalized-whitespace passage in actual text nodes, without modifying selection. */
-export function findUniqueTextRanges(root: HTMLElement, quote: string): Range[] | null {
+type TextRanges = { anchor: Range[]; selected: Range[] }
+
+function findCitationRanges(
+  root: HTMLElement,
+  quote: string,
+  selectedQuote?: string
+): TextRanges | null {
   if (!root.isConnected || typeof quote !== 'string' || quote.length > 1800) return null
   const target = quote.replace(/\s+/gu, ' ').trim()
   if (!target) return null
@@ -71,35 +76,66 @@ export function findUniqueTextRanges(root: HTMLElement, quote: string): Range[] 
       offset = end
     }
   }
-  const start = text.indexOf(target)
-  if (start < 0 || text.indexOf(target, start + 1) !== -1) return null
-  const end = start + target.length
-  const before = Array.from(text.slice(0, start)).at(-1) ?? ''
-  const after = Array.from(text.slice(end))[0] ?? ''
+  function uniqueSpan(needle: string): [number, number] | null {
+    const start = text.indexOf(needle)
+    if (start < 0 || text.indexOf(needle, start + 1) !== -1) return null
+    const end = start + needle.length
+    const before = Array.from(text.slice(Math.max(0, start - 2), start)).at(-1) ?? ''
+    const after = Array.from(text.slice(end, end + 2))[0] ?? ''
+    if (
+      (wordCharacter(Array.from(needle)[0]) && wordCharacter(before)) ||
+      (wordCharacter(Array.from(needle).at(-1) ?? '') && wordCharacter(after))
+    )
+      return null
+    return [start, end]
+  }
+
+  function rangesFor([start, end]: [number, number]): Range[] | null {
+    const fragments: Unit[] = []
+    for (const unit of units.slice(start, end)) {
+      if (unit.hidden) return null
+      if (!unit.node) continue
+      const last = fragments.at(-1)
+      if (last?.node === unit.node) last.end = unit.end
+      else fragments.push({ ...unit })
+    }
+    if (!fragments.length || fragments.length > MAX_FRAGMENTS) return null
+    const ranges: Range[] = []
+    for (const fragment of fragments) {
+      if (!fragment.node || !visibleTextParent(fragment.node, root)) return null
+      const range = root.ownerDocument.createRange()
+      range.setStart(fragment.node, fragment.start)
+      range.setEnd(fragment.node, fragment.end)
+      ranges.push(range)
+    }
+    return ranges
+  }
+
+  const sourceSpan = uniqueSpan(target)
+  const anchor = sourceSpan && rangesFor(sourceSpan)
+  if (!anchor || !sourceSpan) return null
+  if (selectedQuote === undefined || selectedQuote === quote) return { anchor, selected: anchor }
+  // A unique sentence elsewhere is not evidence that the indexed paragraph rendered.
   if (
-    (wordCharacter(Array.from(target)[0]) && wordCharacter(before)) ||
-    (wordCharacter(Array.from(target).at(-1) ?? '') && wordCharacter(after))
+    typeof selectedQuote !== 'string' ||
+    selectedQuote.length > 1800 ||
+    !quote.includes(selectedQuote)
   )
     return null
+  const needle = selectedQuote.replace(/\s+/gu, ' ').trim()
+  const subspan = needle && uniqueSpan(needle)
+  if (!subspan || subspan[0] < sourceSpan[0] || subspan[1] > sourceSpan[1]) return null
+  const selected = rangesFor(subspan)
+  return selected && { anchor, selected }
+}
 
-  const fragments: Unit[] = []
-  for (const unit of units.slice(start, end)) {
-    if (unit.hidden) return null
-    if (!unit.node) continue
-    const last = fragments.at(-1)
-    if (last?.node === unit.node) last.end = unit.end
-    else fragments.push({ ...unit })
-  }
-  if (!fragments.length || fragments.length > MAX_FRAGMENTS) return null
-  const ranges: Range[] = []
-  for (const fragment of fragments) {
-    if (!fragment.node || !visibleTextParent(fragment.node, root)) return null
-    const range = root.ownerDocument.createRange()
-    range.setStart(fragment.node, fragment.start)
-    range.setEnd(fragment.node, fragment.end)
-    ranges.push(range)
-  }
-  return ranges
+/** Find the unique quote in actual text nodes, optionally narrowed inside its exact paragraph. */
+export function findUniqueTextRanges(
+  root: HTMLElement,
+  quote: string,
+  selectedQuote?: string
+): Range[] | null {
+  return findCitationRanges(root, quote, selectedQuote)?.selected ?? null
 }
 
 /** Conservative local layout screen; not a reading-order or glyph-alignment proof. */
@@ -127,7 +163,8 @@ function plausiblyAdjacent(previous: CitationRect, next: CitationRect): boolean 
 export function measuredCitationRects(
   root: HTMLElement,
   stage: HTMLElement,
-  quote: string
+  quote: string,
+  selectedQuote?: string
 ): CitationRect[] | null {
   if (!stage.isConnected || !stage.contains(root)) return null
   // Only unrotated page layers with no transformed page container are currently proven.
@@ -142,7 +179,7 @@ export function measuredCitationRects(
     )
       return null
   }
-  const ranges = findUniqueTextRanges(root, quote)
+  const ranges = findCitationRanges(root, quote, selectedQuote)
   if (!ranges) return null
   const page = stage.getBoundingClientRect()
   if (
@@ -152,9 +189,9 @@ export function measuredCitationRects(
     !(page.width > 0 && page.height > 0)
   )
     return null
-  const rectangles: CitationRect[] = []
-  try {
-    for (const range of ranges) {
+  function measure(items: Range[]): CitationRect[] | null {
+    const rectangles: CitationRect[] = []
+    for (const range of items) {
       const measured = Array.from(range.getClientRects())
       if (!measured.length) return null
       for (const rect of measured) {
@@ -182,8 +219,13 @@ export function measuredCitationRects(
         if (rectangles.length > MAX_FRAGMENTS) return null
       }
     }
+    return rectangles.length ? rectangles : null
+  }
+  try {
+    const contextual = measure(ranges.anchor)
+    if (!contextual) return null
+    return ranges.selected === ranges.anchor ? contextual : measure(ranges.selected)
   } catch {
     return null
   }
-  return rectangles.length ? rectangles : null
 }

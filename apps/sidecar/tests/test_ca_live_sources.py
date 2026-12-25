@@ -531,3 +531,19 @@ def test_live_study_views(setup):
         save(client, **ref).json(),
     ]
     assert [view["provenance"] for view in views] == ["publisher_feed"] * len(views)
+
+
+def test_the_owner_approved_five_publisher_addresses():
+    """The owner approved these five on 25 December 2026. Each stays off until its terms are confirmed."""
+    approved = {
+        "pib-press-releases": "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1",
+        "prs-bills": "https://prsindia.org/billtrack/field_bill_category/all",
+        "rbi-press-releases": "https://rbi.org.in/pressreleases_rss.xml",
+        "down-to-earth": "https://www.downtoearth.org.in/feed",
+        "upsc-whats-new": "https://www.upsc.gov.in/whats-new",
+    }
+    assert fetcher.APPROVED == approved
+    configured = load_sources()
+    for source_id, url in approved.items():
+        assert str(configured[source_id].feed_url) == url
+        assert configured[source_id].kind != "manual"
