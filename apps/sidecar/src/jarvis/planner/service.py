@@ -47,8 +47,8 @@ class StaleClock(ValueError):
     """The preview's clock times can no longer be kept."""
 
 
-def _theme(subject_id: str) -> str:
-    """ "pre.polity" and "gs2.polity" are one subject to the owner, so they share one turn in a day."""
+def theme(subject_id: str) -> str:
+    """`pre.polity` and `gs2.polity` are one subject to the owner, so they share one turn in a day."""
     return subject_id.rsplit(".", 1)[-1]
 
 
@@ -191,12 +191,12 @@ def _subject_picks(
     known = [
         (s, f"{prefix}: {p}% recall" if i < 3 else f"{p}% recall so far") for i, (s, p) in enumerate(weak)
     ]
-    tested = {_theme(s) for s, _ in weak}
+    tested = {theme(s) for s, _ in weak}
     starters = _starters(conn, titles)
     if revising:
         order = known + [(s, "revise what you have already read") for s in starters][:3]
-    elif len({_theme(s) for s, _ in known}) >= 3:
-        fresh = [s for s in _untouched(conn, titles, {s for s, _ in weak}) if _theme(s) not in tested]
+    elif len({theme(s) for s, _ in known}) >= 3:
+        fresh = [s for s in _untouched(conn, titles, {s for s, _ in weak}) if theme(s) not in tested]
         # Rotates by date, and starts second so that even a two-block day reaches it.
         turn = today.toordinal() % len(fresh) if fresh else 0
         new = [(s, "not studied yet") for s in fresh[turn:] + fresh[:turn]]
@@ -209,7 +209,7 @@ def _subject_picks(
     for pick in order:
         if len(picks) >= max(3, (blocks + 1) // 2):
             break
-        picks.setdefault(_theme(pick[0]), pick)
+        picks.setdefault(theme(pick[0]), pick)
     result = list(picks.values())
     if stated and len(result) > 2:
         # Twice in each round: first, and again half way.
@@ -335,7 +335,7 @@ def _build_plan_minutes(
                 left -= placed
                 if 0 < left < MIN_TOPIC_BLOCK:
                     break
-    i = 1 if first and len(picks) > 1 and _theme(picks[0][0]) == _theme(first) else 0
+    i = 1 if first and len(picks) > 1 and theme(picks[0][0]) == theme(first) else 0
     while picks:
         sid, reason = picks[i % len(picks)]
         if not place_study(focus, reason, subject_id=sid, subject=titles.get(sid, sid)):

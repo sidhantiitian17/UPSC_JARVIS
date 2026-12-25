@@ -376,6 +376,22 @@ def test_passages_stay_here_unless_allowed(app):
     assert "Secretive passage" not in json.dumps(app.script.calls)
 
 
+def test_a_plan_follows_the_weak_subject_the_owner_states(app):
+    app.online()
+    asked = {"free_hours": 6, "weak_subject": "polity"}
+    app.script.replies = [say("Here is a draft", ("plan.preview", asked)), say("Shown")]
+    lines = app.chat("6 hour plan, I am weak in polity")["steps"][0]["lines"]
+    study = [line.split(": ", 1)[1] for line in lines if " study: " in line]
+    polity = [s for s in study if s == study[0]]
+    assert "Polity" in study[0] and len(set(study)) >= 3
+    assert all(len(polity) > study.count(s) for s in set(study) - {study[0]})
+    app.script.replies = [say("Committed", ("plan.commit_today", asked)), say("Done")]
+    turn = app.chat("commit it")
+    assert turn["steps"][0]["status"] == "done" and turn["steps"][0]["lines"] == lines
+    app.script.replies = [say("x", ("plan.preview", {**asked, "weak_subject": "juggling"})), say("No")]
+    assert "No syllabus subject" in json.dumps(app.chat("weak in juggling")["steps"][0])
+
+
 # --- AI off -----------------------------------------------------------------------------------------
 
 
