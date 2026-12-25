@@ -363,3 +363,114 @@ it('checks the local index and explicitly prepares one bounded batch with its re
   })
   expect(screen.getByText(/incomplete/i)).toBeInTheDocument()
 })
+
+const emptyIndex = {
+  revision: 'a'.repeat(64),
+  model_fingerprint: 'a'.repeat(12),
+  total_chunks: 16,
+  processed_chunks: 0,
+  vector_chunks: 0,
+  ready: false,
+  has_cache: false,
+  over_budget: false,
+  computed_this_batch: 0
+}
+const midIndex = {
+  ...emptyIndex,
+  revision: 'b'.repeat(64),
+  processed_chunks: 8,
+  vector_chunks: 8,
+  has_cache: true,
+  computed_this_batch: 8
+}
+
+it('prepares multiple local batches only after owner action, with stop between in-flight batches', async () => {
+  show()
+  api.mockImplementationOnce(async () => ({ status: 200, body: emptyIndex }))
+  await userEvent.click(screen.getByRole('button', { name: 'Check local vector index' }))
+  await screen.findByText(/0\/16 native paragraphs processed/)
+  let finish!: (value: { status: number; body: unknown }) => void
+  api.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve
+      })
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Prepare all local batches' }))
+  await screen.findByRole('button', { name: 'Stop after this batch' })
+  expect(posts()).toHaveLength(1)
+  await userEvent.click(screen.getByRole('button', { name: 'Stop after this batch' }))
+  act(() => finish({ status: 200, body: midIndex }))
+  await screen.findByText(/8\/16 native paragraphs processed/)
+  expect(posts()).toHaveLength(1)
+  api.mockImplementationOnce(async () => ({
+    status: 200,
+    body: {
+      ...midIndex,
+      revision: 'c'.repeat(64),
+      ready: true,
+      processed_chunks: 16,
+      vector_chunks: 16
+    }
+  }))
+  await userEvent.click(screen.getByRole('button', { name: 'Prepare all local batches' }))
+  await screen.findByText(/16\/16 native paragraphs processed/)
+  expect(posts()).toHaveLength(2)
+  expect(posts()[1].body).toEqual({ confirmed: true, expected_revision: midIndex.revision })
+})
+
+it.each(['privacy', 'recall'])(
+  'never starts another local batch or reveals late progress after %s remount',
+  async (kind) => {
+    const view = show()
+    api.mockImplementationOnce(async () => ({ status: 200, body: emptyIndex }))
+    await userEvent.click(screen.getByRole('button', { name: 'Check local vector index' }))
+    await screen.findByText(/0\/16 native paragraphs processed/)
+    let finish!: (value: { status: number; body: unknown }) => void
+    api.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve
+        })
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Prepare all local batches' }))
+    expect(posts()).toHaveLength(1)
+    if (kind === 'privacy') gate.privacyPending = true
+    else gate.annotationsLocked = true
+    view.rerender(
+      <MemoryRouter>
+        <AskBooks />
+      </MemoryRouter>
+    )
+    act(() => finish({ status: 200, body: midIndex }))
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(posts()).toHaveLength(1)
+    gate.privacyPending = false
+    gate.annotationsLocked = false
+    gate.privacyRevision++
+    view.rerender(
+      <MemoryRouter>
+        <AskBooks />
+      </MemoryRouter>
+    )
+    expect(screen.queryByText(/8\/16 native paragraphs processed/)).toBeNull()
+  }
+)
+
+it('recommends E5 only as an optional local setup and leaves lexical fallback active', async () => {
+  show()
+  expect(screen.getByText(/Recommended optional model: E5-small/)).toBeInTheDocument()
+  expect(posts()).toHaveLength(0)
+  api.mockImplementationOnce(async () => ({
+    status: 200,
+    body: { ...emptyIndex, model_fingerprint: null }
+  }))
+  await userEvent.click(screen.getByRole('button', { name: 'Check local vector index' }))
+  expect(
+    await screen.findByText(/No usable local embedding model is configured/)
+  ).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Prepare all local batches' })).toBeDisabled()
+  expect(posts()).toHaveLength(0)
+})
