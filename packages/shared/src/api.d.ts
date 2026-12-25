@@ -466,6 +466,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/current-affairs/fetch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Sources */
+        post: operations["check_sources_current_affairs_fetch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/current-affairs/import/{source_id}": {
         parameters: {
             query?: never;
@@ -828,6 +845,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/current-affairs/sources/{source_id}/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Switch Source */
+        put: operations["switch_source_current_affairs_sources__source_id__live_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/current-affairs/study-brief": {
         parameters: {
             query?: never;
@@ -900,6 +934,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/current-affairs/tracker/bill/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bill Suggestions */
+        get: operations["bill_suggestions_current_affairs_tracker_bill_suggestions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-affairs/tracker/bill/suggestions/{suggestion_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide Bill Suggestion */
+        post: operations["decide_bill_suggestion_current_affairs_tracker_bill_suggestions__suggestion_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/current-affairs/tracker/bill/use": {
         parameters: {
             query?: never;
@@ -963,6 +1031,23 @@ export interface paths {
         put?: never;
         /** Import Upsc Notices */
         post: operations["import_upsc_notices_current_affairs_upsc_notices_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-affairs/upsc-notices/inbox/{notice_id}/opened": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open Inbox Notice */
+        post: operations["open_inbox_notice_current_affairs_upsc_notices_inbox__notice_id__opened_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6561,6 +6646,28 @@ export interface components {
             /** Revision */
             revision: string;
         };
+        /** BillSuggestionOut */
+        BillSuggestionOut: {
+            /** First Seen */
+            first_seen: string;
+            /** Id */
+            id: string;
+            /** Published At */
+            published_at: string | null;
+            /** Source Id */
+            source_id: string;
+            /** Source Name */
+            source_name: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
+        /** BillSuggestionsOut */
+        BillSuggestionsOut: {
+            /** Items */
+            items: components["schemas"]["BillSuggestionOut"][];
+        };
         /** Block */
         Block: {
             /** Ends */
@@ -7539,15 +7646,17 @@ export interface components {
         CurrentAffairsEntryOut: {
             /**
              * Provenance
-             * @constant
+             * @enum {string}
              */
-            provenance: "owner_supplied_snapshot";
+            provenance: "owner_supplied_snapshot" | "publisher_feed";
             /** Published At */
             published_at: string;
             /** Source Id */
             source_id: string;
             /** Source Name */
             source_name: string;
+            /** Summary */
+            summary?: string | null;
             /** Title */
             title: string;
             /** Url */
@@ -7569,29 +7678,32 @@ export interface components {
              * Format: uri
              */
             catalogue_url: string;
-            /**
-             * Copyright Url
-             * Format: uri
-             */
-            copyright_url: string;
-            /**
-             * Feed Url
-             * Format: uri
-             */
-            feed_url: string;
+            /** Copyright Url */
+            copyright_url: string | null;
+            /** Feed Url */
+            feed_url: string | null;
             /** Id */
             id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "feed" | "page" | "manual";
+            /** Licence Note */
+            licence_note: string;
+            live: components["schemas"]["LiveStatus"];
             /** Name */
             name: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "news" | "bills" | "notices";
         };
         /** CurrentAffairsSourcesOut */
         CurrentAffairsSourcesOut: {
-            /**
-             * Live Fetch Enabled
-             * @default false
-             * @constant
-             */
-            live_fetch_enabled: false;
+            /** Live Fetch Enabled */
+            live_fetch_enabled: boolean;
             /** Sources */
             sources: components["schemas"]["CurrentAffairsSourceOut"][];
         };
@@ -8691,6 +8803,31 @@ export interface components {
             /** Updated */
             updated: number;
         };
+        /**
+         * InboxNotice
+         * @description A name and link from the official list page. No date is read or guessed.
+         */
+        InboxNotice: {
+            /** First Seen */
+            first_seen: string;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "notification" | "calendar" | "admit-card" | "result" | "other";
+            /**
+             * Status
+             * @default unconfirmed
+             * @enum {string}
+             */
+            status: "unconfirmed" | "opened";
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
         /** InputExcerpt */
         InputExcerpt: {
             /** Id */
@@ -8948,6 +9085,38 @@ export interface components {
             stem: string;
             /** Year */
             year: number;
+        };
+        /** LiveFetchIn */
+        LiveFetchIn: {
+            /** Source Id */
+            source_id?: string | null;
+        };
+        /** LiveStatus */
+        LiveStatus: {
+            /** Enabled */
+            enabled: boolean;
+            /** Error */
+            error: string | null;
+            /** Last Attempt */
+            last_attempt: string | null;
+            /** Last Success */
+            last_success: string | null;
+            /** New Items */
+            new_items: number;
+            /** Next Check */
+            next_check: string | null;
+            /** Skipped */
+            skipped: number;
+        };
+        /** LiveSwitchIn */
+        LiveSwitchIn: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Terms Read
+             * @default false
+             */
+            terms_read: boolean;
         };
         /** LocalSetupIn */
         LocalSetupIn: {
@@ -10076,14 +10245,15 @@ export interface components {
         NoticeSnapshot: {
             /** As Of Ist */
             as_of_ist: string;
+            /** Inbox */
+            inbox?: components["schemas"]["InboxNotice"][];
             /** Items */
             items: components["schemas"]["NoticeView"][];
             /**
              * Live Fetch Enabled
              * @default false
-             * @constant
              */
-            live_fetch_enabled: false;
+            live_fetch_enabled: boolean;
             /** Official Links */
             official_links?: string[];
             /** Revision */
@@ -10865,15 +11035,17 @@ export interface components {
             indexed_links: number;
             /**
              * Provenance
-             * @constant
+             * @enum {string}
              */
-            provenance: "owner_supplied_snapshot";
+            provenance: "owner_supplied_snapshot" | "publisher_feed";
             /** Published At */
             published_at: string;
             /** Source Id */
             source_id: string;
             /** Source Name */
             source_name: string;
+            /** Summary */
+            summary?: string | null;
             /** Title */
             title: string;
             /** Unresolved Links */
@@ -13300,6 +13472,16 @@ export interface components {
             };
             /** Label */
             label: string;
+        };
+        /** SuggestionDecision */
+        SuggestionDecision: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "add" | "dismiss";
+            /** Confirm */
+            confirm: boolean;
         };
         /** SwitchIn */
         SwitchIn: {
@@ -15794,6 +15976,39 @@ export interface operations {
             };
         };
     };
+    check_sources_current_affairs_fetch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveFetchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentAffairsSourcesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     import_snapshot_current_affairs_import__source_id__post: {
         parameters: {
             query?: never;
@@ -16669,6 +16884,41 @@ export interface operations {
             };
         };
     };
+    switch_source_current_affairs_sources__source_id__live_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveSwitchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentAffairsSourcesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     daily_study_brief_current_affairs_study_brief_get: {
         parameters: {
             query: {
@@ -16972,6 +17222,61 @@ export interface operations {
             };
         };
     };
+    bill_suggestions_current_affairs_tracker_bill_suggestions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillSuggestionsOut"];
+                };
+            };
+        };
+    };
+    decide_bill_suggestion_current_affairs_tracker_bill_suggestions__suggestion_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suggestion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestionDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillSuggestionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     use_bill_current_affairs_tracker_bill_use_post: {
         parameters: {
             query?: never;
@@ -17142,6 +17447,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UpscNoticeImportOut"];
+                };
+            };
+        };
+    };
+    open_inbox_notice_current_affairs_upsc_notices_inbox__notice_id__opened_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeSnapshot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
