@@ -69,7 +69,7 @@ function setup(reply: () => Res, cards?: () => object[]): ReturnType<typeof vi.f
           awaiting_gate_session_id: 8,
           due_cards: 3,
           review_remaining_today: 2,
-        review_eligible_today: 2,
+          review_eligible_today: 2,
           heatmap: []
         }
       }
