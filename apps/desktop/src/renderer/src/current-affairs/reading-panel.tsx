@@ -9,6 +9,7 @@ type ReadingWindow = components['schemas']['ReadingOut']
 type Item = components['schemas']['ReadingItem']
 type Review = Pick<Item, 'reviewed' | 'note'> & { reconfirm_edition?: boolean }
 const READING = '/current-affairs/reading'
+const RELEVANT = 2
 const indiaDate = new Intl.DateTimeFormat('en-IN', {
   dateStyle: 'medium',
   timeZone: 'Asia/Kolkata'
@@ -41,6 +42,11 @@ function ReviewEntry({
         <time dateTime={item.published_at}>{indiaDate.format(new Date(item.published_at))}</time>
         {item.reviewed ? ' · Reviewed by you' : ''}
       </p>
+      {item.reason && (
+        <p className="mt-1 break-words text-xs text-muted">
+          Relevance {item.relevance} of 4 · {item.reason}
+        </p>
+      )}
       <details className="mt-2">
         <summary className="cursor-pointer text-sm">Review this item</summary>
         <form
@@ -112,6 +118,7 @@ export function ReadingPanel({
   const [busy, setBusy] = useState(false)
   const [now, setNow] = useState(Date.now)
   const [error, setError] = useState('')
+  const [showAll, setShowAll] = useState(false)
   const [confirmation, setConfirmation] = useState<'replace' | 'discard' | null>(null)
   const status = snapshot?.status
 
@@ -180,6 +187,12 @@ export function ReadingPanel({
   }
 
   const timeLeft = snapshot ? Math.max(0, snapshot.deadline_ms - now) : 0
+  const items = snapshot?.items ?? []
+  const relevant = items.filter((item) => item.relevance >= RELEVANT)
+  // An item with the owner's own mark or note is never hidden.
+  const first = relevant.length
+    ? items.filter((item) => item.relevance >= RELEVANT || item.reviewed || item.note)
+    : items
   const running = status === 'active' && timeLeft > 0
 
   return (
@@ -304,7 +317,7 @@ export function ReadingPanel({
             </div>
           )}
           <ol className="mt-3 divide-y divide-line">
-            {snapshot.items.map((item) => (
+            {(showAll ? items : first).map((item) => (
               <ReviewEntry
                 key={`${snapshot.id}-${item.source_id}-${item.url}`}
                 item={item}
@@ -313,6 +326,13 @@ export function ReadingPanel({
               />
             ))}
           </ol>
+          {first.length < items.length && (
+            <Button type="button" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+              {showAll
+                ? 'Show relevant items only'
+                : `Show all (${items.length - first.length} less relevant)`}
+            </Button>
+          )}
         </>
       )}
     </Card>

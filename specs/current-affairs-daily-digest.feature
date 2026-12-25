@@ -1,0 +1,83 @@
+Feature: A daily news digest worth 35 minutes
+  WU-P06-430..435: Built from the headlines and publisher summaries already saved on this device.
+  No article page is opened. Rules always work; AI is asked only when the owner presses its button.
+
+  Scenario: Choose the day
+    Given saved headlines on several days
+    When I open the digest without choosing a date
+    Then the newest day (IST) that has headlines is shown
+    And the ten most relevant stories of that day are marked as the 35-minute brief
+
+  Scenario: Merge near-duplicate headlines
+    Given two publishers carry almost the same headline on one day
+    Then one story is shown with every original headline and link under it
+    But headlines with different numbers, different names or opposite verdicts stay apart
+    And no saved headline is changed or removed
+
+  Scenario: Score relevance with rules
+    Given saved headlines and a loaded syllabus
+    Then every story has a relevance from 0 to 4 with a reason that names the words or topic behind it
+    And a story I linked to a syllabus topic is always 4
+    And greetings, sports results and entertainment without a syllabus theme are 0
+
+  Scenario: Let a model refine the digest on request
+    Given study AI is allowed and I press "Improve with AI"
+    Then a model may give its own relevance, topic suggestions and up to three summary lines
+    And the rule score stays visible beside the AI score
+    And a story I linked myself stays 4
+    And everything the model wrote is marked as generated
+
+  Scenario: Summarise only text the app has
+    Given a story with a publisher summary
+    Then a generated line is kept only with an exact quote from that summary behind it
+    And lines with other numbers, names or claims are left out
+    Given a story with only a headline
+    Then no summary is requested or shown
+
+  Scenario: AI is off or fails
+    Given study AI is off, offline or without a model
+    When I open the digest or press "Improve with AI"
+    Then nothing is sent and the rule scores, merged stories and publisher summaries are shown with the reason
+    And an AI result for a headline whose text changed since is ignored
+
+  Scenario: Suggested topics wait for the owner
+    Given a story whose words match a syllabus topic
+    Then the topic is only suggested
+    When I accept it
+    Then it is saved as my study link
+    And no syllabus topic is marked as reviewed
+
+  Scenario: Read the static topic first
+    Given a story I linked to a topic with no verified reading or less than 30 percent of its page target
+    Then the story says to read that static topic first
+    And it offers the best matching page of my own books when there is one
+
+  Scenario: Weekly list of news topics with weak static coverage
+    Given headlines of the last seven days linked to topics
+    Then topics with weak static coverage are listed with their number of headlines, most first
+    And the number of relevant stories without a linked topic is shown instead of guessed topics
+
+  Scenario: The newspaper timer shows relevant items first
+    Given a reading window over mixed headlines
+    Then relevant items come first and the others wait behind "Show all"
+    And when nothing is relevant everything is shown
+
+  Scenario: A daily quiz with exact source quotes
+    Given a day with enough saved text
+    When I start the quiz
+    Then up to ten fill-in-the-blank questions are made from exact words of saved headlines and summaries
+    And no answer is sent before I submit
+    When I submit
+    Then every question shows the exact source sentence, its headline link and a practice score
+    And the finished quiz of that day survives a restart
+
+  Scenario: A model may only choose blanks for the quiz
+    Given I ask for AI help with the quiz
+    Then the model picks sentences, blanks and wrong options
+    But a question is dropped unless its sentence stands word for word in the saved text and holds the blank once
+    And the answer always comes from the saved text, never from the model
+
+  Scenario: Delete it
+    When I delete current affairs in the privacy panel
+    Then AI results and daily quizzes are removed too
+    And AI results are left out of study backups

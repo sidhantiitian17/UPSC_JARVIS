@@ -95,6 +95,29 @@ describe('ReaderView', () => {
     expect(screen.getByRole('heading', { name: /polity/i })).toBeInTheDocument()
   })
 
+  it('brings itself into view when a book is opened far down the Study screen', async () => {
+    setup()
+    const { engine, renders } = fakeEngine()
+    const scrolled: Element[] = []
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this)
+      return Promise.resolve() // as Chromium does; React must not take it for a cleanup
+    } as typeof original
+    try {
+      const { container, unmount } = render(
+        <ReaderView documentId={7} engine={engine} onBack={() => {}} />
+      )
+      await waitFor(() => expect(lastPage(renders)).toBe(4))
+      await userEvent.click(screen.getByRole('button', { name: /next page/i }))
+      await waitFor(() => expect(lastPage(renders)).toBe(5))
+      expect(scrolled).toEqual([container.querySelector('.reader-screen')])
+      unmount()
+    } finally {
+      Element.prototype.scrollIntoView = original
+    }
+  })
+
   it('opens a textless scanned book for reading only', async () => {
     const { api } = setup({ ...DOC, scanned: true, chunks: 0 })
     const { engine, renders } = fakeEngine()

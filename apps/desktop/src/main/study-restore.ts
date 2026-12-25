@@ -1,5 +1,6 @@
 import type { MessageBoxOptions, OpenDialogOptions, SaveDialogOptions } from 'electron'
 import type { BackupRestoreResult } from '@jarvis/shared'
+import type { FullPreview } from './full-copy-client'
 import { backupServiceBase, isLocalFilePath, type BackupServiceOptions } from './study-backup'
 
 type Preview = {
@@ -12,7 +13,9 @@ type Preview = {
 }
 type InspectResult =
   { kind: 'preview'; preview: Preview } | { kind: 'invalid' | 'unavailable' | 'error' }
-type RestoreResult = Exclude<BackupRestoreResult['kind'], 'cancelled' | 'busy'>
+type AnyPreview = Preview | FullPreview
+type AnyInspect = InspectResult | { kind: 'full'; preview: FullPreview }
+type RestoreResult = Exclude<BackupRestoreResult['kind'], 'cancelled'>
 
 export const RESTORE_OPEN: OpenDialogOptions = {
   title: 'Select a private study backup',
@@ -45,7 +48,7 @@ const ADDED_IN: [number, string][] = [
   [27, 'New PYQ practice lab history starts empty.']
 ]
 
-function upgradeDetail({ schema_version: from, current_schema_version: to }: Preview): string[] {
+function upgradeDetail({ schema_version: from, current_schema_version: to }: AnyPreview): string[] {
   return [
     `Only an exact schema ${from} backup is accepted, and it is upgraded one schema at a time to ${to}. ${UPGRADE_SOURCE[from] ?? 'Its existing study records are preserved.'} The original ZIP remains unchanged.`,
     ...ADDED_IN.filter(([version]) => from < version).map(([, text]) => text),
@@ -53,10 +56,23 @@ function upgradeDetail({ schema_version: from, current_schema_version: to }: Pre
   ]
 }
 
+const mb = (bytes: number): string => `${(bytes / 1024 ** 2).toFixed(1)} MB`
+
+function declared(preview: AnyPreview, output: string): string[] {
+  if (!('manifest_sha256' in preview))
+    return [
+      `Declared backup metadata: format ${preview.format_version}, schema ${preview.schema_version}, ${preview.bytes} bytes.\nDatabase SHA-256: ${preview.sha256}\nArchive SHA-256: ${preview.archive_sha256}`
+    ]
+  return [
+    `Declared full copy, schema ${preview.schema_version}. Database: ${mb(preview.database_bytes)}. PDFs: ${preview.pdfs}, ${mb(preview.pdf_bytes)}. Vault notes: ${preview.notes}, ${mb(preview.note_bytes)}. Lecture list: ${preview.lectures ? 'yes' : 'no'}.\nManifest SHA-256: ${preview.manifest_sha256}`,
+    `PDFs, notes and the lecture list go into a new folder: ${output.replace(/\.db$/i, '')}-files. The restored database opens its books from there, so keep that folder. Your vault and library folders are not changed.`
+  ]
+}
+
 export function restoreConfirmation(
   archive: string,
   output: string,
-  preview: Preview
+  preview: AnyPreview
 ): MessageBoxOptions {
   const upgrade = preview.schema_version < preview.current_schema_version
   return {
@@ -67,7 +83,7 @@ export function restoreConfirmation(
       : 'Restore to the selected new database?',
     detail: [
       `Archive: ${archive}\nNew database: ${output}`,
-      `Declared backup metadata: format ${preview.format_version}, schema ${preview.schema_version}, ${preview.bytes} bytes.\nDatabase SHA-256: ${preview.sha256}\nArchive SHA-256: ${preview.archive_sha256}`,
+      ...declared(preview, output),
       ...(upgrade ? upgradeDetail(preview) : []),
       'GS and non-GS full-paper drafts and answers may be retained, but live timing is never restored. Recovered papers are not completed exams or scored attempts.',
       'Current-affairs approval receipts may remain historical; active ontology authority and pending edition proposals are not restored.',
@@ -98,10 +114,15 @@ export function createBackupDialogLock() {
 
 type FlowDeps<Context> = {
   chooseArchive: (context: Context) => Promise<string | null>
-  inspect: (archive: string) => Promise<InspectResult>
+  inspect: (archive: string) => Promise<AnyInspect>
   chooseOutput: (context: Context) => Promise<string | null>
-  confirm: (context: Context, archive: string, output: string, preview: Preview) => Promise<boolean>
-  restore: (archive: string, output: string, preview: Preview) => Promise<RestoreResult>
+  confirm: (
+    context: Context,
+    archive: string,
+    output: string,
+    preview: AnyPreview
+  ) => Promise<boolean>
+  restore: (archive: string, output: string, preview: AnyPreview) => Promise<RestoreResult>
 }
 
 export function createRestoreFlow<Context>(deps: FlowDeps<Context>) {
@@ -111,7 +132,7 @@ export function createRestoreFlow<Context>(deps: FlowDeps<Context>) {
       if (!archive) return { kind: 'cancelled' }
       if (!isLocalFilePath(archive, '.zip')) return { kind: 'invalid' }
       const inspected = await deps.inspect(archive)
-      if (inspected.kind !== 'preview') return { kind: inspected.kind }
+      if (inspected.kind !== 'preview' && inspected.kind !== 'full') return { kind: inspected.kind }
       if (inspected.preview.schema_version > inspected.preview.current_schema_version)
         return { kind: 'invalid' }
       const output = await deps.chooseOutput(context)
