@@ -168,8 +168,8 @@ export const setBadDay = (active: boolean): Promise<GuardStatus> =>
 
 export type DayPlan = Schemas['DailyPreview']
 export type PlannerStatus = Schemas['StatusOut']
-export const makePlan = (free_hours: number): Promise<DayPlan> =>
-  api('POST', '/planner/plan', { free_hours })
+export const makePlan = (free_hours: number, weak_subject?: string): Promise<DayPlan> =>
+  api('POST', '/planner/plan', { free_hours, ...(weak_subject && { weak_subject }) })
 export const commitPlan = (body: Schemas['CommitIn']): Promise<Schemas['Committed']> =>
   api('POST', '/planner/commit', body)
 export const getPlannerStatus = (): Promise<PlannerStatus> => api('GET', '/planner/status')

@@ -773,7 +773,7 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         except feedback.InvalidFeedback as exc:
             raise HTTPException(
-                status_code=422, detail="Feedback could not be bound to the criteria and evidence."
+                status_code=422, detail="The model's remarks did not match the exact words of the answer."
             ) from exc
         except feedback.FeedbackUnavailable as exc:
             raise HTTPException(

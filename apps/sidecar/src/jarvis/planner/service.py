@@ -7,6 +7,7 @@ import json
 import sqlite3
 from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
+from itertools import zip_longest
 
 from jarvis.coverage.service import coverage_nodes
 from jarvis.gamification.service import load_days
@@ -38,8 +39,17 @@ CATCH_UP_NOTE = (
 LAST_60_NOTE = "Last 60 days: revision and tests only. You can choose a normal plan for today."
 
 
+class UnknownSubject(ValueError):
+    """The stated weak subject is not in the syllabus."""
+
+
 class StaleClock(ValueError):
     """The preview's clock times can no longer be kept."""
+
+
+def _theme(subject_id: str) -> str:
+    """ "pre.polity" and "gs2.polity" are one subject to the owner, so they share one turn in a day."""
+    return subject_id.rsplit(".", 1)[-1]
 
 
 def _setting(conn: sqlite3.Connection, key: str):  # noqa: ANN202
@@ -155,30 +165,56 @@ def build_plan(
     *,
     exam: date | None = None,
     clock_from: datetime | None = None,
+    weak_subject: str | None = None,
 ) -> dict:
-    return _build_plan_minutes(conn, int(free_hours * 60), now, exam=exam, clock_from=clock_from)
+    """`weak_subject` is one the owner names for this plan: it comes first and gets the most blocks."""
+    return _build_plan_minutes(
+        conn, int(free_hours * 60), now, exam=exam, clock_from=clock_from, weak_subject=weak_subject
+    )
 
 
 def _subject_picks(
-    conn: sqlite3.Connection, titles: dict[str, str], today: date, *, revising: bool
+    conn: sqlite3.Connection,
+    titles: dict[str, str],
+    today: date,
+    *,
+    revising: bool,
+    blocks: int,
+    stated: str | None = None,
 ) -> list[tuple[str, str]]:
-    """[(subject_id, reason)] in the order study time is handed out."""
+    """[(subject_id, reason)] in the order study time is handed out, one subject per theme.
+
+    A longer day reaches more subjects, so that none takes more than about a third of it.
+    """
     weak = weak_subjects(conn)
     prefix = "revise your weakest area" if revising else "weakest area"
-    picks = [(s, f"{prefix}: {pct}% recall") for s, pct in weak[:3]]
-    if len(picks) >= 3 and not revising:
-        fresh = _untouched(conn, titles, {s for s, _ in weak})
-        if fresh:
-            # Rotates by date, and sits second so that even a two-block day reaches it.
-            sid = fresh[today.toordinal() % len(fresh)]
-            picks = [picks[0], (sid, "not studied yet"), picks[1]]
-    reason = "revise what you have already read" if revising else "starter subject for Prelims"
-    for s in _starters(conn, titles):
-        if len(picks) >= 3:
+    known = [
+        (s, f"{prefix}: {p}% recall" if i < 3 else f"{p}% recall so far") for i, (s, p) in enumerate(weak)
+    ]
+    tested = {_theme(s) for s, _ in weak}
+    starters = _starters(conn, titles)
+    if revising:
+        order = known + [(s, "revise what you have already read") for s in starters][:3]
+    elif len({_theme(s) for s, _ in known}) >= 3:
+        fresh = [s for s in _untouched(conn, titles, {s for s, _ in weak}) if _theme(s) not in tested]
+        # Rotates by date, and starts second so that even a two-block day reaches it.
+        turn = today.toordinal() % len(fresh) if fresh else 0
+        new = [(s, "not studied yet") for s in fresh[turn:] + fresh[:turn]]
+        order = [pick for pair in zip_longest(known, new) for pick in pair if pick is not None]
+    else:
+        order = known + [(s, "starter subject for Prelims") for s in starters]
+    if stated:
+        order.insert(0, (stated, "you said this is a weak subject"))
+    picks: dict[str, tuple[str, str]] = {}
+    for pick in order:
+        if len(picks) >= max(3, (blocks + 1) // 2):
             break
-        if all(s != p[0] for p in picks):
-            picks.append((s, reason))
-    return picks
+        picks.setdefault(_theme(pick[0]), pick)
+    result = list(picks.values())
+    if stated and len(result) > 2:
+        # Twice in each round: first, and again half way.
+        result.insert(len(result) // 2 + 1, result[0])
+    return result
 
 
 def _todays_intention(conn: sqlite3.Connection, now: datetime | None, titles: dict[str, str]) -> str | None:
@@ -214,10 +250,13 @@ def _build_plan_minutes(
     *,
     exam: date | None = None,
     clock_from: datetime | None = None,
+    weak_subject: str | None = None,
 ) -> dict:
     focus = int(_setting(conn, "focus_minutes") or 50)
     rest = int(_setting(conn, "break_minutes") or 10)
     titles = _subject_titles(conn)
+    if weak_subject is not None and weak_subject not in titles:
+        raise UnknownSubject("Choose a subject from your syllabus.")
     today = _local(now).date()
     revising = last_sixty.snapshot(conn, today, exam).active
     clock, layout_notes = day_clock.for_day(conn, free, _local(clock_from or now))
@@ -269,7 +308,8 @@ def _build_plan_minutes(
         rest_if_more()
         return minutes
 
-    picks = _subject_picks(conn, titles, today, revising=revising)
+    room = (free - sum(b["minutes"] for b in blocks) + rest) // (focus + rest)
+    picks = _subject_picks(conn, titles, today, revising=revising, blocks=room, stated=weak_subject)
     first = _todays_intention(conn, now, titles)
     if first:
         place_study(focus, "your intention from last evening", subject_id=first, subject=titles[first])
@@ -295,7 +335,7 @@ def _build_plan_minutes(
                 left -= placed
                 if 0 < left < MIN_TOPIC_BLOCK:
                     break
-    i = 1 if first and len(picks) > 1 and picks[0][0] == first else 0
+    i = 1 if first and len(picks) > 1 and _theme(picks[0][0]) == _theme(first) else 0
     while picks:
         sid, reason = picks[i % len(picks)]
         if not place_study(focus, reason, subject_id=sid, subject=titles.get(sid, sid)):
@@ -321,7 +361,11 @@ def _mock_today(conn: sqlite3.Connection, today: date) -> bool:
 
 
 def preview_plan(
-    conn: sqlite3.Connection, free_hours: float, now: datetime, clock_from: datetime | None = None
+    conn: sqlite3.Connection,
+    free_hours: float,
+    now: datetime,
+    clock_from: datetime | None = None,
+    weak_subject: str | None = None,
 ) -> dict:
     """Bind the visible plan to its local date and the inputs/evidence used to build it."""
     day = _local(now).date().isoformat()
@@ -333,10 +377,11 @@ def preview_plan(
         ):
             raise StaleClock("These clock times are out of date. Preview the plan again.")
         laid_out = clock_from
-    plan = build_plan(conn, free_hours, now, clock_from=laid_out)
+    plan = build_plan(conn, free_hours, now, clock_from=laid_out, weak_subject=weak_subject)
     payload = {
         "date": day,
         "free_hours": free_hours,
+        "weak_subject": weak_subject,
         "plan": plan,
         "review": review_stats(conn, now.astimezone(UTC)),
         "weak_subjects": weak_subjects(conn),
@@ -383,6 +428,7 @@ def planner_status(conn: sqlite3.Connection, now: datetime | None = None) -> dic
         "catch_up_due": _missed(yday) and not catch_up_gate.is_done(conn, today),
         "catch_up": gate,
         "last_60": last_sixty.snapshot(conn, today),
+        "subjects": [{"id": s, "title": title} for s, title in _subject_titles(conn).items()],
     }
 
 
