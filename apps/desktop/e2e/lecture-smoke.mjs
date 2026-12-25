@@ -27,22 +27,22 @@ try {
   win.setDefaultTimeout(10000)
   await win.getByRole('link', { name: 'Focus Browser' }).click()
   await app.evaluate(({ session }) => {
-    session.fromPartition('focus-browser').protocol.handle(
-      'https',
-      (request) =>
-        new Response(
-          request.url.includes('youtube.com')
-            ? `<title>Fundamental Rights</title><meta name="description" content="UPSC Polity">
+    session.fromPartition('focus-browser').protocol.handle('https', (request) =>
+      request.url.includes('youtu.be/')
+        ? Response.redirect('https://www.youtube.com/watch?v=fixture0001')
+        : new Response(
+            request.url.includes('youtube.com')
+              ? `<title>Fundamental Rights</title><meta name="description" content="UPSC Polity">
       <style>body{background:#183153;color:white;padding:35px;font:18px sans-serif}</style>
       <div id="owner"><a href="/@study">Study fixture</a></div><h1>Fundamental Rights</h1>
       <ytd-transcript-segment-renderer>Article 14 protects equality before the law.</ytd-transcript-segment-renderer>
       <video></video>`
-            : `<style>body{padding:32px;background:#183153;color:white;font:18px sans-serif}button{padding:8px}article{margin-top:30px}</style>
+              : `<style>body{padding:32px;background:#183153;color:white;font:18px sans-serif}button{padding:8px}article{margin-top:30px}</style>
             <h1>Chat fixture</h1><textarea placeholder="Paste prompt"></textarea>
             <button onclick="document.querySelector('article').hidden=false">Send</button>
             <article hidden data-message-author-role="assistant">Equality before the law</article>`,
-          { headers: { 'Content-Type': 'text/html' } }
-        )
+            { headers: { 'Content-Type': 'text/html' } }
+          )
     )
   })
   const open = async (url) => {
@@ -59,7 +59,7 @@ try {
       execFileSync('import', ['-window', nativeId, path.join(process.argv[2], name + '.png')])
   }
   const click = (name) => win.getByRole('button', { name, exact: true }).click()
-  await open('https://www.youtube.com/watch?v=fixture0001')
+  await open('https://youtu.be/fixture0001')
   await win.getByText('@study', { exact: true }).waitFor()
   await click('Check relevance')
   await win.getByText(/Allow this source/).waitFor()

@@ -38,18 +38,26 @@ export class LectureGate {
   private fits = true
   constructor(private view: WebContentsView) {
     const page = view.webContents
-    page.on('did-start-navigation', (event) => {
-      if (!event.isMainFrame) return
-      const id = videoId(event.url)
-      if (event.isSameDocument && this.id === id) return
+    const lock = (url: string, force = false): void => {
+      const id = videoId(url)
+      if (!force && this.id === id) return
       this.epoch++
       this.id = id
       this.unlocked = false
       this.sync()
+    }
+    page.on('did-start-navigation', (event) => {
+      if (event.isMainFrame) lock(event.url, !event.isSameDocument)
     })
+    page.on('will-redirect', (event) => {
+      if (event.isMainFrame) lock(event.url)
+    })
+    page.on('did-navigate', (_event, url) => lock(url))
     page.on('dom-ready', () => this.guard())
-    page.on('did-navigate-in-page', (_event, _url, main) => {
-      if (main) this.guard()
+    page.on('did-navigate-in-page', (_event, url, main) => {
+      if (!main) return
+      lock(url)
+      this.guard()
     })
   }
   capture(): Promise<string> {
