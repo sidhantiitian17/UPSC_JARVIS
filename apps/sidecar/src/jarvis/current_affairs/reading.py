@@ -15,13 +15,15 @@ from jarvis.current_affairs import edition
 from jarvis.current_affairs.feeds import Source, canonical_article_url
 from jarvis.current_affairs.origin import PROVENANCE_SQL, Provenance
 from jarvis.current_affairs.related import LINK_KIND, SOURCE_TYPE, HeadlineRef
-from jarvis.current_affairs.service import IST, list_entries
+from jarvis.current_affairs.service import IST
+from jarvis.current_affairs.snapshot import Snapshot, keywords, newspaper_topic
 from jarvis.llm.json_wire import load_wire_json
 from jarvis.syllabus.active_ontology import CheckedRoster, authority_write, checked_roster, digest
 
 SETTING_KEY = "current_affairs_reading_v1"
 _WINDOW_MS = 35 * 60 * 1000
-_MAX_ENTRIES = 50
+_MAX_ENTRIES = 15  # newspaper mode: at most fifteen useful stories in 35 minutes
+_MAX_STORED = 50  # windows saved before the cap still load
 _MAX_EDITION_LINKS = 10
 _MAX_READING_STORAGE = 2 * 1024 * 1024
 Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
@@ -113,8 +115,8 @@ class _Window(BaseModel):
     started_ms: int
     deadline_ms: int
     ended_ms: int | None = None
-    refs: list[HeadlineRef] = Field(max_length=_MAX_ENTRIES)
-    reviews: dict[str, _Review] = Field(default_factory=dict, max_length=_MAX_ENTRIES)
+    refs: list[HeadlineRef] = Field(max_length=_MAX_STORED)
+    reviews: dict[str, _Review] = Field(default_factory=dict, max_length=_MAX_STORED)
 
 
 class ReadingItem(HeadlineRef):
@@ -126,6 +128,7 @@ class ReadingItem(HeadlineRef):
     note: str
     relevance: int = Field(ge=0, le=4)
     reason: str
+    snapshot: Snapshot
 
 
 class ReadingOut(BaseModel):
@@ -277,6 +280,12 @@ def _display(
                 note=review.note,
                 relevance=relevance,
                 reason=reason,
+                snapshot=Snapshot(
+                    topic=newspaper_topic(row["title"]),
+                    lines=[],
+                    lines_by="text",
+                    keywords=keywords(row["title"]),
+                ),
             )
         )
     items.sort(key=lambda item: -item.relevance)
@@ -306,14 +315,32 @@ def begin(conn: sqlite3.Connection, sources: dict[str, Source], body: ReadingSta
         elif body.replace_session_id is not None:
             raise ReadingConflict("That reading window no longer exists.")
         if body.day is None:
-            entries = list_entries(conn, sources, None, _MAX_ENTRIES)
-        else:  # a busy day keeps its most relevant headlines, not only its latest ones
-            whole_day = daily.headlines(conn, sources, body.day, body.day, daily.MAX_DAY)
-            ranks = daily.rank(conn, [vars(item) for item in whole_day]) if whole_day else {}
-            whole_day.sort(key=lambda item: -ranks[item.key][0])
-            entries = [vars(item) for item in whole_day[:_MAX_ENTRIES]]
+            rows = conn.execute(
+                "select source_id,url_key,url,title,published_at from current_affairs_entry "
+                f"where source_id in ({','.join('?' * len(sources))}) "
+                "order by published_at desc,url_key,source_id limit ?",
+                (*sources, daily.MAX_DAY),
+            ).fetchall()
+            candidates = [dict(row) for row in rows]
+        else:
+            candidates = [
+                vars(item) for item in daily.headlines(conn, sources, body.day, body.day, daily.MAX_DAY)
+            ]
+        ranks = daily.rank(conn, candidates) if candidates else {}
+        useful = [
+            item
+            for item in candidates
+            if ranks[f"{item['source_id']}:{item['url_key']}"][0] >= daily.RELEVANT
+        ]
+        # Most relevant first; within one relevance, newest first.
+        useful.sort(key=lambda item: item["published_at"], reverse=True)
+        useful.sort(key=lambda item: -ranks[f"{item['source_id']}:{item['url_key']}"][0])
+        entries = useful[:_MAX_ENTRIES]
         if not entries:
-            raise ReadingInputError("Save at least one headline in this digest before starting.")
+            raise ReadingInputError(
+                "No useful headline (relevance 2 or more) is saved in this digest yet, "
+                "so the newspaper window would only pad routine news. Save or check sources first."
+            )
         window = _Window(
             id=uuid4().hex,
             day=body.day,
@@ -422,6 +449,10 @@ def mark(
 ) -> ReadingOut:
     with authority_write(conn):
         window = _expected(conn, body)
+        if _status(window, now_ms()) != "active":
+            raise ReadingConflict(
+                "This newspaper window has ended and is frozen. Start a new window to continue."
+            )
         canonical = _canonical(sources, body)
         if canonical is None or not any(
             ref.source_id == body.source_id and _canonical(sources, ref) == canonical for ref in window.refs

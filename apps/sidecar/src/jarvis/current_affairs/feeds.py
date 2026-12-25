@@ -6,7 +6,7 @@ import re
 import unicodedata
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
 from pathlib import Path
@@ -42,6 +42,10 @@ class Source(BaseModel):
     role: Literal["news", "bills", "notices"] = "news"
     # The publisher's terms rule out saving its feed, so not even an owner's snapshot of it is read.
     link_only: bool = False
+    # Headline, listing date and official link only: no publisher summary is ever kept.
+    headline_only: bool = False
+    # Slowest polite cadence for a manual check to become due again (365 = annual documents).
+    check_every_days: int = Field(default=1, ge=1, le=366)
     # The registry can never switch a source on; only the owner can, per profile.
     enabled: Literal[False] = False
     feed_url: HttpUrl | None = None
@@ -322,3 +326,171 @@ def parse_links(payload: bytes, source: Source) -> list[PageLink]:
         if len(links) == MAX_ENTRIES:
             break
     return list(links.values())
+
+
+_IST = timezone(timedelta(hours=5, minutes=30))
+_MONTHS = {
+    name: i
+    for i, name in enumerate(
+        "january february march april may june july august september october november december".split(), 1
+    )
+}
+_MONTHS.update({name[:3]: i for name, i in list(_MONTHS.items())})
+_DATE_PATTERNS = (
+    re.compile(r"\b(\d{1,2})\s+([A-Za-z]{3,9})\.?,?\s+((?:19|20)\d{2})\b"),
+    re.compile(r"\b([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+((?:19|20)\d{2})\b"),
+    re.compile(r"\b(\d{1,2})[/-](\d{1,2})[/-]((?:19|20)\d{2})\b"),
+    re.compile(r"\b((?:19|20)\d{2})-(\d{1,2})-(\d{1,2})\b"),
+)
+_EDITION = re.compile(r"\b((?:19|20)\d{2})\s*[-–/]\s*(\d{2}|(?:19|20)\d{2})\b")
+_NAV = frozenset(
+    "home about contact login sitemap search skip menu previous next read more view all "
+    "privacy policy terms disclaimer feedback hindi english".split()
+)
+
+
+def _listing_date(text: str) -> date | None:
+    for index, pattern in enumerate(_DATE_PATTERNS):
+        match = pattern.search(text)
+        if match is None:
+            continue
+        first, second, third = match.groups()
+        try:
+            if index == 0 and second.casefold() in _MONTHS:
+                return date(int(third), _MONTHS[second.casefold()], int(first))
+            if index == 1 and first.casefold() in _MONTHS:
+                return date(int(third), _MONTHS[first.casefold()], int(second))
+            if index == 2:  # Indian listings write day first.
+                return date(int(third), int(second), int(first))
+            if index == 3:
+                return date(int(first), int(second), int(third))
+        except ValueError:
+            return None
+    return None
+
+
+class _Listing(HTMLParser):
+    """Ordered text and anchors; script/style bodies are dropped, nothing is loaded or run."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.tokens: list[tuple[str, str, str]] = []  # (kind, text, href)
+        self._href: str | None = None
+        self._text: list[str] = []
+        self._hidden: str | None = None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag in {"script", "style", "noscript"} and self._hidden is None:
+            self._hidden = tag
+        elif tag == "a" and self._hidden is None:
+            self._close()
+            self._href = dict(attrs).get("href")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == self._hidden:
+            self._hidden = None
+        elif tag == "a":
+            self._close()
+        elif tag in {"tr", "li", "article"} and self._hidden is None:
+            self._close()
+            self.tokens.append(("break", "", ""))
+
+    def handle_data(self, data: str) -> None:
+        if self._hidden is not None:
+            return
+        if self._href is not None:
+            self._text.append(data)
+        elif data.strip():
+            self.tokens.append(("text", " ".join(data.split()), ""))
+
+    def _close(self) -> None:
+        if self._href:
+            self.tokens.append(("a", " ".join("".join(self._text).split()), self._href))
+        self._href, self._text = None, []
+
+
+def parse_listing(payload: bytes, source: Source) -> tuple[list[Entry], int]:
+    """Headline + listing date + official link from one listing page. Summary is never read.
+
+    An item whose listing shows no date is skipped, never dated by guess. Annual documents
+    (``check_every_days`` a year) are keyed by the edition years the page itself names, dated
+    1 January of the closing year in IST and titled with that edition.
+    """
+    if len(payload) > MAX_PAGE_BYTES:
+        raise FeedError("page exceeds 2 MiB")
+    parser = _Listing()
+    parser.feed(payload.decode("utf-8", errors="replace"))
+    parser.close()
+    parser._close()
+    annual = source.check_every_days >= 365
+    edition = None
+    if annual:
+        page_text = " ".join(text for _, text, _ in parser.tokens)
+        found = _EDITION.search(page_text)
+        if found:
+            start, end = int(found.group(1)), found.group(2)
+            closing = int(end) if len(end) == 4 else (start // 100) * 100 + int(end)
+            if closing <= start:
+                closing += 100
+            edition = (f"{start}-{closing}", closing)
+    entries: dict[str, Entry] = {}
+    skipped = 0
+    for index, (kind, text, href) in enumerate(parser.tokens):
+        if kind != "a":
+            continue
+        title = _clean_title(text)
+        if len(title) < 8 or title.casefold() in _NAV or href.strip().startswith(("#", "mailto:", "tel:")):
+            skipped += 1
+            continue
+        try:
+            urls = canonical_article_url(
+                source, urljoin(str(source.feed_url), href.strip().replace(" ", "%20"))
+            )
+        except ValueError:
+            urls = None
+        if urls is None or urls[0].rstrip("/") == str(source.feed_url).rstrip("/"):
+            skipped += 1
+            continue
+        if urlsplit(urls[0]).path.casefold().endswith((".jpg", ".jpeg", ".png", ".gif", ".css", ".js")):
+            skipped += 1
+            continue
+        if urls[1] in entries:
+            continue
+        if annual:
+            if edition is None:
+                skipped += 1
+                continue
+            label, closing = edition
+            shown = date(closing, 1, 1)
+            if label not in title:
+                title = _clean_title(f"{source.name} {label} — {title}")
+        else:
+            # Only the text immediately beside the link may date it; a neighbour item's
+            # date or summary must never leak across. Long text is a summary, not a date cell.
+            start = index
+            while start and parser.tokens[start - 1][0] != "break":
+                start -= 1
+            stop = index + 1
+            while stop < len(parser.tokens) and parser.tokens[stop][0] != "break":
+                stop += 1
+            before = " ".join(t for k, t, _ in parser.tokens[start:index] if k == "text")
+            after = " ".join(t for k, t, _ in parser.tokens[index + 1 : stop] if k == "text")
+            shown = _listing_date(title)
+            if shown is None and len(before) <= 120:
+                shown = _listing_date(before)
+            if shown is None and len(after) <= 120:
+                shown = _listing_date(after)
+            if shown is None:
+                skipped += 1
+                continue
+        published = datetime(shown.year, shown.month, shown.day, tzinfo=_IST)
+        entries[urls[1]] = Entry(
+            title=title,
+            url=urls[0],
+            url_key=urls[1],
+            published_at=published.astimezone(UTC).isoformat(timespec="seconds"),
+            summary=None,
+        )
+        if len(entries) == MAX_ENTRIES:
+            break
+    return list(entries.values()), skipped

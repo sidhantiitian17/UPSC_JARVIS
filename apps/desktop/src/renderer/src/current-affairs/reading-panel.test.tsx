@@ -19,6 +19,7 @@ const item = (title: string, relevance: number, more = {}): object => ({
   note: '',
   relevance,
   reason: 'Named by the rules.',
+  snapshot: { topic: 'Polity and governance', lines: [], lines_by: 'text', keywords: [] },
   ...more
 })
 const window_ = (...items: object[]): object => ({
