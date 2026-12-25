@@ -164,3 +164,119 @@ def test_attempt_write_failure_rolls_back_without_mutating_the_question(client):
     assert not state.conn.in_transaction
     assert client.get("/mains/attempts/active").json() is None
     assert client.get(f"{URL}/{item['id']}").json() == item
+
+
+def official(client, number="3", **overrides):
+    """An official question as the importer writes it; the importer has its own tests."""
+    from jarvis.db.migrate import transaction
+    from jarvis.mains import question_bank as bank
+
+    entry = bank.MainsQuestionInput(
+        **{
+            **ITEM,
+            "provenance": "manual-supplied",
+            "allow_private_use": True,
+            "paper": "gs-2",
+            "year": 2021,
+            "word_limit": 250,
+            **overrides,
+        }
+    )
+    source = bank.OfficialSource(
+        url="https://www.upsc.gov.in/made-up.pdf", sha256="a" * 64, page=2, number=number
+    )
+    conn = client.app.state.jarvis.conn
+    with transaction(conn):
+        return bank.create_question_in_transaction(
+            conn, entry, origin="official-pdf", official=source
+        ).model_dump()
+
+
+def test_filters_by_paper_year_marks_and_origin_without_skipping(client):
+    plain = create(client, marks=10)
+    assert [plain[k] for k in ("paper", "year", "word_limit", "origin")] == [None, None, None, "owner"]
+    old = create(client, paper="gs-1", year=2020, word_limit=150, marks=10)
+    new = create(client, paper="gs-1", year=2022)
+    paper = official(client)
+
+    def ids(**params):
+        found, before = [], None
+        while True:
+            page = client.get(URL, params={**params, "limit": 1, **({"before_id": before} if before else {})})
+            assert page.status_code == 200, page.text
+            found += [q["id"] for q in page.json()["items"]]
+            before = page.json()["next_before_id"]
+            if before is None:
+                return found
+
+    assert ids(paper="gs-1") == [new["id"], old["id"]]
+    assert ids(paper="gs-1", year=2020) == [old["id"]]
+    assert ids(marks=15) == [paper["id"], new["id"]]
+    assert ids(origin="official-pdf", topic="local governance") == [paper["id"]]
+    assert ids(paper="gs-4") == []
+    for bad in ({"paper": "gs-9"}, {"marks": 12}, {"year": 1900}, {"origin": "real"}):
+        assert client.get(URL, params=bad).status_code == 422
+    assert client.post(URL, json={**ITEM, "word_limit": 5}).status_code == 422
+
+
+def test_a_topic_that_is_a_syllabus_node_is_found_by_its_title(client):
+    conn = client.app.state.jarvis.conn
+    conn.execute(
+        "insert into syllabus_node(id,title,kind) values ('made-up.node','Fictional Councils','topic')"
+    )
+    item = create(client, topic="made-up.node")
+    assert item["topic_title"] == "Fictional Councils"
+    assert [q["id"] for q in client.get(URL, params={"topic": "fictional councils"}).json()["items"]] == [
+        item["id"]
+    ]
+
+
+def test_origin_and_official_source_survive_every_edit(client):
+    item = official(client)
+    endpoint = f"{URL}/{item['id']}"
+    edit = {
+        **ITEM,
+        "prompt": "Corrected made-up text.",
+        "provenance": "manual-supplied",
+        "allow_private_use": True,
+        "paper": "gs-2",
+        "year": 2021,
+        "revision": 0,
+    }
+    assert client.put(endpoint, json={**edit, "origin": "owner"}).status_code == 422
+    assert client.put(endpoint, json={**edit, "provenance": "manual-authored"}).status_code == 422
+    assert client.put(endpoint, json={**edit, "year": 2020}).status_code == 422
+    saved = client.put(endpoint, json=edit).json()
+    assert saved["prompt"] == "Corrected made-up text." and saved["revision"] == 1
+    for key in ("origin", "source_url", "source_sha256", "source_page", "source_number"):
+        assert saved[key] == item[key] is not None
+    assert client.post(URL, json={**ITEM, "origin": "official-pdf"}).status_code == 422
+
+
+def test_attempt_keeps_the_paper_details_after_the_question_is_gone(client):
+    item = official(client)
+    attempt = client.post(f"{URL}/{item['id']}/practice", json={"revision": 0}).json()
+    assert attempt["bank_details"] == {
+        "origin": "official-pdf",
+        "paper": "gs-2",
+        "year": 2021,
+        "word_limit": 250,
+        "source_url": "https://www.upsc.gov.in/made-up.pdf",
+        "source_number": "3",
+    }
+    assert client.delete(f"{URL}/{item['id']}", params={"confirm": "yes", "revision": 0}).status_code == 204
+    assert client.get("/mains/attempts/active").json() == attempt
+
+
+def test_migration_marks_questions_that_templates_made_earlier(client):
+    from jarvis.db.migrate import current_version, load_migrations, migrate
+
+    conn = client.app.state.jarvis.conn
+    latest = current_version(conn)
+    version = next(m.version for m in load_migrations() if m.name == "mains_question_source")
+    mine = create(client)
+    made = create(client, attribution="Offline owner-approved template; local source verified at save only")
+    migrate(conn, version - 1)
+    migrate(conn, latest)
+    assert client.get(f"{URL}/{mine['id']}").json()["origin"] == "owner"
+    assert client.get(f"{URL}/{made['id']}").json()["origin"] == "generated"

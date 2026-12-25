@@ -3,7 +3,7 @@ import json
 import sqlite3
 from collections.abc import Callable
 from threading import Lock
-from typing import Annotated, TypeVar
+from typing import Annotated, Literal, TypeVar
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel
@@ -18,6 +18,7 @@ from jarvis.mains import (
     evidence,
     feedback,
     full_paper,
+    habit,
     local_feedback,
     non_gs_paper,
     non_gs_paper_artifact,
@@ -25,8 +26,10 @@ from jarvis.mains import (
     opinion_bank,
     outline,
     paper_format,
+    paper_import,
     practice,
     question_bank,
+    question_generator,
     source_builder,
     timed_sets,
 )
@@ -362,14 +365,67 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
     def source_question_save(body: source_builder.SaveTemplate) -> question_bank.MainsQuestionOut:
         return run_source_builder(lambda roster: source_builder.save(state.conn, body, roster=roster))
 
+    def run_unlocked(fn: Callable[[], T]) -> T:
+        """For work that reads a file or asks a model: `fn` takes the lock itself, for the database only."""
+        with state.lock:
+            if paper_authority_unavailable or state.conn.in_transaction:
+                raise HTTPException(503, "Mains practice unavailable; reopen the local database.")
+        try:
+            return fn()
+        except KeyError as exc:
+            raise HTTPException(404, "That topic or question no longer exists.") from exc
+        except practice.PracticeConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @router.post("/questions/import/preview", response_model=paper_import.PaperQuestions)
+    def read_official_paper(body: paper_import.PaperRef, response: Response) -> paper_import.PaperQuestions:
+        response.headers["Cache-Control"] = "no-store"
+        return run_unlocked(lambda: paper_import.read_paper(state, body))
+
+    @router.post("/questions/import", response_model=question_bank.MainsQuestionOut, status_code=201)
+    def confirm_official_question(body: paper_import.ConfirmQuestion) -> question_bank.MainsQuestionOut:
+        return run_unlocked(lambda: paper_import.save_question(state, body))
+
+    @router.get("/questions/generator/topics", response_model=question_generator.StudiedTopics)
+    def studied_topics() -> question_generator.StudiedTopics:
+        return run_practice(
+            lambda: question_generator.StudiedTopics(
+                topics=question_generator.studied(state.conn, state.current_affairs_sources)
+            )
+        )
+
+    @router.post("/questions/generator/draft", response_model=question_generator.DraftOut)
+    def draft_question(body: question_generator.DraftIn, response: Response) -> question_generator.DraftOut:
+        response.headers["Cache-Control"] = "no-store"
+        return run_unlocked(lambda: question_generator.draft(state, body))
+
+    @router.post("/questions/generator/save", response_model=question_bank.MainsQuestionOut, status_code=201)
+    def save_generated_question(body: question_generator.SaveIn) -> question_bank.MainsQuestionOut:
+        return run_practice(lambda: question_generator.save(state, body))
+
     @router.get("/questions", response_model=question_bank.MainsQuestionPage)
     def get_mains_questions(
         topic: Annotated[str, Query(max_length=80)] = "",
         before_id: Annotated[int | None, Query(ge=1, le=2**63 - 1)] = None,
         limit: Annotated[int, Query(ge=1, le=50)] = 20,
+        paper: practice.Paper | None = None,
+        year: Annotated[int | None, Query(ge=1979, le=2100)] = None,
+        marks: Literal["10", "15"] | None = None,
+        origin: practice.Origin | None = None,
     ) -> question_bank.MainsQuestionPage:
         return run_practice(
-            lambda: question_bank.list_questions(state.conn, topic=topic, before_id=before_id, limit=limit)
+            lambda: question_bank.list_questions(
+                state.conn,
+                topic=topic,
+                before_id=before_id,
+                limit=limit,
+                paper=paper,
+                year=year,
+                marks=int(marks) if marks else None,
+                origin=origin,
+            )
         )
 
     @router.post("/questions", response_model=question_bank.MainsQuestionOut, status_code=201)
@@ -402,6 +458,18 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
         question_id: AttemptId, body: question_bank.MainsQuestionSelection
     ) -> practice.MainsAttemptOut:
         return run_practice(lambda: question_bank.practise_question(state.conn, question_id, body.revision))
+
+    @router.get("/today", response_model=habit.DailyAnswer)
+    def todays_answer() -> habit.DailyAnswer:
+        return run_practice(lambda: habit.today(state.conn))
+
+    @router.post("/today/another", response_model=habit.DailyAnswer)
+    def another_question_today(body: habit.StartDaily) -> habit.DailyAnswer:
+        return run_practice(lambda: habit.another(state.conn, body))
+
+    @router.post("/today/start", response_model=practice.MainsAttemptOut, status_code=201)
+    def start_todays_answer(body: habit.StartDaily) -> practice.MainsAttemptOut:
+        return run_practice(lambda: habit.start(state.conn, state.current_affairs_sources, body))
 
     @router.get("/sets/current", response_model=timed_sets.TimedSetOut | None)
     def current_timed_set() -> timed_sets.TimedSetOut | None:

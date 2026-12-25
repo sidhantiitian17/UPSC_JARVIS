@@ -8,6 +8,8 @@ import { EvidencePanel } from './evidence-panel'
 import { DirectiveCoach } from './directive-coach'
 import { LocalFeedbackPanel } from './local-feedback-panel'
 import { OutlinePanel } from './outline-panel'
+import { DailyAnswer } from './daily-answer'
+import { ORIGIN_NAMES, PAPER_NAMES } from './bank-meta'
 import { QuestionBank } from './question-bank'
 import { ReferenceComparison } from './reference-comparison'
 import { ValueBank } from './value-bank'
@@ -178,6 +180,15 @@ export function PracticePanel(): React.JSX.Element {
 
   return (
     <>
+      <DailyAnswer
+        attemptState={current ? `${current.id}:${current.status}` : `none:${history.length}`}
+        disabled={!ready || busy || current?.status === 'draft'}
+        onAttempt={(attempt) => {
+          setError('')
+          show(attempt)
+          practiceHeading.current?.focus()
+        }}
+      />
       <Card>
         <h2 className="text-xl font-semibold" tabIndex={-1} ref={practiceHeading}>
           Timed answer practice
@@ -228,6 +239,20 @@ export function PracticePanel(): React.JSX.Element {
             {current.bank_source && (
               <p className="mt-1 text-sm text-muted">
                 {current.bank_source.topic} · Saved copy, not an independently verified question
+              </p>
+            )}
+            {current.bank_details && (
+              <p className="mt-1 text-sm text-muted">
+                {[
+                  ORIGIN_NAMES[current.bank_details.origin],
+                  current.bank_details.paper && PAPER_NAMES[current.bank_details.paper],
+                  current.bank_details.year,
+                  current.bank_details.source_number &&
+                    `question ${current.bank_details.source_number}`,
+                  current.bank_details.word_limit && `word limit ${current.bank_details.word_limit}`
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </p>
             )}
             {current.status === 'draft' ? (

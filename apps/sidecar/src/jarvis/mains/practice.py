@@ -16,6 +16,8 @@ from jarvis.mains.rubric import MainsRubricOut, read_rubric
 PRACTICE_TARGETS = {10: (420, 150), 15: (660, 250)}
 MARK_TARGET = Literal[10, 15]
 BankProvenance = Literal["manual-authored", "manual-supplied"]
+Paper = Literal["gs-1", "gs-2", "gs-3", "gs-4", "optional-1", "optional-2"]
+Origin = Literal["owner", "official-pdf", "generated"]
 OUTLINE_ORIGIN_PREFIX = "mains_outline_origin_v1:"
 _ATTEMPT_SELECT = (
     "select a.*, s.value_json as outline_source_json from mains_attempt a "
@@ -64,6 +66,17 @@ class MainsBankSource(BaseModel):
     provenance: BankProvenance
 
 
+class MainsBankDetails(BaseModel):
+    """The attempt's own copy of where its question came from; later edits of the bank do not reach it."""
+
+    origin: Origin
+    paper: Paper | None = None
+    year: int | None = None
+    word_limit: int | None = None
+    source_url: str | None = None
+    source_number: str | None = None
+
+
 class MainsOutlineSelection(_Revision):
     record_id: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{32}$")]
     marks: MARK_TARGET
@@ -89,6 +102,7 @@ class MainsAttemptSummary(BaseModel):
 class MainsAttemptOut(MainsAttemptSummary):
     deadline_ms: int
     bank_source: MainsBankSource | None
+    bank_details: MainsBankDetails | None = None
     outline_source: MainsOutlineSource | None = None
     target_words: int
     revision: int
@@ -139,11 +153,13 @@ def _attempt(row: sqlite3.Row) -> MainsAttemptOut:
     summary = _summary(row, review)
     finished = summary.finished_ms
     raw_source = row["bank_source_json"]
+    raw_details = row["bank_details_json"]
     raw_outline = row["outline_source_json"]
     return MainsAttemptOut(
         **summary.model_dump(),
         deadline_ms=row["deadline_ms"],
         bank_source=MainsBankSource.model_validate_json(raw_source) if raw_source is not None else None,
+        bank_details=MainsBankDetails.model_validate_json(raw_details) if raw_details is not None else None,
         outline_source=MainsOutlineSource.model_validate_json(raw_outline)
         if raw_outline is not None
         else None,
@@ -198,7 +214,10 @@ def clear_outline_origins(conn: sqlite3.Connection) -> None:
 
 
 def start_attempt_in_transaction(
-    conn: sqlite3.Connection, start: MainsStart, bank_source: MainsBankSource | None = None
+    conn: sqlite3.Connection,
+    start: MainsStart,
+    bank_source: MainsBankSource | None = None,
+    bank_details: MainsBankDetails | None = None,
 ) -> MainsAttemptOut:
     """Resolve bank source and start the original timer within one database transaction."""
     if not conn.in_transaction:
@@ -216,7 +235,7 @@ def start_attempt_in_transaction(
     started = now_ms()
     result = conn.execute(
         "insert into mains_attempt(prompt, marks, started_ms, deadline_ms, target_words, rubric_json, "
-        "bank_source_json) values (?, ?, ?, ?, ?, ?, ?)",
+        "bank_source_json, bank_details_json) values (?, ?, ?, ?, ?, ?, ?, ?)",
         (
             start.prompt,
             start.marks,
@@ -225,6 +244,7 @@ def start_attempt_in_transaction(
             words,
             read_rubric(conn).model_dump_json(),
             bank_source.model_dump_json() if bank_source else None,
+            bank_details.model_dump_json() if bank_details else None,
         ),
     )
     return get_attempt(conn, int(result.lastrowid))
