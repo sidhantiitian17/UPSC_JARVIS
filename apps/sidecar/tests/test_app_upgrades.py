@@ -153,6 +153,121 @@ def test_a_start_needs_a_chosen_model_its_key_and_ai_switched_on(app):
     assert app.seen() == []
 
 
+# --- OpenCode native model preview (no dispatch proof yet) -----------------------------------------
+
+NATIVE = "opencode/deepseek-v4.1-flash-free"
+ALTERNATE = "opencode/hy4-flash-free"
+
+
+def select_native(app, model=NATIVE):
+    return app.call("PUT", "/upgrades/config", {"engine": "router", "native_model": model})
+
+
+def test_native_preview_has_explicit_model_disclosure_and_no_fallback(ready, monkeypatch):
+    old = ready.ask()["jobs"][0]["plan"]
+
+    # Selecting native preview must not even resolve the old configured route.
+    def forbidden_route(*_args):
+        pytest.fail("native preview must not resolve the JARVIS router")
+
+    monkeypatch.setattr(service.engine, "find_route", forbidden_route)
+    view = select_native(ready)
+    assert view["config"]["native_model"] == NATIVE
+    preview = view["native_preview"]
+    assert preview["model"] == NATIVE
+    assert preview["candidate_cli_version"] == "2.6.7"
+    assert preview["proven_cli_version"] is None
+    assert preview["dispatch_allowed"] is False
+    assert preview["allowed_calls"] == 0
+    assert "opencode.ai" in preview["destination"]
+    assert "unpaid" in preview["disclosure"]
+    assert "improve" in preview["disclosure"]
+    assert view["destination"] is None
+    plan = view["jobs"][0]["plan"]
+    assert plan["problem"] and NATIVE in plan["text"]
+    assert plan["digest"] != old["digest"]
+    assert "nothing" in plan["text"].lower()
+    assert KEY not in json.dumps(view)
+    ready.tap("start", old["digest"], 409)
+    ready.start(409)
+    assert ready.seen() == [] and ready.drop() == []
+    assert ready.job()["state"] == "draft"
+    assert ready.service._saved.jobs[0].workspace is None
+    assert ready.service._worker is None
+
+
+def test_native_model_allowlist_and_selection_bound_to_plan(ready):
+    for bad in ("opencode/paid-model", "router/m1", "opencode/../../shell", "", "https://else.test"):
+        ready.call("PUT", "/upgrades/config", {"engine": "router", "native_model": bad}, 422)
+    assert ready.view()["config"]["native_model"] is None
+    select_native(ready)
+    first = ready.ask()["jobs"][0]["plan"]
+    select_native(ready, ALTERNATE)
+    plan = ready.job()["plan"]
+    assert plan["digest"] != first["digest"]
+    assert ALTERNATE in plan["text"] and NATIVE not in plan["text"]
+    ready.start(409)
+    assert ready.seen() == []
+    # Opting back into the original configured route restores existing behavior.
+    ready.call("PUT", "/upgrades/config", {"engine": "router", "native_model": None})
+    assert ready.job()["plan"]["problem"] is None
+    assert ready.view()["native_preview"] is None
+
+
+def test_native_selection_persists_and_does_not_accept_a_caller_proof(ready, monkeypatch):
+    select_native(ready)
+    ready.ask()
+    ready.call(
+        "PUT",
+        "/upgrades/config",
+        {"engine": "router", "native_model": NATIVE, "dispatch_allowed": True, "proven_cli_version": "2.6.7"},
+        422,
+    )
+    ready.open()
+    assert ready.view()["config"]["native_model"] == NATIVE
+    monkeypatch.setattr(opencode, "find", lambda: None)
+    assert "not found" in ready.job()["plan"]["problem"]
+    assert "not found" in ready.start(409)["detail"]
+    assert ready.seen() == [] and ready.drop() == []
+
+
+@pytest.mark.parametrize("mode,offline,reason", [("off", False, "switched off"), ("local", True, "offline")])
+def test_native_respects_ai_switches_even_in_preview(ready, mode, offline, reason):
+    select_native(ready)
+    ready.ask()
+    policy.save(ready.state.conn, policy.PolicyData(mode=mode, offline=offline))
+    assert reason in ready.job()["plan"]["problem"]
+    assert reason in ready.start(409)["detail"]
+    assert ready.seen() == []
+
+
+def test_native_source_or_existing_mod_request_is_refused(ready):
+    # A previously saved source request cannot be started in native mode either.
+    ready.ask(kind="source")
+    select_native(ready)
+    assert "new mod" in ready.job()["plan"]["problem"]
+    ready.start(409)
+    ready.ask(kind="source", status=409)
+    ready.ask(mod_id="due-clock", status=409)
+    assert ready.seen() == [] and len(ready.view()["jobs"]) == 1
+
+
+def test_native_preview_never_starts_even_if_fake_reports_success(ready, monkeypatch):
+    select_native(ready)
+    ready.ask()
+    # No mocked version or fake CLI can decide the dispatch authority.
+    monkeypatch.setattr(opencode, "self_check", lambda *_a, **_k: None)
+    ready.will({"write": mod_files()})
+
+    def forbidden(*_args, **_kwargs):
+        pytest.fail("native preview must not launch or fetch a key")
+
+    monkeypatch.setattr(opencode, "_spawn", forbidden)
+    monkeypatch.setattr(ready.state.secrets, "get", forbidden)
+    ready.start(409)
+    assert ready.seen() == [] and ready.drop() == []
+
+
 # --- Starting ----------------------------------------------------------------------------------------
 
 

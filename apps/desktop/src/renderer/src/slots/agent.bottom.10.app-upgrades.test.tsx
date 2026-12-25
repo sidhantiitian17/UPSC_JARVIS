@@ -165,3 +165,58 @@ it('keeps source changes behind developer mode', async () => {
   expect(screen.getByRole('checkbox', { name: /Developer mode/ })).toBeDisabled()
   expect(screen.queryByRole('option', { name: /source/ })).toBeNull()
 })
+
+it('offers explicit native model preview selection without starting a request', async () => {
+  await show([])
+  await userEvent.selectOptions(
+    screen.getByLabelText('OpenCode model source'),
+    'opencode/deepseek-v4.1-flash-free'
+  )
+  expect(taps()).toHaveLength(1)
+  expect(taps()[0]).toMatchObject({
+    method: 'PUT',
+    path: '/upgrades/config',
+    body: { engine: 'router', native_model: 'opencode/deepseek-v4.1-flash-free' }
+  })
+})
+
+it('discloses the disabled native route, no fallback, and leaves existing source actions unchanged', async () => {
+  const model = 'opencode/deepseek-v4.1-flash-free'
+  const problem = 'V1 unsupported; V2 proof missing'
+  await show(
+    [
+      job({ plan: { text: 'Preview only; sends nothing.', digest: PLAN, problem } }),
+      source({ id: 'd'.repeat(32), state: 'review', requirement: 'Existing source review' })
+    ],
+    {
+      config: { engine: 'router', developer_mode: true, native_model: model },
+      engine_problem: problem,
+      destination: null,
+      native_preview: {
+        model,
+        adapter_version: 1,
+        candidate_cli_version: '2.6.7',
+        proven_cli_version: null,
+        destination: 'OpenCode Console (https://opencode.ai)',
+        disclosure:
+          'Unpaid content may be used to improve service. No key, paid fallback or dispatch.',
+        terms_url: 'https://opencode.ai/legal/terms-of-service',
+        catalog_url: 'https://opencode.ai/docs/console/models/',
+        dispatch_allowed: false,
+        allowed_calls: 0,
+        problem
+      }
+    }
+  )
+  expect(screen.getByText(/Unpaid content may be used/)).toBeInTheDocument()
+  expect(screen.getByText(/Candidate CLI 2.6.7.*not verified/)).toBeInTheDocument()
+  expect(screen.getByText(/Allowed native calls: 0/)).toBeInTheDocument()
+  expect(screen.getByText(/Preview only; sends nothing/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Start…' })).toBeDisabled()
+  expect(screen.getByLabelText('AI for OpenCode')).toBeDisabled()
+  expect(screen.queryByRole('option', { name: /change to the app’s source/ })).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Start…' }))
+  expect(taps()).toEqual([])
+  await userEvent.click(screen.getByRole('button', { name: 'Show diff' }))
+  expect(await screen.findByRole('button', { name: 'Run checks' })).toBeEnabled()
+})

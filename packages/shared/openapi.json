@@ -4999,6 +4999,21 @@
             ],
             "title": "Engine",
             "type": "string"
+          },
+          "native_model": {
+            "anyOf": [
+              {
+                "enum": [
+                  "opencode/deepseek-v4.1-flash-free",
+                  "opencode/hy4-flash-free"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Native Model"
           }
         },
         "title": "Config",
@@ -15840,6 +15855,75 @@
           "markdown"
         ],
         "title": "MonthlyOut",
+        "type": "object"
+      },
+      "NativePreview": {
+        "properties": {
+          "adapter_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Adapter Version",
+            "type": "integer"
+          },
+          "allowed_calls": {
+            "const": 0,
+            "default": 0,
+            "title": "Allowed Calls",
+            "type": "integer"
+          },
+          "candidate_cli_version": {
+            "default": "2.6.7",
+            "title": "Candidate Cli Version",
+            "type": "string"
+          },
+          "catalog_url": {
+            "default": "https://opencode.ai/docs/console/models/",
+            "title": "Catalog Url",
+            "type": "string"
+          },
+          "destination": {
+            "default": "OpenCode Console (https://opencode.ai), and its model provider",
+            "title": "Destination",
+            "type": "string"
+          },
+          "disclosure": {
+            "default": "These model IDs were listed as free with provider-side no retention and no training. That does not establish an end-to-end guarantee: OpenCode terms allow unpaid-account content to be used to improve its service. Prices, availability and limits can change. Do not include private study data, secrets or personal information. There is no verified live model or quota check. This preview sends nothing. Allowed native model calls: 0. No JARVIS key, paid model or fallback is used.",
+            "title": "Disclosure",
+            "type": "string"
+          },
+          "dispatch_allowed": {
+            "const": false,
+            "default": false,
+            "title": "Dispatch Allowed",
+            "type": "boolean"
+          },
+          "model": {
+            "enum": [
+              "opencode/deepseek-v4.1-flash-free",
+              "opencode/hy4-flash-free"
+            ],
+            "title": "Model",
+            "type": "string"
+          },
+          "problem": {
+            "title": "Problem",
+            "type": "string"
+          },
+          "proven_cli_version": {
+            "title": "Proven Cli Version",
+            "type": "null"
+          },
+          "terms_url": {
+            "default": "https://opencode.ai/legal/terms-of-service",
+            "title": "Terms Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "problem"
+        ],
+        "title": "NativePreview",
         "type": "object"
       },
       "NextBlock": {
@@ -31708,6 +31792,16 @@
             },
             "title": "Jobs",
             "type": "array"
+          },
+          "native_preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NativePreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "program": {
             "anyOf": [

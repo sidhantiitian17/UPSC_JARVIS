@@ -30,7 +30,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from jarvis.brain.agent import engine
 from jarvis.brain.agent.store import EngineName
-from jarvis.brain.upgrades import opencode, source
+from jarvis.brain.upgrades import native_models, opencode, source
 from jarvis.brain.upgrades.opencode import Progress, RunError, Stopped
 from jarvis.brain.upgrades.source import SourceError
 from jarvis.llm.policy import REASONS
@@ -93,6 +93,7 @@ class Config(BaseModel):
     model_config = ConfigDict(extra="forbid")
     engine: EngineName = "off"
     developer_mode: bool = False
+    native_model: native_models.NativeModel | None = None
 
 
 class CheckResult(BaseModel):
@@ -158,6 +159,7 @@ class UpgradesView(BaseModel):
     install_hint: str
     config: Config
     engine_problem: str | None
+    native_preview: native_models.NativePreview | None = None
     destination: str | None
     source_problem: str | None = Field(description="Why source changes are not possible here, if so")
     busy: bool
@@ -241,7 +243,24 @@ class UpgradeService:
 
     # --- what the owner sees --------------------------------------------------------------------
 
+    def _native_preview(self, *, installed: bool, new_mod: bool = True) -> native_models.NativePreview | None:
+        model = self._saved.config.native_model
+        if model is None:
+            return None
+        reason = self.state.ai_policy.blocked()
+        return native_models.preview(
+            model,
+            ai_problem=REASONS[reason] if reason else None,
+            installed=installed,
+            new_mod=new_mod,
+        )
+
     def _route(self) -> engine.Route | str:
+        # Native selection supersedes the previous engine. Never resolve or fall back to it.
+        if self._saved.config.native_model is not None:
+            preview = self._native_preview(installed=opencode.find() is not None)
+            assert preview is not None
+            return preview.problem
         chosen = self._saved.config.engine
         if chosen == "off":
             return "Choose which AI OpenCode may use, under App upgrades on the Agent screen."
@@ -255,7 +274,29 @@ class UpgradeService:
     def plan(self, kind: Kind, requirement: str, mod_id: str | None) -> Plan:
         """The exact effect of a start. `digest` changes when anything in it does."""
         with self.state.lock, self._lock:
-            route, exe = self._route(), opencode.find()
+            exe = opencode.find()
+            native = self._native_preview(installed=exe is not None, new_mod=kind == "mod" and not mod_id)
+            if native is not None:
+                problem = (
+                    native.problem if self._folder is not None else "App upgrades need an app data folder."
+                )
+                text = (
+                    f"Preview only: selected {native.model} at {native.destination}. "
+                    f"Saved {kind} request: “{requirement}”. {native.disclosure} "
+                    f"Cannot start: {problem}"
+                )
+                fields = [
+                    PLAN_VERSION,
+                    kind,
+                    requirement,
+                    mod_id,
+                    text,
+                    native.model_dump(mode="json"),
+                    problem,
+                ]
+                digest = hashlib.sha256(json.dumps(fields).encode()).hexdigest()
+                return Plan(text=text, digest=digest, problem=problem)
+            route = self._route()
             problem = None
             if self._folder is None:
                 problem = "App upgrades need an app data folder."
@@ -298,7 +339,9 @@ class UpgradeService:
 
     def view(self) -> UpgradesView:
         with self.state.lock, self._lock:
-            route, exe = self._route(), opencode.find()
+            exe = opencode.find()
+            native = self._native_preview(installed=exe is not None)
+            route = native.problem if native is not None else self._route()
             ready = not isinstance(route, str)
             return UpgradesView(
                 available=self._folder is not None,
@@ -307,6 +350,7 @@ class UpgradeService:
                 install_hint=INSTALL_HINT,
                 config=self._saved.config,
                 engine_problem=None if ready else route,
+                native_preview=native,
                 destination=route.destination if ready else None,
                 source_problem=self._source_problem(),
                 busy=self._busy(),
@@ -336,6 +380,8 @@ class UpgradeService:
         with self.state.lock, self._lock:
             if any(secret in requirement for secret in self.state.secrets.values()):
                 raise UpgradeError("The request contains one of your saved keys. Take it out first.", 422)
+            if self._saved.config.native_model is not None and (kind != "mod" or mod_id is not None):
+                raise UpgradeError("Native model preview is for a new mod only.")
             if kind == "source" and mod_id:
                 raise UpgradeError("Choose either a mod or the app's source.", 422)
             if mod_id:
@@ -373,6 +419,9 @@ class UpgradeService:
                 raise UpgradeError("OpenCode is already working on a request.")
             if job.state not in STARTABLE:
                 raise UpgradeError("This request cannot be started now.")
+            # A native preview never reaches any subprocess, key lookup or configured route.
+            if self._saved.config.native_model is not None:
+                raise UpgradeError(plan.problem or "Native model dispatch is disabled.")
             if plan.problem:
                 raise UpgradeError(plan.problem)
             if plan.digest != digest:
