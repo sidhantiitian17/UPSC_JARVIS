@@ -1210,6 +1210,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/focus/day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Day */
+        get: operations["get_day_focus_day_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/focus/samples": {
         parameters: {
             query?: never;
@@ -9766,6 +9783,22 @@ export interface components {
             /** Remarks */
             remarks: components["schemas"]["Remark"][];
             score: components["schemas"]["PracticeScore"] | null;
+        };
+        /** FocusDayView */
+        FocusDayView: {
+            /** Enabled */
+            enabled: boolean;
+            /** Hours */
+            hours: components["schemas"]["FocusHourSeconds"][];
+        };
+        /** FocusHourSeconds */
+        FocusHourSeconds: {
+            /** Distraction */
+            distraction: number;
+            /** Neutral */
+            neutral: number;
+            /** Study */
+            study: number;
         };
         /** FocusSummaryOut */
         FocusSummaryOut: {
@@ -19900,6 +19933,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TodayOut"];
+                };
+            };
+        };
+    };
+    get_day_focus_day_get: {
+        parameters: {
+            query: {
+                day: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusDayView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

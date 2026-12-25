@@ -8693,6 +8693,50 @@
         "title": "Feedback",
         "type": "object"
       },
+      "FocusDayView": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/FocusHourSeconds"
+            },
+            "title": "Hours",
+            "type": "array"
+          }
+        },
+        "required": [
+          "enabled",
+          "hours"
+        ],
+        "title": "FocusDayView",
+        "type": "object"
+      },
+      "FocusHourSeconds": {
+        "properties": {
+          "distraction": {
+            "title": "Distraction",
+            "type": "integer"
+          },
+          "neutral": {
+            "title": "Neutral",
+            "type": "integer"
+          },
+          "study": {
+            "title": "Study",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "study",
+          "neutral",
+          "distraction"
+        ],
+        "title": "FocusHourSeconds",
+        "type": "object"
+      },
       "FocusSummaryOut": {
         "properties": {
           "days": {
@@ -34659,6 +34703,49 @@
         "summary": "Today",
         "tags": [
           "coverage"
+        ]
+      }
+    },
+    "/focus/day": {
+      "get": {
+        "operationId": "get_day_focus_day_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "day",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Day",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FocusDayView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Day",
+        "tags": [
+          "focus"
         ]
       }
     },
