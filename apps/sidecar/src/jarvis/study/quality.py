@@ -44,7 +44,8 @@ NOT_RECORDED = Quality(status="not_recorded")
 
 
 def elapsed_seconds(started_at: str, ended_at: str) -> int:
-    return max(0, int((datetime.fromisoformat(ended_at) - datetime.fromisoformat(started_at)).total_seconds()))
+    span = datetime.fromisoformat(ended_at) - datetime.fromisoformat(started_at)
+    return max(0, int(span.total_seconds()))
 
 
 def save_pauses(
@@ -65,7 +66,7 @@ def save_pauses(
     )
 
 
-def quality_of(session: Mapping, pauses: Mapping | None) -> Quality:
+def quality_of(session: Mapping | sqlite3.Row, pauses: Mapping | sqlite3.Row | None) -> Quality:
     if pauses is None or not session["ended_at"]:
         return NOT_RECORDED
     log = PauseLog(**{key: pauses[key] for key in PauseLog.model_fields})
@@ -84,6 +85,6 @@ def quality_of(session: Mapping, pauses: Mapping | None) -> Quality:
     )
 
 
-def session_quality(conn: sqlite3.Connection, session: Mapping) -> Quality:
+def session_quality(conn: sqlite3.Connection, session: Mapping | sqlite3.Row) -> Quality:
     row = conn.execute("select * from session_pause where session_id=?", (session["id"],)).fetchone()
     return quality_of(session, row)

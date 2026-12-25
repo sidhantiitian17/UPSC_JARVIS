@@ -196,14 +196,22 @@ def end_session(
 
 
 def set_manual_tags(conn: sqlite3.Connection, session_id: int, node_ids: list[str]) -> dict:
-    if conn.execute("select 1 from study_session where id=?", (session_id,)).fetchone() is None:
+    row = conn.execute(
+        "select status, exists(select 1 from gate_result g where g.session_id=s.id) as gated "
+        "from study_session s where id=?",
+        (session_id,),
+    ).fetchone()
+    if row is None:
         raise KeyError(session_id)
+    if row["status"] == "running" or (row["status"] == "skipped" and not row["gated"]):
+        raise SessionConflict(session_id, "Only a finished session can be given topics.")
     ids = list(dict.fromkeys(node_ids))
     known = {r["id"] for r in conn.execute("select id from syllabus_node")}
     unknown = [i for i in ids if i not in known]
     if unknown or not ids:
         raise SessionError(f"Unknown syllabus node(s): {', '.join(unknown) or 'none given'}.")
-    _set_tags(conn, session_id, ids)
+    with transaction(conn):
+        _set_tags(conn, session_id, ids)
     return session_view(conn, session_id)
 
 

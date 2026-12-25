@@ -5244,7 +5244,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Log */
+        get: operations["log_sessions_get"];
         put?: never;
         /** Start */
         post: operations["start_sessions_post"];
@@ -5280,6 +5281,23 @@ export interface paths {
         };
         /** Awaiting Gate */
         get: operations["awaiting_gate_sessions_awaiting_gate_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export */
+        get: operations["export_sessions_export_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9700,6 +9718,46 @@ export interface components {
             /** Vault Path */
             vault_path: string | null;
         };
+        /** LogBook */
+        LogBook: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+        };
+        /** LogEntry */
+        LogEntry: {
+            /** Can Retag */
+            can_retag: boolean;
+            /** Document Id */
+            document_id: number;
+            /** Document Title */
+            document_title: string;
+            /** End Page */
+            end_page: number | null;
+            /** Ended At */
+            ended_at: string | null;
+            /** Focused Seconds */
+            focused_seconds: number;
+            /** Gate Correct */
+            gate_correct: number | null;
+            /** Gate Total */
+            gate_total: number | null;
+            /** Id */
+            id: number;
+            quality: components["schemas"]["Quality"];
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "running" | "gate_waiting" | "passed" | "not_passed" | "practice_only" | "gate_skipped" | "cancelled";
+            /** Start Page */
+            start_page: number | null;
+            /** Started At */
+            started_at: string;
+            /** Topics */
+            topics: components["schemas"]["TagOut"][];
+        };
         /** LongRangeRequest */
         LongRangeRequest: {
             /** Day Overrides */
@@ -14058,6 +14116,24 @@ export interface components {
             schedulable: components["schemas"]["SchedulableCard"][];
             /** Source Digest */
             source_digest: string;
+        };
+        /** StudyLogCsv */
+        StudyLogCsv: {
+            /** Csv */
+            csv: string;
+            /** Sessions */
+            sessions: number;
+        };
+        /** StudyLogOut */
+        StudyLogOut: {
+            /** Books */
+            books: components["schemas"]["LogBook"][];
+            /** Sessions */
+            sessions: components["schemas"]["LogEntry"][];
+            /** Topics */
+            topics: components["schemas"]["TagOut"][];
+            /** Total */
+            total: number;
         };
         /** SubjectAllocation */
         SubjectAllocation: {
@@ -27249,6 +27325,43 @@ export interface operations {
             };
         };
     };
+    log_sessions_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                document_id?: number | null;
+                node_id?: string | null;
+                result?: ("running" | "gate_waiting" | "passed" | "not_passed" | "practice_only" | "gate_skipped" | "cancelled") | null;
+                first_day?: string | null;
+                last_day?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyLogOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     start_sessions_post: {
         parameters: {
             query?: never;
@@ -27318,6 +27431,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionOut"] | null;
+                };
+            };
+        };
+    };
+    export_sessions_export_get: {
+        parameters: {
+            query?: {
+                document_id?: number | null;
+                node_id?: string | null;
+                result?: ("running" | "gate_waiting" | "passed" | "not_passed" | "practice_only" | "gate_skipped" | "cancelled") | null;
+                first_day?: string | null;
+                last_day?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyLogCsv"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
