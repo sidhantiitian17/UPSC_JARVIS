@@ -155,3 +155,12 @@ PyYAML (MIT, already listed in G) is also used by the syllabus ontology loader (
 
 Optional extras: `uv sync --extra audio --extra telegram`. A plain `uv sync` installs neither.
 
+### Offline state outline fallback
+
+[India state boundaries, Admin2](https://github.com/datameet/maps/tree/b3fbbde595310b397a55d718e0958ce249a4fa1f/States)
+by [DataMeet India community](https://datameet.org/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Input SHP SHA-256: `b61ebc11a7487ce1c340d55fc9d0c1a2b63af1f73191fef691c11693c726130d`.
+Adapted to local SVG paths in india-outlines.json: WGS84 longitude/latitude
+from 66°E, 39°N at 10 units per degree, rounded to 0.1 units and simplified
+with Douglas–Peucker (0.42 units); small rings omitted. Not a verified
+official border, suitable for approximate study context only.

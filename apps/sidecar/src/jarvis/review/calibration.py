@@ -108,6 +108,7 @@ class _Candidate:
     answered_at: datetime
     correct: int
     probability: float
+    card: Card
 
 
 def _instant(value: object) -> datetime:
@@ -132,7 +133,7 @@ def _numeric(value: object, low: float, high: float = math.inf) -> bool:
     return type(value) in (float, int) and math.isfinite(value) and low <= value <= high
 
 
-def _probability(raw: object, previous: datetime, answered: datetime) -> float:
+def _probability(raw: object, previous: datetime, answered: datetime) -> tuple[float, Card]:
     if not isinstance(raw, str):
         raise ValueError
     state = json.loads(raw, object_pairs_hook=_unique)
@@ -155,7 +156,7 @@ def _probability(raw: object, previous: datetime, answered: datetime) -> float:
     p = _CURVE.get_card_retrievability(card, answered)
     if not math.isfinite(p) or not 0 <= p <= 1:
         raise ValueError
-    return p
+    return p, card
 
 
 def _candidate(row: sqlite3.Row, now: datetime) -> tuple[_Candidate | None, str | None]:
@@ -191,7 +192,7 @@ def _candidate(row: sqlite3.Row, now: datetime) -> tuple[_Candidate | None, str 
     if elapsed < MIN_DELAY:
         return None, "short_delay"
     try:
-        p = _probability(row["state_before_json"], previous, answered)
+        p, card = _probability(row["state_before_json"], previous, answered)
     except (
         ValueError,
         TypeError,
@@ -202,7 +203,7 @@ def _candidate(row: sqlite3.Row, now: datetime) -> tuple[_Candidate | None, str 
         ZeroDivisionError,
     ):
         return None, "invalid_snapshot"
-    return _Candidate(row["card_id"], row["id"], answered, row["correct"], p), None
+    return _Candidate(row["card_id"], row["id"], answered, row["correct"], p, card), None
 
 
 def _cohort(rows: list[_Candidate]) -> Cohort:
@@ -235,6 +236,12 @@ def _metrics(earlier: list[_Candidate], heldout: list[_Candidate]) -> Metrics:
 
 def snapshot(conn: sqlite3.Connection, now: datetime) -> CalibrationOut:
     """Caller holds one consistent read transaction; no private content is read."""
+    return cohorts(conn, now)[0]
+
+
+def cohorts(
+    conn: sqlite3.Connection, now: datetime
+) -> tuple[CalibrationOut, list[_Candidate], list[_Candidate]]:
     now = now.astimezone(UTC)
     logs, labelled = conn.execute(
         "select count(*),count(e.review_log_id) from review_log r "
@@ -250,7 +257,7 @@ def snapshot(conn: sqlite3.Connection, now: datetime) -> CalibrationOut:
         history_scan_complete=False,
     )
     if logs > MAX_LOGS or objective > MAX_LOGS:
-        return result
+        return result, [], []
     excluded = ExclusionCounts(invalid_receipt=objective - labelled)
     first: dict[int, _Candidate] = {}
     eligible = 0
@@ -308,4 +315,4 @@ def snapshot(conn: sqlite3.Connection, now: datetime) -> CalibrationOut:
         result.reason = "available-descriptive"
         result.status = "ready-descriptive"
         result.metrics = _metrics(earlier, heldout)
-    return result
+    return result, earlier, heldout

@@ -25,3 +25,8 @@ Feature: Owner-managed places in news (M8.9)
     Then the unreadable record counts as one stored record
     And the current-affairs clear action can remove it
     And listing or mutating places refuses without returning private raw content
+
+  Scenario: Review pins without remote tiles
+    When the owner opens Places in news
+    Then a versioned, attributed India state outline shows numbered pins in its viewport
+    And out-of-frame pins remain in the list without being moved onto the map

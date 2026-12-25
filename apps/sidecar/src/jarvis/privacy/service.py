@@ -271,6 +271,7 @@ def delete_category(conn: sqlite3.Connection, category: str) -> None:
         elif category == "opinion_bank":
             opinion_bank.clear(conn)
         elif category == "review":
+            conn.execute("delete from setting where key='review_personal_decay'")
             conn.execute("delete from review_log")
             conn.execute("delete from card")
             conn.execute(
