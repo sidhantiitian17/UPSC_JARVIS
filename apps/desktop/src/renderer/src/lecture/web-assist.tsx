@@ -7,7 +7,11 @@ export function WebAssist({ browser }: { browser: LectureApi }): React.JSX.Eleme
   const [reply, setReply] = useState('')
   const [status, setStatus] = useState('')
   async function capture(): Promise<void> {
-    const text = await browser.capture().catch(() => '')
+    const text = await browser.capture().catch(() => null)
+    if (text === null) {
+      setStatus('Capture failed or reply exceeds 30,000 characters. Paste a shorter excerpt.')
+      return
+    }
     if (text) setReply(text)
     setStatus(
       text

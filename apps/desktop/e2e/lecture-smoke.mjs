@@ -40,7 +40,10 @@ try {
               : `<style>body{padding:32px;background:#183153;color:white;font:18px sans-serif}button{padding:8px}article{margin-top:30px}</style>
             <h1>Chat fixture</h1><textarea placeholder="Paste prompt"></textarea>
             <button onclick="document.querySelector('article').hidden=false">Send</button>
-            <article hidden data-message-author-role="assistant">Equality before the law</article>`,
+            <article hidden data-message-author-role="assistant"><p>Equality before the law</p>
+            <table><tr><th>Article</th><th>Right</th></tr>
+            <tr><td>14</td><td><p>Equality</p></td></tr></table>
+            <div>Part III</div></article>`,
             { headers: { 'Content-Type': 'text/html' } }
           )
     )
@@ -136,10 +139,18 @@ try {
     }
   })
   await click('Capture')
-  await win.waitForFunction(() =>
-    Array.from(document.querySelectorAll('textarea')).some(
-      (e) => e.value === 'Equality before the law'
-    )
+  await win.getByText(/Captured. Review/).waitFor()
+  assert.equal(
+    await win.getByLabel('Captured Markdown').inputValue(),
+    [
+      'Equality before the law',
+      '',
+      '| Article | Right |',
+      '| --- | --- |',
+      '| 14 | Equality |',
+      '',
+      'Part III'
+    ].join('\n')
   )
   screenshot('assist')
 } catch (error) {

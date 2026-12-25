@@ -36,7 +36,7 @@ Full-auto web-chat automation (experimental flag only, default OFF, separate dec
 | WU-P08-003 | Ad-blocking | Ghostery integration; update lists; failure fallback | desktop main | prev WU | scoped tests + manual check | planned | — |
 | WU-P08-004 | Allowlist + relevance gate | User-managed channel list; LLM classify; cache | sidecar + desktop | prev WU | pytest + Electron smoke (short link, SPA re-lock) | ready-for-review | — |
 | WU-P08-005 | AI side panel + timestamped notes | Transcript (if available) + notes to vault | desktop + sidecar | prev WU | Electron smoke + lecture privacy and restore tests | ready-for-review | — |
-| WU-P08-006 | Web Assist capture | Prompt to clipboard; Capture button reads DOM; import markdown | desktop | prev WU | scoped tests + manual check | ready-for-review | — |
+| WU-P08-006 | Web Assist capture | Prompt to clipboard; Capture button reads DOM; import markdown | desktop | prev WU | Electron smoke incl. mixed Markdown tables | ready-for-review | — |
 
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.

@@ -17,3 +17,8 @@ Feature: Lecture desk
     When I back up my study data
     Then its link and watched seconds survive restore but source approvals stay on this device
     And deleting study history clears the live lecture log
+
+  Scenario: Capture mixed reply content
+    Given a visible assistant paragraph followed by a table and a closing line
+    When I press Capture
+    Then the Markdown includes the paragraph, table headers and cells, and closing line in order
