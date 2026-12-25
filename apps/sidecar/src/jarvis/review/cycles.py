@@ -5,8 +5,10 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
-from datetime import UTC, datetime, timedelta
+from collections import Counter, defaultdict
+from datetime import UTC, date, datetime, timedelta
 
+from jarvis.gate.evidence import checked_pass
 from jarvis.pyq.review_binding import bound_source
 from jarvis.syllabus.active_ontology import CheckedRoster, active_microtheme
 
@@ -150,3 +152,121 @@ def snapshot(conn: sqlite3.Connection, now: datetime, *, roster: CheckedRoster |
             "Counts are cumulative; multiple cards cannot combine their stages."
         ),
     }
+
+
+# --- Recalls per topic (specs/weekly-brain-review.feature) ---------------------------------------------
+
+TOPIC_CARDS = 3  # distinct cards rated on one day that count as a recall of the topic (or all it has)
+TOPIC_RECALLED = 0.6
+
+
+def topic_index(conn: sqlite3.Connection) -> dict[str, dict]:
+    """Every node -> the topic that is revised for it: the nearest `topic` above it, else the node itself."""
+    nodes = {r["id"]: dict(r) for r in conn.execute("select id,parent_id,title,kind from syllabus_node")}
+    out = {}
+    for start in nodes:
+        topic = subject = None
+        seen, at = set(), start
+        while at in nodes and at not in seen:
+            seen.add(at)
+            if topic is None and nodes[at]["kind"] == "topic":
+                topic = nodes[at]
+            if subject is None and nodes[at]["kind"] == "subject":
+                subject = nodes[at]
+            at = nodes[at]["parent_id"]
+        topic = topic or nodes[start]
+        out[start] = {
+            "node_id": topic["id"],
+            "title": topic["title"],
+            "subject_id": subject["id"] if subject else None,
+            "subject": subject["title"] if subject else None,
+        }
+    return out
+
+
+def session_topics(conn: sqlite3.Connection, index: dict[str, dict]) -> dict[int, set[str]]:
+    out: dict[int, set[str]] = defaultdict(set)
+    for r in conn.execute(
+        "select src_id,dst_id from link where src_type='session' and dst_type='node' and kind='tag'"
+    ):
+        if r["dst_id"] in index:
+            out[int(r["src_id"])].add(index[r["dst_id"]]["node_id"])
+    return out
+
+
+def _card_topics(
+    conn: sqlite3.Connection, index: dict[str, dict], sessions: dict[int, set[str]]
+) -> dict[int, set[str]]:
+    out: dict[int, set[str]] = defaultdict(set)
+    for r in conn.execute(
+        "select k.id,g.session_id from card k join gate_question g on g.question_id=k.question_id"
+    ):
+        out[r["id"]] |= sessions.get(r["session_id"], set())
+    for r in conn.execute(
+        "select k.id,l.dst_id from card k join question q on q.id=k.question_id "
+        "join link l on l.src_type='pyq' and l.src_id=q.pyq_id and l.dst_type='node' and l.kind='tag'"
+    ):
+        if r["dst_id"] in index:
+            out[r["id"]].add(index[r["dst_id"]]["node_id"])
+    return out
+
+
+def topic_recalls(conn: sqlite3.Connection, now: datetime) -> list[dict]:
+    """Recalls R1 to R4 of every topic with a passed check. Dates from records, never proof of mastery."""
+    at = now.astimezone(UTC)
+    index = topic_index(conn)
+    sessions = session_topics(conn, index)
+    done: dict[str, set[date]] = defaultdict(set)
+    started: dict[str, date] = {}
+    for r in conn.execute(
+        "select g.session_id,g.finished_at from gate_result g join study_session s on s.id=g.session_id "
+        f"where {checked_pass('g')} and s.status='done'"
+    ):
+        moment = _date(r["finished_at"])
+        if moment is None or moment > at:
+            continue
+        day = moment.astimezone().date()
+        for topic in sessions.get(r["session_id"], ()):
+            done[topic].add(day)
+            started[topic] = min(day, started.get(topic, day))
+
+    cards = _card_topics(conn, index, sessions)
+    owned = Counter(topic for topics in cards.values() for topic in topics)
+    rated: dict[tuple[str, date], dict[int, int]] = defaultdict(dict)
+    for r in conn.execute("select card_id,rating,reviewed_at from review_log order by id"):
+        moment = _date(r["reviewed_at"])
+        if moment is None or moment > at:
+            continue
+        for topic in cards.get(r["card_id"], ()):
+            # The first rating of the day is the recall; later ones are practice.
+            rated[topic, moment.astimezone().date()].setdefault(r["card_id"], r["rating"])
+    for (topic, day), ratings in rated.items():
+        enough = len(ratings) >= min(TOPIC_CARDS, owned[topic])
+        if enough and sum(v >= 2 for v in ratings.values()) >= TOPIC_RECALLED * len(ratings):
+            done[topic].add(day)
+
+    out = []
+    today = at.astimezone().date()
+    for topic, first in started.items():
+        stage, last, finished = 0, first, []
+        for day in sorted(done[topic]):
+            if stage < len(STAGE_DAYS) and day >= last + timedelta(days=STAGE_DAYS[stage]):
+                stage, last = stage + 1, day
+                finished.append(day)
+        due = last + timedelta(days=STAGE_DAYS[stage]) if stage < len(STAGE_DAYS) else None
+        out.append(
+            {
+                **index[topic],
+                "recalls_done": stage,
+                "next_recall": f"R{stage + 1}" if due else None,
+                "due": due,
+                "days_overdue": max(0, (today - due).days) if due else 0,
+                "done_on": finished,
+            }
+        )
+    return sorted(out, key=lambda t: (t["due"] or date.max, t["title"], t["node_id"]))
+
+
+def topics_due(conn: sqlite3.Connection, now: datetime) -> list[dict]:
+    today = now.astimezone().date()
+    return [t for t in topic_recalls(conn, now) if t["due"] and t["due"] <= today]

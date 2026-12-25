@@ -12,6 +12,7 @@ from jarvis.coverage.service import coverage_nodes
 from jarvis.gamification.service import load_days
 from jarvis.planner import catch_up as catch_up_gate
 from jarvis.planner import day_clock, last_sixty, mock_calendar
+from jarvis.review.cycles import topics_due
 from jarvis.review.fsrs_service import stats as review_stats
 from jarvis.review.fsrs_service import subject_for_session
 
@@ -22,6 +23,7 @@ CLOCK_VALID = timedelta(minutes=15)
 CATCH_UP_MINUTES = 15
 CATCH_UP_THRESHOLD = 0.7
 REVIEW_MIN, REVIEW_MAX_SHARE, REVIEW_CAP = 10, 0.25, 40
+RECALL_MINUTES, MAX_RECALLS, RECALL_SHARE = 20, 3, 0.25
 STARTERS = [
     "pre.polity",
     "pre.history",
@@ -207,6 +209,34 @@ def _exam_plan_topics(conn: sqlite3.Connection, today: date) -> tuple[list, list
     return share.topics, [changed] if share.changed else []
 
 
+def _week_plan_topics(conn: sqlite3.Connection, today: date, revising: bool, skip: set[str]) -> list:
+    from jarvis.insights import week_plan
+
+    return week_plan.for_day(conn, today, revising=revising, skip=skip)
+
+
+def recall_room(free: int) -> int:
+    """How many topic recalls fit a day: a quarter of the free time, and one even on a short day."""
+    return min(MAX_RECALLS, max(1, int(RECALL_SHARE * free) // RECALL_MINUTES)) if free >= 60 else 0
+
+
+def _recall_blocks(conn: sqlite3.Connection, free: int, now: datetime | None) -> list[tuple[str, dict]]:
+    """[(reason, block fields)] for the topic recalls that are due, the oldest first."""
+    room = recall_room(free)
+    out = []
+    for topic in topics_due(conn, _local(now))[:room] if room else []:
+        late = topic["days_overdue"]
+        since = "due today" if not late else f"due for {late} day{'' if late == 1 else 's'}"
+        fields = {"subject_id": topic["subject_id"], "subject": topic["subject"]}
+        out.append(
+            (
+                f"{topic['next_recall']} recall, {since}",
+                {**fields, "node_id": topic["node_id"], "topic": topic["title"]},
+            )
+        )
+    return out
+
+
 def _build_plan_minutes(
     conn: sqlite3.Connection,
     free: int,
@@ -247,6 +277,10 @@ def _build_plan_minutes(
     if due > 0 and cap >= REVIEW_MIN and clock.seek(REVIEW_MIN):
         place("review", min(clock.room, max(REVIEW_MIN, min(due, cap))), f"{due} cards due")
 
+    for reason, topic_fields in _recall_blocks(conn, free, now):
+        if clock.seek(RECALL_MINUTES):
+            place("revision", RECALL_MINUTES, reason, **topic_fields)
+
     if revising:
         notes.append(LAST_60_NOTE)
         if _mock_today(conn, today):
@@ -273,6 +307,7 @@ def _build_plan_minutes(
     first = _todays_intention(conn, now, titles)
     if first:
         place_study(focus, "your intention from last evening", subject_id=first, subject=titles[first])
+    topics = []
     if not revising:
         topics, plan_notes = _exam_plan_topics(conn, today)
         notes += plan_notes
@@ -295,6 +330,20 @@ def _build_plan_minutes(
                 left -= placed
                 if 0 < left < MIN_TOPIC_BLOCK:
                     break
+    for item in _week_plan_topics(conn, today, revising, {t.node_id for t in topics}):
+        left = item.minutes
+        while left >= MIN_STUDY_BLOCK:
+            placed = place_study(
+                left if left < focus + MIN_STUDY_BLOCK else focus,
+                "from your weekly plan",
+                subject_id=item.subject_id,
+                subject=item.subject,
+                node_id=item.node_id,
+                topic=item.title if item.title != item.subject else None,
+            )
+            if not placed:
+                break
+            left -= placed
     i = 1 if first and len(picks) > 1 and picks[0][0] == first else 0
     while picks:
         sid, reason = picks[i % len(picks)]
