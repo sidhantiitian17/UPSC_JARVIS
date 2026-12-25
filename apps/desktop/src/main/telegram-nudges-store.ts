@@ -4,17 +4,21 @@ import { normalizeTelegramNudgeSettings, type TelegramNudgeSettings } from './te
 
 export type StoredTelegramNudgePrefs = TelegramNudgeSettings & {
   timeIst: string
+  lastSentDay: string | null
 }
 
 const FILE_NAME = 'telegram-nudges.json'
 const VALID_TIME = /^([01]\d|2[0-3]):[0-5]\d$/
+const VALID_DAY = /^\d{4}-\d{2}-\d{2}$/
 
 export function normalizeTelegramNudgePrefs(raw: unknown): StoredTelegramNudgePrefs {
   const base = normalizeTelegramNudgeSettings(raw)
   const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
   const timeIst =
     typeof obj.timeIst === 'string' && VALID_TIME.test(obj.timeIst) ? obj.timeIst : '08:00'
-  return { ...base, timeIst }
+  const lastSentDay =
+    typeof obj.lastSentDay === 'string' && VALID_DAY.test(obj.lastSentDay) ? obj.lastSentDay : null
+  return { ...base, timeIst, lastSentDay }
 }
 
 /** Stores ONLY non-secret Telegram nudge preferences in userData; bot token stays in safeStorage. */

@@ -221,7 +221,7 @@ describe('telegram phone nudges (M13.8)', () => {
     }
   })
 
-  it('persists non-secret prefs across restart while keeping bot token encrypted only', async () => {
+  it('persists non-secret prefs and lastSentDay across restart while keeping bot token encrypted only', async () => {
     const { createTelegramNudgeStore } = await import('./telegram-nudges-store')
     const tg = await startFakeTelegram()
     try {
@@ -235,20 +235,89 @@ describe('telegram phone nudges (M13.8)', () => {
 
       // Simulate restart with fresh store/service/scheduler instances.
       const secrets2 = createSecretStore({ dir, safeStorage: fakeSafeStorage(true) })
-      const loaded = createTelegramNudgeStore(dir).load()
-      expect(loaded).toEqual({ enabled: true, chatId: '123456789', timeIst: '07:30' })
+      const store2 = createTelegramNudgeStore(dir)
+      let loaded2 = store2.load()
+      expect(loaded2).toEqual({
+        enabled: true,
+        chatId: '123456789',
+        timeIst: '07:30',
+        lastSentDay: null
+      })
       const svc2 = createTelegramNudgeService({
         secretStore: secrets2,
         apiBase: tg.url,
-        initial: loaded
+        initial: loaded2
       })
       const sched2 = createTelegramNudgeScheduler({
         service: svc2,
         loadBlocks: async () => [{ kind: 'study', minutes: 45, subject: 'Economy' }],
-        timeIst: loaded.timeIst,
+        getTimeIst: () => loaded2.timeIst,
+        initialLastSentDay: loaded2.lastSentDay,
+        onSent: (day) => {
+          loaded2 = store2.save({ ...loaded2, lastSentDay: day })
+        },
         now: () => new Date('2026-12-25T02:00:00Z') // 07:30 IST
       })
       expect(await sched2.tick()).toBe(true)
+      expect(tg.requests).toHaveLength(1)
+      expect(store2.load().lastSentDay).toBe('2026-12-25')
+
+      // Simulate a second restart on the same IST day: must NOT double-send.
+      const secrets3 = createSecretStore({ dir, safeStorage: fakeSafeStorage(true) })
+      const store3 = createTelegramNudgeStore(dir)
+      const loaded3 = store3.load()
+      const svc3 = createTelegramNudgeService({
+        secretStore: secrets3,
+        apiBase: tg.url,
+        initial: loaded3
+      })
+      let current = new Date('2026-12-25T03:00:00Z') // 08:30 IST same day
+      const sched3 = createTelegramNudgeScheduler({
+        service: svc3,
+        loadBlocks: async () => [{ kind: 'study', minutes: 45, subject: 'Economy' }],
+        getTimeIst: () => loaded3.timeIst,
+        initialLastSentDay: loaded3.lastSentDay,
+        onSent: (day) => {
+          store3.save({ ...loaded3, lastSentDay: day })
+        },
+        now: () => current
+      })
+      expect(await sched3.tick()).toBe(false)
+      expect(tg.requests).toHaveLength(1)
+
+      // Next IST day should send again.
+      current = new Date('2026-12-26T02:00:00Z') // 07:30 IST next day
+      expect(await sched3.tick()).toBe(true)
+      expect(tg.requests).toHaveLength(2)
+      expect(store3.load().lastSentDay).toBe('2026-12-26')
+    } finally {
+      await tg.close()
+    }
+  })
+
+  it('applies updated timeIst immediately without restarting the scheduler', async () => {
+    const tg = await startFakeTelegram()
+    try {
+      const { store } = tempStore(true)
+      const svc = createTelegramNudgeService({
+        secretStore: store,
+        apiBase: tg.url,
+        initial: { enabled: true, chatId: '123456789' }
+      })
+      svc.setToken(FAKE_TOKEN)
+
+      let timeIst = '09:00'
+      const current = new Date('2026-12-25T02:30:00Z') // 08:00 IST
+      const scheduler = createTelegramNudgeScheduler({
+        service: svc,
+        loadBlocks: async () => [{ kind: 'study', minutes: 50, subject: 'History' }],
+        getTimeIst: () => timeIst,
+        now: () => current
+      })
+
+      expect(await scheduler.tick()).toBe(false) // before 09:00 IST
+      timeIst = '08:00'
+      expect(await scheduler.tick()).toBe(true) // takes effect immediately
       expect(tg.requests).toHaveLength(1)
     } finally {
       await tg.close()

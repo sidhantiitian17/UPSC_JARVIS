@@ -36,7 +36,11 @@ const register: MainExtension = ({ handle, api }) => {
   const scheduler = createTelegramNudgeScheduler({
     service,
     loadBlocks,
-    timeIst: prefs.timeIst
+    getTimeIst: () => prefs.timeIst,
+    initialLastSentDay: prefs.lastSentDay,
+    onSent: (day) => {
+      prefs = store.save({ ...prefs, lastSentDay: day })
+    }
   })
 
   const statusDto = (): TelegramNudgeStatusDto => {
@@ -51,7 +55,8 @@ const register: MainExtension = ({ handle, api }) => {
 
   handle('status', () => statusDto())
   handle('save', (_window, next) => {
-    prefs = store.save(next)
+    const nextObj = next && typeof next === 'object' ? (next as Record<string, unknown>) : {}
+    prefs = store.save({ ...nextObj, lastSentDay: prefs.lastSentDay })
     service.updateSettings(prefs)
     if (prefs.enabled) scheduler.start()
     else scheduler.stop()
