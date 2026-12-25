@@ -1,10 +1,12 @@
 import hashlib
 import json
+import ssl
 from datetime import datetime
 from pathlib import Path
 
 import httpx
 import pytest
+import truststore
 from fastapi.testclient import TestClient
 
 from jarvis.app import create_app
@@ -79,6 +81,33 @@ def test_bad_response_leaves_nothing(client, tmp_path, monkeypatch, status, body
     assert client.post(PATH, headers=H, json={"url": NCERT}).status_code == 502
     assert client.calls == [NCERT]
     assert not list(tmp_path.rglob("*.pdf"))
+
+
+def test_ncert_uses_system_trust(client, monkeypatch):
+    init = httpx.HTTPTransport.__init__
+    contexts = []
+
+    def capture(self, *args, **kwargs):
+        contexts.append(kwargs.get("verify"))
+        init(self, *args, **kwargs)
+
+    monkeypatch.setattr(httpx.HTTPTransport, "__init__", capture)
+    assert client.post(PATH, headers=H, json={"url": NCERT}).status_code == 200
+    (context,) = contexts
+    assert isinstance(context, truststore.SSLContext)
+    assert context.verify_mode == ssl.CERT_REQUIRED
+    assert context.check_hostname
+
+
+def test_ncert_certificate_failure_stops_download(client, monkeypatch, tmp_path):
+    def reject(self, request):
+        client.calls.append(str(request.url))
+        raise httpx.ConnectError("CERTIFICATE_VERIFY_FAILED", request=request)
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", reject)
+    assert client.post(PATH, headers=H, json={"url": NCERT}).status_code == 502
+    assert client.calls == [NCERT]
+    assert not list((tmp_path / "official").iterdir())
 
 
 def test_byte_limit(client, monkeypatch, tmp_path):

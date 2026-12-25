@@ -3,6 +3,7 @@
 import hashlib
 import re
 import shutil
+import ssl
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -10,6 +11,7 @@ from tempfile import mkdtemp
 from uuid import uuid4
 
 import httpx
+import truststore
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -52,11 +54,12 @@ def source_for(url: str) -> str:
     raise HTTPException(422, "Use a direct PDF in an approved official directory.")
 
 
-def fetch(url: str, destination: Path) -> str:
+def fetch(url: str, destination: Path, source: str) -> str:
     digest = hashlib.sha256()
+    verify = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT) if source == "NCERT" else True
     deadline = time.monotonic() + 60
     with (
-        httpx.Client(trust_env=False, follow_redirects=False, timeout=10) as client,
+        httpx.Client(verify=verify, trust_env=False, follow_redirects=False, timeout=10) as client,
         client.stream("GET", url, headers={"Accept-Encoding": "identity"}) as response,
     ):
         if response.status_code != 200 or response.headers.get("content-encoding", "identity") != "identity":
@@ -91,7 +94,7 @@ def build_router(state: AppState) -> APIRouter:
             stage = Path(mkdtemp(dir=root))
             folder = root / uuid4().hex
             name = source + ".pdf"
-            sha = fetch(body.url, stage / name)
+            sha = fetch(body.url, stage / name, source)
             receipt = OfficialReceipt(
                 source=source,
                 url=body.url,
