@@ -290,7 +290,7 @@ describe('ReaderView', () => {
       </TimerContext.Provider>
     )
     expect(await screen.findByRole('alertdialog', { name: /time is up/i })).toBeInTheDocument()
-    expect(screen.getByText(/set your end bookmark/i)).toBeInTheDocument()
+    expect(screen.getByText(/highlighted finish card/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /next page/i })).toBeDisabled()
     expect(screen.getByRole('complementary', { name: /bookmarks/i })).toBeInTheDocument()
   })
