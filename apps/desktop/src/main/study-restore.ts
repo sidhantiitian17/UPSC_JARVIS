@@ -112,6 +112,8 @@ export function createRestoreFlow<Context>(deps: FlowDeps<Context>) {
       if (!isLocalFilePath(archive, '.zip')) return { kind: 'invalid' }
       const inspected = await deps.inspect(archive)
       if (inspected.kind !== 'preview') return { kind: inspected.kind }
+      if (inspected.preview.schema_version > inspected.preview.current_schema_version)
+        return { kind: 'invalid' }
       const output = await deps.chooseOutput(context)
       if (!output) return { kind: 'cancelled' }
       if (!isLocalFilePath(output, '.db')) return { kind: 'invalid' }

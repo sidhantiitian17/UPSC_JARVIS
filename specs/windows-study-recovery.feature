@@ -1,0 +1,17 @@
+Feature: Windows study recovery rehearsal
+  Scenario: Prepare an installer without releasing one
+    Given a Windows x64 Python 3.12 checkout and a new stage
+    When packaging freezes the sidecar and stages the approved configuration
+    Then migrations and sqlite-vec are present and static preflight must pass
+    And the installer still refuses without independent pins and clean-machine acceptance
+
+  Scenario: Recover in a second profile
+    Given a native export to a private ZIP
+    When a fresh desktop restores the archive outside its profile
+    Then only a new database is published and a repeat restore refuses overwrite
+    And Windows device aliases and a future schema cannot reach confirmation
+
+  Scenario: Ship only the locked public certificate bundle
+    Given the PyInstaller trust store is at the exact certifi bundle path
+    Then only the reviewed public bundle digest passes inventory
+    And a changed bundle or any other PEM is refused
