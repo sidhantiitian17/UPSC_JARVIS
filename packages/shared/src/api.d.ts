@@ -347,6 +347,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ask/related-books": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Related Books */
+        get: operations["related_books_ask_related_books_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/coach/ask": {
         parameters: {
             query?: never;
@@ -8121,6 +8138,12 @@ export interface components {
             chat_id?: string | null;
             /** Question */
             question: string;
+            /**
+             * Related Only
+             * @description Unsaved offline related passage search.
+             */
+            related_only?: boolean;
+            related_scope?: components["schemas"]["RelatedScope"] | null;
         };
         /** AskPassage */
         AskPassage: {
@@ -15308,6 +15331,24 @@ export interface components {
             /** Digest */
             digest: string;
         };
+        /** RelatedBook */
+        RelatedBook: {
+            /** Book Sha256 */
+            book_sha256: string;
+            /** Document Id */
+            document_id: number;
+            /** Page Count */
+            page_count: number;
+            /** Title */
+            title: string;
+        };
+        /** RelatedBooks */
+        RelatedBooks: {
+            /** Books */
+            books: components["schemas"]["RelatedBook"][];
+            /** Truncated */
+            truncated: boolean;
+        };
         /** RelatedOut */
         RelatedOut: {
             /**
@@ -15336,6 +15377,17 @@ export interface components {
             source_id: string;
             /** Url */
             url: string;
+        };
+        /** RelatedScope */
+        RelatedScope: {
+            /** Book Sha256 */
+            book_sha256: string;
+            /** Document Id */
+            document_id: number;
+            /** First Page */
+            first_page: number;
+            /** Last Page */
+            last_page: number;
         };
         /** RelatedTarget */
         RelatedTarget: {
@@ -19778,6 +19830,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    related_books_ask_related_books_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelatedBooks"];
                 };
             };
         };
