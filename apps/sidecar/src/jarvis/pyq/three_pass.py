@@ -13,7 +13,7 @@ from jarvis.library.service import LibraryError, get_document
 from jarvis.library.source_proof import verify_exact_chunks
 from jarvis.pyq import practice, sources
 from jarvis.pyq.provenance import question_revision
-from jarvis.pyq.service import PyqError, get_question
+from jarvis.pyq.service import PyqError, get_question, reported
 
 DELAYS = (0, 24, 48, 72)
 
@@ -69,6 +69,8 @@ def _source_fingerprint(conn: sqlite3.Connection, chunk_id: int) -> tuple[dict, 
 
 def _stage(conn: sqlite3.Connection, row: sqlite3.Row, now: datetime) -> str:
     qid = row["pyq_id"]
+    if reported(conn, qid):
+        return "invalidated"
     if row["invalidated"] or question_revision(get_question(conn, qid)) != row["revision"]:
         return "invalidated"
     if now < datetime.fromisoformat(row["updated_at"]):

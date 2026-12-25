@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from jarvis import __version__
 from jarvis.llm.providers import build_providers
 from jarvis.routers import agent_control as agent_control_router
-from jarvis.routers import antigravity_pair
+from jarvis.routers import antigravity_pair, platform_status
 from jarvis.routers import archive_association as archive_association_router
 from jarvis.routers import coach as coach_router
 from jarvis.routers import coverage as coverage_router
@@ -104,6 +104,7 @@ def create_app(
     app.include_router(interview_turn_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(speech_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(settings_router.build_router(state), dependencies=[Depends(require_token)])
+    app.include_router(platform_status.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(lecture_search_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(library_router.build_router(state), dependencies=[Depends(require_token)])
     app.include_router(transcript_router.build_router(state), dependencies=[Depends(require_token)])

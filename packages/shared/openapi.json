@@ -16666,6 +16666,37 @@
         "title": "PendingOut",
         "type": "object"
       },
+      "PendingReport": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "pyq",
+              "card",
+              "digest",
+              "answer"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "target": {
+            "maxLength": 8192,
+            "minLength": 1,
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "target",
+          "id"
+        ],
+        "title": "PendingReport",
+        "type": "object"
+      },
       "PlaceAdd": {
         "additionalProperties": false,
         "properties": {
@@ -16929,6 +16960,54 @@
           "notes"
         ],
         "title": "PlanOut",
+        "type": "object"
+      },
+      "PlatformStatus": {
+        "properties": {
+          "limits": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Limits",
+            "type": "object"
+          },
+          "reports": {
+            "items": {
+              "$ref": "#/components/schemas/PendingReport"
+            },
+            "title": "Reports",
+            "type": "array"
+          },
+          "today": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Today",
+            "type": "object"
+          },
+          "usage": {
+            "items": {
+              "$ref": "#/components/schemas/UsageRow"
+            },
+            "title": "Usage",
+            "type": "array"
+          },
+          "versions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Versions",
+            "type": "object"
+          }
+        },
+        "required": [
+          "usage",
+          "limits",
+          "today",
+          "reports",
+          "versions"
+        ],
+        "title": "PlatformStatus",
         "type": "object"
       },
       "Point": {
@@ -27740,6 +27819,44 @@
         "title": "UpscNoticeImportOut",
         "type": "object"
       },
+      "UsageRow": {
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "day": {
+            "title": "Day",
+            "type": "string"
+          },
+          "hits": {
+            "title": "Hits",
+            "type": "integer"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          },
+          "tokens": {
+            "title": "Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "provider",
+          "task",
+          "calls",
+          "hits",
+          "tokens"
+        ],
+        "title": "UsageRow",
+        "type": "object"
+      },
       "Use": {
         "additionalProperties": false,
         "properties": {
@@ -28214,6 +28331,32 @@
           "removed_dates"
         ],
         "title": "Withdrawn",
+        "type": "object"
+      },
+      "WrongItem": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "pyq",
+              "card",
+              "digest",
+              "answer"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "target": {
+            "maxLength": 8192,
+            "minLength": 1,
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "target"
+        ],
+        "title": "WrongItem",
         "type": "object"
       },
       "Yesterday": {
@@ -44252,6 +44395,102 @@
         "tags": [
           "planner"
         ]
+      }
+    },
+    "/platform": {
+      "get": {
+        "operationId": "platform_status_platform_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Platform Status"
+      }
+    },
+    "/platform/reports": {
+      "post": {
+        "operationId": "report_wrong_platform_reports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WrongItem"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report Wrong"
+      }
+    },
+    "/platform/reports/{report_id}/fixed": {
+      "post": {
+        "operationId": "mark_fixed_platform_reports__report_id__fixed_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "title": "Report Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Mark Fixed Platform Reports  Report Id  Fixed Post",
+                  "type": "boolean"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Fixed"
       }
     },
     "/privacy/backup": {

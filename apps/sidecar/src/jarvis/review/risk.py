@@ -41,7 +41,8 @@ def risk_snapshot(conn: sqlite3.Connection, now: datetime | None = None) -> dict
     groups = defaultdict(list)
     for row in conn.execute(
         "select k.question_id,k.subject_id,k.state_json,k.due,q.source "
-        "from card k join question q on q.id=k.question_id left join chunk c on c.id=q.source_chunk_id "
+        "from practice_card k "
+        "join question q on q.id=k.question_id left join chunk c on c.id=q.source_chunk_id "
         f"where k.suspended=0 and q.status='active' and ({REVIEW_EVIDENCE}) order by k.id"
     ):
         if not _manual_source_valid(conn, row["question_id"]):

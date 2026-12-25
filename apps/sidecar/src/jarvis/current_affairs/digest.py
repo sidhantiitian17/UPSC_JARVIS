@@ -267,7 +267,7 @@ def day_bounds(first: date, last: date) -> tuple[str, str]:
 def newest_day(conn: sqlite3.Connection, sources: dict[str, Source]) -> date | None:
     marks = ",".join("?" * len(sources))
     newest = conn.execute(
-        f"select max(published_at) from current_affairs_entry where source_id in ({marks})", tuple(sources)
+        f"select max(published_at) from practice_headline where source_id in ({marks})", tuple(sources)
     ).fetchone()[0]
     return datetime.fromisoformat(newest).astimezone(IST).date() if newest else None
 
@@ -277,7 +277,7 @@ def headlines(
 ) -> list[Headline]:
     marks = ",".join("?" * len(sources))
     rows = conn.execute(
-        "select source_id,url_key,url,title,published_at from current_affairs_entry "
+        "select source_id,url_key,url,title,published_at from practice_headline "
         f"where source_id in ({marks}) and published_at>=? and published_at<? "
         "order by published_at desc,url_key,source_id limit ?",
         (*sources, *day_bounds(first, last), limit),
