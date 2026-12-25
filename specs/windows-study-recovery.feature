@@ -15,3 +15,7 @@ Feature: Windows study recovery rehearsal
     Given the PyInstaller trust store is at the exact certifi bundle path
     Then only the reviewed public bundle digest passes inventory
     And a changed bundle or any other PEM is refused
+
+  Scenario: Explain the installer hold
+    When the Windows build refuses an unverified installer
+    Then its repository documentation link resolves to the Windows rehearsal and pending release checks
