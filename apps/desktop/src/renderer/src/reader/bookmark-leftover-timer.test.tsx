@@ -72,7 +72,9 @@ it('sends the pauses of the focus block, an open one included, with the end book
     return { status: 404, body: null }
   })
   vi.stubGlobal('jarvis', { api })
-  const state = pause(start('focus', 3_000_000, Date.now() - 60_000), Date.now() - 30_000, 'user')
+  const now = Date.now()
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now) // a slow render must not lengthen the pause
+  const state = pause(start('focus', 3_000_000, now - 60_000), now - 30_000, 'user')
   render(
     <TimerContext.Provider value={{ ...timer('focus'), state }}>
       <BookmarkPanel documentId={7} page={5} focusedSeconds={900} />
@@ -87,5 +89,6 @@ it('sends the pauses of the focus block, an open one included, with the end book
     focused_seconds: 900,
     pauses: { user_count: 1, user_seconds: 30, idle_count: 0, idle_seconds: 0 }
   })
+  clock.mockRestore()
   vi.unstubAllGlobals()
 })

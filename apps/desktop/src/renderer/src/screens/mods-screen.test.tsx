@@ -120,3 +120,12 @@ it('turns safe mode on, and cannot undo the launch switch', async () => {
   expect(calls()).toEqual([['PUT', '/mod-packages/safe-mode', { on: true }]])
   await waitFor(() => expect(screen.getByRole('checkbox', { name: /safe mode/i })).toBeDisabled())
 })
+
+it('says before going back that each version has its own saved data', async () => {
+  const saving = { ...manifest, capabilities: ['storage' as const] }
+  vi.mocked(api).mockResolvedValue(view({ mods: [{ ...installed, manifest: saving }] }))
+  open()
+  expect(
+    await screen.findByText(/If you go back to 1\.0\.0, you see what it had saved/)
+  ).toBeVisible()
+})

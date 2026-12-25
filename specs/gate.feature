@@ -103,3 +103,22 @@ Feature: Recall gate question generation
     Then it uses exact source-span blanks and computes answer keys locally
     And the model is not called for scored recall
     And model-written application questions stay in their own unscored part
+
+  Scenario: Questions ask for more than numbers
+    Given a reading with names, terms, reasons and numbers
+    When the gate is built
+    Then the blanks are spread over the types of answer that the text offers
+    And numbers are not asked for in most questions when other types are available
+    And the text of chapter and section headings, chapter numbers and page numbers are never asked for
+
+  Scenario: Wrong options are of the same type as the answer
+    Then every wrong option comes from the pages read and has the same type as the answer
+    And a year is offered beside years, a percentage beside percentages and a name beside names
+    And no option is shown elsewhere in the question, and none is part of another option
+
+  Scenario: One dense page gets a gate
+    Given a reading that starts and ends on one page of dense text
+    When the gate is built
+    Then it holds questions made from that page
+    And long sentences may be asked about in separate parts, never twice in the same words
+    And fewer than 10 questions are practice only, as for any short reading

@@ -9,6 +9,11 @@ Feature: Tagging PYQs to syllabus nodes
     And if the model is unavailable a keyword match against node titles is used and labelled as such
     And a question without text cannot be tagged
 
+  Scenario: No topic fits
+    Given a question that none of the candidate topics fits
+    When the model answers "none"
+    Then nothing is suggested and the keyword match does not guess a topic
+
   Scenario: Only the owner's accepted tags count
     When the owner accepts a suggestion
     Then it becomes an accepted tag and a graph link from the PYQ to the node

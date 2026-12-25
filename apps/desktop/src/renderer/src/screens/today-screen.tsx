@@ -68,10 +68,14 @@ function ProgressCard({ g }: { g: GameProgress }): React.JSX.Element {
     <Card className="flex flex-col gap-2">
       <h2 className="text-xl font-semibold">Level {g.level}</h2>
       <p>{g.xp_total} XP</p>
+      {(g.xp_spent ?? 0) > 0 && (
+        <p className="text-xs text-muted">{g.xp_spent} XP used for Focus overrides.</p>
+      )}
       {(g.legacy_xp_total ?? 0) > 0 && (
         <p className="text-xs text-muted">
-          Includes {g.legacy_xp_total} recorded historical XP. Only source-checked passes count
-          toward verified minutes and the current streak.
+          {(g.xp_spent ?? 0) > 0 ? 'Before Focus overrides:' : 'Includes'} {g.legacy_xp_total}{' '}
+          recorded historical XP. Only source-checked passes count toward verified minutes and the
+          current streak.
         </p>
       )}
       <div

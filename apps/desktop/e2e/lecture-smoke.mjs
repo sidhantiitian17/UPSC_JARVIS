@@ -1,0 +1,162 @@
+/* eslint-disable @typescript-eslint/explicit-function-return-type -- plain Node script */
+// Linux smoke: after build, run from apps/sidecar with
+// uv run --managed-python node ../desktop/e2e/lecture-smoke.mjs [optional screenshot folder]
+import { execFileSync } from 'node:child_process'
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createRequire } from 'node:module'
+import { _electron as electron } from 'playwright-core'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const userData = mkdtempSync(path.join(tmpdir(), 'jarvis-lecture-smoke-'))
+const app = await electron.launch({
+  env: { ...process.env, JARVIS_SIDECAR_BIN: path.join(root, 'e2e', 'lecture_fixture.py') },
+  executablePath: createRequire(import.meta.url)('electron'),
+  args: [
+    root,
+    `--user-data-dir=${userData}`,
+    ...(process.platform === 'linux' ? ['--no-sandbox'] : [])
+  ],
+  cwd: root
+})
+try {
+  const win = await app.firstWindow()
+  win.setDefaultTimeout(10000)
+  await win.getByRole('link', { name: 'Focus Browser' }).click()
+  await app.evaluate(({ session }) => {
+    session.fromPartition('focus-browser').protocol.handle('https', (request) =>
+      request.url.includes('youtu.be/')
+        ? Response.redirect('https://www.youtube.com/watch?v=fixture0001')
+        : new Response(
+            request.url.includes('youtube.com')
+              ? `<title>Fundamental Rights</title><meta name="description" content="UPSC Polity">
+      <style>body{background:#183153;color:white;padding:35px;font:18px sans-serif}</style>
+      <div id="owner"><a href="/@study">Study fixture</a></div><h1>Fundamental Rights</h1>
+      <ytd-transcript-segment-renderer>Article 14 protects equality before the law.</ytd-transcript-segment-renderer>
+      <video></video>`
+              : `<style>body{padding:32px;background:#183153;color:white;font:18px sans-serif}button{padding:8px}article{margin-top:30px}</style>
+            <h1>Chat fixture</h1><textarea placeholder="Paste prompt"></textarea>
+            <button onclick="document.querySelector('article').hidden=false">Send</button>
+            <article hidden data-message-author-role="assistant"><p>Equality before the law</p>
+            <table><tr><th>Article</th><th>Right</th></tr>
+            <tr><td>14</td><td><p>Equality</p></td></tr></table>
+            <div>Part III</div></article>`,
+            { headers: { 'Content-Type': 'text/html' } }
+          )
+    )
+  })
+  const open = async (url) => {
+    const box = win.getByLabel('Study URL')
+    await box.fill(url)
+    await box.press('Enter')
+    await win.getByText('Page opened').waitFor()
+  }
+  const nativeId = await app.evaluate(({ BrowserWindow }) =>
+    String(BrowserWindow.getAllWindows()[0].getNativeWindowHandle().readUInt32LE())
+  )
+  const screenshot = (name) => {
+    if (process.argv[2])
+      execFileSync('import', ['-window', nativeId, path.join(process.argv[2], name + '.png')])
+  }
+  const click = (name) => win.getByRole('button', { name, exact: true }).click()
+  await open('https://youtu.be/fixture0001')
+  await win.getByText('@study', { exact: true }).waitFor()
+  await click('Check relevance')
+  await win.getByText(/Allow this source/).waitFor()
+  assert.equal(
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0].contentView.children.at(-1).webContents.isAudioMuted()
+    ),
+    true
+  )
+  screenshot('gate')
+  await click('Allow channel')
+  await win.getByText('Sources saved').waitFor()
+  await click('Check relevance')
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0]
+      .contentView.children.at(-1)
+      .webContents.executeJavaScriptInIsolatedWorld(1001, [
+        {
+          code: "const video=document.querySelector('video');let start=Date.now();Object.defineProperties(video,{currentTime:{get:()=>73+(Date.now()-start)/1000},paused:{value:false},readyState:{value:4}});true"
+        }
+      ])
+  )
+  await win.getByLabel('Syllabus node').selectOption({ index: 1 })
+  await win.getByLabel('Question').fill('What does Article 14 protect?')
+  await click('Ask AI')
+  await win.getByText('Equality before the law', { exact: true }).waitFor()
+  await win.getByLabel('Lecture note').fill('Article 14: equality before the law')
+  await click('Save to vault')
+  await win.getByText(/Saved at/).waitFor()
+  await win.getByText(/Watched: [1-9]/).waitFor()
+  assert.equal(
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0].contentView.children.at(-1).webContents.isAudioMuted()
+    ),
+    false
+  )
+  screenshot('lecture')
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0]
+      .contentView.children.at(-1)
+      .webContents.executeJavaScript("history.pushState(null,'','/watch?v=fixture0002')")
+  )
+  await win.getByText(/Playback is locked/).waitFor()
+  assert.equal(
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0].contentView.children.at(-1).webContents.isAudioMuted()
+    ),
+    true
+  )
+  await click('Close page')
+  await open('https://chatgpt.com/')
+  await win.getByLabel('Prompt').fill('Explain Article 14')
+  await click('Copy prompt')
+  assert.equal(await app.evaluate(({ clipboard }) => clipboard.readText()), 'Explain Article 14')
+  await click('Capture')
+  await win.getByText(/No visible reply/).waitFor()
+  // Simulate the human pressing Send on the fixture, outside the application bridge.
+  await app.evaluate(async ({ BrowserWindow }) => {
+    const guest = BrowserWindow.getAllWindows()[0].contentView.children.at(-1).webContents
+    guest.focus()
+    await guest.executeJavaScript("document.querySelector('textarea').focus()")
+    guest.paste()
+    const { x, y } = await guest.executeJavaScript(
+      "document.querySelector('button').getBoundingClientRect().toJSON()"
+    )
+    for (const type of ['mouseDown', 'mouseUp']) {
+      guest.sendInputEvent({
+        type,
+        x: Math.ceil(x) + 5,
+        y: Math.ceil(y) + 5,
+        button: 'left',
+        clickCount: 1
+      })
+    }
+  })
+  await click('Capture')
+  await win.getByText(/Captured. Review/).waitFor()
+  assert.equal(
+    await win.getByLabel('Captured Markdown').inputValue(),
+    [
+      'Equality before the law',
+      '',
+      '| Article | Right |',
+      '| --- | --- |',
+      '| 14 | Equality |',
+      '',
+      'Part III'
+    ].join('\n')
+  )
+  screenshot('assist')
+} catch (error) {
+  console.log((await app.windows()[0].locator('body').innerText()).slice(-900))
+  throw error
+} finally {
+  await app.close()
+  rmSync(userData, { recursive: true, force: true })
+}

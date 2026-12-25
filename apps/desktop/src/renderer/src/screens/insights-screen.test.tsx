@@ -96,6 +96,7 @@ function setup(res: Res, focus: object = FOCUS_OFF): void {
             queue: { due_now: 0, overdue: 0, remaining_today: 0, by_source: [] }
           }
         }
+      if (req.path === '/insights/week') return new Promise(() => undefined)
       if (req.path.startsWith('/focus/summary')) return { status: 200, body: focus }
       if (req.path === '/pyq/trends') return { status: 200, body: pyqTrends }
       if (req.path === '/pyq/drift') return { status: 200, body: pyqDrift }

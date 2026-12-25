@@ -1,3 +1,5 @@
+import { PlatformStatus } from './platform-status'
+import { ShortsToggle } from '../shorts-toggle'
 import { useCallback, useEffect, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { ApiError, getSettings, putSettings, testAi } from '../api/client'
@@ -22,6 +24,8 @@ type ProviderInfo = components['schemas']['ProviderInfo']
 type AiTestOut = components['schemas']['AiTestOut']
 
 function describeError(e: unknown): string {
+  if (e instanceof ApiError && e.status === 503)
+    return 'Local service unavailable. Check the engine status and retry.'
   const msg = e instanceof Error ? e.message : String(e)
   if (msg.includes('encryption-unavailable'))
     return 'Could not save the key: your system’s secure storage (encryption) is unavailable, so nothing was stored.'
@@ -536,6 +540,8 @@ export function SettingsScreen(): React.JSX.Element {
         </div>
       )}
 
+      <PlatformStatus key={reloads} />
+      <ShortsToggle />
       <section aria-labelledby="study-brain-heading" className="flex flex-col gap-4">
         <header className="border-l-4 border-accent py-1 pl-4">
           <h2 id="study-brain-heading" className="text-2xl font-semibold">

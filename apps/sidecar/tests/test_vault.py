@@ -188,11 +188,9 @@ def test_a_card_that_cannot_be_written_is_reported(tmp_path):
     client, vault = vault_setup(tmp_path)
     sid, _, _ = play(client, tmp_path, 3)
 
-    class NoCards(VaultWriter):
-        def write(self, rel, text):
-            if "/Cards/" in rel:
-                raise VaultError("refused")
-            return super().write(rel, text)
-
-    warning = mirror_after_gate(client.app.state.jarvis.conn, NoCards(vault, secrets=lambda: []), sid)
+    cards = vault / "JARVIS/Cards"
+    shutil.rmtree(cards)
+    cards.write_text("a file where the folder should be")
+    writer = VaultWriter(vault, secrets=lambda: [])
+    warning = mirror_after_gate(client.app.state.jarvis.conn, writer, sid)
     assert warning is not None and "card" in warning.lower()

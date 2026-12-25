@@ -1,0 +1,182 @@
+import { useLayoutEffect, useRef, useState } from 'react'
+import { useGate } from '../gate/gate-host'
+import { createMeter, type Estimate } from './vision'
+
+export type Frame = Estimate & { seconds: number }
+type CameraProps = { onFrames: (frames: Frame[]) => void }
+export function InterviewCamera({
+  question,
+  onFrames
+}: CameraProps & { question: number }): React.JSX.Element | null {
+  const { privacyPending, privacyUncertain, privacyRevision } = useGate()
+  if (privacyPending || privacyUncertain) return null
+  return <Camera key={question + ':' + privacyRevision} onFrames={onFrames} />
+}
+
+function Camera({ onFrames }: CameraProps): React.JSX.Element {
+  const frames = useRef<Frame[]>([])
+  const [consent, setConsent] = useState(false)
+  const [running, setRunning] = useState(false)
+  const [status, setStatus] = useState('')
+  const [estimate, setEstimate] = useState<Estimate | null>(null)
+  const video = useRef<HTMLVideoElement>(null)
+  const cleanup = useRef<() => void>(undefined)
+  function stop(): void {
+    frames.current = []
+    cleanup.current?.()
+    cleanup.current = undefined
+    setConsent(false)
+    setRunning(false)
+    setEstimate(null)
+    setStatus('')
+  }
+  useLayoutEffect(() => {
+    window.addEventListener('blur', stop)
+    return () => {
+      window.removeEventListener('blur', stop)
+      cleanup.current?.()
+    }
+  }, [])
+
+  async function start(): Promise<void> {
+    const api = window.jarvis?.ext?.['interview-camera']
+    const preview = video.current
+    if (!consent || !preview || cleanup.current) return
+    onFrames([])
+    setConsent(false)
+    setRunning(true)
+    setStatus('Preparing local camera…')
+    const id = crypto.randomUUID()
+    let stream: MediaStream | undefined
+    let detector: Awaited<ReturnType<typeof import('./vision-detector').createDetector>> | undefined
+    let active = true
+    function fail(): void {
+      if (!active) return
+      stop()
+      setStatus('Camera unavailable. Check local models and camera permission, or continue typing.')
+    }
+    let timer = setTimeout(fail, 20000)
+    cleanup.current = () => {
+      active = false
+      clearTimeout(timer)
+      stream?.getTracks().forEach((track) => track.stop())
+      preview.srcObject = null
+      void api?.cancel(id).catch(() => {})
+      detector?.close()
+    }
+    try {
+      const models = await api?.models()
+      if (!active) return
+      if (!api || !models || !(await api.start(id, true))) return fail()
+      if (!active) return
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 640 } },
+        audio: false
+      })
+      if (!active) {
+        stream.getTracks().forEach((track) => track.stop())
+        return
+      }
+      await api.cancel(id)
+      if (!active) return
+      stream.getVideoTracks()[0].onended = fail
+      preview.srcObject = stream
+      await preview.play()
+      if (!active) return
+      const { createDetector } = await import('./vision-detector')
+      if (!active) return
+      detector = await createDetector(models)
+      if (!active) {
+        detector.close()
+        return
+      }
+      clearTimeout(timer)
+      const measure = createMeter()
+      let last = -1
+      function tick(): void {
+        if (!active || !detector || !preview) return
+        try {
+          if (preview.readyState >= 2 && preview.currentTime !== last) {
+            last = preview.currentTime
+            const sample = detector.sample(preview)
+            const value = sample ? measure(sample) : null
+            setEstimate(value)
+            if (value) {
+              frames.current.push({ ...value, seconds: last })
+              if (frames.current.length > 240) frames.current.shift()
+            }
+            setStatus(
+              !sample
+                ? 'Keep face and shoulders in view.'
+                : value
+                  ? ''
+                  : 'Calibrating — sit upright and look into the lens.'
+            )
+          }
+          timer = setTimeout(tick, 250)
+        } catch {
+          fail()
+        }
+      }
+      tick()
+    } catch {
+      fail()
+    }
+  }
+
+  return (
+    <section
+      className="mt-4 space-y-2 rounded-lg border border-line p-3 text-sm"
+      aria-label="Camera practice"
+    >
+      <p>
+        Sit upright and look into the lens to calibrate. Video stays on this device and is never
+        saved. Stop camera to review estimates for this question.
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        {!running && (
+          <label>
+            <input
+              type="checkbox"
+              checked={consent}
+              onChange={(event) => setConsent(event.target.checked)}
+            />{' '}
+            Allow camera for this question
+          </label>
+        )}
+        <button
+          type="button"
+          className="rounded-lg border border-line px-3 py-2 hover:bg-surface-2 disabled:opacity-50"
+          disabled={!running && !consent}
+          onClick={
+            running
+              ? () => {
+                  onFrames(frames.current)
+                  stop()
+                }
+              : () => void start()
+          }
+        >
+          {running ? 'Stop camera' : 'Calibrate camera'}
+        </button>
+      </div>
+      <video hidden={!running} ref={video} muted playsInline className="max-h-40 rounded-lg" />
+      {status && <p role="status">{status}</p>}
+      {estimate && (
+        <div aria-label="Camera estimates" role="group">
+          <p>
+            Eye contact: {estimate.contact}% · Posture: {estimate.upright}% upright · Hand fidget:{' '}
+            {estimate.fidget === null ? 'Show wrists' : estimate.fidget + '%'}
+          </p>
+          <p>
+            Head pose: yaw {estimate.yaw}°, pitch {estimate.pitch}°, roll {estimate.roll}°
+          </p>
+          <p className="text-muted">
+            Estimates over visible samples. Wrist movement includes gestures. Angles are relative to
+            calibration.
+          </p>
+        </div>
+      )}
+    </section>
+  )
+}

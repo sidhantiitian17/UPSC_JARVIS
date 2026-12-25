@@ -12,7 +12,7 @@ from uuid import uuid4
 from jarvis.db.migrate import transaction
 from jarvis.pyq.explore import selection
 from jarvis.pyq.provenance import CHOICES, owner_answer, question_revision
-from jarvis.pyq.service import PyqError, get_question
+from jarvis.pyq.service import PyqError, get_question, reported
 from jarvis.pyq.service import _row as question_from_row
 
 _SECONDS_PER_ITEM = 72
@@ -38,7 +38,7 @@ def _eligible(q: dict) -> bool:
 
 def _read_question(conn: sqlite3.Connection, qid: str) -> dict | None:
     try:
-        return get_question(conn, qid)
+        return None if reported(conn, qid) else get_question(conn, qid)
     except (KeyError, json.JSONDecodeError):
         return None
 
@@ -217,7 +217,8 @@ def _custom_plan(
         conditions.append("p.status='verified' and p.answer_source='owner-verified' and p.answer is not null")
         where = " and ".join(conditions)
         for row in conn.execute(
-            f"{prefix}eligible as (select p.* from pyq p where {where}) "
+            f"{prefix}eligible as (select p.* from pyq p where {where} and not exists "
+            "(select 1 from platform_report where kind='pyq' and target=p.id)) "
             "select * from eligible order by year desc, number, id",
             args,
         ):
@@ -322,26 +323,36 @@ def _grade(conn: sqlite3.Connection, row: sqlite3.Row) -> dict:
 
 def finish(conn: sqlite3.Connection, rid: str) -> dict:
     with transaction(conn):
-        row = _row(conn, rid)
-        if row["finished_at"]:
-            return _view(row)
-        now = datetime.now(UTC)
-        missing = _missing_timing(row, json.loads(row["choices_json"]), now)
-        receipt = (
-            {
-                "status": "invalidated",
-                "invalidated_reason": "missing_timing",
-                "invalidated_items": missing,
-                "result": None,
-            }
-            if missing
-            else _grade(conn, row)
-        )
-        receipt.setdefault(
-            "status", "timed_out" if now >= datetime.fromisoformat(row["expires_at"]) else "finished"
-        )
-        conn.execute(
-            "update pyq_sectional set finished_at=?, receipt_json=? where id=?",
-            (now.isoformat(), json.dumps(receipt), rid),
-        )
-        return _view(_row(conn, rid))
+        return _finish_locked(conn, rid)
+
+
+def invalidate_reported(conn: sqlite3.Connection, qid: str) -> None:
+    run = active(conn)
+    if run and any(item["question_id"] == qid for item in run["items"]):
+        _finish_locked(conn, run["run_id"])
+
+
+def _finish_locked(conn: sqlite3.Connection, rid: str) -> dict:
+    row = _row(conn, rid)
+    if row["finished_at"]:
+        return _view(row)
+    now = datetime.now(UTC)
+    missing = _missing_timing(row, json.loads(row["choices_json"]), now)
+    receipt = (
+        {
+            "status": "invalidated",
+            "invalidated_reason": "missing_timing",
+            "invalidated_items": missing,
+            "result": None,
+        }
+        if missing
+        else _grade(conn, row)
+    )
+    receipt.setdefault(
+        "status", "timed_out" if now >= datetime.fromisoformat(row["expires_at"]) else "finished"
+    )
+    conn.execute(
+        "update pyq_sectional set finished_at=?, receipt_json=? where id=?",
+        (now.isoformat(), json.dumps(receipt), rid),
+    )
+    return _view(_row(conn, rid))

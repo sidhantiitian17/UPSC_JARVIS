@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sqlite3
 from datetime import UTC, datetime
 from functools import lru_cache
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from jarvis.db.migrate import transaction
+from jarvis.library import extract
+from jarvis.pyq import booklets
 from jarvis.pyq.segment import HOLD_FLAGS, text_flags
 
 NUMBER_FLAGS_KEY = "pyq_number_flags"
@@ -193,11 +197,48 @@ def update_question(
         if content_changed or (answer is not None and (answer or None) != current["answer"]):
             retire_practice_review(conn, qid)
         if content_changed:
+            conn.execute("delete from setting where key=?", ("pyq.compare." + qid,))
             conn.execute(
                 "delete from link where src_type='pyq' and src_id=? and dst_type='chunk' and kind='source'",
                 (qid,),
             )
     return get_question(conn, qid)
+
+
+def bundled(q: dict) -> bool:
+    key = booklets.booklet_id(q["year"], q["paper"])
+    return q["phase"] == "prelims" and key is not None and (
+        q["source_url"] in booklets.official_urls(key) or q["source_sha256"] == booklets.PAPERS[key][1]
+    )
+
+
+def require_page(conn: sqlite3.Connection, q: dict) -> None:
+    paper = booklets.booklet_id(q["year"], q["paper"])
+    if (
+        not paper
+        or q["source_url"] not in booklets.official_urls(paper)
+        or booklets.PAPERS[paper][1] != q["source_sha256"]
+        or not q["page"]
+    ):
+        raise PyqError("The source does not match the official booklet or lacks a page.")
+    database = conn.execute("pragma database_list").fetchone()[2]
+    if not database:
+        raise PyqError("A saved booklet is required.")
+    try:
+        data = booklets.read_cached_booklet(Path(database).parent, paper)
+        extract.extract_selected_pages(data, {q["page"]})
+    except (booklets.BookletUnavailable, extract.ExtractError) as exc:
+        raise PyqError("Open the matching official booklet page in the repair queue first.") from exc
+
+
+def comparison(q: dict) -> str:
+    fields = ("id", "number", "page", "stem", "options", "source_url", "source_sha256")
+    return hashlib.sha256(json.dumps([q[k] for k in fields]).encode()).hexdigest()
+
+
+def compared(conn: sqlite3.Connection, q: dict) -> bool:
+    row = conn.execute("select value_json from setting where key=?", ("pyq.compare." + q["id"],)).fetchone()
+    return bool(row and json.loads(row[0]) == comparison(q))
 
 
 def mark_verified(conn: sqlite3.Connection, qid: str) -> dict:
@@ -206,6 +247,10 @@ def mark_verified(conn: sqlite3.Connection, qid: str) -> dict:
         raise PyqError("A verified question needs a stem. Fix the text first.")
     if len(q["options"]) != 4 or not all(o.strip() for o in q["options"]):
         raise PyqError("A verified question needs four options, all filled in.")
+    if bundled(q):
+        if not compared(conn, q):
+            raise PyqError("Compare this exact question and option order in the repair queue first.")
+        require_page(conn, q)
     if HOLD_FLAGS & set(q["review_flags"]):
         raise PyqError("Compare this question with its booklet in the repair queue and save it there first.")
     if q["phase"] == "prelims" and q["page"] is None:
@@ -217,3 +262,9 @@ def mark_verified(conn: sqlite3.Connection, qid: str) -> dict:
         (datetime.now(UTC).isoformat(), qid),
     )
     return get_question(conn, qid)
+
+
+def reported(conn: sqlite3.Connection, qid: str) -> bool:
+    return conn.execute(
+        "select 1 from platform_report where kind='pyq' and target=?", (qid,)
+    ).fetchone() is not None

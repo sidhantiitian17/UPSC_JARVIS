@@ -61,7 +61,7 @@ import {
   PHONE_EXPORT_SAVE,
   writeNewRevisionFile
 } from './phone-revision-export'
-import { readPickedMainsOcrPdf } from './mains-ocr-pdf'
+import { readPickedMainsOcrFiles } from './mains-ocr-pdf'
 import { createFocusGuard } from './focus/focus-guard'
 import { readActiveWindow } from './focus/active-window'
 import { createPetService } from './pet/pet-service'
@@ -910,13 +910,12 @@ app.whenReady().then(() => {
     mainsOcrPickerBusy = true
     try {
       const result = await dialog.showOpenDialog(win, {
-        title: 'Choose your scanned answer PDF for local OCR',
-        properties: ['openFile'],
-        filters: [{ name: 'PDF documents', extensions: ['pdf'] }]
+        title: 'Choose answer photos or one PDF for local OCR',
+        properties: ['openFile', 'multiSelections'],
+        filters: [{ name: 'Answer photos or PDF', extensions: ['jpg', 'jpeg', 'png', 'pdf'] }]
       })
-      if (result.canceled || result.filePaths.length !== 1 || !ownerStillActive())
-        return { kind: 'cancelled' }
-      const chosen = await readPickedMainsOcrPdf(result.filePaths[0])
+      if (result.canceled || !ownerStillActive()) return { kind: 'cancelled' }
+      const chosen = await readPickedMainsOcrFiles(result.filePaths)
       return ownerStillActive() ? chosen : { kind: 'cancelled' }
     } catch {
       return { kind: 'unavailable' }
