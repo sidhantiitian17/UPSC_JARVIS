@@ -85,10 +85,29 @@ async function open() {
     },
     { zip, restored }
   )
-  for (let i = 0; i < 240 && !(await win.evaluate(() => window.jarvis.status())).ready; i++)
+  // The first renderer load can navigate while it is polled; a destroyed context means "not ready yet".
+  const sidecarReady = () =>
+    win.evaluate(() => window.jarvis.status()).then(
+      (status) => status.ready,
+      () => false
+    )
+  for (let i = 0; i < 240 && !(await sidecarReady()); i++)
     await new Promise((done) => setTimeout(done, 500))
-  assert.equal((await call('GET', '/health')).status, 200)
-  await new Promise((done) => setTimeout(done, 1000)) // a lecture list may still be put in place
+  // applyLectures() reloads the renderer after a switch so the lecture list matches the database in use,
+  // so wait until that reload has settled before asking the sidecar anything.
+  let healthy = false
+  for (let i = 0; i < 20 && !healthy; i++) {
+    healthy = await call('GET', '/health').then(
+      (response) => response.status === 200,
+      async () => {
+        await win.waitForLoadState('load').catch(() => undefined)
+        await new Promise((done) => setTimeout(done, 500))
+        return false
+      }
+    )
+  }
+  assert.ok(healthy, 'sidecar health after restart')
+  await new Promise((done) => setTimeout(done, 1000))
   await win.getByRole('navigation', { name: 'Main' }).waitFor({ timeout: 20000 })
 }
 async function privacy() {
