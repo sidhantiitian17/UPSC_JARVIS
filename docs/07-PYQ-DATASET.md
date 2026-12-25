@@ -269,7 +269,52 @@ saved PDF. Choose the new directory outside Git and shared or synced folders.
 The document has no scripts, forms, external links or resources. It shows Hindi
 and English unresolved numbers independently, with exact page/column references,
 the report digest, and local extracted regions. Unlocated/failed slots are not
-presented as text ready to verify. Manual comparison decisions for this lane
-are deliberately **not** recorded in the app. The report, PDF and database
-remain unchanged; this is only a private view for human inspection, not a
+presented as text ready to verify. This static view does not record manual comparison decisions; the separate companion queue below can do so. The report, PDF and database remain unchanged; this is only a private view for human inspection, not a
 change to the shipped corpus or an answer source.
+
+### Record bilingual, failed, and multi-page comparisons in the app
+
+The companion queue preserves the independent question number and language,
+all source page/column regions and the pinned edition. It does not flatten a
+cross-page or Hindi question into the legacy English single-page record.
+
+1. With the app closed and the exact saved booklet available, preview the
+   unresolved candidates in the same private report:
+
+   ```text
+   uv run --project apps/sidecar python -m jarvis.pyq.local_review --profile "/path/to/JARVIS-data" --report "/path/to/gs24-review/review.json" --queue-preview
+   ```
+
+2. Review the counts (eligible, preserved, conflicts), then run the same
+   command with `--queue-accept-digest <full accept_digest>` instead.
+   It inserts only new identities. Changed candidates and edition conflicts
+   never overwrite an existing record or its manual decision.
+3. Open **PYQ → Repair queue → Bilingual / multi-page review**. Filter English
+   or Hindi and review state, open the saved PDF, look at every cited page,
+   correct text and four choices in printed order, and confirm the manual
+   comparison. For a missing/failed row, defer or choose Needs correction, or
+   enter exact regions only if you independently locate it in the original.
+   The owner decision is distinct from parser status; reloading after a stale
+   decision is required.
+4. The companion records are local-only; they do not become scored practice
+   records or supply an official answer. The legacy owner-edited or verified
+   PYQ is untouched. These private records and decisions are **excluded from
+   study backups**. A restored study backup is not a full archive of this
+   private queue: re-import the authorized source and repeat the comparison
+   explicitly on the restored profile. Open the restored app once to establish
+   a fresh local consent generation, then close it before a CLI preview.
+   Previous receipts are revoked on queue/study-history deletion. No previous verified PYQ state is
+   changed. They can be erased using the separate privacy category without
+   deleting the original PDF/report or legacy questions. Keep your authorized
+   source locally if you need to stage a fresh review.
+
+Official question-paper locators:
+[Current papers](https://www.upsc.gov.in/exam-documents/question-papers/) and
+[Archived papers](https://www.upsc.gov.in/archived-exam-documents/question-papers/).
+UPSC's [website policy](https://cms.upsc.gov.in/website-policies/) requires
+permission for reproduction and appropriate attribution. A pinned link/hash
+is not permission or evidence that a PDF is present. Supply an authorized
+local copy for each missing paper; do not commit, distribute or upload any
+booklet or extracted text without permission. Only synthetic parser and
+queue proof has run for this lane; real 22-paper completeness and independent
+review remain unproven.

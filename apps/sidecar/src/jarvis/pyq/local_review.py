@@ -473,6 +473,10 @@ def main(argv: list[str] | None = None) -> int:
     actions.add_argument(
         "--unresolved-dir", type=Path, help="Export a private static unresolved review document"
     )
+    actions.add_argument(
+        "--queue-preview", action="store_true", help="Preview the independent companion queue"
+    )
+    actions.add_argument("--queue-accept-digest", help="Accept the full companion preview digest")
     args = parser.parse_args(argv)
     try:
         profile = _profile_path(args.profile)
@@ -480,12 +484,21 @@ def main(argv: list[str] | None = None) -> int:
         if not db.is_file() or db.is_symlink():
             raise PyqError("Choose an existing local JARVIS profile; no database was created.")
         payload = _read_report(args.report)
-        mode = "rw" if args.accept_digest is not None else "ro"
+        mode = "rw" if args.accept_digest is not None or args.queue_accept_digest is not None else "ro"
         with closing(sqlite3.connect(f"{db.as_uri()}?mode={mode}", uri=True, isolation_level=None)) as conn:
             conn.row_factory = sqlite3.Row
             conn.execute("pragma foreign_keys=on")
             conn.execute("pragma busy_timeout=5000")
-            if args.unresolved_dir is not None:
+            if args.queue_preview or args.queue_accept_digest is not None:
+                from jarvis.pyq import companion_review
+
+                if args.queue_preview:
+                    result = companion_review.preview_import(conn, profile, payload)
+                else:
+                    result = companion_review.accept_import(
+                        conn, profile, payload, accepted_digest=args.queue_accept_digest
+                    )
+            elif args.unresolved_dir is not None:
                 result = export_unresolved(conn, profile, payload, args.unresolved_dir)
             elif args.accept_digest is None:
                 result = preview(conn, profile, payload)

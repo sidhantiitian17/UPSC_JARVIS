@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { api } from '../../api/client'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
+import { CompanionReviewPanel } from './companion-review-panel'
 import {
   explain,
   getRepairQueue,
@@ -200,6 +201,7 @@ function RepairForm({
 }
 
 export function RepairPanel({ onBack }: { onBack: () => void }): React.JSX.Element {
+  const [companionOpen, setCompanionOpen] = useState(false)
   const [kind, setKind] = useState<RepairKind>('compare')
   const [after, setAfter] = useState<string | undefined>()
   const [turn, setTurn] = useState(0)
@@ -242,11 +244,22 @@ export function RepairPanel({ onBack }: { onBack: () => void }): React.JSX.Eleme
     }
   }
 
+  if (companionOpen)
+    return (
+      <CompanionReviewPanel
+        onBack={() => {
+          setCompanionOpen(false)
+          setTurn((n) => n + 1)
+        }}
+      />
+    )
+
   return (
     <section className="flex max-w-6xl flex-col gap-4">
       <header className="flex flex-wrap items-center gap-3">
         <Button onClick={onBack}>Back to PYQ Lab</Button>
         <h1 className="text-2xl font-semibold">Repair queue</h1>
+        <Button onClick={() => setCompanionOpen(true)}>Bilingual / multi-page review</Button>
       </header>
       <p className="text-sm text-muted">
         Compare each question with its booklet. Saving marks it reviewed, not verified. Use Mark
