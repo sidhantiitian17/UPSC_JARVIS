@@ -1,7 +1,12 @@
 """The owner's study AI switch: mode, offline switch, online consent, limits and image-capable providers.
 
 Everything here is a read or write of one `setting` row. The gateway asks it before every provider call,
-so turning the switch off also stops a request that is part-way down its fallback ladder.
+so changing a switch also stops a request that is part-way down its fallback ladder.
+
+M16.6 safe default (owner decision pending): mode "off" is the kill switch for every AI and speech
+call, local ones included. The offline switch is local-only degradation instead: a model on this
+computer may still answer, but nothing online or forwarding is used and non-AI network work stops.
+No model is bundled; with no local model ready, features give their no-AI result.
 """
 
 from __future__ import annotations
@@ -24,7 +29,8 @@ MAX_DAILY_LIMIT = 100_000
 Mode = Literal["off", "local", "online"]
 
 # These carry their own approval (per call, or the agent's own consent) or send only a synthetic ping,
-# so the study mode's local/online choice does not apply. Off, offline and daily limits still stop them.
+# so the study mode's local/online choice does not apply. Off, offline (unless truly local) and
+# daily limits still stop them.
 PER_CALL_APPROVAL = frozenset({"ping", "study_coach_reply", "agent_control"})
 
 LEAVES_THIS_PC = (
@@ -46,7 +52,8 @@ PROVIDER_NOTICE = (
 
 REASONS = {
     "off": "Study AI is switched off in Settings.",
-    "offline": "The offline switch is on, so no AI or speech request was sent.",
+    "offline": "The offline switch is on, so only a model on this computer can be used and nothing "
+    "was sent online.",
     "consent_required": "Online study AI needs your consent in Settings before anything is sent.",
     "no_provider": "No AI model is set up for this. Add a local model, a free router or a Gemini key in "
     "Settings.",
@@ -118,7 +125,13 @@ def save(conn: sqlite3.Connection, data: PolicyData) -> None:
 
 
 def blocked_reason(data: PolicyData) -> str | None:
-    return "offline" if data.offline else "off" if data.mode == "off" else None
+    """The kill switch only. Offline degrades to local-only; it does not block a local model."""
+    return "off" if data.mode == "off" else None
+
+
+def network_blocked_reason(data: PolicyData) -> str | None:
+    """Non-AI network work (feeds, lecture search, downloads) stops while offline."""
+    return "offline" if data.offline else None
 
 
 def calls_today(conn: sqlite3.Connection) -> dict[str, int]:
@@ -152,19 +165,37 @@ class GatewayPolicy:
     def blocked(self) -> str | None:
         return blocked_reason(self.data())
 
+    def offline(self) -> bool:
+        return self.data().offline
+
+    def network_blocked(self) -> str | None:
+        return network_blocked_reason(self.data())
+
     def online(self) -> bool:
         data = self.data()
         return (
-            blocked_reason(data) is None and data.mode == "online" and data.consent == self.consent_digest()
+            blocked_reason(data) is None
+            and not data.offline
+            and data.mode == "online"
+            and data.consent == self.consent_digest()
         )
 
     def consent_digest(self) -> str:
         return consent_digest(self._routing(), self._profile())
 
     def why_not_online(self) -> str:
-        return "consent_required" if self.data().mode == "online" and not self.online() else "local_only"
+        data = self.data()
+        if data.offline:
+            return "offline"
+        return "consent_required" if data.mode == "online" and not self.online() else "local_only"
 
     def allows(self, task: str, spec: ProviderSpec) -> bool:
+        data = self.data()
+        if data.mode == "off":
+            return False
+        if data.offline:
+            # A forwarding router on loopback is not local; only a literal-local model may answer.
+            return spec.allows_local_only
         return spec.allows_local_only or task in PER_CALL_APPROVAL or self.online()
 
     def within_limit(self, provider: str) -> bool:

@@ -124,7 +124,7 @@ def test_studied_topics_latest_first_without_a_syllabus_review(app):
     assert app.conn.execute("select max(reviewed) from syllabus_node").fetchone()[0] == 0
 
 
-@pytest.mark.parametrize("off", [{"mode": "off"}, {"offline": True}])
+@pytest.mark.parametrize("off", [{"mode": "off"}])  # offline+local: test_offline_switch.py
 def test_ai_off_gives_a_template_and_sends_nothing(app, off):
     app.local_model()
     app.session("made.councils", 1)

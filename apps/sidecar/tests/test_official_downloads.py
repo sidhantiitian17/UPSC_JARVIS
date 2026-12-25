@@ -81,6 +81,22 @@ def test_bad_response_leaves_nothing(client, tmp_path, monkeypatch, status, body
     assert not list(tmp_path.rglob("*.pdf"))
 
 
+def test_offline_switch_stops_official_downloads(client, tmp_path):
+    from jarvis.llm import policy
+
+    state = client.app.state.jarvis
+    policy.save(state.conn, policy.PolicyData(offline=True))
+    result = client.post(PATH, headers=H, json={"url": NCERT})
+    assert result.status_code == 503
+    assert "offline" in result.json()["detail"].lower()
+    assert client.calls == []
+    assert not list(tmp_path.rglob("*.pdf"))
+
+    policy.save(state.conn, policy.PolicyData(offline=False))
+    assert client.post(PATH, headers=H, json={"url": NCERT}).status_code == 200
+    assert client.calls == [NCERT]
+
+
 def test_byte_limit(client, monkeypatch, tmp_path):
     from jarvis.routers.ext import official_downloads
 

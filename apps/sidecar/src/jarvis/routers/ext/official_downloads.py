@@ -13,6 +13,7 @@ import httpx
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+from jarvis.llm import policy
 from jarvis.state import AppState
 
 MAX_BYTES = 50 * 1024 * 1024
@@ -81,6 +82,9 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.post("/official-downloads")
     def download(body: OfficialDownloadIn) -> OfficialReceipt:
+        # M16.6: downloads stop while the offline switch is on, like booklet downloads.
+        if reason := state.ai_policy.network_blocked():
+            raise HTTPException(503, policy.REASONS[reason])
         source = source_for(body.url)
         if state.data_dir is None:
             raise HTTPException(503, "No local download folder.")

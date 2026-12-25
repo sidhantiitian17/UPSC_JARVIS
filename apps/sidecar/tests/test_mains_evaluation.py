@@ -179,7 +179,7 @@ def test_odd_text_never_breaks_the_checks(text):
 # --- no AI ---------------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("policy", [{"mode": "off"}, {"mode": "local", "offline": True}])
+@pytest.mark.parametrize("policy", [{"mode": "off"}])  # offline+local: test_offline_switch.py
 def test_nothing_is_sent_when_ai_is_off(tmp_path, policy):
     model = Model()
     client = make(tmp_path, model)
