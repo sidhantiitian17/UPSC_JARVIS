@@ -13,6 +13,9 @@ import {
   type GateResult
 } from '../api/client'
 import { Button } from '../components/ui/button'
+import { useLocale } from '../i18n/locale-context'
+import { GATE_MESSAGES, type GateMessageKey } from '../i18n/screens/gate'
+import { screenText } from '../i18n/screens/types'
 import { petEvent } from '../lib/pet'
 import { SessionFlashcardsPanel } from './session-flashcards-panel'
 import { DueSupplementsPanel } from './due-supplements-panel'
@@ -34,21 +37,32 @@ type Phase =
   | 'skipped'
 type Confidence = 'G' | 'A' | 'R'
 
-const CONFIDENCE: { key: Confidence; label: string; hint: string; tone: string }[] = [
-  { key: 'G', label: 'Green', hint: 'sure', tone: 'border-success text-success' },
-  { key: 'A', label: 'Amber', hint: '50-50', tone: 'border-warning text-warning' },
-  { key: 'R', label: 'Red', hint: 'guess', tone: 'border-danger text-danger' }
+const CONFIDENCE: {
+  key: Confidence
+  labelKey: GateMessageKey
+  hintKey: GateMessageKey
+  tone: string
+}[] = [
+  { key: 'G', labelKey: 'confGreen', hintKey: 'confGreenHint', tone: 'border-success text-success' },
+  { key: 'A', labelKey: 'confAmber', hintKey: 'confAmberHint', tone: 'border-warning text-warning' },
+  { key: 'R', labelKey: 'confRed', hintKey: 'confRedHint', tone: 'border-danger text-danger' }
 ]
 
-function errorText(e: unknown): string {
+function errorText(e: unknown, fallback: string): string {
   if (e instanceof ApiError) {
     const d = (e.body as { detail?: unknown } | null)?.detail
     if (typeof d === 'string') return d
   }
-  return 'Something went wrong. Is the local service running?'
+  return fallback
 }
 
 export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.Element {
+  const { locale } = useLocale()
+  const tg = useCallback(
+    (key: GateMessageKey, vars?: Record<string, string | number>): string =>
+      screenText(GATE_MESSAGES, locale, key, vars),
+    [locale]
+  )
   const [phase, setPhase] = useState<Phase>('loading')
   const [gate, setGate] = useState<Gate | null>(null)
   const [questions, setQuestions] = useState<GateQuestion[]>([])
@@ -96,19 +110,19 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
         } else if (g.questions.length || g.practice_only_reason === 'changed_evidence') {
           setPhase('ready-to-score')
         } else {
-          setError('No questions are left in this gate.')
+          setError(tg('noQuestionsLeft'))
           setPhase('error')
         }
       })
       .catch((e) => {
         if (!alive) return
-        setError(errorText(e))
+        setError(errorText(e, tg('genericError')))
         setPhase('error')
       })
     return () => {
       alive = false
     }
-  }, [sessionId])
+  }, [sessionId, tg])
 
   const pick = useCallback((i: number) => {
     setChosen(i)
@@ -125,11 +139,11 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
         )
         setPhase('feedback')
       } catch (e) {
-        setError(errorText(e))
+        setError(errorText(e, tg('genericError')))
         setPhase('error')
       }
     },
-    [current, chosen, sessionId]
+    [current, chosen, sessionId, tg]
   )
 
   const finish = useCallback(async () => {
@@ -155,12 +169,12 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
           .catch(() => undefined)
       }
     } catch (e) {
-      setError(errorText(e))
+      setError(errorText(e, tg('genericError')))
       setPhase('error')
     } finally {
       scoring.current = false
     }
-  }, [sessionId])
+  }, [sessionId, tg])
 
   const next = useCallback(() => {
     setChosen(null)
@@ -304,7 +318,7 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
         setPhase('choose')
       }
     } catch (e) {
-      setError(errorText(e))
+      setError(errorText(e, tg('genericError')))
       setPhase('error')
     }
   }
@@ -316,7 +330,7 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
       setFreeSkip(true)
       setPhase('skipped')
     } catch (e) {
-      setError(errorText(e))
+      setError(errorText(e, tg('genericError')))
     }
   }
 
@@ -329,7 +343,7 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
       setFreeSkip(withoutPenalty)
       setPhase('skipped')
     } catch (e) {
-      setError(errorText(e))
+      setError(errorText(e, tg('genericError')))
       setPhase('error')
     }
   }
@@ -355,41 +369,45 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
       onKeyDown={onKey}
       role="dialog"
       aria-modal="true"
-      aria-label="Recall gate"
+      aria-label={tg('dialogAria')}
       className="study-gate-overlay fixed inset-0 z-50 flex flex-col overflow-auto bg-app-bg p-8"
     >
       <div inert={confirmSkip} className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6">
         <header className="flex items-center justify-between">
-          <h1 className="text-2xl font-semibold">Recall gate</h1>
+          <h1 className="text-2xl font-semibold">{tg('heading')}</h1>
           {answering && current && (
             <span className="text-sm text-muted">
-              Question {resumedCount + index + 1} of {resumedCount + questions.length}
+              {tg('questionProgress', {
+                current: resumedCount + index + 1,
+                total: resumedCount + questions.length
+              })}
             </span>
           )}
         </header>
 
-        {phase === 'loading' && <p role="status">Building your recall questions…</p>}
+        {phase === 'loading' && <p role="status">{tg('loading')}</p>}
 
         {answering && resumedCount > 0 && (
           <p className="text-sm text-muted">
-            {resumedCount}{' '}
             {resumedCount === 1
-              ? 'previously submitted answer stays saved.'
-              : 'previously submitted answers stay saved.'}
+              ? tg('resumedSingle', { count: resumedCount })
+              : tg('resumedPlural', { count: resumedCount })}
           </p>
         )}
 
         {phase === 'ready-to-score' && (
-          <section aria-label="Saved gate answers" className="flex flex-col items-start gap-3">
+          <section aria-label={tg('savedAnswersAria')} className="flex flex-col items-start gap-3">
             <p>
               {legacyPractice
-                ? 'Your saved answers are kept, but the original answer keys were not source checked. Finish this session as practice without grading more answers.'
+                ? tg('legacyPracticeText')
                 : changedEvidence
-                  ? 'The original question set changed. Saved answers remain, but this can only finish as practice.'
-                  : 'All remaining questions have saved answers. Scoring uses those answers as submitted.'}
+                  ? tg('changedEvidenceText')
+                  : tg('allSavedText')}
             </p>
             <Button variant="primary" onClick={() => void finish()}>
-              {legacyPractice || changedEvidence ? 'Finish saved practice' : 'Score saved answers'}
+              {legacyPractice || changedEvidence
+                ? tg('finishSavedPractice')
+                : tg('scoreSavedAnswers')}
             </Button>
           </section>
         )}
@@ -401,61 +419,46 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
             </div>
             <div className="flex gap-2">
               {(!gate || (gate.short_range && !questions.length)) && (
-                <Button onClick={() => void skipUnbuilt()}>Skip this gate</Button>
+                <Button onClick={() => void skipUnbuilt()}>{tg('skipThisGate')}</Button>
               )}
-              <Button onClick={() => onClose()}>Close</Button>
+              <Button onClick={() => onClose()}>{tg('close')}</Button>
             </div>
           </div>
         )}
 
         {gate?.mix && answering && (
-          <ul aria-label="How this check counts" className="text-sm text-muted">
+          <ul aria-label={tg('mixAria')} className="text-sm text-muted">
+            <li>{tg('mixReadLine', { total: resumedCount + questions.length })}</li>
+            <li>{tg('mixDueLine', { due: gate.mix.due_target })}</li>
             <li>
-              {resumedCount + questions.length} questions from the pages you just read: scored, pass
-              mark 70%.
-            </li>
-            <li>
-              Up to {gate.mix.due_target} related due cards: optional, count only for spaced review.
-            </li>
-            <li>
-              {gate.mix.application_target} application{' '}
-              {gate.mix.application_target === 1 ? 'question' : 'questions'} at the end: practice,
-              not scored.
+              {gate.mix.application_target === 1
+                ? tg('mixAppSingle', { count: gate.mix.application_target })
+                : tg('mixAppPlural', { count: gate.mix.application_target })}
             </li>
           </ul>
         )}
         {gate?.reported_removed === 1 && !changedEvidence && answering && (
-          <p className="text-sm text-muted">
-            The reported question is left out and the rest is still scored. Reporting another one
-            makes this gate practice only.
-          </p>
+          <p className="text-sm text-muted">{tg('reportedOneNote')}</p>
         )}
         {gate?.fallback_used && answering && (
           <p className="rounded-lg border border-warning p-2 text-sm text-warning">
-            This quiz includes questions built offline from source-text blanks, without sending
-            study text to online providers. It checks recall of the text, not factual or conceptual
-            mastery.
+            {tg('fallbackWarning')}
           </p>
         )}
         {changedEvidence && answering && (
-          <p className="text-sm text-muted">
-            The original question set changed. The remaining questions are practice only.
-          </p>
+          <p className="text-sm text-muted">{tg('changedRemainingNote')}</p>
         )}
         {gate?.short_range && !changedEvidence && answering && (
-          <p className="text-sm text-muted">
-            Fewer than 10 source-checked questions are available. You can practice, but this quiz
-            will not earn XP, coverage or review cards.
-          </p>
+          <p className="text-sm text-muted">{tg('shortRangeNote')}</p>
         )}
 
         {answering && current && (
-          <section aria-label="Question" className="flex flex-col gap-4">
+          <section aria-label={tg('questionAria')} className="flex flex-col gap-4">
             <p className="text-xl">{current.stem}</p>
             {current.interleaved && (
-              <p className="text-xs text-muted">Review question from earlier reading</p>
+              <p className="text-xs text-muted">{tg('interleavedLabel')}</p>
             )}
-            <div role="radiogroup" aria-label="Options" className="flex flex-col gap-2">
+            <div role="radiogroup" aria-label={tg('optionsAria')} className="flex flex-col gap-2">
               {current.options.map((opt, i) => (
                 <label
                   key={i}
@@ -476,18 +479,18 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
             </div>
 
             {phase === 'confidence' && (
-              <div role="group" aria-label="How sure are you?" className="flex items-center gap-2">
-                <span className="text-sm text-muted">How sure are you?</span>
+              <div role="group" aria-label={tg('howSureAria')} className="flex items-center gap-2">
+                <span className="text-sm text-muted">{tg('howSureLabel')}</span>
                 {CONFIDENCE.map((c) => (
                   <button
                     key={c.key}
                     type="button"
-                    aria-label={`${c.label}: ${c.hint}`}
+                    aria-label={`${tg(c.labelKey)}: ${tg(c.hintKey)}`}
                     onClick={() => void submit(c.key)}
                     className={`min-h-10 rounded-lg border px-4 font-semibold ${c.tone}`}
                   >
                     {c.key}
-                    <span className="ml-2 text-xs font-normal">{c.hint}</span>
+                    <span className="ml-2 text-xs font-normal">{tg(c.hintKey)}</span>
                   </button>
                 ))}
               </div>
@@ -497,8 +500,8 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
               <div className="flex flex-col gap-3 rounded-lg border border-line p-4">
                 <p data-testid="verdict" className="font-semibold">
                   {feedback.correct
-                    ? '✓ Correct'
-                    : `✕ Incorrect. Correct answer: ${current.options[feedback.answer_index]}`}
+                    ? tg('verdictCorrect')
+                    : tg('verdictIncorrect', { answer: current.options[feedback.answer_index] })}
                 </p>
                 {feedback.explanation && <p>{feedback.explanation}</p>}
                 {feedback.chunk_id != null &&
@@ -508,34 +511,31 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
                   <blockquote className="border-l-2 border-line pl-3 text-sm text-muted">
                     “{feedback.source_quote}”
                     <footer>
-                      Source: page {feedback.page}, paragraph {feedback.ordinal + 1}
+                      {tg('sourceFooter', { page: feedback.page, paragraph: feedback.ordinal + 1 })}
                     </footer>
                   </blockquote>
                 ) : (
-                  <p className="text-sm text-muted">Source page unavailable.</p>
+                  <p className="text-sm text-muted">{tg('sourceUnavailable')}</p>
                 )}
                 {gate?.composition_version === 'current-source-v2' && !current.interleaved && (
                   <DueSupplementsPanel key={`${sessionId}:${current.id}`} sessionId={sessionId} />
                 )}
                 <Button variant="primary" onClick={next}>
-                  {index + 1 >= questions.length ? 'See result' : 'Next question'}
+                  {index + 1 >= questions.length ? tg('seeResult') : tg('nextQuestion')}
                 </Button>
               </div>
             )}
 
             <div className="flex items-center gap-3 pt-2">
               <Button disabled={phase === 'submitting'} onClick={() => void report()}>
-                Report bad question
+                {tg('reportBadQuestion')}
               </Button>
               {phase !== 'feedback' && (
-                <Button onClick={() => setConfirmSkip(true)}>Emergency skip</Button>
+                <Button onClick={() => setConfirmSkip(true)}>{tg('emergencySkip')}</Button>
               )}
             </div>
             {phase === 'feedback' && feedback && !feedback.correct && (
-              <p className="text-xs text-muted">
-                A report now leaves this question out, but its saved answer still counts when the
-                pass is decided.
-              </p>
+              <p className="text-xs text-muted">{tg('reportAfterWrongNote')}</p>
             )}
           </section>
         )}
@@ -544,16 +544,16 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
           <>
             <ApplicationPanel part={application} />
             <Button variant="primary" onClick={() => void finish()}>
-              See scored result
+              {tg('seeScoredResult')}
             </Button>
           </>
         )}
 
-        {phase === 'finishing' && <p role="status">Scoring…</p>}
+        {phase === 'finishing' && <p role="status">{tg('scoring')}</p>}
 
         {phase === 'result' && result && (
           <section
-            aria-label="Gate result"
+            aria-label={tg('resultAria')}
             className="flex flex-col gap-4 rounded-card border border-line p-6"
           >
             {result.vault_warning && (
@@ -565,8 +565,8 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
               <>
                 <h2 className="text-xl font-semibold">
                   {result.evidence_status === 'practice_legacy'
-                    ? 'Saved practice'
-                    : 'Practice only'}
+                    ? tg('savedPracticeHeading')
+                    : tg('practiceOnlyHeading')}
                 </h2>
                 <p>
                   {result.evidence_status === 'practice_legacy'
@@ -575,11 +575,11 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
                       ? 'The original question set changed. Your saved answers do not earn a scored result.'
                       : `${result.correct} of ${result.total} source-text questions correct. At least 10 are needed for a scored check.`}
                 </p>
-                <p>No new XP, coverage or review cards.</p>
+                <p>{tg('noNewRewards')}</p>
               </>
             ) : historicalResult ? (
               <>
-                <h2 className="text-xl font-semibold">Historical result</h2>
+                <h2 className="text-xl font-semibold">{tg('historicalHeading')}</h2>
                 <p>
                   {priorProof
                     ? 'This result was recorded before full question fingerprints. Its outcome and XP are preserved, not newly verified.'
@@ -597,7 +597,9 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
                   source-text recall · {result.correct} of {result.total} correct · pass mark{' '}
                   {result.pass_mark}%
                 </p>
-                <h2 className="text-xl font-semibold">{result.passed ? 'Passed' : 'Not passed'}</h2>
+                <h2 className="text-xl font-semibold">
+                  {result.passed ? tg('passedHeading') : tg('notPassedHeading')}
+                </h2>
                 {result.score_note && (
                   <p>
                     {result.score_note === 'reported_left_out'
@@ -607,10 +609,10 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
                 )}
                 {result.passed ? (
                   <>
-                    <p>+{result.xp} XP for source-text recall.</p>
+                    <p>{tg('xpAwarded', { xp: result.xp })}</p>
                     {result.nodes.length > 0 && (
                       <div>
-                        <p className="text-sm text-muted">Coverage added for:</p>
+                        <p className="text-sm text-muted">{tg('coverageAddedFor')}</p>
                         <ul className="mt-1 flex flex-wrap gap-1">
                           {result.nodes.map((n) => (
                             <li key={n.id} className="rounded border border-line px-1.5 text-sm">
@@ -623,10 +625,10 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
                   </>
                 ) : (
                   <>
-                    <p>Coverage did not increase.</p>
+                    <p>{tg('coverageUnchanged')}</p>
                     {restudy.length > 0 ? (
                       <>
-                        <p>Revisit these source pages, then try again:</p>
+                        <p>{tg('revisitPages')}</p>
                         <ul className="flex flex-col gap-3">
                           {restudy.map((r) => (
                             <li
@@ -646,8 +648,8 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
                                 }
                               >
                                 {r.document_id === documentId
-                                  ? 'Open in reader'
-                                  : 'Open source book'}
+                                  ? tg('openInReader')
+                                  : tg('openSourceBook')}
                               </Button>
                             </li>
                           ))}
@@ -687,7 +689,7 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
                 : 'No coverage or XP was awarded, and tomorrow\u2019s gate will have double the questions.'}
             </p>
             <Button variant="primary" onClick={() => onClose()}>
-              Close
+              {tg('close')}
             </Button>
           </section>
         )}

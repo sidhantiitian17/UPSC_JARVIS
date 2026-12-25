@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { api, listChunks, listDocuments, type ChunkInfo, type LibraryDocument } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import { useLocale } from '../i18n/locale-context'
+import { OPINIONS_MESSAGES, type OpinionsMessageKey } from '../i18n/screens/opinions'
+import { screenText } from '../i18n/screens/types'
 import type { CheckedPassage } from '../reader/checked-source'
 
 const PATH = '/opinions'
@@ -22,12 +25,12 @@ type Review = {
   passage: CheckedPassage | null
 }
 const empty: Notes = { issue: '', pro: '', con: '', tradeoff: '', conclusion: '' }
-const labels: Record<Field, string> = {
-  issue: 'Opinion issue',
-  pro: 'Arguments for',
-  con: 'Arguments against',
-  tradeoff: 'Trade-off',
-  conclusion: 'Reasoned conclusion'
+const LABEL_KEYS: Record<Field, OpinionsMessageKey> = {
+  issue: 'fieldIssue',
+  pro: 'fieldPro',
+  con: 'fieldCon',
+  tradeoff: 'fieldTradeoff',
+  conclusion: 'fieldConclusion'
 }
 const fieldClass = 'mt-1 block w-full rounded border border-line bg-surface p-2 text-sm'
 const sha = /^[a-f0-9]{64}$/
@@ -82,13 +85,16 @@ function validDetail(d: Detail): boolean {
   )
 }
 
-function SourceEvidence({ passage }: { passage: CheckedPassage }): React.JSX.Element {
+function SourceEvidence({
+  passage,
+  evidenceMeta
+}: {
+  passage: CheckedPassage
+  evidenceMeta: string
+}): React.JSX.Element {
   return (
     <div className="space-y-1">
-      <p className="text-xs text-muted">
-        Verified local PDF {passage.document_id} · page {passage.page} · paragraph locator{' '}
-        {passage.chunk_id}
-      </p>
+      <p className="text-xs text-muted">{evidenceMeta}</p>
       <code className="block break-all text-xs text-muted">{passage.source_digest}</code>
       <blockquote className="whitespace-pre-wrap break-words text-sm">{passage.quote}</blockquote>
     </div>
@@ -96,6 +102,9 @@ function SourceEvidence({ passage }: { passage: CheckedPassage }): React.JSX.Ele
 }
 
 export function OpinionBank(): React.JSX.Element {
+  const { locale } = useLocale()
+  const to = (key: OpinionsMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(OPINIONS_MESSAGES, locale, key, vars)
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState<Summary[]>([])
   const [editor, setEditor] = useState(false)
@@ -134,9 +143,7 @@ export function OpinionBank(): React.JSX.Element {
       if (alive()) {
         setConfirmed(false)
         setReviewed(null)
-        setMessage(
-          'Could not verify or change this private entry. Reload it before retrying. Your editor text is unchanged.'
-        )
+        setMessage(to('errorVerify'))
       }
     } finally {
       lock.current = false
@@ -230,17 +237,13 @@ export function OpinionBank(): React.JSX.Element {
         throw Error('Wrong receipt')
       closeEditor()
       await reload(alive)
-      if (alive()) setMessage('Private owner opinion saved.')
+      if (alive()) setMessage(to('savedNotice'))
     })
   }
   return (
-    <Card role="region" aria-label="Private opinion bank" className="space-y-3">
-      <h2 className="text-xl font-semibold">Private opinion bank</h2>
-      <p className="text-sm text-muted">
-        Record your own reasoning for Mains and interview practice. Optional local PDF evidence is
-        not fact validation. No AI, score or automatic submission. Save before leaving; unsaved
-        editor text is not retained.
-      </p>
+    <Card role="region" aria-label={to('regionAria')} className="space-y-3">
+      <h2 className="text-xl font-semibold">{to('heading')}</h2>
+      <p className="text-sm text-muted">{to('intro')}</p>
       {!open ? (
         <Button
           type="button"
@@ -250,13 +253,13 @@ export function OpinionBank(): React.JSX.Element {
             void run(reload)
           }}
         >
-          Open private opinion bank
+          {to('openButton')}
         </Button>
       ) : (
         <>
           <div className="flex gap-2 flex-wrap">
             <Button type="button" disabled={busy || editor} onClick={() => edit(null)}>
-              New private opinion
+              {to('newButton')}
             </Button>
             <Button
               type="button"
@@ -264,7 +267,7 @@ export function OpinionBank(): React.JSX.Element {
               disabled={busy || editor}
               onClick={() => void run(reload)}
             >
-              Reload opinion bank
+              {to('reloadButton')}
             </Button>
             <Button
               type="button"
@@ -276,7 +279,7 @@ export function OpinionBank(): React.JSX.Element {
                 setMessage('')
               }}
             >
-              Close opinion bank
+              {to('closeButton')}
             </Button>
           </div>
           {!editor && (
@@ -286,8 +289,8 @@ export function OpinionBank(): React.JSX.Element {
                   <p className="break-words">{item.issue}</p>
                   <p className="text-xs text-muted">
                     {item.source_status === 'pending-check'
-                      ? 'Source needs check'
-                      : 'No attached source'}
+                      ? to('sourceNeedsCheck')
+                      : to('noAttachedSource')}
                   </p>
                   <Button
                     type="button"
@@ -305,7 +308,7 @@ export function OpinionBank(): React.JSX.Element {
                       })
                     }
                   >
-                    Open opinion {item.issue}
+                    {to('openOpinion', { issue: item.issue })}
                   </Button>
                 </li>
               ))}
@@ -314,11 +317,11 @@ export function OpinionBank(): React.JSX.Element {
           {editor && (
             <fieldset disabled={busy} className="space-y-3">
               <legend className="font-medium">
-                {current ? 'Review saved reasoning' : 'Write your own reasoning'}
+                {current ? to('editorReview') : to('editorNew')}
               </legend>
               {fields.map((field) => (
                 <label key={field} className="block text-sm">
-                  {labels[field]}
+                  {to(LABEL_KEYS[field])}
                   <textarea
                     className={fieldClass}
                     rows={field === 'issue' ? 2 : 4}
@@ -333,9 +336,7 @@ export function OpinionBank(): React.JSX.Element {
               ))}
               {current?.source && sourceAction === 'keep' && (
                 <div className="space-y-2 rounded border border-line p-2">
-                  <p className="text-sm">
-                    Saved source locator is pending verification. No quote shown unless checked.
-                  </p>
+                  <p className="text-sm">{to('sourcePendingNote')}</p>
                   <Button
                     type="button"
                     onClick={() =>
@@ -358,7 +359,7 @@ export function OpinionBank(): React.JSX.Element {
                       })
                     }
                   >
-                    Recheck saved source
+                    {to('recheckSource')}
                   </Button>
                   <Button
                     type="button"
@@ -369,18 +370,25 @@ export function OpinionBank(): React.JSX.Element {
                       setConfirmed(false)
                     }}
                   >
-                    Detach source on save
+                    {to('detachSource')}
                   </Button>
                   {reviewed?.status === 'verified-local-edition' && reviewed.passage && (
-                    <SourceEvidence passage={reviewed.passage} />
+                    <SourceEvidence
+                      passage={reviewed.passage}
+                      evidenceMeta={to('evidenceMeta', {
+                        documentId: reviewed.passage.document_id,
+                        page: reviewed.passage.page,
+                        chunkId: reviewed.passage.chunk_id
+                      })}
+                    />
                   )}
                   {reviewed?.status === 'pending-check' && (
-                    <p className="text-sm">Source changed or unavailable; no quotation verified.</p>
+                    <p className="text-sm">{to('sourceUnverified')}</p>
                   )}
                 </div>
               )}
               {sourceAction === 'clear' && (
-                <p className="text-sm">Source locator will be detached only when you save.</p>
+                <p className="text-sm">{to('sourceWillDetach')}</p>
               )}
               <Button
                 type="button"
@@ -394,12 +402,12 @@ export function OpinionBank(): React.JSX.Element {
                   })
                 }}
               >
-                Choose optional local PDF source
+                {to('chooseSourceButton')}
               </Button>
               {chooseSource && (
                 <div className="space-y-2 rounded border border-line p-2">
                   <label className="block text-sm">
-                    Opinion source PDF
+                    {to('sourcePdfLabel')}
                     <select
                       className={fieldClass}
                       value={doc}
@@ -412,7 +420,7 @@ export function OpinionBank(): React.JSX.Element {
                         setConfirmed(false)
                       }}
                     >
-                      <option value={0}>Choose local PDF</option>
+                      <option value={0}>{to('chooseLocalPdf')}</option>
                       {docs.map((item) => (
                         <option key={item.id} value={item.id}>
                           {item.title}
@@ -421,7 +429,7 @@ export function OpinionBank(): React.JSX.Element {
                     </select>
                   </label>
                   <label className="block text-sm">
-                    Opinion source page
+                    {to('sourcePageLabel')}
                     <input
                       className={fieldClass}
                       type="number"
@@ -501,7 +509,16 @@ export function OpinionBank(): React.JSX.Element {
                   </Button>
                 </div>
               )}
-              {sourceAction === 'attach' && chosen && <SourceEvidence passage={chosen} />}
+              {sourceAction === 'attach' && chosen && (
+                <SourceEvidence
+                  passage={chosen}
+                  evidenceMeta={to('evidenceMeta', {
+                    documentId: chosen.document_id,
+                    page: chosen.page,
+                    chunkId: chosen.chunk_id
+                  })}
+                />
+              )}
               <label className="flex gap-2 text-sm">
                 <input
                   type="checkbox"
