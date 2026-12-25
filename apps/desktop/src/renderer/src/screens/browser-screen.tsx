@@ -1,6 +1,10 @@
-import type { FocusBrowserApi } from '@jarvis/shared'
+import { ShortsToggle } from '../shorts-toggle'
+import { YouTubeHome } from '../lecture/youtube-home'
+import type { FocusBrowserApi, PlayerSource, PlayerResult } from '@jarvis/shared'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '../components/ui/button'
+
+import { LecturePanel } from '../lecture/lecture-panel'
 
 const messages = {
   shorts: 'Shorts blocked. Choose a lecture instead.',
@@ -37,6 +41,27 @@ function clock(ms: number): string {
 }
 
 export function BrowserScreen(): React.JSX.Element {
+  const [tab, setTab] = useState<'web' | PlayerSource>('web')
+  return (
+    <>
+      <div className="mb-3 flex gap-2">
+        {(['web', 'youtube', 'music'] as const).map((id) => (
+          <Button
+            key={id}
+            aria-pressed={tab === id}
+            variant={tab === id ? 'secondary' : 'ghost'}
+            onClick={() => setTab(id)}
+          >
+            {{ web: 'Study web', youtube: 'YouTube', music: 'YouTube Music' }[id]}
+          </Button>
+        ))}
+      </div>
+      {tab === 'web' ? <StudyWeb /> : <PlayerTab key={tab} source={tab} />}
+    </>
+  )
+}
+
+function StudyWeb(): React.JSX.Element {
   const api = window.jarvis?.ext?.['focus-browser']
   const pane = useRef<HTMLDivElement>(null)
   const request = useRef(0)
@@ -121,7 +146,7 @@ export function BrowserScreen(): React.JSX.Element {
   }
 
   return (
-    <section className="grid gap-3">
+    <section className="grid grid-cols-[minmax(0,1fr)_minmax(16rem,30%)] gap-3 [&>*:not(:nth-last-child(-n+2))]:col-span-full">
       <h1 className="text-2xl font-semibold">Focus Browser</h1>
       <form
         className="flex gap-2"
@@ -200,6 +225,111 @@ export function BrowserScreen(): React.JSX.Element {
             </p>
           </div>
         )}
+      </div>
+      <LecturePanel />
+    </section>
+  )
+}
+
+function PlayerTab({ source }: { source: PlayerSource }): React.JSX.Element {
+  const api = window.jarvis?.ext?.player
+  const pane = useRef<HTMLDivElement>(null)
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState<PlayerResult[]>([])
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    if (!api) return
+    let previous = ''
+    let frame: number
+    function sync(): void {
+      if (!pane.current || !api) return
+      const rect = measure(pane.current)
+      const key = JSON.stringify(rect)
+      if (previous !== key) {
+        previous = key
+        void api.display(source, rect).catch(() => setMessage('Display unavailable'))
+      }
+      frame = requestAnimationFrame(sync)
+    }
+    sync()
+    return () => {
+      cancelAnimationFrame(frame)
+      void api.display(source, null).catch(() => {})
+    }
+  }, [api, source])
+  async function run(item?: PlayerResult): Promise<void> {
+    if (!api || busy) return
+    setBusy(true)
+    setMessage(item ? 'Opening…' : 'Searching…')
+    setResults([])
+    try {
+      if (item) {
+        const state = await api.open(source, item.videoId)
+        setMessage(
+          !state ? 'Player unavailable' : state.locked ? 'Check relevance in the lecture desk.' : ''
+        )
+      } else {
+        const items = await api.search(source, query)
+        setResults(items)
+        setMessage(items.length ? '' : 'No playable results. Try another search.')
+      }
+    } catch {
+      setMessage('Could not reach the player. Try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const lecture = source === 'youtube'
+  return (
+    <section className="grid gap-3">
+      <h1 className="text-2xl font-semibold">{lecture ? 'YouTube' : 'YouTube Music'}</h1>
+      <ShortsToggle onChange={() => setResults([])} disabled={busy} />
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void run()
+        }}
+      >
+        <input
+          type="search"
+          aria-label="Search player"
+          placeholder={lecture ? 'Find a lecture' : 'Find a song'}
+          className="min-w-0 flex-1 rounded-lg border border-line bg-surface-2 px-3"
+          maxLength={200}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <Button type="submit" variant="primary" disabled={!api || busy || !query.trim()}>
+          Search
+        </Button>
+      </form>
+      {message && <p role="status">{message}</p>}
+      {lecture && <YouTubeHome />}
+      {results.length > 0 && (
+        <div className="grid max-h-44 gap-1 overflow-auto">
+          {results.map((item) => (
+            <Button
+              key={item.videoId}
+              className="justify-start text-left"
+              onClick={() => void run(item)}
+            >
+              {item.title}
+            </Button>
+          ))}
+        </div>
+      )}
+      <div className={lecture ? 'grid grid-cols-[minmax(0,1fr)_minmax(16rem,30%)] gap-3' : ''}>
+        <div
+          ref={pane}
+          className="grid h-[calc(100vh-320px)] min-h-48 place-items-center rounded-lg border border-line bg-surface-2 text-sm text-muted"
+        >
+          {lecture
+            ? 'Choose a lecture and approve it before playing.'
+            : 'Choose a song. Music continues on other screens.'}
+        </div>
+        {lecture && <LecturePanel />}
       </div>
     </section>
   )
