@@ -1,0 +1,118 @@
+import { captureReply } from './web-assist'
+import type { BrowserWindow, WebContentsView } from 'electron'
+import type { LecturePage } from '@jarvis/shared'
+import type { ExtensionContext } from './extensions'
+
+function videoId(value: string): string {
+  if (!URL.canParse(value)) return ''
+  const url = new URL(value)
+  if (!/(^|\.)youtube(?:-nocookie)?\.com\.?$/.test(url.hostname)) return ''
+  const id =
+    url.pathname === '/watch'
+      ? url.searchParams.get('v')
+      : url.pathname.match(/^\/(?:embed|live|v)\/([^/]+)/)?.[1]
+  return id && /^[\w-]{11}$/.test(id) ? id : ''
+}
+
+// Only read the guest DOM in a separate JS world. No bridge or app data enters it.
+const metadata = `(()=>{
+ const q=s=>document.querySelector(s)
+ const owner=q('#owner a[href^="/@"], #owner a[href^="/channel/"], ytm-slim-owner-renderer a')
+ const channel=owner?.pathname.split('/').filter(Boolean).at(-1)||q('meta[itemprop="channelId"]')?.content||''
+ const list=new URL(location.href).searchParams.get('list')
+ const selected=q('ytd-playlist-panel-video-renderer[selected] a')
+ const member=selected && new URL(selected.href)
+ const playlist=list && member && member.searchParams.get('list')===list && member.searchParams.get('v')===new URL(location.href).searchParams.get('v')?list:''
+ const v=q('video')
+ if(v && globalThis.locked)v.pause()
+ const transcript=globalThis.locked?'':Array.from(document.querySelectorAll('ytd-transcript-segment-renderer, transcript-segment-view-model, .ytp-caption-segment')).map(e=>e.innerText).join(' ').slice(0,9000)
+ const at=v && Number.isFinite(v.currentTime) && !q('.ad-showing')?v.currentTime:null
+ const playing=at!==null&&!v.paused&&!v.seeking&&!v.ended&&v.readyState>=3
+ return {at,playing,transcript,channel,playlist,title:document.title.slice(0,300),description:(q('meta[name="description"]')?.content||'').slice(0,2000)}
+})()`
+
+export class LectureGate {
+  private id = ''
+  private epoch = 0
+  private unlocked = false
+  private fits = true
+  constructor(private view: WebContentsView) {
+    const page = view.webContents
+    const lock = (url: string, force = false): void => {
+      const id = videoId(url)
+      if (!force && this.id === id) return
+      this.epoch++
+      this.id = id
+      this.unlocked = false
+      this.sync()
+    }
+    page.on('did-start-navigation', (event) => {
+      if (event.isMainFrame) lock(event.url, !event.isSameDocument)
+    })
+    page.on('will-redirect', (event) => {
+      if (event.isMainFrame) lock(event.url)
+    })
+    page.on('did-navigate', (_event, url) => lock(url))
+    page.on('dom-ready', () => this.guard())
+    page.on('did-navigate-in-page', (_event, url, main) => {
+      if (!main) return
+      lock(url)
+      this.guard()
+    })
+  }
+  capture(): Promise<string> {
+    return captureReply(this.view.webContents)
+  }
+  private guard(): void {
+    if (!this.id) return
+    void this.read(
+      `globalThis.locked=${!this.unlocked};
+ if(!globalThis.guarding){
+ globalThis.guarding=true;
+ document.addEventListener('play',e=>{if(globalThis.locked)e.target.pause()},true)
+ }
+ if(globalThis.locked)document.querySelector('video')?.pause()`
+    ).catch(() => {})
+  }
+  private read<T>(code: string): Promise<T> {
+    return this.view.webContents.executeJavaScriptInIsolatedWorld(1001, [{ code }])
+  }
+  sync(fits = this.fits): void {
+    this.fits = fits
+    const blocked = !!this.id && !this.unlocked
+    this.view.setVisible(fits && !blocked)
+    this.view.webContents.setAudioMuted(blocked)
+  }
+  async snapshot(): Promise<LecturePage | null> {
+    const epoch = this.epoch
+    if (
+      !this.id ||
+      this.view.webContents.isDestroyed() ||
+      videoId(this.view.webContents.getURL()) !== this.id
+    )
+      return null
+    const data = await this.read<Omit<LecturePage, 'id' | 'unlocked'>>(metadata)
+    return epoch === this.epoch ? { ...data, id: this.id, unlocked: this.unlocked } : null
+  }
+  async check(api: ExtensionContext['api']): Promise<string> {
+    const epoch = this.epoch
+    const data = await this.snapshot()
+    if (!data) return 'Page changed'
+    const { channel, playlist, title, description } = data
+    const result = await api({
+      method: 'POST',
+      path: '/lectures/check',
+      body: { channel, playlist, title, description }
+    })
+    if (result.status === 403) return 'Allow this source first'
+    if (result.status !== 200) return 'Check unavailable. Review Study AI settings.'
+    if (result.body !== true) return 'Not relevant to UPSC'
+    if (epoch !== this.epoch || this.view.webContents.isDestroyed()) return 'Page changed'
+    this.unlocked = true
+    this.guard()
+    this.sync()
+    return 'Approved'
+  }
+}
+
+export const gates = new WeakMap<BrowserWindow, LectureGate>()

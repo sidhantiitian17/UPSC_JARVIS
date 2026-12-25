@@ -2,6 +2,8 @@ import type { FocusBrowserApi } from '@jarvis/shared'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '../components/ui/button'
 
+import { LecturePanel } from '../lecture/lecture-panel'
+
 const messages = {
   shorts: 'Shorts blocked. Choose a lecture instead.',
   idle: 'Open a study page to begin. Site data stays in memory until you quit.',
@@ -121,7 +123,7 @@ export function BrowserScreen(): React.JSX.Element {
   }
 
   return (
-    <section className="grid gap-3">
+    <section className="grid grid-cols-[minmax(0,1fr)_minmax(16rem,30%)] gap-3 [&>*:not(:nth-last-child(-n+2))]:col-span-full">
       <h1 className="text-2xl font-semibold">Focus Browser</h1>
       <form
         className="flex gap-2"
@@ -201,6 +203,7 @@ export function BrowserScreen(): React.JSX.Element {
           </div>
         )}
       </div>
+      <LecturePanel />
     </section>
   )
 }

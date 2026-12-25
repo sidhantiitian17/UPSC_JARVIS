@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { app, session, WebContentsView, type BrowserWindow, type Rectangle } from 'electron'
 import { browserPreferences } from '@jarvis/shared'
+import { LectureGate, gates } from '../lecture-gate'
 import type { MainExtension } from '../extensions'
 
 function allowed(value: unknown): value is string {
@@ -89,6 +90,7 @@ const start: MainExtension = ({ handle, send }) => {
     const view = views.get(window)
     if (!view) return
     views.delete(window)
+    gates.delete(window)
     if (!window.isDestroyed()) window.contentView.removeChildView(view)
     if (!view.webContents.isDestroyed()) view.webContents.close()
   }
@@ -189,6 +191,7 @@ const start: MainExtension = ({ handle, send }) => {
         webPreferences: { ...browserPreferences, session: partition, disableDialogs: true }
       })
       views.set(window, view)
+      gates.set(window, new LectureGate(view))
       const page = view.webContents
       if (pauseAds === true) {
         const id = page.id
@@ -226,7 +229,7 @@ const start: MainExtension = ({ handle, send }) => {
     const view = views.get(window)
     if (!view) return
     const rect = bounds(window, input)
-    view.setVisible(!!rect)
+    gates.get(window)?.sync(!!rect)
     if (rect) view.setBounds(rect)
   })
   handle('close', close)
