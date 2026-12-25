@@ -118,6 +118,11 @@ def _record(conn: sqlite3.Connection, node_id: str) -> tuple[dict, str | None, b
         return {}, revision, True
 
 
+def stored_mapping(conn: sqlite3.Connection, node_id: str) -> dict:
+    """Strictly decoded owner mapping; caller must still check its edition and active node."""
+    return _record(conn, node_id)[0]
+
+
 def source_preview(
     conn: sqlite3.Connection, node_id: str, body: SourceRef, *, roster: CheckedRoster | None
 ) -> dict:

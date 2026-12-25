@@ -25,6 +25,7 @@ import { ReviewSession } from '../review/review-session'
 import { PhoneRevisionExportPanel } from '../review/phone-revision-export-panel'
 import { localStudyDay } from '../today/daily-coach'
 import { DailyCoachCard } from '../today/daily-coach-card'
+import { ShutdownRitual } from '../today/shutdown-ritual'
 import { EveningPreview } from '../today/evening-preview'
 import { StartRitual } from '../today/start-ritual'
 import { StudyDesk } from '../today/study-desk'
@@ -272,7 +273,12 @@ export function TodayScreen(): React.JSX.Element {
     </Fragment>,
     <Fragment key="ritual">{data && waiting === null && <StartRitual />}</Fragment>,
     <Fragment key="evening">
-      {data && waiting === null && <EveningPreview onReview={() => setReviewing(true)} />}
+      {data && waiting === null && (
+        <>
+          <EveningPreview onReview={() => setReviewing(true)} />
+          <ShutdownRitual />
+        </>
+      )}
     </Fragment>,
     <Fragment key="loading">
       {data === undefined && (

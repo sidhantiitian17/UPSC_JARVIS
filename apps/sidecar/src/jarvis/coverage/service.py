@@ -6,9 +6,11 @@ import sqlite3
 from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
 
-from jarvis.gate.evidence import checked_pass
+from jarvis.gate.evidence import MIN_SOURCE_QUESTIONS, checked_pass
 from jarvis.review.fsrs_service import eligible_queue_count
 from jarvis.review.fsrs_service import stats as review_stats
+from jarvis.syllabus.active_ontology import checked_roster
+from jarvis.syllabus.owner_review import PREFIX, load_choices
 
 HEATMAP_DAYS = 84
 WEEK_DAYS = 7
@@ -43,6 +45,112 @@ def _pages_by_node(conn: sqlite3.Connection) -> tuple[dict[str, Pages], dict[str
     return dict(pages), dict(counts)
 
 
+def heatmap_nodes(conn: sqlite3.Connection, *, available: bool) -> list[dict]:
+    """Current roster and owner targets only; historical checked receipts, not mastery."""
+    if not available or conn.execute(
+        "select 1 from ontology_loaded_node limit 1 offset 2000"
+    ).fetchone():
+        return []
+    roster = checked_roster(conn, available=available)
+    if roster is None:
+        return []
+    if conn.execute(
+        "select 1 from setting where key glob ? limit 1 offset 4000", (PREFIX + "*",)
+    ).fetchone():
+        return []
+    choices, _ = load_choices(conn)
+    rows = [dict(r) for r in conn.execute(
+        "select n.id,n.parent_id,n.title,n.kind,n.target_pages from syllabus_node n "
+        "join ontology_loaded_node a on n.id=a.node_id where a.generation=? order by n.rowid",
+        (roster.generation,),
+    )]
+    ids = {r["id"] for r in rows}
+    for row in rows:
+        choice = choices.get(row["id"])
+        if (
+            not choice
+            or not choice.fits(row["title"], row["kind"])
+            or choice.target_pages != row["target_pages"]
+        ):
+            row["target_pages"] = None
+    pages: dict[str, Pages] = defaultdict(dict)
+    counts: dict[str, int] = defaultdict(int)
+    work = 0
+    now = datetime.now(UTC)
+    for row in conn.execute(
+        "select s.document_id,cs.page as first,ce.page as last,d.page_count,r.total,r.correct,"
+
+        "r.retention_pct,case when length(cast(l.dst_id as blob))<=80 "
+        "then cast(l.dst_id as blob) end as tag,s.started_at,s.ended_at,r.finished_at,s.focused_seconds "
+        "from study_session s join gate_result r on r.session_id=s.id "
+        "join document d on d.id=s.document_id "
+        "join chunk cs on cs.id=s.start_chunk_id and cs.document_id=s.document_id "
+        "join chunk ce on ce.id=s.end_chunk_id and ce.document_id=s.document_id "
+        "join link l on l.src_type='session' and l.src_id=cast(s.id as text) "
+        "and l.dst_type='node' and l.kind='tag' "
+        f"where {checked_pass('r')} and s.status='done' limit 20001"
+    ):
+        work += 1
+        if work > 20000:
+            return []
+        first, last, size, total, correct, pct, tag, start, end, finished, focused = tuple(row)[1:]
+        if not all(type(v) is int for v in (first, last, size, total, correct, pct, focused)):
+            continue
+        if not (
+            1 <= first <= last <= size and last - first < 500
+            and MIN_SOURCE_QUESTIONS <= total <= 100 and 0 <= correct <= total
+            and correct * 100 >= 70 * total and pct == round(correct * 100 / total)
+        ):
+            continue
+        try:
+            stamps = [datetime.fromisoformat(value) for value in (start, end, finished)]
+            if not all(stamp.utcoffset() is not None for stamp in stamps):
+                continue
+            if not (
+                stamps[0] <= stamps[1] <= stamps[2] <= now
+                and 0 < focused <= min((stamps[1] - stamps[0]).total_seconds(), 86400)
+            ):
+                continue
+            node_id = tag.decode("utf-8") if tag is not None and len(tag) <= 80 else None
+        except (ValueError, TypeError):
+            continue
+        if node_id not in ids:
+            continue
+        work += last - first + 1
+        if work > 20000:
+            return []
+        counts[node_id] += 1
+        for page in range(first, last + 1):
+            key = (row["document_id"], page)
+            pages[node_id][key] = max(pages[node_id].get(key, 0), pct)
+    children: dict[str | None, list[dict]] = defaultdict(list)
+    for row in rows:
+        children[row["parent_id"]].append(row)
+    out: dict[str, dict] = {}
+
+    def visit(row: dict) -> Pages:
+        node_id = row["id"]
+        distinct = dict(pages.get(node_id, {}))
+        sessions = counts.get(node_id, 0)
+        for child in children.get(node_id, []):
+            for key, value in visit(child).items():
+                distinct[key] = max(distinct.get(key, 0), value)
+            sessions += out[child["id"]]["sessions"]
+        units = sum(distinct.values()) / 100
+        target = row["target_pages"]
+        out[node_id] = {
+            **row,
+            "verified_pages": round(units, 2),
+            "percent": min(100, round(100 * units / target)) if target else None,
+            "sessions": sessions,
+        }
+        return distinct
+
+    for root in children.get(None, []):
+        visit(root)
+    return [out[row["id"]] for row in rows if row["id"] in out]
+
+
 def coverage_nodes(conn: sqlite3.Connection, *, active_generation: str | None = None) -> list[dict]:
     if active_generation is None:
         query = "select id,parent_id,title,kind,target_pages from syllabus_node order by rowid"
@@ -56,6 +164,10 @@ def coverage_nodes(conn: sqlite3.Connection, *, active_generation: str | None = 
         args = (active_generation,)
     rows = [dict(r) for r in conn.execute(query, args)]
     pages, counts = _pages_by_node(conn)
+    return _roll_nodes(rows, pages, counts)
+
+
+def _roll_nodes(rows: list[dict], pages: dict[str, Pages], counts: dict[str, int]) -> list[dict]:
     children: dict[str | None, list[dict]] = defaultdict(list)
     for r in rows:
         children[r["parent_id"]].append(r)

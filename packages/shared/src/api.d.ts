@@ -382,6 +382,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/coverage/heatmap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Heatmap */
+        get: operations["heatmap_coverage_heatmap_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/coverage/nodes": {
         parameters: {
             query?: never;
@@ -497,6 +514,40 @@ export interface paths {
         /** Improve Daily Digest */
         post: operations["improve_daily_digest_current_affairs_daily_improve_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-affairs/daily/pasted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Paste Article */
+        post: operations["paste_article_current_affairs_daily_pasted_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-affairs/daily/pasted/{day}/{story_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Pasted */
+        delete: operations["remove_pasted_current_affairs_daily_pasted__day___story_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5957,10 +6008,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Range Pyqs */
-        get: operations["range_pyqs_reader_marks_documents__doc_id__pyqs_get"];
+        get?: never;
         put?: never;
-        post?: never;
+        /** Range Pyqs */
+        post: operations["range_pyqs_reader_marks_documents__doc_id__pyqs_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6266,6 +6317,23 @@ export interface paths {
         };
         /** Get Risk */
         get: operations["get_risk_review_risk_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/review/shutdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Shutdown Queue */
+        get: operations["get_shutdown_queue_review_shutdown_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8329,6 +8397,8 @@ export interface components {
         };
         /** AskPassage */
         AskPassage: {
+            /** @description Indexed source binding; exact local PDF bytes must be rechecked on opening. */
+            citation?: components["schemas"]["ComparedPassage"] | null;
             /** Confidence */
             confidence?: number | null;
             /** Document Id */
@@ -9835,6 +9905,8 @@ export interface components {
             kind: "feed" | "page" | "manual";
             /** Licence Note */
             licence_note: string;
+            /** Link Only */
+            link_only: boolean;
             live: components["schemas"]["LiveStatus"];
             /** Name */
             name: string;
@@ -9964,6 +10036,12 @@ export interface components {
             minutes: number;
             /** Notice */
             notice?: string | null;
+            /**
+             * Pasted
+             * @description Snapshots of articles the owner pasted
+             * @default []
+             */
+            pasted: components["schemas"]["PastedStory"][];
             /** Stories */
             stories: components["schemas"]["DailyStory"][];
             /**
@@ -9972,6 +10050,22 @@ export interface components {
              * @constant
              */
             timezone: "Asia/Kolkata";
+            /**
+             * Topics
+             * @description Newspaper topics in reading order
+             * @default [
+             *       "Polity & Governance",
+             *       "Economy",
+             *       "International Relations",
+             *       "Environment",
+             *       "Science & Tech",
+             *       "Social issues",
+             *       "Security",
+             *       "History & Culture",
+             *       "Other"
+             *     ]
+             */
+            topics: ("Polity & Governance" | "Economy" | "International Relations" | "Environment" | "Science & Tech" | "Social issues" | "Security" | "History & Culture" | "Other")[];
             /**
              * Unlinked Relevant
              * @description Relevant headlines of the week without a linked topic
@@ -10088,6 +10182,7 @@ export interface components {
             relevance_by: "owner" | "rules" | "ai";
             /** Rule Relevance */
             rule_relevance: number;
+            snapshot: components["schemas"]["Snapshot"];
             /** Source Id */
             source_id: string;
             /**
@@ -11924,6 +12019,19 @@ export interface components {
             steps: number;
         };
         JsonValue: unknown;
+        /** Keyword */
+        Keyword: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "act" | "scheme" | "body" | "figure" | "term" | "name";
+            /**
+             * Text
+             * @description Exactly as the saved text writes it
+             */
+            text: string;
+        };
         /** LabAttempt */
         LabAttempt: {
             /** At */
@@ -14098,6 +14206,45 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** PastedIn */
+        PastedIn: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Text */
+            text: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /** Url */
+            url: string;
+            /**
+             * Use Ai
+             * @default false
+             */
+            use_ai: boolean;
+        };
+        /**
+         * PastedStory
+         * @description An article the owner pasted. Its text is not kept.
+         */
+        PastedStory: {
+            /** Id */
+            id: string;
+            /** Saved At */
+            saved_at: string;
+            snapshot: components["schemas"]["Snapshot"];
+            /** Source Name */
+            source_name: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
         /**
          * Patch
          * @description Owner-local preference patch; locale cannot be proposed by a paired agent.
@@ -15069,6 +15216,8 @@ export interface components {
          * @description How often a page range was asked. A question on two topics counts once in the total.
          */
         RangeOut: {
+            /** Ambiguous Mappings */
+            ambiguous_mappings: number;
             /** End Page */
             end_page: number;
             /** Questions */
@@ -15082,8 +15231,21 @@ export interface components {
             status: "not-enough-data" | "linked";
             /** Topics */
             topics: components["schemas"]["RangeTopic"][];
+            /** Truncated */
+            truncated: boolean;
             /** Unverified Mappings */
             unverified_mappings: number;
+        };
+        /** RangePyqsIn */
+        RangePyqsIn: {
+            /** Book Sha256 */
+            book_sha256: string;
+            /** Confirmed */
+            confirmed: boolean;
+            /** End Page */
+            end_page: number;
+            /** Start Page */
+            start_page: number;
         };
         /** RangeTopic */
         RangeTopic: {
@@ -15098,6 +15260,11 @@ export interface components {
         RateIn: {
             /** Answer Receipt */
             answer_receipt?: string | null;
+            /**
+             * First Response Only
+             * @default false
+             */
+            first_response_only: boolean;
             /** Rating */
             rating: number;
             /** Revision */
@@ -15754,6 +15921,11 @@ export interface components {
         ReviewAnswerIn: {
             /** Chosen Index */
             chosen_index: number;
+            /**
+             * First Response Only
+             * @default false
+             */
+            first_response_only: boolean;
             /**
              * Resume
              * @default false
@@ -16773,6 +16945,24 @@ export interface components {
             /** Skipped */
             skipped: boolean;
         };
+        /** Snapshot */
+        Snapshot: {
+            /** Keywords */
+            keywords: components["schemas"]["Keyword"][];
+            /** Lines */
+            lines: components["schemas"]["SummaryLine"][];
+            /**
+             * Lines By
+             * @description text: sentences copied from the saved text
+             * @enum {string}
+             */
+            lines_by: "text" | "ai";
+            /**
+             * Topic
+             * @enum {string}
+             */
+            topic: "Polity & Governance" | "Economy" | "International Relations" | "Environment" | "Science & Tech" | "Social issues" | "Security" | "History & Culture" | "Other";
+        };
         /** SourceDay */
         SourceDay: {
             /**
@@ -17272,7 +17462,7 @@ export interface components {
         SummaryLine: {
             /**
              * Quote
-             * @description Exact words of the publisher summary behind this line
+             * @description Exact words of the saved text behind this line
              */
             quote: string;
             /** Text */
@@ -20172,6 +20362,26 @@ export interface operations {
             };
         };
     };
+    heatmap_coverage_heatmap_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeCoverage"][];
+                };
+            };
+        };
+    };
     nodes_coverage_nodes_get: {
         parameters: {
             query?: never;
@@ -20387,6 +20597,71 @@ export interface operations {
                 "application/json": components["schemas"]["DailyIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyDigestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    paste_article_current_affairs_daily_pasted_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PastedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyDigestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_pasted_current_affairs_daily_pasted__day___story_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                day: string;
+                story_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -32580,19 +32855,20 @@ export interface operations {
             };
         };
     };
-    range_pyqs_reader_marks_documents__doc_id__pyqs_get: {
+    range_pyqs_reader_marks_documents__doc_id__pyqs_post: {
         parameters: {
-            query: {
-                start_page: number;
-                end_page: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 doc_id: number;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RangePyqsIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -33153,6 +33429,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RiskOut"];
+                };
+            };
+        };
+    };
+    get_shutdown_queue_review_shutdown_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewCard"][];
                 };
             };
         };

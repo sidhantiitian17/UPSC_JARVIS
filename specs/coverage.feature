@@ -35,3 +35,11 @@ Feature: Honest coverage and the Today dashboard
     And a heatmap of daily verified minutes for the last 12 weeks
     And a Continue reading action pointing to the last document and page
     And due cards, with one primary action only
+
+  Scenario: Heatmap uses only bounded active coverage evidence
+    Given a current checked syllabus roster
+    And a saved owner target matching an active syllabus node
+    When the learner opens the syllabus heatmap
+    Then only coherent source-checked receipts with bounded page ranges contribute
+    And an active target with no receipts shows zero while unknown targets remain unmeasured
+    And a privacy epoch change discards the old heatmap and any pending response

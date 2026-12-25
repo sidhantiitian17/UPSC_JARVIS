@@ -29,6 +29,7 @@ from jarvis.current_affairs import (
     monthly_compilation,
     notices,
     passage,
+    pasted,
     places,
     reading,
     revision,
@@ -59,6 +60,7 @@ class CurrentAffairsSourceOut(BaseModel):
     name: str
     kind: Literal["feed", "page", "manual"]
     role: Literal["news", "bills", "notices"]
+    link_only: bool
     feed_url: HttpUrl | None
     catalogue_url: HttpUrl
     copyright_url: HttpUrl | None
@@ -371,6 +373,8 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
             raise HTTPException(404, "unknown current-affairs source")
         if source.role == "notices":
             raise HTTPException(422, "UPSC notices are not a headline feed.")
+        if source.link_only:
+            raise HTTPException(422, f"{source.name} is a link only: its terms do not allow saving its feed.")
         payload = await _snapshot(request)
         try:
             entries, skipped = parse_snapshot(payload, source)
@@ -404,6 +408,23 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
         notice = digest_ai.improve(state, sources, body.day)
         with state.lock:
             return daily.build(state.conn, sources, body.day).model_copy(update={"notice": notice})
+
+    @router.post("/daily/pasted", response_model=daily.DailyDigestOut)
+    def paste_article(body: pasted.PastedIn) -> daily.DailyDigestOut:
+        checked_day(body.day)
+        try:
+            notice = pasted.make(state, sources, body)
+        except pasted.PastedError as exc:
+            raise HTTPException(exc.status, str(exc)) from None
+        with state.lock:
+            return daily.build(state.conn, sources, body.day).model_copy(update={"notice": notice})
+
+    @router.delete("/daily/pasted/{day}/{story_id}", response_model=daily.DailyDigestOut)
+    def remove_pasted(day: date, story_id: str) -> daily.DailyDigestOut:
+        checked_day(day)
+        with state.lock:
+            pasted.remove(state.conn, day, story_id)
+            return daily.build(state.conn, sources, day)
 
     def quiz_action(action: Callable[[], T]) -> T:
         try:

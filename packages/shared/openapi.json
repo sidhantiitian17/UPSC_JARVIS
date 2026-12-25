@@ -1866,6 +1866,17 @@
       },
       "AskPassage": {
         "properties": {
+          "citation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparedPassage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Indexed source binding; exact local PDF bytes must be rechecked on opening."
+          },
           "confidence": {
             "anyOf": [
               {
@@ -6073,6 +6084,10 @@
             "title": "Licence Note",
             "type": "string"
           },
+          "link_only": {
+            "title": "Link Only",
+            "type": "boolean"
+          },
           "live": {
             "$ref": "#/components/schemas/LiveStatus"
           },
@@ -6095,6 +6110,7 @@
           "name",
           "kind",
           "role",
+          "link_only",
           "feed_url",
           "catalogue_url",
           "copyright_url",
@@ -6395,6 +6411,15 @@
             ],
             "title": "Notice"
           },
+          "pasted": {
+            "default": [],
+            "description": "Snapshots of articles the owner pasted",
+            "items": {
+              "$ref": "#/components/schemas/PastedStory"
+            },
+            "title": "Pasted",
+            "type": "array"
+          },
           "stories": {
             "items": {
               "$ref": "#/components/schemas/DailyStory"
@@ -6407,6 +6432,36 @@
             "default": "Asia/Kolkata",
             "title": "Timezone",
             "type": "string"
+          },
+          "topics": {
+            "default": [
+              "Polity & Governance",
+              "Economy",
+              "International Relations",
+              "Environment",
+              "Science & Tech",
+              "Social issues",
+              "Security",
+              "History & Culture",
+              "Other"
+            ],
+            "description": "Newspaper topics in reading order",
+            "items": {
+              "enum": [
+                "Polity & Governance",
+                "Economy",
+                "International Relations",
+                "Environment",
+                "Science & Tech",
+                "Social issues",
+                "Security",
+                "History & Culture",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "title": "Topics",
+            "type": "array"
           },
           "unlinked_relevant": {
             "description": "Relevant headlines of the week without a linked topic",
@@ -6689,6 +6744,9 @@
             "title": "Rule Relevance",
             "type": "integer"
           },
+          "snapshot": {
+            "$ref": "#/components/schemas/Snapshot"
+          },
           "source_id": {
             "title": "Source Id",
             "type": "string"
@@ -6730,6 +6788,7 @@
           "in_brief",
           "publisher_summary",
           "generated_summary",
+          "snapshot",
           "linked_topics",
           "suggested_topics",
           "read_first"
@@ -11862,6 +11921,33 @@
         "type": "object"
       },
       "JsonValue": {},
+      "Keyword": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "act",
+              "scheme",
+              "body",
+              "figure",
+              "term",
+              "name"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "description": "Exactly as the saved text writes it",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "kind"
+        ],
+        "title": "Keyword",
+        "type": "object"
+      },
       "LabAttempt": {
         "additionalProperties": false,
         "properties": {
@@ -18271,6 +18357,82 @@
         "title": "PassageRequest",
         "type": "object"
       },
+      "PastedIn": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 40000,
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 2048,
+            "title": "Url",
+            "type": "string"
+          },
+          "use_ai": {
+            "default": false,
+            "title": "Use Ai",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "day",
+          "url",
+          "text"
+        ],
+        "title": "PastedIn",
+        "type": "object"
+      },
+      "PastedStory": {
+        "description": "An article the owner pasted. Its text is not kept.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "saved_at": {
+            "title": "Saved At",
+            "type": "string"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/Snapshot"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "title",
+          "source_name",
+          "snapshot",
+          "saved_at"
+        ],
+        "title": "PastedStory",
+        "type": "object"
+      },
       "Patch": {
         "additionalProperties": false,
         "description": "Owner-local preference patch; locale cannot be proposed by a paired agent.",
@@ -21013,6 +21175,10 @@
       "RangeOut": {
         "description": "How often a page range was asked. A question on two topics counts once in the total.",
         "properties": {
+          "ambiguous_mappings": {
+            "title": "Ambiguous Mappings",
+            "type": "integer"
+          },
           "end_page": {
             "title": "End Page",
             "type": "integer"
@@ -21040,6 +21206,10 @@
             "title": "Topics",
             "type": "array"
           },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
           "unverified_mappings": {
             "title": "Unverified Mappings",
             "type": "integer"
@@ -21051,9 +21221,45 @@
           "end_page",
           "questions",
           "topics",
-          "unverified_mappings"
+          "unverified_mappings",
+          "ambiguous_mappings",
+          "truncated"
         ],
         "title": "RangeOut",
+        "type": "object"
+      },
+      "RangePyqsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "book_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Book Sha256",
+            "type": "string"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "end_page": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "End Page",
+            "type": "integer"
+          },
+          "start_page": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Start Page",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start_page",
+          "end_page",
+          "book_sha256",
+          "confirmed"
+        ],
+        "title": "RangePyqsIn",
         "type": "object"
       },
       "RangeTopic": {
@@ -21093,6 +21299,11 @@
               }
             ],
             "title": "Answer Receipt"
+          },
+          "first_response_only": {
+            "default": false,
+            "title": "First Response Only",
+            "type": "boolean"
           },
           "rating": {
             "maximum": 4.0,
@@ -22965,6 +23176,11 @@
             "minimum": 0.0,
             "title": "Chosen Index",
             "type": "integer"
+          },
+          "first_response_only": {
+            "default": false,
+            "title": "First Response Only",
+            "type": "boolean"
           },
           "resume": {
             "default": false,
@@ -26062,6 +26278,56 @@
         "title": "SlotEdit",
         "type": "object"
       },
+      "Snapshot": {
+        "properties": {
+          "keywords": {
+            "items": {
+              "$ref": "#/components/schemas/Keyword"
+            },
+            "title": "Keywords",
+            "type": "array"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/SummaryLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "lines_by": {
+            "description": "text: sentences copied from the saved text",
+            "enum": [
+              "text",
+              "ai"
+            ],
+            "title": "Lines By",
+            "type": "string"
+          },
+          "topic": {
+            "enum": [
+              "Polity & Governance",
+              "Economy",
+              "International Relations",
+              "Environment",
+              "Science & Tech",
+              "Social issues",
+              "Security",
+              "History & Culture",
+              "Other"
+            ],
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic",
+          "lines",
+          "lines_by",
+          "keywords"
+        ],
+        "title": "Snapshot",
+        "type": "object"
+      },
       "SourceDay": {
         "properties": {
           "commitment_kind": {
@@ -27601,7 +27867,7 @@
       "SummaryLine": {
         "properties": {
           "quote": {
-            "description": "Exact words of the publisher summary behind this line",
+            "description": "Exact words of the saved text behind this line",
             "title": "Quote",
             "type": "string"
           },
@@ -34814,6 +35080,31 @@
         "summary": "Put Setup"
       }
     },
+    "/coverage/heatmap": {
+      "get": {
+        "operationId": "heatmap_coverage_heatmap_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NodeCoverage"
+                  },
+                  "title": "Response Heatmap Coverage Heatmap Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Heatmap",
+        "tags": [
+          "coverage"
+        ]
+      }
+    },
     "/coverage/nodes": {
       "get": {
         "operationId": "nodes_coverage_nodes_get",
@@ -35150,6 +35441,99 @@
           }
         },
         "summary": "Improve Daily Digest",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
+    "/current-affairs/daily/pasted": {
+      "post": {
+        "operationId": "paste_article_current_affairs_daily_pasted_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PastedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyDigestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Paste Article",
+        "tags": [
+          "current-affairs"
+        ]
+      }
+    },
+    "/current-affairs/daily/pasted/{day}/{story_id}": {
+      "delete": {
+        "operationId": "remove_pasted_current_affairs_daily_pasted__day___story_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "day",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Day",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "story_id",
+            "required": true,
+            "schema": {
+              "title": "Story Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyDigestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Pasted",
         "tags": [
           "current-affairs"
         ]
@@ -53537,8 +53921,8 @@
       }
     },
     "/reader-marks/documents/{doc_id}/pyqs": {
-      "get": {
-        "operationId": "range_pyqs_reader_marks_documents__doc_id__pyqs_get",
+      "post": {
+        "operationId": "range_pyqs_reader_marks_documents__doc_id__pyqs_post",
         "parameters": [
           {
             "in": "path",
@@ -53548,29 +53932,18 @@
               "title": "Doc Id",
               "type": "integer"
             }
-          },
-          {
-            "in": "query",
-            "name": "start_page",
-            "required": true,
-            "schema": {
-              "minimum": 1,
-              "title": "Start Page",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "end_page",
-            "required": true,
-            "schema": {
-              "maximum": 100000,
-              "minimum": 1,
-              "title": "End Page",
-              "type": "integer"
-            }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RangePyqsIn"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -54369,6 +54742,31 @@
           }
         },
         "summary": "Get Risk",
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/review/shutdown": {
+      "get": {
+        "operationId": "get_shutdown_queue_review_shutdown_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReviewCard"
+                  },
+                  "title": "Response Get Shutdown Queue Review Shutdown Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Shutdown Queue",
         "tags": [
           "review"
         ]

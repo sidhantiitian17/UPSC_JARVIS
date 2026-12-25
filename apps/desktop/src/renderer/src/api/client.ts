@@ -19,9 +19,14 @@ const notReady = (res: { status: number; body: unknown }): boolean =>
 export const DATA_CHANGED = 'jarvis:data-changed'
 
 /** Calls the sidecar through the preload bridge (main adds the token). */
-export async function api<T>(method: ApiMethod, path: string, body?: unknown): Promise<T> {
+export async function api<T>(
+  method: ApiMethod,
+  path: string,
+  body?: unknown,
+  retryStartup = true
+): Promise<T> {
   let res = await window.jarvis.api({ method, path, body })
-  for (let i = 0; i < startupRetry.tries && notReady(res); i++) {
+  for (let i = 0; retryStartup && i < startupRetry.tries && notReady(res); i++) {
     const engine = await window.jarvis.status?.().catch(() => null)
     if (engine?.error && !engine.ready) break
     await new Promise((r) => setTimeout(r, startupRetry.delayMs))
@@ -130,6 +135,7 @@ export const getAwaitingGate = (): Promise<StudySession | null> =>
 
 export type ReviewCard = Schemas['ReviewCard']
 export type ReviewStats = Schemas['ReviewStats']
+export const getShutdownQueue = (): Promise<ReviewCard[]> => api('GET', '/review/shutdown')
 export const getReviewQueue = (): Promise<ReviewCard[]> => api('GET', '/review/queue')
 export const getReviewStats = (): Promise<ReviewStats> => api('GET', '/review/stats')
 export type ReviewPreview = { answer_index: number; explanation: string; source_quote: string }
@@ -142,22 +148,40 @@ export const answerReviewCard = (
   cardId: number,
   chosenIndex: number,
   revision: string,
-  resume = false
+  resume = false,
+  firstResponseOnly = false
 ): Promise<ReviewAnswer> =>
-  api('POST', `/review/cards/${cardId}/answer`, {
-    chosen_index: chosenIndex,
-    revision,
-    ...(resume ? { resume: true } : {})
-  })
+  api(
+    'POST',
+    `/review/cards/${cardId}/answer`,
+    {
+      chosen_index: chosenIndex,
+      revision,
+      ...(resume ? { resume: true } : {}),
+      ...(firstResponseOnly ? { first_response_only: true } : {})
+    },
+    !firstResponseOnly
+  )
 export const revealReviewPreview = (cardId: number, revision: string): Promise<ReviewPreview> =>
   api('GET', `/review/cards/${cardId}/preview?revision=${encodeURIComponent(revision)}`)
 export const rateReviewCard = (
   cardId: number,
   rating: 1 | 2 | 3 | 4,
   revision: string,
-  answerReceipt: string
+  answerReceipt: string,
+  firstResponseOnly = false
 ): Promise<Schemas['RateOut']> =>
-  api('POST', `/review/cards/${cardId}/rate`, { rating, revision, answer_receipt: answerReceipt })
+  api(
+    'POST',
+    `/review/cards/${cardId}/rate`,
+    {
+      rating,
+      revision,
+      answer_receipt: answerReceipt,
+      ...(firstResponseOnly ? { first_response_only: true } : {})
+    },
+    !firstResponseOnly
+  )
 
 export type NodeCoverage = Schemas['NodeCoverage']
 export type TodayDashboard = Schemas['TodayOut']
