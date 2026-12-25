@@ -9198,6 +9198,16 @@ export interface components {
         /** Config */
         Config: {
             /**
+             * Allow Local Mods
+             * @default false
+             */
+            allow_local_mods: boolean;
+            /**
+             * Allow Router Mods
+             * @default false
+             */
+            allow_router_mods: boolean;
+            /**
              * Developer Mode
              * @default false
              */

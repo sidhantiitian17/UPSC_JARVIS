@@ -4978,6 +4978,16 @@
       "Config": {
         "additionalProperties": false,
         "properties": {
+          "allow_local_mods": {
+            "default": false,
+            "title": "Allow Local Mods",
+            "type": "boolean"
+          },
+          "allow_router_mods": {
+            "default": false,
+            "title": "Allow Router Mods",
+            "type": "boolean"
+          },
           "developer_mode": {
             "default": false,
             "title": "Developer Mode",
