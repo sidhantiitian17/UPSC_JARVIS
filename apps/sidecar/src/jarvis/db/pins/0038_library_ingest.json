@@ -1,0 +1,7 @@
+{
+  "sha256": "7582d8f3b614de740382bb84d3d6837b43cb9ffed8fcb61976565e746bf5d031",
+  "tables": [
+    "document_topic_suggestion",
+    "library_ingest_file"
+  ]
+}

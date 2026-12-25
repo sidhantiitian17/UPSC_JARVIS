@@ -48,6 +48,7 @@ export function PlanCard({
 } = {}): React.JSX.Element {
   const { locale, t } = useLocale()
   const [hours, setHours] = useState('4')
+  const [weak, setWeak] = useState('')
   const [plan, setPlan] = useState<DayPlan | null>(null)
   const [status, setStatus] = useState<PlannerStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -84,7 +85,7 @@ export function PlanCard({
     setBusy(true)
     setPlan(null)
     try {
-      setPlan(await makePlan(n))
+      setPlan(await makePlan(n, weak))
       setCommitted(false)
     } catch {
       setError('Could not build a plan. Is the local service running?')
@@ -103,6 +104,7 @@ export function PlanCard({
     try {
       const saved = await commitPlan({
         free_hours: n,
+        ...(weak && { weak_subject: weak }),
         preview_date: plan.preview_date,
         preview_digest: plan.preview_digest,
         clock_from: plan.clock_from
@@ -225,7 +227,7 @@ export function PlanCard({
 
       <TodayIntention disabled={busy} prepareApply={prepareIntention} />
 
-      <div className="flex items-end gap-3">
+      <div className="flex flex-wrap items-end gap-3">
         <label lang={locale} className="flex flex-col gap-1 text-sm">
           {t('freeHoursToday')}
           <input
@@ -246,6 +248,27 @@ export function PlanCard({
             className="min-h-10 w-24 rounded-lg border border-line bg-app-bg px-3"
           />
         </label>
+        {!!status?.subjects?.length && (
+          <label className="flex min-w-0 flex-col gap-1 text-sm">
+            Weak subject (optional)
+            <select
+              value={weak}
+              disabled={busy}
+              onChange={(e) => {
+                setWeak(e.target.value)
+                stale()
+              }}
+              className="min-h-10 w-64 max-w-full rounded-lg border border-line bg-app-bg px-3"
+            >
+              <option value="">Use my recall results</option>
+              {status.subjects.map((subject) => (
+                <option key={subject.id} value={subject.id}>
+                  {subject.title}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <Button lang={locale} disabled={busy} onClick={make}>
           {t('makePlan')}
         </Button>

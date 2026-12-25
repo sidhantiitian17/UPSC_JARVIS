@@ -78,8 +78,8 @@ export function PyqExplorer({
           Explore Prelims PYQs
         </h1>
         <p className="mt-1 text-muted">
-          Search locally imported question stems and options. Solutions and explanations are not
-          searched. Syllabus filters use accepted local tags only.
+          Search locally imported question stems and options by one or more words. Solutions and
+          explanations are not searched. Syllabus filters use accepted local tags only.
         </p>
       </div>
       <form

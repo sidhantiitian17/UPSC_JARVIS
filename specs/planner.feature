@@ -16,6 +16,17 @@ Feature: Daily planner and commitment contract
     Then study blocks go to the subjects with the lowest recall first
     And with no history, Prelims starter subjects are used
 
+  Scenario: A long day is spread over subjects
+    Given a day with room for many study blocks
+    Then subjects that overlap, such as Prelims polity and Mains polity, share one turn
+    And no subject takes more than about a third of the study blocks
+
+  Scenario: A weak subject the owner states is honoured
+    Given the owner names a weak subject on the plan card or to the agent
+    Then the first study block and the most study blocks go to it
+    And the committed plan is the one that was previewed for that subject
+    And a subject outside the syllabus is refused
+
   Scenario: Breaks follow long focus blocks
     Then a break of the configured length follows each focus block when time allows
 
