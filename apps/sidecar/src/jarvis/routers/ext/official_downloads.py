@@ -3,6 +3,7 @@
 import hashlib
 import re
 import shutil
+import ssl
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -10,6 +11,7 @@ from tempfile import mkdtemp
 from uuid import uuid4
 
 import httpx
+import truststore
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -53,21 +55,55 @@ def source_for(url: str) -> str:
     raise HTTPException(422, "Use a direct PDF in an approved official directory.")
 
 
-def fetch(url: str, destination: Path) -> str:
-    digest = hashlib.sha256()
+RETRY_DELAYS = (1, 2)
+RETRYABLE_ERRORS = (
+    httpx.RemoteProtocolError,
+    httpx.ReadTimeout,
+    httpx.ReadError,
+    httpx.ConnectTimeout,
+)
+
+
+def fetch(url: str, destination: Path, source: str) -> str:
+    verify = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT) if source == "NCERT" else True
     deadline = time.monotonic() + 60
-    with (
-        httpx.Client(trust_env=False, follow_redirects=False, timeout=10) as client,
-        client.stream("GET", url, headers={"Accept-Encoding": "identity"}) as response,
-    ):
-        if response.status_code != 200 or response.headers.get("content-encoding", "identity") != "identity":
-            raise ValueError
-        with destination.open("xb") as target:
-            for chunk in response.iter_bytes():
-                if target.tell() + len(chunk) > MAX_BYTES or time.monotonic() > deadline:
+    max_attempts = len(RETRY_DELAYS) + 1
+    for attempt in range(max_attempts):
+        digest = hashlib.sha256()
+        destination.unlink(missing_ok=True)
+        try:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise ValueError
+            with (
+                httpx.Client(
+                    verify=verify,
+                    trust_env=False,
+                    follow_redirects=False,
+                    timeout=min(10, remaining),
+                ) as client,
+                client.stream("GET", url, headers={"Accept-Encoding": "identity"}) as response,
+            ):
+                if (
+                    response.status_code != 200
+                    or response.headers.get("content-encoding", "identity") != "identity"
+                ):
                     raise ValueError
-                target.write(chunk)
-                digest.update(chunk)
+                with destination.open("xb") as target:
+                    for chunk in response.iter_bytes():
+                        if target.tell() + len(chunk) > MAX_BYTES or time.monotonic() > deadline:
+                            raise ValueError
+                        target.write(chunk)
+                        digest.update(chunk)
+            break
+        except RETRYABLE_ERRORS:
+            destination.unlink(missing_ok=True)
+            if attempt >= len(RETRY_DELAYS):
+                raise
+            delay = RETRY_DELAYS[attempt]
+            if time.monotonic() + delay >= deadline:
+                raise
+            time.sleep(delay)
     with destination.open("rb") as pdf:
         if pdf.read(5) != b"%PDF-":
             raise ValueError
@@ -95,7 +131,7 @@ def build_router(state: AppState) -> APIRouter:
             stage = Path(mkdtemp(dir=root))
             folder = root / uuid4().hex
             name = source + ".pdf"
-            sha = fetch(body.url, stage / name)
+            sha = fetch(body.url, stage / name, source)
             receipt = OfficialReceipt(
                 source=source,
                 url=body.url,
