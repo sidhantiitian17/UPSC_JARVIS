@@ -547,7 +547,7 @@ def _keep(
     if source.kind == "page":
         found = [(item.url, item.url_key, item.title, None) for item in items]
         return tracker.suggest_bills(conn, source.id, found, seen)
-    new = insert_entries(conn, source.id, items)
+    new = insert_entries(conn, source.id, items, publisher=True)
     remember_fetched(conn, source.id, items, seen)
     bills = [(e.url, e.url_key, e.title, e.published_at) for e in items if BILL_NAME.search(e.title)]
     tracker.suggest_bills(conn, source.id, bills, seen)

@@ -56,3 +56,6 @@ Telegram, paywalled sources, LightRAG.
 
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.
+
+- WU-P06-377 (ready-for-review): Keep the first-import origin (publisher feed or local snapshot) through the daily digest, monthly exports and study views. Joined from PR #4; its empty approved-address list and its removal of the daily check were not taken, because every live source would have stopped.
+- WU-P06-378 (ready-for-review): Remove the superseded shared refresh contract; use the generated fetch API only.

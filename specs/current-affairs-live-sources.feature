@@ -65,3 +65,8 @@ Feature: Check chosen current-affairs sources without saving XML by hand
     When I delete the current-affairs data
     Then every source is off, fetched items are gone and the running check saves nothing
     And a restored backup also starts with every source off
+
+  Scenario: Every view keeps the first origin
+    Given a publisher headline at 18:31 UTC on December 31 and an offline import
+    Then January in India shows both origins even after duplicates and summary eviction
+    And the daily digest, monthly review, reading list, places and tracker name the same origin

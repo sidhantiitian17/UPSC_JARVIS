@@ -453,3 +453,57 @@ def test_page_links_are_bounded_and_need_the_launch_token(setup):
         ("GET", "tracker/bill/suggestions"),
     ):
         assert c.request(method, f"{BASE}/{path}", headers={"Authorization": ""}).status_code == 401
+
+
+def test_mixed_january_origins(setup, web, monkeypatch):
+    c, _, now, _ = setup
+    monkeypatch.setattr("jarvis.current_affairs.service.MAX_FETCHED", 1)
+    url = str(load_sources()[PIB].feed_url)
+    live = RSS.replace("Wed, 23 Dec 2026 10:00:00 +0530", "Thu, 31 Dec 2026 18:31:00 +0000")
+    offline = live.replace("9990001", "9990002")
+    web.put(url, live)
+    turn_on(c, PIB)
+    assert fetch(c)[PIB]["new_items"] == 1
+    assert (
+        c.post(f"{BASE}/import/{PIB}", content=offline, headers={"Content-Type": "application/xml"}).json()[
+            "inserted"
+        ]
+        == 1
+    )
+    now[0] += timedelta(hours=2)
+    web.put(url, offline)
+    assert fetch(c)[PIB]["new_items"] == 0
+    review = c.get(f"{BASE}/monthly?month=2027-01").json()
+    for items in (review["items"], digest(c)):
+        assert [item["provenance"] for item in items] == ["publisher_feed", "owner_supplied_snapshot"]
+    assert review["items"][0]["publication_date_ist"] == "2027-01-01"
+    stories = c.get(f"{BASE}/daily?day=2027-01-01").json()["stories"]
+    daily = {src["url"][-7:]: src["provenance"] for story in stories for src in story["sources"]}
+    assert daily == {"9990001": "publisher_feed", "9990002": "owner_supplied_snapshot"}
+    compilation = c.get(f"{BASE}/monthly/compilation?month=2027-01").json()
+    for result in (review, compilation):
+        assert "Origin: Live feed" in result["markdown"]
+        assert "Origin: Local snapshot" in result["markdown"]
+
+
+def test_live_study_views(setup):
+    from tests.test_current_affairs_places import pin
+    from tests.test_current_affairs_tracker import save
+
+    client, *_ = setup
+    turn_on(client, PIB)
+    assert fetch(client)[PIB]["new_items"] == 1
+    base = "/current-affairs"
+    item = client.get(f"{base}/digest").json()["items"][0]
+    ref = {k: item[k] for k in ("source_id", "url")}
+    place = pin(client, {**ref, "title": item["title"], "published_at": item["published_at"]}).json()
+    brief = client.get(f"{base}/study-brief?day=2026-12-23").json()
+    views = [
+        place,
+        client.get(f"{base}/places").json()["items"][0],
+        brief["groups"][0]["items"][0],
+        client.post(f"{base}/related", json=ref).json(),
+        client.post(f"{base}/reading", json={}).json()["items"][0],
+        save(client, **ref).json(),
+    ]
+    assert [view["provenance"] for view in views] == ["publisher_feed"] * len(views)

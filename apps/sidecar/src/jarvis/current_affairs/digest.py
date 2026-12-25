@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from jarvis.ask.search import content, words
 from jarvis.coverage.service import distinct_scope_coverage
 from jarvis.current_affairs.feeds import Source
+from jarvis.current_affairs.origin import is_live
 from jarvis.current_affairs.related import LINK_KIND, SOURCE_TYPE
 from jarvis.current_affairs.service import FETCHED_KEY, IST, load_setting
 from jarvis.library.service import search
@@ -300,7 +301,7 @@ def with_details(conn: sqlite3.Connection, rows: Iterable[sqlite3.Row | dict]) -
                 url=row["url"],
                 title=row["title"],
                 published_at=row["published_at"],
-                fetched=isinstance(item, dict),
+                fetched=is_live(conn, row["source_id"], row["url_key"]),
                 summary=summary if isinstance(summary, str) and summary.strip() else None,
             )
         )

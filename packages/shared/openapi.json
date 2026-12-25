@@ -3039,8 +3039,10 @@
             "title": "Other Node Links"
           },
           "provenance": {
-            "const": "owner_supplied_snapshot",
-            "default": "owner_supplied_snapshot",
+            "enum": [
+              "owner_supplied_snapshot",
+              "publisher_feed"
+            ],
             "title": "Provenance",
             "type": "string"
           },
@@ -3108,6 +3110,7 @@
           "title",
           "url",
           "published_at",
+          "provenance",
           "classification",
           "edition_status",
           "microthemes",
@@ -7219,8 +7222,10 @@
       "EditionHeadline": {
         "properties": {
           "provenance": {
-            "const": "owner_supplied_snapshot",
-            "default": "owner_supplied_snapshot",
+            "enum": [
+              "owner_supplied_snapshot",
+              "publisher_feed"
+            ],
             "title": "Provenance",
             "type": "string"
           },
@@ -7250,7 +7255,8 @@
           "source_name",
           "url",
           "title",
-          "published_at"
+          "published_at",
+          "provenance"
         ],
         "title": "EditionHeadline",
         "type": "object"
@@ -13835,8 +13841,10 @@
             "title": "Category"
           },
           "provenance": {
-            "const": "owner_supplied_snapshot",
-            "default": "owner_supplied_snapshot",
+            "enum": [
+              "owner_supplied_snapshot",
+              "publisher_feed"
+            ],
             "title": "Provenance",
             "type": "string"
           },
@@ -13880,6 +13888,7 @@
           "url",
           "published_at",
           "publication_date_ist",
+          "provenance",
           "category",
           "syllabus_links"
         ],
@@ -16775,8 +16784,11 @@
             "type": "string"
           },
           "provenance": {
-            "const": "owner_supplied_snapshot",
             "default": "owner_supplied_snapshot",
+            "enum": [
+              "owner_supplied_snapshot",
+              "publisher_feed"
+            ],
             "title": "Provenance",
             "type": "string"
           },
@@ -19216,8 +19228,10 @@
             "type": "string"
           },
           "provenance": {
-            "const": "owner_supplied_snapshot",
-            "default": "owner_supplied_snapshot",
+            "enum": [
+              "owner_supplied_snapshot",
+              "publisher_feed"
+            ],
             "title": "Provenance",
             "type": "string"
           },
@@ -19265,6 +19279,7 @@
           "title",
           "source_name",
           "published_at",
+          "provenance",
           "reviewed",
           "note",
           "relevance",
@@ -19921,8 +19936,10 @@
             "type": "string"
           },
           "provenance": {
-            "const": "owner_supplied_snapshot",
-            "default": "owner_supplied_snapshot",
+            "enum": [
+              "owner_supplied_snapshot",
+              "publisher_feed"
+            ],
             "title": "Provenance",
             "type": "string"
           },
@@ -19942,6 +19959,7 @@
           }
         },
         "required": [
+          "provenance",
           "match_basis",
           "saved",
           "suggestions"
@@ -27018,8 +27036,10 @@
             ]
           },
           "provenance": {
-            "const": "owner_supplied_snapshot",
-            "default": "owner_supplied_snapshot",
+            "enum": [
+              "owner_supplied_snapshot",
+              "publisher_feed"
+            ],
             "title": "Provenance",
             "type": "string"
           },
@@ -27091,6 +27111,7 @@
           "source_name",
           "title",
           "published_at",
+          "provenance",
           "due"
         ],
         "title": "TrackedHeadline",
