@@ -1,3 +1,4 @@
+import { ReportWrong } from '../screens/platform-status'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { components } from '@jarvis/shared'
@@ -80,6 +81,9 @@ function Answer({ turn, open }: { turn: Turn; open: Open }): React.JSX.Element {
               not that the meaning is right. Read the passage before you rely on it.
             </p>
           </>
+        )}
+        {turn.id > 0 && turn.status === 'answered' && (
+          <ReportWrong kind="answer" target={String(turn.id)} />
         )}
         {turn.dropped > 0 && turn.status === 'answered' && (
           <p className="text-sm text-muted">

@@ -22,7 +22,7 @@ import { SCREEN_META } from '../screens'
 import { OptionalVersions } from '../syllabus/optional-versions'
 import { OwnerReviewPanel } from '../syllabus/owner-review-panel'
 import { OwnerStatusCard } from '../syllabus/owner-status-card'
-import { SyllabusHeatmap } from '../syllabus/syllabus-heatmap'
+import { CheckedSyllabusHeatmap } from '../syllabus/syllabus-heatmap'
 import { SyllabusSourcePanel } from '../syllabus/syllabus-source-panel'
 import { SyllabusMindMap } from '../syllabus/syllabus-mind-map'
 
@@ -184,6 +184,7 @@ export function SyllabusScreen(): React.JSX.Element {
   const [reviewId, setReviewId] = useState<string | null>(null)
   const [owner, setOwner] = useState<OwnerStatus | null>(null)
   const [optional, setOptional] = useState<OptionalStatus | null>(null)
+  const [coverageRevision, setCoverageRevision] = useState(0)
   const [heatmap, setHeatmap] = useState(false)
   const mapTrigger = useRef<HTMLButtonElement | null>(null)
   const screenHeading = useRef<HTMLHeadingElement>(null)
@@ -216,6 +217,7 @@ export function SyllabusScreen(): React.JSX.Element {
       getOwnerStatus(),
       getOptionalStatus()
     ])
+    setCoverageRevision((revision) => revision + 1)
     setTree(nextTree)
     setMappedId((id) => (id && findSyllabusBranch(nextTree, id) ? id : null))
     setReviewId((id) => (id && findSyllabusBranch(nextTree, id) ? id : null))
@@ -318,7 +320,7 @@ export function SyllabusScreen(): React.JSX.Element {
         />
       )}
       {heatmap && tree && tree.length > 0 && !mappedNode && !reviewId && (
-        <SyllabusHeatmap tree={tree} coverage={coverage} />
+        <CheckedSyllabusHeatmap tree={tree} revision={coverageRevision} />
       )}
 
       {tree && tree.length > 0 && (

@@ -57,9 +57,9 @@ class ProviderResult:
 class ProviderError(Exception):
     """kind: rate_limit | unavailable | auth | bad_request | bad_response"""
 
-    def __init__(self, kind: str, message: str = ""):
+    def __init__(self, kind: str, message: str = "", *, status: int | None = None):
         super().__init__(f"{kind}: {message}" if message else kind)
-        self.kind = kind
+        self.kind, self.status = kind, status  # status: the HTTP status, when the provider answered
 
 
 class Provider(Protocol):

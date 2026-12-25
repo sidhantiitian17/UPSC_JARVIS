@@ -54,5 +54,10 @@ Telegram, paywalled sources, LightRAG.
 
 | WU-P06-008 | Explicit exact linked PDF passage verification | Check only selected confirmed chunk, bounded quote/edition/page/offsets; post-read link snapshot guard; no path or new history, no article inference | CA source proof + renderer | 004b | real PDF, stale/unlinked/race, selected-only proof and renderer | ready-for-review | this commit |
 
+| WU-P06-009 | Offline places map | Numbered pins on versioned DataMeet state outline fallback | Places | 005a | Projection, attribution and overseas list RED→GREEN | ready-for-review | this commit |
+
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.
+
+- WU-P06-377 (ready-for-review): Require reviewed publisher addresses and a manual check each time. Keep first-import origin through monthly exports and study views.
+- WU-P06-378 (ready-for-review): Remove the superseded shared refresh contract; use the generated fetch API only.

@@ -168,6 +168,20 @@ def test_daily_limit_skips_the_provider(state, net):
     assert refused(state, cache_enabled=False).reason == "daily_limit"
 
 
+def test_nothing_is_retried_after_the_owner_switches_ai_off(state, net, monkeypatch):
+    monkeypatch.setattr("jarvis.llm.client.RETRY_PAUSE", 0)
+    keys(state, "gemini_key")
+    go_online(state)
+
+    def fail(_name):
+        policy.save(state.conn, policy.load(state.conn).model_copy(update={"mode": "off"}))
+        raise ProviderError("unavailable", "HTTP 500", status=500)
+
+    net.on_call = fail
+    refused(state)
+    assert net.names == ["gemini"]
+
+
 # --- images ---
 
 

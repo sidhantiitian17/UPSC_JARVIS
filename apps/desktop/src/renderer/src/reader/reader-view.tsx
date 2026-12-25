@@ -428,7 +428,7 @@ export function ReaderView({
       {sessionRunning && timer.state.status === 'idle' && (
         <div className="flex items-center gap-3 rounded-lg border border-line p-3 text-sm">
           <span>A study session is running but its timer is not.</span>
-          <Button lang={locale} onClick={timer.startFocus}>
+          <Button lang={locale} onClick={() => timer.startFocus()}>
             {t('focusTimer')}
           </Button>
         </div>

@@ -174,3 +174,14 @@ def test_batch_limit_leaves_the_rest_for_next_time(tmp_path):
 def test_requires_token(tmp_path):
     c = make(tmp_path)
     assert c.post(f"/pyq/questions/{Q1}/suggest-tags").status_code == 401
+
+
+def test_the_model_can_say_that_no_topic_fits(tmp_path):
+    llm = FakeLLM(["none"])
+    c = make(tmp_path, llm)
+    # Shares a word with a topic, so the keyword match alone would have guessed one.
+    c.put(f"/pyq/questions/{Q1}", headers=H, json={"stem": "Six boxes stand near a Constitution poster."})
+    assert c.post(f"/pyq/questions/{Q1}/suggest-tags", headers=H).status_code == 200
+    system, user = (m.content for m in llm.calls[0])
+    assert "- none: None of these fits" in user and '"none"' in system
+    assert tags(c, Q1) == {}

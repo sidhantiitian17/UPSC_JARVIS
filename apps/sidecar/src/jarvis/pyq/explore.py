@@ -4,6 +4,7 @@ import sqlite3
 
 from jarvis.pyq.provenance import question_revision
 from jarvis.pyq.service import _row
+from jarvis.pyq.word_search import matcher
 
 # Guard JSON functions themselves: SQL predicate evaluation order need not short-circuit.
 _SAFE_OPTIONS = "case when json_valid(p.options_json) then p.options_json else 'null' end"
@@ -84,12 +85,9 @@ def explore(
     years = [row[0] for row in conn.execute(year_sql, (paper,))]
     query = query.strip()
     if query:
-        conditions.append(
-            "(instr(lower(p.stem), lower(?)) > 0 or exists ("
-            f"select 1 from json_each({_SAFE_OPTIONS}) opt "
-            "where opt.type = 'text' and instr(lower(opt.value), lower(?)) > 0))"
-        )
-        args.extend([query, query])
+        # The router holds the app lock, so this name always belongs to the current search.
+        conn.create_function("pyq_words_match", 2, matcher(query))
+        conditions.append("pyq_words_match(p.stem, p.options_json)")
 
     where = " and ".join(conditions)
     # Count and page share a single SQLite snapshot, even during a concurrent import.

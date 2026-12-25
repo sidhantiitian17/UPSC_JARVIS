@@ -145,6 +145,13 @@ def read(conn: sqlite3.Connection, day: date, notice: str | None = None) -> Dail
         return None
     try:
         questions = _QUESTIONS.validate_json(row["questions_json"])
+        if any(
+            conn.execute(
+                "select 1 from platform_report where kind='digest' and target=?", (q.url,)
+            ).fetchone()
+            for q in questions
+        ):
+            return None
         choices = _CHOICES.validate_json(row["choices_json"]) if row["choices_json"] is not None else None
         if choices is not None and len(choices) != len(questions):
             raise ValueError
@@ -303,7 +310,7 @@ def start(state: AppState, sources: dict[str, Source], body: QuizStart) -> Daily
             q
             for q in questions
             if state.conn.execute(
-                "select 1 from current_affairs_entry where source_id=? and url_key=?",
+                "select 1 from practice_headline where source_id=? and url_key=?",
                 (q["source_id"], q["url_key"]),
             ).fetchone()
         ]

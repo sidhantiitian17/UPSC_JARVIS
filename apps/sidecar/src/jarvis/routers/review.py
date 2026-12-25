@@ -9,14 +9,17 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
+from jarvis.brain.decisions import DecisionClient, DecisionInput, StudyDecision
+from jarvis.db.migrate import transaction
 from jarvis.pyq.review_binding import ReviewBindingError
-from jarvis.review import calibration, fsrs_service, phone_export
+from jarvis.review import calibration, fsrs_service, personal, phone_export
 from jarvis.review.cycles import snapshot as cycle_snapshot
 from jarvis.review.fsrs_service import (
     StaleReview,
     public_queue,
     rate_answered_card,
     reveal_preview,
+    shutdown_queue,
     stats,
     submit_review_answer,
 )
@@ -175,6 +178,7 @@ class ReviewAnswerIn(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     chosen_index: int = Field(ge=0, le=3)
     resume: bool = False
+    first_response_only: bool = False
     revision: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
@@ -193,6 +197,7 @@ class ReviewAnswerOut(ReviewPreviewOut):
 class RateIn(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     rating: int = Field(ge=1, le=4)
+    first_response_only: bool = False
     answer_receipt: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     revision: str = Field(pattern=r"^[0-9a-f]{64}$")
 
@@ -311,6 +316,12 @@ def build_router(state: AppState) -> APIRouter:
         with review_access(state):
             return public_queue(state.conn)
 
+    @router.get("/shutdown", response_model=list[ReviewCard])
+    def get_shutdown_queue(response: Response) -> list[dict]:
+        response.headers["Cache-Control"] = "no-store"
+        with review_access(state):
+            return shutdown_queue(state.conn)
+
     @router.get("/stats", response_model=ReviewStats)
     def get_stats() -> dict:
         with review_access(state):
@@ -330,6 +341,22 @@ def build_router(state: AppState) -> APIRouter:
     def delayed_retrieval() -> dict:
         with review_access(state):
             return objective_summary(state.conn)
+
+    @router.post("/decisions")
+    def decisions(body: DecisionInput, response: Response) -> dict[str, StudyDecision]:
+        response.headers["Cache-Control"] = "no-store"
+        return DecisionClient(state).decide(body)
+
+    @router.get("/personal")
+    def schedule(response: Response) -> personal.PersonalSchedule:
+        response.headers["Cache-Control"] = "no-store"
+        with review_access(state):
+            return personal.current(state.conn)
+
+    @router.post("/personal")
+    def set_schedule(body: personal.PersonalAction) -> personal.PersonalSchedule:
+        with review_access(state), transaction(state.conn):
+            return personal.change(state.conn, body, fsrs_service._utc(None))
 
     @router.get("/calibration", response_model=calibration.CalibrationOut)
     def calibration_report(response: Response) -> calibration.CalibrationOut:
@@ -361,7 +388,8 @@ def build_router(state: AppState) -> APIRouter:
         try:
             with _cycle_authority(state, write=True) as roster:
                 return submit_review_answer(
-                    state.conn, card_id, body.revision, body.chosen_index, resume=body.resume, roster=roster
+                    state.conn, card_id, body.revision, body.chosen_index,
+                    resume=body.resume, first_response_only=body.first_response_only, roster=roster,
                 )
         except KeyError as e:
             raise HTTPException(404, "Card not found.") from e
@@ -387,7 +415,8 @@ def build_router(state: AppState) -> APIRouter:
         try:
             with _cycle_authority(state, write=True) as roster:
                 return rate_answered_card(
-                    state.conn, card_id, body.revision, body.rating, body.answer_receipt, roster=roster
+                    state.conn, card_id, body.revision, body.rating, body.answer_receipt,
+                    first_response_only=body.first_response_only, roster=roster,
                 )
         except KeyError as e:
             raise HTTPException(status_code=404, detail="card not found") from e

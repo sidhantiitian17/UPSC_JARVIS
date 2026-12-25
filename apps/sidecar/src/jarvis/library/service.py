@@ -112,30 +112,32 @@ def get_document(conn: sqlite3.Connection, doc_id: int) -> dict | None:
     return _doc_row(conn, doc_id)
 
 
-def add_pdf(conn: sqlite3.Connection, path: Path) -> dict:
-    path = Path(path)
+def read_pdf(path: Path, max_bytes: int | None = None) -> tuple[str, bytes]:
+    """The digest and bytes of a PDF the owner wants in the library. Needs no database."""
     if not path.exists():
         raise LibraryError("That file does not exist.")
     if not path.is_file():
         raise LibraryError("That path is a folder, not a PDF file.")
     if path.suffix.lower() != ".pdf":
         raise LibraryError("Only PDF files can be added.")
+    if max_bytes is not None and path.stat().st_size > max_bytes:
+        raise LibraryError(f"This PDF is larger than {max_bytes >> 20} MB. Add it with Add PDF instead.")
+    content = path.read_bytes()
+    return hashlib.sha256(content).hexdigest(), content
 
-    try:
-        content = path.read_bytes()
-    except OSError as e:
-        raise LibraryError("That PDF could not be read. Check that the file is still accessible.") from e
-    digest = hashlib.sha256(content).hexdigest()
-    existing = conn.execute("select id from document where sha256 = ?", (digest,)).fetchone()
-    if existing:
-        doc = _doc_row(conn, existing["id"])
-        return {**doc, "duplicate": True, "warning": None}
 
-    try:
-        pages = extract_pages(content)
-    except ExtractError as e:
-        raise LibraryError(f"This PDF could not be read: {e}") from e
+def known_pdf(conn: sqlite3.Connection, digest: str, path: Path) -> dict | None:
+    """The book with these exact bytes. If its own file is gone, the book now opens from `path`."""
+    existing = conn.execute("select id, path from document where sha256 = ?", (digest,)).fetchone()
+    if existing is None:
+        return None
+    moved = not os.path.isfile(existing["path"])
+    if moved:
+        conn.execute("update document set path = ? where id = ?", (str(path), existing["id"]))
+    return {**_doc_row(conn, existing["id"]), "moved": moved}
 
+
+def store_pdf(conn: sqlite3.Connection, path: Path, digest: str, pages: list[str]) -> dict:
     text_chars = sum(len(re.sub(r"\s", "", p)) for p in pages)
     scanned = len(pages) == 0 or text_chars < SCANNED_MIN_CHARS_PER_PAGE * len(pages)
     warning = (
@@ -165,6 +167,22 @@ def add_pdf(conn: sqlite3.Connection, path: Path) -> dict:
         conn.execute("rollback")
         raise
     return {**_doc_row(conn, doc_id), "duplicate": False, "warning": warning}
+
+
+def add_pdf(conn: sqlite3.Connection, path: Path) -> dict:
+    path = Path(path)
+    try:
+        digest, content = read_pdf(path)
+    except OSError as e:
+        raise LibraryError("That PDF could not be read. Check that the file is still accessible.") from e
+    if known := known_pdf(conn, digest, path):
+        note = "The file had moved. This book now opens from its new place." if known["moved"] else None
+        return {**known, "duplicate": True, "warning": note}
+    try:
+        pages = extract_pages(content)
+    except ExtractError as e:
+        raise LibraryError(f"This PDF could not be read: {e}") from e
+    return store_pdf(conn, path, digest, pages)
 
 
 def search(conn: sqlite3.Connection, query: str, limit: int = 20) -> list[dict]:

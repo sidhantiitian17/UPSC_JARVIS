@@ -3,6 +3,7 @@ import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import outlines from './india-outlines.json'
 
 type Headline = components['schemas']['CurrentAffairsEntryOut']
 type Ref = Pick<Headline, 'source_id' | 'url' | 'title' | 'published_at'>
@@ -13,7 +14,7 @@ type Pin = Ref & {
   longitude: number
   source_current: boolean
   classification: 'owner-entered'
-  provenance: 'owner_supplied_snapshot'
+  provenance: Headline['provenance']
 }
 const PATH = '/current-affairs/places'
 const field = 'mt-1 w-full rounded-lg border border-line bg-app-bg p-2 text-sm'
@@ -29,6 +30,58 @@ const ref = ({ source_id, url, title, published_at }: Headline): Ref => ({
   published_at
 })
 const identity = (entry: Headline): string => JSON.stringify(ref(entry))
+
+function inFrame(pin: Pin): boolean {
+  return pin.longitude >= 66 && pin.longitude <= 100 && pin.latitude >= 5 && pin.latitude <= 39
+}
+
+function IndiaMap({ pins }: { pins: Pin[] }): React.JSX.Element {
+  return (
+    <figure className="rounded-lg border border-line p-3">
+      <svg
+        role="img"
+        aria-label="India state outlines and numbered saved places"
+        viewBox="-8 -8 356 356"
+        className="mx-auto w-full max-w-md"
+      >
+        {Object.entries(outlines).map(([name, d]) => (
+          <path
+            key={name}
+            d={d}
+            fill="currentColor"
+            fillOpacity=".055"
+            fillRule="evenodd"
+            stroke="currentColor"
+            strokeOpacity=".6"
+            strokeWidth=".55"
+          >
+            <title>{name}</title>
+          </path>
+        ))}
+        {pins.map((pin, i) => {
+          if (!inFrame(pin)) return null
+          const x = (pin.longitude - 66) * 10
+          const y = (39 - pin.latitude) * 10
+          return (
+            <g key={pin.id}>
+              <title>
+                {i + 1}. {pin.name} · {pin.title}
+              </title>
+              <circle cx={x} cy={y} r="7" fill="#115e59" stroke="white" />
+              <text x={x} y={y + 2} fill="white" textAnchor="middle" fontSize="6">
+                {i + 1}
+              </text>
+            </g>
+          )
+        })}
+      </svg>
+      <figcaption className="text-xs text-muted">
+        India · DataMeet India community, Admin2 b3fbbde · CC BY 4.0. Simplified state and territory
+        outlines only, not official boundaries. Numbers match the list below; points may overlap.
+      </figcaption>
+    </figure>
+  )
+}
 
 export function PlacesPanel({ entries }: { entries: Headline[] }): React.JSX.Element {
   const [open, setOpen] = useState(false)
@@ -248,6 +301,7 @@ export function PlacesPanel({ entries }: { entries: Headline[] }): React.JSX.Ele
               Save owner pin
             </Button>
           </form>
+          {items && <IndiaMap pins={items} />}
           {items === null ? (
             !error && (
               <p role="status" className="text-sm text-muted">
@@ -258,10 +312,14 @@ export function PlacesPanel({ entries }: { entries: Headline[] }): React.JSX.Ele
             <p className="text-sm text-muted">No saved place pins.</p>
           ) : (
             <ul aria-label="Saved place pins" className="divide-y divide-line">
-              {items.map((item) => (
+              {items.map((item, index) => (
                 <li key={item.id} className="space-y-2 py-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
+                      <p className="text-xs text-muted">
+                        #{index + 1}
+                        {!inFrame(item) && ' · Outside map'}
+                      </p>
                       <h3 className="font-semibold break-words">{item.name}</h3>
                       <p className="text-sm tabular-nums">
                         {item.latitude}° latitude · {item.longitude}° longitude

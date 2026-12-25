@@ -120,3 +120,35 @@ def test_an_unreadable_timestamp_is_refused_on_the_way_in(client):
     assert client.post("/focus/samples", headers=H, json={"samples": [bad]}).status_code == 422
     ok = {"ts": "2026-11-05T10:00:00.000Z", "category": "study", "app": "Acrobat"}
     assert client.post("/focus/samples", headers=H, json={"samples": [ok]}).status_code == 200
+
+
+def test_day_view_only_counts_distinct_opt_in_local_slots(client):
+    path = "/focus/day?day=2026-11-05"
+    assert client.get(path).status_code == 401
+    assert client.get(path, headers=H).json() == {"enabled": False, "hours": []}
+    enable(client)
+    samples = [
+        {
+            "ts": datetime(2026, 11, day, hour, 0, sec).astimezone(UTC).isoformat(),
+            "app": "PrivateApp",
+            "category": category,
+        }
+        for day, hour, sec, category in [
+            (4, 23, 55, "neutral"),
+            (5, 0, 0, "study"),
+            (5, 0, 1, "study"),
+            (5, 0, 5, "neutral"),
+            (5, 23, 50, "distraction"),
+            (6, 0, 0, "study"),
+        ]
+    ]
+    assert client.post("/focus/samples", headers=H, json={"samples": samples}).status_code == 200
+    response = client.get(path, headers=H)
+    assert "PrivateApp" not in response.text
+    hours = response.json()["hours"]
+    assert len(hours) == 24
+    assert hours[0] == {"study": 5, "neutral": 5, "distraction": 0}
+    assert hours[23] == {"study": 0, "neutral": 0, "distraction": 5}
+    assert sum(sum(hour.values()) for hour in hours) == 15
+    client.delete("/privacy/focus?confirm=yes", headers=H)
+    assert not any(sum(hour.values()) for hour in client.get(path, headers=H).json()["hours"])

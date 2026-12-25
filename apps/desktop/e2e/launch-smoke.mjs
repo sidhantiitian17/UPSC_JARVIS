@@ -600,8 +600,17 @@ try {
     await win.waitForSelector('[data-testid="verdict"]')
     await win.keyboard.press('Enter')
   }
-  const resultShown = await win
-    .waitForSelector('section[aria-label="Gate result"]', { timeout: 15000 })
+  // Optional practice questions come first when they are ready before the last answer.
+  const gateResult = win.locator('section[aria-label="Gate result"]')
+  const seeResult = modal.getByRole('button', { name: 'See scored result' })
+  await gateResult
+    .or(seeResult)
+    .first()
+    .waitFor({ timeout: 15000 })
+    .catch(() => undefined)
+  if (await seeResult.isVisible()) await seeResult.click()
+  const resultShown = await gateResult
+    .waitFor({ timeout: 15000 })
     .then(() => true)
     .catch(() => false)
   check('gate result is shown after the last answer', resultShown)

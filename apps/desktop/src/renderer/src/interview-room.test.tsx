@@ -41,6 +41,17 @@ describe('Interview Room route', () => {
     expect(screen.getByText(/original practice questions, not predictions/i)).toBeInTheDocument()
   })
 
+  it('offers a stern panel that challenges without insults', () => {
+    openInterview()
+    fill('Hobby or interest', 'Tent folding')
+    fireEvent.change(screen.getByLabelText('Panel style'), { target: { value: 'stern' } })
+    click('Start text practice')
+    expect(screen.getByText(/convince us that this is a real interest/i)).toBeInTheDocument()
+    fill('Private answer draft', 'x')
+    click('Next question (clears draft)')
+    expect(screen.getByText(/do you obey, yes or no/i)).toBeInTheDocument()
+  })
+
   it('works through a personalized, bounded sequence and clears drafts intentionally', () => {
     openInterview()
     fill('Home area', '  Imaginary District  ')
