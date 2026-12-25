@@ -7408,6 +7408,96 @@
         "title": "DueSource",
         "type": "object"
       },
+      "EarlierTopic": {
+        "properties": {
+          "counted_in": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FoundationTopic"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when only the wider topic around it has answers"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_answer": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Answer"
+          },
+          "needed_by": {
+            "$ref": "#/components/schemas/FoundationTopic"
+          },
+          "right": {
+            "title": "Right",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "suggested",
+              "confirmed",
+              "own",
+              "rejected"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "verdict": {
+            "enum": [
+              "shaky",
+              "untested",
+              "steady"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "verdict",
+          "right",
+          "total",
+          "last_answer",
+          "counted_in",
+          "needed_by",
+          "why",
+          "state"
+        ],
+        "title": "EarlierTopic",
+        "type": "object"
+      },
       "EditIn": {
         "properties": {
           "answer": {
@@ -9085,6 +9175,96 @@
         "title": "Forecast",
         "type": "object"
       },
+      "FoundationPassage": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left out in a review, where later cards may come from this page",
+            "title": "Excerpt"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "paragraph": {
+            "title": "Paragraph",
+            "type": "integer"
+          },
+          "text_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ocr",
+                  "owner"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Source"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "title",
+          "page",
+          "paragraph",
+          "excerpt"
+        ],
+        "title": "FoundationPassage",
+        "type": "object"
+      },
+      "FoundationReading": {
+        "properties": {
+          "passage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FoundationPassage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "topic": {
+            "$ref": "#/components/schemas/FoundationTopic"
+          }
+        },
+        "required": [
+          "topic",
+          "passage"
+        ],
+        "title": "FoundationReading",
+        "type": "object"
+      },
       "FoundationTopic": {
         "properties": {
           "id": {
@@ -9101,6 +9281,66 @@
           "title"
         ],
         "title": "FoundationTopic",
+        "type": "object"
+      },
+      "FoundationView": {
+        "properties": {
+          "earlier": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EarlierTopic"
+            },
+            "title": "Earlier",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "read_first": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FoundationReading"
+            },
+            "title": "Read First",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "no_topic",
+              "no_links",
+              "shaky",
+              "untested",
+              "steady"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/FoundationTopic"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "status",
+          "summary",
+          "topics"
+        ],
+        "title": "FoundationView",
         "type": "object"
       },
       "Frame": {
@@ -36395,6 +36635,50 @@
         ]
       }
     },
+    "/foundations/gate/{session_id}": {
+      "get": {
+        "operationId": "behind_a_recall_check_foundations_gate__session_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Session Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundationView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Behind A Recall Check",
+        "tags": [
+          "foundations"
+        ]
+      }
+    },
     "/foundations/links": {
       "get": {
         "operationId": "read_links_foundations_links_get",
@@ -36450,6 +36734,138 @@
           }
         },
         "summary": "Decide Link",
+        "tags": [
+          "foundations"
+        ]
+      }
+    },
+    "/foundations/node/{node_id}": {
+      "get": {
+        "operationId": "before_a_topic_foundations_node__node_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "maxLength": 80,
+              "minLength": 1,
+              "title": "Node Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundationView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Before A Topic",
+        "tags": [
+          "foundations"
+        ]
+      }
+    },
+    "/foundations/pyq/{question_id}": {
+      "get": {
+        "operationId": "behind_a_pyq_foundations_pyq__question_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "title": "Question Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundationView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Behind A Pyq",
+        "tags": [
+          "foundations"
+        ]
+      }
+    },
+    "/foundations/review/{question_id}": {
+      "get": {
+        "operationId": "behind_a_review_foundations_review__question_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Question Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundationView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Behind A Review",
         "tags": [
           "foundations"
         ]
