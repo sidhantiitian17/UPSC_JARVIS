@@ -112,8 +112,17 @@ export function BrowserScreen(): React.JSX.Element {
       </p>
       <div
         ref={pane}
-        className="h-[calc(100vh-220px)] min-h-48 rounded-lg border border-line bg-surface-2"
-      />
+        className="grid h-[calc(100vh-220px)] min-h-48 place-items-center rounded-lg border border-line bg-surface-2"
+      >
+        {!active && (
+          <div data-testid="empty-state" className="p-6 text-center">
+            <h2 className="font-semibold">No page open</h2>
+            <p className="mt-2 text-sm text-muted">
+              Enter a study URL above. Pop-ups, downloads and site permissions are blocked.
+            </p>
+          </div>
+        )}
+      </div>
     </section>
   )
 }
