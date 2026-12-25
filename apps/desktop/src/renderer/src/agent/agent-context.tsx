@@ -26,6 +26,8 @@ const CHECK_MS = 300
 /** Older lines leave the window; nothing of the chat is saved anywhere. */
 const MAX_LINES = 60
 
+const LOOK_CHANGES = new Set(['look.update', 'look.undo'])
+
 type AgentApi = {
   state: AgentState | null
   lines: ChatLine[]
@@ -174,6 +176,8 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
   const settled = useCallback((steps: AgentStep[]) => {
     if (steps.some((s) => s.action === 'settings.update' && s.status !== 'waiting'))
       window.dispatchEvent(new Event(SETTINGS_CHANGED))
+    if (steps.some((s) => LOOK_CHANGES.has(s.action) && ['done', 'undone'].includes(s.status)))
+      window.dispatchEvent(new Event('jarvis:mods-changed'))
   }, [])
 
   const turn = useCallback(

@@ -107,3 +107,10 @@ Feature: An agent that operates the app from inside
     Then the due cards or the plan are shown
     And "stop the timer and take a 5 minute break" runs both steps
     And a message that only contains such words inside other text still does nothing
+
+  Scenario: The look of the app
+    When the owner asks the agent for a light theme, another font or bigger text
+    Then the same look as in Settings, Experience mods changes at once and can be undone from the log
+    When the owner asks to undo the theme, also one that came from a theme mod
+    Then the look before the last change comes back
+    And the agent knows that removing a theme mod does not change the colours

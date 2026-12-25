@@ -175,6 +175,24 @@ it('runs window effects and keeps the chat when another screen opens', async () 
   expect(clock.startFocus).toHaveBeenCalledWith(25)
 })
 
+it('applies a look the agent changed, or put back, without a restart', async () => {
+  const changed = vi.fn()
+  window.addEventListener('jarvis:mods-changed', changed)
+  const step = { title: 'Look', summary: 'light', lines: [], log_id: null, undoable: false }
+  let status: 'done' | 'waiting' = 'waiting'
+  replies['POST /agent/chat'] = () =>
+    turnOf({ steps: [{ ...step, action: 'look.update', status }] })
+  show()
+  const box = await screen.findByLabelText('Message to the agent')
+  await userEvent.type(box, 'light{Enter}')
+  await screen.findByText('Waiting for you')
+  expect(changed).not.toHaveBeenCalled()
+  status = 'done'
+  await userEvent.type(box, 'light{Enter}')
+  await waitFor(() => expect(changed).toHaveBeenCalledTimes(1))
+  window.removeEventListener('jarvis:mods-changed', changed)
+})
+
 it('shows the exact effect and confirms only on the owner tap, once', async () => {
   state.pending = [card]
   let release: (value: unknown) => void = () => undefined

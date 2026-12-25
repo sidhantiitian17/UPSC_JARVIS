@@ -170,7 +170,8 @@ def register(registry: Registry) -> None:
         Action(
             "app.request_change",
             "Request an app change",
-            "Have OpenCode build a new feature or change a mod. The owner starts it and applies it.",
+            "Have OpenCode build a new feature or change a mod. The owner starts it and applies it. "
+            "Not for light or dark, font or text size: look.update does those.",
             Risk.CONFIRM,
             ChangeRequest,
             _request_change,

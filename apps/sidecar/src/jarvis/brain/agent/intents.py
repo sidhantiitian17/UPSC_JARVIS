@@ -27,7 +27,7 @@ HELP = (
     "I can do these without AI: “plan 4 hours”, “show plan”, “start timer”, “take a break”, “stop timer”, "
     "“open mains”, “open <book name> page 12”, “search <words>”, "
     "“ask my books <question>”, “pyq <words>”, “due cards”, “weak subjects”, "
-    "“headlines”, “bad day”, “status”."
+    "“headlines”, “bad day”, “light theme”, “undo theme”, “status”."
 )
 
 
@@ -124,6 +124,12 @@ def parse(message: str) -> list[Step]:
         return [("library.list", {})]
     if asks_for(r"mocks?|mock tests?"):
         return [("mock.list", {})]
+    if match := full(
+        r"(?:(?:use|switch to|change to|turn on|set|go) )?(?:the )?(light|dark)(?: (?:mode|theme|look))"
+    ):
+        return [("look.update", {"mode": match[1]})]
+    if full(r"undo (?:the |my )?(?:last )?(?:theme|look)(?: change)?"):
+        return [("look.undo", {})]
     if match := full(r"(?:today is a |aaj )?bad day(?: mode)?(?: (on|off))?"):
         return [("guard.bad_day", {"active": match[1] != "off"})]
     if match := full(rf"(?:{_OPEN} )?(?:(?:me|the|my) )*(.+?)(?: screen)?(?: kholo| dikhao| pe chalo)?"):

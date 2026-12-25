@@ -204,6 +204,42 @@ def test_settings_change_and_undo_refused_after_a_later_change(app):
     assert app.setting("focus_minutes") == "40"
 
 
+def test_the_look_of_the_app_can_be_changed_read_and_put_back(app):
+    """WU-P01-706: light or dark, font and text size are the same saved look as in Settings."""
+
+    def look():
+        theme = app.call("GET", "/mods")["profile"]["theme"]
+        return theme and (theme["mode"], theme["font"], theme["text_scale"])
+
+    first = app.chat("light theme")["steps"][0]
+    assert first["status"] == "done" and look() == ("light", "inter", 100)
+    bigger = app.chat_run("look.update", font="source-serif", text_size=125)["steps"][0]
+    assert look() == ("light", "source-serif", 125)
+    assert "source-serif" in app.chat_run("look.show")["steps"][0]["summary"]
+    assert app.chat_run("look.update", mode="light")["steps"][0]["status"] == "failed"  # already so
+    app.undo(first, 409)  # the look changed since
+    app.undo(bigger)
+    assert look() == ("light", "inter", 100)
+    assert app.chat_run("look.update", mode="default")["steps"][0]["status"] == "done" and look() is None
+    for bad in ({}, {"mode": "default", "text_size": 125}, {"text_size": 130}, {"font": "comic"}):
+        assert app.chat_run("look.update", **bad)["steps"][0]["status"] == "refused"
+
+
+def test_theme_undo_restores_the_look_before_a_theme_mod(app):
+    view = app.call("GET", "/mods")
+    colours = {"bg": "#FFFFFF", "surface": "#F5F7FA", "surface2": "#E8EDF3", "fg": "#172435"}
+    theme = {"mode": "custom", "font": "inter", "text_scale": 100, **colours, "accent": "#174B8D"}
+    body = {"patch": {"theme": theme}, "expected_revision": view["revision"]}
+    offer = app.call("POST", "/mods/propose/patch", body)
+    assert "already waits" in app.chat("undo theme")["reply"]
+    app.call("POST", "/mods/confirm", {k: offer[k] for k in ("nonce", "digest")} | {"confirmed": True})
+    step = app.chat("undo theme")["steps"][0]
+    assert step["status"] == "done" and app.call("GET", "/mods")["profile"]["theme"] is None
+    assert app.chat("undo theme")["steps"][0]["status"] == "failed"  # one step back only
+    app.undo(step)
+    assert app.call("GET", "/mods")["profile"]["theme"]["mode"] == "custom"
+
+
 def test_mock_bad_day_and_mains_undo(app):
     day = (datetime.now() + timedelta(days=3)).date().isoformat()
     mock = {"title": "Test series 4", "date": day, "time": "09:30"}
@@ -487,6 +523,8 @@ def test_passages_stay_here_unless_allowed(app):
         ("take a break for 5 minutes", ("timer.control", {"op": "start_break", "minutes": 5})),
         ("please open mains", ("app.navigate", {"screen": "mains"})),
         ("open laxmikanth page 12", ("library.open", {"title": "laxmikanth", "page": 12})),
+        ("switch to light mode", ("look.update", {"mode": "light"})),
+        ("undo the theme", ("look.undo", {})),
         ("open my books", ("app.navigate", {"screen": "study"})),
         ("search plan for today", ("library.search", {"query": "plan for today"})),
         ("stop the timer and delete my focus history", None),
