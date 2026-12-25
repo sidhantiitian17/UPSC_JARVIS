@@ -20,6 +20,7 @@ const KINDS: { id: RepairKind; label: string }[] = [
   { id: 'minor', label: 'Small faults' }
 ]
 const FLAGS: Record<string, string> = {
+  'source-comparison': 'Open the official page and check the number, wording and option order',
   recovered: 'Cut again from the raw text',
   'number-unconfirmed': 'Question number may be wrong',
   'number-from-position': 'Question number worked out from its place',
@@ -41,7 +42,15 @@ function decode(base64: string): ArrayBuffer {
 }
 
 /** The saved official booklet. Nothing is downloaded until the owner presses the button. */
-function Original({ id, page }: { id: string; page: number | null }): React.JSX.Element {
+function Original({
+  id,
+  page,
+  onOpen
+}: {
+  id: string
+  page: number | null
+  onOpen: () => void
+}): React.JSX.Element {
   const [bytes, setBytes] = useState<ArrayBuffer | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -53,6 +62,7 @@ function Original({ id, page }: { id: string; page: number | null }): React.JSX.
       if (download) await api('POST', `/pyq/lab/booklets/${id}/download`)
       const file = await api<{ base64: string }>('GET', `/pyq/lab/booklets/${id}/file`)
       setBytes(decode(file.base64))
+      onOpen()
     } catch (e) {
       setError(explain(e, 'Could not open the booklet.'))
     } finally {
@@ -89,10 +99,12 @@ function Original({ id, page }: { id: string; page: number | null }): React.JSX.
 
 function RepairForm({
   q,
+  opened,
   onSaved,
   onSkip
 }: {
   q: Item
+  opened: boolean
   onSaved: () => void
   onSkip: () => void
 }): React.JSX.Element {
@@ -152,6 +164,7 @@ function RepairForm({
         <input
           type="checkbox"
           className="mt-1"
+          disabled={!opened}
           checked={compared}
           onChange={(e) => setCompared(e.target.checked)}
         />
@@ -193,6 +206,7 @@ export function RepairPanel({ onBack }: { onBack: () => void }): React.JSX.Eleme
   const [queue, setQueue] = useState<RepairQueue | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
+  const [opened, setOpened] = useState<string | null>(null)
   const [reading, setReading] = useState(false)
 
   useEffect(() => {
@@ -235,7 +249,8 @@ export function RepairPanel({ onBack }: { onBack: () => void }): React.JSX.Eleme
         <h1 className="text-2xl font-semibold">Repair queue</h1>
       </header>
       <p className="text-sm text-muted">
-        Compare each question with its booklet. Saving marks it reviewed, not verified.
+        Compare each question with its booklet. Saving marks it reviewed, not verified. Use Mark
+        verified in PYQ Lab after review.
       </p>
       <div role="group" aria-label="What to repair" className="flex flex-wrap gap-2">
         {KINDS.map(({ id, label }) => (
@@ -282,6 +297,7 @@ export function RepairPanel({ onBack }: { onBack: () => void }): React.JSX.Eleme
               <RepairForm
                 key={q.id}
                 q={q}
+                opened={!!queue.booklet && opened === queue.booklet}
                 onSaved={() => {
                   setAfter(q.id)
                   setTurn((n) => n + 1)
@@ -289,7 +305,12 @@ export function RepairPanel({ onBack }: { onBack: () => void }): React.JSX.Eleme
                 onSkip={() => setAfter(q.id)}
               />
               {queue.booklet ? (
-                <Original key={queue.booklet} id={queue.booklet} page={q.page} />
+                <Original
+                  key={queue.booklet}
+                  id={queue.booklet}
+                  page={q.page}
+                  onOpen={() => setOpened(queue.booklet)}
+                />
               ) : (
                 <p className="text-sm text-muted">
                   The app has no pinned booklet for this question.

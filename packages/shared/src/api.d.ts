@@ -7794,10 +7794,9 @@ export interface components {
             other_node_links: number | null;
             /**
              * Provenance
-             * @default owner_supplied_snapshot
-             * @constant
+             * @enum {string}
              */
-            provenance: "owner_supplied_snapshot";
+            provenance: "owner_supplied_snapshot" | "publisher_feed";
             /** Published At */
             published_at: string | null;
             /** Reviewed Microtheme Links */
@@ -9334,10 +9333,9 @@ export interface components {
         EditionHeadline: {
             /**
              * Provenance
-             * @default owner_supplied_snapshot
-             * @constant
+             * @enum {string}
              */
-            provenance: "owner_supplied_snapshot";
+            provenance: "owner_supplied_snapshot" | "publisher_feed";
             /** Published At */
             published_at: string;
             /** Source Id */
@@ -10610,11 +10608,15 @@ export interface components {
         };
         /** LiveFetchIn */
         LiveFetchIn: {
+            /** Opt In */
+            opt_in: boolean;
             /** Source Id */
             source_id?: string | null;
         };
         /** LiveStatus */
         LiveStatus: {
+            /** Approved */
+            approved: boolean;
             /** Enabled */
             enabled: boolean;
             /** Error */
@@ -11570,10 +11572,9 @@ export interface components {
             category: ("scheme" | "index" | "report" | "bill" | "other") | null;
             /**
              * Provenance
-             * @default owner_supplied_snapshot
-             * @constant
+             * @enum {string}
              */
-            provenance: "owner_supplied_snapshot";
+            provenance: "owner_supplied_snapshot" | "publisher_feed";
             /**
              * Publication Date Ist
              * Format: date
@@ -12607,9 +12608,9 @@ export interface components {
             /**
              * Provenance
              * @default owner_supplied_snapshot
-             * @constant
+             * @enum {string}
              */
-            provenance: "owner_supplied_snapshot";
+            provenance: "owner_supplied_snapshot" | "publisher_feed";
             /** Published At */
             published_at: string;
             /** Source Current */
@@ -13460,10 +13461,9 @@ export interface components {
             note: string;
             /**
              * Provenance
-             * @default owner_supplied_snapshot
-             * @constant
+             * @enum {string}
              */
-            provenance: "owner_supplied_snapshot";
+            provenance: "owner_supplied_snapshot" | "publisher_feed";
             /** Published At */
             published_at: string;
             /** Reason */
@@ -13714,10 +13714,9 @@ export interface components {
             match_basis: "headline" | "owner_search";
             /**
              * Provenance
-             * @default owner_supplied_snapshot
-             * @constant
+             * @enum {string}
              */
-            provenance: "owner_supplied_snapshot";
+            provenance: "owner_supplied_snapshot" | "publisher_feed";
             /** Saved */
             saved: components["schemas"]["RelatedTarget"][];
             /** Suggestions */
@@ -16093,10 +16092,9 @@ export interface components {
             passage_ref?: components["schemas"]["jarvis__current_affairs__tracker__PassageRef"] | null;
             /**
              * Provenance
-             * @default owner_supplied_snapshot
-             * @constant
+             * @enum {string}
              */
-            provenance: "owner_supplied_snapshot";
+            provenance: "owner_supplied_snapshot" | "publisher_feed";
             /** Published At */
             published_at: string;
             /** Record Id */

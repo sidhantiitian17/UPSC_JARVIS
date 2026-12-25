@@ -53,7 +53,9 @@ export function isLocalFilePath(
       parts
         .slice(1)
         .some(
-          (part) => /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i.test(part) || /[. ]$/.test(part)
+          (part) =>
+            /^(CON|CONIN\$|CONOUT\$|PRN|AUX|NUL|(?:COM|LPT)[0-9¹²³]) *(?:\.|$)/i.test(part) ||
+            /[. ]$/.test(part)
         )
     )
       return false
