@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Mapping
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
@@ -93,6 +94,11 @@ def preview_rubric(conn: sqlite3.Connection, edit: MainsRubricEdit) -> MainsRubr
             "criteria": [c.model_copy(update={"weight": edit.weights[c.id]}) for c in current.criteria],
         }
     )
+
+
+def weighted_pct(rubric: MainsRubricOut, ratings: Mapping[str, float]) -> float:
+    """Ratings from 0 to 4 per criterion as a percentage, by the owner's weights."""
+    return sum(c.weight * ratings[c.id] for c in rubric.criteria) / 4
 
 
 def save_rubric(conn: sqlite3.Connection, edit: MainsRubricEdit) -> MainsRubricOut:

@@ -19,6 +19,19 @@ function isTimer(s: unknown): s is Exclude<TimerState, { status: 'idle' }> {
   )
 }
 
+const PAUSE_FIELDS = ['userCount', 'userMs', 'idleCount', 'idleMs'] as const
+
+/** Damaged pause data becomes "not recorded"; the timer itself is still restored. */
+function withCheckedPauses(s: TimerState): TimerState {
+  if (s.status === 'idle') return s
+  const saved = s.pauses as Record<string, unknown> | null | undefined
+  const good =
+    !!saved &&
+    PAUSE_FIELDS.every((f) => Number.isFinite(saved[f]) && (saved[f] as number) >= 0) &&
+    (s.status !== 'paused' || Number.isFinite(s.pausedAt))
+  return good ? s : { ...s, pauses: undefined }
+}
+
 /** Remember the timer and when it was last seen alive. An idle timer is forgotten. */
 export function saveTimer(state: TimerState, now: number): void {
   try {
@@ -36,9 +49,10 @@ export function restoreTimer(): TimerState {
       state?: unknown
       savedAt?: unknown
     } | null
-    const state = saved?.state
+    const raw = saved?.state
     const savedAt = saved?.savedAt
-    if (!isTimer(state) || typeof savedAt !== 'number') return IDLE
+    if (!isTimer(raw) || typeof savedAt !== 'number') return IDLE
+    const state = withCheckedPauses(raw)
     if (state.status !== 'running') return state
     const last = tick(state, savedAt)
     return last.status === 'running' ? pause(last, savedAt, 'idle') : last

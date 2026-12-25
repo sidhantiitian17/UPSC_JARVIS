@@ -6,6 +6,8 @@ import os
 import re
 import sqlite3
 import struct
+import threading
+from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 from zipfile import BadZipFile
@@ -17,6 +19,16 @@ from pydantic import BaseModel, ConfigDict, Field
 from jarvis.privacy.service import category_ids, delete_category, summary
 from jarvis.state import AppState
 from jarvis.study_backup import BackupError, create_backup, inspect_backup, restore_backup
+from jarvis.study_full_copy import (
+    clean_lectures,
+    create_full_copy,
+    files_folder,
+    find_files,
+    inspect_full_copy,
+    read_sources,
+    restore_full_copy,
+    stage_profile,
+)
 
 
 class CategoryOut(BaseModel):
@@ -74,6 +86,109 @@ class BackupRestoreIn(BackupInspectIn):
 
 class BackupRestoreOut(BaseModel):
     restored: Literal[True]
+
+
+class FullCopyPlanOut(BaseModel):
+    database_bytes: int
+    pdfs: int
+    pdf_bytes: int
+    missing_pdfs: int
+    vault_found: bool
+    notes: int
+    note_bytes: int
+    skipped_notes: int
+
+
+class FullCopyCreateIn(BackupExportIn):
+    pdfs: bool = Field(strict=True)
+    notes: bool = Field(strict=True)
+    lectures: list[dict[str, str]] | None = Field(default=None, max_length=50)
+
+
+class FullCopyPreview(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    format_version: int = Field(ge=2)
+    schema_version: int = Field(ge=1)
+    current_schema_version: int = Field(ge=1)
+    database_bytes: int = Field(gt=0)
+    pdfs: int = Field(ge=0)
+    pdf_bytes: int = Field(ge=0)
+    notes: int = Field(ge=0)
+    note_bytes: int = Field(ge=0)
+    lectures: bool
+    manifest_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class FullCopyRestoreIn(BackupInspectIn):
+    output: str = Field(min_length=1, max_length=4096)
+    preview: FullCopyPreview
+    approve_upgrade: bool = Field(default=False, strict=True)
+
+
+class FullCopyResult(BaseModel):
+    pdfs: int
+    notes: int
+    left_out: int
+
+
+class FullCopyJobOut(BaseModel):
+    state: Literal["idle", "running", "done", "failed"]
+    done: int = 0
+    total: int = 0
+    result: FullCopyResult | None = None
+    message: str | None = None
+
+
+class ProfileStageIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    database: str = Field(min_length=1, max_length=4096)
+    profile: str = Field(min_length=1, max_length=4096)
+
+
+class ProfileStageOut(BaseModel):
+    lectures: bool
+
+
+UNREADABLE = (BadZipFile, DeflateError, ValueError, RuntimeError, struct.error, sqlite3.Error)
+
+
+class FullCopyJob:
+    """One long copy or restore at a time, off the request thread. Its messages hold no private text."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._now = FullCopyJobOut(state="idle")
+
+    def read(self) -> FullCopyJobOut:
+        with self._lock:
+            return self._now
+
+    def _progress(self, done: int, total: int) -> None:
+        with self._lock:
+            self._now = FullCopyJobOut(state="running", done=done, total=total)
+
+    def start(self, work: Callable[[Callable[[int, int], None]], dict[str, int]]) -> FullCopyJobOut:
+        with self._lock:
+            if self._now.state == "running":
+                raise HTTPException(409, "Another copy or restore is still running.")
+            self._now = started = FullCopyJobOut(state="running")
+
+        def run() -> None:
+            try:
+                end = FullCopyJobOut(state="done", result=FullCopyResult(**work(self._progress)))
+            except BackupError as error:
+                end = FullCopyJobOut(state="failed", message=str(error))
+            except FileExistsError:
+                end = FullCopyJobOut(state="failed", message="Choose a new name. Nothing was overwritten.")
+            except UNREADABLE:
+                end = FullCopyJobOut(state="failed", message="The file is damaged or not supported.")
+            except BaseException:  # never leave the job looking as if it still ran
+                end = FullCopyJobOut(state="failed", message="A file could not be read or written.")
+            with self._lock:
+                self._now = end
+
+        threading.Thread(target=run, name="full-copy", daemon=True).start()
+        return started
 
 
 def _destination(value: str, suffix: str = ".zip") -> Path:
@@ -225,6 +340,110 @@ def build_router(state: AppState, *, backup_token: str | None = None) -> APIRout
         except (OSError, sqlite3.Error) as error:
             raise HTTPException(503, "The new database could not be confirmed.") from error
         return {"restored": True}
+
+    native = [Depends(require_backup_capability)]
+    job = FullCopyJob()
+
+    def profile_folder() -> Path:
+        if state.data_dir is None:
+            raise HTTPException(503, "No on-disk study profile is available.")
+        return state.data_dir
+
+    @router.post("/backup/full/plan", response_model=FullCopyPlanOut, dependencies=native)
+    def plan_full_copy() -> dict:
+        database = profile_folder() / "jarvis.db"
+        with state.lock:
+            sources = read_sources(state.conn)
+        found = find_files(sources)
+        wal = database.with_name(database.name + "-wal")
+        return {
+            "database_bytes": sum(path.stat().st_size for path in (database, wal) if path.is_file()),
+            "pdfs": len(found.pdfs),
+            "pdf_bytes": sum(item[3] for item in found.pdfs),
+            "missing_pdfs": found.missing_pdfs,
+            "vault_found": found.vault_found,
+            "notes": len(found.notes),
+            "note_bytes": sum(item[2] for item in found.notes),
+            "skipped_notes": found.skipped_notes,
+        }
+
+    @router.post("/backup/full", response_model=FullCopyJobOut, dependencies=native)
+    def start_full_copy(body: FullCopyCreateIn) -> FullCopyJobOut:
+        folder = profile_folder()
+        output = _destination(body.output)
+        if os.path.lexists(output):
+            raise HTTPException(409, "Choose a new ZIP filename.")
+        if body.lectures is not None:
+            try:
+                clean_lectures(body.lectures)
+            except BackupError as error:
+                raise HTTPException(422, str(error)) from error
+        with state.lock:
+            sources = read_sources(state.conn)
+        return job.start(
+            lambda progress: create_full_copy(
+                folder / "jarvis.db",
+                output,
+                sources,
+                pdfs=body.pdfs,
+                notes=body.notes,
+                lectures=body.lectures,
+                lock=state.lock,
+                progress=progress,
+            )
+        )
+
+    @router.post("/backup/full/inspect", response_model=FullCopyPreview, dependencies=native)
+    def inspect_full(body: BackupInspectIn) -> dict:
+        try:
+            return inspect_full_copy(archive_path(body.archive))
+        except (*UNREADABLE, OSError) as error:
+            raise HTTPException(422, "The full copy could not be inspected.") from error
+
+    @router.post("/backup/full/restore", response_model=FullCopyJobOut, dependencies=native)
+    def start_full_restore(body: FullCopyRestoreIn) -> FullCopyJobOut:
+        folder = profile_folder()
+        source = archive_path(body.archive)
+        output = _destination(body.output, ".db")
+        try:
+            inside = output.resolve().is_relative_to(folder.resolve())
+        except (OSError, RuntimeError) as error:
+            raise HTTPException(503, "The chosen folder could not be read.") from error
+        if inside:
+            raise HTTPException(422, "Choose a new database outside the active study profile.")
+        if os.path.lexists(output) or os.path.lexists(files_folder(output)):
+            raise HTTPException(409, "Choose a new database filename.")
+        preview = body.preview
+        versions = (preview.schema_version, preview.current_schema_version)
+        return job.start(
+            lambda progress: restore_full_copy(
+                source,
+                output,
+                preview=preview.model_dump(),
+                upgrade=versions if body.approve_upgrade else None,
+                progress=progress,
+            )
+        )
+
+    @router.get("/backup/full/job", response_model=FullCopyJobOut, dependencies=native)
+    def full_copy_job() -> FullCopyJobOut:
+        return job.read()
+
+    @router.post("/profile", response_model=ProfileStageOut, dependencies=native)
+    def stage(body: ProfileStageIn) -> dict:
+        """Prepare a restored database for the next start. The desktop decides whether it is opened."""
+        folder = profile_folder()
+        database = _destination(body.database, ".db")
+        # The same path rules as for a file; the desktop names the new folder itself.
+        profile = _destination(body.profile + ".db", ".db").with_suffix("")
+        try:
+            return stage_profile(database, profile, folder)
+        except BackupError as error:
+            raise HTTPException(422, str(error)) from error
+        except UNREADABLE as error:
+            raise HTTPException(422, "The selected file is not a restored study database.") from error
+        except OSError as error:
+            raise HTTPException(503, "The database could not be copied.") from error
 
     @router.delete("/{category}", response_model=PrivacyOut)
     def delete(category: str, confirm: str = Query(default="")) -> dict:

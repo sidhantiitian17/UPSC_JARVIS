@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import date
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
@@ -12,7 +14,8 @@ from jarvis.library import annotations, study_cards
 from jarvis.llm.json_wire import load_wire_json
 from jarvis.routers.review_access import review_access
 from jarvis.state import AppState
-from jarvis.study import session_flashcards
+from jarvis.study import session_flashcards, session_log
+from jarvis.study.quality import PauseLog, Quality
 from jarvis.study.session_range import RangeUnavailable
 from jarvis.study.sessions import (
     SessionConflict,
@@ -56,6 +59,7 @@ class SessionOut(BaseModel):
     tags: list[TagOut]
     needs_tagging: bool
     source_budget: list[BudgetAlert]
+    quality: Quality | None = None
 
 
 class StartIn(BaseModel):
@@ -66,11 +70,60 @@ class StartIn(BaseModel):
 class EndIn(BaseModel):
     end_chunk_id: int
     focused_seconds: int | None = Field(default=None, ge=0, le=86400)
+    pauses: PauseLog | None = None
+    """Left out when no focus timer ran for this session; its quality is then "not recorded"."""
 
 
 class TagsIn(BaseModel):
     node_ids: list[str] = Field(max_length=10)
 
+
+class LogBook(BaseModel):
+    id: int
+    title: str
+
+
+class LogEntry(BaseModel):
+    id: int
+    document_id: int
+    document_title: str
+    started_at: str
+    ended_at: str | None
+    start_page: int | None
+    end_page: int | None
+    topics: list[TagOut]
+    focused_seconds: int
+    result: session_log.Result
+    gate_correct: int | None
+    gate_total: int | None
+    can_retag: bool
+    quality: Quality
+
+
+class StudyLogOut(BaseModel):
+    total: int
+    sessions: list[LogEntry]
+    books: list[LogBook]
+    """Every book in the log, whatever the filter is."""
+    topics: list[TagOut]
+
+
+class StudyLogCsv(BaseModel):
+    csv: str
+    sessions: int
+
+
+def _log_filter(
+    document_id: int | None = None,
+    node_id: Annotated[str | None, Query(max_length=200)] = None,
+    result: session_log.Result | None = None,
+    first_day: date | None = None,
+    last_day: date | None = None,
+) -> session_log.LogFilter:
+    return session_log.LogFilter(document_id, node_id, result, first_day, last_day)
+
+
+LogFilter = Annotated[session_log.LogFilter, Depends(_log_filter)]
 
 _PRIVATE = {"Cache-Control": "no-store"}
 
@@ -116,6 +169,21 @@ def build_router(state: AppState) -> APIRouter:
 
         return mapped(locked)
 
+    @router.get("", response_model=StudyLogOut)
+    def log(
+        chosen: LogFilter,
+        response: Response,
+        limit: Annotated[int, Query(ge=1, le=100)] = 25,
+        offset: Annotated[int, Query(ge=0, le=10_000_000)] = 0,
+    ) -> dict:
+        response.headers.update(_PRIVATE)
+        return guarded(lambda: session_log.page(state.conn, chosen, limit, offset))
+
+    @router.get("/export", response_model=StudyLogCsv)
+    def export(chosen: LogFilter, response: Response) -> dict:
+        response.headers.update(_PRIVATE)
+        return guarded(lambda: session_log.export_csv(state.conn, chosen))
+
     @router.get("/active", response_model=SessionOut | None)
     def active() -> dict | None:
         return guarded(lambda: active_session(state.conn))
@@ -142,6 +210,7 @@ def build_router(state: AppState) -> APIRouter:
                 session_id,
                 body.end_chunk_id,
                 body.focused_seconds,
+                pauses=body.pauses,
                 lock=state.lock,
             )
         )

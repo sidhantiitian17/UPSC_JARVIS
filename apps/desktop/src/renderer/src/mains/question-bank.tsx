@@ -6,6 +6,16 @@ import { Card } from '../components/ui/card'
 import { IntroConclusionDrill } from './intro-conclusion-drill'
 import { SourceQuestionBuilder } from './source-question-builder'
 import { CaSavedSources } from './ca-saved-sources'
+import { QuestionGenerator } from './question-generator'
+import {
+  onBankChange,
+  ORIGIN_NAMES,
+  PAPER_NAMES,
+  PAPERS,
+  printedWords,
+  type BankOrigin,
+  type BankPaper
+} from './bank-meta'
 
 type Schemas = components['schemas']
 type Question = Schemas['MainsQuestionOut']
@@ -14,9 +24,18 @@ type Entry = Schemas['MainsQuestionInput']
 const QUESTIONS = '/mains/questions'
 const fieldClass = 'mt-1 w-full rounded-lg border border-line bg-surface-2 p-2 text-sm'
 
-function questionPath(topic: string, beforeId?: number): string {
+type Filters = {
+  topic: string
+  paper: BankPaper | ''
+  year: string
+  marks: '' | '10' | '15'
+  origin: BankOrigin | ''
+}
+const ALL: Filters = { topic: '', paper: '', year: '', marks: '', origin: '' }
+
+function questionPath(filters: Filters, beforeId?: number): string {
   const parts = new URLSearchParams()
-  if (topic) parts.set('topic', topic)
+  for (const [name, value] of Object.entries(filters)) if (value) parts.set(name, value)
   if (beforeId !== undefined) parts.set('before_id', String(beforeId))
   return parts.size ? `${QUESTIONS}?${parts}` : QUESTIONS
 }
@@ -39,8 +58,12 @@ function QuestionEditor({
     question?.provenance ?? 'manual-authored'
   )
   const [attribution, setAttribution] = useState(question?.attribution ?? '')
+  const [paper, setPaper] = useState<BankPaper | ''>(question?.paper ?? '')
+  const [year, setYear] = useState(question?.year ? String(question.year) : '')
+  const [limit, setLimit] = useState(question?.word_limit ? String(question.word_limit) : '')
   const [permission, setPermission] = useState(false)
-  const supplied = provenance === 'manual-supplied'
+  const origin = question?.origin ?? 'owner'
+  const supplied = origin === 'owner' && provenance === 'manual-supplied'
   const allowed = !disabled && !!prompt.trim() && !!topic.trim() && (!supplied || permission)
 
   return (
@@ -49,7 +72,18 @@ function QuestionEditor({
       onSubmit={(event) => {
         event.preventDefault()
         if (!allowed) return
-        onSave({ prompt, topic, marks, provenance, attribution, allow_private_use: permission })
+        onSave({
+          prompt,
+          topic,
+          marks,
+          provenance,
+          attribution,
+          // An imported question was confirmed when it was saved.
+          allow_private_use: permission || origin !== 'owner',
+          ...(paper && { paper }),
+          ...(year && { year: Number(year) }),
+          ...(limit && { word_limit: Number(limit) })
+        })
       }}
     >
       <label className="block text-sm font-medium">
@@ -86,7 +120,54 @@ function QuestionEditor({
           </select>
         </label>
       </div>
-      <label className="block text-sm font-medium">
+      <div className="grid gap-3 min-[610px]:grid-cols-3">
+        <label className="block text-sm font-medium">
+          Paper (optional)
+          <select
+            className={fieldClass}
+            value={paper}
+            disabled={origin === 'official-pdf'}
+            onChange={(event) => setPaper(event.target.value as BankPaper | '')}
+          >
+            <option value="">Not set</option>
+            {PAPERS.map((id) => (
+              <option key={id} value={id}>
+                {PAPER_NAMES[id]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block text-sm font-medium">
+          Year (optional)
+          <input
+            className={fieldClass}
+            type="number"
+            min={1979}
+            max={2100}
+            value={year}
+            disabled={origin === 'official-pdf'}
+            onChange={(event) => setYear(event.target.value)}
+          />
+        </label>
+        <label className="block text-sm font-medium">
+          Printed word limit (optional)
+          <input
+            className={fieldClass}
+            type="number"
+            min={50}
+            max={1000}
+            value={limit}
+            placeholder={String(printedWords(marks))}
+            onChange={(event) => setLimit(event.target.value)}
+          />
+        </label>
+      </div>
+      {origin !== 'owner' && (
+        <p className="text-sm text-muted">
+          {ORIGIN_NAMES[origin]}: this stays on the question whatever you change.
+        </p>
+      )}
+      <label className="block text-sm font-medium" hidden={origin !== 'owner'}>
         Where did this question come from?
         <select
           className={fieldClass}
@@ -144,8 +225,8 @@ export function QuestionBank({
   const [confirmDelete, setConfirmDelete] = useState<Question | null>(null)
   const [items, setItems] = useState<Question[]>([])
   const [next, setNext] = useState<number | null>(null)
-  const [topic, setTopic] = useState('')
-  const [filter, setFilter] = useState('')
+  const [draft, setDraft] = useState<Filters>(ALL)
+  const [filter, setFilter] = useState<Filters>(ALL)
   const [reload, setReload] = useState(0)
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -172,6 +253,8 @@ export function QuestionBank({
     }
   }, [filter, reload])
 
+  useEffect(() => onBankChange(() => setReload((value) => value + 1)), [])
+
   const refresh = (): void => {
     setLoading(true)
     setReload((value) => value + 1)
@@ -193,6 +276,11 @@ export function QuestionBank({
     }
   }
 
+  const showAll = (): void => {
+    setFilter(ALL)
+    setDraft(ALL)
+  }
+
   const save = (entry: Entry): void => {
     if (!editor || busy) return
     const question = editor.question
@@ -204,8 +292,7 @@ export function QuestionBank({
         })
       else {
         await api<Question>('POST', QUESTIONS, entry)
-        setFilter('')
-        setTopic('')
+        showAll()
       }
       setEditor(null)
       refresh()
@@ -235,8 +322,8 @@ export function QuestionBank({
     <Card>
       <h2 className="text-xl font-semibold">Private question bank</h2>
       <p className="mt-1 text-sm text-muted">
-        Build a question bank for your own practice. Entries are not official or independently
-        verified.
+        Your own questions, official ones you confirmed from a downloaded paper, and generated ones.
+        Each entry says which it is.
       </p>
       <div className="mt-3 flex flex-wrap items-end gap-2">
         <form
@@ -244,7 +331,7 @@ export function QuestionBank({
           onSubmit={(event) => {
             event.preventDefault()
             if (busy) return
-            setFilter(topic.trim())
+            setFilter({ ...draft, topic: draft.topic.trim() })
             refresh()
           }}
         >
@@ -252,11 +339,71 @@ export function QuestionBank({
             Filter by study topic
             <input
               className={fieldClass}
-              value={topic}
-              onChange={(event) => setTopic(event.target.value)}
+              value={draft.topic}
+              onChange={(event) => setDraft({ ...draft, topic: event.target.value })}
               placeholder="All topics"
               maxLength={80}
             />
+          </label>
+          <label className="block text-sm font-medium">
+            Filter by paper
+            <select
+              className={fieldClass}
+              value={draft.paper}
+              onChange={(event) =>
+                setDraft({ ...draft, paper: event.target.value as Filters['paper'] })
+              }
+            >
+              <option value="">All papers</option>
+              {PAPERS.map((id) => (
+                <option key={id} value={id}>
+                  {PAPER_NAMES[id]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-sm font-medium">
+            Filter by year
+            <input
+              className={fieldClass}
+              type="number"
+              min={1979}
+              max={2100}
+              placeholder="All years"
+              value={draft.year}
+              onChange={(event) => setDraft({ ...draft, year: event.target.value })}
+            />
+          </label>
+          <label className="block text-sm font-medium">
+            Filter by marks
+            <select
+              className={fieldClass}
+              value={draft.marks}
+              onChange={(event) =>
+                setDraft({ ...draft, marks: event.target.value as Filters['marks'] })
+              }
+            >
+              <option value="">10 and 15</option>
+              <option value="10">10 marks only</option>
+              <option value="15">15 marks only</option>
+            </select>
+          </label>
+          <label className="block text-sm font-medium">
+            Filter by origin
+            <select
+              className={fieldClass}
+              value={draft.origin}
+              onChange={(event) =>
+                setDraft({ ...draft, origin: event.target.value as Filters['origin'] })
+              }
+            >
+              <option value="">Any origin</option>
+              {Object.entries(ORIGIN_NAMES).map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
           </label>
           <Button type="submit" variant="secondary" disabled={busy}>
             Filter questions
@@ -273,11 +420,17 @@ export function QuestionBank({
           Add a question
         </Button>
       </div>
+      <QuestionGenerator
+        disabled={busy || !!editor}
+        onSaved={() => {
+          showAll()
+          refresh()
+        }}
+      />
       <SourceQuestionBuilder
         disabled={busy || !!editor}
         onSaved={() => {
-          setFilter('')
-          setTopic('')
+          showAll()
           refresh()
         }}
       />
@@ -298,7 +451,7 @@ export function QuestionBank({
       {loading && <p className="mt-3 text-sm text-muted">Loading saved questions…</p>}
       {!loading && items.length === 0 && !error && (
         <p className="mt-3 text-sm text-muted">
-          No questions match. Add one or choose another topic.
+          No questions match. Add one or change the filters.
         </p>
       )}
       {!loading && items.length > 0 && (
@@ -306,13 +459,38 @@ export function QuestionBank({
           {items.map((question) => (
             <li key={question.id} className="rounded-lg border border-line p-3">
               <p className="text-xs font-medium text-muted [overflow-wrap:anywhere]">
-                {question.topic} · {question.marks} marks ·{' '}
-                {question.provenance === 'manual-authored' ? 'User-authored' : 'Manually supplied'}
+                {[
+                  question.paper && PAPER_NAMES[question.paper],
+                  question.year,
+                  question.topic_title ?? question.topic,
+                  `${question.marks} marks`,
+                  `${question.word_limit ?? printedWords(question.marks)} words`,
+                  question.origin && question.origin !== 'owner'
+                    ? ORIGIN_NAMES[question.origin]
+                    : question.provenance === 'manual-authored'
+                      ? 'User-authored'
+                      : 'Manually supplied'
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </p>
               <p className="my-2 whitespace-pre-wrap break-words text-sm">{question.prompt}</p>
               {question.attribution && (
                 <p className="mb-2 whitespace-pre-wrap text-xs text-muted [overflow-wrap:anywhere]">
                   Attribution: {question.attribution}
+                </p>
+              )}
+              {question.source_url && (
+                <p className="mb-2 text-xs text-muted [overflow-wrap:anywhere]">
+                  <a
+                    className="underline"
+                    href={question.source_url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Official PDF address
+                  </a>{' '}
+                  · your file: SHA-256 {question.source_sha256}
                 </p>
               )}
               {confirmDelete?.id === question.id ? (
