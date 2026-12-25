@@ -179,3 +179,61 @@ def test_essay_flow_crlf_counts_same_as_lf(tmp_path):
         a = c.post("/mains/essay/flow", headers=AUTH, json=lf).json()
         b = c.post("/mains/essay/flow", headers=AUTH, json=crlf).json()
         assert a == b and a["changed_paragraphs"] == 1
+
+
+def test_checked_remarks_unhashable_kind_with_valid_quote_never_raises():
+    """Dot blocker: LLM kind []/{} (unhashable) + valid quote must drop, not TypeError/500."""
+    from jarvis.mains.evaluation import checked_remarks
+
+    part = "Cities need dignity and design."
+    for bad_kind in ([], {}):
+        data = {
+            "remarks": [
+                {
+                    "quote": "Cities need dignity",
+                    "comment": "Clear opening.",
+                    "dimension": "introduction",
+                    "kind": bad_kind,
+                }
+            ],
+            "doubtful_facts": [{"quote": "Cities need dignity", "kind": bad_kind}],
+        }
+        remarks, facts, dropped = checked_remarks(data, part, part)
+        assert remarks == [] and facts == [] and dropped == 2
+
+
+def test_essay_flow_ready_for_review_not_complete_without_evaluation_receipt(tmp_path):
+    """Dot blocker: structural flow alone is 'ready for review', never 'Flow complete'.
+
+    The flow endpoint holds no evaluation receipt, so it cannot claim the
+    check/evaluation happened. Ready-for-review also needs >=3 paragraphs
+    in both draft and rewrite.
+    """
+    payload = {
+        "prompt": "Cities and dignity",
+        "notes": {
+            "thesis": "Dignity needs design",
+            "perspectives": "Social\nEconomic",
+            "outline": "Intro\nBody\nClose",
+        },
+        "draft": "Intro.\n\nBody.\n\nClose.",
+        "rewrite": "Sharper intro.\n\nBody.\n\nClose.",
+        "confirmed": True,
+    }
+    with client(tmp_path) as c:
+        body = c.post("/mains/essay/flow", headers=AUTH, json=payload).json()
+        assert "ready for review" in body["next_step"].lower()
+        assert "flow complete" not in body["next_step"].lower()
+        check = next(s for s in body["stages"] if s["stage"] == "check")
+        assert "ready for review" in check["detail"].lower()
+        # 1-paragraph rewrite: not ready, rewrite stage missing
+        short = c.post("/mains/essay/flow", headers=AUTH, json={**payload, "rewrite": "Only intro."}).json()
+        stages = {s["stage"]: s["status"] for s in short["stages"]}
+        assert stages["rewrite"] == "missing"
+        assert "ready for review" not in short["next_step"].lower()
+        assert "flow complete" not in short["next_step"].lower()
+        # 2-paragraph draft: check missing, not ready even with 3-paragraph rewrite
+        thin = c.post("/mains/essay/flow", headers=AUTH, json={**payload, "draft": "Intro.\n\nClose."}).json()
+        stages = {s["stage"]: s["status"] for s in thin["stages"]}
+        assert stages["check"] == "missing"
+        assert "ready for review" not in thin["next_step"].lower()

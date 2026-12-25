@@ -304,7 +304,9 @@ def checked_remarks(data: dict, part: str, text: str) -> tuple[list[Remark], lis
             not isinstance(item, dict)
             or not isinstance(item.get("quote"), str)
             or not isinstance(item.get("comment"), str)
+            or not isinstance(item.get("dimension"), str)
             or item.get("dimension") not in _REMARK_DIMENSIONS
+            or not isinstance(item.get("kind"), str)
             or item.get("kind") not in ("strength", "improve")
         ):
             dropped += 1
@@ -329,6 +331,8 @@ def checked_remarks(data: dict, part: str, text: str) -> tuple[list[Remark], lis
         if (
             not isinstance(item, dict)
             or not isinstance(item.get("quote"), str)
+            # Type-check before dict membership: unhashable kind ([]/{}) would TypeError.
+            or not isinstance(item.get("kind"), str)
             or item.get("kind") not in _FACT_TEXT
         ):
             dropped += 1
