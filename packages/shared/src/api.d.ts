@@ -1398,6 +1398,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/insights/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Week
+         * @description What went well, what did not, the finish range and next week's plan. No model is involved.
+         */
+        get: operations["get_week_insights_week_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/insights/week/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept Week Plan */
+        post: operations["accept_week_plan_insights_week_plan_post"];
+        /** Remove Week Plan */
+        delete: operations["remove_week_plan_insights_week_plan_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/insights/week/wording": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reword Week */
+        post: operations["reword_week_insights_week_wording_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/interview/context": {
         parameters: {
             query?: never;
@@ -6633,6 +6688,39 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AcceptWeekPlan */
+        AcceptWeekPlan: {
+            /** Daily Minutes */
+            daily_minutes: number;
+            /** Digest */
+            digest: string;
+        };
+        /** AcceptedWeekPlan */
+        AcceptedWeekPlan: {
+            /**
+             * Accepted At
+             * Format: date-time
+             */
+            accepted_at: string;
+            /** Daily Minutes */
+            daily_minutes: number;
+            /** Days */
+            days: {
+                [key: string]: components["schemas"]["WeekPlanItem"][];
+            };
+            /** Digest */
+            digest: string;
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+        };
         /** ActionInfo */
         ActionInfo: {
             /**
@@ -9749,6 +9837,38 @@ export interface components {
             /** Remarks */
             remarks: components["schemas"]["Remark"][];
             score: components["schemas"]["PracticeScore"] | null;
+        };
+        /** FinishRange */
+        FinishRange: {
+            /** Data Days */
+            data_days: number;
+            /** Earliest */
+            earliest?: string | null;
+            /** Fast Pages Per Week */
+            fast_pages_per_week?: number | null;
+            /** Latest */
+            latest?: string | null;
+            /** Likely */
+            likely?: string | null;
+            /** Message */
+            message: string;
+            /** Pages Per Week */
+            pages_per_week?: number | null;
+            /** Remaining Pages */
+            remaining_pages: number;
+            /** Slow Pages Per Week */
+            slow_pages_per_week?: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "no_targets" | "too_early" | "no_progress" | "ready" | "done";
+            /** Study Days */
+            study_days: number;
+            /** Target Pages */
+            target_pages: number;
+            /** Targeted Nodes */
+            targeted_nodes: number;
         };
         /** FocusSummaryOut */
         FocusSummaryOut: {
@@ -15837,6 +15957,24 @@ export interface components {
             /** Unallocated Minutes */
             unallocated_minutes: number;
         };
+        /** TopicDue */
+        TopicDue: {
+            /** Days Overdue */
+            days_overdue: number;
+            /**
+             * Due
+             * Format: date
+             */
+            due: string;
+            /** Next Recall */
+            next_recall: string;
+            /** Node Id */
+            node_id: string;
+            /** Subject */
+            subject: string | null;
+            /** Title */
+            title: string;
+        };
         /** TopicHeadline */
         TopicHeadline: {
             /** Published At */
@@ -16260,6 +16398,99 @@ export interface components {
             /** Verified Sessions */
             verified_sessions: number;
         };
+        /** WeekFact */
+        WeekFact: {
+            /** Key */
+            key: string;
+            /** Text */
+            text: string;
+        };
+        /** WeekOut */
+        WeekOut: {
+            accepted: components["schemas"]["AcceptedWeekPlan"] | null;
+            /** Did Not */
+            did_not: components["schemas"]["WeekFact"][];
+            finish: components["schemas"]["FinishRange"];
+            /**
+             * First Date
+             * Format: date
+             */
+            first_date: string;
+            /** Has Data */
+            has_data: boolean;
+            /**
+             * Last Date
+             * Format: date
+             */
+            last_date: string;
+            /** Message */
+            message: string | null;
+            plan: components["schemas"]["WeekProposal"];
+            /** Topics Due */
+            topics_due: components["schemas"]["TopicDue"][];
+            /** Went Well */
+            went_well: components["schemas"]["WeekFact"][];
+        };
+        /** WeekPlanDay */
+        WeekPlanDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Items */
+            items: components["schemas"]["WeekPlanItem"][];
+        };
+        /** WeekPlanItem */
+        WeekPlanItem: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "recall" | "exam_plan" | "focus";
+            /** Minutes */
+            minutes: number;
+            /**
+             * New
+             * @default false
+             */
+            new: boolean;
+            /** Node Id */
+            node_id: string;
+            /** Reason */
+            reason: string;
+            /** Subject */
+            subject: string | null;
+            /** Subject Id */
+            subject_id: string | null;
+            /** Title */
+            title: string;
+        };
+        /** WeekProposal */
+        WeekProposal: {
+            /** Daily Minutes */
+            daily_minutes: number;
+            /** Days */
+            days: components["schemas"]["WeekPlanDay"][];
+            /** Digest */
+            digest: string;
+            /** From Real Speed */
+            from_real_speed: boolean;
+        };
+        /** WeekWording */
+        WeekWording: {
+            /**
+             * Dropped
+             * @default 0
+             */
+            dropped: number;
+            /** Lines */
+            lines: components["schemas"]["WordingLine"][];
+            /** Model */
+            model?: string | null;
+            /** Notice */
+            notice?: string | null;
+        };
         /** Weekly */
         Weekly: {
             /** Claimed Hours */
@@ -16339,6 +16570,15 @@ export interface components {
             removed_dates: string[];
             /** Revision */
             revision: string;
+        };
+        /** WordingLine */
+        WordingLine: {
+            /** Fact */
+            fact: string;
+            /** Key */
+            key: string;
+            /** Text */
+            text: string;
         };
         /** Yesterday */
         Yesterday: {
@@ -20168,6 +20408,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TruthOut"];
+                };
+            };
+        };
+    };
+    get_week_insights_week_get: {
+        parameters: {
+            query?: {
+                daily_minutes?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_week_plan_insights_week_plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptWeekPlan"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_week_plan_insights_week_plan_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reword_week_insights_week_wording_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekWording"];
                 };
             };
         };

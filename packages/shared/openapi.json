@@ -1,6 +1,77 @@
 {
   "components": {
     "schemas": {
+      "AcceptWeekPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "daily_minutes": {
+            "maximum": 600.0,
+            "minimum": 30.0,
+            "title": "Daily Minutes",
+            "type": "integer"
+          },
+          "digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "daily_minutes",
+          "digest"
+        ],
+        "title": "AcceptWeekPlan",
+        "type": "object"
+      },
+      "AcceptedWeekPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted_at": {
+            "format": "date-time",
+            "title": "Accepted At",
+            "type": "string"
+          },
+          "daily_minutes": {
+            "title": "Daily Minutes",
+            "type": "integer"
+          },
+          "days": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/WeekPlanItem"
+              },
+              "type": "array"
+            },
+            "maxProperties": 7,
+            "title": "Days",
+            "type": "object"
+          },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "first_day": {
+            "format": "date",
+            "title": "First Day",
+            "type": "string"
+          },
+          "last_day": {
+            "format": "date",
+            "title": "Last Day",
+            "type": "string"
+          }
+        },
+        "required": [
+          "accepted_at",
+          "digest",
+          "daily_minutes",
+          "first_day",
+          "last_day",
+          "days"
+        ],
+        "title": "AcceptedWeekPlan",
+        "type": "object"
+      },
       "ActionInfo": {
         "properties": {
           "args_schema": {
@@ -8691,6 +8762,125 @@
           "models"
         ],
         "title": "Feedback",
+        "type": "object"
+      },
+      "FinishRange": {
+        "properties": {
+          "data_days": {
+            "title": "Data Days",
+            "type": "integer"
+          },
+          "earliest": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earliest"
+          },
+          "fast_pages_per_week": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fast Pages Per Week"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest"
+          },
+          "likely": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Likely"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "pages_per_week": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages Per Week"
+          },
+          "remaining_pages": {
+            "title": "Remaining Pages",
+            "type": "number"
+          },
+          "slow_pages_per_week": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slow Pages Per Week"
+          },
+          "state": {
+            "enum": [
+              "no_targets",
+              "too_early",
+              "no_progress",
+              "ready",
+              "done"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "study_days": {
+            "title": "Study Days",
+            "type": "integer"
+          },
+          "target_pages": {
+            "title": "Target Pages",
+            "type": "integer"
+          },
+          "targeted_nodes": {
+            "title": "Targeted Nodes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "state",
+          "message",
+          "targeted_nodes",
+          "target_pages",
+          "remaining_pages",
+          "data_days",
+          "study_days"
+        ],
+        "title": "FinishRange",
         "type": "object"
       },
       "FocusSummaryOut": {
@@ -26676,6 +26866,52 @@
         "title": "TopicDayOut",
         "type": "object"
       },
+      "TopicDue": {
+        "properties": {
+          "days_overdue": {
+            "title": "Days Overdue",
+            "type": "integer"
+          },
+          "due": {
+            "format": "date",
+            "title": "Due",
+            "type": "string"
+          },
+          "next_recall": {
+            "title": "Next Recall",
+            "type": "string"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "title",
+          "subject",
+          "next_recall",
+          "due",
+          "days_overdue"
+        ],
+        "title": "TopicDue",
+        "type": "object"
+      },
       "TopicHeadline": {
         "additionalProperties": false,
         "properties": {
@@ -27979,6 +28215,270 @@
         "title": "WeakTopic",
         "type": "object"
       },
+      "WeekFact": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "text"
+        ],
+        "title": "WeekFact",
+        "type": "object"
+      },
+      "WeekOut": {
+        "properties": {
+          "accepted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AcceptedWeekPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "did_not": {
+            "items": {
+              "$ref": "#/components/schemas/WeekFact"
+            },
+            "title": "Did Not",
+            "type": "array"
+          },
+          "finish": {
+            "$ref": "#/components/schemas/FinishRange"
+          },
+          "first_date": {
+            "format": "date",
+            "title": "First Date",
+            "type": "string"
+          },
+          "has_data": {
+            "title": "Has Data",
+            "type": "boolean"
+          },
+          "last_date": {
+            "format": "date",
+            "title": "Last Date",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/WeekProposal"
+          },
+          "topics_due": {
+            "items": {
+              "$ref": "#/components/schemas/TopicDue"
+            },
+            "title": "Topics Due",
+            "type": "array"
+          },
+          "went_well": {
+            "items": {
+              "$ref": "#/components/schemas/WeekFact"
+            },
+            "title": "Went Well",
+            "type": "array"
+          }
+        },
+        "required": [
+          "first_date",
+          "last_date",
+          "has_data",
+          "message",
+          "went_well",
+          "did_not",
+          "finish",
+          "topics_due",
+          "plan",
+          "accepted"
+        ],
+        "title": "WeekOut",
+        "type": "object"
+      },
+      "WeekPlanDay": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WeekPlanItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "day",
+          "items"
+        ],
+        "title": "WeekPlanDay",
+        "type": "object"
+      },
+      "WeekPlanItem": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "recall",
+              "exam_plan",
+              "focus"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "minutes": {
+            "maximum": 600.0,
+            "minimum": 1.0,
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "new": {
+            "default": false,
+            "title": "New",
+            "type": "boolean"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "subject_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "node_id",
+          "title",
+          "subject_id",
+          "subject",
+          "minutes",
+          "reason"
+        ],
+        "title": "WeekPlanItem",
+        "type": "object"
+      },
+      "WeekProposal": {
+        "properties": {
+          "daily_minutes": {
+            "title": "Daily Minutes",
+            "type": "integer"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/WeekPlanDay"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "from_real_speed": {
+            "title": "From Real Speed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "daily_minutes",
+          "from_real_speed",
+          "days",
+          "digest"
+        ],
+        "title": "WeekProposal",
+        "type": "object"
+      },
+      "WeekWording": {
+        "properties": {
+          "dropped": {
+            "default": 0,
+            "title": "Dropped",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/WordingLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice"
+          }
+        },
+        "required": [
+          "lines"
+        ],
+        "title": "WeekWording",
+        "type": "object"
+      },
       "Weekly": {
         "properties": {
           "claimed_hours": {
@@ -28214,6 +28714,29 @@
           "removed_dates"
         ],
         "title": "Withdrawn",
+        "type": "object"
+      },
+      "WordingLine": {
+        "properties": {
+          "fact": {
+            "title": "Fact",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "text",
+          "fact"
+        ],
+        "title": "WordingLine",
         "type": "object"
       },
       "Yesterday": {
@@ -34990,6 +35513,132 @@
           }
         },
         "summary": "Get Truth",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/insights/week": {
+      "get": {
+        "description": "What went well, what did not, the finish range and next week's plan. No model is involved.",
+        "operationId": "get_week_insights_week_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "daily_minutes",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 600,
+                  "minimum": 30,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Daily Minutes"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Week",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/insights/week/plan": {
+      "delete": {
+        "operationId": "remove_week_plan_insights_week_plan_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Remove Week Plan",
+        "tags": [
+          "insights"
+        ]
+      },
+      "post": {
+        "operationId": "accept_week_plan_insights_week_plan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptWeekPlan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Week Plan",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/insights/week/wording": {
+      "post": {
+        "operationId": "reword_week_insights_week_wording_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekWording"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Reword Week",
         "tags": [
           "insights"
         ]

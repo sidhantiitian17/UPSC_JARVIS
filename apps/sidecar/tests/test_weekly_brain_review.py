@@ -1,11 +1,18 @@
 """WU-P10-460..464: topic recalls, finish date, weekly review (specs/weekly-brain-review.feature)."""
 
+import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 
 from jarvis.app import create_app
+from jarvis.insights.finish import finish_range
+from jarvis.insights.week import week_facts
+from jarvis.insights.week_plan import KEY, load, propose
+from jarvis.insights.wording import matches
+from jarvis.llm import policy
+from jarvis.llm.types import ProviderResult
 from jarvis.planner.service import build_plan
 from jarvis.review.cycles import topic_recalls, topics_due
 
@@ -184,3 +191,272 @@ def test_due_recalls_get_short_blocks_oldest_first(kit):
 def test_no_recall_due_means_no_recall_block(kit):
     kit.study("t1", NOW)
     assert all(b["kind"] != "revision" for b in kit.plan()["blocks"])
+
+
+def finish(kit):
+    return finish_range(kit.conn, NOW)
+
+
+def steady(kit, days, node="t1", pages=10):
+    for d in days:
+        kit.study(node, ago(d), pages=pages, right=10)
+
+
+def test_no_finish_date_without_targets_or_two_weeks_of_data(kit):
+    steady(kit, range(1, 14))
+    assert finish(kit).state == "no_targets"
+    kit.target("t1", 500)
+    assert finish(kit).state == "ready"  # 14 days, today included
+    kit.conn.execute(
+        "delete from gate_result where session_id=(select id from study_session order by started_at limit 1)"
+    )
+    early = finish(kit)
+    assert early.data_days == 13
+    assert (early.state, early.earliest, early.likely, early.latest) == ("too_early", None, None, None)
+    assert "14 days" in early.message
+
+
+def test_old_but_sparse_study_is_not_a_speed(kit):
+    kit.target("t1", 500)
+    steady(kit, (30, 20, 10, 1))
+    assert finish(kit).state == "too_early"
+
+
+def test_the_range_follows_measured_pages_a_week(kit):
+    kit.target("pre.polity", 480)  # pages of the micro-theme and both topics count for the subject
+    steady(kit, range(20, -1, -1), node="m1", pages=10)  # 210 pages in 21 days: 70 a week
+    got = finish(kit)
+    assert (got.state, got.remaining_pages, got.pages_per_week) == ("ready", 270, 70)
+    assert got.earliest == got.likely == got.latest == TODAY + timedelta(days=27)
+
+
+def test_uneven_weeks_widen_the_range(kit):
+    kit.target("t1", 1000)
+    steady(kit, (27, 26, 25, 24, 23), pages=20)
+    steady(kit, (13, 9, 4, 1), pages=5)
+    got = finish(kit)
+    assert (got.state, got.pages_per_week) == ("ready", 30)
+    assert got.earliest < got.likely < got.latest
+
+
+def test_a_long_idle_spell_leaves_the_later_end_open(kit):
+    kit.target("t1", 1000)
+    steady(kit, (50, 49, 48, 47, 46), pages=20)
+    got = finish(kit)
+    assert got.likely is not None and got.latest is None
+
+
+def test_repeated_pages_and_pages_above_a_target_do_not_count(kit):
+    kit.target("t1", 30)
+    kit.target("t2", 100)
+    for d in range(20, 0, -1):
+        kit.study("t1", ago(d), pages=20, first=1, right=10)
+    got = finish(kit)
+    assert (got.remaining_pages, got.study_days) == (110, 20)
+    steady(kit, (0,), node="t1", pages=400)
+    assert finish(kit).remaining_pages == 100
+
+
+def test_a_finished_target_says_so(kit):
+    kit.target("t1", 10)
+    steady(kit, (1,))
+    assert finish(kit).state == "done"
+
+
+def texts(facts):
+    return {f.key: f.text for f in facts}
+
+
+def test_an_empty_week_is_kind(kit):
+    kit.study("t1", ago(9))
+    got = week_facts(kit.conn, NOW)
+    assert (got.has_data, got.went_well, got.did_not) == (False, [], [])
+    assert "can start small" in got.message
+
+
+def test_the_week_lists_facts_counted_from_records(kit):
+    kit.study("t1", ago(8), minutes=50)  # the week before
+    sid = kit.study("t1", ago(6), minutes=60, right=9)
+    kit.study("t2", ago(2), minutes=45, passed=0, right=3)
+    kit.study(None, ago(1), minutes=30, passed=0, skipped=1, right=0)
+    cards = kit.cards(sid, 3)
+    for card, rating in zip(cards, (3, 4, 1), strict=True):
+        kit.rate(card, rating, ago(3))
+    for days, goal in ((6, 60), (2, 60)):
+        kit.conn.execute(
+            "insert into setting(key,value_json) values (?,?)",
+            (f"plan:{(TODAY - timedelta(days=days)).isoformat()}", f'{{"study_minutes":{goal},"blocks":[]}}'),
+        )
+    got = week_facts(kit.conn, NOW)
+    good, bad = texts(got.went_well), texts(got.did_not)
+    assert good["verified"] == "You verified 60 minutes of study on 1 day."
+    assert good["change"] == "That is 10 minutes more than the 50 of the week before."
+    assert good["checks"] == "1 recall check passed."
+    assert good["plan"] == "You kept your plan on 1 of 2 planned days."
+    assert good["cards"] == "2 of 3 card ratings were Hard, Good or Easy."
+    assert good["strongest"] == "Strongest topic: Parliament, 9 of 10 answers right."
+    assert bad["unverified"] == "75 of 135 studied minutes have no passed check."
+    assert bad["failed"] == "1 recall check did not pass."
+    assert bad["skipped"] == "1 recall check was skipped."
+    assert bad["weakest"] == "Weakest topic: Judiciary, 3 of 10 answers right."
+
+
+def week(kit, **params):
+    r = kit.c.get("/insights/week", params=params)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+@pytest.fixture
+def at_now(monkeypatch):
+    monkeypatch.setattr("jarvis.routers.insights.current_time", lambda: NOW)
+
+
+def test_the_plan_is_sized_by_real_time_and_holds_recalls_and_weak_topics(kit, at_now):
+    kit.study("t1", ago(9), minutes=100)
+    kit.study("t2", ago(1), minutes=140, passed=1, right=4)
+    plan = week(kit)["plan"]
+    assert (plan["daily_minutes"], plan["from_real_speed"]) == (120, True)
+    assert [d["day"] for d in plan["days"]] == [(TODAY + timedelta(days=i)).isoformat() for i in range(1, 8)]
+    assert all(sum(i["minutes"] for i in d["items"]) <= 120 for d in plan["days"])
+    first = plan["days"][0]["items"]
+    assert [(i["title"], i["reason"]) for i in first if i["kind"] == "recall"] == [
+        ("Parliament", "R1 recall")
+    ]
+    later = [i["reason"] for d in plan["days"][1:] for i in d["items"] if i["title"] == "Parliament"]
+    assert later == ["R2 recall"]  # three days after the planned R1
+    assert any(i["title"] == "Judiciary" and "4 of 10" in i["reason"] for i in first)
+
+
+def test_only_the_plan_that_was_shown_can_be_accepted(kit, at_now):
+    plan = week(kit, daily_minutes=100)["plan"]
+    body = {"daily_minutes": 100, "digest": plan["digest"]}
+    assert week(kit)["accepted"] is None
+    kit.study("t2", ago(1), right=2)
+    assert kit.c.post("/insights/week/plan", json=body).status_code == 409
+    assert load(kit.conn) is None
+    body["digest"] = week(kit, daily_minutes=100)["plan"]["digest"]
+    r = kit.c.post("/insights/week/plan", json=body)
+    assert r.status_code == 200 and r.json()["accepted"]["daily_minutes"] == 100
+    assert not kit.conn.execute("select 1 from setting where key glob 'plan:*'").fetchone()
+    assert kit.c.delete("/insights/week/plan").status_code == 204
+    assert week(kit)["accepted"] is None
+
+
+def accept(kit, minutes=100):
+    body = {"daily_minutes": minutes, "digest": propose(kit.conn, NOW, minutes).digest}
+    assert kit.c.post("/insights/week/plan", json=body).status_code == 200
+
+
+def test_the_accepted_plan_feeds_the_daily_plan_of_its_days(kit, at_now):
+    kit.study("t2", ago(0), right=2)
+    accept(kit)
+    assert all(b["reason"] != "from your weekly plan" for b in kit.plan()["blocks"])  # starts tomorrow
+    plan = build_plan(kit.conn, 4, NOW + timedelta(days=1))
+    mine = [b for b in plan["blocks"] if b["reason"] == "from your weekly plan"]
+    assert mine and mine[0]["topic"] == "Judiciary" and plan["planned_minutes"] <= 240
+    kit.conn.execute("delete from syllabus_node where id in ('t2','pre.history')")
+    gone = build_plan(kit.conn, 4, NOW + timedelta(days=1))
+    assert all(b.get("node_id") not in ("t2", "pre.history") for b in gone["blocks"])
+
+
+def test_an_unreadable_saved_plan_is_ignored(kit):
+    kit.conn.execute("insert into setting(key,value_json) values (?,'{\"bad\":1}')", (KEY,))
+    assert load(kit.conn) is None and kit.plan()["blocks"]
+
+
+def test_deleting_study_history_deletes_the_accepted_plan(kit, at_now):
+    from jarvis.privacy.service import delete_category
+
+    accept(kit)
+    delete_category(kit.conn, "study_history")
+    assert load(kit.conn) is None
+
+
+FACT = "You kept your plan on 3 of 5 planned days."
+
+
+@pytest.mark.parametrize(
+    ("text", "ok"),
+    [
+        ("On 3 of your 5 planned days you kept the plan. Good work.", True),
+        ("You kept your plan on several days.", True),
+        ("You kept your plan on 4 of 5 days.", False),
+        ("Of 5 planned days you kept 3.", False),  # order changed: 5 of 3 would pass the same way
+        ("You kept your plan on 3 of 5 days, that is 60%.", False),
+        ("You kept your plan on four of 5 days.", False),
+        ("You kept half of your plan.", False),
+        ("3 of 5 days is worth a high score.", False),
+    ],
+)
+def test_reworded_sentences_must_keep_the_numbers(text, ok):
+    assert matches(text, FACT) is ok
+
+
+def test_reworded_sentences_cannot_turn_a_fact_around():
+    fact = "That is 10 minutes less than the 50 of the week before."
+    assert not matches("That is 10 minutes more than the 50 before.", fact)
+    assert matches("10 minutes less than last week's 50.", fact)
+
+
+class Fake:
+    name, kind = "ollama", "local"
+
+    def __init__(self, reply):
+        self.reply, self.sent = reply, []
+
+    def build(self, routing, secrets):
+        return {n: self for n, s in routing.providers.items() if s.is_enabled}
+
+    def complete(self, messages, *, model, json_schema=None, timeout=60.0):
+        self.sent.append("\n".join(m.content for m in messages))
+        return ProviderResult(self.reply, 5, 7, model)
+
+
+@pytest.fixture
+def ai(tmp_path, at_now):
+    fake = Fake(
+        json.dumps(
+            {
+                "sentences": [
+                    {"fact": "F1", "text": "A solid 60 minutes verified on 1 day."},
+                    {"fact": "F2", "text": "You passed 7 checks."},
+                ]
+            }
+        )
+    )
+    k = Kit(tmp_path)
+    k.state.conn.close()
+    k.app = create_app("x" * 32, data_dir=tmp_path, provider_builder=fake.build)
+    k.state = k.app.state.jarvis
+    k.conn = k.state.conn
+    k.c = TestClient(k.app, headers={"Authorization": "Bearer " + "x" * 32})
+    policy.save(k.conn, policy.PolicyData(mode="online", consent=k.state.ai_policy.consent_digest()))
+    k.fake = fake
+    yield k
+    k.conn.close()
+
+
+def test_only_matching_sentences_are_shown_and_only_facts_are_sent(ai):
+    ai.study("t1", ago(1))
+    got = ai.c.post("/insights/week/wording").json()
+    assert got["notice"] is None
+    assert [(line["key"], line["text"]) for line in got["lines"]] == [
+        ("verified", "A solid 60 minutes verified on 1 day.")
+    ]
+    assert got["dropped"] == 1
+    assert len(ai.fake.sent) == 1 and "STUDENT:" not in ai.fake.sent[0] and "Book" not in ai.fake.sent[0]
+
+
+@pytest.mark.parametrize("mode", ["off", "offline"])
+def test_with_ai_off_nothing_is_sent_and_the_review_is_complete(ai, mode):
+    policy.save(
+        ai.conn,
+        policy.PolicyData(mode="off") if mode == "off" else policy.PolicyData(mode="online", offline=True),
+    )
+    ai.study("t1", ago(1))
+    got = ai.c.post("/insights/week/wording").json()
+    assert got["lines"] == [] and got["notice"]
+    page = week(ai)
+    assert page["went_well"] and page["plan"]["days"] and page["finish"]["state"] == "no_targets"
+    assert ai.fake.sent == []

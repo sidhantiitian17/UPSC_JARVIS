@@ -209,6 +209,12 @@ def _exam_plan_topics(conn: sqlite3.Connection, today: date) -> tuple[list, list
     return share.topics, [changed] if share.changed else []
 
 
+def _week_plan_topics(conn: sqlite3.Connection, today: date, revising: bool, skip: set[str]) -> list:
+    from jarvis.insights import week_plan
+
+    return week_plan.for_day(conn, today, revising=revising, skip=skip)
+
+
 def recall_room(free: int) -> int:
     """How many topic recalls fit a day: a quarter of the free time, and one even on a short day."""
     return min(MAX_RECALLS, max(1, int(RECALL_SHARE * free) // RECALL_MINUTES)) if free >= 60 else 0
@@ -301,6 +307,7 @@ def _build_plan_minutes(
     first = _todays_intention(conn, now, titles)
     if first:
         place_study(focus, "your intention from last evening", subject_id=first, subject=titles[first])
+    topics = []
     if not revising:
         topics, plan_notes = _exam_plan_topics(conn, today)
         notes += plan_notes
@@ -323,6 +330,20 @@ def _build_plan_minutes(
                 left -= placed
                 if 0 < left < MIN_TOPIC_BLOCK:
                     break
+    for item in _week_plan_topics(conn, today, revising, {t.node_id for t in topics}):
+        left = item.minutes
+        while left >= MIN_STUDY_BLOCK:
+            placed = place_study(
+                left if left < focus + MIN_STUDY_BLOCK else focus,
+                "from your weekly plan",
+                subject_id=item.subject_id,
+                subject=item.subject,
+                node_id=item.node_id,
+                topic=item.title if item.title != item.subject else None,
+            )
+            if not placed:
+                break
+            left -= placed
     i = 1 if first and len(picks) > 1 and picks[0][0] == first else 0
     while picks:
         sid, reason = picks[i % len(picks)]
