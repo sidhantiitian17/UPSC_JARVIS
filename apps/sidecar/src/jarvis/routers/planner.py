@@ -599,7 +599,7 @@ def build_router(state: AppState) -> APIRouter:
     def put_last_60(body: last_sixty.OverrideIn) -> last_sixty.LastSixtyOut:
         try:
             with planner_access(state), transaction(state.conn):
-                return last_sixty.override(state.conn, body, current_time().astimezone().date())
+                return last_sixty.override(state.conn, body, last_sixty.ist_today(current_time()))
         except last_sixty.Conflict as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
