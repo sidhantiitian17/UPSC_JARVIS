@@ -26,3 +26,14 @@ Feature: Compare saved PYQ library citations
     Given Compare local books found verified passages in two or more books
     When the owner opens the side-by-side view
     Then each found book shows its passage page with the same highlighting rules
+
+  Scenario: Visual comparison fails closed for stale files and ambiguous highlights
+    Given the owner explicitly opens two or three distinct local books
+    Then each pane validates its cited edition before showing a page or excerpt
+    And a measured highlight requires the entire unique passage, not a matching prefix
+    And a duplicate book, invalid locator or fourth pane is refused before any file read
+
+  Scenario: The privacy boundary clears local comparisons
+    Given an excerpt comparison and its visual panes are open or loading
+    When privacy locks or the privacy revision changes
+    Then the local comparison is discarded and a new explicit selection is required
