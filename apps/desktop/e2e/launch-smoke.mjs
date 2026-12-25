@@ -1449,6 +1449,9 @@ try {
     }, restored)
     await restoreBtn.click()
     await win.getByText('New database restored').waitFor({ state: 'visible' })
+    // Migrations are numbered without gaps, so the newest file is the schema a new backup must declare.
+    const migrations = path.resolve(root, '../sidecar/src/jarvis/db/migrations')
+    const schema = Math.max(...readdirSync(migrations).map((name) => parseInt(name, 10) || 0))
     check(
       `actual private backup and restore declares current schema ${schema}`,
       (await app.evaluate(({ dialog }) => dialog._smokeRestoreDetail))?.includes(
@@ -1525,6 +1528,7 @@ try {
   check(
     'privacy summary lists stored data categories',
     privacy.status === 200 &&
+      // Features may declare more categories in jarvis/privacy/ext.
       [
         'ai_cache',
         'ask_history',
@@ -1535,6 +1539,8 @@ try {
         'mains_practice',
         'mains_questions',
         'opinion_bank',
+        'reader_highlights',
+        'reader_time',
         'review',
         'study_history'
       ].every((id) => privacy.body.categories.some((c) => c.id === id)) &&

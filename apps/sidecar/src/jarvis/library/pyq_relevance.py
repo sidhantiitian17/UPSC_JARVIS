@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from typing import Literal
 
@@ -9,12 +10,14 @@ from pydantic import BaseModel
 
 from jarvis.library import annotations
 from jarvis.library.compare import ComparedPassage, Digest
+from jarvis.library.source_proof import verify_exact_chunks
 from jarvis.pyq.provenance import CHOICES, owner_answer, question_revision
 from jarvis.pyq.service import get_question
 from jarvis.syllabus import source_reference
 from jarvis.syllabus.active_ontology import CheckedRoster
 
 MAX_QUESTIONS = 8
+MAX_RANGE_MAPPINGS = 200
 
 
 class LinkedQuestion(BaseModel):
@@ -36,6 +39,24 @@ class RelevanceOut(BaseModel):
     node_title: str | None = None
     mapping_revision: Digest | None = None
     questions: list[LinkedQuestion]
+
+
+class RangeTopic(BaseModel):
+    node_id: str
+    title: str
+    questions: int
+
+
+class RangeOut(BaseModel):
+    """How often a page range was asked. A question on two topics counts once in the total."""
+
+    status: Literal["not-enough-data", "linked"]
+    start_page: int
+    end_page: int
+    questions: int
+    topics: list[RangeTopic]
+    unverified_mappings: int
+    """Owner mappings in the range that are left out because the topic or the PDF changed."""
 
 
 def _mapped_nodes(conn: sqlite3.Connection, doc_id: int, chunk_id: int) -> list[sqlite3.Row]:
@@ -116,4 +137,64 @@ def related(
         node_title=node["title"],
         mapping_revision=current.mapping_revision,
         questions=_questions(conn, node["id"]),
+    )
+
+
+def _range_mappings(conn: sqlite3.Connection, doc_id: int, start: int, end: int) -> list[dict]:
+    prefix = source_reference.PREFIX
+    value = (
+        "case when typeof(s.value_json)='text' and json_valid(s.value_json) then s.value_json else '{}' end"
+    )
+    return [
+        dict(row)
+        for row in conn.execute(
+            "select c.*,d.sha256,d.path,d.kind,d.scanned,m.node_id,m.record,n.title from "
+            f"(select substr(s.key,?) as node_id,{value} as record from setting s "
+            "where substr(s.key,1,?)=?) m "
+            "join chunk c on c.id=json_extract(m.record,'$.chunk_id') "
+            "and c.document_id=json_extract(m.record,'$.document_id') "
+            "join document d on d.id=c.document_id left join syllabus_node n on n.id=m.node_id "
+            "where c.document_id=? and c.page between ? and ? order by c.page,c.ordinal,m.node_id limit ?",
+            (len(prefix) + 1, len(prefix), prefix, doc_id, start, end, MAX_RANGE_MAPPINGS),
+        )
+    ]
+
+
+def in_range(
+    conn: sqlite3.Connection, doc_id: int, start: int, end: int, *, roster: CheckedRoster | None
+) -> RangeOut:
+    """Accepted PYQ tags on the topics that the owner mapped to these pages. The PDF is read once."""
+    rows = _range_mappings(conn, doc_id, start, end)
+    verified: dict[str, str] = {}
+    if rows and verify_exact_chunks(rows):
+        for row in rows:
+            record = json.loads(row["record"])
+            revision = source_reference.node_revision(conn, row["node_id"], roster=roster)
+            if (
+                revision is not None
+                and record.get("version") == 2
+                and record.get("node_revision") == revision
+                and record.get("source_digest") == annotations.verified_identity(row)["source_digest"]
+            ):
+                verified[row["node_id"]] = row["title"]
+    asked: set[str] = set()
+    topics = []
+    for node_id, title in verified.items():
+        found = {
+            row["id"]
+            for row in conn.execute(
+                "select p.id from pyq p join pyq_tag t on t.pyq_id=p.id "
+                "where t.node_id=? and t.status='accepted' and p.status!='failed' and trim(p.stem)!=''",
+                (node_id,),
+            )
+        }
+        asked |= found
+        topics.append(RangeTopic(node_id=node_id, title=title, questions=len(found)))
+    return RangeOut(
+        status="linked" if topics else "not-enough-data",
+        start_page=start,
+        end_page=end,
+        questions=len(asked),
+        topics=sorted(topics, key=lambda topic: (-topic.questions, topic.title)),
+        unverified_mappings=len(rows) - len(verified),
     )

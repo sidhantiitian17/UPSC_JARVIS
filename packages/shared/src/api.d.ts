@@ -4861,6 +4861,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reader-marks/documents/{doc_id}/highlights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Highlight */
+        post: operations["add_highlight_reader_marks_documents__doc_id__highlights_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reader-marks/documents/{doc_id}/highlights/{highlight_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Edit Highlight */
+        put: operations["edit_highlight_reader_marks_documents__doc_id__highlights__highlight_id__put"];
+        post?: never;
+        /** Delete Highlight */
+        delete: operations["delete_highlight_reader_marks_documents__doc_id__highlights__highlight_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reader-marks/documents/{doc_id}/pages/{page}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Page Marks */
+        get: operations["page_marks_reader_marks_documents__doc_id__pages__page__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reader-marks/documents/{doc_id}/pyqs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Range Pyqs */
+        get: operations["range_pyqs_reader_marks_documents__doc_id__pyqs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reader-marks/documents/{doc_id}/strip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Page Strip */
+        get: operations["page_strip_reader_marks_documents__doc_id__strip_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reader-marks/documents/{doc_id}/time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Page Time */
+        post: operations["add_page_time_reader_marks_documents__doc_id__time_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reader-marks/documents/{doc_id}/vault": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save To Vault */
+        post: operations["save_to_vault_reader_marks_documents__doc_id__vault_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/review/calibration": {
         parameters: {
             query?: never;
@@ -9012,6 +9132,54 @@ export interface components {
             /** Minutes */
             minutes: number;
         };
+        /** HighlightDeleteIn */
+        HighlightDeleteIn: {
+            /** Version */
+            version: number;
+        };
+        /** HighlightDeleted */
+        HighlightDeleted: {
+            /** Deleted */
+            deleted: boolean;
+            /** Vault Warning */
+            vault_warning?: string | null;
+        };
+        /** HighlightIn */
+        HighlightIn: {
+            /** Book Sha256 */
+            book_sha256: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Occurrence */
+            occurrence: number;
+            /** Page */
+            page: number;
+            /** Quote */
+            quote: string;
+        };
+        /** HighlightNoteIn */
+        HighlightNoteIn: {
+            /** Note */
+            note: string;
+            /** Version */
+            version: number;
+        };
+        /** HighlightSaved */
+        HighlightSaved: {
+            highlight: components["schemas"]["ReaderHighlight"];
+            /** Vault Warning */
+            vault_warning?: string | null;
+        };
+        /** HighlightsVault */
+        HighlightsVault: {
+            /** Path */
+            path: string | null;
+            /** Warning */
+            warning?: string | null;
+        };
         /** Hit */
         Hit: {
             /** Document Id */
@@ -10850,6 +11018,22 @@ export interface components {
             /** Total Nodes */
             total_nodes: number;
         };
+        /** PageMarks */
+        PageMarks: {
+            /** Hidden Notes */
+            hidden_notes: number;
+            /** Highlights */
+            highlights: components["schemas"]["ReaderHighlight"][];
+            /** Paragraph Notes */
+            paragraph_notes: components["schemas"]["ParagraphNote"][];
+        };
+        /** PageStrip */
+        PageStrip: {
+            /** Page Count */
+            page_count: number;
+            /** Pages */
+            pages: components["schemas"]["StripPage"][];
+        };
         /** PageSuggestion */
         PageSuggestion: {
             /** Page */
@@ -10874,6 +11058,18 @@ export interface components {
             source: "ocr" | "owner";
             /** Text */
             text: string;
+        };
+        /** PageTimeAdded */
+        PageTimeAdded: {
+            /** Credited Ms */
+            credited_ms: number;
+        };
+        /** PageTimeIn */
+        PageTimeIn: {
+            /** Ms */
+            ms: number;
+            /** Page */
+            page: number;
         };
         /** PairIn */
         PairIn: {
@@ -11016,6 +11212,19 @@ export interface components {
              * @enum {string}
              */
             status: "timed" | "expired" | "recovered" | "finished";
+        };
+        /** ParagraphNote */
+        ParagraphNote: {
+            /** Chunk Id */
+            chunk_id: number;
+            /** Id */
+            id: string;
+            /** Note */
+            note: string;
+            /** Ordinal */
+            ordinal: number;
+            /** Quote */
+            quote: string;
         };
         /** Part */
         Part: {
@@ -11798,6 +12007,36 @@ export interface components {
             /** Tries */
             tries: number;
         };
+        /**
+         * RangeOut
+         * @description How often a page range was asked. A question on two topics counts once in the total.
+         */
+        RangeOut: {
+            /** End Page */
+            end_page: number;
+            /** Questions */
+            questions: number;
+            /** Start Page */
+            start_page: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "not-enough-data" | "linked";
+            /** Topics */
+            topics: components["schemas"]["RangeTopic"][];
+            /** Unverified Mappings */
+            unverified_mappings: number;
+        };
+        /** RangeTopic */
+        RangeTopic: {
+            /** Node Id */
+            node_id: string;
+            /** Questions */
+            questions: number;
+            /** Title */
+            title: string;
+        };
         /** RateIn */
         RateIn: {
             /** Answer Receipt */
@@ -11836,6 +12075,21 @@ export interface components {
         ReadResults: {
             /** Receipt */
             receipt: string;
+        };
+        /** ReaderHighlight */
+        ReaderHighlight: {
+            /** Id */
+            id: string;
+            /** Note */
+            note: string;
+            /** Occurrence */
+            occurrence: number;
+            /** Page */
+            page: number;
+            /** Quote */
+            quote: string;
+            /** Version */
+            version: number;
         };
         /** ReadingDelete */
         ReadingDelete: {
@@ -13606,6 +13860,15 @@ export interface components {
         StoredOut: {
             /** Stored */
             stored: number;
+        };
+        /** StripPage */
+        StripPage: {
+            /** Marks */
+            marks: number;
+            /** Page */
+            page: number;
+            /** Seconds */
+            seconds: number;
         };
         /**
          * Structured
@@ -26236,6 +26499,278 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_highlight_reader_marks_documents__doc_id__highlights_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HighlightIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HighlightSaved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_highlight_reader_marks_documents__doc_id__highlights__highlight_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: number;
+                highlight_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HighlightNoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HighlightSaved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_highlight_reader_marks_documents__doc_id__highlights__highlight_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: number;
+                highlight_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HighlightDeleteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HighlightDeleted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    page_marks_reader_marks_documents__doc_id__pages__page__get: {
+        parameters: {
+            query: {
+                book_sha256: string;
+            };
+            header?: never;
+            path: {
+                doc_id: number;
+                page: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageMarks"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    range_pyqs_reader_marks_documents__doc_id__pyqs_get: {
+        parameters: {
+            query: {
+                start_page: number;
+                end_page: number;
+            };
+            header?: never;
+            path: {
+                doc_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RangeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    page_strip_reader_marks_documents__doc_id__strip_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageStrip"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_page_time_reader_marks_documents__doc_id__time_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageTimeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageTimeAdded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_to_vault_reader_marks_documents__doc_id__vault_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HighlightsVault"];
                 };
             };
             /** @description Validation Error */
