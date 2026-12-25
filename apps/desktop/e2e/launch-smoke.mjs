@@ -2238,6 +2238,10 @@ try {
       const window = BrowserWindow.getAllWindows()[0]
       return { size: window.getSize(), zoom: window.webContents.getZoomFactor() }
     })
+    // getSize() is the outer frame size: Windows adds window borders (1100x700 -> 1102x700).
+    const frameSlack = 4
+    const isActualSize = (size) =>
+      size[0] >= 1100 && size[0] <= 1100 + frameSlack && size[1] >= 700 && size[1] <= 700 + frameSlack
     await nativeNav.getByRole('link', { name: 'Study', exact: true }).click()
     await win.getByRole('button', { name: 'Open e2e-polity' }).click()
     const pageViewer = win.getByRole('region', { name: 'PDF page viewer' })
@@ -2274,7 +2278,7 @@ try {
     })
     check(
       `native ${scale}% reader at actual 1100x700 reflows and bookmark remains focusable`,
-      windowState.size.join('x') === '1100x700' &&
+      isActualSize(windowState.size) &&
         windowState.zoom === baselineZoom &&
         geometry.stacked &&
         geometry.viewerHeight >= 240 &&
