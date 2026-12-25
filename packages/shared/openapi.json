@@ -18123,6 +18123,11 @@
             "title": "Xp Into Level",
             "type": "integer"
           },
+          "xp_spent": {
+            "default": 0,
+            "title": "Xp Spent",
+            "type": "integer"
+          },
           "xp_to_next_level": {
             "title": "Xp To Next Level",
             "type": "integer"
@@ -28017,6 +28022,60 @@
         "title": "Weekly",
         "type": "object"
       },
+      "WeeklyQuest": {
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "target",
+          "done"
+        ],
+        "title": "WeeklyQuest",
+        "type": "object"
+      },
+      "WeeklyQuestsOut": {
+        "properties": {
+          "badge_earned": {
+            "title": "Badge Earned",
+            "type": "boolean"
+          },
+          "claimable": {
+            "title": "Claimable",
+            "type": "boolean"
+          },
+          "quests": {
+            "items": {
+              "$ref": "#/components/schemas/WeeklyQuest"
+            },
+            "title": "Quests",
+            "type": "array"
+          },
+          "week_start": {
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "quests",
+          "badge_earned",
+          "claimable"
+        ],
+        "title": "WeeklyQuestsOut",
+        "type": "object"
+      },
       "WeeklyReviewDay": {
         "properties": {
           "again_or_lapse": {
@@ -34715,6 +34774,48 @@
           }
         },
         "summary": "Get Progress",
+        "tags": [
+          "gamification"
+        ]
+      }
+    },
+    "/gamification/weekly-quests": {
+      "get": {
+        "operationId": "get_weekly_quests_gamification_weekly_quests_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyQuestsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Weekly Quests",
+        "tags": [
+          "gamification"
+        ]
+      }
+    },
+    "/gamification/weekly-quests/claim": {
+      "post": {
+        "operationId": "claim_badge_gamification_weekly_quests_claim_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyQuestsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Claim Badge",
         "tags": [
           "gamification"
         ]

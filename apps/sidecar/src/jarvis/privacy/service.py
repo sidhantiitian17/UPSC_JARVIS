@@ -209,6 +209,9 @@ def _delete_study_history(conn: sqlite3.Connection) -> None:
     conn.execute("delete from gate_question")
     conn.execute("delete from gate_result")
     conn.execute("delete from study_session")
+    conn.execute(
+        "delete from setting where cast(key as text)='weekly_quests_badge_v1' or cast(key as text) glob 'break_glass_xp_v1:*'"
+    )
     start_delay.privacy_clear(conn)
     conn.execute(
         "delete from setting where key like 'gate_meta:%' or key like 'session_flashcard_range_v1:%' or key = 'gate_penalty'"

@@ -1261,6 +1261,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/gamification/weekly-quests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Weekly Quests */
+        get: operations["get_weekly_quests_gamification_weekly_quests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gamification/weekly-quests/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Claim Badge */
+        post: operations["claim_badge_gamification_weekly_quests_claim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/guard/bad-day": {
         parameters: {
             query?: never;
@@ -12962,6 +12996,11 @@ export interface components {
             today_minutes: number;
             /** Xp Into Level */
             xp_into_level: number;
+            /**
+             * Xp Spent
+             * @default 0
+             */
+            xp_spent: number;
             /** Xp To Next Level */
             xp_to_next_level: number;
             /** Xp Total */
@@ -16270,6 +16309,26 @@ export interface components {
             verified_hours: number;
             /** Verified Share */
             verified_share: number | null;
+        };
+        /** WeeklyQuest */
+        WeeklyQuest: {
+            /** Done */
+            done: number;
+            /** Key */
+            key: string;
+            /** Target */
+            target: number;
+        };
+        /** WeeklyQuestsOut */
+        WeeklyQuestsOut: {
+            /** Badge Earned */
+            badge_earned: boolean;
+            /** Claimable */
+            claimable: boolean;
+            /** Quests */
+            quests: components["schemas"]["WeeklyQuest"][];
+            /** Week Start */
+            week_start: string;
         };
         /** WeeklyReviewDay */
         WeeklyReviewDay: {
@@ -19946,6 +20005,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProgressOut"];
+                };
+            };
+        };
+    };
+    get_weekly_quests_gamification_weekly_quests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyQuestsOut"];
+                };
+            };
+        };
+    };
+    claim_badge_gamification_weekly_quests_claim_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyQuestsOut"];
                 };
             };
         };
