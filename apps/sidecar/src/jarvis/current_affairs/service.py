@@ -63,7 +63,14 @@ def remember_fetched(conn: sqlite3.Connection, source_id: str, entries: list[Ent
     known = stored.get(source_id)
     known = known if isinstance(known, dict) else {}
     for entry in entries:
-        known.setdefault(entry.url_key, {"summary": entry.summary, "seen": seen})
+        # A re-check is the newest sighting: refresh a corrected summary (keeping
+        # the old one if this sighting has none) and move it behind older rows,
+        # so the cap below evicts by last sighting, not first.
+        previous = known.pop(entry.url_key, None)
+        summary = entry.summary
+        if summary is None and isinstance(previous, dict):
+            summary = previous.get("summary") if isinstance(previous.get("summary"), str) else None
+        known[entry.url_key] = {"summary": summary, "seen": seen}
     stored[source_id] = dict(list(known.items())[-MAX_FETCHED:])
     save_setting(conn, FETCHED_KEY, stored)
 

@@ -79,8 +79,14 @@ def habit(conn: sqlite3.Connection, now: datetime | None = None) -> Habit:
     today = _local(now).date()
     days: dict[date, int] = {}
     for row in conn.execute("select finished_ms from mains_attempt where status='submitted'"):
-        day = datetime.fromtimestamp(row["finished_ms"] / 1000, UTC).astimezone().date()
-        days[day] = days.get(day, 0) + 1
+        if row["finished_ms"] < 0:
+            continue
+        try:
+            day = datetime.fromtimestamp(row["finished_ms"] / 1000, UTC).astimezone().date()
+        except (OverflowError, OSError, ValueError):
+            continue  # a wrong device clock must not break the daily page for good
+        if day <= today:  # future-dated answers count once that day arrives, like the streaks
+            days[day] = days.get(day, 0) + 1
     best = run = 0
     previous: date | None = None
     for day in sorted(d for d in days if d <= today):

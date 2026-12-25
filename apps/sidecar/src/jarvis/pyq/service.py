@@ -164,8 +164,13 @@ def update_question(
     answer: str | None,
 ) -> dict:
     current = get_question(conn, qid)
+    if stem is not None and not stem.strip():
+        raise PyqError("A question needs a stem. Fix the text first.")
+    if stem is not None and len(stem.strip()) > 20_000:
+        raise PyqError("A question stem is too long to save.")
     if options is not None and (
-        len(options) != 4 or not all(isinstance(o, str) and o.strip() for o in options)
+        len(options) != 4
+        or not all(isinstance(o, str) and o.strip() and len(o.strip()) <= 20_000 for o in options)
     ):
         raise PyqError("A question needs exactly four options, all non-empty.")
     if answer is not None and answer not in ("", "a", "b", "c", "d"):

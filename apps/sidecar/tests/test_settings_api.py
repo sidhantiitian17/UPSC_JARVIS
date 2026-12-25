@@ -169,3 +169,46 @@ def test_pet_mode_defaults_to_coach_and_accepts_only_known_modes(tmp_path):
     for mode in ("strict", "silent", "coach"):
         assert c.put("/settings", headers=H, json={"pet_mode": mode}).json()["pet_mode"] == mode
     assert c.put("/settings", headers=H, json={"pet_mode": "angry"}).status_code == 422
+
+
+def test_blank_folder_path_is_rejected_not_resolved_to_cwd(tmp_path):
+    c, _ = make_client(tmp_path)
+    for key in ("library_path", "vault_path"):
+        for blank in ("", "   "):
+            assert c.put("/settings", headers=H, json={key: blank}).status_code == 422
+    body = c.get("/settings", headers=H).json()
+    assert body["library_path"] is None and body["vault_path"] is None
+
+
+def test_rejected_folder_update_persists_nothing(tmp_path):
+    c, _ = make_client(tmp_path)
+    (tmp_path / "a").mkdir()
+    r = c.put(
+        "/settings",
+        headers=H,
+        json={"library_path": str(tmp_path / "a"), "vault_path": str(tmp_path / "missing"), "focus_minutes": 33},
+    )
+    assert r.status_code == 422
+    body = c.get("/settings", headers=H).json()
+    assert body["library_path"] is None and body["vault_path"] is None
+    assert body["focus_minutes"] == 50
+
+
+def test_exam_target_is_trimmed_and_blank_is_rejected(tmp_path):
+    c, _ = make_client(tmp_path)
+    assert c.put("/settings", headers=H, json={"exam_target": "   "}).status_code == 422
+    out = c.put("/settings", headers=H, json={"exam_target": "  Prelims 2029  "}).json()
+    assert out["exam_target"] == "Prelims 2029"
+    c2, _ = make_client(tmp_path)
+    assert c2.get("/settings", headers=H).json()["exam_target"] == "Prelims 2029"
+
+
+def test_exam_date_can_be_cleared_and_stays_cleared_after_restart(tmp_path):
+    c, _ = make_client(tmp_path)
+    assert c.put("/settings", headers=H, json={"exam_date": "2028-05-28"}).json()["exam_date"] == "2028-05-28"
+    # The date input sends "" when the owner clears it.
+    assert c.put("/settings", headers=H, json={"exam_date": ""}).json()["exam_date"] is None
+    assert c.put("/settings", headers=H, json={"exam_date": "2028-05-28"}).json()["exam_date"] == "2028-05-28"
+    assert c.put("/settings", headers=H, json={"exam_date": None}).json()["exam_date"] is None
+    c2, _ = make_client(tmp_path)
+    assert c2.get("/settings", headers=H).json()["exam_date"] is None

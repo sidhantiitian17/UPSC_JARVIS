@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import secrets
 import sqlite3
@@ -35,7 +36,42 @@ def _setting(conn: sqlite3.Connection, key: str):  # noqa: ANN202
 
 
 def daily_limit(conn: sqlite3.Connection) -> int:
-    return int(_setting(conn, "review_daily_limit") or DEFAULT_DAILY_LIMIT)
+    # Settings writes validate 5..200; a malformed stored value must not take
+    # the whole review queue down or admit an unbounded session.
+    try:
+        value = _setting(conn, "review_daily_limit")
+    except (TypeError, ValueError):
+        return DEFAULT_DAILY_LIMIT
+    return value if type(value) is int and 1 <= value <= 200 else DEFAULT_DAILY_LIMIT
+
+
+def _instant(raw: object) -> datetime | None:
+    """Parse a stored timestamp as an instant, whatever offset it was written with."""
+    if not isinstance(raw, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(raw)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return parsed.astimezone(UTC) if parsed.utcoffset() is not None else None
+
+
+def _card_state(raw: object) -> Card | None:
+    """Stored FSRS state, or None when it cannot be scheduled safely."""
+    try:
+        card = Card.from_dict(json.loads(raw))  # type: ignore[arg-type]
+    except (TypeError, ValueError, KeyError, OverflowError, AttributeError):
+        return None
+    if card.due is None or card.due.utcoffset() is None:
+        return None
+    if card.last_review is not None and card.last_review.utcoffset() is None:
+        return None
+    for value in (card.stability, card.difficulty):
+        if value is not None and (type(value) not in (int, float) or not math.isfinite(value)):
+            return None
+    if card.stability is not None and card.stability <= 0:
+        return None
+    return card
 
 
 def subject_for_session(conn: sqlite3.Connection, session_id: int) -> str:
@@ -130,10 +166,13 @@ def create_or_lapse_card(
         )
         return cur.lastrowid
     before = row["state_json"]
-    card, _ = scheduler(conn).review_card(Card.from_dict(json.loads(before)), Rating.Again, at)
+    # An unschedulable stored state must not block the gate/PYQ lapse forever:
+    # restart this card as new (the old state stays in the review log below).
+    card, _ = scheduler(conn).review_card(_card_state(before) or Card(), Rating.Again, at)
     conn.execute(
-        "update card set due = ?, state_json = ?, suspended = 0 where id = ?",
-        (card.due.isoformat(), json.dumps(card.to_dict()), row["id"]),
+        "update card set due = ?, state_json = ?, suspended = 0, "
+        "subject_id = coalesce(?, subject_id) where id = ?",
+        (card.due.isoformat(), json.dumps(card.to_dict()), subject_id, row["id"]),
     )
     conn.execute(
         "insert into review_log(card_id,rating,reviewed_at,scheduled_days,state_before_json) "
@@ -197,8 +236,11 @@ def rate_card(
         require_bound_source(conn, row["question_id"])
     if expected_revision is not None and expected_revision != _revision(conn, row):
         raise StaleReview("This card has changed or already been rated. Reload the review queue.")
+    state = _card_state(row["state_json"])
+    if state is None:
+        raise ValueError("This review card's schedule is unavailable.")
     at = _utc(now)
-    card, _ = scheduler(conn).review_card(Card.from_dict(json.loads(row["state_json"])), Rating(rating), at)
+    card, _ = scheduler(conn).review_card(state, Rating(rating), at)
     days = (card.due - at).total_seconds() / 86400
     conn.execute(
         "update card set due = ?, state_json = ? where id = ?",
@@ -232,11 +274,7 @@ def _day_start(at: datetime) -> datetime:
 
 
 def reviewed_today(conn: sqlite3.Connection, at: datetime) -> int:
-    at = _utc(at)
-    return conn.execute(
-        "select count(distinct card_id) from review_log where reviewed_at between ? and ?",
-        (_day_start(at).isoformat(), at.isoformat()),
-    ).fetchone()[0]
+    return len(_reviewed_ids(conn, _utc(at)))
 
 
 def _due_rows(conn: sqlite3.Connection, at: datetime) -> list[dict]:
@@ -246,12 +284,21 @@ def _due_rows(conn: sqlite3.Connection, at: datetime) -> list[dict]:
         "q.explanation, q.source_quote, q.source from practice_card k "
         "join question q on q.id=k.question_id "
         "left join chunk c on c.id=q.source_chunk_id "
-        f"where k.suspended=0 and q.status='active' and ({REVIEW_EVIDENCE}) and k.due<=? order by k.due,k.id",
-        (at.isoformat(),),
+        # Widened text bound plus a coarse julianday prefilter (so tomorrow's
+        # cards skip the evidence proof); the parsed-instant check below is
+        # authoritative, so offset-written due times are neither admitted
+        # early nor missed.
+        "where k.suspended=0 and q.status='active' and k.due<=? "
+        f"and julianday(k.due) <= julianday(?) + 0.001 and ({REVIEW_EVIDENCE}) order by k.due,k.id",
+        ((at + timedelta(days=1)).isoformat(), at.isoformat()),
     )
     rows = []
     for row in due:
         item = dict(row)
+        due_at = _instant(item["due"])
+        if due_at is None or due_at > at:
+            continue
+        item["_due_at"] = due_at
         if not _manual_source_valid(conn, item["question_id"]):
             continue
         item["pyq_source"] = None
@@ -263,6 +310,7 @@ def _due_rows(conn: sqlite3.Connection, at: datetime) -> list[dict]:
             item["source_quote"] = ""
             item["pyq_source"] = bound
         rows.append(item)
+    rows.sort(key=lambda item: (item["_due_at"], item["card_id"]))
     return rows
 
 
@@ -276,9 +324,9 @@ def _interleave(rows: list[dict]) -> list[dict]:
         banned = None
         if len(out) >= 2 and (out[-1]["subject_id"] or "unknown") == (out[-2]["subject_id"] or "unknown"):
             banned = out[-1]["subject_id"] or "unknown"
-        options = [(b[0]["due"], s) for s, b in buckets.items() if b and s != banned]
+        options = [(b[0].get("_due_at") or b[0]["due"], s) for s, b in buckets.items() if b and s != banned]
         if not options:  # only the banned subject is left
-            options = [(b[0]["due"], s) for s, b in buckets.items() if b]
+            options = [(b[0].get("_due_at") or b[0]["due"], s) for s, b in buckets.items() if b]
         _, subject = min(options)
         out.append(buckets[subject].pop(0))
     return out
@@ -290,6 +338,8 @@ def _eligible_due_rows(conn: sqlite3.Connection, at: datetime) -> list[dict]:
     today_ids = _reviewed_ids(conn, at)
     rows = []
     for row in _due_rows(conn, at):
+        if _card_state(row["state_json"]) is None:
+            continue  # cannot be rated; must not consume allowance or strand a session
         if row["card_id"] in today_ids:
             rows.append(row)
         elif allowance > 0:
@@ -337,12 +387,16 @@ def stats(conn: sqlite3.Connection, now: datetime | None = None) -> dict:
 
 
 def _reviewed_ids(conn: sqlite3.Connection, at: datetime) -> set[int]:
+    start = _day_start(at)
+    # Widen the text window, then compare parsed instants: receipts written
+    # with a non-UTC offset must count by when they happened, not by spelling.
     return {
         row[0]
         for row in conn.execute(
-            "select distinct card_id from review_log where reviewed_at between ? and ?",
-            (_day_start(at).isoformat(), at.isoformat()),
+            "select card_id, reviewed_at from review_log where reviewed_at between ? and ?",
+            ((start - timedelta(days=1)).isoformat(), (at + timedelta(days=1)).isoformat()),
         )
+        if (instant := _instant(row[1])) is not None and start <= instant <= at
     }
 
 
@@ -488,11 +542,14 @@ def _eligible_row(conn: sqlite3.Connection, card_id: int, revision: str, at: dat
         raise KeyError(card_id)
     if card["source"] == "pyq":
         require_bound_source(conn, card["question_id"])
-    if card["due"] > at.isoformat():
+    due_at = _instant(card["due"])
+    if due_at is None or due_at > at:
         raise StaleReview("This card is not due yet. Reload the review queue.")
     row = next((r for r in _due_rows(conn, at) if r["card_id"] == card_id), None)
     if row is None:
         raise KeyError(card_id)
+    if _card_state(row["state_json"]) is None:
+        raise StaleReview("This card's schedule is unavailable. Reload the review queue.")
     if _revision(conn, row) != revision:
         raise StaleReview("This card has changed. Reload the review queue.")
     today = _reviewed_ids(conn, at)

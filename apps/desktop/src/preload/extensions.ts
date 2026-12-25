@@ -18,6 +18,10 @@ export function buildPreloadExtensions(
 ): Record<string, object> {
   const exposed: Record<string, object> = {}
   for (const [path, module] of Object.entries(files)) {
+    // Listeners taken while building are undone if the file turns out broken,
+    // so "left out" also means nothing of it keeps receiving messages.
+    const undo: (() => void)[] = []
+    let building = true
     try {
       const feature = extFeature(path)
       if (typeof module.default !== 'function')
@@ -29,14 +33,25 @@ export function buildPreloadExtensions(
           // The Electron event carries ipcRenderer as its sender, so it is never passed on.
           const relay = (_event: unknown, payload: unknown): void => listener(payload)
           ipc.on(channel, relay)
-          return () => void ipc.removeListener(channel, relay)
+          const stop = (): void => void ipc.removeListener(channel, relay)
+          if (building) undo.push(stop)
+          return stop
         }
       })
       const functions = Object.entries(api)
       if (functions.length === 0 || functions.some(([, value]) => typeof value !== 'function'))
         throw new Error(`Extension ${feature} may expose named functions only`)
       exposed[feature] = Object.fromEntries(functions)
+      building = false
     } catch (error) {
+      building = false
+      for (const step of undo) {
+        try {
+          step()
+        } catch {
+          /* keep undoing the rest */
+        }
+      }
       onError(path, error)
     }
   }

@@ -58,7 +58,12 @@ def range_chunks(conn: sqlite3.Connection, session: sqlite3.Row, page_so_far: in
 
 def _setting(conn: sqlite3.Connection, key: str):  # noqa: ANN202
     row = conn.execute("select value_json from setting where key = ?", (key,)).fetchone()
-    return json.loads(row["value_json"]) if row else None
+    if row is None:
+        return None
+    try:
+        return json.loads(row["value_json"])
+    except (ValueError, RecursionError):
+        return None  # a corrupt setting must not brick the gate
 
 
 def _store(conn: sqlite3.Connection, q: dict) -> int | None:
@@ -119,7 +124,11 @@ def gate_view(conn: sqlite3.Connection, session_id: int) -> dict:
     if open_gate and not legacy_saved:
         allowed = set(members.current)
         rows = [row for row in rows if row["id"] in allowed]
-    meta = _setting(conn, f"gate_meta:{session_id}") or {}
+    raw_meta = _setting(conn, f"gate_meta:{session_id}")
+    meta = raw_meta if isinstance(raw_meta, dict) else {}
+    supplement = meta.get("supplement_target")
+    if type(supplement) is not int:
+        supplement = None
     questions = [
         {
             "id": r["id"],
@@ -143,17 +152,17 @@ def gate_view(conn: sqlite3.Connection, session_id: int) -> dict:
         else None,
         "mix": {
             "scored": len(questions),
-            "due_target": meta["supplement_target"],
+            "due_target": supplement,
             "application_target": application_target(len(members.frozen or ())),
         }
-        if open_gate and meta.get("supplement_target") is not None
+        if open_gate and supplement is not None
         else None,
         "questions": questions,
         "answered_question_ids": [r["id"] for r in rows if r["answered"]],
-        "discarded": meta.get("discarded", 0),
-        "fallback_used": meta.get("fallback_used", False),
+        "discarded": meta["discarded"] if type(meta.get("discarded")) is int else 0,
+        "fallback_used": meta.get("fallback_used") is True,
         "reported_removed": int(members.intact and members.reported is not None),
-        "short_range": short if open_gate else meta.get("short_range", False),
+        "short_range": short if open_gate else meta.get("short_range") is True,
         "practice_only_reason": (
             "legacy_saved_attempts"
             if legacy_saved
@@ -192,9 +201,14 @@ def _build_gate(conn: sqlite3.Connection, session_id: int, today: date | None) -
     chunks = range_chunks(conn, session)
     if not chunks:
         raise GateError("This range has no readable text to build questions from.")
-    penalty = _setting(conn, "gate_penalty") or {}
-    due = bool(penalty) and (today or date.today()).isoformat() >= penalty.get("from_date", "9999-12-31")
-    multiplier = int(penalty.get("multiplier", 1)) if due else 1
+    raw_penalty = _setting(conn, "gate_penalty")
+    penalty = raw_penalty if isinstance(raw_penalty, dict) else {}
+    from_date = penalty.get("from_date")
+    due = bool(penalty) and (today or date.today()).isoformat() >= (
+        from_date if isinstance(from_date, str) else "9999-12-31"
+    )
+    multiplier = penalty.get("multiplier")
+    multiplier = multiplier if due and type(multiplier) is int else 1
     n = target_count(len(chunks), multiplier)
 
     # Current-source quota and scoring cannot be filled by older cards.

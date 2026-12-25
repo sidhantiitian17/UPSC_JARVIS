@@ -170,10 +170,17 @@ def test_hindi_text_is_split_and_not_judged_by_english_words():
     assert not [c for c in result.items if c.dimension == "directive" and "No usual wording" in c.text]
 
 
-@pytest.mark.parametrize("text", ["...", "a", "→", "| a | b |", "x" * 9000, "\n\n.\n\n", "- a\n- b"])
+@pytest.mark.parametrize(
+    "text", ["", "   \n ", "...", "a", "→", "| a | b |", "x" * 9000, "\n\n.\n\n", "- a\n- b"]
+)
 def test_odd_text_never_breaks_the_checks(text):
     result = check_answer("?", text, kind="essay")
     assert all(c.quote is None or c.quote in text for c in result.items)
+    assert all(c.quote for c in result.items if c.quote is not None)
+
+
+def test_ratings_of_wordless_parts_are_averaged_not_zeroed():
+    assert evaluation.combine_parts(["", "  "], [{"analysis": 2}, {"analysis": 4}]) == {"analysis": 3.0}
 
 
 # --- no AI ---------------------------------------------------------------------------------------------

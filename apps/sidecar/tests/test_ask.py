@@ -184,6 +184,26 @@ def test_search_syntax_in_a_question_is_only_text(app, question):
     app.ask(question)
 
 
+def test_related_topics_are_not_listed_twice(app):
+    for source in ("pib", "paper"):
+        app.state.conn.execute(
+            "insert into current_affairs_entry values "
+            "(?, 'k', 'https://example.test/a', 'Money bill debate returns', '2026-12-01T00:00:00Z')",
+            (source,),
+        )
+    related = app.ask()["related"]
+    assert [(r["kind"], r["title"]) for r in related] == [("headline", "Money bill debate returns")]
+
+
+def test_a_plural_question_finds_the_singular_text(app):
+    app.state.conn.execute(
+        "insert into chunk(document_id,page,ordinal,text,char_start,char_end) values (?,1,9,?,0,10)",
+        (app.polity, "A class analysis of river systems and their watches on the monsoon."),
+    )
+    turn = app.ask("What do classes and analyses of watches show?")
+    assert turn["status"] == "passages" and "class analysis" in turn["passages"][0]["text"]
+
+
 def test_related_topics_and_headlines_are_listed_but_not_sent(app):
     app.local_model()
     conn = app.state.conn
@@ -259,12 +279,12 @@ def test_no_supported_sentence_means_no_answer(app):
     assert "no direct answer" in app.ask()["notice"]
 
 
-def test_the_request_holds_the_question_passages_and_context_pack(app):
+def test_the_request_holds_only_the_question_and_passages(app):
     app.local_model()
     app.script.replies = [reply(SPEAKER)]
     app.ask()
     system, user = app.script.calls[0]
-    assert "data" in system.content and "Student profile" in system.content and "STUDENT:" in system.content
+    assert "data" in system.content and "Student profile" not in system.content
     data = json.loads(user.content)
     assert set(data) == {"question", "earlier", "passages"} and data["earlier"] == []
     assert data["passages"][0]["id"] == "S1" and "Speaker" in data["passages"][0]["text"]
@@ -302,11 +322,24 @@ def test_changes_while_the_model_writes_win(app):
         ("The Speaker does not certify a money bill.", False),
         ("The Speaker certifies a money bill within 14 days.", False),
         ("The Governor certifies a money bill.", False),
+        # A name at the start of the sentence is still a name.
+        ("President certifies a money bill.", False),
+        ("Speaker certifies a money bill.", True),
+        # A name elsewhere in the passage is not in the quoted evidence.
+        ("The Rajya Sabha certifies whether a bill is a money bill.", False),
     ],
 )
 def test_sentence_check(sentence, ok):
     quote = "The Speaker certifies whether a bill is a money bill."
     assert check.supported(sentence, quote, MONEY) is ok
+
+
+def test_spelled_out_numbers_are_checked_against_the_quote():
+    quote = "The Rajya Sabha must return it within 14 days."
+    assert not check.supported("The Rajya Sabha must return it within thirty days.", quote, MONEY)
+    assert check.supported("The Rajya Sabha must return it within fourteen days.", quote, MONEY)
+    spelled = "The Rajya Sabha must return it within fourteen days."
+    assert check.supported("The Rajya Sabha must return it within 14 days.", spelled, MONEY)
 
 
 def test_a_quote_may_differ_only_in_spaces_and_quote_marks():
@@ -335,6 +368,12 @@ def test_follow_up_keeps_the_subject(app):
     assert not search.is_follow_up("Explain federalism")
 
 
+def test_the_it_sector_is_not_a_follow_up():
+    assert not search.is_follow_up("What is the IT sector in India?")
+    assert search.is_follow_up("Who certifies it?")
+    assert search.is_follow_up("It rises where?")
+
+
 def test_chats_can_be_opened_and_deleted(app):
     one, two = app.ask()["chat_id"], app.ask("Where does the Godavari rise?")["chat_id"]
     assert [c["chat_id"] for c in app.call("GET", "/ask/chats")["chats"]] == [two, one]
@@ -352,6 +391,20 @@ def test_an_old_answer_is_checked_again(app):
     app.state.conn.execute("update chunk set text=replace(text,'Speaker','Chair')")
     (turn,) = app.call("GET", f"/ask/chats/{chat}")["turns"]
     assert (turn["status"], turn["sentences"], turn["gone"]) == ("passages", [], 1)
+
+
+def test_a_saved_turn_that_cannot_be_read_does_not_break_the_chat(app):
+    # A damaged or older-shape result (for example after a restore) must degrade, not 500.
+    for number, payload in enumerate(["{}", "not json", '{"status": "verified", "sentences": [{}]}']):
+        chat_id = f"{number:032x}"
+        app.state.conn.execute(
+            "insert into ask_turn(chat_id,question,asked_at,result_json) values (?,?,?,?)",
+            (chat_id, "Old question?", "2026-01-01T00:00:00+00:00", payload),
+        )
+        (turn,) = app.call("GET", f"/ask/chats/{chat_id}")["turns"]
+        assert turn["status"] == "not_in_books" and turn["sentences"] == turn["passages"] == []
+        assert "could not be read" in turn["notice"]
+        assert app.ask(QUESTION, chat_id)["passages"]
 
 
 @pytest.mark.parametrize("category", ["ask_history", "library"])

@@ -185,3 +185,31 @@ def test_the_model_can_say_that_no_topic_fits(tmp_path):
     system, user = (m.content for m in llm.calls[0])
     assert "- none: None of these fits" in user and '"none"' in system
     assert tags(c, Q1) == {}
+def test_a_failed_link_write_rolls_back_the_tag_decision(tmp_path):
+    # Restart/crash atomicity: status and link must not split.
+    import sqlite3
+
+    import pytest
+
+    from jarvis.pyq.tags import add_manual, decide
+
+    c = make(tmp_path)
+    conn = conn_of(c)
+    node = conn.execute("select id from syllabus_node limit 1").fetchone()[0]
+    conn.execute(
+        "create trigger fail_link before insert on link begin select raise(abort, 'boom'); end"
+    )
+    with pytest.raises(sqlite3.Error):
+        add_manual(conn, Q1, node)
+    assert conn.execute("select count(*) from pyq_tag where pyq_id=?", (Q1,)).fetchone()[0] == 0
+    conn.execute("drop trigger fail_link")
+    add_manual(conn, Q1, node)
+    conn.execute(
+        "create trigger fail_unlink before delete on link begin select raise(abort, 'boom'); end"
+    )
+    with pytest.raises(sqlite3.Error):
+        decide(conn, Q1, node, "reject")
+    status = conn.execute(
+        "select status from pyq_tag where pyq_id=? and node_id=?", (Q1, node)
+    ).fetchone()[0]
+    assert status == "accepted"

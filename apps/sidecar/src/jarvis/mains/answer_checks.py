@@ -227,7 +227,7 @@ def _directive(prompt: str, answer: str, pieces: list[str], names: list[str]) ->
 def _shape(answer: str, pieces: list[str], blocks: list[str], kind: Kind) -> list[AnswerCheck]:
     total = len(answer.split())
     opening, closing = sentences(blocks[0]) or [blocks[0]], sentences(blocks[-1]) or [blocks[-1]]
-    share = round(100 * len(blocks[0].split()) / total)
+    share = round(100 * len(blocks[0].split()) / total) if total else 0
     single = len(blocks) == 1
     top = 15 if kind == "essay" else 25
     checks = [
@@ -338,4 +338,5 @@ def check_answer(prompt: str, answer: str, *, kind: Kind, target_words: int = 0)
         )
     )
     items.append(_word_limit(pieces, count, low, high))
+    items = [item.model_copy(update={"quote": item.quote or None}) for item in items]
     return AnswerChecks(word_count=count, words_min=low, words_max=high, directives=names, items=items)

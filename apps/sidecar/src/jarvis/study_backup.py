@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import errno
 import hashlib
 import json
 import os
 import re
+import shutil
 import sqlite3
 import stat
 import struct
@@ -54,6 +56,10 @@ LOCAL_KEY_PLACEHOLDERS = ",".join("?" for _ in LOCAL_PATH_KEYS)
 # An unfinished UI answer is authority for one live review, not a saved study record.
 # Exact source bindings (manual_recall_source:*) are intentionally retained.
 PENDING_REVIEW_PATTERN = "review_pending_answer:*"
+# Device consent that older archives may still contain: scrubbed on export, and
+# retired (not refused) when such an archive is restored, so old backups still open.
+LEGACY_CONSENT_KEYS = ("ca_live_fetch_v1",)
+AI_POLICY_KEY = "study_ai_policy_v1"
 EOCD = struct.Struct("<4s4H2IH")
 
 
@@ -80,6 +86,47 @@ def _excluded_settings() -> tuple[str, tuple[str, ...]]:
     return condition, (*LOCAL_PATH_KEYS, CA_MAINS_BINDING_PATTERN, *globs)
 
 
+def _policy_consent(conn: sqlite3.Connection) -> bool:
+    """True when the study-AI policy row carries consent, or cannot be read as a policy."""
+    row = conn.execute("select value_json from setting where key=?", (AI_POLICY_KEY,)).fetchone()
+    if row is None:
+        return False
+    try:
+        policy = json.loads(row[0])
+    except (ValueError, TypeError):
+        return True
+    return not isinstance(policy, dict) or policy.get("consent") is not None
+
+
+def _has_device_consent(conn: sqlite3.Connection) -> bool:
+    keys = ",".join("?" for _ in LEGACY_CONSENT_KEYS)
+    return bool(
+        conn.execute(f"select 1 from setting where key in ({keys})", LEGACY_CONSENT_KEYS).fetchone()
+    ) or _policy_consent(conn)
+
+
+def _scrub_device_consent(conn: sqlite3.Connection) -> None:
+    """Retire device consent in a copy; keep non-consent AI preferences (limits, image providers)."""
+    keys = ",".join("?" for _ in LEGACY_CONSENT_KEYS)
+    conn.execute(f"delete from setting where key in ({keys})", LEGACY_CONSENT_KEYS)
+    row = conn.execute("select value_json from setting where key=?", (AI_POLICY_KEY,)).fetchone()
+    if row is None:
+        return
+    try:
+        policy = json.loads(row[0])
+    except (ValueError, TypeError):
+        policy = None
+    if not isinstance(policy, dict):
+        conn.execute("delete from setting where key=?", (AI_POLICY_KEY,))
+        return
+    policy["consent"] = None
+    if policy.get("mode") == "online":
+        policy["mode"] = "local"
+    conn.execute(
+        "update setting set value_json=? where key=?", (json.dumps(policy, sort_keys=True), AI_POLICY_KEY)
+    )
+
+
 class BackupError(ValueError):
     """An invalid backup or unsafe destination, with an operator-readable message."""
 
@@ -92,13 +139,60 @@ def _absent(path: Path, *, database: bool) -> None:
         raise BackupError("Choose a new output path without an existing file or SQLite sidecars.")
 
 
+# Filesystems without hard links (FAT/exFAT USB drives, some network shares) refuse os.link
+# with one of these. Anything else is a real failure and must not fall through to a copy.
+_LINK_UNSUPPORTED = {
+    errno.EACCES,
+    errno.EINVAL,
+    errno.EPERM,
+    errno.EXDEV,
+    getattr(errno, "ENOTSUP", errno.EINVAL),
+    getattr(errno, "EOPNOTSUPP", errno.EINVAL),
+}
+
+
+def _existing_parent(output: Path) -> None:
+    if not output.parent.is_dir():
+        raise BackupError("Choose a destination in a folder that exists.")
+
+
 def _publish(staged: Path, output: Path, *, database: bool) -> None:
     _absent(output, database=database)
     staged.chmod(0o600)
     with staged.open("r+b") as file:
         os.fsync(file.fileno())
     # Same-filesystem hard link: the final name appears only after validation and cannot overwrite.
-    os.link(staged, output)
+    try:
+        os.link(staged, output)
+        return
+    except FileExistsError:
+        raise
+    except OSError as error:
+        if error.errno not in _LINK_UNSUPPORTED:
+            raise
+    # No hard links on this filesystem: copy exclusively instead, so an existing
+    # file still cannot be overwritten, and take back only the partial file we made.
+    identity = None
+    try:
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+        with staged.open("rb") as source, os.fdopen(os.open(output, flags, 0o600), "wb") as copy:
+            identity = os.fstat(copy.fileno())
+            shutil.copyfileobj(source, copy, BLOCK_SIZE)
+            copy.flush()
+            os.fsync(copy.fileno())
+    except BaseException:
+        if identity is not None:
+            try:
+                present = output.lstat()
+                if (present.st_dev, present.st_ino) == (identity.st_dev, identity.st_ino):
+                    output.unlink()
+            except OSError:
+                pass
+        raise
+    try:
+        output.chmod(0o600)
+    except OSError:
+        pass  # FAT/exFAT has no POSIX modes to tighten.
 
 
 def _read_only(path: Path, *, snapshot: bool = False) -> sqlite3.Connection:
@@ -118,7 +212,9 @@ def _legacy_upgrade_available(version: int) -> bool:
     return OLDEST_UPGRADABLE_SCHEMA <= version < len(migrations) and pins_match(migrations)
 
 
-def _validate_snapshot(path: Path, *, scrubbed: bool, schema_version: int | None = None) -> None:
+def _validate_snapshot(
+    path: Path, *, scrubbed: bool, schema_version: int | None = None, allow_legacy_consent: bool = False
+) -> None:
     with path.open("rb") as file:
         header = file.read(20)
     if not header.startswith(b"SQLite format 3\x00") or header[18:20] != b"\x01\x01":
@@ -147,6 +243,7 @@ def _validate_snapshot(path: Path, *, scrubbed: bool, schema_version: int | None
         if scrubbed and (
             any(db.execute(f"select 1 from {table} limit 1").fetchone() for table in _excluded_tables(db))
             or db.execute(f"select 1 from setting where {local_rows}", local_keys).fetchone()
+            or (not allow_legacy_consent and _has_device_consent(db))
         ):
             raise BackupError("The backup contains excluded local state.")
         if (
@@ -264,6 +361,7 @@ def _snapshot(source: Path, destination: Path) -> None:
             copy.execute(f"delete from {table}")
         local_rows, local_keys = _excluded_settings()
         copy.execute(f"delete from setting where {local_rows}", local_keys)
+        _scrub_device_consent(copy)
         # Active ontology generations and pending approval tokens are device-local
         # authority, not portable study history. Keep the reviewed receipt fields,
         # but force a fresh active generation when a restored profile opens.
@@ -296,6 +394,7 @@ def _snapshot(source: Path, destination: Path) -> None:
 
 def create_backup(source: Path, output: Path) -> None:
     _absent(output, database=False)
+    _existing_parent(output)
     with TemporaryDirectory(prefix=".jarvis-backup-", dir=output.parent) as directory:
         staging = Path(directory)
         snapshot = staging / DATABASE
@@ -436,6 +535,7 @@ def restore_backup(
 ) -> None:
     """Restore to a new file. An older archive needs `upgrade=(its schema, the current schema)`."""
     _absent(output, database=True)
+    _existing_parent(output)
     if not archive.is_file():
         raise BackupError("The backup ZIP does not exist.")
     with TemporaryDirectory(prefix=".jarvis-backup-", dir=output.parent) as directory:
@@ -473,7 +573,13 @@ def restore_backup(
         if size != manifest["bytes"] or digest.hexdigest() != manifest["sha256"]:
             raise BackupError("The study database does not match the backup manifest.")
         version = manifest["schema_version"]
-        _validate_snapshot(snapshot, scrubbed=True, schema_version=version)
+        _validate_snapshot(snapshot, scrubbed=True, schema_version=version, allow_legacy_consent=True)
+        with closing(sqlite3.connect(snapshot, isolation_level=None)) as restored:
+            restored.execute("pragma trusted_schema=off")
+            restored.execute("pragma secure_delete=on")
+            _scrub_device_consent(restored)
+            restored.execute("vacuum")
+            restored.execute("pragma journal_mode=delete")
         if version != len(load_migrations()):
             _upgrade_previous_snapshot(snapshot, version)
         # Rotate only in the isolated, fully validated restore staging DB.

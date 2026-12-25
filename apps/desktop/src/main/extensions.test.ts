@@ -104,3 +104,35 @@ describe('main-process extensions', () => {
     expect(() => call('ext:voice:foreign-grant', 'own')).toThrow('foreign window')
   })
 })
+
+describe('main-process extension cleanup', () => {
+  it('keeps undoing, reports, and starts the rest when one undo step throws', () => {
+    const handlers = new Map<string, Handler>()
+    const onError = vi.fn()
+    const bad: MainExtension = ({ handle }) => {
+      handle('one', () => 1)
+      handle('two', () => 2)
+      throw new Error('boom')
+    }
+    const good: MainExtension = ({ handle }) => handle('ok', () => 1)
+    startMainExtensions(
+      { './ext/bad.ts': { default: bad }, './ext/good.ts': { default: good } },
+      {
+        ipc: {
+          handle: (channel, handler) => void handlers.set(channel, handler),
+          removeHandler: (channel) => {
+            if (channel === 'ext:bad:one') throw new Error('cannot remove')
+            handlers.delete(channel)
+          }
+        },
+        ownWindow: () => null,
+        isOwn: () => false,
+        grants: createPermissionGrants(),
+        api: async () => ({ status: 200, body: null }),
+        onError
+      }
+    )
+    expect([...handlers.keys()]).toEqual(['ext:bad:one', 'ext:good:ok'])
+    expect(onError).toHaveBeenCalledExactlyOnceWith('./ext/bad.ts', expect.any(Error))
+  })
+})

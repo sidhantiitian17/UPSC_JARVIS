@@ -67,6 +67,21 @@ class SettingsIn(BaseModel):
     sleep_start: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     sleep_end: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
 
+    @field_validator("exam_target")
+    @classmethod
+    def _trimmed_target(cls, v: str | None) -> str | None:
+        if v is not None:
+            v = v.strip()
+            if not v:
+                raise ValueError("exam target must not be blank")
+        return v
+
+    @field_validator("exam_date", mode="before")
+    @classmethod
+    def _blank_date_clears(cls, v: object) -> object:
+        # The settings date input sends "" when cleared; that means "no date", not an error.
+        return None if v == "" else v
+
     @field_validator("exam_date")
     @classmethod
     def _real_date(cls, v: str | None) -> str | None:
@@ -97,8 +112,6 @@ TELEGRAM_SECRETS = {
     "telegram_api_id": r"[1-9][0-9]{0,11}",
     "telegram_api_hash": r"[0-9a-f]{32}",
     "telegram_bot_token": r"[0-9]{6,12}:[A-Za-z0-9_-]{30,64}",
-    # Written by the main process after sign-in, and only there: jarvis/telegram never stores it.
-    "telegram_session": r"1[A-Za-z0-9_=-]{300,500}",
 }
 FOLDER_KEYS = ("library_path", "vault_path")
 DEFAULT_FOCUS_MINUTES = 50
@@ -169,16 +182,28 @@ def build_router(state: AppState) -> APIRouter:
     @router.put("/settings", response_model=SettingsOut)
     def put_settings(body: SettingsIn) -> SettingsOut:
         with state.lock:
+            # Validate every folder before writing any: the connection autocommits, so
+            # writing the first folder and then rejecting the second would persist half
+            # of a rejected update.
+            folders: dict[str, str] = {}
             for key in FOLDER_KEYS:
                 if key not in body.model_fields_set:
                     continue
                 value = getattr(body, key)
                 if value is None:
                     continue
+                if not value.strip():
+                    # Path("") is ".", so a blank value would silently save the working directory.
+                    raise HTTPException(status_code=422, detail=f"{key}: folder does not exist")
                 folder = Path(value).expanduser()
                 if not folder.is_dir():
                     raise HTTPException(status_code=422, detail=f"{key}: folder does not exist")
-                _put(state, key, str(folder.resolve()))
+                folders[key] = str(folder.resolve())
+            for key, resolved in folders.items():
+                _put(state, key, resolved)
+            if "exam_date" in body.model_fields_set and body.exam_date is None:
+                # Explicit null/"" clears a previously saved date; omitting it keeps it.
+                state.conn.execute("delete from setting where key = 'exam_date'")
             for key in (
                 "focus_minutes",
                 "break_minutes",

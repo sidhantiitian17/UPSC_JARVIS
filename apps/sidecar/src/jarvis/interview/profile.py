@@ -79,7 +79,14 @@ class InterviewProfileIn(BaseModel):
     @field_validator("work", "hobbies", "services", "cadres")
     @classmethod
     def once_each(cls, lines: list[str]) -> list[str]:
-        return list({line.casefold(): line for line in reversed(lines)}.values())[::-1]
+        # First occurrence wins and keeps its place: service/cadre order is the preference rank.
+        seen: set[str] = set()
+        kept = []
+        for line in lines:
+            if line.casefold() not in seen:
+                seen.add(line.casefold())
+                kept.append(line)
+        return kept
 
     def lines(self) -> list[tuple[ProfileField, str]]:
         found: list[tuple[ProfileField, str]] = []

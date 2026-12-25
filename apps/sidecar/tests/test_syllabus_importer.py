@@ -179,3 +179,23 @@ def test_ids_that_existed_before_the_drafts_are_still_there():
 def test_bad_drafts_are_refused_by_name(drafts, named):
     with pytest.raises(ValueError, match=named):
         add_drafts(build_ontology(MD.read_text(encoding="utf-8")), {"version": 1, "drafts": drafts})
+
+
+def test_a_truncated_document_is_rejected_not_written_as_empty_papers():
+    with pytest.raises(ValueError, match="expected GS and Sociology"):
+        build_ontology("GS-I — x\nArt & Culture\n1. One\n")
+
+
+@pytest.mark.parametrize(
+    "doc",
+    [
+        None,
+        {"version": 1, "drafts": {"gs1.culture": ["microtheme"]}},
+        {"version": 1, "drafts": {"gs1.culture": {"microtheme": ["a"]}}},
+        {"version": 1, "drafts": {"gs1.culture": {"microtheme": {"Bad Id!": "T"}}}},
+        {"version": 1, "drafts": {"gs1.culture": {"microtheme": {1: "T"}}}},
+    ],
+)
+def test_malformed_drafts_raise_value_error_not_attribute_error(doc):
+    with pytest.raises(ValueError, match="draft-microthemes"):
+        add_drafts(build_ontology(MD.read_text(encoding="utf-8")), doc)

@@ -159,3 +159,29 @@ def test_applied_key_can_be_taken_back(local):  # noqa: F811
     assert client.delete("/pyq/answer-keys/2025/gs-paper-1").json() == {"changed": 1}
     assert [get_question(conn, q)["answer"] for q in (kept, changed, own)] == [None, "a", "d"]
     assert client.get("/pyq/answer-keys").json() == []
+
+
+def test_csv_heading_may_follow_blank_lines():
+    rows = answer_keys.parse_csv("\n\n" + csv_key(), "gs-paper-1")
+    assert len(rows) == 100 and rows[1] == "b"
+
+
+def test_duplicate_question_numbers_are_skipped_not_silently_picked(local):  # noqa: F811
+    client, conn = local
+    first = add(conn, 1)
+    # A second local row claiming the same number, as a repaired import can leave.
+    conn.execute(
+        "insert into pyq(id,phase,year,paper,number,page,stem,options_json,source_url,source_sha256,"
+        "status,updated_at) select 'ZZ-DUP',phase,year,paper,number,page,'Another stem here ?',"
+        "options_json,source_url,source_sha256,status,updated_at from pyq where id=?",
+        (first,),
+    )
+    other = add(conn, 2)
+    shown = preview(client, body())
+    reasons = {s["number"]: s["reason"] for s in shown["skipped"]}
+    assert "more than one question" in reasons[1]
+    assert shown["matched"] == 1
+    assert confirm(client, body(), shown["token"]).json() == {"changed": 1}
+    assert get_question(conn, first)["answer"] is None
+    assert get_question(conn, "ZZ-DUP")["answer"] is None
+    assert get_question(conn, other)["answer"] is not None

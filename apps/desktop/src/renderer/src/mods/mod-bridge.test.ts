@@ -141,6 +141,41 @@ describe('mod bridge', () => {
     expect(broken.seen.fatal).toHaveBeenCalledWith('TypeError: x (line 2)')
   })
 
+  it('refuses storage the sidecar cannot serve, without touching the service', async () => {
+    const { call, services } = setup()
+    // A lone surrogate cannot be sent as UTF-8 JSON; deep nesting breaks the
+    // sidecar reply; NaN would silently delete the key instead of saving.
+    expect(await call('storage.set', { key: 'bad\ud800', value: 1 })).toMatchObject({
+      code: 'invalid'
+    })
+    expect(await call('storage.get', { key: 'bad\ud800' })).toMatchObject({ code: 'invalid' })
+    expect(await call('storage.set', { key: 'a', value: 'bad\ud800' })).toMatchObject({
+      code: 'invalid'
+    })
+    let deep: unknown = 1
+    for (let i = 0; i < 150; i++) deep = [deep]
+    expect(await call('storage.set', { key: 'a', value: deep })).toMatchObject({
+      code: 'invalid'
+    })
+    expect(await call('storage.set', { key: 'a', value: Number.NaN })).toMatchObject({
+      code: 'invalid'
+    })
+    expect(services.storageSet).not.toHaveBeenCalled()
+    expect(services.storageGet).not.toHaveBeenCalled()
+  })
+
+  it('reports an error message that can be sent as UTF-8', () => {
+    const { bridge, seen } = setup()
+    bridge.handle({ jarvisMod: 1, type: 'ready' })
+    // Slicing at 500 must not split a surrogate pair into a lone surrogate,
+    // which the sidecar cannot accept when the error is reported to it.
+    bridge.handle({ jarvisMod: 1, type: 'error', message: `${'x'.repeat(499)}\u{1f600}tail` })
+    const reported = seen.error.mock.calls[0][0] as string
+    expect(reported).not.toMatch(/[\ud800-\udfff]/)
+    bridge.handle({ jarvisMod: 1, type: 'error', message: 'bad \ud800 error' })
+    expect(seen.error.mock.calls[1][0]).not.toMatch(/[\ud800-\udfff]/)
+  })
+
   it('keeps a running mod up after a later error', () => {
     const { bridge, seen } = setup()
     bridge.handle({ jarvisMod: 1, type: 'ready' })

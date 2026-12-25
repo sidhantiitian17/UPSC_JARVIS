@@ -16,7 +16,7 @@ import {
 } from 'electron'
 import { existsSync, lstatSync, readFileSync, writeFileSync, renameSync, unlinkSync } from 'fs'
 import { randomBytes } from 'crypto'
-import { isAbsolute, join, relative } from 'path'
+import { join } from 'path'
 import { pathToFileURL } from 'node:url'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
@@ -42,6 +42,7 @@ import {
   createBackupDialogLock,
   createRestoreClient,
   createRestoreFlow,
+  isInsideFolder,
   restoreConfirmation,
   RESTORE_OPEN,
   RESTORE_SAVE
@@ -96,8 +97,6 @@ let reminder: ReturnType<typeof createCoachReminder> | null = null
 let sidecar: RunningSidecar | null = null
 let supervisor: ReturnType<typeof superviseSidecar> | null = null
 let proxy: ReturnType<typeof createApiProxy> | null = null
-// For extensions only: it may call what the page may not. `api:request` must never use it.
-let mainProxy: ReturnType<typeof createApiProxy> | null = null
 let restoreClient: ReturnType<typeof createRestoreClient> | null = null
 let fullCopy: FullCopyClient | null = null
 // Set once the app is ready and owns the single instance lock.
@@ -236,9 +235,7 @@ function bootSidecar(): void {
     ...(trial ? { maxRestarts: 1 } : {}),
     onReady: async (running) => {
       sidecar = running
-      const proxyOptions = { baseUrl: running.baseUrl, token: running.token, fetchImpl: fetch }
-      proxy = createApiProxy(proxyOptions)
-      mainProxy = createApiProxy({ ...proxyOptions, mainProcess: true })
+      proxy = createApiProxy({ baseUrl: running.baseUrl, token: running.token, fetchImpl: fetch })
       const backupOptions = {
         baseUrl: running.baseUrl,
         token: running.token,
@@ -263,7 +260,6 @@ function bootSidecar(): void {
     onDown: (error) => {
       sidecar = null
       proxy = null
-      mainProxy = null
       backupWriter = null
       restoreClient = null
       fullCopy = null
@@ -727,6 +723,8 @@ app.whenReady().then(() => {
         : await dialog.showSaveDialog(RESTORE_SAVE)
       return res.canceled ? null : (res.filePath ?? null)
     },
+    // The app's own folder also holds the databases that are not in use.
+    validateOutput: (output) => !isInsideFolder(app.getPath('userData'), output),
     confirm: async (win, archive, output, preview) => {
       const options = restoreConfirmation(archive, output, preview)
       const res = win
@@ -735,9 +733,7 @@ app.whenReady().then(() => {
       return res.response === 1
     },
     restore: async (archive, output, preview) => {
-      // The app's own folder also holds the databases that are not in use.
-      const inApp = relative(app.getPath('userData'), output)
-      if (!inApp.startsWith('..') && !isAbsolute(inApp)) return 'invalid'
+      if (isInsideFolder(app.getPath('userData'), output)) return 'invalid'
       if (!restoreClient || !fullCopy) return 'unavailable'
       const result = await ('manifest_sha256' in preview
         ? fullCopy.restore(archive, output, preview)
@@ -958,8 +954,8 @@ app.whenReady().then(() => {
       isOwn: (window) => !window.isDestroyed() && ownWindow(window.webContents) === window,
       grants: permissionGrants,
       api: async (request) =>
-        mainProxy && sidecarState.ready
-          ? mainProxy(request)
+        proxy && sidecarState.ready
+          ? proxy(request)
           : { status: 503, body: { error: 'sidecar-not-ready' } },
       onError: (path, error) => console.error(`Extension ${path} was not started:`, error)
     }

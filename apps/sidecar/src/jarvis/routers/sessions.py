@@ -4,7 +4,7 @@ import asyncio
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
@@ -62,20 +62,25 @@ class SessionOut(BaseModel):
     quality: Quality | None = None
 
 
+# SQLite integers are signed 64-bit; a larger id cannot exist and must not reach a query.
+Id = Annotated[int, Field(le=2**63 - 1)]
+PathId = Annotated[int, Path(le=2**63 - 1)]
+
+
 class StartIn(BaseModel):
-    document_id: int
-    start_chunk_id: int
+    document_id: Id
+    start_chunk_id: Id
 
 
 class EndIn(BaseModel):
-    end_chunk_id: int
+    end_chunk_id: Id
     focused_seconds: int | None = Field(default=None, ge=0, le=86400)
     pauses: PauseLog | None = None
     """Left out when no focus timer ran for this session; its quality is then "not recorded"."""
 
 
 class TagsIn(BaseModel):
-    node_ids: list[str] = Field(max_length=10)
+    node_ids: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(max_length=10)
 
 
 class LogBook(BaseModel):
@@ -114,7 +119,7 @@ class StudyLogCsv(BaseModel):
 
 
 def _log_filter(
-    document_id: int | None = None,
+    document_id: Annotated[int | None, Query(le=2**63 - 1)] = None,
     node_id: Annotated[str | None, Query(max_length=200)] = None,
     result: session_log.Result | None = None,
     first_day: date | None = None,
@@ -201,7 +206,7 @@ def build_router(state: AppState) -> APIRouter:
         return guarded(lambda: start_session(state.conn, body.document_id, body.start_chunk_id))
 
     @router.post("/{session_id}/end", response_model=SessionOut)
-    def end(session_id: int, body: EndIn) -> dict:
+    def end(session_id: PathId, body: EndIn) -> dict:
         # end_session takes the lock itself, so a slow tagging model does not stall other requests.
         return mapped(
             lambda: end_session(
@@ -216,7 +221,7 @@ def build_router(state: AppState) -> APIRouter:
         )
 
     @router.get("/{session_id}/flashcards", response_model=session_flashcards.SessionFlashcards)
-    def preview_flashcards(session_id: int, response: Response) -> session_flashcards.SessionFlashcards:
+    def preview_flashcards(session_id: PathId, response: Response) -> session_flashcards.SessionFlashcards:
         response.headers["Cache-Control"] = "no-store"
         try:
             with review_access(state):
@@ -248,7 +253,7 @@ def build_router(state: AppState) -> APIRouter:
         },
     )
     async def save_flashcard(
-        session_id: int, request: Request, response: Response
+        session_id: PathId, request: Request, response: Response
     ) -> study_cards.SavedStudyCard:
         response.headers.update(_PRIVATE)
         body = await _strict_flashcard_save(request)
@@ -273,11 +278,11 @@ def build_router(state: AppState) -> APIRouter:
             raise
 
     @router.put("/{session_id}/tags", response_model=SessionOut)
-    def tags(session_id: int, body: TagsIn) -> dict:
+    def tags(session_id: PathId, body: TagsIn) -> dict:
         return guarded(lambda: set_manual_tags(state.conn, session_id, body.node_ids))
 
     @router.post("/{session_id}/cancel", response_model=SessionOut)
-    def cancel(session_id: int) -> dict:
+    def cancel(session_id: PathId) -> dict:
         return guarded(lambda: cancel_session(state.conn, session_id))
 
     return router
