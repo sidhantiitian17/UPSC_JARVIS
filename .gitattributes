@@ -12,3 +12,7 @@ apps/sidecar/tests/source_qa_v2/*.json text eol=lf
 
 # Historical paper association metadata is pinned by exact packaged bytes.
 apps/sidecar/src/jarvis/mains/archive_association_catalogue.json text eol=lf
+
+# Packaged topper index and result lists, built by tools/toppers/build_data.py.
+apps/sidecar/src/jarvis/toppers/data/*.json text eol=lf
+*.zip binary
