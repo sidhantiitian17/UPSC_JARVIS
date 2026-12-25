@@ -2247,6 +2247,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mains/evaluations/attempts/{attempt_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Attempt
+         * @description Code checks, and the saved AI feedback if there is any. Sends nothing.
+         */
+        get: operations["attempt_mains_evaluations_attempts__attempt_id__get"];
+        put?: never;
+        /**
+         * Start Attempt
+         * @description Start AI feedback in the background; read it with GET.
+         */
+        post: operations["start_attempt_mains_evaluations_attempts__attempt_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/evaluations/essays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Essays */
+        get: operations["essays_mains_evaluations_essays_get"];
+        put?: never;
+        /**
+         * Add Essay
+         * @description Save an essay on this PC and run the code checks. Sends nothing.
+         */
+        post: operations["add_essay_mains_evaluations_essays_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/evaluations/{evaluation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get */
+        get: operations["get_mains_evaluations__evaluation_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete */
+        delete: operations["delete_mains_evaluations__evaluation_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/evaluations/{evaluation_id}/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start */
+        post: operations["start_mains_evaluations__evaluation_id__feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mains/feedback/status": {
         parameters: {
             query?: never;
@@ -6545,6 +6625,36 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** AnswerCheck */
+        AnswerCheck: {
+            /**
+             * Dimension
+             * @enum {string}
+             */
+            dimension: "directive" | "introduction" | "body" | "conclusion" | "language" | "facts" | "diagram" | "word_limit";
+            /** Quote */
+            quote?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "look" | "info";
+            /** Text */
+            text: string;
+        };
+        /** AnswerChecks */
+        AnswerChecks: {
+            /** Directives */
+            directives: string[];
+            /** Items */
+            items: components["schemas"]["AnswerCheck"][];
+            /** Word Count */
+            word_count: number;
+            /** Words Max */
+            words_max: number;
+            /** Words Min */
+            words_min: number;
+        };
         /** AnswerIn */
         AnswerIn: {
             /** Chosen Index */
@@ -7972,6 +8082,21 @@ export interface components {
              */
             worker_connected: boolean;
         };
+        /** CriterionScore */
+        CriterionScore: {
+            /** High */
+            high: number;
+            /** Id */
+            id: string;
+            /** Low */
+            low: number;
+            /** Median */
+            median: number;
+            /** Title */
+            title: string;
+            /** Weight */
+            weight: number;
+        };
         /** CsatChoiceIn */
         CsatChoiceIn: {
             /**
@@ -8691,6 +8816,13 @@ export interface components {
             /** Focused Seconds */
             focused_seconds?: number | null;
         };
+        /** EssayCheckIn */
+        EssayCheckIn: {
+            /** Answer */
+            answer: string;
+            /** Prompt */
+            prompt: string;
+        };
         /** EssayPreviewOut */
         EssayPreviewOut: {
             /** Distinct Outline Lines */
@@ -8735,6 +8867,51 @@ export interface components {
             pages: number;
             /** Sessions */
             sessions: number;
+        };
+        /** EvaluationItem */
+        EvaluationItem: {
+            /** Created At */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Median */
+            median: number | null;
+            /** Prompt */
+            prompt: string;
+            /** Words */
+            words: number;
+        };
+        /** EvaluationList */
+        EvaluationList: {
+            /** Essays */
+            essays: components["schemas"]["EvaluationItem"][];
+        };
+        /** EvaluationOut */
+        EvaluationOut: {
+            /** Answer */
+            answer: string;
+            /** Attempt Id */
+            attempt_id: number | null;
+            checks: components["schemas"]["AnswerChecks"];
+            feedback: components["schemas"]["Feedback"] | null;
+            /** Id */
+            id: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "answer" | "essay";
+            /** Prompt */
+            prompt: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "checks" | "running" | "done" | "stopped";
+            /** Steps Done */
+            steps_done: number;
+            /** Steps Total */
+            steps_total: number;
         };
         /** Event */
         Event: {
@@ -8960,6 +9137,35 @@ export interface components {
             duplicate_count: number;
             /** Inserted Count */
             inserted_count: number;
+        };
+        /** FactFlag */
+        FactFlag: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "figure" | "date" | "law" | "name" | "event" | "claim";
+            /** Quote */
+            quote: string;
+            /** Text */
+            text: string;
+        };
+        /** Feedback */
+        Feedback: {
+            /** Facts */
+            facts?: components["schemas"]["FactFlag"][];
+            /** Models */
+            models?: string[];
+            /** Notes */
+            notes?: string[];
+            /**
+             * Parts
+             * @default 1
+             */
+            parts: number;
+            /** Remarks */
+            remarks?: components["schemas"]["Remark"][];
+            score?: components["schemas"]["PracticeScore"] | null;
         };
         /** FocusSummaryOut */
         FocusSummaryOut: {
@@ -11607,6 +11813,29 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** PracticeScore */
+        PracticeScore: {
+            /** Criteria */
+            criteria: components["schemas"]["CriterionScore"][];
+            /** Deduction Pct */
+            deduction_pct: number;
+            /** High */
+            high: number;
+            /**
+             * Label
+             * @default practice score
+             * @constant
+             */
+            label: "practice score";
+            /** Low */
+            low: number;
+            /** Median */
+            median: number;
+            /** Passes */
+            passes: number;
+            /** Wide */
+            wide: boolean;
+        };
         /** PracticeSourcesOut */
         PracticeSourcesOut: {
             /** Attempt Id */
@@ -12430,6 +12659,23 @@ export interface components {
             pruned: number;
             /** Upserted */
             upserted: number;
+        };
+        /** Remark */
+        Remark: {
+            /** Comment */
+            comment: string;
+            /**
+             * Dimension
+             * @enum {string}
+             */
+            dimension: "introduction" | "body" | "conclusion" | "language" | "diagram";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "strength" | "improve";
+            /** Quote */
+            quote: string;
         };
         /** Remove */
         Remove: {
@@ -20787,6 +21033,212 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    attempt_mains_evaluations_attempts__attempt_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_attempt_mains_evaluations_attempts__attempt_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    essays_mains_evaluations_essays_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationList"];
+                };
+            };
+        };
+    };
+    add_essay_mains_evaluations_essays_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EssayCheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_mains_evaluations__evaluation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_mains_evaluations__evaluation_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_mains_evaluations__evaluation_id__feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
