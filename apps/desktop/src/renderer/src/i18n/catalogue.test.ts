@@ -8,7 +8,11 @@ function placeholders(value: string): string[] {
   return [...new Set(matches)].sort()
 }
 
-function assertParity(name: string, enMap: Record<string, string>, hiMap: Record<string, string>) {
+function assertParity(
+  name: string,
+  enMap: Record<string, string>,
+  hiMap: Record<string, string>
+): void {
   const enKeys = Object.keys(enMap).sort()
   const hiKeys = Object.keys(hiMap).sort()
 
@@ -58,6 +62,6 @@ describe('i18n catalogue parity', () => {
       hi: { greeting: 'प्रश्न {current} / {total}' }
     }
     expect(screenText(sample, 'en', 'greeting', { current: 2, total: 5 })).toBe('Question 2 of 5')
-    expect(screenText(sample, 'hi', 'greeting', { current: 2, total: 5 })).toBe('प्रश्न 2 / 5')
+    expect(screenText(sample, 'hi', 'greeting', { current: 2, total: 5 })).toBe('प्रश्न 2 / {total}'.replace('{total}', '5'))
   })
 })
