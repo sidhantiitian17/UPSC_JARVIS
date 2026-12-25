@@ -84,12 +84,18 @@ try {
   await capture('lecture')
   const results = {
     blocked,
-    hidden: body.includes('Indian Polity') && !/Shorts|Home feed|Recommended/.test(body)
+    hidden: body.includes('Indian Polity') && !/Shorts|Home feed|Recommended/.test(body),
+    ads: body.includes('Ad request blocked')
   }
   console.log(results)
   assert.ok(Object.values(results).every(Boolean))
   await inspect("history.pushState({}, '', '/shorts/abc')")
   await win.getByText(/Shorts blocked/).waitFor()
+  assert.equal(await count(), initial)
+  await win.getByRole('button', { name: /Ads: blocked/ }).click()
+  await submit('https://www.youtube.com/watch?v=abc')
+  assert.match(await inspect('document.body.innerText'), /Ad loaded/)
+  await submit(shorts)
   assert.equal(await count(), initial)
 } finally {
   await app.close()

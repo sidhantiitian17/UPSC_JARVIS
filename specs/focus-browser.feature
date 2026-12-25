@@ -13,3 +13,8 @@ Feature: Read one study page inside Focus Browser
     When I submit a YouTube Shorts URL or navigate to one within a page
     Then no Shorts page remains open
     And YouTube Shorts links, home feeds and related videos are hidden but lectures remain visible
+
+  Scenario: Block ads without weakening isolation
+    When a page requests an ad from DoubleClick
+    Then Ghostery blocks it even if list refresh fails
+    And I can pause ad filtering for incompatible sites without disabling Shorts protection

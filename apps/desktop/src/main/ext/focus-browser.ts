@@ -1,3 +1,4 @@
+import { adFilter } from '../focus-ads'
 import { isIP } from 'node:net'
 import { session, WebContentsView, type BrowserWindow, type Rectangle } from 'electron'
 import { browserPreferences } from '@jarvis/shared'
@@ -59,20 +60,27 @@ const focusCSS = `
   .ytp-endscreen-content, .ytp-ce-element { display: none !important; }
 `
 
-function isolatedSession(): Electron.Session {
+function isolatedSession(paused: Set<number>): Electron.Session {
   const guest = session.fromPartition('focus-browser')
   guest.setPermissionCheckHandler(() => false)
   guest.setPermissionRequestHandler((_contents, _permission, reply) => reply(false))
   guest.setDevicePermissionHandler(() => false)
   guest.setDisplayMediaRequestHandler((_request, reply) => reply(null), { useSystemPicker: false })
   guest.on('will-download', (event) => event.preventDefault())
+  const isAd = adFilter()
   guest.webRequest.onBeforeRequest((request, reply) =>
-    reply({ cancel: !allowed(request.url) || shorts(request.url) })
+    reply({
+      cancel:
+        !allowed(request.url) ||
+        shorts(request.url) ||
+        (!paused.has(request.webContentsId ?? -1) && isAd(request))
+    })
   )
   return guest
 }
 
 const start: MainExtension = ({ handle, send }) => {
+  const paused = new Set<number>()
   let partition: Electron.Session | undefined
   const views = new WeakMap<BrowserWindow, WebContentsView>()
   function close(window: BrowserWindow): void {
@@ -84,7 +92,7 @@ const start: MainExtension = ({ handle, send }) => {
   }
 
   const tracked = new WeakSet<BrowserWindow>()
-  handle('open', async (window, url, input) => {
+  handle('open', async (window, url, input, pauseAds) => {
     close(window)
     const rect = bounds(window, input)
     if (!rect || !allowed(url)) return { kind: 'blocked' }
@@ -99,12 +107,17 @@ const start: MainExtension = ({ handle, send }) => {
     }
     let view: WebContentsView | undefined
     try {
-      partition ??= isolatedSession()
+      partition ??= isolatedSession(paused)
       view = new WebContentsView({
         webPreferences: { ...browserPreferences, session: partition, disableDialogs: true }
       })
       views.set(window, view)
       const page = view.webContents
+      if (pauseAds === true) {
+        const id = page.id
+        paused.add(id)
+        page.once('destroyed', () => paused.delete(id))
+      }
       page.setWindowOpenHandler(() => ({ action: 'deny' }))
       page.on('will-frame-navigate', (event) => {
         if (!allowed(event.url) || shorts(event.url)) event.preventDefault()

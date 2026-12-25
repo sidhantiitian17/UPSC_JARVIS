@@ -3,7 +3,8 @@ import type { PreloadExtension } from '../extensions'
 
 const build: PreloadExtension<FocusBrowserApi> = ({ invoke, on }) => ({
   onShorts: (listener) => on('shorts', listener),
-  open: (url, bounds) => invoke('open', url, bounds) as ReturnType<FocusBrowserApi['open']>,
+  open: (url, bounds, pauseAds) =>
+    invoke('open', url, bounds, pauseAds) as ReturnType<FocusBrowserApi['open']>,
   resize: (bounds) => invoke('resize', bounds) as Promise<void>,
   close: () => invoke('close') as Promise<void>
 })

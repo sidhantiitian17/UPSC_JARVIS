@@ -29,6 +29,7 @@ export function BrowserScreen(): React.JSX.Element {
   const request = useRef(0)
   const [url, setUrl] = useState('')
   const [state, setState] = useState<keyof typeof messages>('idle')
+  const [pauseAds, setPauseAds] = useState(false)
   const active = state === 'opened' || state === 'loading'
   useEffect(
     () =>
@@ -71,7 +72,7 @@ export function BrowserScreen(): React.JSX.Element {
     const id = ++request.current
     setState('loading')
     try {
-      const result = await api.open(url.trim(), measure(pane.current))
+      const result = await api.open(url.trim(), measure(pane.current), pauseAds)
       if (id === request.current) setState(result.kind)
     } catch {
       if (id === request.current) setState('unavailable')
@@ -116,6 +117,15 @@ export function BrowserScreen(): React.JSX.Element {
           Close page
         </Button>
       </form>
+      <div>
+        <Button
+          disabled={active}
+          title="Close the page to change ad filtering for incompatible sites"
+          onClick={() => setPauseAds(!pauseAds)}
+        >
+          {pauseAds ? 'Ads: allowed' : 'Ads: blocked'}
+        </Button>
+      </div>
       <p role="status" className="text-sm text-muted">
         {api ? messages[state] : 'Focus Browser is unavailable.'}
       </p>

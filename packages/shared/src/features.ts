@@ -52,7 +52,8 @@ export type FocusBrowserApi = {
   onShorts: (listener: () => void) => () => void
   open: (
     url: string,
-    bounds: Bounds
+    bounds: Bounds,
+    pauseAds?: boolean
   ) => Promise<{ kind: 'shorts' | 'opened' | 'blocked' | 'unavailable' }>
   resize: (bounds: Bounds) => Promise<void>
   close: () => Promise<void>
