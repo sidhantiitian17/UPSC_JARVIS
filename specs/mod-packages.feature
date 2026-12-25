@@ -41,6 +41,13 @@ Feature: Installable mods
     When I roll back
     Then 1.0.0 is on again with the permissions I gave it
 
+  Scenario: Going back never shows a version data that it cannot read
+    Given "quick-notes" 1.1.0 started from a copy of the notes 1.0.0 saved and changed their form
+    When I go back to 1.0.0
+    Then 1.0.0 sees its own notes as it left them
+    And what 1.1.0 saved returns when I come back to 1.1.0
+    And the Mods screen says this before I go back
+
   Scenario: Files changed after approval do not run
     Given an enabled mod whose installed files were edited on disk
     Then its code is not served and it is shown as damaged
