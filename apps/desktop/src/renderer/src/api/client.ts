@@ -339,6 +339,50 @@ export const removePyqBouncer = (id: string): Promise<PyqBouncerMark> =>
   api('DELETE', pyqBouncerPath(id))
 export const startPyqBouncer = (id: string): Promise<PyqPractice> =>
   api('POST', `${pyqBouncerPath(id)}/practice`)
+// M6.10/M6.14 trainers. Manual types until packages/shared gen:api is re-run.
+export type PyqBouncerSuggestion = {
+  question_id: string
+  stem: string
+  year: number
+  number: number
+  page: number | null
+  score: number
+  reasons: string[]
+}
+export const getPyqBouncerSuggestions = (): Promise<PyqBouncerSuggestion[]> =>
+  api('GET', '/pyq/bouncers/suggestions')
+export type StatementRound = {
+  available: boolean
+  reason: string | null
+  label: string
+  pyq: { question_id: string; year: number; number: number; page: number | null; stem: string } | null
+  statements: string[]
+  choices: number[]
+  fingerprint: string | null
+  variant: number
+}
+export type StatementReceipt = {
+  outcome: 'correct' | 'incorrect' | 'skipped'
+  chosen_count: number | null
+  correct_count: number
+  verdicts: {
+    statement: string
+    truth: boolean
+    mark: boolean | null
+    mark_correct: boolean | null
+    source: { title: string; page: number; chunk_id: number; line: string }
+  }[]
+  label: string
+}
+export const getStatementRound = (variant = 0): Promise<StatementRound> =>
+  api('GET', `/pyq/statement-trainer?variant=${variant}`)
+export const checkStatementRound = (body: {
+  pyq_id: string
+  fingerprint: string
+  chosen_count: number | null
+  marks: (boolean | null)[]
+  variant: number
+}): Promise<StatementReceipt> => api('POST', '/pyq/statement-trainer/check', body)
 export const startPyqDrill = (id: string): Promise<PyqDrill> =>
   api('POST', `/pyq/questions/${encodeURIComponent(id)}/drill`)
 export const syncPyqDrill = (id: string, continue_to_notes = false): Promise<PyqDrill> =>

@@ -40,7 +40,13 @@ class PyqError(ValueError):
 
 def _row(r: sqlite3.Row) -> dict:
     d = dict(r)
-    d["options"] = json.loads(d.pop("options_json"))
+    try:
+        options = json.loads(d.pop("options_json"))
+    except (TypeError, ValueError):
+        options = []
+    # Corrupt options fail closed (no options -> not markable/practisable),
+    # never a 500 for bouncers or any other PYQ read.
+    d["options"] = options if isinstance(options, list) else []
     if d["answer_source"] == "official-key":
         # Older versions accepted this label without separate key or edition evidence.
         # Keep the underlying record intact; expose the letter only as an unscored suggestion.

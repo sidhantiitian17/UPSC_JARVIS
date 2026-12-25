@@ -25,6 +25,7 @@ from jarvis.pyq import (
     sectional,
     sources,
     three_pass,
+    trainers,
 )
 from jarvis.pyq.importer import import_dataset
 from jarvis.pyq.insights import practice_insights
@@ -678,6 +679,67 @@ class BouncerOut(BaseModel):
     current: bool
 
 
+class BouncerSuggestionOut(BaseModel):
+    question_id: str
+    stem: str
+    year: int
+    number: int
+    page: int | None
+    score: int
+    reasons: list[str]
+
+
+class StatementPyqOut(BaseModel):
+    question_id: str
+    year: int
+    number: int
+    page: int | None
+    stem: str
+
+
+class StatementRoundOut(BaseModel):
+    available: bool
+    reason: str | None
+    label: str
+    pyq: StatementPyqOut | None
+    statements: list[str]
+    choices: list[int]
+    fingerprint: str | None
+    variant: int
+
+
+class StatementCheckIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    pyq_id: str
+    fingerprint: str = Field(pattern=r"^[0-9a-f]{64}$")
+    chosen_count: int | None = Field(default=None, ge=0, le=3)
+    marks: list[bool | None] | None = None
+    variant: int = Field(default=0, ge=0, le=100000)
+
+
+class StatementSourceOut(BaseModel):
+    title: str
+    page: int
+    chunk_id: int
+    line: str
+
+
+class StatementVerdictOut(BaseModel):
+    statement: str
+    truth: bool
+    mark: bool | None
+    mark_correct: bool | None
+    source: StatementSourceOut
+
+
+class StatementReceiptOut(BaseModel):
+    outcome: Literal["correct", "incorrect", "skipped"]
+    chosen_count: int | None
+    correct_count: int
+    verdicts: list[StatementVerdictOut]
+    label: str
+
+
 class DistractorOption(BaseModel):
     choice: str
     text: str
@@ -936,6 +998,25 @@ def build_router(state: AppState) -> APIRouter:
     @router.get("/bouncers", response_model=list[BouncerOut])
     def list_bouncers() -> list[dict]:
         return guarded(lambda: bouncers.listing(state.conn))
+
+
+    @router.get("/bouncers/suggestions", response_model=list[BouncerSuggestionOut])
+    def bouncer_suggestions(limit: int = Query(10, ge=1, le=25)) -> list[dict]:
+        return guarded(lambda: trainers.bouncer_suggestions(state.conn, limit))
+
+    @router.get("/statement-trainer", response_model=StatementRoundOut)
+    def statement_trainer(
+        pyq_id: str | None = None, variant: int = Query(0, ge=0, le=100000)
+    ) -> dict:
+        return guarded(lambda: trainers.statement_round(state.conn, pyq_id, variant))
+
+    @router.post("/statement-trainer/check", response_model=StatementReceiptOut)
+    def check_statement_trainer(body: StatementCheckIn) -> dict:
+        return guarded(
+            lambda: trainers.check_statement_round(
+                state.conn, body.pyq_id, body.fingerprint, body.chosen_count, body.marks, body.variant
+            )
+        )
 
     @router.get("/questions", response_model=list[PyqOut])
     def questions(
