@@ -1,4 +1,4 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { Component, Fragment, type ErrorInfo, type ReactNode } from 'react'
 import type { CrashScope } from '@jarvis/shared/src/ipc-ext/crash-recovery'
 import { Button } from './ui/button'
 
@@ -12,6 +12,7 @@ type Props = {
 type State = {
   failed: boolean
   attempt: number
+  lastResetKey?: string
 }
 
 /**
@@ -19,16 +20,21 @@ type State = {
  * keeps working, logs sanitized details locally, and lets the user retry cleanly.
  */
 export class ErrorBoundary extends Component<Props, State> {
-  state: State = { failed: false, attempt: 0 }
+  state: State = { failed: false, attempt: 0, lastResetKey: this.props.resetKey }
 
   static getDerivedStateFromError(): Partial<State> {
     return { failed: true }
   }
 
-  componentDidUpdate(prevProps: Props): void {
-    if (this.state.failed && prevProps.resetKey !== this.props.resetKey) {
-      this.setState({ failed: false, attempt: this.state.attempt + 1 })
+  static getDerivedStateFromProps(props: Props, state: State): Partial<State> | null {
+    if (props.resetKey !== state.lastResetKey) {
+      return {
+        failed: false,
+        attempt: state.failed ? state.attempt + 1 : state.attempt,
+        lastResetKey: props.resetKey
+      }
     }
+    return null
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
@@ -68,7 +74,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   render(): ReactNode {
     if (!this.state.failed) {
-      return <div key={this.state.attempt}>{this.props.children}</div>
+      return <Fragment key={this.state.attempt}>{this.props.children}</Fragment>
     }
     const label = this.props.name.replaceAll('-', ' ')
     const isSlot = this.props.scope === 'slot'
