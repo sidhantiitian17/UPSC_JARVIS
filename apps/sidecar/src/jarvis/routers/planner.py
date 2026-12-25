@@ -23,6 +23,7 @@ from jarvis.planner import (
     long_range,
     mock_calendar,
     multiday,
+    next_study,
     start_delay,
     topic_day,
     topic_recovery,
@@ -39,7 +40,7 @@ from jarvis.planner.service import (
     yesterday_status,
 )
 from jarvis.state import AppState
-from jarvis.syllabus.active_ontology import authority_write
+from jarvis.syllabus.active_ontology import authority_write, checked_roster
 
 
 class PlanIn(BaseModel):
@@ -252,6 +253,33 @@ def _recovery_access(state: AppState, response: Response):
 
 def build_router(state: AppState) -> APIRouter:
     router = APIRouter(prefix="/planner", tags=["planner"])
+
+    def _next_study_roster():  # noqa: ANN202
+        # Drift needs the checked roster; without it that one signal reports
+        # not-enough-data and the other signals still answer.
+        try:
+            return checked_roster(state.conn, available=state.ontology_available)
+        except sqlite3.Error:
+            return None
+
+    @router.get("/next-study", response_model=next_study.NextStudyOut)
+    def get_next_study() -> next_study.NextStudyOut:
+        with planner_access(state):
+            state.conn.execute("begin")
+            try:
+                return next_study.snapshot(state.conn, current_time(), roster=_next_study_roster())
+            finally:
+                state.conn.execute("rollback")
+
+    @router.post("/next-study/approve", response_model=next_study.NextStudyOut)
+    def approve_next_study(body: next_study.ApproveIn) -> next_study.NextStudyOut:
+        try:
+            with planner_access(state), transaction(state.conn):
+                return next_study.approve(
+                    state.conn, body, current_time(), roster=_next_study_roster()
+                )
+        except next_study.Conflict as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @router.get("/intention", response_model=intention.IntentionSnapshot)
     def get_intention() -> intention.IntentionSnapshot:

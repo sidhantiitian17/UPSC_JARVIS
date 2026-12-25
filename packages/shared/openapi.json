@@ -1792,6 +1792,42 @@
         "title": "Approve",
         "type": "object"
       },
+      "ApproveIn": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "plan_hash": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Hash"
+          },
+          "suggestion_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Suggestion Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "suggestion_ids"
+        ],
+        "title": "ApproveIn",
+        "type": "object"
+      },
       "AskChat": {
         "properties": {
           "chat_id": {
@@ -15772,6 +15808,87 @@
         "title": "NextFocusOut",
         "type": "object"
       },
+      "NextStudyOut": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "days_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Left"
+          },
+          "exam_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Date"
+          },
+          "mode": {
+            "enum": [
+              "last_60",
+              "normal",
+              "no_exam_date",
+              "exam_passed"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "note": {
+            "default": "Sirf sujhaav hai; planner apne aap nahi badlega. Approve karne par sirf approval save hota hai, committed plan waisa hi rehta hai.",
+            "title": "Note",
+            "type": "string"
+          },
+          "plan_hash": {
+            "title": "Plan Hash",
+            "type": "string"
+          },
+          "planner_changed": {
+            "default": false,
+            "title": "Planner Changed",
+            "type": "boolean"
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/Signal"
+            },
+            "title": "Signals",
+            "type": "array"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/jarvis__planner__next_study__Suggestion"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "exam_date",
+          "days_left",
+          "mode",
+          "suggestions",
+          "signals",
+          "plan_hash"
+        ],
+        "title": "NextStudyOut",
+        "type": "object"
+      },
       "Node": {
         "additionalProperties": false,
         "properties": {
@@ -26287,6 +26404,40 @@
         "title": "SetupRevision",
         "type": "object"
       },
+      "Signal": {
+        "properties": {
+          "enough_data": {
+            "title": "Enough Data",
+            "type": "boolean"
+          },
+          "found": {
+            "title": "Found",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "drift",
+              "forgetting_risk",
+              "static_behind_news",
+              "source_budget"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "enough_data",
+          "found",
+          "note"
+        ],
+        "title": "Signal",
+        "type": "object"
+      },
       "SkipIn": {
         "properties": {
           "penalty": {
@@ -33594,6 +33745,108 @@
           "nodes"
         ],
         "title": "Eligible",
+        "type": "object"
+      },
+      "jarvis__planner__next_study__Suggestion": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "also": {
+            "default": [],
+            "items": {
+              "enum": [
+                "forgetting_risk",
+                "static_behind_news",
+                "drift_under_served",
+                "drift_heavily_studied",
+                "source_budget"
+              ],
+              "type": "string"
+            },
+            "title": "Also",
+            "type": "array"
+          },
+          "approved": {
+            "default": false,
+            "title": "Approved",
+            "type": "boolean"
+          },
+          "data": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Data",
+            "type": "object"
+          },
+          "detail": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Detail",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "forgetting_risk",
+              "static_behind_news",
+              "drift_under_served",
+              "drift_heavily_studied",
+              "source_budget"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "node_id",
+          "title",
+          "action",
+          "reason",
+          "data",
+          "score"
+        ],
+        "title": "Suggestion",
         "type": "object"
       },
       "jarvis__planner__topic_recovery__Destination": {
@@ -49069,6 +49322,68 @@
           }
         },
         "summary": "Multiday Recovery",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
+    "/planner/next-study": {
+      "get": {
+        "operationId": "get_next_study_planner_next_study_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NextStudyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Next Study",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
+    "/planner/next-study/approve": {
+      "post": {
+        "operationId": "approve_next_study_planner_next_study_approve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NextStudyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Next Study",
         "tags": [
           "planner"
         ]

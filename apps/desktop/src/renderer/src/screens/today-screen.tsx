@@ -21,6 +21,7 @@ import { MultidayRecoveryCard } from '../planner/multiday-recovery-card'
 import { TopicRecoveryPanel } from '../planner/topic-recovery-panel'
 import { RecoveryCard } from '../planner/recovery-card'
 import { HorizonCard } from '../planner/horizon-card'
+import { NextStudyCard } from '../planner/next-study-card'
 import { ReviewSession } from '../review/review-session'
 import { PhoneRevisionExportPanel } from '../review/phone-revision-export-panel'
 import { localStudyDay } from '../today/daily-coach'
@@ -254,6 +255,9 @@ export function TodayScreen(): React.JSX.Element {
         onReview={data && waiting === null ? () => setReviewing(true) : undefined}
         onRead={() => navigate('/study')}
       />
+    </Fragment>,
+    <Fragment key="next-study">
+      <NextStudyCard />
     </Fragment>,
     <Fragment key="topic-calendar">
       <TopicCalendar />

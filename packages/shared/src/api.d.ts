@@ -4424,6 +4424,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/planner/next-study": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Next Study */
+        get: operations["get_next_study_planner_next_study_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/planner/next-study/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Next Study */
+        post: operations["approve_next_study_planner_next_study_approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/planner/plan": {
         parameters: {
             query?: never;
@@ -8440,6 +8474,18 @@ export interface components {
             approved: boolean;
             /** Preview Id */
             preview_id: string;
+        };
+        /** ApproveIn */
+        ApproveIn: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Plan Hash */
+            plan_hash?: string | null;
+            /** Suggestion Ids */
+            suggestion_ids: string[];
         };
         /** AskChat */
         AskChat: {
@@ -13366,6 +13412,39 @@ export interface components {
             /** Unknown Cards */
             unknown_cards: number;
         };
+        /** NextStudyOut */
+        NextStudyOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Days Left */
+            days_left: number | null;
+            /** Exam Date */
+            exam_date: string | null;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "last_60" | "normal" | "no_exam_date" | "exam_passed";
+            /**
+             * Note
+             * @default Sirf sujhaav hai; planner apne aap nahi badlega. Approve karne par sirf approval save hota hai, committed plan waisa hi rehta hai.
+             */
+            note: string;
+            /** Plan Hash */
+            plan_hash: string;
+            /**
+             * Planner Changed
+             * @default false
+             */
+            planner_changed: boolean;
+            /** Signals */
+            signals: components["schemas"]["Signal"][];
+            /** Suggestions */
+            suggestions: components["schemas"]["jarvis__planner__next_study__Suggestion"][];
+        };
         /** Node */
         Node: {
             /** Kind */
@@ -17011,6 +17090,20 @@ export interface components {
             /** Revision */
             revision: string;
         };
+        /** Signal */
+        Signal: {
+            /** Enough Data */
+            enough_data: boolean;
+            /** Found */
+            found: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "drift" | "forgetting_risk" | "static_behind_news" | "source_budget";
+            /** Note */
+            note: string;
+        };
         /** SkipIn */
         SkipIn: {
             /**
@@ -19472,6 +19565,45 @@ export interface components {
             ontology_generation: string;
             /** Roster Sha256 */
             roster_sha256: string;
+        };
+        /** Suggestion */
+        jarvis__planner__next_study__Suggestion: {
+            /** Action */
+            action: string;
+            /**
+             * Also
+             * @default []
+             */
+            also: ("forgetting_risk" | "static_behind_news" | "drift_under_served" | "drift_heavily_studied" | "source_budget")[];
+            /**
+             * Approved
+             * @default false
+             */
+            approved: boolean;
+            /** Data */
+            data: {
+                [key: string]: number | string | boolean | null;
+            };
+            /**
+             * Detail
+             * @default []
+             */
+            detail: string[];
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "forgetting_risk" | "static_behind_news" | "drift_under_served" | "drift_heavily_studied" | "source_budget";
+            /** Node Id */
+            node_id: string;
+            /** Reason */
+            reason: string;
+            /** Score */
+            score: number;
+            /** Title */
+            title: string;
         };
         /** Destination */
         jarvis__planner__topic_recovery__Destination: {
@@ -29750,6 +29882,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecoveryDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_next_study_planner_next_study_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NextStudyOut"];
+                };
+            };
+        };
+    };
+    approve_next_study_planner_next_study_approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NextStudyOut"];
                 };
             };
             /** @description Validation Error */
