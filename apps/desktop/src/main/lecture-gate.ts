@@ -1,3 +1,4 @@
+import { stopAutoplay } from './media-page'
 import { captureReply } from './web-assist'
 import type { BrowserWindow, WebContentsView } from 'electron'
 import type { LecturePage } from '@jarvis/shared'
@@ -10,7 +11,7 @@ function videoId(value: string): string {
   const id =
     url.pathname === '/watch'
       ? url.searchParams.get('v')
-      : url.pathname.match(/^\/(?:embed|live|v)\/([^/]+)/)?.[1]
+      : url.pathname.match(/^\/(?:embed|live|v|shorts)\/([^/]+)/)?.[1]
   return id && /^[\w-]{11}$/.test(id) ? id : ''
 }
 
@@ -72,6 +73,7 @@ export class LectureGate {
       `globalThis.locked=${!this.unlocked};
  if(!globalThis.guarding){
  globalThis.guarding=true;
+ ${stopAutoplay};
  document.addEventListener('play',e=>{if(globalThis.locked)e.target.pause()},true)
  }
  if(globalThis.locked)document.querySelector('video')?.pause()`

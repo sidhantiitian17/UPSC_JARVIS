@@ -1,3 +1,4 @@
+import { ShortsToggle } from '../shorts-toggle'
 import { YouTubeHome } from '../lecture/youtube-home'
 import type { FocusBrowserApi, PlayerSource, PlayerResult } from '@jarvis/shared'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -274,6 +275,7 @@ function PlayerTab({ source }: { source: PlayerSource }): React.JSX.Element {
   return (
     <section className="grid gap-3">
       <h1 className="text-2xl font-semibold">{lecture ? 'YouTube' : 'YouTube Music'}</h1>
+      <ShortsToggle onChange={() => setResults([])} disabled={busy} />
       <form
         className="flex gap-2"
         onSubmit={(e) => {

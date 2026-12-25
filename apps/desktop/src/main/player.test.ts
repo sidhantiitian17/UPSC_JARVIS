@@ -1,4 +1,5 @@
-import { expectTypeOf, it } from 'vitest'
+import { searchUrl, watchId, watchUrl, stopAutoplay, resultScript } from './media-page'
+import { expect, expectTypeOf, it } from 'vitest'
 import type { PlayerApi, PlayerState, PlayerResult } from '@jarvis/shared'
 
 it('shares typed bot and desktop commands', () => {
@@ -7,9 +8,6 @@ it('shares typed bot and desktop commands', () => {
     PlayerApi['open' | 'play' | 'pause' | 'next' | 'nowPlaying']
   >().returns.toEqualTypeOf<Promise<PlayerState | null>>()
 })
-
-import { expect } from 'vitest'
-import { searchUrl, watchId, watchUrl, resultScript } from './media-page'
 
 it('confines playback to a canonical watch page on the chosen service', () => {
   expect(watchUrl('music', 'abcdefghijk')).toBe('https://music.youtube.com/watch?v=abcdefghijk')
@@ -37,8 +35,30 @@ it('encodes searches and extracts only unique watch results, not Shorts or exter
       .join('') +
     '</ytmusic-responsive-list-item-renderer>'
   expect(
-    new Function('document', 'location', 'return ' + resultScript)(document, {
+    new Function('document', 'location', 'return ' + resultScript(false))(document, {
       origin: 'https://music.youtube.com'
     })
   ).toEqual([{ videoId: 'abcdefghijk', title: 'Song' }])
+})
+
+it('only includes Shorts after opt-in and uses watch IDs for lecture checks', () => {
+  document.body.innerHTML = '<a href="/shorts/abcdefghijk" title="Practice"></a>'
+  const run = (enabled: boolean): unknown =>
+    new Function('document', 'location', 'return ' + resultScript(enabled))(document, {
+      origin: 'https://www.youtube.com'
+    })
+  expect(run(false)).toEqual([])
+  expect(run(true)).toEqual([{ videoId: 'abcdefghijk', title: 'Practice' }])
+})
+
+it('intercepts lecture end before page autoplay handlers', () => {
+  const video = document.createElement('video')
+  document.body.append(video)
+  let advanced = false
+  video.addEventListener('ended', () => {
+    advanced = true
+  })
+  new Function(stopAutoplay)()
+  video.dispatchEvent(new Event('ended'))
+  expect(advanced).toBe(false)
 })

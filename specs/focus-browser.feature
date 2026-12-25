@@ -36,3 +36,16 @@ Feature: Read one study page inside Focus Browser
     When I select YouTube
     Then an empty JARVIS feed slot appears instead of YouTube home
     And selecting YouTube Music removes the feed slot
+
+  Scenario: Opt in to Shorts without opting in to distractions
+    Given Shorts are off by default
+    When I enable Shorts in Settings
+    Then the same switch above the player is on and search can return Shorts
+    And turning it off there hides Shorts in Settings and search again
+    And opening a Short still requires lecture approval
+
+  Scenario: Stop at the end of a lecture
+    When a YouTube lecture ends
+    Then autoplay cannot advance to the next video
+    And the home feed, sidebar and end suggestions remain hidden
+    But Music may advance to another song

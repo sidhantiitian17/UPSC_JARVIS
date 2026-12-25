@@ -1,4 +1,12 @@
-import { allowed, bounds, focusCSS, isolatedSession, shorts, youtube } from '../focus-guest'
+import {
+  allowed,
+  bounds,
+  focusCSS,
+  isolatedSession,
+  shorts,
+  shortsEnabled,
+  youtube
+} from '../focus-guest'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { app, WebContentsView, type BrowserWindow } from 'electron'
@@ -99,7 +107,7 @@ const start: MainExtension = ({ handle, send }) => {
     const rect = bounds(window, input)
     if (!rect || !allowed(url)) return { kind: 'blocked' }
     expire()
-    if (owner !== window && shorts(url)) return { kind: 'shorts' }
+    if (owner !== window && shorts(url) && !shortsEnabled()) return { kind: 'shorts' }
     if (!tracked.has(window)) {
       tracked.add(window)
       window.once('closed', () => close(window))
@@ -124,18 +132,26 @@ const start: MainExtension = ({ handle, send }) => {
       }
       page.setWindowOpenHandler(() => ({ action: 'deny' }))
       page.on('will-frame-navigate', (event) => {
-        if (!allowed(event.url) || (!free(page.id) && shorts(event.url))) event.preventDefault()
+        if (!allowed(event.url) || (!free(page.id) && shorts(event.url) && !shortsEnabled()))
+          event.preventDefault()
       })
       page.on('will-redirect', (event) => {
-        if (!allowed(event.url) || (!free(page.id) && shorts(event.url))) event.preventDefault()
+        if (!allowed(event.url) || (!free(page.id) && shorts(event.url) && !shortsEnabled()))
+          event.preventDefault()
       })
       page.on('dom-ready', () => {
         if (!free(page.id) && youtube(new URL(page.getURL())))
-          void page.insertCSS(focusCSS, { cssOrigin: 'user' }).catch(() => {})
+          void page.insertCSS(focusCSS(), { cssOrigin: 'user' }).catch(() => {})
       })
       // YouTube can switch routes via history without making a navigation request.
       page.on('did-navigate-in-page', (_event, address, main) => {
-        if (main && !free(page.id) && shorts(address) && views.get(window) === view) {
+        if (
+          main &&
+          !free(page.id) &&
+          shorts(address) &&
+          !shortsEnabled() &&
+          views.get(window) === view
+        ) {
           close(window)
           send(window, 'shorts')
         }

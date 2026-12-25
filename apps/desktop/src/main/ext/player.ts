@@ -8,11 +8,12 @@ import {
   type PlayerState
 } from '@jarvis/shared'
 import type { MainExtension } from '../extensions'
-import { bounds, focusCSS, isolatedSession } from '../focus-guest'
+import { bounds, focusCSS, isolatedSession, shortsEnabled } from '../focus-guest'
 import { gates, LectureGate } from '../lecture-gate'
 import { registerPlayer } from '../player'
 import { commands, resultScript, searchUrl, watchId, watchUrl } from '../media-page'
 
+type WindowPlayer = Omit<DesktopPlayerApi, 'shorts'>
 type Track = { view: WebContentsView; source: PlayerSource; gate?: LectureGate }
 type Pane = { source: PlayerSource; rect: Rectangle }
 
@@ -20,7 +21,7 @@ function read<T>(view: WebContentsView, code: string): Promise<T> {
   return view.webContents.executeJavaScriptInIsolatedWorld(1002, [{ code }])
 }
 
-function create(window: BrowserWindow, session: () => Electron.Session): DesktopPlayerApi {
+function create(window: BrowserWindow, session: () => Electron.Session): WindowPlayer {
   let current: Track | undefined
   let pane: Pane | undefined
   let searching: WebContentsView | undefined
@@ -84,7 +85,7 @@ function create(window: BrowserWindow, session: () => Electron.Session): Desktop
       () =>
         void page
           .insertCSS(
-            focusCSS +
+            focusCSS() +
               `
       ytmusic-browse-response, ytmusic-carousel-shelf-renderer, ytmusic-guide-renderer,
       ytmusic-player-page #related, ytmusic-immersive-carousel-shelf-renderer { display:none!important }
@@ -130,7 +131,10 @@ function create(window: BrowserWindow, session: () => Electron.Session): Desktop
             new URL(view.webContents.getURL()).origin !== new URL(url).origin
           )
             throw Error('Search unavailable')
-          const results = await read<Omit<PlayerResult, 'source'>[]>(view, resultScript)
+          const results = await read<Omit<PlayerResult, 'source'>[]>(
+            view,
+            resultScript(source === 'youtube' && shortsEnabled())
+          )
           if (results.length) return results.map((item) => ({ ...item, source }))
           await delay(200)
         }
@@ -176,9 +180,9 @@ function create(window: BrowserWindow, session: () => Electron.Session): Desktop
 }
 
 const start: MainExtension = ({ handle }) => {
-  const players = new WeakMap<BrowserWindow, DesktopPlayerApi>()
+  const players = new WeakMap<BrowserWindow, WindowPlayer>()
   let partition: Electron.Session | undefined
-  function get(window: BrowserWindow): DesktopPlayerApi {
+  function get(window: BrowserWindow): WindowPlayer {
     let player = players.get(window)
     if (!player) {
       player = create(
@@ -190,6 +194,9 @@ const start: MainExtension = ({ handle }) => {
     return player
   }
   registerPlayer(get)
+  handle('shorts', (_window, value) =>
+    shortsEnabled(typeof value === 'boolean' ? value : undefined)
+  )
   handle('search', (w, s, q) => get(w).search(s as PlayerSource, q as string))
   handle('open', (w, s, id) => get(w).open(s as PlayerSource, id as string))
   handle('display', (w, s, r) => get(w).display(s as PlayerSource, r as Rectangle | null))

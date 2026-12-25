@@ -34,19 +34,28 @@ export function watchId(source: PlayerSource, value: string): string {
     : ''
 }
 
-export const resultScript = `(()=>{
+export const stopAutoplay = `window.addEventListener('ended', e => {
+ if(e.target instanceof HTMLVideoElement && !document.querySelector('.ad-showing')) {
+   e.stopImmediatePropagation()
+ }
+}, true)`
+
+export function resultScript(shorts: boolean): string {
+  return `(()=>{
  const found=new Map()
- for(const a of document.querySelectorAll('ytd-video-renderer a#video-title, ytmusic-responsive-list-item-renderer a, ytmusic-card-shelf-renderer a')){
+ for(const a of document.querySelectorAll('ytd-video-renderer a#video-title, ytmusic-responsive-list-item-renderer a, ytmusic-card-shelf-renderer a${shorts ? ', a[href^="/shorts/"]' : ''}')){
    const href=a.getAttribute('href')
    if(!href||!URL.canParse(href,location.origin))continue
    const url=new URL(href,location.origin)
-   const videoId=url.searchParams.get('v')
-   const title=(a.getAttribute('title')||a.textContent||'').trim().slice(0,200)
-   if(url.origin===location.origin && url.pathname==='/watch' && videoId && /^[-_a-zA-Z0-9]{11}$/.test(videoId) && title && !found.has(videoId))found.set(videoId,{videoId,title})
+   const short=${shorts} && url.pathname.startsWith('/shorts/')
+   const videoId=short?url.pathname.split('/')[2]:url.searchParams.get('v')
+   const title=(a.getAttribute('title')||a.getAttribute('aria-label')||a.textContent||'').trim().slice(0,200)
+   if(url.origin===location.origin && (short||url.pathname==='/watch') && videoId && /^[-_a-zA-Z0-9]{11}$/.test(videoId) && title && !found.has(videoId))found.set(videoId,{videoId,title})
    if(found.size===12)break
  }
  return [...found.values()]
 })()`
+}
 
 export const commands = {
   play: `(async()=>{const v=document.querySelector('video,audio');if(!v)throw Error('Not ready');await v.play()})()`,

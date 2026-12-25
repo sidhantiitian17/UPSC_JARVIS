@@ -1,6 +1,8 @@
 import { adFilter } from './focus-ads'
 import { isIP } from 'node:net'
-import { session, type BrowserWindow, type Rectangle } from 'electron'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { app, session, type BrowserWindow, type Rectangle } from 'electron'
 
 export function allowed(value: unknown): value is string {
   if (typeof value !== 'string' || !URL.canParse(value)) return false
@@ -49,14 +51,41 @@ export function shorts(value: string): boolean {
   }
 }
 
-export const focusCSS = `
+let enabled: boolean | undefined
+export function shortsEnabled(value?: boolean): boolean {
+  if (enabled !== undefined && value === undefined) return enabled
+  const db = new DatabaseSync(join(app.getPath('userData'), 'focus-break.sqlite'))
+  try {
+    db.exec(
+      'CREATE TABLE IF NOT EXISTS player_settings(id INTEGER PRIMARY KEY, shorts INTEGER NOT NULL)'
+    )
+    if (typeof value === 'boolean')
+      db.prepare('INSERT OR REPLACE INTO player_settings VALUES(1,?)').run(Number(value))
+    enabled = db.prepare('SELECT shorts FROM player_settings WHERE id=1').get()?.shorts === 1
+    return enabled
+  } finally {
+    db.close()
+  }
+}
+
+const shortsCSS = `
   a[href^="/shorts/"], a[href="/shorts"], a[href*="youtube.com/shorts/"],
   ytd-reel-shelf-renderer, ytd-rich-shelf-renderer[is-shorts], ytd-shorts,
-  ytm-reel-shelf-renderer, ytm-shorts-lockup-view-model, yt-shorts-lockup-view-model,
+  ytm-reel-shelf-renderer, ytm-shorts-lockup-view-model, yt-shorts-lockup-view-model {display:none!important}
+`
+export function focusCSS(): string {
+  return (
+    (shortsEnabled() ? '' : shortsCSS) +
+    `
+  #secondary, ytd-mini-guide-renderer, ytd-guide-renderer, #guide,
+  .ytp-autonav-toggle-button-container, .ytp-autonav-endscreen-upnext-container,
+  .ytp-upnext, .ytp-pause-overlay, .ytp-suggestion-set, .ytp-endscreen-previous, .ytp-endscreen-next,
   ytd-browse[page-subtype="home"], ytm-browse[tab-identifier="FEwhat_to_watch"],
   #related, ytd-watch-next-secondary-results-renderer, ytm-watch-next-secondary-results-renderer,
   .ytp-endscreen-content, .ytp-ce-element { display: none !important; }
 `
+  )
+}
 
 export function isolatedSession(
   paused: Set<number>,
@@ -74,7 +103,7 @@ export function isolatedSession(
     reply({
       cancel:
         !allowed(request.url) ||
-        (!free(request.webContentsId) && shorts(request.url)) ||
+        (!free(request.webContentsId) && shorts(request.url) && !shortsEnabled()) ||
         (!paused.has(request.webContentsId ?? -1) && isAd(request))
     })
   )

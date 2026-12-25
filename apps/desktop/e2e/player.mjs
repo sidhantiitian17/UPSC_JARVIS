@@ -43,13 +43,34 @@ try {
     session.fromPartition('focus-player').protocol.handle('https', (req) => {
       const search = !req.url.includes('/watch')
       const html = search
-        ? '<ytmusic-responsive-list-item-renderer><a href="/watch?v=abcdefghijk">Raag</a></ytmusic-responsive-list-item-renderer>'
+        ? '<a href="/shorts/shorts00001">Practice</a><ytmusic-responsive-list-item-renderer><a href="/watch?v=abcdefghijk">Raag</a></ytmusic-responsive-list-item-renderer>'
         : `<title>Raag</title><video loop src="data:audio/wav;base64,${wav.toString('base64')}"></video><button class="next-button" onclick="document.title='Next song'; history.pushState({},'', '/watch?v=12345678901')">Next</button>
            `
       return new Response(html, { headers: { 'Content-Type': 'text/html' } })
     })
   })
+  const toggle = win.getByRole('switch', { name: 'YouTube Shorts' })
+  await nav.getByRole('link', { name: 'Settings' }).click()
+  await toggle.waitFor()
+  assert.equal(await toggle.isChecked(), false)
+  await toggle.click()
+  await win.getByRole('switch', { name: 'YouTube Shorts', checked: true }).waitFor()
+  await nav.getByRole('link', { name: 'Focus Browser' }).click()
+  await win.getByRole('button', { name: 'YouTube', exact: true }).click()
+  await win.getByRole('switch', { name: 'YouTube Shorts', checked: true }).waitFor()
+  // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- native JS smoke
+  const shortsCount = () =>
+    win.evaluate(
+      async () =>
+        (await window.jarvis.ext.player.search('youtube', 'practice')).filter(
+          (item) => item.title === 'Practice'
+        ).length
+    )
+  assert.equal(await shortsCount(), 1)
+  await toggle.click()
+  await win.getByRole('switch', { name: 'YouTube Shorts', checked: false }).waitFor()
   await win.getByRole('button', { name: 'YouTube Music', exact: true }).click()
+  assert.equal(await shortsCount(), 0)
   const query = win.getByRole('searchbox')
   await query.fill('classical')
   await query.press('Enter')
@@ -82,6 +103,17 @@ try {
     await win.evaluate(async () => (await window.jarvis.ext.player.play()).playing),
     false
   )
+  const advanced = await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0].contentView.children.at(-1).webContents
+      .executeJavaScript(`(()=>{
+       const v=document.querySelector('video')
+       let advanced=false
+       v.addEventListener('ended',()=>{advanced=true})
+       v.dispatchEvent(new Event('ended'))
+       return advanced
+    })()`)
+  )
+  assert.equal(advanced, false)
   await mini.getByRole('button', { name: 'Stop' }).click()
   await mini.waitFor({ state: 'hidden' })
   assert.equal(await win.evaluate(() => window.jarvis.ext.player.nowPlaying()), null)

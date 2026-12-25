@@ -40,6 +40,7 @@ Full-auto web-chat automation (experimental flag only, default OFF, separate dec
 | WU-P08-008 | Break-glass | Five minutes, then close and charge a 25-minute cooldown across restarts | desktop | WU-P08-002 | Electron focus-controls smoke | ready-for-review | — |
 | WU-P08-009 | Player contract | Typed per-window YouTube and Music commands | desktop + shared | WU-P08-008 | Type assertions | ready-for-review | — |
 | WU-P08-010 | Focus player | Isolated search, music across screens, lecture gate and JARVIS feed slot | desktop | WU-P08-009 | Vitest + Electron player smoke | ready-for-review | — |
+| WU-P08-011 | Focus defaults | Shared opt-in for Shorts; intercept lecture autoplay and hide suggestions | desktop | WU-P08-010 | Settings and player tests + Electron smoke | ready-for-review | — |
 
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.

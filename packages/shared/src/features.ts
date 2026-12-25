@@ -87,6 +87,7 @@ export type PlayerApi = {
 }
 
 export type DesktopPlayerApi = PlayerApi & {
+  shorts(enabled?: boolean): Promise<boolean>
   display(source: PlayerSource, bounds: Bounds | null): Promise<void>
   stop(): Promise<void>
 }
