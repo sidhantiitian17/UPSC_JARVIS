@@ -18,6 +18,7 @@ import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
 import { createHash } from 'node:crypto'
 import { citationHighlightSmoke } from './citation-highlight-smoke.mjs'
+import { askCitationSmoke } from './ask-citation-smoke.mjs'
 import { caEditionSmoke, prepareCaEditionFixture } from './ca-edition-smoke.mjs'
 import { mainsValueBankSmoke } from './mains-value-bank-smoke.mjs'
 import { mainsSourceQuestionSmoke } from './mains-source-question-smoke.mjs'
@@ -2344,6 +2345,7 @@ try {
   await pyqLabSmoke(win, check)
   await citationHighlightSmoke(win, userData, tinyPdf, check)
   await scannedReaderSmoke(win, userData, check)
+  await askCitationSmoke(win, userData, tinyPdf, check)
   await win.click('text=Syllabus')
   const banner = await win.locator('[role=alert]').count()
   check('no error banner', banner === 0)
