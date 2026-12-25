@@ -11,6 +11,11 @@ Feature: Telegram library, channel finder and material inbox
     And the phone number, the code, the password and the session are never in the database, logs or backups
     And the page never receives the session
 
+  Scenario: The page asks for the sign-in itself
+    When the page calls a sign-in, session or sign-out address through the general request bridge
+    Then the main process refuses, however the address is written, and nothing reaches the sidecar
+    And the real sign-in goes on
+
   Scenario: The computer cannot encrypt the session
     When encryption is unavailable
     Then the sign-in is undone and the owner is told why

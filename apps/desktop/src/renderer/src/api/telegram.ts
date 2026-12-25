@@ -11,8 +11,6 @@ export type FileType = TelegramStatus['types'][number]
 export const getTelegram = (): Promise<TelegramStatus> => api('GET', '/telegram/status')
 export const setTelegramOptions = (types: FileType[], auto: boolean): Promise<TelegramStatus> =>
   api('PUT', '/telegram/options', { types, auto })
-export const cancelTelegramSignIn = (): Promise<TelegramStatus> =>
-  api('POST', '/telegram/login/cancel')
 
 export const getTelegramChats = (): Promise<TelegramChat[]> =>
   api('GET', '/telegram/account-channels')

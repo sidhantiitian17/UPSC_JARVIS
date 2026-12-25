@@ -4,6 +4,7 @@ import { join } from 'path'
 import type { BrowserWindow } from 'electron'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { ApiRequest } from '@jarvis/shared'
+import { createApiProxy } from '../api-proxy'
 import start from './telegram'
 
 const os = vi.hoisted(() => ({ dir: '', available: true }))
@@ -20,6 +21,7 @@ const SESSION = '1' + 'Ses'.repeat(110)
 let ticket: unknown
 let calls: string[]
 let account: string
+let page: ReturnType<typeof createApiProxy>
 let run: (verb: string, arg?: string) => Promise<unknown>
 
 beforeEach(() => {
@@ -43,9 +45,20 @@ beforeEach(() => {
     if (path === '/telegram/logout') return { status: 200, body: { ended_at_telegram: true } }
     return { status: 200, body: { account } }
   }
+  // Through the proxy index.ts gives to extensions.
+  const fetchImpl = (async (url: string, init: RequestInit) => {
+    const reply = await api({
+      method: 'POST',
+      path: new URL(url).pathname,
+      body: init.body ? JSON.parse(init.body as string) : undefined
+    })
+    return new Response(JSON.stringify(reply.body), { status: reply.status })
+  }) as unknown as typeof fetch
+  const options = { baseUrl: 'http://127.0.0.1:5555', token: 't', fetchImpl }
+  page = createApiProxy(options)
   start({
     handle: (verb, handler) => (verbs[verb] = handler),
-    api
+    api: createApiProxy({ ...options, mainProcess: true })
   } as unknown as Parameters<typeof start>[0])
   run = async (verb, arg) => verbs[verb]({} as BrowserWindow, arg)
 })
@@ -82,4 +95,20 @@ it('undoes a sign-in that cannot be encrypted', async () => {
 it('passes on the plain reason of a refused step', async () => {
   await run('start', '+919876501234')
   expect(await run('code', '000')).toEqual({ ok: false, message: 'That code is not right.' })
+})
+
+it('refuses the page that waits for a sign-in to end and asks for its session', async () => {
+  await run('start', '+919876501234')
+  await expect(
+    page({ method: 'POST', path: '/telegram/login/session', body: { ticket } })
+  ).rejects.toThrow(/only the main process/)
+  expect(calls).toEqual(['/telegram/login/start'])
+  expect(await run('code', '12345')).toEqual({ ok: true })
+  expect(file()).toContain('telegram_session')
+})
+
+it('cancels a sign-in', async () => {
+  await run('start', '+919876501234')
+  expect(await run('cancel')).toEqual({ ok: true })
+  expect(calls.at(-1)).toBe('/telegram/login/cancel')
 })

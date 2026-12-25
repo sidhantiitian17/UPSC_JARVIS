@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import type { TelegramStep } from '@jarvis/shared/src/ipc-ext/telegram'
-import { cancelTelegramSignIn, type TelegramStatus } from '../api/telegram'
+import type { TelegramStatus } from '../api/telegram'
 import { Button } from '../components/ui/button'
 import type { Run } from './telegram-card'
 
 const FIELD = 'mt-1 block min-h-10 w-full rounded-lg border border-line bg-surface-2 px-3 text-fg'
+const RESTART: TelegramStep = { ok: false, message: 'Restart Jarvis, then try again.' }
 
 function Field({
   label,
@@ -38,7 +39,7 @@ export function SignIn({
   const [editKeys, setEditKeys] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
 
-  const submit = (work: () => Promise<TelegramStep | void>) => (event: React.FormEvent) => {
+  const submit = (work: () => Promise<TelegramStep | void>) => (event: React.SyntheticEvent) => {
     event.preventDefault()
     setFailed(null)
     void run(async () => {
@@ -51,10 +52,11 @@ export function SignIn({
     submit(async () => {
       const typed = verb === 'password' ? value : value.replace(/[\s()-]/g, '')
       setValue('')
-      const telegram = window.jarvis.ext?.telegram
-      if (!telegram) return { ok: false, message: 'Restart Jarvis, then try again.' }
-      return telegram[verb](typed)
+      return window.jarvis.ext?.telegram?.[verb](typed) ?? RESTART
     })
+
+  const cancelSignIn = async (): Promise<TelegramStep> =>
+    window.jarvis.ext?.telegram?.cancel() ?? RESTART
 
   const problem = failed && (
     <p role="alert" className="text-sm text-danger">
@@ -62,7 +64,7 @@ export function SignIn({
     </p>
   )
   const cancel = (
-    <Button variant="ghost" disabled={busy} onClick={() => run(cancelTelegramSignIn)}>
+    <Button variant="ghost" disabled={busy} onClick={submit(cancelSignIn)}>
       Cancel
     </Button>
   )

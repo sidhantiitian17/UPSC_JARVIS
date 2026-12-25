@@ -96,6 +96,8 @@ let reminder: ReturnType<typeof createCoachReminder> | null = null
 let sidecar: RunningSidecar | null = null
 let supervisor: ReturnType<typeof superviseSidecar> | null = null
 let proxy: ReturnType<typeof createApiProxy> | null = null
+// For extensions only: it may call what the page may not. `api:request` must never use it.
+let mainProxy: ReturnType<typeof createApiProxy> | null = null
 let restoreClient: ReturnType<typeof createRestoreClient> | null = null
 let fullCopy: FullCopyClient | null = null
 // Set once the app is ready and owns the single instance lock.
@@ -234,7 +236,9 @@ function bootSidecar(): void {
     ...(trial ? { maxRestarts: 1 } : {}),
     onReady: async (running) => {
       sidecar = running
-      proxy = createApiProxy({ baseUrl: running.baseUrl, token: running.token, fetchImpl: fetch })
+      const proxyOptions = { baseUrl: running.baseUrl, token: running.token, fetchImpl: fetch }
+      proxy = createApiProxy(proxyOptions)
+      mainProxy = createApiProxy({ ...proxyOptions, mainProcess: true })
       const backupOptions = {
         baseUrl: running.baseUrl,
         token: running.token,
@@ -259,6 +263,7 @@ function bootSidecar(): void {
     onDown: (error) => {
       sidecar = null
       proxy = null
+      mainProxy = null
       backupWriter = null
       restoreClient = null
       fullCopy = null
@@ -954,8 +959,8 @@ app.whenReady().then(() => {
       isOwn: (window) => !window.isDestroyed() && ownWindow(window.webContents) === window,
       grants: permissionGrants,
       api: async (request) =>
-        proxy && sidecarState.ready
-          ? proxy(request)
+        mainProxy && sidecarState.ready
+          ? mainProxy(request)
           : { status: 503, body: { error: 'sidecar-not-ready' } },
       onError: (path, error) => console.error(`Extension ${path} was not started:`, error)
     }

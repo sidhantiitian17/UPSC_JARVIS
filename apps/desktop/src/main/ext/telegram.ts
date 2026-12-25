@@ -59,6 +59,11 @@ const start: MainExtension = ({ handle, api }) => {
   })
   handle('code', (_, code) => step('/login/code', { code }))
   handle('password', (_, password) => step('/login/password', { password }))
+  handle('cancel', async () => {
+    ticket = null
+    const res = await post('/login/cancel')
+    return res.status === 200 ? { ok: true } : problem(res)
+  })
   handle('logout', async () => {
     // First from this PC, so that it is gone even if the rest fails.
     secrets().delete(SESSION)

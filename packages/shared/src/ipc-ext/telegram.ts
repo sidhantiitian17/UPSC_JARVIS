@@ -8,6 +8,8 @@ export type TelegramApi = {
   start: (phone: string) => Promise<TelegramStep>;
   code: (code: string) => Promise<TelegramStep>;
   password: (password: string) => Promise<TelegramStep>;
+  /** Drops a sign-in that is not finished. */
+  cancel: () => Promise<TelegramStep>;
   /** `ended`: Telegram ended the session too. This PC forgets it in every case. */
   logout: () => Promise<{ ended: boolean }>;
 };

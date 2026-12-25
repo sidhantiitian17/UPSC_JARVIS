@@ -116,6 +116,7 @@ beforeEach(() => {
     start: step('code_sent'),
     code: step('password_needed'),
     password: step('signed_in'),
+    cancel: step('signed_out'),
     logout: vi.fn(async () => {
       status = { ...status, account: 'signed_out' }
       return { ended: true }
@@ -177,6 +178,9 @@ it('shows why a step was refused and stays on it', async () => {
   await user.click(screen.getByRole('button', { name: 'Continue' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('That code is not right.')
   expect(screen.getByLabelText(/Code from Telegram/)).toHaveValue('')
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(await screen.findByLabelText(/Phone number/)).toBeInTheDocument()
+  expect(api.mock.calls.some(([r]) => r.path.includes('/login/'))).toBe(false)
 })
 
 it('finds channels with a reason and adds one only on a tap', async () => {
