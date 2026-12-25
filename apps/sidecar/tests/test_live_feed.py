@@ -53,6 +53,9 @@ def controlled(monkeypatch):
 
 def test_refresh(client, controlled):
     calls, responses = controlled
+    registry = client.get("/current-affairs/sources", headers=AUTH).json()
+    assert registry["live_source_ids"] == [SOURCE]
+    assert registry["live_fetch_enabled"]
     responses.extend([(200, ALLOW), (503, b""), (200, RSS), (200, ALLOW), (200, RSS)])
     for body in ({**BODY, "opt_in": False}, {**BODY, "source_id": "unknown"}):
         assert client.post(PATH, json=body, headers=AUTH).json() == {"kind": "blocked"}
@@ -64,7 +67,9 @@ def test_refresh(client, controlled):
             "duplicates": 1 - inserted,
         }
     assert calls == ["/robots.txt", "/RssMain.aspx", "/RssMain.aspx", "/robots.txt", "/RssMain.aspx"]
-    assert client.get("/current-affairs/digest", headers=AUTH).json()["items"][0]["title"] == "Local headline"
+    item = client.get("/current-affairs/digest", headers=AUTH).json()["items"][0]
+    assert item["title"] == "Local headline"
+    assert item["provenance"] == "live_feed"
 
 
 @pytest.mark.parametrize(
@@ -104,3 +109,23 @@ def test_privacy_wipe_during_fetch(client, controlled, monkeypatch):
     controlled[1].extend([(200, ALLOW), (200, RSS)])
     assert client.post(PATH, json=BODY, headers=AUTH).json() == {"kind": "blocked"}
     assert not client.get("/current-affairs/digest", headers=AUTH).json()["items"]
+
+
+def test_first_origin_survives_restart_and_duplicate_imports(tmp_path, controlled):
+    controlled[1].extend([(200, ALLOW), (200, RSS)])
+    offline = RSS.replace(b"PRID=1", b"PRID=2")
+    headers = {**AUTH, "Content-Type": "application/xml"}
+    path = f"/current-affairs/import/{SOURCE}"
+    with TestClient(create_app(TOKEN, data_dir=tmp_path)) as client:
+        assert client.post(PATH, json=BODY, headers=AUTH).json()["imported"] == 1
+        assert client.post(path, content=RSS, headers=headers).json()["duplicates"] == 1
+        assert client.post(path, content=offline, headers=headers).json()["inserted"] == 1
+    controlled[1].extend([(200, ALLOW), (200, offline)])
+    with TestClient(create_app(TOKEN, data_dir=tmp_path)) as client:
+        assert client.post(PATH, json=BODY, headers=AUTH).json()["duplicates"] == 1
+        items = client.get("/current-affairs/digest", headers=AUTH).json()["items"]
+        assert [item["provenance"] for item in items] == ["live_feed", "owner_supplied_snapshot"]
+        state = client.app.state.jarvis
+        with state.lock:
+            state.conn.execute("delete from current_affairs_entry")
+            assert state.conn.execute("select count(*) from ca_live_origin").fetchone()[0] == 0

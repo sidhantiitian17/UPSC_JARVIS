@@ -674,6 +674,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/current-affairs/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refresh */
+        post: operations["refresh_current_affairs_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/current-affairs/related": {
         parameters: {
             query?: never;
@@ -7539,9 +7556,9 @@ export interface components {
         CurrentAffairsEntryOut: {
             /**
              * Provenance
-             * @constant
+             * @enum {string}
              */
-            provenance: "owner_supplied_snapshot";
+            provenance: "owner_supplied_snapshot" | "live_feed";
             /** Published At */
             published_at: string;
             /** Source Id */
@@ -7586,12 +7603,10 @@ export interface components {
         };
         /** CurrentAffairsSourcesOut */
         CurrentAffairsSourcesOut: {
-            /**
-             * Live Fetch Enabled
-             * @default false
-             * @constant
-             */
-            live_fetch_enabled: false;
+            /** Live Fetch Enabled */
+            live_fetch_enabled: boolean;
+            /** Live Source Ids */
+            live_source_ids: string[];
             /** Sources */
             sources: components["schemas"]["CurrentAffairsSourceOut"][];
         };
@@ -8948,6 +8963,13 @@ export interface components {
             stem: string;
             /** Year */
             year: number;
+        };
+        /** LiveFeedRequest */
+        LiveFeedRequest: {
+            /** Opt In */
+            opt_in: boolean;
+            /** Source Id */
+            source_id: string;
         };
         /** LocalSetupIn */
         LocalSetupIn: {
@@ -10865,9 +10887,9 @@ export interface components {
             indexed_links: number;
             /**
              * Provenance
-             * @constant
+             * @enum {string}
              */
-            provenance: "owner_supplied_snapshot";
+            provenance: "owner_supplied_snapshot" | "live_feed";
             /** Published At */
             published_at: string;
             /** Source Id */
@@ -11601,6 +11623,27 @@ export interface components {
             digest: string;
             /** Nonce */
             nonce: string;
+        };
+        /** Refreshed */
+        Refreshed: {
+            /** Duplicates */
+            duplicates: number;
+            /** Imported */
+            imported: number;
+            /**
+             * Kind
+             * @default refreshed
+             * @constant
+             */
+            kind: "refreshed";
+        };
+        /** Refused */
+        Refused: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "blocked" | "unavailable" | "invalid";
         };
         /** RejectIn */
         RejectIn: {
@@ -16338,6 +16381,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadingOut"];
+                };
+            };
+        };
+    };
+    refresh_current_affairs_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveFeedRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refreshed"] | components["schemas"]["Refused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

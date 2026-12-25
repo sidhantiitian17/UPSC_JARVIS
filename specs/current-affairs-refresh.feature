@@ -16,3 +16,10 @@ Feature: Explicit current-affairs refresh (WU-P06-001b)
     Then the digest remains unchanged
     And only transient errors may retry once after backoff
     And a privacy wipe during retrieval cancels the import
+
+  Scenario: Consent from the desktop
+    Given a selected source with a reviewed feed
+    When I explicitly consent and refresh once
+    Then consent resets and the digest labels live and offline headlines separately
+    And the original provenance survives duplicates and restart
+    And unapproved sources offer no live action

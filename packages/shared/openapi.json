@@ -4639,7 +4639,10 @@
       "CurrentAffairsEntryOut": {
         "properties": {
           "provenance": {
-            "const": "owner_supplied_snapshot",
+            "enum": [
+              "owner_supplied_snapshot",
+              "live_feed"
+            ],
             "title": "Provenance",
             "type": "string"
           },
@@ -4743,10 +4746,15 @@
       "CurrentAffairsSourcesOut": {
         "properties": {
           "live_fetch_enabled": {
-            "const": false,
-            "default": false,
             "title": "Live Fetch Enabled",
             "type": "boolean"
+          },
+          "live_source_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Live Source Ids",
+            "type": "array"
           },
           "sources": {
             "items": {
@@ -4757,6 +4765,8 @@
           }
         },
         "required": [
+          "live_fetch_enabled",
+          "live_source_ids",
           "sources"
         ],
         "title": "CurrentAffairsSourcesOut",
@@ -8679,6 +8689,26 @@
           "source_sha256"
         ],
         "title": "LinkedQuestion",
+        "type": "object"
+      },
+      "LiveFeedRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "opt_in": {
+            "title": "Opt In",
+            "type": "boolean"
+          },
+          "source_id": {
+            "pattern": "^[a-z][a-z0-9-]{0,63}$",
+            "title": "Source Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "opt_in"
+        ],
+        "title": "LiveFeedRequest",
         "type": "object"
       },
       "LocalSetupIn": {
@@ -14300,7 +14330,10 @@
             "type": "integer"
           },
           "provenance": {
-            "const": "owner_supplied_snapshot",
+            "enum": [
+              "owner_supplied_snapshot",
+              "live_feed"
+            ],
             "title": "Provenance",
             "type": "string"
           },
@@ -16323,6 +16356,48 @@
           "digest"
         ],
         "title": "Ref",
+        "type": "object"
+      },
+      "Refreshed": {
+        "properties": {
+          "duplicates": {
+            "title": "Duplicates",
+            "type": "integer"
+          },
+          "imported": {
+            "title": "Imported",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "refreshed",
+            "default": "refreshed",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "imported",
+          "duplicates"
+        ],
+        "title": "Refreshed",
+        "type": "object"
+      },
+      "Refused": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "blocked",
+              "unavailable",
+              "invalid"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "Refused",
         "type": "object"
       },
       "RejectIn": {
@@ -28212,6 +28287,52 @@
         "tags": [
           "current-affairs"
         ]
+      }
+    },
+    "/current-affairs/refresh": {
+      "post": {
+        "operationId": "refresh_current_affairs_refresh_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveFeedRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Refreshed"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Refused"
+                    }
+                  ],
+                  "title": "Response Refresh Current Affairs Refresh Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Refresh"
       }
     },
     "/current-affairs/related": {

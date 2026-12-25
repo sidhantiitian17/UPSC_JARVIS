@@ -20,6 +20,7 @@ from starlette.requests import ClientDisconnect
 from jarvis.current_affairs import (
     brief,
     edition,
+    live,
     mains_prompt,
     mixed_revision,
     monthly,
@@ -59,7 +60,8 @@ class CurrentAffairsSourceOut(BaseModel):
 
 
 class CurrentAffairsSourcesOut(BaseModel):
-    live_fetch_enabled: Literal[False] = False
+    live_fetch_enabled: bool
+    live_source_ids: list[str]
     sources: list[CurrentAffairsSourceOut]
 
 
@@ -75,7 +77,7 @@ class CurrentAffairsEntryOut(BaseModel):
     title: str
     url: str
     published_at: str
-    provenance: Literal["owner_supplied_snapshot"]
+    provenance: Literal["owner_supplied_snapshot", "live_feed"]
 
 
 class CurrentAffairsDigestOut(BaseModel):
@@ -257,7 +259,12 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
 
     @router.get("/sources", response_model=CurrentAffairsSourcesOut)
     def registry() -> dict:
-        return {"sources": [source.model_dump() for source in sources.values()]}
+        approved = [s.id for s in sources.values() if live.APPROVED.get(s.id) == str(s.feed_url)]
+        return {
+            "sources": [source.model_dump() for source in sources.values()],
+            "live_source_ids": approved,
+            "live_fetch_enabled": bool(approved),
+        }
 
     @router.post(
         "/import/{source_id}",

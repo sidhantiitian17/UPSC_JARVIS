@@ -11,6 +11,7 @@ import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { PracticeQueue } from '../current-affairs/practice-queue'
 import { MonthlyPanel } from '../current-affairs/monthly-panel'
+import { LiveFeed } from '../current-affairs/live-feed'
 import { ReadingPanel } from '../current-affairs/reading-panel'
 import { StudyLinks } from '../current-affairs/study-links'
 import { PlacesPanel } from '../current-affairs/places-panel'
@@ -31,6 +32,7 @@ function errorMessage(error: unknown, fallback: string): string {
 
 export function CurrentAffairsScreen(): React.JSX.Element {
   const [sources, setSources] = useState<CurrentAffairsSource[]>([])
+  const [liveIds, setLiveIds] = useState<string[]>([])
   const [sourceId, setSourceId] = useState('')
   const [sourceError, setSourceError] = useState('')
   const [file, setFile] = useState<File | null>(null)
@@ -52,6 +54,7 @@ export function CurrentAffairsScreen(): React.JSX.Element {
       .then((registry) => {
         if (!active) return
         setSources(registry.sources)
+        setLiveIds(registry.live_fetch_enabled ? registry.live_source_ids : [])
         setSourceId(registry.sources[0]?.id ?? '')
       })
       .catch(() => {
@@ -131,6 +134,14 @@ export function CurrentAffairsScreen(): React.JSX.Element {
           Read saved headlines by publication date. No automatic downloads.
         </p>
       </header>
+      {source && (
+        <LiveFeed
+          key={source.id}
+          source={source}
+          approved={liveIds.includes(source.id)}
+          onRefresh={refresh}
+        />
+      )}
       <ReadingPanel day={day} hasItems={!!digest?.items.length} />
       <StudyBrief revision={briefRevision} onLinksChanged={linksChanged} />
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,23rem)]">
@@ -184,7 +195,10 @@ export function CurrentAffairsScreen(): React.JSX.Element {
                     {entry.title}
                   </a>
                   <p className="mt-1 text-xs text-muted">
-                    {entry.source_name} /{' '}
+                    <span className="font-medium text-fg">
+                      {entry.provenance === 'live_feed' ? 'Live feed' : 'Local snapshot'}
+                    </span>{' '}
+                    / {entry.source_name} /{' '}
                     <time dateTime={entry.published_at}>
                       {indiaDate.format(new Date(entry.published_at))}
                     </time>
@@ -199,7 +213,10 @@ export function CurrentAffairsScreen(): React.JSX.Element {
             </ol>
           )}
           <p className="mt-4 border-t border-line pt-3 text-xs text-muted">
-            Unverified local snapshot. Check the source before using a headline as evidence.
+            {digest?.items.some((entry) => entry.provenance === 'live_feed')
+              ? 'Headlines are unverified.'
+              : 'Unverified local snapshot.'}{' '}
+            Check the source before using a headline as evidence.
           </p>
         </Card>
 

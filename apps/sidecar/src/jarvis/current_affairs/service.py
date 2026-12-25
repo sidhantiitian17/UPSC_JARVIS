@@ -12,17 +12,26 @@ from jarvis.db.migrate import transaction
 IST = timezone(timedelta(hours=5, minutes=30))
 
 
-def save_entries(conn: sqlite3.Connection, source_id: str, entries: list[Entry]) -> int:
+_PROVENANCE = """CASE WHEN EXISTS (
+    SELECT 1 FROM ca_live_origin o WHERE o.source_id=e.source_id AND o.url_key=e.url_key
+) THEN 'live_feed' ELSE 'owner_supplied_snapshot' END AS provenance"""
+
+
+def save_entries(
+    conn: sqlite3.Connection, source_id: str, entries: list[Entry], *, live: bool = False
+) -> int:
+    inserted = 0
     with transaction(conn):
-        cursor = conn.executemany(
-            """
-            INSERT INTO current_affairs_entry (source_id, url_key, url, title, published_at)
-            VALUES (?, ?, ?, ?, ?)
-            ON CONFLICT (source_id, url_key) DO NOTHING
-            """,
-            [(source_id, entry.url_key, entry.url, entry.title, entry.published_at) for entry in entries],
-        )
-    return cursor.rowcount
+        for entry in entries:
+            cursor = conn.execute(
+                """INSERT INTO current_affairs_entry (source_id, url_key, url, title, published_at)
+                VALUES (?, ?, ?, ?, ?) ON CONFLICT (source_id, url_key) DO NOTHING""",
+                (source_id, entry.url_key, entry.url, entry.title, entry.published_at),
+            )
+            inserted += cursor.rowcount
+            if live and cursor.rowcount:
+                conn.execute("INSERT INTO ca_live_origin VALUES (?, ?)", (source_id, entry.url_key))
+    return inserted
 
 
 def list_entries(
@@ -39,8 +48,8 @@ def list_entries(
     params.append(limit)
     rows = conn.execute(
         f"""
-        SELECT source_id, url, title, published_at
-        FROM current_affairs_entry {where}
+        SELECT source_id, url, title, published_at, {_PROVENANCE}
+        FROM current_affairs_entry e {where}
         ORDER BY published_at DESC, url_key ASC, source_id ASC
         LIMIT ?
         """,
@@ -50,7 +59,6 @@ def list_entries(
         {
             **dict(row),
             "source_name": sources[row["source_id"]].name,
-            "provenance": "owner_supplied_snapshot",
         }
         for row in rows
     ]
@@ -70,7 +78,7 @@ def syllabus_headlines(
     params = (*sources, SOURCE_TYPE, LINK_KIND, node_id)
     total = conn.execute(f"SELECT count(*) FROM current_affairs_entry e WHERE {where}", params).fetchone()[0]
     rows = conn.execute(
-        f"""SELECT source_id,url,title,published_at FROM current_affairs_entry e WHERE {where}
+        f"""SELECT source_id,url,title,published_at,{_PROVENANCE} FROM current_affairs_entry e WHERE {where}
         ORDER BY published_at DESC,url_key ASC,source_id ASC LIMIT ? OFFSET ?""",
         (*params, limit, (page - 1) * limit),
     ).fetchall()
@@ -85,7 +93,6 @@ def syllabus_headlines(
             {
                 **dict(row),
                 "source_name": sources[row["source_id"]].name,
-                "provenance": "owner_supplied_snapshot",
             }
             for row in rows
         ],
@@ -105,7 +112,8 @@ def practice_queue(
     params = (*sources, *bounds, SOURCE_TYPE, LINK_KIND)
     total = conn.execute(f"SELECT count(*) FROM current_affairs_entry e WHERE {where}", params).fetchone()[0]
     rows = conn.execute(
-        f"""SELECT source_id,url_key,url,title,published_at FROM current_affairs_entry e WHERE {where}
+        f"""SELECT source_id,url_key,url,title,published_at,{_PROVENANCE}
+        FROM current_affairs_entry e WHERE {where}
         ORDER BY published_at DESC,url_key ASC,source_id ASC LIMIT ? OFFSET ?""",
         (*params, limit, (page - 1) * limit),
     ).fetchall()
@@ -126,7 +134,6 @@ def practice_queue(
             {
                 **entry,
                 "source_name": sources[row["source_id"]].name,
-                "provenance": "owner_supplied_snapshot",
                 "indexed_links": found["indexed"],
                 "unresolved_links": found["total"] - found["indexed"],
             }
