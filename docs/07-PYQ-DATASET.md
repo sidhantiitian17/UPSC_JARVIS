@@ -233,9 +233,32 @@ permissions. The tools refuse obvious UNC/device paths, but cannot detect
 every mapped drive or synced folder.
 
 To stage the private report, the same exact pinned PDF must already be in the
-app's saved booklet cache. Use your existing local, authorized copy; the
-command below never tries to fetch it. Close the app and use your existing local
-profile directory containing `jarvis.db`, following your usual backup routine.
+app's saved booklet cache. Open the app once so the profile and consent
+generation exist, then close it. Register the **authorized existing local
+PDF** without downloading or moving the original:
+
+```text
+uv run --project apps/sidecar python -m jarvis.pyq.local_cache --profile "/path/to/JARVIS-data" --pdf "/path/to/authorized-paper.pdf" --booklet gs24 --authorized-local-copy
+```
+
+This read-only preview prints the pinned SHA-256, bytes, cache state and
+receipt. Review them and repeat with
+`--accept-digest <full accept_digest>`. This copies only the same exact
+original PDF to the selected profile's private cache. It refuses a different
+edition, links, devices, obvious network paths, malformed or stale receipt,
+or a conflicting file already at the destination. An identical saved file
+is a no-op. The cache filesystem must support hard links for atomic
+no-overwrite publication; never delete a conflicting file just to bypass the
+guard. Choose owner-controlled directories and check their Windows ACLs. On Windows,
+the drive type check refuses mapped network drives; ordinary local-looking
+mounts or synced folders cannot always be identified automatically. The Windows
+check is mocked in tests and still needs real platform validation. Nothing is
+downloaded, no answer key is imported, and no question becomes verified.
+Paper ids are `gs16` through `gs26` and `cs16` through `cs26`.
+
+Use your existing local profile directory containing `jarvis.db`, following
+your usual backup routine. The following review command also never tries to
+fetch the original.
 
 1. Preview without a write, and compare the local report with your booklet:
 
