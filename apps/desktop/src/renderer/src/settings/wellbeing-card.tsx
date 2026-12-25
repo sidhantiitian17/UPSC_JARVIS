@@ -11,16 +11,13 @@ import { Card } from '../components/ui/card'
 
 export function WellbeingCard(): React.JSX.Element {
   const [settings, setSettings] = useState<WellbeingSettings>({ ...DEFAULT_WELLBEING_SETTINGS })
-  const [loaded, setLoaded] = useState(false)
+  const [loaded, setLoaded] = useState(() => !window.jarvis?.ext?.wellbeing)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     const bridge = window.jarvis?.ext?.wellbeing
-    if (!bridge) {
-      setLoaded(true)
-      return
-    }
+    if (!bridge) return
     let alive = true
     bridge
       .get()
