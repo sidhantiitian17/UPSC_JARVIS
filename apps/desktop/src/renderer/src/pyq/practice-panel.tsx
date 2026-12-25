@@ -1,3 +1,4 @@
+import { ReportWrong } from '../screens/platform-status'
 import { useEffect, useState } from 'react'
 import {
   ApiError,
@@ -127,6 +128,13 @@ export function PracticePanel({
           Two minutes. An owner-confirmed answer can give a practice verdict. This is not an
           official score.
         </p>
+        <ReportWrong
+          key={attempt.question_id}
+          kind="pyq"
+          target={attempt.question_id}
+          disabled={busy}
+          onReported={onBack}
+        />
         {attempt.resumed && (
           <p role="status" className="text-sm text-muted">
             Resumed your unfinished attempt. The original deadline still applies.

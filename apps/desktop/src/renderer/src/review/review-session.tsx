@@ -1,3 +1,4 @@
+import { ReportWrong } from '../screens/platform-status'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -238,6 +239,20 @@ export function ReviewSession({ onClose }: { onClose: () => void }): React.JSX.E
       {(phase === 'question' || phase === 'rate') && card && (
         <div className="flex flex-col gap-4">
           <p className="text-xl">{card.stem}</p>
+          <ReportWrong
+            key={card.card_id}
+            kind="card"
+            target={String(card.card_id)}
+            disabled={saving}
+            onReported={() => {
+              setCards([])
+              setIndex(0)
+              setChosen(null)
+              setReveal(null)
+              setPhase('loading')
+              setReloads((n) => n + 1)
+            }}
+          />
           <div role="radiogroup" aria-label="Options" className="flex flex-col gap-2">
             {card.options.map((opt, i) => (
               <label

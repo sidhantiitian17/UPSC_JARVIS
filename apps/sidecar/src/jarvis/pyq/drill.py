@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 from jarvis.db.migrate import transaction
 from jarvis.pyq import practice
-from jarvis.pyq.service import PyqError
+from jarvis.pyq.service import PyqError, reported
 
 ANALYSIS = timedelta(minutes=5)
 NOTES = timedelta(minutes=2)
@@ -22,6 +22,8 @@ def _row(conn: sqlite3.Connection, did: str) -> sqlite3.Row:
 
 def _view(conn: sqlite3.Connection, did: str, *, resumed: bool = True) -> dict:
     attempt = practice._attempt(conn, did)
+    if reported(conn, attempt["pyq_id"]):
+        raise PyqError("This question was reported and cannot be drilled until fixed.")
     drill = _row(conn, did)
     stage = drill["stage"]
     until = None

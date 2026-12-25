@@ -4345,6 +4345,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/platform": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Platform Status */
+        get: operations["platform_status_platform_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report Wrong */
+        post: operations["report_wrong_platform_reports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/reports/{report_id}/fixed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark Fixed */
+        post: operations["mark_fixed_platform_reports__report_id__fixed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/privacy/backup": {
         parameters: {
             query?: never;
@@ -13308,6 +13359,18 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** PendingReport */
+        PendingReport: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pyq" | "card" | "digest" | "answer";
+            /** Target */
+            target: string;
+        };
         /** PersonalAction */
         PersonalAction: {
             /**
@@ -13442,6 +13505,25 @@ export interface components {
             notes: string[];
             /** Planned Minutes */
             planned_minutes: number;
+        };
+        /** PlatformStatus */
+        PlatformStatus: {
+            /** Limits */
+            limits: {
+                [key: string]: number;
+            };
+            /** Reports */
+            reports: components["schemas"]["PendingReport"][];
+            /** Today */
+            today: {
+                [key: string]: number;
+            };
+            /** Usage */
+            usage: components["schemas"]["UsageRow"][];
+            /** Versions */
+            versions: {
+                [key: string]: string;
+            };
         };
         /** Point */
         Point: {
@@ -17097,6 +17179,21 @@ export interface components {
             rechecked: number;
             snapshot: components["schemas"]["NoticeSnapshot"];
         };
+        /** UsageRow */
+        UsageRow: {
+            /** Calls */
+            calls: number;
+            /** Day */
+            day: string;
+            /** Hits */
+            hits: number;
+            /** Provider */
+            provider: string;
+            /** Task */
+            task: string;
+            /** Tokens */
+            tokens: number;
+        };
         /** Use */
         Use: {
             /** Confirmed */
@@ -17258,6 +17355,16 @@ export interface components {
             removed_dates: string[];
             /** Revision */
             revision: string;
+        };
+        /** WrongItem */
+        WrongItem: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pyq" | "card" | "digest" | "answer";
+            /** Target */
+            target: string;
         };
         /** Yesterday */
         Yesterday: {
@@ -28005,6 +28112,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Windows"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    platform_status_platform_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformStatus"];
+                };
+            };
+        };
+    };
+    report_wrong_platform_reports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WrongItem"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_fixed_platform_reports__report_id__fixed_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": boolean;
                 };
             };
             /** @description Validation Error */
