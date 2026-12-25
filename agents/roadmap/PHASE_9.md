@@ -33,7 +33,7 @@ Real-time AI speech, 'predicted UPSC marks'.
 |---|---|---|---|---|---|---|---|
 | WU-P09-001 | DAF form + analyzer | Structured DAF; per-line probable questions | sidecar interview, desktop | P4 accepted | scoped tests + manual check | planned | — |
 | WU-P09-002 | Interview room UI + question flow | Silent mode; timer; consent prompt | desktop | prev WU | scoped tests + manual check | planned | — |
-| WU-P09-003 | Vision metrics (MediaPipe Tasks JS) | Gaze/head pose/posture/hands; calibration step | desktop renderer | prev WU | scoped tests + manual check | planned | — |
+| WU-P09-003 | Vision metrics (MediaPipe Tasks JS) | Gaze/head pose/posture/hands; calibration step | desktop renderer + camera grant | prev WU | scoped tests + Electron camera smoke | ready-for-review | see Git history |
 | WU-P09-004 | Audio capture + whisper + prosody | Record -> faster-whisper CPU -> wpm/pauses/fillers/pitch | sidecar audio | prev WU | scoped tests + manual check | planned | — |
 | WU-P09-005 | Evaluator + report | Content rubric + metrics; practice score + range; timeline | sidecar interview | prev WU | scoped tests + manual check | planned | — |
 | WU-P09-006 | Home-state pack + opinion bank | Owner-verified facts; balanced pros/cons | sidecar + content | prev WU | scoped tests + manual check | planned | — |
@@ -50,6 +50,25 @@ No ASR, prosody, model download or scoring; P09-004 prerequisites and owner acce
 After building, run `node src/renderer/src/interview/interview-mic-smoke.mjs` from apps/desktop
 for the synthetic-device and disabled paths. Physical microphone verification on Windows remains open.
 Regression: twelve start/cancel cycles must leave no permission listeners before or after reload.
+
+### WU-P09-003 — Local camera estimates
+
+For owner review, save Google's [face](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task)
+and [pose lite](https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task)
+models with their original filenames together outside the repo. Set `JARVIS_VISION_DIR` to that absolute
+directory before launching. No automatic download; missing or mismatched SHA-256 disables capture.
+MediaPipe uses local WASM and requires WebGL for frame input; renderer CSP blocks external telemetry.
+
+Interview → Start text practice → allow camera → Calibrate camera. Hold a neutral position looking at
+the lens for five visible samples. Eye contact estimates iris and head alignment, upright posture uses
+shoulder slope and lateral lean, and fidget is the share of comparable samples with wrist motion over
+10% of shoulder width (gestures included). Head angles are current offsets, not a medical assessment.
+Stop and re-enable to recalibrate. No frames or results are saved.
+
+After desktop build, run `node e2e/interview-camera-smoke.mjs <absolute-feed.y4m>` from apps/desktop.
+For a reproducible static check set `STILL_FEED=1` and use
+`ffmpeg -loop 1 -i https://storage.googleapis.com/mediapipe-assets/woman_hands.jpg -vf crop=640:640:0:280,scale=480:480 -pix_fmt yuv420p -t 1 feed.y4m`.
+Linux smoke uses software WebGL. Physical Windows webcam accuracy and performance remain unverified.
 
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.
