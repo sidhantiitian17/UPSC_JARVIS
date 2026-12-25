@@ -18,7 +18,7 @@ def weekly_next_focus(conn: sqlite3.Connection, at: datetime, *, roster: Checked
     first = today - timedelta(days=6)
     start = datetime.combine(first, time.min).astimezone(UTC)
     active = conn.execute(
-        "select k.id,k.question_id from card k join question q on q.id=k.question_id "
+        "select k.id,k.question_id from practice_card k join question q on q.id=k.question_id "
         "where k.suspended=0 and q.status='active' and q.source='pyq' order by k.id"
     ).fetchall()
     current = {}

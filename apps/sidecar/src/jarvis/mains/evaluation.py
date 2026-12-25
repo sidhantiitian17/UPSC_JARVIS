@@ -20,7 +20,7 @@ from jarvis.db.migrate import transaction
 from jarvis.gate.questions import exact_quote
 from jarvis.llm.client import AIUnavailable
 from jarvis.llm.types import Message
-from jarvis.mains.answer_checks import AnswerChecks, Kind, check_answer, paragraphs
+from jarvis.mains.answer_checks import AnswerChecks, Kind, check_answer, paragraphs, sentences
 from jarvis.mains.essay import ESSAY_GUIDES
 from jarvis.mains.practice import PracticeConflict, get_attempt
 from jarvis.mains.rubric import MainsRubricOut, RubricCriterion, read_rubric, weighted_pct
@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     from jarvis.state import AppState
 
 TASKS: dict[Kind, str] = {"answer": "mains_eval", "essay": "essay_eval"}
-PROMPT_VERSION = "mains-eval-v1"
+PROMPT_VERSION = "mains-eval-v2"
 TIMEOUT = 120.0
 # UTF-8 bytes, so that a part in any script fits a small local model beside the prompt and the reply.
 PART_BYTES = 6000
@@ -112,9 +112,11 @@ _REMARK = (
     "You coach a UPSC Mains candidate on {what}. Give short, specific remarks on the introduction, body, "
     "conclusion, language, and on one place where a small diagram, map or table would help. For every "
     "remark copy `quote` character for character from the text, one phrase or sentence, and say in "
-    "`comment` what works or what to change and how. List under `doubtful_facts` the exact words of any "
-    "figure, date, law, name or event you are not sure about; do not say what the right fact is and do "
-    "not call it wrong. Never give marks or a score." + _DATA_RULE
+    "`comment` what works or what to change and how. Then read every sentence once more for its facts: "
+    "each figure, date, law, Article, name and event, and who does, heads or sets up what. List under "
+    "`doubtful_facts` the whole sentence, exactly as written, for each one that you are not sure about or "
+    "that does not match what you know; do not say what the right fact is and do not call it "
+    "wrong. Never give marks or a score." + _DATA_RULE
 )
 _RATE = (
     "You rate {what} for practice against a rubric. {reader} Rate each listed criterion from 0 to 4: "
@@ -264,6 +266,22 @@ def _place(dimension: RemarkDimension, quote: str, text: str) -> RemarkDimension
     return dimension
 
 
+def _whole_words(quote: str, part: str) -> str:
+    """A quote the model cut inside a word, widened to the word's edges."""
+    start = part.find(quote)
+    end = start + len(quote)
+    while start > 0 and part[start - 1].isalnum() and part[start].isalnum():
+        start -= 1
+    while end < len(part) and part[end].isalnum() and part[end - 1].isalnum():
+        end += 1
+    return part[start:end]
+
+
+def _whole_sentence(quote: str, part: str) -> str:
+    """A doubted fact is shown with its sentence, so the owner sees what to check."""
+    return next((s for s in sentences(part) if quote in s), quote)
+
+
 def checked_remarks(data: dict, part: str, text: str) -> tuple[list[Remark], list[FactFlag], int]:
     """What survives: exact quotes only, no marks, and no verdict on a fact. Also counts what was dropped."""
     remarks, facts, dropped = [], [], 0
@@ -271,8 +289,10 @@ def checked_remarks(data: dict, part: str, text: str) -> tuple[list[Remark], lis
         quote, comment = exact_quote(item["quote"], part), " ".join(item["comment"].split())
         if quote is None or _STATES_MARKS.search(comment):
             dropped += 1
-        elif _CALLS_IT_WRONG.search(comment):
-            facts.append(FactFlag(kind="claim", quote=quote, text=_FACT_TEXT["claim"]))
+            continue
+        quote = _whole_words(quote, part)
+        if _CALLS_IT_WRONG.search(comment):
+            facts.append(FactFlag(kind="claim", quote=_whole_sentence(quote, part), text=_FACT_TEXT["claim"]))
         else:
             remarks.append(
                 Remark(
@@ -287,11 +307,12 @@ def checked_remarks(data: dict, part: str, text: str) -> tuple[list[Remark], lis
         if quote is None:
             dropped += 1
         else:
-            facts.append(FactFlag(kind=item["kind"], quote=quote, text=_FACT_TEXT[item["kind"]]))
+            whole = _whole_sentence(_whole_words(quote, part), part)
+            facts.append(FactFlag(kind=item["kind"], quote=whole, text=_FACT_TEXT[item["kind"]]))
     return remarks, facts, dropped
 
 
-def _keep(remarks: list[Remark], facts: list[FactFlag]) -> tuple[list[Remark], list[FactFlag]]:
+def keep_remarks(remarks: list[Remark], facts: list[FactFlag]) -> tuple[list[Remark], list[FactFlag]]:
     kept: list[Remark] = []
     for dimension in _REMARK_DIMENSIONS:
         seen: dict[str, Remark] = {}
@@ -407,7 +428,7 @@ def evaluate(
         remarks += found
         facts += doubted
         dropped += lost
-    result.remarks, result.facts = _keep(remarks, facts)
+    result.remarks, result.facts = keep_remarks(remarks, facts)
     if unread and not stopped:
         result.notes.append(
             f"No remarks could be made on part {', '.join(map(str, unread))} of {len(parts)}."

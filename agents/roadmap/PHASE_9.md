@@ -98,5 +98,12 @@ The timeline retains at most 240 calibrated samples in memory; speech is a whole
 No devices means advice without a numeric score. Switching windows or questions clears results.
 Verify with desktop Vitest interview tests and both Electron smoke scripts above.
 
+### WU-P09-463 — M9.6 content in the M9.7 coaching report (ready-for-review)
+
+In Coaching report, explicitly save a draft or transcript for local checks, then request
+AI review separately. The shared answer review renders ContentScore v1 with evidence,
+independent of delivery. Editing or leaving detaches the review without deleting the saved copy.
+Verify with the interview profile and microphone Vitest suites.
+
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.

@@ -10,6 +10,7 @@ from jarvis.app import create_app
 from jarvis.current_affairs.digest import Headline, merge
 from jarvis.current_affairs.feeds import Entry
 from jarvis.current_affairs.service import insert_entries, remember_fetched, save_entries
+from jarvis.current_affairs.snapshot import TOPICS
 from jarvis.db.migrate import transaction
 from jarvis.llm import policy
 from jarvis.llm.types import ProviderResult
@@ -108,6 +109,7 @@ def titles(daily):
 def test_newest_day_in_india_is_the_default(app):
     assert app.daily() == {
         "day": None, "timezone": "Asia/Kolkata", "minutes": 35, "headline_count": 0, "stories": [],
+        "topics": list(TOPICS), "pasted": [],
         "weak_topics": [], "unlinked_relevant": 0, "ai_pending": 0, "notice": None,
     }  # fmt: skip
     app.news("Older bulletin", day="2026-12-20")
@@ -530,3 +532,27 @@ def test_busy_day_window_keeps_its_most_relevant_fifty(app):
         app.news(f"Minister visits town number {n}", hour=5)
     items = app.call("POST", "/reading", {"day": DAY}, 201)["items"]
     assert len(items) == 50 and items[0]["title"] == "Supreme Court hears petition"
+
+
+@pytest.mark.parametrize(
+    ("summary", "origin"), [(None, "owner_supplied_snapshot"), ("Brief", "publisher_feed")]
+)
+def test_related_headline_quarantine_preserves_origin(app, summary, origin):
+    ref = app.news("Supreme Court hears petition", summary)
+    assert app.call("POST", "/related", ref)["provenance"] == origin
+    body = {"kind": "digest", "target": ref["url"]}
+    report = app.client.post("/platform/reports", headers=H, json=body)
+    assert report.is_success
+    app.call("POST", "/related", ref, status=404)
+    assert app.client.post(f"/platform/reports/{report.json()['id']}/fixed", headers=H).is_success
+    assert app.call("POST", "/related", ref)["provenance"] == origin
+
+
+def test_report_digest_invalidates_open_quiz(app):
+    facts(app, 13)
+    quiz(app)
+    url = app.conn.execute("select json_extract(questions_json,'$[0].url') from ca_daily_quiz").fetchone()[0]
+    body = {"kind": "digest", "target": url}
+    assert app.client.post("/platform/reports", headers=H, json=body).is_success
+    assert app.call("GET", f"/daily/quiz?day={DAY}") is None
+    assert all(s["url"] != url for s in app.daily()["stories"])

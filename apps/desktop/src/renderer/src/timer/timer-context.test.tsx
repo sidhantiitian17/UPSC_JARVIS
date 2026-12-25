@@ -12,6 +12,7 @@ function Probe(): React.JSX.Element {
       <output aria-label="focused">{t.focusedSeconds}</output>
       <output aria-label="reason">{t.state.status === 'paused' ? t.state.reason : ''}</output>
       <button onClick={() => t.startFocus()}>start</button>
+      <button onClick={() => t.startFocus(40)}>start 40</button>
       <button onClick={() => t.pause()}>pause</button>
       <button onClick={() => t.resume()}>resume</button>
       <button onClick={() => t.stop()}>stop</button>
@@ -57,6 +58,13 @@ afterEach(() => {
 })
 
 describe('TimerProvider', () => {
+  it('runs a one-off length without waiting for saved settings', async () => {
+    bridge(0, 50)
+    await mount()
+    await act(async () => screen.getByText('start 40').click())
+    expect(out('clock')).toBe('40:00')
+  })
+
   it('uses the configured focus minutes and counts down', async () => {
     bridge(0, 25)
     await mount()

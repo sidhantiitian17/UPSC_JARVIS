@@ -25,6 +25,7 @@ import { ReviewSession } from '../review/review-session'
 import { PhoneRevisionExportPanel } from '../review/phone-revision-export-panel'
 import { localStudyDay } from '../today/daily-coach'
 import { DailyCoachCard } from '../today/daily-coach-card'
+import { ShutdownRitual } from '../today/shutdown-ritual'
 import { EveningPreview } from '../today/evening-preview'
 import { StartRitual } from '../today/start-ritual'
 import { StudyDesk } from '../today/study-desk'
@@ -68,10 +69,14 @@ function ProgressCard({ g }: { g: GameProgress }): React.JSX.Element {
     <Card className="flex flex-col gap-2">
       <h2 className="text-xl font-semibold">Level {g.level}</h2>
       <p>{g.xp_total} XP</p>
+      {(g.xp_spent ?? 0) > 0 && (
+        <p className="text-xs text-muted">{g.xp_spent} XP used for Focus overrides.</p>
+      )}
       {(g.legacy_xp_total ?? 0) > 0 && (
         <p className="text-xs text-muted">
-          Includes {g.legacy_xp_total} recorded historical XP. Only source-checked passes count
-          toward verified minutes and the current streak.
+          {(g.xp_spent ?? 0) > 0 ? 'Before Focus overrides:' : 'Includes'} {g.legacy_xp_total}{' '}
+          recorded historical XP. Only source-checked passes count toward verified minutes and the
+          current streak.
         </p>
       )}
       <div
@@ -268,7 +273,12 @@ export function TodayScreen(): React.JSX.Element {
     </Fragment>,
     <Fragment key="ritual">{data && waiting === null && <StartRitual />}</Fragment>,
     <Fragment key="evening">
-      {data && waiting === null && <EveningPreview onReview={() => setReviewing(true)} />}
+      {data && waiting === null && (
+        <>
+          <EveningPreview onReview={() => setReviewing(true)} />
+          <ShutdownRitual />
+        </>
+      )}
     </Fragment>,
     <Fragment key="loading">
       {data === undefined && (

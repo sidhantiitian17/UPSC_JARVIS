@@ -1,9 +1,9 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import type { NodeCoverage, SyllabusNode } from '../api/client'
 import { heatStatus } from './heat-status'
-import { SyllabusHeatmap } from './syllabus-heatmap'
+import { CheckedSyllabusHeatmap, SyllabusHeatmap } from './syllabus-heatmap'
 
 const node = (id: string, title: string, children: SyllabusNode[] = []): SyllabusNode => ({
   id,
@@ -69,4 +69,46 @@ it('shows every node with a letter, a legend and its details, reachable by keybo
   )
   await user.tab()
   expect(document.body).toHaveFocus() // one tab stop for the whole paper
+})
+
+const gate = vi.hoisted(() => ({
+  annotationsLocked: false,
+  privacyPending: false,
+  privacyUncertain: false,
+  privacyRevision: 0,
+  gateRevision: 0
+}))
+vi.mock('../gate/gate-host', () => ({ useGate: () => gate }))
+
+it('ignores a late response from the earlier privacy epoch', async () => {
+  type Reply = Awaited<ReturnType<typeof window.jarvis.api>>
+  let finish: (response: Reply) => void = () => undefined
+  const api = vi
+    .fn<typeof window.jarvis.api>()
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve
+        })
+    )
+    .mockResolvedValue({ status: 200, body: [] })
+  vi.stubGlobal('jarvis', { api })
+  const tree = [node('p', 'p')]
+  const view = render(<CheckedSyllabusHeatmap tree={tree} revision={0} />)
+  try {
+    gate.privacyPending = true
+    view.rerender(<CheckedSyllabusHeatmap tree={tree} revision={0} />)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    gate.privacyPending = false
+    gate.privacyRevision += 1
+    view.rerender(<CheckedSyllabusHeatmap tree={tree} revision={0} />)
+    await screen.findByText('Checked coverage is unavailable.')
+    await act(async () => finish({ status: 200, body: [cov('p', 100)[1]] }))
+    expect(screen.queryByRole('region', { name: 'Syllabus heatmap' })).not.toBeInTheDocument()
+  } finally {
+    view.unmount()
+    vi.unstubAllGlobals()
+    gate.privacyRevision = 0
+    gate.privacyPending = false
+  }
 })

@@ -19,7 +19,7 @@ from jarvis.pyq.provenance import (
     review_note,
 )
 from jarvis.pyq.review_binding import bound_source
-from jarvis.pyq.service import PyqError, get_question, has_official_paper, retire_practice_review
+from jarvis.pyq.service import PyqError, get_question, has_official_paper, reported, retire_practice_review
 from jarvis.pyq.trends import subject_of_node
 from jarvis.review.fsrs_service import create_or_lapse_card
 
@@ -44,6 +44,8 @@ def start(conn: sqlite3.Connection, qid: str) -> dict:
 
 
 def _start_locked(conn: sqlite3.Connection, qid: str, *, at: datetime | None = None) -> dict:
+    if reported(conn, qid):
+        raise PyqError("Reported question. Confirm the correction in Settings before practice.")
     pending = conn.execute(
         "select * from pyq_practice_attempt where pyq_id=? and outcome is null "
         "order by started_at desc, id desc limit 1",
@@ -121,7 +123,7 @@ def _finish_locked(
         outcome, choice = "expired", None
     else:
         q = get_question(conn, row["pyq_id"])
-        if question_revision(q) != row["revision"]:
+        if reported(conn, row["pyq_id"]) or question_revision(q) != row["revision"]:
             outcome, choice = "stale", None
         elif choice is None:
             outcome = "skipped"

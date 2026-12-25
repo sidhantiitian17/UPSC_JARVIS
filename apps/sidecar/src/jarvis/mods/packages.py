@@ -5,7 +5,8 @@ desktop's sandboxed frame. Everything lives under `<data dir>/mods`:
 
     drop/<id>/                 where a person or a bot puts a mod; never run from here
     installed/<id>/<digest>/   copies of the exact approved content (current and previous)
-    data/<id>.json             what the mod itself saved
+    data/<id>.<digest>.json    what that version of the mod saved; an update starts from a copy
+    data/<id>.json             saved before versions had their own file; only read
     state.json                 which version is current, what the owner allowed, safe mode
 """
 
@@ -491,6 +492,10 @@ class ModStore:
         target = store / package.digest
         try:
             _write_package(target, package.manifest, package)
+            own = self._data(mod_id, package.digest)
+            if old is not None and not own.exists():
+                # The old version keeps its file, so going back never meets data it cannot read.
+                _write(own, json.dumps(self._saved(mod_id, old.current.digest)))
         except OSError:
             raise ModError("The mods folder could not be written.", 503) from None
         if same:  # also repairs damaged files; the owner's choice for this content stands
@@ -554,7 +559,9 @@ class ModStore:
             self._save(self._put(state, mod_id, None))
             shutil.rmtree(self.root / "installed" / mod_id, ignore_errors=True)
             try:
-                self._data(mod_id).unlink(missing_ok=True)
+                self._shared_data(mod_id).unlink(missing_ok=True)
+                for path in (self.root / "data").glob(f"{mod_id}.*.json"):
+                    path.unlink(missing_ok=True)
             except OSError:
                 raise ModError("The mod was removed, but its saved data could not be deleted.") from None
             self._errors.pop(mod_id, None)
@@ -576,30 +583,40 @@ class ModStore:
 
     # --- what a mod saves --------------------------------------------------------------------
 
-    def _data(self, mod_id: str) -> Path:
+    def _data(self, mod_id: str, digest: str) -> Path:
+        return self.root / "data" / f"{mod_id}.{digest}.json"
+
+    def _shared_data(self, mod_id: str) -> Path:
         return self.root / "data" / f"{mod_id}.json"
+
+    def _saved(self, mod_id: str, digest: str) -> dict[str, JsonValue]:
+        path = self._data(mod_id, digest)
+        if not path.exists():
+            path = self._shared_data(mod_id)
+        try:
+            with path.open("rb") as handle:
+                values = json.loads(handle.read(MAX_STORAGE + 1))
+        except (OSError, ValueError):
+            return {}
+        return values if isinstance(values, dict) else {}
 
     def storage(self, mod_id: str) -> dict[str, JsonValue]:
         with self._lock:
-            self._allow_storage(mod_id)
-            try:
-                with self._data(mod_id).open("rb") as handle:
-                    values = json.loads(handle.read(MAX_STORAGE + 1))
-            except (OSError, ValueError):
-                return {}
-            return values if isinstance(values, dict) else {}
+            return self._saved(mod_id, self._allow_storage(mod_id).digest)
 
-    def _allow_storage(self, mod_id: str) -> None:
+    def _allow_storage(self, mod_id: str) -> Revision:
         try:
             revision, _ = self._running(mod_id)
         except ModError as error:
             raise ModError(str(error), 404 if error.status == 404 else 403) from None
         if "storage" not in revision.granted:
             raise ModError("This mod may not save data.", 403)
+        return revision
 
     def store(self, mod_id: str, key: str, value: JsonValue) -> dict[str, JsonValue]:
         with self._lock:
-            values = self.storage(mod_id)
+            digest = self._allow_storage(mod_id).digest
+            values = self._saved(mod_id, digest)
             values.pop(key, None)
             if value is not None:
                 values[key] = value
@@ -610,7 +627,7 @@ class ModStore:
             if len(text) > MAX_STORAGE:
                 raise ModError(f"A mod can save at most {MAX_STORAGE // 1024} KB.", 413)
             try:
-                _write(self._data(mod_id), text)
+                _write(self._data(mod_id, digest), text)
             except OSError:
                 raise ModError("The mods folder could not be written.", 503) from None
             return values

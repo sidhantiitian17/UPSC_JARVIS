@@ -18,7 +18,12 @@ const mainButton =
 const quietButton =
   'min-h-11 rounded-lg border border-line px-4 py-2 text-fg hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 
-type Rehearsal = { questions: PracticeQuestion[]; position: number }
+type Rehearsal = {
+  questions: PracticeQuestion[]
+  position: number
+  draft: string
+  revision: number
+}
 
 export function InterviewScreen(): React.JSX.Element {
   const [adaptive, setAdaptive] = useState(false)
@@ -38,7 +43,7 @@ export function InterviewScreen(): React.JSX.Element {
     event.preventDefault()
     const questions = buildPracticeQuestions(new FormData(event.currentTarget))
     setCleared(false)
-    setRehearsal({ questions, position: 0 })
+    setRehearsal({ questions, position: 0, draft: '', revision: 0 })
   }
 
   function finish(): void {
@@ -56,9 +61,9 @@ export function InterviewScreen(): React.JSX.Element {
         </p>
       </header>
       <p className="max-w-prose text-sm text-muted">
-        Original practice questions, not predictions. Rehearsal topics and drafts are not saved.
-        Classic and scripted practice stay local; optional model turns require explicit approval.
-        Leaving this screen discards them. No score is assigned.
+        Original practice questions, not predictions. Topics and drafts stay private unless you
+        explicitly save an answer for review. AI review needs a separate action. Leaving clears
+        unsaved practice, not saved answers.
       </p>
 
       <div>
@@ -108,6 +113,14 @@ export function InterviewScreen(): React.JSX.Element {
             <textarea
               key={rehearsal.position}
               id="interview-answer"
+              value={rehearsal.draft}
+              onChange={(event) =>
+                setRehearsal({
+                  ...rehearsal,
+                  draft: event.target.value,
+                  revision: rehearsal.revision + 1
+                })
+              }
               className={inputClass}
               rows={5}
               maxLength={2500}
@@ -120,13 +133,20 @@ export function InterviewScreen(): React.JSX.Element {
               limitation?
             </p>
           </div>
-          <AnswerPractice question={rehearsal.position} />
+          <AnswerPractice
+            question={rehearsal.position}
+            prompt={question.text}
+            draft={rehearsal.draft}
+            revision={rehearsal.revision}
+          />
           <div className="mt-5 flex flex-wrap gap-2">
             {rehearsal.position + 1 < rehearsal.questions.length && (
               <button
                 type="button"
                 className={mainButton}
-                onClick={() => setRehearsal({ ...rehearsal, position: rehearsal.position + 1 })}
+                onClick={() =>
+                  setRehearsal({ ...rehearsal, position: rehearsal.position + 1, draft: '' })
+                }
               >
                 Next question (clears draft)
               </button>

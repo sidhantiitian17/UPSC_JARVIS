@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -46,6 +47,8 @@ let notes: Record<string, unknown>[]
 let refuse: string | null
 let warning: string | null
 let pyqs: Record<string, unknown>
+let delayedRange: Promise<Record<string, unknown>> | undefined
+let user: ReturnType<typeof userEvent.setup>
 let api: ReturnType<typeof vi.fn<(req: Req) => Promise<{ status: number; body: unknown }>>>
 
 function serve(doc = DOC): void {
@@ -72,7 +75,7 @@ function serve(doc = DOC): void {
           { page: 6, seconds: 20, marks: 0 }
         ]
       })
-    if (path.startsWith(`${base}/pyqs`)) return ok(pyqs)
+    if (path.startsWith(`${base}/pyqs`)) return ok(delayedRange ? await delayedRange : pyqs)
     if (path === `${base}/vault`) return ok({ path: null, warning })
     if (path.startsWith(`${base}/highlights`)) {
       if (refuse) return { status: 409, body: { detail: refuse } }
@@ -92,15 +95,20 @@ const calls = (method: string, part: string): Req[] =>
   api.mock.calls.map(([req]) => req).filter((r) => r.method === method && r.path.includes(part))
 
 beforeEach(() => {
+  // Real user events without artificial per-keystroke timer scheduling. Each case owns its input state.
+  user = userEvent.setup({ delay: null })
   highlights = []
   notes = []
   refuse = null
   warning = null
+  delayedRange = undefined
   pyqs = {
     status: 'not-enough-data',
     questions: 0,
     topics: [],
     unverified_mappings: 0,
+    ambiguous_mappings: 0,
+    truncated: false,
     start_page: 4,
     end_page: 10
   }
@@ -109,6 +117,7 @@ beforeEach(() => {
   }
 })
 afterEach(() => {
+  document.getSelection()?.removeAllRanges()
   delete (window as unknown as { jarvis?: unknown }).jarvis
   delete (Range.prototype as Partial<Range>).getClientRects
 })
@@ -127,11 +136,18 @@ async function selectText(line: number, start: number, end: number): Promise<voi
   const range = document.createRange()
   range.setStart(node, start)
   range.setEnd(node, end)
-  act(() => {
-    document.getSelection()!.removeAllRanges()
-    document.getSelection()!.addRange(range)
-    document.dispatchEvent(new Event('selectionchange'))
-  })
+  // The selection is real; flush the application's 150ms debounce instead of racing a wall-clock timer.
+  vi.useFakeTimers()
+  try {
+    await act(async () => {
+      document.getSelection()!.removeAllRanges()
+      document.getSelection()!.addRange(range)
+      document.dispatchEvent(new Event('selectionchange'))
+      await vi.advanceTimersByTimeAsync(150)
+    })
+  } finally {
+    vi.useRealTimers()
+  }
 }
 
 describe('marks in the reader', () => {
@@ -139,8 +155,8 @@ describe('marks in the reader', () => {
     await open()
     await waitFor(() => expect(calls('GET', '/pages/4?')).toHaveLength(1))
     await selectText(1, 4, 17)
-    await userEvent.type(await screen.findByLabelText('Note (optional)'), 'Ask why')
-    await userEvent.click(screen.getByRole('button', { name: 'Highlight' }))
+    await user.type(await screen.findByLabelText('Note (optional)'), 'Ask why')
+    await user.click(screen.getByRole('button', { name: 'Highlight' }))
     const drawn = await screen.findByTestId('highlight-rect')
     expect(drawn).toHaveStyle({ left: '4px', width: '40px' })
     expect(calls('POST', '/highlights')[0].body).toEqual({
@@ -152,7 +168,7 @@ describe('marks in the reader', () => {
     })
     expect(screen.queryByRole('button', { name: 'Highlight' })).toBeNull()
     expect(screen.getByText('Ask why')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: /next page/i }))
+    await user.click(screen.getByRole('button', { name: /next page/i }))
     await waitFor(() => expect(screen.queryByTestId('highlight-rect')).toBeNull())
   })
 
@@ -161,8 +177,8 @@ describe('marks in the reader', () => {
     await waitFor(() => expect(calls('GET', '/pages/4?')).toHaveLength(1))
     refuse = 'These words were not found in the text of this PDF page.'
     await selectText(0, 4, 9)
-    await userEvent.type(await screen.findByLabelText('Note (optional)'), 'Mine')
-    await userEvent.click(screen.getByRole('button', { name: 'Highlight' }))
+    await user.type(await screen.findByLabelText('Note (optional)'), 'Mine')
+    await user.click(screen.getByRole('button', { name: 'Highlight' }))
     expect(await screen.findByText(refuse)).toBeInTheDocument()
     expect(screen.getByLabelText('Note (optional)')).toHaveValue('Mine')
   })
@@ -171,16 +187,16 @@ describe('marks in the reader', () => {
     highlights = [{ id: 'a', version: 1, page: 4, quote: 'met', occurrence: 0, note: '' }]
     warning = 'Your vault note was not updated.'
     await open()
-    await userEvent.click(await screen.findByRole('button', { name: 'Edit note: met' }))
-    await userEvent.type(screen.getByRole('textbox', { name: 'Note' }), 'New')
-    await userEvent.click(screen.getByRole('button', { name: 'Save note' }))
+    await user.click(await screen.findByRole('button', { name: 'Edit note: met' }))
+    await user.type(screen.getByRole('textbox', { name: 'Note' }), 'New')
+    await user.click(screen.getByRole('button', { name: 'Save note' }))
     await screen.findByRole('button', { name: 'Edit note: met' })
     expect(screen.getByText('New')).toBeInTheDocument()
     expect(screen.getByText(warning)).toBeInTheDocument()
     expect(calls('PUT', '/highlights/a')[0].body).toEqual({ version: 1, note: 'New' })
-    await userEvent.click(screen.getByRole('button', { name: 'Delete highlight: met' }))
+    await user.click(screen.getByRole('button', { name: 'Delete highlight: met' }))
     expect(calls('DELETE', '/highlights')).toHaveLength(0)
-    await userEvent.click(screen.getByRole('button', { name: /delete this highlight/i }))
+    await user.click(screen.getByRole('button', { name: /delete this highlight/i }))
     await waitFor(() => expect(screen.queryByTestId('highlight-rect')).toBeNull())
     expect(calls('DELETE', '/highlights/a')[0].body).toEqual({ version: 2 })
   })
@@ -217,7 +233,7 @@ describe('page strip', () => {
     expect(other).toHaveAttribute('data-heat', '1')
     expect(screen.getByText(/Time in this book: 12 min on 2 pages/)).toBeInTheDocument()
     cell.focus()
-    await userEvent.keyboard('{ArrowRight}{ArrowRight}{Enter}')
+    await user.keyboard('{ArrowRight}{ArrowRight}{Enter}')
     expect(screen.getByRole('spinbutton', { name: /page number/i })).toHaveValue(6)
   })
 })
@@ -225,8 +241,15 @@ describe('page strip', () => {
 describe('PYQs of a range', () => {
   it('says not enough data, then names topics for another range', async () => {
     await open()
+    expect(calls('POST', '/pyqs')).toHaveLength(0)
+    await user.click(await screen.findByRole('button', { name: 'Check linked PYQs' }))
     expect(await screen.findByText(/^Not enough data/)).toBeInTheDocument()
-    expect(calls('GET', '/pyqs')[0].path).toContain('start_page=4&end_page=10')
+    expect(calls('POST', '/pyqs')[0].body).toMatchObject({
+      start_page: 4,
+      end_page: 10,
+      confirmed: true,
+      book_sha256: createHash('sha256').update(BYTES).digest('hex')
+    })
     pyqs = {
       ...pyqs,
       status: 'linked',
@@ -238,12 +261,32 @@ describe('PYQs of a range', () => {
       ]
     }
     const last = screen.getByRole('spinbutton', { name: 'Last page of the range' })
-    await userEvent.clear(last)
+    await user.clear(last)
     expect(screen.getByText('Choose a page from 4 to 10.')).toBeInTheDocument()
-    await userEvent.type(last, '6')
+    await user.type(last, '6')
+    expect(screen.queryByText(/^Not enough data/)).not.toBeInTheDocument()
+    expect(calls('POST', '/pyqs')).toHaveLength(1)
+    pyqs.end_page = 6
+    await user.click(screen.getByRole('button', { name: 'Check linked PYQs' }))
     expect(
       await screen.findByText(/3 PYQs link here: Polity \(3\), Governance \(1\)\. 1 mapping/)
     ).toBeInTheDocument()
-    expect(calls('GET', '/pyqs').at(-1)!.path).toContain('start_page=4&end_page=6')
+    expect(calls('POST', '/pyqs').at(-1)!.body).toMatchObject({ start_page: 4, end_page: 6 })
+  })
+
+  it('discards an old lookup even when the range is changed back', async () => {
+    await open()
+    let finish!: (value: Record<string, unknown>) => void
+    delayedRange = new Promise((resolve) => {
+      finish = resolve
+    })
+    await user.click(await screen.findByRole('button', { name: 'Check linked PYQs' }))
+    expect(screen.getByText('Checking linked PYQs…')).toBeInTheDocument()
+    const last = screen.getByRole('spinbutton', { name: 'Last page of the range' })
+    await user.clear(last)
+    await user.type(last, '10')
+    await act(async () => finish(pyqs))
+    expect(screen.queryByText(/^Not enough data/)).not.toBeInTheDocument()
+    expect(calls('POST', '/pyqs')).toHaveLength(1)
   })
 })

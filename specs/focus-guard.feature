@@ -31,3 +31,9 @@ Feature: Focus Guard (opt-in, local)
     Given a stored sample whose time cannot be read
     Then the weekly summary still loads and leaves that sample out
     And a new sample with an unreadable time is refused
+
+  Scenario: Review the whole local day without expanding monitoring
+    When I request a local calendar date in Insights
+    Then I see 24 clock hours of category estimates only from opt-in Focus Guard samples
+    And duplicate five-second slots count once, with all gaps explicitly unobserved
+    And no app names, titles or URLs are returned and disabling the guard hides the view
