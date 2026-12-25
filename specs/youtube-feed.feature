@@ -33,6 +33,13 @@ Feature: The YouTube home that JARVIS prepares
     And a Short, or a video whose length cannot be read, does not open and the app says why
     And the bot cannot open a video id as music, where no lecture gate applies
 
+  Scenario: Turning Shorts off also holds for what is already open
+    Given Shorts are on and a YouTube video is open in the player
+    When the owner turns Shorts off
+    Then the video is hidden and silent at once while its length is read again
+    And a Short, or a video whose length cannot be read, is closed
+    And a long lecture goes on with its approval, and songs are not touched
+
   Scenario: The feed follows the owner's choices
     When a channel is no longer allowed or a topic is no longer in today's study
     Then its videos leave the feed at once, and yesterday's feed is never shown

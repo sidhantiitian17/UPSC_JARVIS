@@ -11,18 +11,17 @@ import type { MainExtension } from '../extensions'
 import { bounds, focusCSS, isolatedSession, shortsEnabled } from '../focus-guest'
 import { gates, LectureGate } from '../lecture-gate'
 import { registerPlayer } from '../player'
-import {
-  clearlyNotShort,
-  commands,
-  lengthScript,
-  resultScript,
-  searchUrl,
-  watchId,
-  watchUrl
-} from '../media-page'
+import { commands, resultScript, searchUrl, watchId, watchUrl } from '../media-page'
+import { mayPlay } from '../shorts-check'
 
-type WindowPlayer = Omit<DesktopPlayerApi, 'shorts'>
-type Track = { view: WebContentsView; source: PlayerSource; gate?: LectureGate; checked: boolean }
+type WindowPlayer = Omit<DesktopPlayerApi, 'shorts'> & { shortsOff(): Promise<void> }
+type Track = {
+  id: string
+  view: WebContentsView
+  source: PlayerSource
+  gate?: LectureGate
+  checked: boolean
+}
 type Pane = { source: PlayerSource; rect: Rectangle }
 
 function read<T>(view: WebContentsView, code: string): Promise<T> {
@@ -127,14 +126,8 @@ function create(window: BrowserWindow, session: () => Electron.Session): WindowP
   }
 
   /** The owner's Shorts setting holds for every way a video is opened. Unsure counts as a Short. */
-  async function shortsAllow(view: WebContentsView, id: string): Promise<boolean> {
-    if (shortsEnabled()) return true
-    for (let attempt = 0; attempt < 20 && current?.view === view; attempt++) {
-      const page = await read<Parameters<typeof clearlyNotShort>[0] | null>(view, lengthScript(id))
-      if (page) return clearlyNotShort(page)
-      await delay(200)
-    }
-    return false
+  function shortsAllow({ view, id }: Track): Promise<boolean> {
+    return mayPlay(view.webContents, id, shortsEnabled, () => current?.view === view)
   }
 
   return {
@@ -180,13 +173,13 @@ function create(window: BrowserWindow, session: () => Electron.Session): WindowP
           ? guest((address) => !!watchId(source, address))
           : guest((address) => watchId(source, address) === id, url)
       const gate = source === 'youtube' ? new LectureGate(view) : undefined
-      const track: Track = { source, view, gate, checked: source === 'music' }
+      const track: Track = { id, source, view, gate, checked: source === 'music' }
       current = track
       window.contentView.addChildView(view)
       show()
       try {
         await view.webContents.loadURL(url)
-        if (!track.checked && !(await shortsAllow(view, id))) {
+        if (!track.checked && !(await shortsAllow(track))) {
           if (current === track) stop()
           return null
         }
@@ -210,6 +203,13 @@ function create(window: BrowserWindow, session: () => Electron.Session): WindowP
     },
     async stop() {
       stop()
+    },
+    /** What is open was let in under the old setting, so it waits, hidden and silent, for a new check. */
+    async shortsOff() {
+      const track = current
+      if (!track?.gate || !track.checked) return // one that still opens is checked on its way in
+      const stays = await track.gate.hold(() => shortsAllow(track)).catch(() => false)
+      if (!stays && current === track) stop()
     }
   }
 }
@@ -229,9 +229,11 @@ const start: MainExtension = ({ handle }) => {
     return player
   }
   registerPlayer(get)
-  handle('shorts', (_window, value) =>
-    shortsEnabled(typeof value === 'boolean' ? value : undefined)
-  )
+  handle('shorts', (window, value) => {
+    const on = shortsEnabled(typeof value === 'boolean' ? value : undefined)
+    if (value === false) void get(window).shortsOff()
+    return on
+  })
   handle('search', (w, s, q) => get(w).search(s as PlayerSource, q as string))
   handle('open', (w, s, id) => get(w).open(s as PlayerSource, id as string))
   handle('display', (w, s, r) => get(w).display(s as PlayerSource, r as Rectangle | null))

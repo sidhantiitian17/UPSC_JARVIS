@@ -59,7 +59,7 @@ vi.mock('../focus-guest', () => ({
   bounds: (_: unknown, rect: unknown) => rect,
   focusCSS: () => '',
   isolatedSession: () => ({}),
-  shortsEnabled: () => setting.shorts
+  shortsEnabled: (value?: boolean) => (setting.shorts = value ?? setting.shorts)
 }))
 vi.mock('node:timers/promises', () => ({ default: { setTimeout: async () => {} } }))
 
@@ -72,6 +72,7 @@ const lecture = { seconds: 2400, text: 'Fundamental Rights explained' }
 let window: BrowserWindow
 let player: PlayerApi
 let display: (source: PlayerSource, rect: unknown) => Promise<void>
+let toggle: (on: boolean) => unknown
 
 beforeEach(() => {
   pages.length = views.length = 0
@@ -85,8 +86,17 @@ beforeEach(() => {
   const handlers = new Map<string, (...args: unknown[]) => unknown>()
   void start({ handle: (name: string, run: never) => handlers.set(name, run) } as never)
   display = async (source, rect) => void (await handlers.get('display')!(window, source, rect))
+  toggle = (on) => handlers.get('shorts')!(window, on)
   player = playerFor(window)
 })
+
+const pane = { x: 0, y: 0, width: 10, height: 10 }
+const short = { seconds: 40, text: 'Practice #shorts' }
+/** The owner approved the lecture on show, so it may play. */
+async function approve(): Promise<void> {
+  const reply = await gates.get(window)!.check(async () => ({ status: 200, body: true }) as never)
+  expect(reply).toBe('Approved')
+}
 
 it('opens a lecture of normal length, still locked', async () => {
   expect(await player.open('youtube', ID)).toMatchObject({ videoId: ID, locked: true })
@@ -157,4 +167,76 @@ it('has no next video for a lecture, and lets music go on', async () => {
   expect(pages[1].ran.join()).toContain('.click()')
   pages[1].move('https://music.youtube.com/watch?v=12345678901')
   expect(await player.nowPlaying()).toMatchObject({ source: 'music', videoId: '12345678901' })
+})
+
+it('stops an open Short when Shorts are turned off', async () => {
+  setting.shorts = true
+  about.value = short
+  await display('youtube', pane)
+  await player.open('youtube', ID)
+  await approve()
+  expect(views[0].visible).toBe(true)
+  expect(toggle(false)).toBe(false)
+  expect(views[0].visible).toBe(false) // at once, before the page has answered
+  expect(pages[0].muted).toBe(true)
+  await vi.waitFor(() => expect(pages[0].closed).toBe(true))
+  expect(await player.nowPlaying()).toBeNull()
+  expect(await player.play()).toBeNull()
+  expect(gates.get(window)).toBeUndefined()
+})
+
+it('stops a video of unknown length when Shorts are turned off', async () => {
+  setting.shorts = true
+  about.value = null
+  await player.open('youtube', ID)
+  toggle(false)
+  await vi.waitFor(() => expect(pages[0].closed).toBe(true))
+})
+
+it('lets an approved long lecture go on when Shorts are turned off', async () => {
+  setting.shorts = true
+  await display('youtube', pane)
+  await player.open('youtube', ID)
+  await approve()
+  toggle(false)
+  await vi.waitFor(() => expect(views[0].visible).toBe(true))
+  expect(pages[0]).toMatchObject({ closed: false, muted: false, loads: { length: 1 } })
+  expect(await player.play()).toMatchObject({ videoId: ID, locked: false })
+})
+
+it('lets songs go on when Shorts are turned off', async () => {
+  setting.shorts = true
+  await player.open('music', ID)
+  toggle(false)
+  await Promise.resolve()
+  expect(await player.nowPlaying()).toMatchObject({ source: 'music', locked: false })
+})
+
+it('goes by the newest setting when the switch is pressed again and again', async () => {
+  setting.shorts = true
+  about.value = short
+  await display('youtube', pane)
+  await player.open('youtube', ID)
+  await approve()
+  let finish: (page: unknown) => void = vi.fn()
+  about.value = new Promise((resolve) => (finish = resolve))
+  toggle(false)
+  toggle(true)
+  finish(short)
+  await vi.waitFor(() => expect(views[0].visible).toBe(true))
+  about.value = new Promise((resolve) => (finish = resolve))
+  toggle(false)
+  toggle(true)
+  toggle(false)
+  finish(short)
+  await vi.waitFor(() => expect(pages[0].closed).toBe(true))
+})
+
+it('does not play a Short that was still opening when Shorts were turned off', async () => {
+  setting.shorts = true
+  about.value = short
+  const opening = player.open('youtube', ID)
+  toggle(false)
+  expect(await opening).toBeNull()
+  expect(pages[0].closed).toBe(true)
 })

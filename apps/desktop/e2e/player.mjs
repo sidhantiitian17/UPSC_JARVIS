@@ -67,7 +67,23 @@ try {
         ).length
     )
   assert.equal(await shortsCount(), 1)
+  // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- native JS smoke
+  const openVideo = (id) =>
+    win.evaluate(async (video) => {
+      const player = window.jarvis.ext.player
+      return (await player.open('youtube', video))?.videoId ?? null
+    }, id)
+  // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- native JS smoke
+  const nowOpen = () =>
+    win.evaluate(async () => (await window.jarvis.ext.player.nowPlaying())?.videoId ?? null)
+  assert.equal(await openVideo('abcdefghijk'), 'abcdefghijk')
+  await win.evaluate(() => window.jarvis.ext.player.shorts(false))
+  await new Promise((done) => setTimeout(done, 1000))
+  assert.equal(await nowOpen(), 'abcdefghijk', 'a long lecture stays')
+  await win.evaluate(() => window.jarvis.ext.player.shorts(true))
+  assert.equal(await openVideo('shorts00001'), 'shorts00001')
   await toggle.click()
+  await win.waitForFunction(async () => !(await window.jarvis.ext.player.nowPlaying()))
   await win.getByRole('switch', { name: 'YouTube Shorts', checked: false }).waitFor()
   await win.getByRole('button', { name: 'YouTube Music', exact: true }).click()
   assert.equal(await shortsCount(), 0)

@@ -37,8 +37,9 @@ export class LectureGate {
   private epoch = 0
   private unlocked = false
   private fits = true
+  private held?: object
   get locked(): boolean {
-    return !this.unlocked
+    return !this.unlocked || !!this.held
   }
   constructor(private view: WebContentsView) {
     const page = view.webContents
@@ -48,6 +49,7 @@ export class LectureGate {
       this.epoch++
       this.id = id
       this.unlocked = false
+      this.held = undefined
       this.sync()
     }
     page.on('did-start-navigation', (event) => {
@@ -84,9 +86,20 @@ export class LectureGate {
   }
   sync(fits = this.fits): void {
     this.fits = fits
-    const blocked = !!this.id && !this.unlocked
+    const blocked = !!this.id && this.locked
     this.view.setVisible(fits && !blocked)
     this.view.webContents.setAudioMuted(blocked)
+  }
+  /** Hides and silences the video until `check` says it may stay. An approval is kept, not given. */
+  async hold(check: () => Promise<boolean>): Promise<boolean> {
+    const held = (this.held = {})
+    this.sync()
+    const stays = await check()
+    if (stays && this.held === held) {
+      this.held = undefined
+      this.sync()
+    }
+    return stays
   }
   async snapshot(): Promise<LecturePage | null> {
     const epoch = this.epoch
@@ -97,7 +110,7 @@ export class LectureGate {
     )
       return null
     const data = await this.read<Omit<LecturePage, 'id' | 'unlocked'>>(metadata)
-    return epoch === this.epoch ? { ...data, id: this.id, unlocked: this.unlocked } : null
+    return epoch === this.epoch ? { ...data, id: this.id, unlocked: !this.locked } : null
   }
   async check(api: ExtensionContext['api']): Promise<string> {
     const epoch = this.epoch
