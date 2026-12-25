@@ -36,6 +36,11 @@ import { mainsArchiveAssociationSmoke } from './mains-archive-association-smoke.
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const electronPath = createRequire(import.meta.url)('electron')
+const SCHEMA = Math.max(
+  ...readdirSync(path.resolve(root, '../sidecar/src/jarvis/db/migrations'))
+    .filter((name) => name.endsWith('.sql'))
+    .map((name) => Number.parseInt(name, 10))
+)
 const SCREENS = [
   'today',
   'study',
@@ -1443,9 +1448,9 @@ try {
     await restoreBtn.click()
     await win.getByText('New database restored').waitFor({ state: 'visible' })
     check(
-      'actual private backup and restore declares current schema 27',
+      `actual private backup and restore declares current schema ${SCHEMA}`,
       (await app.evaluate(({ dialog }) => dialog._smokeRestoreDetail))?.includes(
-        'format 1, schema 27,'
+        `format 1, schema ${SCHEMA},`
       ) === true
     )
 
