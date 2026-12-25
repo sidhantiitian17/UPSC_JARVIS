@@ -361,3 +361,17 @@ points before descending. This is a conservative path guard, not attestation
 against concurrent privileged filesystem writers or remote POSIX mounts.
 Synthetic Windows drive/reparse negatives and actual Linux filesystem link
 negatives passed; native Windows model loading is not yet verified.
+
+The first hosted Windows run exposed an important difference: Windows CRT
+exclusive creation (`Path.open('xb')`) can follow a dangling final symlink,
+even though it rejects an existing regular file. Prediction reports now use a
+portable final `lstat` precheck and kernel-level exclusive no-follow creation:
+POSIX `O_CREAT|O_EXCL|O_NOFOLLOW` (where available), and on Windows
+[`CreateFileW`](https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-createfilew)
+with `CREATE_NEW` and `FILE_FLAG_OPEN_REPARSE_POINT`. A returned Windows handle
+is checked via `FileAttributeTagInfo` before transfer to the CRT descriptor;
+reparse/directory or failed-conversion handles are closed without writing.
+The original Windows failing test is unchanged, and added tests simulate a
+late regular destination or dangling symlink between precheck and creation.
+This fixes the identified issue; the new hosted Windows run remains the
+platform acceptance gate (the Linux mocked API tests are not NTFS evidence).

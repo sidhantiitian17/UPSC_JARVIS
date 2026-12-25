@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import math
+import os
 import re
+import stat
 import statistics
 import struct
 import tempfile
@@ -93,13 +96,100 @@ def read_inputs(fixtures: Path) -> tuple[list[dict], list[dict], str, str]:
     return passages, queries, passage_sha, query_sha
 
 
+def _windows_new_fd(path: Path, kernel, last_error, win_error, convert) -> int:
+    """Win32 CREATE_NEW with final reparse processing disabled, not CRT exclusive open.
+
+    Injectable API bindings permit deterministic tests of flags and handle ownership
+    without pretending to run NTFS on Linux. The hosted Windows test is still required.
+    """
+    import ctypes
+
+    create = kernel.CreateFileW
+    create.argtypes = (
+        ctypes.c_wchar_p,
+        ctypes.c_uint32,
+        ctypes.c_uint32,
+        ctypes.c_void_p,
+        ctypes.c_uint32,
+        ctypes.c_uint32,
+        ctypes.c_void_p,
+    )
+    create.restype = ctypes.c_void_p
+    close = kernel.CloseHandle
+    close.argtypes = (ctypes.c_void_p,)
+    close.restype = ctypes.c_int
+    query = kernel.GetFileInformationByHandleEx
+    query.argtypes = (ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32)
+    query.restype = ctypes.c_int
+
+    class AttributeTag(ctypes.Structure):
+        _fields_ = [("attributes", ctypes.c_uint32), ("reparse_tag", ctypes.c_uint32)]
+
+    # GENERIC_WRITE|FILE_READ_ATTRIBUTES, no sharing, CREATE_NEW,
+    # FILE_ATTRIBUTE_NORMAL|FILE_FLAG_OPEN_REPARSE_POINT, non-inherited handle.
+    # https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-createfilew
+    handle = create(str(path), 0x40000080, 0, None, 1, 0x00200080, None)
+    if handle is None or handle == ctypes.c_void_p(-1).value:
+        code = last_error()
+        if code in (80, 183):  # ERROR_FILE_EXISTS / ERROR_ALREADY_EXISTS
+            raise FileExistsError(errno.EEXIST, "Prediction output already exists", str(path))
+        raise win_error(code)
+    try:
+        info = AttributeTag()
+        # FileAttributeTagInfo (9): refuse a returned reparse/directory handle before writing.
+        # https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-getfileinformationbyhandleex
+        if not query(handle, 9, ctypes.byref(info), ctypes.sizeof(info)):
+            raise win_error(last_error())
+        if info.attributes & (0x400 | 0x10):  # REPARSE_POINT or DIRECTORY
+            raise FileExistsError(errno.EEXIST, "Prediction output is not a fresh regular file", str(path))
+        # _open_osfhandle transfers ownership only on success.
+        fd = convert(handle, os.O_WRONLY | getattr(os, "O_BINARY", 0))
+        if type(fd) is not int or fd < 0:
+            raise OSError("Native report handle conversion failed")
+    except BaseException:
+        close(handle)
+        raise
+    return fd
+
+
+def _new_report_fd(path: Path) -> int:
+    if os.name == "nt":
+        import ctypes
+        import msvcrt
+
+        return _windows_new_fd(
+            path,
+            ctypes.WinDLL("kernel32", use_last_error=True),
+            ctypes.get_last_error,
+            ctypes.WinError,
+            msvcrt.open_osfhandle,
+        )
+    return os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+
+
 def write_predictions(out: Path, result: dict) -> str:
     """Create only a new report, even if the destination appears after the CLI check."""
     out = out.absolute()
     validate_local_path_spelling(str(out))
     canonical_local_path(out.parent, directory=True)
+    # lstat sees an existing dangling symlink, unlike exists(). The OS-level exclusive
+    # no-follow create below is still necessary if a target appears after this check.
+    try:
+        out.lstat()
+    except FileNotFoundError:
+        pass
+    else:
+        raise FileExistsError(errno.EEXIST, "Prediction output already exists", str(out))
     raw = (json.dumps(result, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
-    with out.open("xb") as stream:
+    fd = _new_report_fd(out)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError("Prediction output is not a regular file")
+        stream = os.fdopen(fd, "wb")
+    except BaseException:
+        os.close(fd)
+        raise
+    with stream:
         stream.write(raw)
     return sha256(raw).hexdigest()
 
