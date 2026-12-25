@@ -99,9 +99,19 @@ function Request({ job, busy, act }: { job: Job; busy: boolean; act: Act }): Rea
             : job.mod_id
               ? `Change to the mod ${job.mod_id}`
               : 'New mod'}
-          {job.steps > 0 && ` · ${job.steps} file steps`}
           {job.refused > 0 && ` · ${job.refused} attempts outside its folder or tools refused`}
         </p>
+        {job.steps > 0 && (
+          <div className="flex flex-col gap-1">
+            <progress
+              aria-label="Steps used"
+              className="h-2 w-full"
+              value={job.steps}
+              max={job.max_steps}
+            />
+            <p className="text-xs text-muted">{`${job.steps} of ${job.max_steps} steps`}</p>
+          </div>
+        )}
         {job.message && (
           <p role={working ? 'status' : undefined} className="text-sm wrap-anywhere">
             {job.message}

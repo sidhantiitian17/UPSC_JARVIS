@@ -23,6 +23,7 @@ const job = (more: Partial<Job> = {}): Job => ({
   created_at: '2026-12-24T10:00:00Z',
   destination: null,
   steps: 0,
+  max_steps: 80,
   refused: 0,
   result_mod: null,
   files: [],
@@ -122,6 +123,15 @@ it('follows a running request, can cancel it and shows how it ended', async () =
   await act(() => vi.advanceTimersByTimeAsync(1600))
   expect(screen.getByText('You cancelled it.')).toBeInTheDocument()
   expect(screen.getByText(/2 attempts outside its folder/)).toBeInTheDocument()
+})
+
+it('shows how far a running request has got, out of the step limit', async () => {
+  await show([job({ state: 'running', message: 'OpenCode is working.', steps: 12, startable: false })], {
+    busy: true
+  })
+  const bar = screen.getByRole<HTMLProgressElement>('progressbar', { name: 'Steps used' })
+  expect([bar.value, bar.max]).toEqual([12, 80])
+  expect(screen.getByText('12 of 80 steps')).toBeInTheDocument()
 })
 
 it('sends a finished mod to the normal install flow', async () => {

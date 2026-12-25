@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { SettingsScreen } from './settings-screen'
+import { LocaleProvider } from '../i18n/locale-context'
 
 type Provider = {
   name: string
@@ -181,6 +182,39 @@ afterEach(() => {
 })
 
 describe('Settings screen', () => {
+  it('switches the translated settings labels without mutating a long original folder path', async () => {
+    const path = '/data/' + 'मूलFolderName'.repeat(20)
+    const { api } = setup({ picked: path })
+    const view = render(
+      <LocaleProvider locale="en">
+        <SettingsScreen />
+      </LocaleProvider>
+    )
+    expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: /choose library folder/i }))
+    const originalPath = await screen.findByText(path)
+    expect(originalPath).toHaveClass('wrap-anywhere')
+    view.rerender(
+      <LocaleProvider locale="hi">
+        <SettingsScreen />
+      </LocaleProvider>
+    )
+    expect(screen.getByRole('heading', { name: 'सेटिंग्स' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'फ़ोल्डर' })).toBeInTheDocument()
+    expect(screen.getByText(path)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'AI प्रदाता' })).toBeInTheDocument()
+    view.rerender(
+      <LocaleProvider locale="en">
+        <SettingsScreen />
+      </LocaleProvider>
+    )
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument()
+    expect(screen.getByText(path)).toBeInTheDocument()
+    expect(
+      api.mock.calls.filter(([r]) => r.method === 'PUT' && r.path === '/settings')
+    ).toHaveLength(1)
+  })
+
   it('groups the intended study brain and its controls in an honest setup order', async () => {
     const { api } = setup()
     render(<SettingsScreen />)

@@ -100,7 +100,17 @@ export async function modsLocaleSmoke(win, check) {
             .isVisible())
   )
   await hindi.getByRole('link', { name: 'अध्ययन', exact: true }).click()
-  await win.getByRole('button', { name: 'Open e2e-polity' }).click()
+  const studyHeading = win.getByRole('heading', { name: 'अध्ययन', exact: true })
+  await studyHeading.waitFor()
+  const originalBook = win.getByRole('button', { name: 'e2e-polity खोलें', exact: true })
+  await originalBook.waitFor()
+  check(
+    'native Hindi library controls preserve the original source title',
+    (await studyHeading.isVisible()) &&
+      (await originalBook.textContent()) === 'e2e-polity' &&
+      (await win.evaluate(() => location.hash)) === '#/study'
+  )
+  await originalBook.click()
   await win.getByRole('region', { name: 'PDF page viewer' }).waitFor()
   const readerPage = win.getByRole('spinbutton', { name: 'पृष्ठ संख्या', exact: true })
   const readerFit = win.getByRole('button', { name: 'चौड़ाई फ़िट करें', exact: true })

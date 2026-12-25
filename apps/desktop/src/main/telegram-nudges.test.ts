@@ -67,6 +67,33 @@ afterEach(() => {
 })
 
 describe('telegram phone nudges (M13.8)', () => {
+  it('sends nothing while the offline switch is on or cannot be checked (M16.6)', async () => {
+    const fake = await startFakeTelegram()
+    const { store } = tempStore()
+    let answer: () => Promise<boolean> = async () => true
+    const service = createTelegramNudgeService({
+      secretStore: store,
+      apiBase: fake.url,
+      initial: { enabled: true, chatId: '12345' },
+      isOffline: () => answer()
+    })
+    service.setToken(FAKE_TOKEN)
+    const mcq = { question: 'Q?', options: ['a', 'b'], correctOptionId: 0 }
+
+    expect(await service.sendPlan([])).toEqual({ ok: false, reason: 'offline' })
+    expect(await service.sendQuickMcq(mcq)).toEqual({ ok: false, reason: 'offline' })
+    answer = async () => {
+      throw new Error('sidecar down')
+    }
+    expect(await service.sendPlan([])).toEqual({ ok: false, reason: 'offline' })
+    expect(fake.requests).toEqual([])
+
+    answer = async () => false
+    expect(await service.sendPlan([])).toEqual({ ok: true })
+    expect(fake.requests).toHaveLength(1)
+    await fake.close()
+  })
+
   it('defaults off and fails closed on invalid settings', () => {
     expect(normalizeTelegramNudgeSettings(undefined)).toEqual({ enabled: false, chatId: null })
     expect(normalizeTelegramNudgeSettings({ enabled: 'yes', chatId: 'abc' })).toEqual({

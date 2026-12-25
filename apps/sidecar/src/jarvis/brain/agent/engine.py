@@ -119,6 +119,8 @@ def resolve(state: AppState, config: Config) -> Resolved:
         return Resolved(None, False, found)
     if reason := state.ai_policy.blocked():
         return Resolved(found, False, REASONS[reason])
+    if found.online and state.ai_policy.offline():
+        return Resolved(found, False, REASONS["offline"])
     if found.online and config.consent_digest != found.digest(config.share_text):
         return Resolved(found, False, "Read and accept what is sent before the agent can use this AI.")
     return Resolved(found, True, None)

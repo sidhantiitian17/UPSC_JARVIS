@@ -51,6 +51,7 @@ export type NudgeSendResult =
       ok: false
       reason:
         | 'disabled'
+        | 'offline'
         | 'missing_token'
         | 'missing_chat_id'
         | 'invalid_payload'
@@ -107,12 +108,15 @@ export function createTelegramNudgeService({
   secretStore,
   fetchImpl = fetch,
   apiBase = DEFAULT_API_BASE,
-  initial
+  initial,
+  isOffline = async () => false
 }: {
   secretStore: SecretStoreLike
   fetchImpl?: typeof fetch
   apiBase?: string
   initial?: unknown
+  /** The app's offline switch (M16.6). A check that fails counts as offline. */
+  isOffline?: () => Promise<boolean>
 }): {
   getStatus: () => TelegramNudgeStatus
   updateSettings: (next: unknown) => TelegramNudgeStatus
@@ -140,6 +144,7 @@ export function createTelegramNudgeService({
     if (!settings.chatId) return { ok: false, reason: 'missing_chat_id' }
     const token = readToken()
     if (!token) return { ok: false, reason: 'missing_token' }
+    if (await isOffline().catch(() => true)) return { ok: false, reason: 'offline' }
     try {
       const res = await fetchImpl(`${base}/bot${token}/${method}`, {
         method: 'POST',

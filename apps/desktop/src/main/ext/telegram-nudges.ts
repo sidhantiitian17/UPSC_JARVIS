@@ -17,7 +17,12 @@ const register: MainExtension = ({ handle, api }) => {
 
   const service = createTelegramNudgeService({
     secretStore,
-    initial: prefs
+    initial: prefs,
+    isOffline: async () => {
+      const res = await api({ method: 'GET', path: '/study-ai' })
+      const body = res.body as { offline?: unknown } | null
+      return res.status !== 200 || body?.offline !== false
+    }
   })
 
   const loadBlocks = async (): Promise<PlanNudgeBlock[]> => {

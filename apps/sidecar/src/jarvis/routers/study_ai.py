@@ -64,6 +64,8 @@ def build_router(state: AppState) -> APIRouter:
         blocked = policy.blocked_reason(data)
         if blocked:
             status = policy.REASONS[blocked]
+        elif data.offline:
+            status = policy.REASONS["offline"]
         elif online:
             status = "Online study AI is on. A model on this computer is tried first."
         elif data.mode == "online":
@@ -76,7 +78,7 @@ def build_router(state: AppState) -> APIRouter:
             mode=data.mode,
             offline=data.offline,
             online_ready=online,
-            consent_needed=data.mode == "online" and not online and not blocked,
+            consent_needed=data.mode == "online" and not online and not blocked and not data.offline,
             status=status,
             notice=ConsentNotice(
                 digest=state.ai_policy.consent_digest(),

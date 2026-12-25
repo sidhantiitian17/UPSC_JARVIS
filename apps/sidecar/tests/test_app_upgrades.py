@@ -298,6 +298,18 @@ def test_a_run_cut_off_by_closing_the_app_can_be_started_again(ready):
     assert ready.data.is_dir()  # a path this service did not make is never deleted
 
 
+def test_a_job_reports_how_far_it_has_got_out_of_the_step_limit(ready):
+    from jarvis.brain.upgrades.opencode import MAX_STEPS
+
+    ready.ask()
+    path = ready.data / "upgrades" / "state.json"
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    saved["jobs"][0].update(state="running", steps=12, workspace=str(ready.data))
+    path.write_text(json.dumps(saved), encoding="utf-8")
+    job = service.UpgradeService(ready.state).view().jobs[0]
+    assert (job.steps, job.max_steps) == (12, MAX_STEPS)
+
+
 # --- A mod -------------------------------------------------------------------------------------------
 
 

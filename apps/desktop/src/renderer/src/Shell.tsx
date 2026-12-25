@@ -15,6 +15,7 @@ import { Button } from './components/ui/button'
 import { SCREEN_META } from './screens'
 import { cn } from './lib/utils'
 import { ProactiveBriefBanner } from './today/proactive-brief-banner'
+import { OfflineBanner } from './components/offline-banner'
 import { ModSlot } from './mods/mod-frame'
 import { AgentProvider } from './agent/agent-context'
 import { AgentWakeCard } from './agent/agent-wake-card'
@@ -125,6 +126,7 @@ export function Shell(): React.JSX.Element {
       >
         <SidecarStatus />
         <MiniPlayer />
+        <OfflineBanner />
         <ProactiveBriefBanner />
         <AgentWakeCard />
         <BreakAfterGate gateRevision={gate.gateRevision} restudy={gate.readerRequest !== null} />
