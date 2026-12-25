@@ -9085,6 +9085,24 @@
         "title": "Forecast",
         "type": "object"
       },
+      "FoundationTopic": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "FoundationTopic",
+        "type": "object"
+      },
       "Frame": {
         "properties": {
           "digest": {
@@ -28202,6 +28220,105 @@
         "title": "TopicIn",
         "type": "object"
       },
+      "TopicLink": {
+        "properties": {
+          "needs": {
+            "$ref": "#/components/schemas/FoundationTopic"
+          },
+          "paper": {
+            "$ref": "#/components/schemas/FoundationTopic"
+          },
+          "state": {
+            "enum": [
+              "suggested",
+              "confirmed",
+              "own",
+              "rejected"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "topic": {
+            "$ref": "#/components/schemas/FoundationTopic"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "required": [
+          "topic",
+          "needs",
+          "paper",
+          "why",
+          "state"
+        ],
+        "title": "TopicLink",
+        "type": "object"
+      },
+      "TopicLinkIn": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "confirm",
+              "reject",
+              "undo",
+              "add"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "node": {
+            "description": "The earlier topic",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Node",
+            "type": "string"
+          },
+          "topic": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic",
+          "node",
+          "decision"
+        ],
+        "title": "TopicLinkIn",
+        "type": "object"
+      },
+      "TopicLinks": {
+        "properties": {
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/TopicLink"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "undecided": {
+            "title": "Undecided",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "links",
+          "undecided"
+        ],
+        "title": "TopicLinks",
+        "type": "object"
+      },
       "TopicRecoveryCommitted": {
         "additionalProperties": false,
         "properties": {
@@ -36275,6 +36392,66 @@
         "summary": "Get Summary",
         "tags": [
           "focus"
+        ]
+      }
+    },
+    "/foundations/links": {
+      "get": {
+        "operationId": "read_links_foundations_links_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicLinks"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Links",
+        "tags": [
+          "foundations"
+        ]
+      },
+      "post": {
+        "operationId": "decide_link_foundations_links_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TopicLinkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicLinks"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Link",
+        "tags": [
+          "foundations"
         ]
       }
     },

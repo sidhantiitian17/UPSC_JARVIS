@@ -1261,6 +1261,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/foundations/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Links */
+        get: operations["read_links_foundations_links_get"];
+        put?: never;
+        /** Decide Link */
+        post: operations["decide_link_foundations_links_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/gamification/progress": {
         parameters: {
             query?: never;
@@ -10325,6 +10343,13 @@ export interface components {
             /** Projected Verified Hours */
             projected_verified_hours: number;
         };
+        /** FoundationTopic */
+        FoundationTopic: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+        };
         /** Frame */
         Frame: {
             /** Digest */
@@ -16860,6 +16885,41 @@ export interface components {
             /** Topic Id */
             topic_id: string;
         };
+        /** TopicLink */
+        TopicLink: {
+            needs: components["schemas"]["FoundationTopic"];
+            paper: components["schemas"]["FoundationTopic"];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "suggested" | "confirmed" | "own" | "rejected";
+            topic: components["schemas"]["FoundationTopic"];
+            /** Why */
+            why: string | null;
+        };
+        /** TopicLinkIn */
+        TopicLinkIn: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "confirm" | "reject" | "undo" | "add";
+            /**
+             * Node
+             * @description The earlier topic
+             */
+            node: string;
+            /** Topic */
+            topic: string;
+        };
+        /** TopicLinks */
+        TopicLinks: {
+            /** Links */
+            links: components["schemas"]["TopicLink"][];
+            /** Undecided */
+            undecided: number;
+        };
         /** TopicRecoveryCommitted */
         TopicRecoveryCommitted: {
             /** Added Dates */
@@ -20974,6 +21034,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FocusSummaryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_links_foundations_links_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicLinks"];
+                };
+            };
+        };
+    };
+    decide_link_foundations_links_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TopicLinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicLinks"];
                 };
             };
             /** @description Validation Error */
