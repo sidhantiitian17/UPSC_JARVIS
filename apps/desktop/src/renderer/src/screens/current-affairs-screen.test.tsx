@@ -10,6 +10,7 @@ const SOURCE = {
   role: 'news',
   licence_note: 'Read the policy first.',
   live: {
+    approved: true,
     enabled: false,
     last_attempt: null as string | null,
     last_success: null as string | null,
@@ -303,7 +304,7 @@ describe('Current Affairs desktop route', () => {
   it('shows headlines fetched on request with the publisher summary and their origin', async () => {
     const api = setup({ liveOn: true })
     const user = userEvent.setup()
-    expect(await screen.findByText(/checked once a day\.$/i)).toBeVisible()
+    expect(await screen.findByText(/checked only when you choose Check now\.$/i)).toBeVisible()
     expect(screen.queryByText(/no automatic downloads/i)).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Check now' }))
     expect(await screen.findByRole('link', { name: ENTRY.title })).toBeVisible()
@@ -313,7 +314,7 @@ describe('Current Affairs desktop route', () => {
     expect(api).toHaveBeenCalledWith({
       method: 'POST',
       path: '/current-affairs/fetch',
-      body: {}
+      body: { opt_in: true }
     })
   })
 

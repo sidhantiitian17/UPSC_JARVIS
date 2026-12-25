@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 from jarvis.current_affairs import passage
 from jarvis.current_affairs.feeds import BILL_NAME, Entry, Source, canonical_article_url
+from jarvis.current_affairs.origin import PROVENANCE_SQL, Provenance
 from jarvis.current_affairs.related import HeadlineRef
 from jarvis.current_affairs.service import IST, insert_entries, load_setting, save_setting
 from jarvis.library import annotations
@@ -206,7 +207,7 @@ class TrackedHeadline(_Mark):
     source_name: str
     title: str
     published_at: str
-    provenance: Literal["owner_supplied_snapshot"] = "owner_supplied_snapshot"
+    provenance: Provenance
     classification: Literal["owner-labelled"] = "owner-labelled"
     due: bool
     bill_source_current: bool | None = None
@@ -340,7 +341,8 @@ def _identity(sources: dict[str, Source], ref: HeadlineRef) -> tuple[Source, str
 
 def _headline(conn: sqlite3.Connection, source: Source, key: str) -> sqlite3.Row | None:
     return conn.execute(
-        "select title,url,published_at from current_affairs_entry where source_id=? and url_key=?",
+        f"select title,url,published_at,{PROVENANCE_SQL} from current_affairs_entry e "
+        "where source_id=? and url_key=?",
         (source.id, key),
     ).fetchone()
 
@@ -348,7 +350,7 @@ def _headline(conn: sqlite3.Connection, source: Source, key: str) -> sqlite3.Row
 def _bill_source_digest(source: Source, row: sqlite3.Row) -> str:
     return hashlib.sha256(
         json.dumps(
-            ["ca-bill-observation-v1", source.id, dict(row)],
+            ["ca-bill-observation-v1", source.id, {k: row[k] for k in ("title", "url", "published_at")}],
             sort_keys=True,
             separators=(",", ":"),
             ensure_ascii=True,
