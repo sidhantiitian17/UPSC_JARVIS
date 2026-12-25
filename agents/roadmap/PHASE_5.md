@@ -60,3 +60,7 @@ Essay and Ethics modules (Phase 10), interview.
 
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.
+
+### WU-P05-001a — Delayed rubric load (ready-for-review)
+
+- Reproduced the missing Question focus input on Windows by holding the rubric response until the heading rendered. Waiting for the input passed ten consecutive runs with the delayed response.

@@ -387,3 +387,10 @@ it('refuses inspection metadata without the current schema', async () => {
   const client = createRestoreClient({ ...options, fetchImpl })
   expect(await client.inspect(ARCHIVE)).toEqual({ kind: 'error' })
 })
+
+it('rejects a newer schema before asking for a destination', async () => {
+  const d = deps()
+  d.inspect.mockResolvedValue({ kind: 'preview', preview: { ...preview, schema_version: 28 } })
+  expect(await createRestoreFlow(d)('window')).toEqual({ kind: 'invalid' })
+  expect(d.chooseOutput).not.toHaveBeenCalled()
+})

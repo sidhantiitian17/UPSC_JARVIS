@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { OpinionBank } from '../opinions/opinion-bank'
+import { InterviewMic } from '../interview/interview-mic'
 import { HomeStateInterviewPack } from '../interview/home-state-pack'
 import { AdaptiveInterviewPanel } from '../interview/adaptive-panel'
 import {
@@ -50,8 +51,8 @@ export function InterviewScreen(): React.JSX.Element {
       <header>
         <h1 className="text-3xl font-semibold tracking-tight">Interview Room</h1>
         <p className="mt-1 max-w-prose text-muted">
-          Rehearse a written answer before saying it aloud on your own. No microphone or camera is
-          used.
+          No microphone or camera is used by default. Start text practice to type or optionally
+          record a private spoken answer.
         </p>
       </header>
       <p className="max-w-prose text-sm text-muted">
@@ -119,6 +120,7 @@ export function InterviewScreen(): React.JSX.Element {
               limitation?
             </p>
           </div>
+          <InterviewMic question={rehearsal.position} />
           <div className="mt-5 flex flex-wrap gap-2">
             {rehearsal.position + 1 < rehearsal.questions.length && (
               <button

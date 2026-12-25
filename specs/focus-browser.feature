@@ -1,0 +1,26 @@
+Feature: Read one study page inside Focus Browser
+  Scenario: Open a study page
+    When I explicitly open an HTTPS URL
+    Then the page fits the reading pane in an isolated in-memory session
+    And it has no app bridge, Node, popup, download or permission access
+    And closing or leaving destroys the view
+
+  Scenario: Reject unsafe input
+    When I submit a local or non-HTTPS address
+    Then no page opens and I can correct the address
+
+  Scenario: Watch a lecture without distractions
+    When I submit a YouTube Shorts URL or navigate to one within a page
+    Then no Shorts page remains open
+    And YouTube Shorts links, home feeds and related videos are hidden but lectures remain visible
+
+  Scenario: Block ads without weakening isolation
+    When a page requests an ad from DoubleClick
+    Then Ghostery blocks it even if list refresh fails
+    And I can pause ad filtering for incompatible sites without disabling Shorts protection
+
+  Scenario: Spend a break
+    When I start a five minute free browsing break
+    Then I can open Shorts but not local addresses
+    And the page closes after five minutes
+    And I cannot spend another break for 25 minutes even if I quit and reopen the app
