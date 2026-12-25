@@ -68,7 +68,7 @@ export function ScannedBookOcr({
                 unit: 'pages',
                 closeBehavior: 'resumes'
               })
-            } else if (running && next.status !== 'running') {
+            } else if (running) {
               dispatchBackgroundTask({
                 id: `ocr:${id}`,
                 kind: 'ocr',
