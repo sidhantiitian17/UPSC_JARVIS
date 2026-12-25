@@ -12,7 +12,7 @@ import { bounds, focusCSS, isolatedSession, shortsEnabled } from '../focus-guest
 import { gates, LectureGate } from '../lecture-gate'
 import { registerPlayer } from '../player'
 import { commands, resultScript, searchUrl, watchId, watchUrl } from '../media-page'
-import { mayPlay } from '../shorts-check'
+import { mayPlay, shortsTurnedOff } from '../shorts-check'
 
 type WindowPlayer = Omit<DesktopPlayerApi, 'shorts'> & { shortsOff(): Promise<void> }
 type Track = {
@@ -230,7 +230,10 @@ const start: MainExtension = ({ handle }) => {
   registerPlayer(get)
   handle('shorts', (window, value) => {
     const on = shortsEnabled(typeof value === 'boolean' ? value : undefined)
-    if (value === false) void get(window).shortsOff()
+    if (value === false) {
+      void get(window).shortsOff()
+      void shortsTurnedOff()
+    }
     return on
   })
   handle('search', (w, s, q) => get(w).search(s as PlayerSource, q as string))

@@ -65,6 +65,7 @@ vi.mock('../focus-guest', () => ({
 vi.mock('node:timers/promises', () => ({ default: { setTimeout: async () => {} } }))
 
 import start from './player'
+import { onShortsOff } from '../shorts-check'
 import { gates } from '../lecture-gate'
 import { playerFor } from '../player'
 
@@ -168,6 +169,16 @@ it('has no next video for a lecture, and lets music go on', async () => {
   expect(pages[1].ran.join()).toContain('.click()')
   pages[1].move('https://music.youtube.com/watch?v=12345678901')
   expect(await player.nowPlaying()).toMatchObject({ source: 'music', videoId: '12345678901' })
+})
+
+it('tells every other video surface when Shorts are turned off', async () => {
+  const heard = vi.fn(async () => {})
+  onShortsOff(heard)
+  setting.shorts = true
+  await toggle(false)
+  expect(heard).toHaveBeenCalledTimes(1)
+  await toggle(true)
+  expect(heard).toHaveBeenCalledTimes(1)
 })
 
 it('stops an open Short when Shorts are turned off', async () => {

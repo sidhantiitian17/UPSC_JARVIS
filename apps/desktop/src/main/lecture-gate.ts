@@ -108,6 +108,15 @@ export class LectureGate {
     }
     return stays
   }
+  /** An approved video waits, hidden and silent, until the new setting lets it in again. */
+  async shortsOff(): Promise<boolean> {
+    const page = this.view.webContents
+    const id = this.id
+    // A locked video does not play, and checking it asks the setting again.
+    if (!id || !this.unlocked) return true
+    const same = (): boolean => this.id === id && !page.isDestroyed()
+    return this.hold(async () => (await mayPlay(page, id, this.shortsOn, same)) || !same())
+  }
   async snapshot(): Promise<LecturePage | null> {
     const epoch = this.epoch
     if (

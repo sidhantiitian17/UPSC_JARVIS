@@ -58,3 +58,11 @@ Feature: Read one study page inside Focus Browser
     And Next works for music only, which may go on to the next song
     And the home feed, sidebar and end suggestions remain hidden
     But Music may advance to another song
+
+  Scenario: Turning Shorts off reaches a study page that is already open
+    Given I approved a Short in the Study web page while Shorts were on
+    When I turn Shorts off
+    Then the page closes
+    And an approved long lecture stays open
+    And a free break is left alone
+
