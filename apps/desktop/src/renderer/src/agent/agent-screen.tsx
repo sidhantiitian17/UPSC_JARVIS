@@ -219,7 +219,10 @@ export function AgentScreen(): React.JSX.Element {
         )}
       </header>
       {error && (
-        <p role="alert" className="text-sm text-danger">
+        <p
+          role="alert"
+          className="sticky top-0 z-10 rounded-lg border border-line bg-surface p-3 text-sm text-danger"
+        >
           {error}
         </p>
       )}

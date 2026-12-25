@@ -88,7 +88,9 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
   const [wake, setWake] = useState<AgentWake | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const working = useRef(false)
+  /** The owner request in progress, or 0. Stop drops it, so its late answer cannot hold up the next one. */
+  const working = useRef(0)
+  const lastRequest = useRef(0)
   const nextId = useRef(1)
 
   const kind = timer.state.status === 'idle' ? null : timer.state.kind
@@ -136,9 +138,10 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
   }, [])
 
   const add = useCallback(
-    (line: { from: 'owner'; text: string } | { from: 'agent'; turn: AgentTurn }) => {
+    (line: { from: 'owner'; text: string } | { from: 'agent'; turn: AgentTurn }): number => {
       const id = nextId.current++
       setLines((old) => [...old, { ...line, id }].slice(-MAX_LINES))
+      return id
     },
     []
   )
@@ -146,18 +149,23 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
   /** One owner request at a time, so a double tap cannot act twice. */
   const once = useCallback(async (work: () => Promise<void>): Promise<boolean> => {
     if (working.current) return false
-    working.current = true
+    const id = ++lastRequest.current
+    working.current = id
     setBusy(true)
     setError(null)
     try {
       await work()
       return true
     } catch (e) {
+      // After Stop the refusal is what the owner asked for, not a problem to show.
+      if (working.current !== id) return true
       setError(problem(e))
       return false
     } finally {
-      working.current = false
-      setBusy(false)
+      if (working.current === id) {
+        working.current = 0
+        setBusy(false)
+      }
     }
   }, [])
 
@@ -190,8 +198,11 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
         if (!ok) await refresh()
         return ok
       }
+      setError(null)
       try {
         await work()
+        working.current = 0
+        setBusy(false)
         setWake(null)
         return true
       } catch (e) {
@@ -205,8 +216,11 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
   const send = useCallback(
     async (message: string): Promise<boolean> => {
       if (working.current) return false
-      add({ from: 'owner', text: message })
-      return turn('/agent/chat', { message })
+      const line = add({ from: 'owner', text: message })
+      const ok = await turn('/agent/chat', { message })
+      // The words go back to the message box, so they must not also look sent.
+      if (!ok) setLines((old) => old.filter((item) => item.id !== line))
+      return ok
     },
     [add, turn]
   )

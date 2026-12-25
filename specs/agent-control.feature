@@ -78,3 +78,11 @@ Feature: An agent that operates the app from inside
     And a length for one block does not change the saved length
     When a focus block runs and the owner asks to stop it and take a break
     Then each step sees the timer as the step before left it, and the break starts
+
+  Scenario: The owner's message is never held up by the app's own work
+    Given an AI tip is being written
+    When the owner sends a message
+    Then the message is answered at once
+    When the owner presses Stop and Start while a reply is on its way
+    Then the next message is answered and the old reply can neither act nor show an error
+    And a message that could not be sent is back in the message box with the reason in view

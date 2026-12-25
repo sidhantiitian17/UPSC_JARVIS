@@ -524,6 +524,25 @@ def test_stop_while_the_model_replies_discards_everything(app):
     assert app.chat("focus 20")["steps"][0]["status"] == "done"
 
 
+def test_new_message_after_stop_and_start_does_not_wait_for_the_old_one(app, monkeypatch):
+    """WU-P01-703: the discarded reply can neither block nor act."""
+    monkeypatch.setattr(service, "OWNER_WAIT", 0)
+    app.online()
+    later = []
+
+    def restarted_meanwhile():
+        app.call("PUT", "/agent/running", {"running": False})
+        app.call("PUT", "/agent/running", {"running": True})
+        app.script.replies = [say("ok", ("settings.update", {"focus_minutes": 30}))]
+        later.append(app.chat("focus 30")["steps"][0]["status"])
+        raise ProviderError("offline", "late failure")
+
+    app.script.replies = [restarted_meanwhile]
+    app.chat("plan 4 hours", 423)
+    assert later == ["done"] and app.setting("focus_minutes") == "30"
+    assert app.setting(f"plan:{datetime.now().date().isoformat()}") is None
+
+
 def test_damaged_settings_never_read_as_permission(app):
     app.online()
     app.state.conn.execute("update setting set value_json='{bad' where key=?", (store.CONFIG_KEY,))
@@ -611,6 +630,21 @@ def test_daily_brief_uses_the_reserved_request_and_six_facts(app, monkeypatch):
 # --- Privacy and backup ---------------------------------------------------------------------------------
 
 
+def test_a_slow_ai_tip_does_not_block_the_owner(app, monkeypatch):
+    """WU-P01-703: the first message was lost while the tip was being written."""
+    monkeypatch.setattr(service, "_now", lambda: at("10:00"))
+    app.prefer(proactive=True)
+    during = []
+
+    def slow_tip(*_args):
+        during.append(app.chat("status")["steps"][0]["status"])
+        return "A tip"
+
+    monkeypatch.setattr(service.engine, "daily_brief", slow_tip)
+    wake = tick(app)
+    assert during == ["done"] and wake["ai_text"] == "A tip"
+
+
 def test_conversation_is_never_stored_and_log_follows_the_ai_cache(app):
     app.online()
     app.script.replies = [say("a very private answer", ("settings.update", {"focus_minutes": 35}))]
@@ -630,21 +664,6 @@ def test_deleting_a_category_forgets_old_undo_data(app):
 
 
 def test_agent_settings_are_excluded_from_backups():
-def test_a_slow_ai_tip_does_not_block_the_owner(app, monkeypatch):
-    """WU-P01-703: the first message was lost while the tip was being written."""
-    monkeypatch.setattr(service, "_now", lambda: at("10:00"))
-    app.prefer(proactive=True)
-    during = []
-
-    def slow_tip(*_args):
-        during.append(app.chat("status")["steps"][0]["status"])
-        return "A tip"
-
-    monkeypatch.setattr(service.engine, "daily_brief", slow_tip)
-    wake = tick(app)
-    assert during == ["done"] and wake["ai_text"] == "A tip"
-
-
     from jarvis.study_backup import LOCAL_PATH_KEYS
 
     assert {store.CONFIG_KEY, store.RUNTIME_KEY, store.LOG_KEY} <= set(LOCAL_PATH_KEYS)

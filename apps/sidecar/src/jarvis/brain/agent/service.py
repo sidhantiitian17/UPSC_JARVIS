@@ -45,6 +45,7 @@ MAX_ACTIONS = 4
 MAX_WAKES = 6
 HISTORY = 6
 MAX_RESULT_CHARS = 3000
+OWNER_WAIT = 3.0  # seconds an owner's request waits for a wake that is choosing its suggestion
 
 STEP_SCHEMA = {
     "type": "object",
@@ -207,18 +208,22 @@ class AgentService:
     # --- owner controls -------------------------------------------------
 
     @contextmanager
-    def _turn(self) -> Iterator[None]:
-        if not self._running.acquire(blocking=False):
+    def _turn(self, wait: float = 0) -> Iterator[None]:
+        turn = self._running
+        if not turn.acquire(timeout=wait):
             raise AgentBusy("The agent is still working on the last request.")
         try:
             yield
         finally:
-            self._running.release()
+            turn.release()
 
     def stop(self) -> None:
         """Works during a model call: `engine.ask` and `_execute` re-read the switch."""
         with self.state.lock:
             store.set_running(self.state.conn, False)
+            # A model call still on its way belongs to an old revision and can do nothing more,
+            # so the owner's next message after Start does not wait for it.
+            self._running = threading.Lock()
             self._pending.clear()
             self._history.clear()
             if self.state.upgrades is not None:
@@ -305,7 +310,7 @@ class AgentService:
             where = ", ".join(sorted({str(e["loc"][0]) if e["loc"] else "arguments" for e in error.errors()}))
             return self._refuse(name, origin, f"{action.title}: invalid {where[:120]}."), None
         if action.risk is Risk.CONFIRM or (outside_text and action.risk is not Risk.READ):
-            return self._propose(action, args, ui, origin), None
+            return self._propose(action, args, ui, origin, revision), None
         return self._execute(action, args, ui, origin, revision)
 
     def _describe(self, action: Action, args: BaseModel, ui: UiState) -> str:
@@ -316,8 +321,17 @@ class AgentService:
         )
         return f"{action.title}" + (f" ({values})" if values else "")
 
-    def _propose(self, action: Action, args: BaseModel, ui: UiState, origin: store.Origin) -> StepOut:
+    def _still_on(self, revision: str | None) -> None:
+        """Caller holds the lock. Stop, or any new setting, ends every turn that began before it."""
+        config = store.load(self.state.conn)
+        if not config.running or (revision is not None and config.revision != revision):
+            raise AgentStopped("The agent was stopped or its settings changed.")
+
+    def _propose(
+        self, action: Action, args: BaseModel, ui: UiState, origin: store.Origin, revision: str | None = None
+    ) -> StepOut:
         with self.state.lock:
+            self._still_on(revision)
             self._expire()
             if len(self._pending) >= MAX_PENDING:
                 return self._refuse(action.name, origin, "Answer the waiting cards first.")
@@ -353,9 +367,7 @@ class AgentService:
         self, action: Action, args: BaseModel, ui: UiState, origin: store.Origin, revision: str | None = None
     ) -> tuple[StepOut, Outcome | None]:
         with self.state.lock:
-            config = store.load(self.state.conn)
-            if not config.running or (revision is not None and config.revision != revision):
-                raise AgentStopped("The agent was stopped or its settings changed.")
+            self._still_on(revision)
         with nullcontext() if action.takes_lock else self.state.lock:
             try:
                 outcome = action.run(self._context(ui), args)
@@ -430,9 +442,9 @@ class AgentService:
 
     def run_suggestion(self, name: str, args: dict, ui: UiState) -> Turn:
         """The owner tapped a suggested action. Confirm-tier actions still get their own card."""
-        with self._turn():
-            self._require_running()
-            step, outcome = self.step(name, args, ui, "owner")
+        with self._turn(OWNER_WAIT):
+            config = self._require_running()
+            step, outcome = self.step(name, args, ui, "owner", revision=config.revision)
             return Turn(
                 reply=step.summary, source="local", steps=[step], effects=outcome.effects if outcome else []
             )
@@ -447,20 +459,20 @@ class AgentService:
     # --- chat -------------------------------------------------------------
 
     def chat(self, message: str, ui: UiState) -> Turn:
-        with self._turn():
+        with self._turn(OWNER_WAIT):
             config = self._require_running()
             with self.state.lock:
                 found = engine.resolve(self.state, config)
             if config.engine == "off":
-                return self._local(message, ui, None)
+                return self._local(message, ui, None, config)
             if not found.ready:
-                return self._local(message, ui, f"{found.reason} Local rules handled this.")
+                return self._local(message, ui, f"{found.reason} Local rules handled this.", config)
             return self._ai(message, ui, config)
 
-    def _local(self, message: str, ui: UiState, notice: str | None) -> Turn:
+    def _local(self, message: str, ui: UiState, notice: str | None, config: store.Config) -> Turn:
         steps, effects, reply = [], [], intents.HELP
         for name, args in intents.parse(message):
-            step, outcome = self.step(name, args, ui, "owner")
+            step, outcome = self.step(name, args, ui, "owner", revision=config.revision)
             steps.append(step)
             if outcome:
                 effects += outcome.effects
@@ -561,7 +573,7 @@ class AgentService:
                 raise
             notice = "The agent was stopped before it finished."
         if notice and not steps:
-            return self._local(message, ui, notice)
+            return self._local(message, ui, notice, config)
         if not reply:
             reply = steps[-1].summary if steps else intents.HELP
         with self.state.lock:
@@ -573,14 +585,19 @@ class AgentService:
 
     def tick(self, event: str, ui: UiState) -> Wake | None:
         """Called by the open desktop window, each minute and after study events. No background job."""
+        now = _now()
         try:
             with self._turn():
-                return self._tick(event, ui)
+                wake, brief = self._tick(event, ui, now)
         except (AgentBusy, AgentStopped):
             return None
+        if wake is not None and brief is not None:
+            # After the turn: a slow model must not keep the owner's own message waiting.
+            wake.ai_text = engine.daily_brief(self.state, brief, now)
+        return wake
 
-    def _tick(self, event: str, ui: UiState) -> Wake | None:
-        now = _now()
+    def _tick(self, event: str, ui: UiState, now: datetime) -> tuple[Wake | None, store.Config | None]:
+        """The suggestion, and the settings to use when today's AI tip should be asked for."""
         with self.state.lock:
             conn = self.state.conn
             config = store.load(conn)
@@ -589,15 +606,15 @@ class AgentService:
                 or not config.proactive
                 or (config.paused_until and now < config.paused_until)
             ):
-                return None
+                return None, None
             if ui.timer in ("running", "paused") and ui.timer_kind == "focus":
-                return None
+                return None, None
             wake = self._reason(event, ui, config, now)
             if wake is None:
-                return None
+                return None, None
             first = not store.runtime(conn, now).wakes
             if not store.claim_wake(conn, now, wake.reason, MAX_WAKES):
-                return None
+                return None, None
         if config.autonomy == "act":
             left = []
             for item in wake.suggestions:
@@ -609,9 +626,7 @@ class AgentService:
                 else:
                     left.append(item)
             wake.suggestions = left
-        if first:
-            wake.ai_text = engine.daily_brief(self.state, config, now)
-        return wake
+        return wake, config if first else None
 
     def _reason(self, event: str, ui: UiState, config: store.Config, now: datetime) -> Wake | None:
         """Fixed rules, most useful first. Caller holds the lock. Reads only."""
@@ -674,21 +689,6 @@ class AgentService:
         return None
 
 
-def _compact(field: dict, schema: dict) -> dict:
-    """Only the parts of a JSON Schema a small model needs."""
-    if "$ref" in field:
-        field = schema["$defs"][field["$ref"].rsplit("/", 1)[1]]
-    if "anyOf" in field:
-        field = {
-            **next(o for o in field["anyOf"] if o.get("type") != "null"),
-            **{k: v for k, v in field.items() if k == "description"},
-        }
-    keep = ("type", "enum", "minimum", "maximum", "multipleOf", "pattern", "description", "const")
-    return {k: v for k, v in field.items() if k in keep}
-
-
-def _result(step: StepOut, foreign: bool, share: bool) -> dict:
-    out: dict = {"action": step.action, "status": step.status, "result": step.summary}
 def _facts(ui: UiState) -> dict:
     return {"screen": ui.screen, "timer": ui.timer, "timer_kind": ui.timer_kind}
 
@@ -713,6 +713,21 @@ def _after(ui: UiState, effects: list[Effect]) -> UiState:
     return ui
 
 
+def _compact(field: dict, schema: dict) -> dict:
+    """Only the parts of a JSON Schema a small model needs."""
+    if "$ref" in field:
+        field = schema["$defs"][field["$ref"].rsplit("/", 1)[1]]
+    if "anyOf" in field:
+        field = {
+            **next(o for o in field["anyOf"] if o.get("type") != "null"),
+            **{k: v for k, v in field.items() if k == "description"},
+        }
+    keep = ("type", "enum", "minimum", "maximum", "multipleOf", "pattern", "description", "const")
+    return {k: v for k, v in field.items() if k in keep}
+
+
+def _result(step: StepOut, foreign: bool, share: bool) -> dict:
+    out: dict = {"action": step.action, "status": step.status, "result": step.summary}
     if foreign and not share:
         out["note"] = "The text was shown to the owner but is not shared with you."
     elif step.lines:

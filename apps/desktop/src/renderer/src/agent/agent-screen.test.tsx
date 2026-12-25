@@ -224,6 +224,29 @@ it('explains a refusal and keeps the unsent message', async () => {
   await userEvent.type(box, 'hello{Enter}')
   expect(await screen.findByRole('alert')).toHaveTextContent('missing')
   expect(box).toHaveValue('hello')
+  // Not shown as sent, and the reason stays in view however far the page is scrolled.
+  expect(within(screen.getByRole('log')).queryByText('hello')).toBeNull()
+  expect(screen.getByRole('alert')).toHaveClass('sticky')
+})
+
+it('takes the next message after Stop and Start without waiting for the old reply', async () => {
+  let refuse: (reason: Error) => void = () => undefined
+  replies['POST /agent/chat'] = () => new Promise((_, reject) => (refuse = reject))
+  replies['PUT /agent/running'] = () => (state = { ...state, running: !state.running })
+  show()
+  const user = userEvent.setup()
+  const box = await screen.findByLabelText('Message to the agent')
+  await user.type(box, 'old{Enter}')
+  await user.click(screen.getByRole('button', { name: 'Stop agent' }))
+  await user.click(await screen.findByRole('button', { name: 'Start agent' }))
+  await screen.findByRole('button', { name: 'Stop agent' })
+  const late = refuse
+  replies['POST /agent/chat'] = () => turnOf({ reply: 'second answer' })
+  await user.type(box, 'new{Enter}')
+  expect(await screen.findByText('second answer')).toBeInTheDocument()
+  await act(async () => late(new Error('stopped')))
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(box).toHaveValue('')
 })
 
 it('sends to an online AI only after the exact text is accepted', async () => {
