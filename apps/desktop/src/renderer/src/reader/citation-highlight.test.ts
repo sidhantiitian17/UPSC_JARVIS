@@ -90,3 +90,34 @@ it('uses measured per-text Range geometry only, rejecting missing or outside-pag
   }
   expect(window.getSelection()?.rangeCount).toBe(0)
 })
+
+it('narrows the unique paragraph to only the selected words', () => {
+  const root = layer('<span>First sentence.</span><br><span>Only these words.</span>')
+  try {
+    const ranges = findUniqueTextRanges(root, 'First sentence. Only these words.', 'these words')
+    expect(ranges?.map((range) => range.toString())).toEqual(['these words'])
+  } finally {
+    root.remove()
+  }
+})
+
+it.each([
+  ['Only these words.', 'First sentence. Only these words.', 'these words'],
+  [
+    'First sentence. Only these words. Only these words.',
+    'First sentence. Only these words.',
+    'these words'
+  ],
+  ['First sentence. Only these words.', 'First sentence. Only these words.', 'wrong words']
+])(
+  'refuses a selection without a unique, matching paragraph and exact selected text',
+  (page, quote, selected) => {
+    const root = layer('<span></span>')
+    try {
+      root.firstChild!.textContent = page
+      expect(findUniqueTextRanges(root, quote, selected)).toBeNull()
+    } finally {
+      root.remove()
+    }
+  }
+)
