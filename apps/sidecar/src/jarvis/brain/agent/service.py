@@ -496,6 +496,9 @@ class AgentService:
                 effects += outcome.effects
                 ui = _after(ui, outcome.effects)
             reply = step.summary
+            if step.status == "failed" and name == "library.open":
+                # "open/show something" is also how people ask for things these rules do not know.
+                reply = f"{reply} {intents.HELP}"
         return Turn(reply=reply, source="local", notice=notice, steps=steps, effects=effects)
 
     def _catalogue(self) -> str:

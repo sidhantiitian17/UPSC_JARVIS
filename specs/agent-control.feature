@@ -100,3 +100,10 @@ Feature: An agent that operates the app from inside
     Given today already has a committed plan
     When any request would replace it
     Then a card names the old and new plan and waits for the owner's tap
+
+  Scenario: Ordinary phrasing without AI
+    Given no AI engine is chosen
+    When the owner types "what are my due cards" or "show me my plan for today please"
+    Then the due cards or the plan are shown
+    And "stop the timer and take a 5 minute break" runs both steps
+    And a message that only contains such words inside other text still does nothing

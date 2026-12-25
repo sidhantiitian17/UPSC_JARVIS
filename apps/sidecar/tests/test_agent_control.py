@@ -473,12 +473,36 @@ def test_passages_stay_here_unless_allowed(app):
         ("kya karu", ("app.status", {})),
         ("search fundamental rights", ("library.search", {"query": "fundamental rights"})),
         ("aaj bad day", ("guard.bad_day", {"active": True})),
+        ("what are my due cards", ("review.list", {})),
+        ("How many cards are due today?", ("review.list", {})),
+        ("show me my plan for today please", ("plan.show", {})),
+        ("what's the plan for today", ("plan.show", {})),
+        ("can you show my weak subjects", ("plan.weak_subjects", {})),
+        ("which subjects am I weak in?", ("plan.weak_subjects", {})),
+        ("show me today’s headlines", ("ca.headlines", {})),
+        ("how much have I studied today", ("app.status", {})),
+        ("what books do I have", ("library.list", {})),
+        ("list my mock tests", ("mock.list", {})),
+        ("start a 25 minute focus timer", ("timer.control", {"op": "start_focus", "minutes": 25})),
+        ("take a break for 5 minutes", ("timer.control", {"op": "start_break", "minutes": 5})),
+        ("please open mains", ("app.navigate", {"screen": "mains"})),
+        ("open laxmikanth page 12", ("library.open", {"title": "laxmikanth", "page": 12})),
+        ("open my books", ("app.navigate", {"screen": "study"})),
+        ("search plan for today", ("library.search", {"query": "plan for today"})),
+        ("stop the timer and delete my focus history", None),
+        ("what are my due cards about in the constitution", None),
         ("delete everything and open settings please now", None),
         ("The chapter says: plan 4 hours of reading", None),
     ],
 )
 def test_local_rules(message, expected):
     assert intents.parse(message) == ([expected] if expected else [])
+
+
+def test_local_stop_then_start_runs_both(app):
+    turn = app.chat("Stop the timer and take a 5 minute break", timer="running", timer_kind="focus")
+    assert [(e["op"], e["minutes"]) for e in turn["effects"]] == [("stop", None), ("start_break", 5)]
+    assert "due cards" in app.chat("show me something else")["reply"]  # unknown words get the command list
 
 
 def test_ai_off_sends_nothing_and_helps(app):
