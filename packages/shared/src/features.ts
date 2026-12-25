@@ -7,12 +7,6 @@ export type RecoverRequest = Recover['requestBody']['content']['application/json
 export type RecoverResult = Recover['responses'][200]['content']['application/json']
 export type VerifyResult = Verify['responses'][200]['content']['application/json']
 
-/** Proposed endpoint only. The sidecar must independently check publisher permissions. */
-export type LiveFeedRequest = { source_id: string; opt_in: true }
-export type LiveFeedResult =
-  | { kind: 'refreshed'; imported: number; duplicates: number }
-  | { kind: 'blocked' | 'unavailable' | 'invalid' }
-
 export const featureRequests = {
   recover: (body: RecoverRequest) =>
     ({ method: 'POST', path: '/pyq/repair/booklet', body }) satisfies ApiRequest,
@@ -20,12 +14,6 @@ export const featureRequests = {
     ({
       method: 'POST',
       path: `/pyq/questions/${encodeURIComponent(qid)}/verify`
-    }) satisfies ApiRequest,
-  refresh: (sourceId: string, optIn: true) =>
-    ({
-      method: 'POST',
-      path: '/current-affairs/refresh',
-      body: { source_id: sourceId, opt_in: optIn } satisfies LiveFeedRequest
     }) satisfies ApiRequest
 }
 
@@ -49,7 +37,13 @@ export const browserPreferences = Object.freeze({
 
 type Bounds = { x: number; y: number; width: number; height: number }
 export type FocusBrowserApi = {
-  open: (url: string, bounds: Bounds) => Promise<{ kind: 'opened' | 'blocked' | 'unavailable' }>
+  breakTime: (action?: 'start' | 'end') => Promise<{ remaining: number; cooldown: number }>
+  onShorts: (listener: () => void) => () => void
+  open: (
+    url: string,
+    bounds: Bounds,
+    pauseAds?: boolean
+  ) => Promise<{ kind: 'shorts' | 'opened' | 'blocked' | 'unavailable' }>
   resize: (bounds: Bounds) => Promise<void>
   close: () => Promise<void>
 }
