@@ -39,7 +39,7 @@ def owner(desktop, tmp_path):  # noqa: F811
     (vault / "GS2" / "Polity").mkdir(parents=True)
     (vault / ".obsidian").mkdir()
     (vault / ".obsidian" / "hidden.md").write_text("hidden")
-    (vault / "Home.md").write_text("# Home\n", encoding="utf-8")
+    (vault / "Home.md").write_bytes(b"# Home\n")
     (vault / "GS2" / "Polity" / "अनुच्छेद 14.md").write_text("समानता", encoding="utf-8")
     (vault / "GS2" / "image.png").write_bytes(b"png")
     client.app.state.jarvis.conn.execute(

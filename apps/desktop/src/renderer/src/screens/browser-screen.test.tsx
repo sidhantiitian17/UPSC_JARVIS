@@ -19,7 +19,14 @@ async function openPage(): Promise<{
   const resize = vi.fn().mockResolvedValue(undefined)
   const open = vi.fn().mockResolvedValue({ kind: 'opened' })
   const close = async (): Promise<void> => undefined
-  vi.stubGlobal('jarvis', { ext: { 'focus-browser': { open, resize, close } } })
+  const onShorts = (): (() => void) => () => undefined
+  const breakTime = async (): Promise<{ remaining: number; cooldown: number }> => ({
+    remaining: 0,
+    cooldown: 0
+  })
+  vi.stubGlobal('jarvis', {
+    ext: { 'focus-browser': { open, resize, close, onShorts, breakTime } }
+  })
   vi.stubGlobal('innerWidth', 1000)
   vi.stubGlobal('innerHeight', 800)
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(rect(100, 200, 900, 700))
