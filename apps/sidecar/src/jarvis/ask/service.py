@@ -7,13 +7,17 @@ import json
 import sqlite3
 import uuid
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from jarvis.ask import check, search
+from jarvis.ask import check, search, semantic
+from jarvis.gate.scoring import awaiting_gate_session_id
 from jarvis.library import annotations
 from jarvis.library.compare import ComparedPassage
+from jarvis.library.extract import ExtractError, extract_selected_pages
+from jarvis.library.service import IndexedPdfChanged, IndexedPdfMissing, indexed_pdf
+from jarvis.library.source_proof import local_source_path
 from jarvis.llm.client import AIUnavailable
 from jarvis.llm.policy import REASONS
 from jarvis.state import AppState
@@ -21,6 +25,9 @@ from jarvis.state import AppState
 MAX_TURNS = 50
 MAX_CHATS = 100
 EARLIER = 2
+MAX_RELATED_BOOKS = 100
+MAX_RELATED_PAGES = 64
+MAX_RELATED_PDF_BYTES = 32 * 1024 * 1024
 
 Status = Literal["answered", "passages", "not_in_books"]
 
@@ -185,11 +192,14 @@ def _view(conn: sqlite3.Connection, turn: dict, result: dict) -> AskTurn:
         if s["passage"] in passages
     ]
     status: Status = result["status"]
-    if sentences and conn.execute(
-        "select 1 from platform_report r join ask_turn t on t.id=r.target where r.kind='answer' "
-        "and json_extract(t.result_json,'$.sentences')=json(?)",
-        (json.dumps(result["sentences"]),),
-    ).fetchone():
+    if (
+        sentences
+        and conn.execute(
+            "select 1 from platform_report r join ask_turn t on t.id=r.target where r.kind='answer' "
+            "and json_extract(t.result_json,'$.sentences')=json(?)",
+            (json.dumps(result["sentences"]),),
+        ).fetchone()
+    ):
         sentences = []
     if status == "answered" and not sentences:
         status = "passages"
@@ -294,6 +304,137 @@ def ask(state: AppState, question: str, chat_id: str | None = None, *, save: boo
             if not changed:
                 raise AskError(409, "This chat was deleted, so the answer was thrown away.")
         return _view(state.conn, turn, result)
+
+
+class RelatedScope(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    document_id: int = Field(gt=0, le=2**53 - 1)
+    book_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    first_page: int = Field(gt=0, le=10**6)
+    last_page: int = Field(gt=0, le=10**6)
+
+    @model_validator(mode="after")
+    def bounded_range(self) -> Self:
+        if not 0 <= self.last_page - self.first_page < MAX_RELATED_PAGES:
+            raise ValueError(f"Choose an inclusive range of at most {MAX_RELATED_PAGES} pages.")
+        return self
+
+
+class RelatedBook(BaseModel):
+    document_id: int
+    title: str
+    page_count: int
+    book_sha256: str
+
+
+class RelatedBooks(BaseModel):
+    books: list[RelatedBook]
+    truncated: bool
+
+
+def _related_available(conn: sqlite3.Connection) -> None:
+    if awaiting_gate_session_id(conn) is not None:
+        raise AskError(409, "Finish the waiting recall check before searching your books.")
+
+
+def related_books(conn: sqlite3.Connection) -> RelatedBooks:
+    _related_available(conn)
+    rows = conn.execute(
+        "select d.id document_id,d.title,d.page_count,d.sha256 book_sha256 from document d "
+        "where d.kind='pdf' and d.scanned=0 and d.page_count>0 "
+        "and exists (select 1 from chunk c where c.document_id=d.id) "
+        "order by d.id desc limit ?",
+        (MAX_RELATED_BOOKS + 1,),
+    ).fetchall()
+    return RelatedBooks(
+        books=[RelatedBook(**dict(row)) for row in rows[:MAX_RELATED_BOOKS]],
+        truncated=len(rows) > MAX_RELATED_BOOKS,
+    )
+
+
+def _scope_bytes(conn: sqlite3.Connection, scope: RelatedScope) -> bytes:
+    row = conn.execute(
+        "select path,sha256,page_count,kind,scanned from document where id=?", (scope.document_id,)
+    ).fetchone()
+    if (
+        not row
+        or row["sha256"] != scope.book_sha256
+        or row["kind"] != "pdf"
+        or row["scanned"]
+        or not row["page_count"]
+    ):
+        raise AskError(409, "The selected PDF edition is no longer available. Reload and choose it again.")
+    if scope.last_page > row["page_count"]:
+        raise AskError(422, "The selected page range is outside this PDF.")
+    try:
+        local_source_path(row["path"], canonical=True)
+        data = indexed_pdf(dict(row), include_bytes=True, max_bytes=MAX_RELATED_PDF_BYTES)
+    except (OSError, IndexedPdfChanged, IndexedPdfMissing):
+        raise AskError(
+            409, "The selected PDF changed or could not be checked as a local file up to 32 MiB."
+        ) from None
+    if data is None:
+        raise AskError(409, "The selected PDF could not be verified.")
+    return data
+
+
+def _exact_scoped_rows(scope: RelatedScope, data: bytes, rows: list[dict]) -> list[dict]:
+    selected = [
+        row
+        for row in rows
+        if row["document_id"] == scope.document_id
+        and row["sha256"] == scope.book_sha256
+        and scope.first_page <= row["page"] <= scope.last_page
+    ]
+    if not selected:
+        return []
+    try:
+        pages = extract_selected_pages(data, {row["page"] for row in selected})
+    except (ExtractError, ValueError):
+        raise AskError(409, "The selected PDF pages could not be checked.") from None
+    return [
+        row
+        for row in selected
+        if 0 <= row["char_start"] < row["char_end"] <= len(pages.get(row["page"], ""))
+        and pages[row["page"]][row["char_start"] : row["char_end"]] == row["text"]
+    ]
+
+
+def find_related(state: AppState, question: str, scope: RelatedScope | None = None) -> AskTurn:
+    """An explicit, unsaved local search. No AI, chat context, or reply generation."""
+    question = " ".join(question.split())
+    model, model_note = semantic.configured_model()
+    with state.lock:
+        _related_available(state.conn)
+        data = _scope_bytes(state.conn, scope) if scope else None
+        selected = (scope.document_id, scope.first_page, scope.last_page) if scope else None
+        found = search.find(state.conn, question, [], scope=selected)
+        rows, notice = semantic.related(state.conn, question, found, model, model_note, scope=selected)
+        if scope is not None and data is not None:
+            exact = _exact_scoped_rows(scope, data, rows)
+            prefix = f"Searched PDF pages {scope.first_page}–{scope.last_page} only."
+            if len(exact) != len(rows):
+                prefix += " Indexed excerpts that did not match the verified PDF were omitted."
+            rows, notice = exact, prefix + " " + notice
+        return _view(
+            state.conn,
+            {
+                "id": 0,
+                "chat_id": uuid.uuid4().hex,
+                "question": question,
+                "asked_at": datetime.now(UTC).isoformat(),
+            },
+            {
+                "status": "passages",
+                "passages": [_saved_passage(row) for row in rows],
+                "sentences": [],
+                "syllabus": found.syllabus,
+                "headlines": found.headlines,
+                "notice": notice if rows else notice + " No related indexed passage was found.",
+                "dropped": 0,
+                "model": None,
+            },
+        )
 
 
 def chats(conn: sqlite3.Connection) -> AskChats:

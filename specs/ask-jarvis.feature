@@ -92,3 +92,25 @@ Feature: Ask a question and get an answer from your own books
   Scenario: The study agent can look up an answer
     When the owner tells the agent "ask my books what is a money bill"
     Then the agent runs the same search and checks, as a read that saves no chat
+
+  # Optional related search (local, no answer generation)
+  Scenario: A deliberate offline search finds related books across languages
+    Given the owner installed a compatible local word-vector table
+    When the owner presses "Find related passages offline" on a Hindi study query
+    Then related indexed paragraphs can include an English passage with no keyword match
+    And local similarity is not shown as evidence that the answer is correct
+    And nothing is sent to an AI, saved as a chat, or added to an online follow-up
+
+  Scenario: An unavailable model cannot break ordinary retrieval
+    Given the owner has no usable local word-vector table or the library exceeds its scan budget
+    When the owner runs offline related search
+    Then lexical matches and exact curated bilingual concepts are still available
+    And the app says similarity was not used
+    And existing citations still require the same edition and exact source recheck
+
+  Scenario: Limit offline related search to a chosen PDF edition and page range
+    Given there are more indexed paragraphs than the full-library similarity budget
+    When the owner selects an indexed local PDF edition and a bounded inclusive page range
+    Then direct keywords, bilingual aliases and optional word vectors only search those pages
+    And a different or moved/deleted edition is refused before any result is shown
+    And the response explains the searched page range without guessing a match elsewhere

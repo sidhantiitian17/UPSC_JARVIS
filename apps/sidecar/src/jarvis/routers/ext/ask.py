@@ -2,8 +2,8 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Path
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from fastapi import APIRouter, HTTPException, Path, Response
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from jarvis.ask import service
 from jarvis.state import AppState
@@ -16,6 +16,18 @@ class AskIn(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     question: str = Field(min_length=2, max_length=500)
     chat_id: str | None = Field(default=None, pattern=HEX)
+    related_only: bool = Field(
+        default_factory=lambda: False, description="Unsaved offline related passage search."
+    )
+    related_scope: service.RelatedScope | None = None
+
+    @model_validator(mode="after")
+    def standalone_related(self):
+        if self.related_only and self.chat_id is not None:
+            raise ValueError("Offline related search does not use a chat.")
+        if self.related_scope is not None and not self.related_only:
+            raise ValueError("The PDF page scope is only for offline related search.")
+        return self
 
     @field_validator("question")
     @classmethod
@@ -33,9 +45,21 @@ def build_router(state: AppState) -> APIRouter:
         return HTTPException(error.status, str(error))
 
     @router.post("", response_model=service.AskTurn)
-    def ask_books(body: AskIn):
+    def ask_books(body: AskIn, response: Response):
         try:
+            if body.related_only:
+                response.headers["Cache-Control"] = "no-store"
+                return service.find_related(state, body.question, body.related_scope)
             return service.ask(state, body.question, body.chat_id)
+        except service.AskError as error:
+            raise refused(error) from None
+
+    @router.get("/related-books", response_model=service.RelatedBooks)
+    def related_books(response: Response):
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            with state.lock:
+                return service.related_books(state.conn)
         except service.AskError as error:
             raise refused(error) from None
 
