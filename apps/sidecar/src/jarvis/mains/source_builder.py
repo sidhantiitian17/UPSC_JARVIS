@@ -129,4 +129,4 @@ def save(
         provenance="manual-authored",
         attribution=attribution,
     )
-    return question_bank.create_question_in_transaction(conn, entry)
+    return question_bank.create_question_in_transaction(conn, entry, origin="generated")

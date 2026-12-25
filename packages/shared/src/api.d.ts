@@ -9744,6 +9744,7 @@ export interface components {
         MainsAttemptOut: {
             /** Answer */
             answer: string;
+            bank_details?: components["schemas"]["MainsBankDetails"] | null;
             bank_source: components["schemas"]["MainsBankSource"] | null;
             /** Deadline Ms */
             deadline_ms: number;
@@ -9815,6 +9816,27 @@ export interface components {
              * @enum {string}
              */
             status: "draft" | "submitted";
+        };
+        /**
+         * MainsBankDetails
+         * @description The attempt's own copy of where its question came from; later edits of the bank do not reach it.
+         */
+        MainsBankDetails: {
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "owner" | "official-pdf" | "generated";
+            /** Paper */
+            paper?: ("gs-1" | "gs-2" | "gs-3" | "gs-4" | "optional-1" | "optional-2") | null;
+            /** Source Number */
+            source_number?: string | null;
+            /** Source Url */
+            source_url?: string | null;
+            /** Word Limit */
+            word_limit?: number | null;
+            /** Year */
+            year?: number | null;
         };
         /** MainsBankSource */
         MainsBankSource: {
@@ -9986,6 +10008,8 @@ export interface components {
              * @enum {integer}
              */
             marks: 10 | 15;
+            /** Paper */
+            paper?: ("gs-1" | "gs-2" | "gs-3" | "gs-4" | "optional-1" | "optional-2") | null;
             /** Prompt */
             prompt: string;
             /**
@@ -9997,6 +10021,10 @@ export interface components {
             revision: number;
             /** Topic */
             topic: string;
+            /** Word Limit */
+            word_limit?: number | null;
+            /** Year */
+            year?: number | null;
         };
         /** MainsQuestionInput */
         MainsQuestionInput: {
@@ -10015,6 +10043,8 @@ export interface components {
              * @enum {integer}
              */
             marks: 10 | 15;
+            /** Paper */
+            paper?: ("gs-1" | "gs-2" | "gs-3" | "gs-4" | "optional-1" | "optional-2") | null;
             /** Prompt */
             prompt: string;
             /**
@@ -10024,6 +10054,10 @@ export interface components {
             provenance: "manual-authored" | "manual-supplied";
             /** Topic */
             topic: string;
+            /** Word Limit */
+            word_limit?: number | null;
+            /** Year */
+            year?: number | null;
         };
         /** MainsQuestionOut */
         MainsQuestionOut: {
@@ -10036,6 +10070,14 @@ export interface components {
              * @enum {integer}
              */
             marks: 10 | 15;
+            /**
+             * Origin
+             * @default owner
+             * @enum {string}
+             */
+            origin: "owner" | "official-pdf" | "generated";
+            /** Paper */
+            paper?: ("gs-1" | "gs-2" | "gs-3" | "gs-4" | "optional-1" | "optional-2") | null;
             /** Prompt */
             prompt: string;
             /**
@@ -10045,8 +10087,31 @@ export interface components {
             provenance: "manual-authored" | "manual-supplied";
             /** Revision */
             revision: number;
+            /** Source Number */
+            source_number?: string | null;
+            /** Source Page */
+            source_page?: number | null;
+            /** Source Sha256 */
+            source_sha256?: string | null;
+            /**
+             * Source Url
+             * @description Official PDF address, for origin official-pdf
+             */
+            source_url?: string | null;
             /** Topic */
             topic: string;
+            /**
+             * Topic Title
+             * @description Syllabus title when the topic is a node id
+             */
+            topic_title?: string | null;
+            /**
+             * Word Limit
+             * @description Printed limit; empty when the paper gives none
+             */
+            word_limit?: number | null;
+            /** Year */
+            year?: number | null;
         };
         /** MainsQuestionPage */
         MainsQuestionPage: {
@@ -21597,6 +21662,10 @@ export interface operations {
                 topic?: string;
                 before_id?: number | null;
                 limit?: number;
+                paper?: ("gs-1" | "gs-2" | "gs-3" | "gs-4" | "optional-1" | "optional-2") | null;
+                year?: number | null;
+                marks?: ("10" | "15") | null;
+                origin?: ("owner" | "official-pdf" | "generated") | null;
             };
             header?: never;
             path?: never;

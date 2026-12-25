@@ -10056,6 +10056,16 @@
             "title": "Answer",
             "type": "string"
           },
+          "bank_details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MainsBankDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "bank_source": {
             "anyOf": [
               {
@@ -10283,6 +10293,88 @@
           "score_pct"
         ],
         "title": "MainsAttemptSummary",
+        "type": "object"
+      },
+      "MainsBankDetails": {
+        "description": "The attempt's own copy of where its question came from; later edits of the bank do not reach it.",
+        "properties": {
+          "origin": {
+            "enum": [
+              "owner",
+              "official-pdf",
+              "generated"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "paper": {
+            "anyOf": [
+              {
+                "enum": [
+                  "gs-1",
+                  "gs-2",
+                  "gs-3",
+                  "gs-4",
+                  "optional-1",
+                  "optional-2"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paper"
+          },
+          "source_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Number"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "word_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Word Limit"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "origin"
+        ],
+        "title": "MainsBankDetails",
         "type": "object"
       },
       "MainsBankSource": {
@@ -10793,6 +10885,25 @@
             "title": "Marks",
             "type": "integer"
           },
+          "paper": {
+            "anyOf": [
+              {
+                "enum": [
+                  "gs-1",
+                  "gs-2",
+                  "gs-3",
+                  "gs-4",
+                  "optional-1",
+                  "optional-2"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paper"
+          },
           "prompt": {
             "maxLength": 2000,
             "minLength": 1,
@@ -10818,6 +10929,32 @@
             "minLength": 1,
             "title": "Topic",
             "type": "string"
+          },
+          "word_limit": {
+            "anyOf": [
+              {
+                "maximum": 1000.0,
+                "minimum": 50.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Word Limit"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 1979.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
           }
         },
         "required": [
@@ -10852,6 +10989,25 @@
             "title": "Marks",
             "type": "integer"
           },
+          "paper": {
+            "anyOf": [
+              {
+                "enum": [
+                  "gs-1",
+                  "gs-2",
+                  "gs-3",
+                  "gs-4",
+                  "optional-1",
+                  "optional-2"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paper"
+          },
           "prompt": {
             "maxLength": 2000,
             "minLength": 1,
@@ -10871,6 +11027,32 @@
             "minLength": 1,
             "title": "Topic",
             "type": "string"
+          },
+          "word_limit": {
+            "anyOf": [
+              {
+                "maximum": 1000.0,
+                "minimum": 50.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Word Limit"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 1979.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
           }
         },
         "required": [
@@ -10900,6 +11082,35 @@
             "title": "Marks",
             "type": "integer"
           },
+          "origin": {
+            "default": "owner",
+            "enum": [
+              "owner",
+              "official-pdf",
+              "generated"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "paper": {
+            "anyOf": [
+              {
+                "enum": [
+                  "gs-1",
+                  "gs-2",
+                  "gs-3",
+                  "gs-4",
+                  "optional-1",
+                  "optional-2"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paper"
+          },
           "prompt": {
             "title": "Prompt",
             "type": "string"
@@ -10916,9 +11127,89 @@
             "title": "Revision",
             "type": "integer"
           },
+          "source_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Number"
+          },
+          "source_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Page"
+          },
+          "source_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Sha256"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Official PDF address, for origin official-pdf",
+            "title": "Source Url"
+          },
           "topic": {
             "title": "Topic",
             "type": "string"
+          },
+          "topic_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Syllabus title when the topic is a node id",
+            "title": "Topic Title"
+          },
+          "word_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Printed limit; empty when the paper gives none",
+            "title": "Word Limit"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
           }
         },
         "required": [
@@ -36883,6 +37174,89 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "paper",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "gs-1",
+                    "gs-2",
+                    "gs-3",
+                    "gs-4",
+                    "optional-1",
+                    "optional-2"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Paper"
+            }
+          },
+          {
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 1979,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year"
+            }
+          },
+          {
+            "in": "query",
+            "name": "marks",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "10",
+                    "15"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Marks"
+            }
+          },
+          {
+            "in": "query",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "owner",
+                    "official-pdf",
+                    "generated"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
             }
           }
         ],

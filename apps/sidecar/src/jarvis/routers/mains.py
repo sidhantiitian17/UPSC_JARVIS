@@ -3,7 +3,7 @@ import json
 import sqlite3
 from collections.abc import Callable
 from threading import Lock
-from typing import Annotated, TypeVar
+from typing import Annotated, Literal, TypeVar
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel
@@ -367,9 +367,22 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
         topic: Annotated[str, Query(max_length=80)] = "",
         before_id: Annotated[int | None, Query(ge=1, le=2**63 - 1)] = None,
         limit: Annotated[int, Query(ge=1, le=50)] = 20,
+        paper: practice.Paper | None = None,
+        year: Annotated[int | None, Query(ge=1979, le=2100)] = None,
+        marks: Literal["10", "15"] | None = None,
+        origin: practice.Origin | None = None,
     ) -> question_bank.MainsQuestionPage:
         return run_practice(
-            lambda: question_bank.list_questions(state.conn, topic=topic, before_id=before_id, limit=limit)
+            lambda: question_bank.list_questions(
+                state.conn,
+                topic=topic,
+                before_id=before_id,
+                limit=limit,
+                paper=paper,
+                year=year,
+                marks=int(marks) if marks else None,
+                origin=origin,
+            )
         )
 
     @router.post("/questions", response_model=question_bank.MainsQuestionOut, status_code=201)
