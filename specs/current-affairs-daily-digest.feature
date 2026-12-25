@@ -77,6 +77,33 @@ Feature: A daily news digest worth 35 minutes
     But a question is dropped unless its sentence stands word for word in the saved text and holds the blank once
     And the answer always comes from the saved text, never from the model
 
+  Scenario: Group the stories like a newspaper
+    WU-P06-480. The order is Polity & Governance, Economy, International Relations, Environment, Science & Tech,
+    Social issues, Security, History & Culture, Other.
+    Given saved headlines of one day
+    When I open the digest with study AI on or off
+    Then rules put every story under exactly one newspaper topic
+    And a story without any known word is under Other
+    And the most relevant story comes first inside its topic
+
+  Scenario: Skim a story as a small snapshot
+    WU-P06-480 and WU-P06-481.
+    Given a story with a publisher summary
+    Then its card shows the headline, up to three short lines, the source and the link
+    And every line has an exact quote from the saved text behind it
+    And without a model the lines are sentences of the saved text itself, cut with "…" when they are long
+    And reasons, merged headlines and suggested topics wait behind "Details"
+    Given a story with only a headline
+    Then the card shows no lines
+
+  Scenario: Highlight keywords that are in the text
+    WU-P06-480 and WU-P06-481.
+    Given a story that names people, places, schemes, acts, bodies, figures or syllabus terms
+    Then up to twelve of them are highlighted
+    And code finds them in the saved text, so every keyword stands there letter for letter
+    And a word that only a model wrote is never highlighted
+    And it works with AI off
+
   Scenario: Delete it
     When I delete current affairs in the privacy panel
     Then AI results and daily quizzes are removed too

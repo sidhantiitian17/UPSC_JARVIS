@@ -6408,6 +6408,36 @@
             "title": "Timezone",
             "type": "string"
           },
+          "topics": {
+            "default": [
+              "Polity & Governance",
+              "Economy",
+              "International Relations",
+              "Environment",
+              "Science & Tech",
+              "Social issues",
+              "Security",
+              "History & Culture",
+              "Other"
+            ],
+            "description": "Newspaper topics in reading order",
+            "items": {
+              "enum": [
+                "Polity & Governance",
+                "Economy",
+                "International Relations",
+                "Environment",
+                "Science & Tech",
+                "Social issues",
+                "Security",
+                "History & Culture",
+                "Other"
+              ],
+              "type": "string"
+            },
+            "title": "Topics",
+            "type": "array"
+          },
           "unlinked_relevant": {
             "description": "Relevant headlines of the week without a linked topic",
             "title": "Unlinked Relevant",
@@ -6689,6 +6719,9 @@
             "title": "Rule Relevance",
             "type": "integer"
           },
+          "snapshot": {
+            "$ref": "#/components/schemas/Snapshot"
+          },
           "source_id": {
             "title": "Source Id",
             "type": "string"
@@ -6730,6 +6763,7 @@
           "in_brief",
           "publisher_summary",
           "generated_summary",
+          "snapshot",
           "linked_topics",
           "suggested_topics",
           "read_first"
@@ -11862,6 +11896,33 @@
         "type": "object"
       },
       "JsonValue": {},
+      "Keyword": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "act",
+              "scheme",
+              "body",
+              "figure",
+              "term",
+              "name"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "description": "Exactly as the saved text writes it",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "kind"
+        ],
+        "title": "Keyword",
+        "type": "object"
+      },
       "LabAttempt": {
         "additionalProperties": false,
         "properties": {
@@ -26062,6 +26123,56 @@
         "title": "SlotEdit",
         "type": "object"
       },
+      "Snapshot": {
+        "properties": {
+          "keywords": {
+            "items": {
+              "$ref": "#/components/schemas/Keyword"
+            },
+            "title": "Keywords",
+            "type": "array"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/SummaryLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "lines_by": {
+            "description": "text: sentences copied from the saved text",
+            "enum": [
+              "text",
+              "ai"
+            ],
+            "title": "Lines By",
+            "type": "string"
+          },
+          "topic": {
+            "enum": [
+              "Polity & Governance",
+              "Economy",
+              "International Relations",
+              "Environment",
+              "Science & Tech",
+              "Social issues",
+              "Security",
+              "History & Culture",
+              "Other"
+            ],
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic",
+          "lines",
+          "lines_by",
+          "keywords"
+        ],
+        "title": "Snapshot",
+        "type": "object"
+      },
       "SourceDay": {
         "properties": {
           "commitment_kind": {
@@ -27601,7 +27712,7 @@
       "SummaryLine": {
         "properties": {
           "quote": {
-            "description": "Exact words of the publisher summary behind this line",
+            "description": "Exact words of the saved text behind this line",
             "title": "Quote",
             "type": "string"
           },

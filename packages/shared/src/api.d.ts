@@ -9700,6 +9700,22 @@ export interface components {
              */
             timezone: "Asia/Kolkata";
             /**
+             * Topics
+             * @description Newspaper topics in reading order
+             * @default [
+             *       "Polity & Governance",
+             *       "Economy",
+             *       "International Relations",
+             *       "Environment",
+             *       "Science & Tech",
+             *       "Social issues",
+             *       "Security",
+             *       "History & Culture",
+             *       "Other"
+             *     ]
+             */
+            topics: ("Polity & Governance" | "Economy" | "International Relations" | "Environment" | "Science & Tech" | "Social issues" | "Security" | "History & Culture" | "Other")[];
+            /**
              * Unlinked Relevant
              * @description Relevant headlines of the week without a linked topic
              */
@@ -9815,6 +9831,7 @@ export interface components {
             relevance_by: "owner" | "rules" | "ai";
             /** Rule Relevance */
             rule_relevance: number;
+            snapshot: components["schemas"]["Snapshot"];
             /** Source Id */
             source_id: string;
             /**
@@ -11651,6 +11668,19 @@ export interface components {
             steps: number;
         };
         JsonValue: unknown;
+        /** Keyword */
+        Keyword: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "act" | "scheme" | "body" | "figure" | "term" | "name";
+            /**
+             * Text
+             * @description Exactly as the saved text writes it
+             */
+            text: string;
+        };
         /** LabAttempt */
         LabAttempt: {
             /** At */
@@ -16500,6 +16530,24 @@ export interface components {
             /** Skipped */
             skipped: boolean;
         };
+        /** Snapshot */
+        Snapshot: {
+            /** Keywords */
+            keywords: components["schemas"]["Keyword"][];
+            /** Lines */
+            lines: components["schemas"]["SummaryLine"][];
+            /**
+             * Lines By
+             * @description text: sentences copied from the saved text
+             * @enum {string}
+             */
+            lines_by: "text" | "ai";
+            /**
+             * Topic
+             * @enum {string}
+             */
+            topic: "Polity & Governance" | "Economy" | "International Relations" | "Environment" | "Science & Tech" | "Social issues" | "Security" | "History & Culture" | "Other";
+        };
         /** SourceDay */
         SourceDay: {
             /**
@@ -16999,7 +17047,7 @@ export interface components {
         SummaryLine: {
             /**
              * Quote
-             * @description Exact words of the publisher summary behind this line
+             * @description Exact words of the saved text behind this line
              */
             quote: string;
             /** Text */

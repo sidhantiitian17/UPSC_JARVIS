@@ -20,6 +20,16 @@ from jarvis.coverage.service import distinct_scope_coverage
 from jarvis.current_affairs.feeds import Source
 from jarvis.current_affairs.related import LINK_KIND, SOURCE_TYPE
 from jarvis.current_affairs.service import FETCHED_KEY, IST, load_setting
+from jarvis.current_affairs.snapshot import (
+    TOPICS,
+    NewspaperTopic,
+    Snapshot,
+    SummaryLine,
+    keywords,
+    lines,
+    newspaper_topic,
+)
+from jarvis.current_affairs.themes import THEMES
 from jarvis.library.service import search
 
 MAX_DAY = 250
@@ -31,60 +41,6 @@ MAX_TOPICS = 3
 MAX_WEAK_TOPICS = 20
 WEEK = 7
 
-_THEMES = tuple(
-    (name, re.compile(rf"\b(?:{pattern})\b"))
-    for name, pattern in (
-        (
-            "Polity and governance",
-            r"constitution\w*|supreme court|high courts?|parliament\w*|lok sabha|rajya sabha|bill|ordinance"
-            r"|amendment|act,? (?:19|20)\d\d|election commission|governors?|federal\w*|judiciary|tribunals?"
-            r"|panchayat\w*|lokpal|cag|niti aayog|delimitation|reservation|law commission|e-governance",
-        ),
-        (
-            "Economy",
-            r"inflation|gdp|rbi|reserve bank|repo rate|monetary policy|fiscal|budget|gst|exports?"
-            r"|imports?|labour codes?|trade agreement|fdi|msmes?|banking|sebi|economic survey|disinvestment"
-            r"|minimum support price|msp"
-            r"|agricultur\w*|farmers?|infrastructure|semiconductor\w*",
-        ),
-        (
-            "Environment",
-            r"climate|environment\w*|biodiversity|wildlife|tigers?|elephants?|wetlands?|ramsar|forests?"
-            r"|pollution|emissions?|renewable|groundwater|green hydrogen|solar|conservation"
-            r"|national park|sanctuary|species|cop\d\d",
-        ),
-        (
-            "Disaster management",
-            r"cyclones?|earthquakes?|floods?|landslides?|droughts?|heatwaves?|disaster\w*",
-        ),
-        (
-            "Science and technology",
-            r"isro|satellites?|space|artificial intelligence|quantum|genom\w*|vaccines?|biotech\w*|nuclear"
-            r"|drdo|supercomput\w*|cyber\w*|deepfakes?|gene",
-        ),
-        (
-            "International relations",
-            r"bilateral|summit|treaty|united nations|brics|g20|quad|asean|saarc|sco|wto|imf|world bank"
-            r"|indo-pacific|foreign minister|foreign secretary|strategic partnership"
-            r"|memorandum of understanding",
-        ),
-        (
-            "Internal security",
-            r"terror\w*|insurgen\w*|naxal\w*|border|coast guard|defence|missiles?|military|joint exercise"
-            r"|narcotics|money laundering",
-        ),
-        (
-            "Social justice",
-            r"scheduled (?:castes?|tribes?)|tribal|women|gender|child(?:ren)?|malnutrition|poverty"
-            r"|public health|education policy|disabilit\w*|census|skill development|welfare|yojana",
-        ),
-        (
-            "Culture and history",
-            r"unesco|heritage|archaeolog\w*|excavation|geographical indication|gi tag|classical language"
-            r"|temples?|monuments?|inscriptions?",
-        ),
-    )
-)
 _ROUTINE = re.compile(
     r"\b(?:greets|greetings|wishes|condoles?|condolences?|pays (?:homage|tributes?)|birth anniversary"
     r"|birthday|cricket|ipl|football|tennis|t20|film|movie|actors?|actress|box office|celebrity|horoscope"
@@ -135,11 +91,6 @@ class StaticGap(BaseModel):
     book: BookPage | None
 
 
-class SummaryLine(BaseModel):
-    text: str
-    quote: str = Field(description="Exact words of the publisher summary behind this line")
-
-
 class DailyStory(BaseModel):
     source_id: str
     url: str
@@ -153,6 +104,7 @@ class DailyStory(BaseModel):
     in_brief: bool
     publisher_summary: str | None
     generated_summary: list[SummaryLine]
+    snapshot: Snapshot
     linked_topics: list[DailyTopic]
     suggested_topics: list[DailyTopic]
     read_first: list[StaticGap]
@@ -171,6 +123,9 @@ class DailyDigestOut(BaseModel):
     timezone: Literal["Asia/Kolkata"] = "Asia/Kolkata"
     minutes: int = 35
     headline_count: int
+    topics: list[NewspaperTopic] = Field(
+        default=list(TOPICS), description="Newspaper topics in reading order"
+    )
     stories: list[DailyStory]
     weak_topics: list[WeakTopic]
     unlinked_relevant: int = Field(description="Relevant headlines of the week without a linked topic")
@@ -366,7 +321,7 @@ def score(story: Story, index: SyllabusIndex) -> None:
     text = story.lead.text
     folded = text.casefold()
     topics = index.topics(text)
-    theme = next(((name, m.group()) for name, rule in _THEMES if (m := rule.search(folded))), None)
+    theme = next(((name, m.group()) for name, rule in THEMES if (m := rule.search(folded))), None)
     routine = _ROUTINE.search(story.lead.title.casefold())
     publishers = len({item.source_id for item in story.members})
     if theme and topics:
@@ -493,6 +448,20 @@ def _source(sources: dict[str, Source], item: Headline) -> DailySource:
     )
 
 
+def _snapshot(story: Story, index: SyllabusIndex) -> Snapshot:
+    """Rules only, apart from lines a model wrote: those were checked against the saved summary."""
+    lead = story.lead
+    titles = [index.titles[node] for node in story.linked if node in index.titles]
+    titles += [topic.title for topic in story.topics if topic.by == "rules"]
+    matched = [word for topic in index.topics(lead.text) for word in topic.matched_words]
+    return Snapshot(
+        topic=newspaper_topic(lead.title, lead.summary or "", hints=titles),
+        lines=story.lines or lines(lead.summary or "", lead.title),
+        lines_by="ai" if story.lines else "text",
+        keywords=keywords(lead.title, lead.summary or "", syllabus_words=matched),
+    )
+
+
 def build(conn: sqlite3.Connection, sources: dict[str, Source], day: date | None) -> DailyDigestOut:
     """Caller holds the lock."""
     day = day or newest_day(conn, sources)
@@ -518,6 +487,7 @@ def build(conn: sqlite3.Connection, sources: dict[str, Source], day: date | None
             in_brief=place < BRIEF_STORIES and story.score >= RELEVANT,
             publisher_summary=story.lead.summary,
             generated_summary=story.lines,
+            snapshot=_snapshot(story, index),
             linked_topics=[
                 DailyTopic(node_id=node, title=index.titles[node], matched_words=[], by="rules")
                 for node in story.linked

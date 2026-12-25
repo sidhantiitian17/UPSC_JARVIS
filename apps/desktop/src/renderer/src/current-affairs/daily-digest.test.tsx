@@ -40,6 +40,7 @@ const story = (title: string, more: Partial<Story> = {}): Story => {
     linked_topics: [],
     suggested_topics: [],
     read_first: [],
+    snapshot: { topic: 'Environment', lines: [], lines_by: 'text', keywords: [] },
     ...more
   }
 }
@@ -49,6 +50,7 @@ const digest = (stories: Story[], more: Partial<Digest> = {}): Digest => ({
   minutes: 35,
   headline_count: stories.length,
   stories,
+  topics: ['Environment', 'Other'],
   weak_topics: [],
   unlinked_relevant: 0,
   ai_pending: stories.length,
