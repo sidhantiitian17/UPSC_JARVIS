@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from jarvis.library import annotations, highlights, page_time, pyq_relevance
 from jarvis.library.service import LibraryError, get_document
 from jarvis.state import AppState
+from jarvis.study.session_range import MAX_PAGES, RangeUnavailable
 from jarvis.syllabus import source_reference
 from jarvis.syllabus.active_ontology import authority_write
 from jarvis.vault import highlights as vault_highlights
@@ -84,6 +85,13 @@ class HighlightsVault(BaseModel):
     path: str | None
     """The note inside the vault, or null when no vault is chosen or it was not written."""
     warning: str | None = None
+
+
+class RangePyqsIn(Body):
+    start_page: Page
+    end_page: Page
+    book_sha256: Sha
+    confirmed: bool
 
 
 class PageTimeIn(Body):
@@ -188,19 +196,22 @@ def build_router(state: AppState) -> APIRouter:
     def page_strip(doc_id: int) -> dict:
         return run(lambda: page_time.strip(state.conn, doc_id))
 
-    @router.get("/pyqs", response_model=pyq_relevance.RangeOut)
+    @router.post("/pyqs", response_model=pyq_relevance.RangeOut)
     def range_pyqs(
         doc_id: int,
         response: Response,
-        start_page: int = Query(ge=1),
-        end_page: int = Query(ge=1, le=100_000),
+        body: RangePyqsIn,
     ) -> pyq_relevance.RangeOut:
         response.headers["Cache-Control"] = "no-store"
-        if end_page < start_page:
-            raise HTTPException(422, "The last page must not come before the first page.")
+        if not body.confirmed:
+            raise HTTPException(422, "Confirm the loaded edition range before checking.")
+        if not 0 <= body.end_page - body.start_page < MAX_PAGES:
+            raise HTTPException(422, "Choose at most 12 consecutive pages in order.")
 
         def summary(roster) -> pyq_relevance.RangeOut:
-            return pyq_relevance.in_range(state.conn, doc_id, start_page, end_page, roster=roster)
+            return pyq_relevance.in_range(
+                state.conn, doc_id, body.book_sha256, body.start_page, body.end_page, roster=roster
+            )
 
         def load() -> pyq_relevance.RangeOut:
             if get_document(state.conn, doc_id) is None:
@@ -216,6 +227,8 @@ def build_router(state: AppState) -> APIRouter:
 
         try:
             return run(load)
+        except RangeUnavailable as error:
+            raise HTTPException(409, str(error)) from error
         except (sqlite3.Error, RuntimeError) as error:
             raise HTTPException(503, "Linked PYQs are unavailable; reload before retrying.") from error
 

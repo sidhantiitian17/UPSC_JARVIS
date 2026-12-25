@@ -297,3 +297,51 @@ def test_without_a_data_directory_mods_are_unavailable():
     c = TestClient(create_app(TOKEN), headers=AUTH)
     assert c.get("/mod-packages").json()["available"] is False
     assert c.post("/mod-packages/install", json={"source": "drop", "id": "a"}).status_code == 503
+
+
+def test_data_of_a_newer_version_survives_going_back_and_forward(client, tmp_path):
+    url = "/mod-packages/focus-band/storage"
+
+    def save(value):
+        assert client.put(url, json={"key": "notes", "value": value}).status_code == 200
+
+    def saved():
+        return client.get(url).json()["values"]
+
+    drop(tmp_path)
+    enable(client, install(client), ["storage"])
+    save(["old note"])
+    drop(tmp_path, code="jarvis.start(() => 2)", version="1.1.0")
+    enable(client, install(client), ["storage"])
+    assert saved() == {"notes": ["old note"]}  # an update starts from the data it finds
+    save([{"text": "old note", "done": True}])
+
+    assert client.post("/mod-packages/focus-band/rollback").status_code == 200
+    assert saved() == {"notes": ["old note"]}  # never the form that only 1.1.0 can read
+    save(["old note", "written in 1.0.0"])
+    assert client.post("/mod-packages/focus-band/rollback").status_code == 200
+    assert saved() == {"notes": [{"text": "old note", "done": True}]}
+
+    # Installing the earlier files again is also a way back.
+    drop(tmp_path)
+    enable(client, install(client), ["storage"])
+    assert saved() == {"notes": ["old note", "written in 1.0.0"]}
+    assert client.delete("/mod-packages/focus-band").status_code == 200
+    assert list((tmp_path / "mods" / "data").iterdir()) == []
+
+
+def test_data_saved_before_versions_had_their_own_file_is_kept(client, tmp_path):
+    drop(tmp_path)
+    enable(client, install(client), ["storage"])
+    shared = tmp_path / "mods" / "data" / "focus-band.json"
+    shared.parent.mkdir(parents=True, exist_ok=True)
+    shared.write_text('{"notes": ["kept"]}', encoding="utf-8")
+    url = "/mod-packages/focus-band/storage"
+    assert client.get(url).json()["values"] == {"notes": ["kept"]}
+    assert client.put(url, json={"key": "more", "value": 1}).json()["values"] == {
+        "notes": ["kept"],
+        "more": 1,
+    }
+    drop(tmp_path, code="jarvis.start(() => 2)", version="1.1.0")
+    enable(client, install(client), ["storage"])
+    assert client.get(url).json()["values"] == {"notes": ["kept"], "more": 1}

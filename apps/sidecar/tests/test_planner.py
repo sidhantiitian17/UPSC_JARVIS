@@ -403,8 +403,12 @@ def test_an_untouched_subject_still_gets_a_block_once_three_have_history(client)
     seed_history(conn, "gs3.economy", right=9, total=10)
     study = [b for b in build_plan(conn, 2, NOW)["blocks"] if b["kind"] == "study"]
     assert study[0]["subject_id"] == "gs2.polity"
-    assert study[1]["subject_id"] in {"pre.polity", "pre.history", "pre.economy"}
+    assert study[1]["subject_id"] == "pre.history"  # polity and economy already have recall history
     assert "not studied yet" in study[1]["reason"]
+    conn.execute(
+        "insert into syllabus_node(id,title,kind,paper) "
+        "values ('pre.geography','Geography','subject','PRE-GS1')"
+    )
     later = [
         [
             b["subject_id"]
@@ -413,4 +417,56 @@ def test_an_untouched_subject_still_gets_a_block_once_three_have_history(client)
         ]
         for d in range(3)
     ]
-    assert {ids[1] for ids in later} == {"pre.polity", "pre.history", "pre.economy"}
+    assert {ids[1] for ids in later} == {"pre.history", "pre.geography"}
+
+
+def study_ids(plan):
+    return [b["subject_id"] for b in plan["blocks"] if b["kind"] == "study"]
+
+
+def short_blocks(conn, *more):
+    conn.execute("insert or replace into setting(key,value_json) values ('focus_minutes','25')")
+    conn.execute("insert or replace into setting(key,value_json) values ('break_minutes','5')")
+    for sid in more:
+        conn.execute(
+            "insert into syllabus_node(id,title,kind,paper) values (?,?,'subject','PRE-GS1')", (sid, sid)
+        )
+
+
+def test_a_long_day_is_spread_over_subjects_and_overlapping_ones_share_a_turn(client):
+    conn = conn_of(client)
+    short_blocks(conn, "pre.geography", "pre.environment", "pre.science", "pre.current")
+    seed_history(conn, "pre.polity", right=1, total=10)
+    seed_history(conn, "gs2.polity", right=2, total=10)
+    ids = study_ids(build_plan(conn, 6, NOW))
+    assert len(ids) == 12
+    assert ids[0] == "pre.polity" and "gs2.polity" not in ids
+    assert {"pre.economy", "pre.geography", "pre.history"} <= set(ids)
+    assert max(ids.count(s) for s in ids) <= len(ids) / 3
+
+
+def test_a_stated_weak_subject_comes_first_and_gets_the_most_blocks(client):
+    conn = conn_of(client)
+    short_blocks(conn, "pre.geography", "pre.environment")
+    seed_history(conn, "gs2.polity", right=1, total=10)
+    for hours in (3, 6):
+        plan = build_plan(conn, hours, NOW, weak_subject="pre.economy")
+        ids = study_ids(plan)
+        assert ids[0] == "pre.economy" and "gs2.polity" in ids
+        assert all(ids.count("pre.economy") > ids.count(s) for s in ids if s != "pre.economy")
+        assert all(a != b for a, b in zip(ids, ids[1:], strict=False))
+        assert next(b for b in plan["blocks"] if b["kind"] == "study")["reason"].startswith("you said")
+
+
+def test_the_stated_weak_subject_is_part_of_the_preview_that_is_committed(client):
+    asked = {"free_hours": 4, "weak_subject": "pre.economy"}
+    assert {"id": "pre.economy", "title": "Economy"} in client.get("/planner/status", headers=H).json()[
+        "subjects"
+    ]
+    seen = client.post("/planner/plan", headers=H, json=asked).json()
+    bound = {k: seen[k] for k in ("preview_date", "preview_digest", "clock_from")}
+    assert client.post("/planner/commit", headers=H, json={"free_hours": 4, **bound}).status_code == 409
+    saved = client.post("/planner/commit", headers=H, json={**asked, **bound})
+    assert saved.status_code == 200 and saved.json()["blocks"] == seen["blocks"]
+    unknown = client.post("/planner/plan", headers=H, json={**asked, "weak_subject": "pre.nothing"})
+    assert unknown.status_code == 422

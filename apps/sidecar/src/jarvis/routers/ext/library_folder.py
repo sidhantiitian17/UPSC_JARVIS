@@ -1,0 +1,167 @@
+"""Library folder import, book topics, moved files and removal (specs/library-folder.feature)."""
+
+from __future__ import annotations
+
+import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Literal
+
+from fastapi import APIRouter, FastAPI, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+
+from jarvis.library import ingest, removal, topics
+from jarvis.library.service import LibraryError, get_document, read_pdf
+from jarvis.routers.review_access import review_access
+from jarvis.state import AppState
+
+GONE = "This book is no longer in the library."
+
+
+class Body(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+
+class IngestSwitch(Body):
+    enabled: bool
+
+
+class IngestCheck(Body):
+    retry_failed: bool = False
+
+
+class RemoveBook(Body):
+    revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+    confirmed: bool
+
+
+class BookRemoved(BaseModel):
+    removed: bool
+
+
+class FindFile(Body):
+    path: str = Field(min_length=1, max_length=4096)
+
+
+class BookFile(BaseModel):
+    document_id: int
+    path: str
+
+
+class TopicDecision(Body):
+    node_id: str = Field(min_length=1, max_length=200)
+    action: Literal["accept", "dismiss", "remove"]
+
+
+def build_router(state: AppState) -> APIRouter:
+    importer = ingest.folder_ingest(state)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        importer.start()
+        try:
+            yield
+        finally:
+            importer.stop()
+
+    router = APIRouter(prefix="/library", tags=["library"], lifespan=lifespan)
+
+    @router.get("/ingest", response_model=ingest.IngestOut)
+    def ingest_status() -> ingest.IngestOut:
+        with state.lock:
+            return importer.status()
+
+    @router.put("/ingest", response_model=ingest.IngestOut)
+    def ingest_switch(body: IngestSwitch) -> ingest.IngestOut:
+        with state.lock:
+            ingest.set_enabled(state.conn, body.enabled)
+            importer.wake()
+            return importer.status()
+
+    @router.post("/ingest/check", response_model=ingest.IngestOut)
+    def ingest_check(body: IngestCheck) -> ingest.IngestOut:
+        with state.lock:
+            if body.retry_failed:
+                importer.retry_failed()
+            importer.wake()
+            return importer.status()
+
+    @router.get("/missing-files", response_model=list[int])
+    def missing_files() -> list[int]:
+        """Books whose PDF is not at its saved place now."""
+        with state.lock:
+            rows = state.conn.execute("select id,path from document order by id").fetchall()
+        return [r["id"] for r in rows if not os.path.isfile(r["path"])]
+
+    @router.post("/documents/{doc_id}/relocate", response_model=BookFile)
+    def relocate(doc_id: int, body: FindFile) -> BookFile:
+        path = Path(body.path)
+        try:
+            if not path.is_absolute():
+                raise LibraryError("Pick the PDF file itself.")
+            digest, _ = read_pdf(path)
+        except LibraryError as e:
+            raise HTTPException(422, str(e)) from e
+        except OSError as e:
+            raise HTTPException(422, "That PDF could not be read.") from e
+        with state.lock:
+            doc = get_document(state.conn, doc_id)
+            if doc is None:
+                raise HTTPException(404, GONE)
+            if doc["sha256"] != digest:
+                raise HTTPException(
+                    409,
+                    "That is a different file. Pick the exact PDF you added, or add this one as a new book.",
+                )
+            state.conn.execute("update document set path=? where id=?", (str(path), doc_id))
+        return BookFile(document_id=doc_id, path=str(path))
+
+    @router.get("/documents/{doc_id}/removal", response_model=removal.RemovalPreview)
+    def removal_preview(doc_id: int) -> removal.RemovalPreview:
+        with state.lock:
+            try:
+                return removal.preview(state.conn, doc_id)
+            except KeyError as e:
+                raise HTTPException(404, GONE) from e
+
+    @router.delete("/documents/{doc_id}", response_model=BookRemoved)
+    def remove_document(doc_id: int, body: RemoveBook) -> BookRemoved:
+        if not body.confirmed:
+            raise HTTPException(422, "Confirm that this book and its records may be removed.")
+        with review_access(state):
+            # Replies and prompts being prepared from this book must not be saved afterwards.
+            state.interview_privacy_revision += 1
+            state.ca_prompt_broker.clear()
+            try:
+                removal.remove(state.conn, doc_id, body.revision)
+            except KeyError as e:
+                raise HTTPException(404, GONE) from e
+            except LibraryError as e:
+                raise HTTPException(409, str(e)) from e
+        return BookRemoved(removed=True)
+
+    @router.get("/topics", response_model=list[topics.BookTopic])
+    def book_topics() -> list[topics.BookTopic]:
+        with state.lock:
+            return topics.listing(state.conn)
+
+    @router.post("/documents/{doc_id}/topics", response_model=list[topics.BookTopic])
+    def decide_topic(doc_id: int, body: TopicDecision) -> list[topics.BookTopic]:
+        with state.lock:
+            try:
+                topics.decide(state.conn, doc_id, body.node_id, body.action)
+            except KeyError as e:
+                raise HTTPException(409, "That suggestion is no longer there.") from e
+            return topics.listing(state.conn, doc_id)
+
+    @router.post("/documents/{doc_id}/topics/suggest", response_model=list[topics.BookTopic])
+    def suggest_topics(doc_id: int) -> list[topics.BookTopic]:
+        try:
+            topics.suggest(state, doc_id, ask_model=True)
+        except KeyError as e:
+            raise HTTPException(404, GONE) from e
+        with state.lock:
+            return topics.listing(state.conn, doc_id)
+
+    return router
