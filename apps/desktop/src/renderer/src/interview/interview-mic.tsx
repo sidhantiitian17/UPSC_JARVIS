@@ -1,6 +1,7 @@
 import type { SpokenAnswer } from '@jarvis/shared'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useGate } from '../gate/gate-host'
+import { canRecord, pcm16, recordClip } from './voice-clip'
 
 const button = 'rounded-lg border border-line px-3 py-2 hover:bg-surface-2 disabled:opacity-50'
 const fallback = 'Microphone disabled, denied or unavailable. Continue typing your answer.'
@@ -58,16 +59,11 @@ function VoiceDraft({
     }
   }, [discard])
 
-  async function record(): Promise<void> {
+  function record(): void {
     const api = window.jarvis?.ext?.['interview-mic']
     setConsent(false)
     setError(false)
-    if (
-      !consent ||
-      !api ||
-      !navigator.mediaDevices?.getUserMedia ||
-      typeof MediaRecorder === 'undefined'
-    ) {
+    if (!consent || !api || !canRecord()) {
       setError(true)
       return
     }
@@ -76,50 +72,16 @@ function VoiceDraft({
       privacyGeneration: generation
     }
     let active = true
-    let stream: MediaStream | undefined
-    let recorder: MediaRecorder | undefined
     let preview = ''
-    const chunks: Blob[] = []
-    function release(): void {
-      clearTimeout(timer)
-      stream?.getTracks().forEach((track) => track.stop())
-      stream = undefined
-    }
-    function fail(): void {
-      if (!active) return
-      discard()
-      setError(true)
-    }
-    let timer = setTimeout(fail, 10000)
-    cleanup.current = () => {
-      if (!active) return
-      active = false
-      if (recorder?.state === 'recording') recorder.stop()
-      release()
-      if (preview) URL.revokeObjectURL(preview)
-      void api.cancel(turn).catch(() => {})
-    }
     setPhase('starting')
-    try {
-      const result = await api.start({ ...turn, consent: true })
-      if (!active) return
-      if (result.kind !== 'started') return fail()
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false })
-      if (!active) {
-        release()
-        return
-      }
-      recorder = new MediaRecorder(stream)
-      const current = recorder
-      current.onerror = fail
-      current.ondataavailable = (e) => {
-        if (active && e.data.size) chunks.push(e.data)
-      }
-      current.onstop = () => {
-        if (!active) return
-        release()
-        if (!chunks.length) return fail()
-        const clip = new Blob(chunks, { type: current.mimeType })
+    const voice = recordClip(api, turn, {
+      recording: () => setPhase('recording'),
+      stopping: () => setPhase('stopping'),
+      failed: () => {
+        discard()
+        setError(true)
+      },
+      clip: (clip) => {
         preview = URL.createObjectURL(clip)
         setUrl(preview)
         setPhase('review')
@@ -142,18 +104,12 @@ function VoiceDraft({
             setAnalysis('failed')
           })
       }
-      stop.current = () => {
-        if (!active) return
-        setPhase('stopping')
-        current.stop()
-        release()
-      }
-      current.start()
-      clearTimeout(timer)
-      timer = setTimeout(stop.current, 60000)
-      setPhase('recording')
-    } catch {
-      fail()
+    })
+    stop.current = voice.stop
+    cleanup.current = () => {
+      active = false
+      voice.cancel()
+      if (preview) URL.revokeObjectURL(preview)
     }
   }
 
@@ -185,12 +141,7 @@ function VoiceDraft({
             />
             Analyse locally after recording (requires offline speech model)
           </label>
-          <button
-            className={button}
-            type="button"
-            disabled={!consent}
-            onClick={() => void record()}
-          >
+          <button className={button} type="button" disabled={!consent} onClick={record}>
             Record answer
           </button>
         </>
@@ -243,12 +194,4 @@ function VoiceDraft({
       </div>
     </section>
   )
-}
-
-async function pcm16(clip: Blob): Promise<ArrayBuffer> {
-  const context = new OfflineAudioContext(1, 1, 16000)
-  const audio = await context.decodeAudioData(await clip.arrayBuffer())
-  const channel = audio.getChannelData(0).subarray(0, 60 * 16000)
-  return Int16Array.from(channel, (sample) => Math.max(-32768, Math.min(32767, sample * 32768)))
-    .buffer
 }
