@@ -413,7 +413,9 @@ def test_local_ollama_answers_study_tasks_without_going_online(tmp_path, free_ro
             assert refused(state).reason in {"no_provider", "local_only"} and free_router.seen == []
     assert state.study_llm("ask", ASK).provider == "owner-local"
     client.put("/study-ai", headers=H, json={"offline": True})
-    assert refused(state).reason == "offline" and len(free_router.seen) == 1
+    # Offline is local-only, not a kill switch: the model on this PC still answers.
+    assert state.study_llm("ask", ASK, cache_enabled=False).provider == "owner-local"
+    assert len(free_router.seen) == 2
 
 
 def test_offline_stops_the_coach_and_speech_routes(tmp_path):

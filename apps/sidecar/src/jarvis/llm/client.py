@@ -186,6 +186,9 @@ class LLMClient:
             spec = self._routing.providers[step.provider]
             provider = self._providers.get(step.provider)
             if provider is None or not spec.is_enabled:
+                # Offline disables non-local providers in the routing; that still reads as offline.
+                if self._policy is not None and self._policy.offline() and not spec.allows_local_only:
+                    remote = True
                 continue
             if local_only and (not spec.allows_local_only or provider.kind != "local"):
                 remote = True
@@ -236,7 +239,10 @@ class LLMClient:
             raise AllProvidersFailed(task, attempts)
         if attempts:
             limited = all(a.endswith(":daily_limit") for a in attempts)
-            reason = "daily_limit" if limited else "failed"
+            if remote and self._policy.offline():
+                reason = "offline"
+            else:
+                reason = "daily_limit" if limited else "failed"
         else:
             reason = self._policy.why_not_online() if remote else "no_vision" if blind else "no_provider"
         raise AIUnavailable(task, reason, attempts, queue_id)

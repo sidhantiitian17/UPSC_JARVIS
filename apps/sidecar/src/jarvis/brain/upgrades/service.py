@@ -246,7 +246,9 @@ class UpgradeService:
         chosen = self._saved.config.engine
         if chosen == "off":
             return "Choose which AI OpenCode may use, under App upgrades on the Agent screen."
-        if reason := self.state.ai_policy.blocked():
+        # OpenCode runs as a subprocess; its network use cannot be bounded to this PC,
+        # so the offline switch stops upgrades even on a local engine.
+        if reason := self.state.ai_policy.blocked() or self.state.ai_policy.network_blocked():
             return REASONS[reason]
         return engine.find_route(self.state, chosen)
 
@@ -491,7 +493,7 @@ class UpgradeService:
                 return self._cancel
             if uses_ai and monotonic() - checked[0] > 1:
                 checked[0] = monotonic()
-                if reason := self.state.ai_policy.blocked():
+                if reason := self.state.ai_policy.blocked() or self.state.ai_policy.network_blocked():
                     return REASONS[reason]
             return None
 
