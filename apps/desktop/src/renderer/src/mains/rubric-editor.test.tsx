@@ -12,7 +12,7 @@ const criteria = [
   ['conclusion', 'Conclusion', 5]
 ] as const
 
-function setup(): ReturnType<typeof vi.fn> {
+function setup(load: Promise<void>): ReturnType<typeof vi.fn> {
   let rubric = {
     revision: 0,
     late_penalty_pct: 0,
@@ -26,6 +26,7 @@ function setup(): ReturnType<typeof vi.fn> {
     }))
   }
   const api = vi.fn(async (req: { method: string; path: string; body?: unknown }) => {
+    if (req.method === 'GET') await load
     if (!['/mains/rubric', '/mains/rubric/preview'].includes(req.path))
       return { status: 404, body: null }
     if (req.method === 'PUT' || req.method === 'POST') {
@@ -63,11 +64,17 @@ afterEach(() => {
 
 describe('Mains practice rubric', () => {
   it('previews the explicit local rubric and saves a valid revision', async () => {
-    const api = setup()
+    let finishLoad!: () => void
+    const load = new Promise<void>((resolve) => {
+      finishLoad = resolve
+    })
+    const api = setup(load)
     expect(await screen.findByRole('heading', { name: 'Practice rubric' })).toBeInTheDocument()
     expect(screen.getByText(/not official UPSC marking/i)).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Loading practice rubric')
+    finishLoad()
     const owner = userEvent.setup()
-    const first = screen.getByRole('spinbutton', { name: 'Question focus' })
+    const first = await screen.findByRole('spinbutton', { name: 'Question focus' })
     const second = screen.getByRole('spinbutton', { name: 'Reasoning and balance' })
     await owner.clear(first)
     await owner.type(first, '26')
