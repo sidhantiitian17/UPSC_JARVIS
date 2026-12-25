@@ -110,6 +110,12 @@ export function EssayStudio({
   const [selection, setSelection] = useState('')
   const [result, setResult] = useState<{ key: string; data: Result } | null>(null)
   const [busy, setBusy] = useState(false)
+  const [draft, setDraft] = useState('')
+  const [rewrite, setRewrite] = useState('')
+  const [flow, setFlow] = useState<{
+    stages: { stage: string; status: string; detail: string }[]
+    next_step: string
+  } | null>(null)
   const [message, setMessage] = useState('')
   const lock = useRef(false)
   const sequence = useRef(0)
@@ -231,6 +237,67 @@ export function EssayStudio({
       >
         Check essay structure{source ? ' and selected source' : ''}
       </Button>
+      <div className="space-y-2">
+        <label className="block text-sm">
+          Essay draft (paragraphs separated by a blank line)
+          <textarea
+            aria-label="Essay draft"
+            className="mt-1 w-full rounded border border-line bg-surface-2 px-3 py-2"
+            rows={5}
+            maxLength={16000}
+            value={draft}
+            onChange={(e) => {
+              setDraft(e.target.value)
+              setFlow(null)
+            }}
+          />
+        </label>
+        <label className="block text-sm">
+          Rewrite after checking
+          <textarea
+            aria-label="Essay rewrite"
+            className="mt-1 w-full rounded border border-line bg-surface-2 px-3 py-2"
+            rows={5}
+            maxLength={16000}
+            value={rewrite}
+            onChange={(e) => {
+              setRewrite(e.target.value)
+              setFlow(null)
+            }}
+          />
+        </label>
+        <Button
+          disabled={disabled || busy || !prompt.trim()}
+          onClick={() =>
+            void run(async (alive) => {
+              const data = await api<typeof flow>('POST', '/mains/essay/flow', {
+                ...input,
+                source: null,
+                draft,
+                rewrite
+              })
+              if (alive()) setFlow(data)
+            })
+          }
+        >
+          Check brainstorm → outline → draft → check → rewrite flow
+        </Button>
+        {flow && (
+          <section aria-label="Essay flow" className="space-y-1 text-sm">
+            <ol className="list-decimal space-y-1 pl-5">
+              {flow.stages.map((stage) => (
+                <li key={stage.stage}>
+                  <strong>{stage.stage}</strong>: {stage.status} — {stage.detail}
+                </li>
+              ))}
+            </ol>
+            <p>Next step: {flow.next_step}</p>
+            <p className="text-muted text-xs">
+              Structural flow only, not a grade; draft and rewrite are not saved here.
+            </p>
+          </section>
+        )}
+      </div>
       {busy && <p role="status">Checking private local outline…</p>}
       {message && <p role="alert">{message}</p>}
       {current && (

@@ -184,3 +184,21 @@ describe('timed diagram sketch', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 })
+
+import { suggestDiagram } from './diagram-trainer'
+
+it('suggests a template from intent and applies it transiently (M7.13)', () => {
+  expect(suggestDiagram('sequence').template).toBe('flowchart')
+  expect(suggestDiagram('dimensions').template).toBe('hub')
+  expect(suggestDiagram('comparison').template).toBe('comparison')
+  expect(suggestDiagram('chronology').template).toBe('timeline')
+  render(<DiagramTrainer />)
+  fireEvent.click(screen.getByRole('button', { name: 'Diagram trainer' }))
+  fireEvent.change(screen.getByLabelText(/what must the diagram show/i), {
+    target: { value: 'dimensions' }
+  })
+  expect(screen.getByText(/suggested: hub-and-spoke/i)).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Suggest diagram' }))
+  expect(screen.getByRole('img', { name: /hub-and-spoke/i })).toBeVisible()
+  expect(screen.getByText(/nothing is saved automatically/i)).toBeVisible()
+})

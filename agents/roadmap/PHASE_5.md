@@ -64,3 +64,11 @@ Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exi
 ### WU-P05-001a — Delayed rubric load (ready-for-review)
 
 - Reproduced the missing Question focus input on Windows by holding the rubric response until the heading rendered. Waiting for the input passed ten consecutive runs with the delayed response.
+
+### WU-P05-010 — Mains coach remainders M7.13/15/16 (ready-for-review)
+
+- Diagram template suggestion by intent on the existing trainer (M7.18 Excalidraw editor absent);
+  essay brainstorm→outline→draft→check→rewrite flow join; GS4 practice decision rubric
+  (range, not point; not official). Transient-by-default, explicit-save-only, timed never
+  auto-saved — persistence owner decision pending. Spec: `specs/mains-coach.feature`;
+  tests: `apps/sidecar/tests/test_mains_coach.py`; plan: `reports/next-mains-testplan.md`.

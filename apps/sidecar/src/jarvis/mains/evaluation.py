@@ -283,9 +283,32 @@ def _whole_sentence(quote: str, part: str) -> str:
 
 
 def checked_remarks(data: dict, part: str, text: str) -> tuple[list[Remark], list[FactFlag], int]:
-    """What survives: exact quotes only, no marks, and no verdict on a fact. Also counts what was dropped."""
+    """What survives: exact quotes only, no marks, and no verdict on a fact. Also counts what was dropped.
+
+    Model output shape is untrusted: malformed items are dropped and counted,
+    never raised (a bad shape must not turn the coach ask into a 500).
+    """
     remarks, facts, dropped = [], [], 0
-    for item in data["remarks"]:
+    if not isinstance(data, dict):
+        return remarks, facts, 1
+    raw_remarks = data.get("remarks")
+    raw_facts = data.get("doubtful_facts")
+    if not isinstance(raw_remarks, list):
+        dropped += 1
+        raw_remarks = []
+    if not isinstance(raw_facts, list):
+        dropped += 1
+        raw_facts = []
+    for item in raw_remarks:
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("quote"), str)
+            or not isinstance(item.get("comment"), str)
+            or item.get("dimension") not in _REMARK_DIMENSIONS
+            or item.get("kind") not in ("strength", "improve")
+        ):
+            dropped += 1
+            continue
         quote, comment = exact_quote(item["quote"], part), " ".join(item["comment"].split())
         if quote is None or _STATES_MARKS.search(comment):
             dropped += 1
@@ -302,7 +325,14 @@ def checked_remarks(data: dict, part: str, text: str) -> tuple[list[Remark], lis
                     comment=comment,
                 )
             )
-    for item in data["doubtful_facts"]:
+    for item in raw_facts:
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("quote"), str)
+            or item.get("kind") not in _FACT_TEXT
+        ):
+            dropped += 1
+            continue
         quote = exact_quote(item["quote"], part)
         if quote is None:
             dropped += 1
