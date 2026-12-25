@@ -250,7 +250,7 @@ def _word_answer(state: AppState, question: str, earlier: list[dict], texts: lis
             check.build_messages(question, earlier, texts),
             json_schema=check.SCHEMA,
             prompt_version=check.PROMPT_VERSION,
-            context_pack=False,  # a question about a book does not need the study profile
+            context_pack=True,  # M1.1: wording fits the student's exam, plan and weak nodes
         )
     except AIUnavailable as error:
         result["notice"] = error.message

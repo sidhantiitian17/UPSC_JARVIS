@@ -87,7 +87,8 @@ Feature: Recall gate question generation
     Then no online provider receives the passage or personal study profile
     And locally sourced offline questions remain available
     When the owner has accepted online study AI
-    Then only the application part may send passages from the range, without the study profile
+    Then only the application part may send passages from the range
+    And the application question writer also sends the Brain Context Pack, while its blind checker and the scored gate stay profile-free
     And a failed request is not queued
 
   Scenario: Offline cloze preserves its exact answer span and source identity

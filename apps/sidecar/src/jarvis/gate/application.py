@@ -108,8 +108,8 @@ def write_questions(state: AppState, chunks: list[dict], want: int, seed: int) -
     shown = [chunks[int(i * step)] for i in range(min(MAX_PASSAGES, len(chunks)))]
     passages = "\n\n".join(f"Passage {n}:\n{c['text'][:PASSAGE_CHARS]}" for n, c in enumerate(shown, 1))
     ask = f"Write {want + 1} application questions.\n\n{passages}"
-    # The study profile is left out: these requests carry book text only.
-    data = _ask(state, _WRITE, ask, _WRITE_SCHEMA)
+    # M1.1: the writer gets the context pack; the blind checker below stays profile-free.
+    data = _ask(state, _WRITE, ask, _WRITE_SCHEMA, context_pack=True)
     kept, _ = validate_batch(data["questions"], shown)
     found = []
     for item in kept:
@@ -138,19 +138,19 @@ def write_questions(state: AppState, chunks: list[dict], want: int, seed: int) -
         for n, q in enumerate(found, 1)
     )
     answers: dict[int, list[int]] = {}
-    for row in _ask(state, _CHECK, sheet, _CHECK_SCHEMA)["answers"]:
+    for row in _ask(state, _CHECK, sheet, _CHECK_SCHEMA, context_pack=False)["answers"]:
         answers.setdefault(row["number"], []).append(row["answer_index"])
     return [q for n, q in enumerate(found, 1) if answers.get(n) == [q["answer_index"]]]
 
 
-def _ask(state: AppState, system: str, user: str, schema: dict) -> dict:
+def _ask(state: AppState, system: str, user: str, schema: dict, *, context_pack: bool) -> dict:
     return state.study_llm(
         TASK,
         [Message("system", system), Message("user", user)],
         json_schema=schema,
         prompt_version=PROMPT_VERSION,
         timeout=TIMEOUT,
-        context_pack=False,
+        context_pack=context_pack,
     ).data
 
 
