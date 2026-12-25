@@ -29,14 +29,24 @@ class GateQuestion(BaseModel):
     ordinal: int | None
 
 
+class GateMix(BaseModel):
+    """How many questions each part has. Only `scored` counts toward the pass mark."""
+
+    scored: int
+    due_target: int
+    application_target: int
+
+
 class GateOut(BaseModel):
     session_id: int
     composition_version: Literal["current-source-v2"] | None = None
+    mix: GateMix | None = None
     questions: list[GateQuestion]
     answered_question_ids: list[int]
     discarded: int
     fallback_used: bool
     short_range: bool
+    reported_removed: int = 0
     practice_only_reason: (
         Literal["legacy_saved_attempts", "insufficient_questions", "changed_evidence"] | None
     ) = None
@@ -93,6 +103,7 @@ class ResultOut(BaseModel):
         "not_scored",
     ] = "legacy_unchecked"
     source_proof_status: Literal["content_bound", "prior_source_check"] | None = None
+    score_note: Literal["reported_left_out", "reported_answer_still_counts"] | None = None
     restudy: list[RestudyItem]
     nodes: list[NodeRef]
     vault_warning: str | None = None
@@ -109,6 +120,7 @@ class ReportIn(BaseModel):
 class ReportOut(BaseModel):
     question_id: int
     status: str
+    gate_effect: Literal["rescored", "practice_only"] | None = None
 
 
 def build_router(state: AppState) -> APIRouter:
@@ -189,9 +201,9 @@ def build_router(state: AppState) -> APIRouter:
     def report(question_id: int, body: ReportIn) -> dict:
         try:
             with state.lock:
-                report_question(state.conn, question_id, body.reason)
+                effect = report_question(state.conn, question_id, body.reason)
         except KeyError as e:
             raise HTTPException(status_code=404, detail="question not found") from e
-        return {"question_id": question_id, "status": "reported"}
+        return {"question_id": question_id, "status": "reported", "gate_effect": effect}
 
     return router

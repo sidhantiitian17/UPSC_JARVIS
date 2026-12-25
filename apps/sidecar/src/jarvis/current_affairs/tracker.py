@@ -5,21 +5,25 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+from collections.abc import Callable
 from datetime import date, datetime
 from typing import Literal, Self
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from jarvis.current_affairs import passage
-from jarvis.current_affairs.feeds import Source, canonical_article_url
+from jarvis.current_affairs.feeds import BILL_NAME, Entry, Source, canonical_article_url
 from jarvis.current_affairs.related import HeadlineRef
-from jarvis.current_affairs.service import IST
+from jarvis.current_affairs.service import IST, insert_entries, load_setting, save_setting
 from jarvis.library import annotations
 from jarvis.library.compare import ComparedPassage, Digest
 from jarvis.syllabus.active_ontology import authority_write
 
 SETTING_KEY = "current_affairs_tracker_v1"
+SUGGESTIONS_KEY = "ca_bill_suggestions_v1"
+_MAX_SUGGESTIONS = 500
+_SEEN_NOTE = " (undated bill page, first seen on this date)"
 _MAX_RECORDS = 100
 _MAX_STORAGE = 512 * 1024
 Category = Literal["scheme", "index", "report", "bill", "other"]
@@ -301,13 +305,15 @@ def owner_categories(conn: sqlite3.Connection) -> dict[str, Category]:
 
 
 def count(conn: sqlite3.Connection) -> int:
+    waiting = len(_suggestions(conn))
     try:
-        return len(_load(conn).marks)
+        return len(_load(conn).marks) + waiting
     except TrackerConflict:
-        return 1  # opaque invalid record remains visible to privacy clear
+        return 1 + waiting  # opaque invalid record remains visible to privacy clear
 
 
 def clear(conn: sqlite3.Connection) -> None:
+    conn.execute("delete from setting where key=?", (SUGGESTIONS_KEY,))
     conn.execute("delete from setting where cast(key as text)=?", (SETTING_KEY,))
     _save(conn, _Tracker())
 
@@ -432,12 +438,17 @@ def use(conn: sqlite3.Connection, sources: dict[str, Source], body: StructuredUs
 
 
 def _save_mark(
-    conn: sqlite3.Connection, sources: dict[str, Source], body: TrackerEdit
+    conn: sqlite3.Connection,
+    sources: dict[str, Source],
+    body: TrackerEdit,
+    before: Callable[[], None] | None = None,
 ) -> tuple[TrackedHeadline, str]:
     if not body.confirm:
         raise TrackerError("Confirm the owner-chosen tracker category and any private note.")
     source, key = _identity(sources, body)
     with authority_write(conn):
+        if before is not None:
+            before()
         row = _headline(conn, source, key)
         if row is None:
             raise KeyError("headline")
@@ -562,3 +573,138 @@ def use_bill(conn: sqlite3.Connection, sources: dict[str, Source], body: Structu
     ):
         return BillReview(status="pending")
     return BillReview(status="verified", passage=proof.passage, receipt=proof.receipt, bill=mark.bill)
+
+
+class BillSuggestion(BaseModel):
+    """A bill name found by a live check. It is not in the tracker until the owner adds it."""
+
+    model_config = ConfigDict(extra="forbid")
+    id: Digest
+    source_id: str
+    source_name: str = ""
+    title: str = Field(min_length=1, max_length=300)
+    url: str = Field(pattern=r"^https://", max_length=2048)
+    url_key: str = Field(max_length=2048)
+    published_at: str | None
+    first_seen: str
+    state: Literal["new", "added", "dismissed"] = "new"
+
+
+class BillSuggestionOut(BaseModel):
+    id: str
+    source_id: str
+    source_name: str
+    title: str
+    url: str
+    published_at: str | None
+    first_seen: str
+
+
+class BillSuggestionsOut(BaseModel):
+    items: list[BillSuggestionOut]
+
+
+class SuggestionDecision(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    action: Literal["add", "dismiss"]
+    confirm: bool
+
+
+def _suggestions(conn: sqlite3.Connection) -> list[BillSuggestion]:
+    stored = load_setting(conn, SUGGESTIONS_KEY).get("items")
+    try:
+        return [BillSuggestion.model_validate(row) for row in (stored if isinstance(stored, list) else [])]
+    except ValidationError:
+        return []
+
+
+def _save_suggestions(conn: sqlite3.Connection, rows: list[BillSuggestion]) -> None:
+    save_setting(conn, SUGGESTIONS_KEY, {"items": [row.model_dump(exclude={"source_name"}) for row in rows]})
+
+
+def suggest_bills(
+    conn: sqlite3.Connection, source_id: str, found: list[tuple[str, str, str, str | None]], seen: str
+) -> int:
+    """Caller owns the transaction. Decided suggestions are remembered so that they never come back."""
+    saved = _suggestions(conn)
+    known = {row.id for row in saved}
+    fresh = []
+    for url, key, title, published_at in found:
+        ident = hashlib.sha256(json.dumps(["ca-bill-suggestion-v1", source_id, key]).encode()).hexdigest()
+        if ident not in known:
+            known.add(ident)
+            fresh.append(
+                BillSuggestion(
+                    id=ident,
+                    source_id=source_id,
+                    title=title,
+                    url=url,
+                    url_key=key,
+                    published_at=published_at,
+                    first_seen=seen,
+                )
+            )
+    if fresh:
+        _save_suggestions(conn, (fresh + saved)[:_MAX_SUGGESTIONS])
+    return len(fresh)
+
+
+def bill_suggestions(conn: sqlite3.Connection, sources: dict[str, Source]) -> BillSuggestionsOut:
+    marks = _load(conn).marks
+    return BillSuggestionsOut(
+        items=[
+            BillSuggestionOut(
+                **row.model_dump(include=set(BillSuggestionOut.model_fields) - {"source_name"}),
+                source_name=sources[row.source_id].name,
+            )
+            for row in _suggestions(conn)
+            if row.state == "new"
+            and row.source_id in sources
+            and f"{row.source_id}:{row.url_key}" not in marks
+        ][:50]
+    )
+
+
+def decide_suggestion(
+    conn: sqlite3.Connection, sources: dict[str, Source], ident: str, body: SuggestionDecision
+) -> BillSuggestionsOut:
+    if not body.confirm:
+        raise TrackerError("Confirm this bill suggestion first.")
+    rows = _suggestions(conn)
+    row = next((item for item in rows if item.id == ident and item.state == "new"), None)
+    if row is None or row.source_id not in sources:
+        raise KeyError("suggestion")
+
+    def settle(state: Literal["added", "dismissed"]) -> None:
+        _save_suggestions(
+            conn, [item.model_copy(update={"state": state}) if item.id == ident else item for item in rows]
+        )
+
+    if body.action == "dismiss":
+        with authority_write(conn):
+            settle("dismissed")
+        return bill_suggestions(conn, sources)
+
+    # The tracker is keyed by a saved headline. A bill page has no publication date, so the
+    # headline says plainly that its date is only when this app first saw the page.
+    title = row.title if row.published_at else row.title[: 300 - len(_SEEN_NOTE)] + _SEEN_NOTE
+
+    def before() -> None:
+        entry = Entry(
+            title=title, url=row.url, url_key=row.url_key, published_at=row.published_at or row.first_seen
+        )
+        insert_entries(conn, row.source_id, [entry])
+        settle("added")
+
+    named = BILL_NAME.search(row.title)
+    edit = BillEdit(
+        source_id=row.source_id,
+        url=row.url,
+        category="bill",
+        bill=BillObservation(name=row.title[:200].rstrip(), year=int(named.group(1)) if named else None),
+        revision=None,
+        expected_tracker_revision=_load(conn).revision,
+        confirm=True,
+    )
+    _save_mark(conn, sources, edit, before)
+    return bill_suggestions(conn, sources)

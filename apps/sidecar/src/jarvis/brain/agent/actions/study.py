@@ -7,6 +7,7 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
+from jarvis.ask.service import ask as ask_books
 from jarvis.brain.agent.registry import (
     Action,
     ActionError,
@@ -128,6 +129,17 @@ def _search(ctx: Context, args: Query) -> Outcome:
     hits = search(ctx.conn, args.query, 5)
     lines = [f"Book #{h['document_id']} page {h['page']}: {' '.join(h['text'].split())[:300]}" for h in hits]
     return Outcome(f"{len(hits)} passages found for your search", lines)
+
+
+def _ask(ctx: Context, args: Query) -> Outcome:
+    turn = ask_books(ctx.state, args.query, save=False)
+    if turn.status == "answered":
+        where = {p.id: f"{p.title[:80]}, page {p.page}" for p in turn.passages}
+        return Outcome("Answer from your books", [f"{s.text} ({where[s.source]})" for s in turn.sentences])
+    lines = [f"{p.title[:80]}, page {p.page}: {' '.join(p.text.split())[:300]}" for p in turn.passages[:3]]
+    if turn.status == "not_in_books":
+        return Outcome("Not in your books" + ("; closest passages" if lines else ""), lines)
+    return Outcome("Best passages from your books", lines)
 
 
 def _open_book(ctx: Context, args: Book) -> Outcome:
@@ -289,6 +301,16 @@ def register(registry: Registry) -> None:
             Query,
             _search,
             untrusted=True,
+        ),
+        Action(
+            "library.ask",
+            "Ask your books",
+            "Answer a study question from the owner's books, with book and page.",
+            Risk.READ,
+            Query,
+            _ask,
+            untrusted=True,
+            takes_lock=True,
         ),
         Action(
             "library.open",

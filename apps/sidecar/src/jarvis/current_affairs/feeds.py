@@ -1,4 +1,4 @@
-"""Read owner-supplied RSS or Atom bytes; never open a file path or fetch a URL."""
+"""Source registry plus bounded RSS, Atom and link-page parsing; never opens a path or a URL."""
 
 from __future__ import annotations
 
@@ -10,14 +10,17 @@ from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urlsplit, urlunsplit
+from typing import Literal, Self
+from urllib.parse import unquote, urljoin, urlsplit, urlunsplit
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_validator
 
 MAX_FEED_BYTES = 512 * 1024
+MAX_PAGE_BYTES = 2 * 1024 * 1024
 MAX_ENTRIES = 250
 MAX_TITLE_CHARS = 300
+MAX_SUMMARY_CHARS = 500
 MAX_URL_CHARS = 2048
 ATOM = "{http://www.w3.org/2005/Atom}"
 DEFAULT_SOURCES = Path(__file__).resolve().parents[5] / "config" / "current-affairs" / "sources.yaml"
@@ -34,18 +37,46 @@ class Source(BaseModel):
 
     id: str = Field(pattern=r"^[a-z][a-z0-9-]{0,63}$")
     name: str = Field(min_length=1, max_length=100)
-    feed_url: HttpUrl
+    # feed: RSS/Atom. page: one public list whose links are read. manual: a link the owner opens.
+    kind: Literal["feed", "page", "manual"] = "feed"
+    role: Literal["news", "bills", "notices"] = "news"
+    # The registry can never switch a source on; only the owner can, per profile.
+    enabled: Literal[False] = False
+    feed_url: HttpUrl | None = None
     catalogue_url: HttpUrl
-    copyright_url: HttpUrl
+    copyright_url: HttpUrl | None = None
+    licence_note: str = Field(default="", max_length=300)
+    fetch_hosts: tuple[str, ...] = ()
     article_hosts: tuple[str, ...] = Field(min_length=1)
-    article_paths: tuple[str, ...] = Field(min_length=1)
+    article_paths: tuple[str, ...] = ()
+    article_path_prefixes: tuple[str, ...] = ()
 
     @field_validator("feed_url", "catalogue_url", "copyright_url")
     @classmethod
-    def source_link_is_https(cls, url: HttpUrl) -> HttpUrl:
-        if url.scheme != "https" or url.username is not None or url.password is not None:
+    def source_link_is_https(cls, url: HttpUrl | None) -> HttpUrl | None:
+        if url is not None and (
+            url.scheme != "https" or url.username is not None or url.password is not None
+        ):
             raise ValueError("source metadata requires a credential-free HTTPS URL")
         return url
+
+    @model_validator(mode="after")
+    def fetchable_only_when_known(self) -> Self:
+        if not self.article_paths and not self.article_path_prefixes:
+            raise ValueError("a source needs article paths")
+        if self.kind == "manual":
+            if self.feed_url is not None or self.fetch_hosts:
+                raise ValueError("a manual source is a link only")
+            return self
+        if self.feed_url is None or self.copyright_url is None:
+            raise ValueError("a fetchable source needs its feed and terms addresses")
+        if self.feed_url.port != 443:
+            raise ValueError("a fetchable source uses the standard HTTPS port")
+        if not self.fetch_hosts:
+            object.__setattr__(self, "fetch_hosts", (self.feed_url.host,))
+        if self.feed_url.host not in self.fetch_hosts:
+            raise ValueError("the feed host must be on the source's own allowlist")
+        return self
 
 
 class Registry(BaseModel):
@@ -67,6 +98,17 @@ class Entry:
     url: str
     url_key: str
     published_at: str
+    summary: str | None = None
+
+
+@dataclass(frozen=True)
+class PageLink:
+    """A dated headline is an Entry; a list page gives only a title and a link."""
+
+    title: str
+    url: str
+    url_key: str
+    label: str = ""
 
 
 class _TitleText(HTMLParser):
@@ -90,7 +132,7 @@ class _TitleText(HTMLParser):
             self.parts.append(data)
 
 
-def _clean_title(raw: str) -> str:
+def _clean_title(raw: str, limit: int = MAX_TITLE_CHARS) -> str:
     parser = _TitleText()
     parser.feed(raw)
     parser.close()
@@ -100,7 +142,16 @@ def _clean_title(raw: str) -> str:
         for ch in part
         if ch.isspace() or not unicodedata.category(ch).startswith("C")
     )
-    return " ".join(visible.split())[:MAX_TITLE_CHARS].rstrip()
+    return " ".join(visible.split())[:limit].rstrip()
+
+
+def _article_path(source: Source, path: str) -> bool:
+    if path in source.article_paths:
+        return True
+    if any(part in (".", "..") for part in unquote(path).split("/")):
+        return False
+    folded = path.casefold()
+    return any(folded.startswith(prefix.casefold()) for prefix in source.article_path_prefixes)
 
 
 def canonical_article_url(source: Source, raw: str) -> tuple[str, str] | None:
@@ -116,7 +167,7 @@ def canonical_article_url(source: Source, raw: str) -> tuple[str, str] | None:
         if (
             parsed.scheme != "https"
             or host not in source.article_hosts
-            or parsed.path not in source.article_paths
+            or not _article_path(source, parsed.path)
         ):
             return None
     except ValueError:
@@ -155,16 +206,24 @@ def _entry(tree: ET.Element, source: Source, atom: bool) -> Entry | None:
         )
         # Atom updated timestamps are not publication dates.
         date_value = _text(tree, ATOM + "published")
+        summary = _text(tree, ATOM + "summary")
     else:
         title = _text(tree, "title")
         link = _text(tree, "link")
         date_value = _text(tree, "pubDate")
+        summary = _text(tree, "description")
     title = _clean_title(title)
     urls = canonical_article_url(source, link)
     published_at = _timestamp(date_value, atom)
     if not title or urls is None or published_at is None:
         return None
-    return Entry(title=title, url=urls[0], url_key=urls[1], published_at=published_at)
+    return Entry(
+        title=title,
+        url=urls[0],
+        url_key=urls[1],
+        published_at=published_at,
+        summary=_clean_title(summary, MAX_SUMMARY_CHARS) or None,
+    )
 
 
 def parse_snapshot(payload: bytes, source: Source) -> tuple[list[Entry], int]:
@@ -191,3 +250,71 @@ def parse_snapshot(payload: bytes, source: Source) -> tuple[list[Entry], int]:
         raise FeedError("snapshot has more than 250 entries")
     entries = [entry for node in nodes if (entry := _entry(node, source, atom)) is not None]
     return entries, len(nodes) - len(entries)
+
+
+class _Anchors(HTMLParser):
+    """Collect link targets and their visible text; nothing on the page is loaded or run."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.found: list[tuple[str, str]] = []
+        self._href: str | None = None
+        self._text: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "a":
+            self.close_anchor()
+            self._href = dict(attrs).get("href")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "a":
+            self.close_anchor()
+
+    def handle_data(self, data: str) -> None:
+        if self._href is not None:
+            self._text.append(data)
+
+    def close_anchor(self) -> None:
+        if self._href:
+            self.found.append((self._href, "".join(self._text)))
+        self._href, self._text = None, []
+
+
+# "The X Bill, 2026", "X (Amendment) Bill 2026": a name, not evidence of any stage.
+BILL_NAME = re.compile(r"\b(?:Bill|Ordinance)\b[^0-9]{0,20}\b((?:19|20)[0-9]{2})\b")
+
+
+def parse_links(payload: bytes, source: Source) -> list[PageLink]:
+    """Read bill names or notice names from a public list page, in page order."""
+    if len(payload) > MAX_PAGE_BYTES:
+        raise FeedError("page exceeds 2 MiB")
+    parser = _Anchors()
+    parser.feed(payload.decode("utf-8", errors="replace"))
+    parser.close()
+    parser.close_anchor()
+    links: dict[str, PageLink] = {}
+    for href, text in parser.found:
+        try:
+            urls = canonical_article_url(
+                source, urljoin(str(source.feed_url), href.strip().replace(" ", "%20"))
+            )
+        except ValueError:
+            continue
+        if urls is None or urls[1] in links:
+            continue
+        parts = [part for part in urlsplit(urls[0]).path.split("/") if part]
+        if source.role == "notices":
+            # /whats-new/<examination>/<kind of notice>: the address itself carries the official wording.
+            if len(parts) != 3:
+                continue
+            label = _clean_title(unquote(parts[2]))
+            title = _clean_title(f"{unquote(parts[1])} - {label}")
+        else:
+            label, title = "", _clean_title(text)
+            if len(parts) != 2 or not BILL_NAME.search(title):
+                continue
+        if title:
+            links[urls[1]] = PageLink(title=title, url=urls[0], url_key=urls[1], label=label)
+        if len(links) == MAX_ENTRIES:
+            break
+    return list(links.values())

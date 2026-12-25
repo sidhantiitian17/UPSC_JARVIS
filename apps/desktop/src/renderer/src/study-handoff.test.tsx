@@ -287,9 +287,13 @@ describe('Study handoffs', () => {
     setup()
     mount('/study')
     await userEvent.click(await screen.findByRole('button', { name: `Open ${DOC.title}` }))
-    await waitFor(() => expect(screen.getByRole('spinbutton')).toHaveValue(4))
+    await waitFor(() =>
+      expect(screen.getByRole('spinbutton', { name: /page number/i })).toHaveValue(4)
+    )
     await userEvent.click(screen.getByRole('button', { name: /restudy page 12/i }))
-    await waitFor(() => expect(screen.getByRole('spinbutton')).toHaveValue(12))
+    await waitFor(() =>
+      expect(screen.getByRole('spinbutton', { name: /page number/i })).toHaveValue(12)
+    )
     await userEvent.click(screen.getByRole('button', { name: /back to library/i }))
     expect(await screen.findByRole('list', { name: /documents/i })).toBeInTheDocument()
   })

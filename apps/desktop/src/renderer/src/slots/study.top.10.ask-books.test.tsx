@@ -1,0 +1,160 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { components } from '@jarvis/shared'
+import AskBooks from './study.top.10.ask-books'
+
+type Turn = components['schemas']['AskTurn']
+type Request = { method: string; path: string; body?: Record<string, unknown> }
+
+const gate = vi.hoisted(() => ({
+  annotationsLocked: false,
+  privacyRevision: 0,
+  requestReader: vi.fn()
+}))
+vi.mock('../gate/gate-host', () => ({ useGate: () => gate }))
+
+const CHAT = 'a'.repeat(32)
+const turn = (more: Partial<Turn> = {}): Turn => ({
+  id: 1,
+  chat_id: CHAT,
+  question: 'What is a money bill?',
+  asked_at: '2026-12-25T00:00:00Z',
+  status: 'answered',
+  sentences: [{ text: 'The Speaker certifies it.', source: 'S2', quote: 'The Speaker certifies' }],
+  passages: [
+    passage('S1', 3, 'Another passage.'),
+    passage('S2', 12, 'Rule. The Speaker certifies a money bill.')
+  ],
+  related: [],
+  notice: null,
+  dropped: 0,
+  gone: 0,
+  model: 'small-model',
+  ...more
+})
+function passage(id: string, page: number, text: string): Turn['passages'][number] {
+  return { id, document_id: 7, title: 'Polity Reader', page, paragraph: 2, text }
+}
+
+let answer: Turn
+let nextId = 1
+let chats: { chat_id: string; title: string; turns: number; last_at: string }[]
+const api = vi.fn(async (request: Request): Promise<{ status: number; body: unknown }> => {
+  if (request.method === 'POST') {
+    chats = [{ chat_id: CHAT, title: answer.question, turns: 1, last_at: '' }]
+    return { status: 200, body: { ...answer, id: nextId++ } }
+  }
+  if (request.method === 'DELETE') chats = []
+  if (request.path === `/ask/chats/${CHAT}` && request.method === 'GET')
+    return { status: 200, body: { chat_id: CHAT, turns: [answer] } }
+  return { status: 200, body: { chats } }
+})
+const posts = (): Request[] => api.mock.calls.map(([r]) => r).filter((r) => r.method === 'POST')
+
+beforeEach(() => {
+  answer = turn()
+  chats = []
+  gate.annotationsLocked = false
+  api.mockClear()
+  gate.requestReader.mockClear()
+  Object.defineProperty(window, 'jarvis', { configurable: true, value: { api } })
+})
+afterEach(() => vi.restoreAllMocks())
+
+const show = (): ReturnType<typeof render> =>
+  render(
+    <MemoryRouter>
+      <AskBooks />
+    </MemoryRouter>
+  )
+async function ask(text = 'What is a money bill?'): Promise<void> {
+  await userEvent.type(screen.getByRole('textbox'), text)
+  await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
+}
+
+it('shows a checked answer with only the cited passage and its words marked', async () => {
+  show()
+  await ask()
+  const article = await screen.findByRole('article', { name: 'What is a money bill?' })
+  expect(within(article).getByText(/The Speaker certifies it\./)).toBeInTheDocument()
+  expect(within(article).getByText('The Speaker certifies').tagName).toBe('MARK')
+  expect(within(article).queryByText('Another passage.')).toBeNull()
+  expect(within(article).getByText(/not that the meaning is right/)).toBeInTheDocument()
+})
+
+it('opens the cited page and folds the answers away', async () => {
+  show()
+  await ask()
+  await userEvent.click(
+    (await screen.findAllByRole('button', { name: /Polity Reader, page 12, paragraph 2/ }))[0]
+  )
+  expect(gate.requestReader).toHaveBeenCalledWith({ documentId: 7, page: 12 })
+  expect(screen.queryByRole('article')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Back to your answer' }))
+  expect(screen.getByRole('article')).toBeInTheDocument()
+})
+
+it('sends a follow-up in the same chat and a new question in a new one', async () => {
+  show()
+  await ask()
+  await screen.findByRole('article')
+  await ask('Who certifies it?')
+  await waitFor(() => expect(posts()).toHaveLength(2))
+  expect(posts().map((r) => r.body?.chat_id)).toEqual([null, CHAT])
+  await waitFor(() => expect(screen.getByRole('button', { name: 'New question' })).toBeEnabled())
+  await userEvent.click(screen.getByRole('button', { name: 'New question' }))
+  expect(screen.queryByRole('article')).toBeNull()
+  await ask()
+  await waitFor(() => expect(posts()[2]?.body?.chat_id).toBeNull())
+})
+
+it('says plainly when the books do not cover it', async () => {
+  answer = turn({ status: 'not_in_books', sentences: [], model: null })
+  show()
+  await ask()
+  expect(await screen.findByText('This is not in your books.')).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: /may not answer this/ })).toBeInTheDocument()
+})
+
+it('gives the reason and all passages when there is no AI answer', async () => {
+  answer = turn({ status: 'passages', sentences: [], notice: 'Study AI is switched off.' })
+  show()
+  await ask()
+  expect(await screen.findByText('Study AI is switched off.')).toBeInTheDocument()
+  expect(screen.getByText('Another passage.')).toBeInTheDocument()
+  expect(screen.queryByText(/Written by AI/)).toBeNull()
+})
+
+it('reopens a saved chat, and deletes all only after a second tap', async () => {
+  chats = [{ chat_id: CHAT, title: 'Old question', turns: 1, last_at: '' }]
+  show()
+  await userEvent.click(await screen.findByText('Earlier questions (1)'))
+  await userEvent.click(screen.getByRole('button', { name: 'Old question' }))
+  expect(await screen.findByRole('article')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Delete all' }))
+  expect(api.mock.calls.some(([r]) => r.method === 'DELETE')).toBe(false)
+  await userEvent.click(screen.getByRole('button', { name: 'Yes, delete all' }))
+  await waitFor(() => expect(screen.queryByRole('article')).toBeNull())
+  expect(screen.queryByText(/Earlier questions/)).toBeNull()
+})
+
+it('shows a refusal and keeps the typed question', async () => {
+  api.mockImplementation(async (r) =>
+    r.method === 'POST'
+      ? { status: 409, body: { detail: 'This chat is full. Start a new one.' } }
+      : { status: 200, body: { chats } }
+  )
+  show()
+  await ask()
+  expect(await screen.findByRole('alert')).toHaveTextContent('This chat is full')
+  expect(screen.getByRole('textbox')).toHaveValue('What is a money bill?')
+})
+
+it('is locked during recall', () => {
+  gate.annotationsLocked = true
+  show()
+  expect(screen.queryByRole('textbox')).toBeNull()
+  expect(screen.getByRole('status')).toHaveTextContent('after the recall gate')
+})

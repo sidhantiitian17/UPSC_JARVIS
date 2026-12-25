@@ -60,3 +60,11 @@ Feature: PYQ weightage trends and Direction Drift Alert
     Given no accepted PYQ tags
     Then the card says there are no accepted tags yet and shows no table
     And an unreadable response is reported as unavailable instead of as zero
+
+  Scenario: Topic by year chart with a table view
+    Given accepted tags on topics, micro-themes and subjects
+    When the owner opens Insights
+    Then each topic shows its question count per year as a shaded grid with the sample size
+    And the owner can switch to a plain table of the same numbers
+    And a micro-theme tag counts under its topic and a subject tag stays at its subject
+    And with only subject-level tags the grid is by subject

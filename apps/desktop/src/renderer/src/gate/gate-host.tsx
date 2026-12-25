@@ -12,6 +12,7 @@ import {
 import { useLocation, useNavigate } from 'react-router-dom'
 import { getAwaitingGate } from '../api/client'
 import type { CheckedPassage } from '../reader/checked-source'
+import { EarlyApplication } from './early-application'
 import { GateView, type GateClose } from './gate-view'
 import { PrivacyDeleteDialog, type PrivacyDeleteRequest } from '../privacy/privacy-delete-dialog'
 
@@ -218,6 +219,7 @@ export function GateProvider({ children }: { children: React.ReactNode }): React
 
   return (
     <GateContext.Provider value={api}>
+      <EarlyApplication />
       <div ref={background} inert={Boolean(open || privacy)} className="h-full" tabIndex={-1}>
         {children}
       </div>

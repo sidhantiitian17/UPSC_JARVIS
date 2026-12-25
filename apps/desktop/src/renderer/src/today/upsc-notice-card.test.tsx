@@ -106,3 +106,36 @@ it('conflicting saved metadata never becomes deadline cue; only explicit confirm
   })
   expect(await screen.findByText('Saved metadata removed.')).toBeVisible()
 })
+
+it('lists online notices as unconfirmed until the owner opens one and refuses a foreign link', async () => {
+  const found = {
+    id: 'e'.repeat(64),
+    title: 'Fictional Services Examination, 2027 - Exam Notification',
+    kind: 'notification',
+    url: 'https://www.upsc.gov.in/whats-new/Fictional%20Services/Exam%20Notification',
+    first_seen: '2026-12-24T10:00:00+00:00',
+    status: 'unconfirmed'
+  }
+  vi.mocked(api).mockReset()
+  vi.mocked(api).mockResolvedValueOnce({ ...base, live_fetch_enabled: true, inbox: [found] })
+  vi.mocked(api).mockResolvedValueOnce({
+    ...base,
+    live_fetch_enabled: true,
+    inbox: [{ ...found, status: 'opened' }]
+  })
+  const { unmount } = render(<UpscNoticeCard />)
+  expect(await screen.findByText(/1 found online, unconfirmed/)).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Manage notice snapshots' }))
+  const link = screen.getByRole('link', { name: found.title })
+  expect(link).toHaveAttribute('href', found.url)
+  fireEvent.click(link)
+  expect(await screen.findByText(/Opened by you, not verified/)).toBeVisible()
+  expect(api).toHaveBeenLastCalledWith('POST', `${PATH}/inbox/${found.id}/opened`)
+  unmount()
+  vi.mocked(api).mockResolvedValueOnce({
+    ...base,
+    inbox: [{ ...found, url: 'https://evil.example/whats-new/x' }]
+  })
+  render(<UpscNoticeCard />)
+  expect(await screen.findByText(/Local notice tracker unavailable/)).toBeVisible()
+})
