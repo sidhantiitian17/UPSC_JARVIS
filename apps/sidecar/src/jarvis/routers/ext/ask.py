@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Path, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from jarvis.ask import service
+from jarvis.ask import service, vector_index
 from jarvis.state import AppState
 
 HEX = r"^[a-f0-9]{32}$"
@@ -38,6 +38,12 @@ class AskIn(BaseModel):
         return value
 
 
+class PrepareIndexIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    confirmed: bool
+    expected_revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
 def build_router(state: AppState) -> APIRouter:
     router = APIRouter(prefix="/ask", tags=["ask"])
 
@@ -51,6 +57,24 @@ def build_router(state: AppState) -> APIRouter:
                 response.headers["Cache-Control"] = "no-store"
                 return service.find_related(state, body.question, body.related_scope)
             return service.ask(state, body.question, body.chat_id)
+        except service.AskError as error:
+            raise refused(error) from None
+
+    @router.get("/related-index", response_model=vector_index.IndexStatus)
+    def related_index(response: Response):
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            return service.index_status(state)
+        except service.AskError as error:
+            raise refused(error) from None
+
+    @router.post("/related-index/prepare", response_model=vector_index.IndexStatus)
+    def prepare_related_index(body: PrepareIndexIn, response: Response):
+        response.headers["Cache-Control"] = "no-store"
+        if not body.confirmed:
+            raise HTTPException(422, "Confirm local vector preparation first.")
+        try:
+            return service.prepare_index(state, body.expected_revision)
         except service.AskError as error:
             raise refused(error) from None
 

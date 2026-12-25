@@ -262,6 +262,7 @@ function Ask(): React.JSX.Element {
   const [turns, setTurns] = useState<Turn[]>([])
   const [relatedTurn, setRelatedTurn] = useState<Turn | null>(null)
   const [scopeOpen, setScopeOpen] = useState(false)
+  const [index, setIndex] = useState<Schemas['IndexStatus'] | null>(null)
   const [books, setBooks] = useState<Schemas['RelatedBooks'] | null>(null)
   const [bookId, setBookId] = useState(0)
   const [firstPage, setFirstPage] = useState('1')
@@ -334,6 +335,25 @@ function Ask(): React.JSX.Element {
       setTurns((old) => [...old, turn])
       setQuestion('')
       await loadChats()
+    })
+  }
+  const checkIndex = (): void => {
+    void run(async () => {
+      setIndex(null)
+      const snapshot = await api<Schemas['IndexStatus']>('GET', '/ask/related-index')
+      if (alive.current) setIndex(snapshot)
+    })
+  }
+  const prepareIndex = (): void => {
+    if (!index || index.ready || index.over_budget || !index.model_fingerprint) return
+    const revision = index.revision
+    void run(async () => {
+      setIndex(null)
+      const snapshot = await api<Schemas['IndexStatus']>('POST', '/ask/related-index/prepare', {
+        confirmed: true,
+        expected_revision: revision
+      })
+      if (alive.current) setIndex(snapshot)
     })
   }
   const loadScope = (): void => {
@@ -545,6 +565,45 @@ function Ask(): React.JSX.Element {
         question and the passages found are sent to that AI to word an answer. Offline related
         search does not send or save your question.
       </p>
+      <section
+        aria-label="Whole-library local vector index"
+        className="rounded-lg border border-line p-3"
+      >
+        <h3 className="text-sm font-semibold">Whole-library offline vector index</h3>
+        <p className="text-sm text-muted">
+          Optional: explicitly prepare up to 256 native PDF paragraphs per batch on this computer.
+          Derived vectors stay local and can be erased in Privacy. No model download or online AI is
+          used.
+        </p>
+        <Button type="button" disabled={busy} onClick={checkIndex}>
+          Check local vector index
+        </Button>
+        {index && (
+          <>
+            <p className="text-sm">
+              At last check: {index.processed_chunks}/{index.total_chunks} native paragraphs
+              processed,
+              {index.vector_chunks} with vectors.
+            </p>
+            <p className="text-sm text-muted">
+              {!index.model_fingerprint
+                ? 'No usable local word-vector file is configured.'
+                : index.over_budget
+                  ? 'Library exceeds the whole-library index cap. Choose a PDF page range instead.'
+                  : index.ready
+                    ? 'Complete at last check. Source or model changes invalidate these vectors.'
+                    : 'Index incomplete or stale. Cached vectors are disabled until preparation completes.'}
+            </p>
+            <Button
+              type="button"
+              disabled={busy || index.ready || index.over_budget || !index.model_fingerprint}
+              onClick={prepareIndex}
+            >
+              Prepare next local batch
+            </Button>
+          </>
+        )}
+      </section>
       {busy && (
         <p role="status" className="text-sm">
           Looking in your books. With AI on this can take a minute.

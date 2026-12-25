@@ -114,3 +114,17 @@ Feature: Ask a question and get an answer from your own books
     Then direct keywords, bilingual aliases and optional word vectors only search those pages
     And a different or moved/deleted edition is refused before any result is shown
     And the response explains the searched page range without guessing a match elsewhere
+
+  Scenario: Prepare a local incremental related-search index for a large library
+    Given the owner has installed a local word-vector table
+    And the library exceeds the synchronous full-library similarity budget
+    When the owner explicitly prepares bounded index batches
+    Then only current native PDF indexed paragraphs for the matching model and generation can be ranked
+    And incomplete preparation never pretends to cover the whole library
+    And each displayed hit still passes the current PDF edition and exact-text check
+
+  Scenario: Source changes and privacy erase invalidate prepared data
+    Given there is a prepared vector index
+    When an indexed paragraph or document changes or the owner erases the derived index
+    Then stale rows cannot be returned or silently revived by a delayed prepare request
+    And library deletion cascades and study backups never carry derived vectors

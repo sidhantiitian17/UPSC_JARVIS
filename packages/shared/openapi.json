@@ -11017,6 +11017,66 @@
         "title": "InboxNotice",
         "type": "object"
       },
+      "IndexStatus": {
+        "properties": {
+          "computed_this_batch": {
+            "default": 0,
+            "title": "Computed This Batch",
+            "type": "integer"
+          },
+          "has_cache": {
+            "title": "Has Cache",
+            "type": "boolean"
+          },
+          "model_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Fingerprint"
+          },
+          "over_budget": {
+            "title": "Over Budget",
+            "type": "boolean"
+          },
+          "processed_chunks": {
+            "title": "Processed Chunks",
+            "type": "integer"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "total_chunks": {
+            "title": "Total Chunks",
+            "type": "integer"
+          },
+          "vector_chunks": {
+            "title": "Vector Chunks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "model_fingerprint",
+          "total_chunks",
+          "processed_chunks",
+          "vector_chunks",
+          "ready",
+          "has_cache",
+          "over_budget"
+        ],
+        "title": "IndexStatus",
+        "type": "object"
+      },
       "IngestCheck": {
         "additionalProperties": false,
         "properties": {
@@ -20071,6 +20131,26 @@
           }
         },
         "title": "Preferences",
+        "type": "object"
+      },
+      "PrepareIndexIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "expected_revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Expected Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirmed",
+          "expected_revision"
+        ],
+        "title": "PrepareIndexIn",
         "type": "object"
       },
       "PresetTheme": {
@@ -34455,6 +34535,68 @@
           }
         },
         "summary": "Related Books",
+        "tags": [
+          "ask"
+        ]
+      }
+    },
+    "/ask/related-index": {
+      "get": {
+        "operationId": "related_index_ask_related_index_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndexStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Related Index",
+        "tags": [
+          "ask"
+        ]
+      }
+    },
+    "/ask/related-index/prepare": {
+      "post": {
+        "operationId": "prepare_related_index_ask_related_index_prepare_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrepareIndexIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndexStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Prepare Related Index",
         "tags": [
           "ask"
         ]

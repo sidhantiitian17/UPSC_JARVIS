@@ -364,6 +364,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ask/related-index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Related Index */
+        get: operations["related_index_ask_related_index_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ask/related-index/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prepare Related Index */
+        post: operations["prepare_related_index_ask_related_index_prepare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/coach/ask": {
         parameters: {
             query?: never;
@@ -11449,6 +11483,30 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** IndexStatus */
+        IndexStatus: {
+            /**
+             * Computed This Batch
+             * @default 0
+             */
+            computed_this_batch: number;
+            /** Has Cache */
+            has_cache: boolean;
+            /** Model Fingerprint */
+            model_fingerprint: string | null;
+            /** Over Budget */
+            over_budget: boolean;
+            /** Processed Chunks */
+            processed_chunks: number;
+            /** Ready */
+            ready: boolean;
+            /** Revision */
+            revision: string;
+            /** Total Chunks */
+            total_chunks: number;
+            /** Vector Chunks */
+            vector_chunks: number;
+        };
         /** IngestCheck */
         IngestCheck: {
             /**
@@ -14560,6 +14618,13 @@ export interface components {
              * @default false
              */
             share_text: boolean;
+        };
+        /** PrepareIndexIn */
+        PrepareIndexIn: {
+            /** Confirmed */
+            confirmed: boolean;
+            /** Expected Revision */
+            expected_revision: string;
         };
         /** PresetTheme */
         PresetTheme: {
@@ -19850,6 +19915,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RelatedBooks"];
+                };
+            };
+        };
+    };
+    related_index_ask_related_index_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexStatus"];
+                };
+            };
+        };
+    };
+    prepare_related_index_ask_related_index_prepare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrepareIndexIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
