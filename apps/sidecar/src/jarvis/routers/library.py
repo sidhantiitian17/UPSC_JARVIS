@@ -16,12 +16,14 @@ from jarvis.library import (
     annotations,
     compare,
     evidence_answer,
+    ingest,
     ocr_book,
     ocr_jobs,
     page_ocr,
     pyq_relevance,
     source_answers,
     study_cards,
+    topics,
 )
 from jarvis.library.service import (
     IndexedPdfChanged,
@@ -183,9 +185,14 @@ def build_router(state: AppState) -> APIRouter:
     def add_document(body: AddDocumentIn) -> dict:
         try:
             with state.lock:
-                return add_pdf(state.conn, Path(body.path))
+                doc = add_pdf(state.conn, Path(body.path))
+                ingest.note_added(state.conn, doc["id"])
         except LibraryError as e:
             raise HTTPException(status_code=422, detail=str(e)) from e
+        if not doc["duplicate"]:
+            # Words only: the owner is waiting, and "Suggest topics" may ask the local model later.
+            topics.suggest(state, doc["id"], ask_model=False)
+        return doc
 
     @router.get("/documents/{doc_id}", response_model=DocumentOut)
     def document(doc_id: int) -> dict:
