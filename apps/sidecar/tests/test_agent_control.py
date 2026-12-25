@@ -346,6 +346,28 @@ def test_delete_waits_and_runs_once_with_the_matching_digest(app):
     assert len(app.script.calls) == 1  # confirming never asks the model
 
 
+def test_one_book_is_removed_only_from_its_card(app):
+    """WU-P01-707. The removal itself is tested with jarvis.library.removal."""
+    pytest.importorskip("jarvis.library.removal")
+    text = "Fundamental rights are enforceable by courts under Article 32 of the text."
+    gone, kept = app.add_book(text), app.add_book(text + " Second book.", "History Reader")
+
+    def books():
+        return [d["id"] for d in app.call("GET", "/library/documents")]
+
+    assert app.chat_run("library.remove_book", title="polity")["steps"][0]["status"] == "waiting"
+    card = app.view()["pending"][0]
+    assert "Polity Reader" in card["effect"] and "paragraphs" in card["effect"]
+    assert sorted(books()) == [gone, kept]
+    assert app.confirm(card)["steps"][0]["status"] == "done"
+    assert books() == [kept]
+    assert app.chat_run("library.remove_book", title="reader", page=1)["steps"][0]["status"] == "refused"
+    # A session on the book makes the app refuse, with the reason.
+    app.chat_run("session.start", document_id=kept)
+    blocked = app.chat_run("library.remove_book", document_id=kept)["steps"][0]
+    assert blocked["status"] == "failed" and "session is running" in blocked["summary"]
+
+
 def test_confirm_card_expires_and_changed_effect_is_refused(app, monkeypatch):
     run = {"action": "data.delete", "args": {"category": "focus"}}
     app.call("POST", "/agent/run", run)

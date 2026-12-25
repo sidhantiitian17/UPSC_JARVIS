@@ -161,7 +161,8 @@ def register(registry: Registry) -> None:
         Action(
             "data.delete",
             "Delete private data",
-            "Permanently delete one category of the owner's saved data.",
+            "Permanently delete one whole category of the owner's saved data. library removes every book, "
+            "so never use it for a single book.",
             Risk.CONFIRM,
             Delete,
             _delete,

@@ -114,3 +114,9 @@ Feature: An agent that operates the app from inside
     When the owner asks to undo the theme, also one that came from a theme mod
     Then the look before the last change comes back
     And the agent knows that removing a theme mod does not change the colours
+
+  Scenario: Remove one book
+    Given a build that can remove a single book
+    When the owner asks the agent to remove one book
+    Then a card names the book and what goes with it, and nothing is removed before the tap
+    And the agent never offers to delete the whole library for one book
