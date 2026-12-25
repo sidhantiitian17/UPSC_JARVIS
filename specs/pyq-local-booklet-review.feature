@@ -1,0 +1,38 @@
+Feature: Prepare a private Prelims booklet review from authorized local PDF bytes
+  The owner chooses an already available, authorized PDF for a known paper.
+  This command does not download, write to the app corpus, score, or accept questions.
+
+  Scenario: Read a digest-pinned local booklet without guessing its edition
+    Given a CSE Prelims paper in the repository's official source manifest
+    When the owner explicitly authorizes a matching local PDF
+    Then review preparation uses only the same bounded PDF bytes it hashed
+    And a wrong digest, source slot, or missing authorization writes no output
+
+  Scenario: Preserve reading order in text-layer and optional OCR layouts
+    Given synthetic single-language and bilingual page columns with visible printed labels
+    When the booklet is prepared for review
+    Then recognized English and Hindi columns are cut separately, each in physical reading order
+    And raw source regions, page, and column are retained alongside literal draft option text
+    And mixed-script or uncertain regions are kept for manual review, not mashed into another language
+
+  Scenario: Keep an honest denominator and require human review
+    Given a paper with numbered slots, incomplete and duplicate candidates, and absent questions
+    When the owner opens the private review JSON
+    Then each English and Hindi slot is draft, failed, or missing with reasons
+    And current paper counts use the same expected denominator even if extraction is incomplete
+    And source receipts are not owner verification and no answers are invented
+    And an existing review directory or path inside a git checkout cannot be overwritten
+
+  Scenario: Attach eligible English drafts to the existing repair queue
+    Given a private review report and its exact source booklet saved in the owner profile
+    When the owner previews the proposal and then explicitly accepts its full digest
+    Then only missing English numbers are staged as unscored parsed candidates
+    And the existing repair queue requires a manual source comparison before verification
+    And no other rows, attempts, practice scores, or keys are changed
+
+  Scenario: Changed proposals or sources do not transfer prior approval
+    Given a valid preview
+    When the report bytes, source edition, or current paper roster change
+    Then a stale receipt cannot write
+    And malformed or ambiguous input cannot be trusted as a draft
+    And repeat acceptance of a completed unchanged import inserts nothing
