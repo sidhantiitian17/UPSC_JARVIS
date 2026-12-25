@@ -52,6 +52,7 @@ describe('Repair queue', () => {
     expect(await screen.findByText('Nothing to repair here.')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Text not read (2)' }))
     expect(await screen.findByText('1. raw words')).toBeVisible()
+    expect(screen.getByRole('checkbox')).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Open saved booklet' }))
     expect(await screen.findByText('Booklet at page 7')).toBeVisible()
 

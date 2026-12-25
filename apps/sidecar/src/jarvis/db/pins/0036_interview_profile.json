@@ -1,0 +1,10 @@
+{
+  "sha256": "4987a9383dc2b2865c5d25f898bdb8d91ce67a92df72dd4c8bd498f6032df238",
+  "tables": [
+    "interview_answer",
+    "interview_fact",
+    "interview_opinion_draft",
+    "interview_profile",
+    "interview_question"
+  ]
+}

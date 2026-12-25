@@ -71,18 +71,23 @@ it('refuses a preview with unknown or missing fields', async () => {
   expect(await client([422, {}]).api.inspect('/a.zip')).toEqual({ kind: 'invalid' })
 })
 
+// Native open/save dialogs return absolute paths for the current OS.
+const ARCHIVE = process.platform === 'win32' ? 'C:\\Private\\a.zip' : '/a.zip'
+const OUTPUT = process.platform === 'win32' ? 'C:\\Out\\new.db' : '/out/new.db'
+const FILES_DIR = process.platform === 'win32' ? 'C:\\Out\\new-files' : '/out/new-files'
+
 it('names the files folder and sizes before a full restore, then restores that preview', async () => {
-  const options = restoreConfirmation('/a.zip', '/out/new.db', PREVIEW)
+  const options = restoreConfirmation(ARCHIVE, OUTPUT, PREVIEW)
   expect(options.detail).toContain('PDFs: 2, 5.0 MB')
-  expect(options.detail).toContain('/out/new-files')
+  expect(options.detail).toContain(FILES_DIR)
   const restore = vi.fn(async () => 'restored' as const)
   const flow = createRestoreFlow({
-    chooseArchive: async () => '/a.zip',
+    chooseArchive: async () => ARCHIVE,
     inspect: async () => ({ kind: 'full' as const, preview: PREVIEW }),
-    chooseOutput: async () => '/out/new.db',
+    chooseOutput: async () => OUTPUT,
     confirm: async () => true,
     restore
   })
-  expect(await flow(null)).toEqual({ kind: 'restored', path: '/out/new.db' })
-  expect(restore).toHaveBeenCalledWith('/a.zip', '/out/new.db', PREVIEW)
+  expect(await flow(null)).toEqual({ kind: 'restored', path: OUTPUT })
+  expect(restore).toHaveBeenCalledWith(ARCHIVE, OUTPUT, PREVIEW)
 })

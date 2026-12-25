@@ -21,7 +21,7 @@ export const switchCurrentAffairsSource = (
   })
 
 export const checkCurrentAffairsSources = (): Promise<CurrentAffairsRegistry> =>
-  api('POST', '/current-affairs/fetch', {})
+  api('POST', '/current-affairs/fetch', { opt_in: true })
 
 export const currentAffairsDigest = (day?: string): Promise<CurrentAffairsDigest> =>
   api('GET', `/current-affairs/digest${day ? `?day=${encodeURIComponent(day)}` : ''}`)
