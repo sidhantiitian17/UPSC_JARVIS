@@ -14369,6 +14369,11 @@
             "minLength": 1,
             "title": "Text",
             "type": "string"
+          },
+          "use_ai": {
+            "default": false,
+            "title": "Use Ai",
+            "type": "boolean"
           }
         },
         "required": [
@@ -41678,7 +41683,7 @@
     },
     "/mains/methods/draft": {
       "post": {
-        "description": "Propose steps from a pasted text. Stores nothing.",
+        "description": "Propose steps from a pasted text. Stores nothing, and sends nothing unless `use_ai` is set.",
         "operationId": "draft_answer_method_mains_methods_draft_post",
         "requestBody": {
           "content": {

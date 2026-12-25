@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Path
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from jarvis.mains.methods import draft, store
 from jarvis.mains.practice import PracticeConflict
@@ -17,6 +17,7 @@ RowId = Annotated[int, Path(ge=1, le=store.MAX_ROW_ID)]
 class MethodDraftIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60_000)]
+    use_ai: bool = Field(default=False, strict=True)
 
 
 @contextmanager
@@ -34,8 +35,8 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.post("/draft", response_model=draft.MethodDraft)
     def draft_answer_method(body: MethodDraftIn):
-        """Propose steps from a pasted text. Stores nothing."""
-        return draft.from_words(body.text)
+        """Propose steps from a pasted text. Stores nothing, and sends nothing unless `use_ai` is set."""
+        return draft.from_ai(state, body.text) if body.use_ai else draft.from_words(body.text)
 
     @router.get("", response_model=store.AnswerMethods)
     def list_answer_methods():

@@ -2770,7 +2770,7 @@ export interface paths {
         put?: never;
         /**
          * Draft Answer Method
-         * @description Propose steps from a pasted text. Stores nothing.
+         * @description Propose steps from a pasted text. Stores nothing, and sends nothing unless `use_ai` is set.
          */
         post: operations["draft_answer_method_mains_methods_draft_post"];
         delete?: never;
@@ -12186,6 +12186,11 @@ export interface components {
         MethodDraftIn: {
             /** Text */
             text: string;
+            /**
+             * Use Ai
+             * @default false
+             */
+            use_ai: boolean;
         };
         /** Metrics */
         Metrics: {
