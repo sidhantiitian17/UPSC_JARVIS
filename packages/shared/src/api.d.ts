@@ -2797,6 +2797,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mains/methods/{method_id}/answers/{kind}/{answer_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Method Sheet */
+        get: operations["read_method_sheet_mains_methods__method_id__answers__kind___answer_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/methods/{method_id}/answers/{kind}/{answer_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Method Steps
+         * @description Send the steps and the answer to study AI. Changes no tick.
+         */
+        post: operations["check_method_steps_mains_methods__method_id__answers__kind___answer_id__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/methods/{method_id}/answers/{kind}/{answer_id}/steps/{step_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Tick Method Step */
+        put: operations["tick_method_step_mains_methods__method_id__answers__kind___answer_id__steps__step_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mains/non-gs-papers": {
         parameters: {
             query?: never;
@@ -12170,6 +12224,15 @@ export interface components {
             /** Node Id */
             node_id: string;
         };
+        /** MethodCheck */
+        MethodCheck: {
+            /** Findings */
+            findings: components["schemas"]["MethodFinding"][];
+            /** Model */
+            model: string | null;
+            /** Notice */
+            notice: string | null;
+        };
         /** MethodDraft */
         MethodDraft: {
             /**
@@ -12191,6 +12254,45 @@ export interface components {
              * @default false
              */
             use_ai: boolean;
+        };
+        /** MethodFinding */
+        MethodFinding: {
+            /** Quote */
+            quote: string;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "met" | "partly" | "not_found" | "no_proof" | "no_reply";
+            /** Step Id */
+            step_id: number;
+        };
+        /** MethodSheet */
+        MethodSheet: {
+            /** Answer */
+            answer: string;
+            /** Answer Id */
+            answer_id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "attempt" | "essay";
+            method: components["schemas"]["AnswerMethod"];
+            /** Prompt */
+            prompt: string;
+            /** Ticks */
+            ticks: {
+                [key: string]: "done" | "partly" | "missed";
+            };
+        };
+        /** MethodTickIn */
+        MethodTickIn: {
+            /**
+             * State
+             * @description null takes the tick back
+             */
+            state: ("done" | "partly" | "missed") | null;
         };
         /** Metrics */
         Metrics: {
@@ -24742,6 +24844,110 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_method_sheet_mains_methods__method_id__answers__kind___answer_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                method_id: number;
+                kind: "attempt" | "essay";
+                answer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MethodSheet"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_method_steps_mains_methods__method_id__answers__kind___answer_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                method_id: number;
+                kind: "attempt" | "essay";
+                answer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MethodCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tick_method_step_mains_methods__method_id__answers__kind___answer_id__steps__step_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                method_id: number;
+                kind: "attempt" | "essay";
+                answer_id: number;
+                step_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MethodTickIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MethodSheet"];
+                };
             };
             /** @description Validation Error */
             422: {

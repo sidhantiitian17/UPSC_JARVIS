@@ -14328,6 +14328,46 @@
         "title": "ManualTagIn",
         "type": "object"
       },
+      "MethodCheck": {
+        "properties": {
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/MethodFinding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice"
+          }
+        },
+        "required": [
+          "findings",
+          "model",
+          "notice"
+        ],
+        "title": "MethodCheck",
+        "type": "object"
+      },
       "MethodDraft": {
         "properties": {
           "method": {
@@ -14380,6 +14420,112 @@
           "text"
         ],
         "title": "MethodDraftIn",
+        "type": "object"
+      },
+      "MethodFinding": {
+        "properties": {
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "met",
+              "partly",
+              "not_found",
+              "no_proof",
+              "no_reply"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "step_id",
+          "result",
+          "quote"
+        ],
+        "title": "MethodFinding",
+        "type": "object"
+      },
+      "MethodSheet": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "answer_id": {
+            "title": "Answer Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "attempt",
+              "essay"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "method": {
+            "$ref": "#/components/schemas/AnswerMethod"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "ticks": {
+            "additionalProperties": {
+              "enum": [
+                "done",
+                "partly",
+                "missed"
+              ],
+              "type": "string"
+            },
+            "title": "Ticks",
+            "type": "object"
+          }
+        },
+        "required": [
+          "method",
+          "kind",
+          "answer_id",
+          "prompt",
+          "answer",
+          "ticks"
+        ],
+        "title": "MethodSheet",
+        "type": "object"
+      },
+      "MethodTickIn": {
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "done",
+                  "partly",
+                  "missed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null takes the tick back",
+            "title": "State"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "MethodTickIn",
         "type": "object"
       },
       "Metrics": {
@@ -41807,6 +41953,232 @@
           }
         },
         "summary": "Change Answer Method",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/methods/{method_id}/answers/{kind}/{answer_id}": {
+      "get": {
+        "operationId": "read_method_sheet_mains_methods__method_id__answers__kind___answer_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "method_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Method Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "attempt",
+                "essay"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "answer_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Answer Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MethodSheet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Method Sheet",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/methods/{method_id}/answers/{kind}/{answer_id}/check": {
+      "post": {
+        "description": "Send the steps and the answer to study AI. Changes no tick.",
+        "operationId": "check_method_steps_mains_methods__method_id__answers__kind___answer_id__check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "method_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Method Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "attempt",
+                "essay"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "answer_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Answer Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MethodCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Method Steps",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/methods/{method_id}/answers/{kind}/{answer_id}/steps/{step_id}": {
+      "put": {
+        "operationId": "tick_method_step_mains_methods__method_id__answers__kind___answer_id__steps__step_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "method_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Method Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "attempt",
+                "essay"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "answer_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Answer Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "step_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Step Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MethodTickIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MethodSheet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tick Method Step",
         "tags": [
           "mains"
         ]
