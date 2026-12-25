@@ -1,0 +1,7 @@
+{
+  "sha256": "024d4c146895e0b644f07044c1d728d99061a448cd6696043419f4d0d8648aac",
+  "tables": [
+    "telegram_channel",
+    "telegram_material"
+  ]
+}
