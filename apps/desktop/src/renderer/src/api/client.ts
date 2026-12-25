@@ -461,3 +461,6 @@ export const deletePyqNotebook = (entry: PyqNotebookEntry): Promise<Schemas['Not
     'DELETE',
     `${notebookPath(entry.question_id)}/${encodeURIComponent(entry.revision)}?token=${encodeURIComponent(entry.token)}`
   )
+
+export type TopperCopy = Schemas['CopyOut']
+export type TopperDiff = Schemas['DiffOut']

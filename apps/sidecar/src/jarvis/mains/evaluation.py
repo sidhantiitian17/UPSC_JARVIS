@@ -468,6 +468,8 @@ class _Item:
 
     def __init__(self, conn: sqlite3.Connection, row: sqlite3.Row | None, attempt_id: int | None) -> None:
         self.row, self.attempt_id, self.deduction = row, attempt_id, 0.0
+        if row is not None and (row["kind"] == "answer") != (attempt_id is not None):
+            raise KeyError(attempt_id)
         if attempt_id is not None:
             attempt = get_attempt(conn, attempt_id)
             if attempt.status != "submitted":
@@ -478,6 +480,10 @@ class _Item:
             if attempt.late:
                 self.deduction = float(attempt.rubric.late_penalty_pct)
         else:
+            if row is None or row["kind"] != "essay":
+                # No readable essay row: report not-found (the router maps
+                # KeyError to 404) instead of crashing on row["prompt"].
+                raise KeyError(attempt_id)
             self.kind, self.target = "essay", 0
             self.prompt, self.answer = row["prompt"], row["answer"]
             self.rubric = MainsRubricOut.model_validate_json(row["rubric_json"])

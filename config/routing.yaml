@@ -49,6 +49,7 @@ tasks:
   essay_eval: {ladder: *study}
   mains_question: {ladder: *study}
   weekly_review: {ladder: *study}
+  candidate_hypothesis: {ladder: *study}
   interview_questions: {ladder: *study}
   interview_eval: {ladder: *study}
   opinion_draft: {ladder: *study}
@@ -56,6 +57,7 @@ tasks:
   lecture_ask: {ladder: *study}
   decision_teacher: {ladder: *study}
   telegram_channel_check: {ladder: *study}
+  distractor_draft: {ladder: *study}
   transcribe_image:
     ladder:
       - {provider: ollama, model: llama3.2-vision, vision: true}

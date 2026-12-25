@@ -2944,6 +2944,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mains/diagram-sketches/{template}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Diagram Sketch */
+        get: operations["get_diagram_sketch_mains_diagram_sketches__template__get"];
+        /** Save Diagram Sketch */
+        put: operations["save_diagram_sketch_mains_diagram_sketches__template__put"];
+        post?: never;
+        /** Delete Diagram Sketch */
+        delete: operations["delete_diagram_sketch_mains_diagram_sketches__template__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mains/essay/preview": {
         parameters: {
             query?: never;
@@ -3071,6 +3090,43 @@ export interface paths {
         get: operations["get_mains_feedback_status_mains_feedback_status_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/intro-conclusion-drills/{drill_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete */
+        delete: operations["delete_mains_intro_conclusion_drills__drill_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/intro-conclusion-drills/{drill_id}/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Feedback
+         * @description Ask the model about a saved drill; the score, if any, is a practice score range.
+         */
+        post: operations["feedback_mains_intro_conclusion_drills__drill_id__feedback_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3511,6 +3567,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mains/questions/{question_id}/intro-conclusion-drills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Saved */
+        get: operations["list_saved_mains_questions__question_id__intro_conclusion_drills_get"];
+        put?: never;
+        /**
+         * Save
+         * @description Save this drill on this PC only because the owner asked. Sends nothing to a model.
+         */
+        post: operations["save_mains_questions__question_id__intro_conclusion_drills_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mains/questions/{question_id}/practice": {
         parameters: {
             query?: never;
@@ -3666,6 +3743,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mains/sociology/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Sociology Templates */
+        get: operations["get_sociology_templates_mains_sociology_templates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mains/today": {
         parameters: {
             query?: never;
@@ -3711,6 +3805,92 @@ export interface paths {
         put?: never;
         /** Start Todays Answer */
         post: operations["start_todays_answer_mains_today_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/topper-copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Topper Copies */
+        get: operations["list_topper_copies_mains_topper_copies_get"];
+        put?: never;
+        /** Upload Topper Copy */
+        post: operations["upload_topper_copy_mains_topper_copies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/topper-copies/{copy_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Topper Copy */
+        delete: operations["remove_topper_copy_mains_topper_copies__copy_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/topper-copies/{copy_id}/annotation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Topper Copy Annotation */
+        put: operations["topper_copy_annotation_mains_topper_copies__copy_id__annotation_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/topper-copies/{copy_id}/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Topper Copy Diff */
+        post: operations["topper_copy_diff_mains_topper_copies__copy_id__diff_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/topper-copies/{copy_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Topper Copy File */
+        get: operations["topper_copy_file_mains_topper_copies__copy_id__file_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3765,6 +3945,23 @@ export interface paths {
         post?: never;
         /** Remove */
         delete: operations["remove_mains_value_bank__entry_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mains/value-bank/{entry_id}/attest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Attest */
+        post: operations["attest_mains_value_bank__entry_id__attest_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5024,6 +5221,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pyq/candidate-themes/hypothesis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Candidate Hypothesis */
+        post: operations["post_candidate_hypothesis_pyq_candidate_themes_hypothesis_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pyq/candidate-themes/question/{qid}": {
         parameters: {
             query?: never;
@@ -5033,6 +5247,23 @@ export interface paths {
         };
         /** Get Candidate Question */
         get: operations["get_candidate_question_pyq_candidate_themes_question__qid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pyq/distractor-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Browse Distractor Notes */
+        get: operations["browse_distractor_notes_pyq_distractor_notes_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5344,6 +5575,40 @@ export interface paths {
         /** Save Distractor Notes */
         put: operations["save_distractor_notes_pyq_practice__attempt_id__distractors_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pyq/practice/{attempt_id}/distractors/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Draft Distractor Notes */
+        post: operations["draft_distractor_notes_pyq_practice__attempt_id__distractors_draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pyq/practice/{attempt_id}/distractors/enroll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enroll Distractor Notes */
+        post: operations["enroll_distractor_notes_pyq_practice__attempt_id__distractors_enroll_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8075,6 +8340,13 @@ export interface components {
             /** Deleted */
             deleted: boolean;
         };
+        /** AnnotationIn */
+        AnnotationIn: {
+            /** Annotation */
+            annotation: string;
+            /** Attempt Id */
+            attempt_id: number;
+        };
         /** AnnotationInventoryItem */
         AnnotationInventoryItem: {
             /** Chunk Id */
@@ -8087,37 +8359,6 @@ export interface components {
             ordinal: number;
             /** Page */
             page: number;
-            /** Version */
-            version: number;
-        };
-        /** AnnotationOut */
-        AnnotationOut: {
-            /** Book Sha256 */
-            book_sha256: string;
-            /** Char End */
-            char_end: number;
-            /** Char Start */
-            char_start: number;
-            /** Chunk Id */
-            chunk_id: number;
-            /** Created At */
-            created_at: string;
-            /** Document Id */
-            document_id: number;
-            /** Id */
-            id: string;
-            /** Note */
-            note: string;
-            /** Ordinal */
-            ordinal: number;
-            /** Page */
-            page: number;
-            /** Quote */
-            quote: string;
-            /** Source Digest */
-            source_digest: string;
-            /** Updated At */
-            updated_at: string;
             /** Version */
             version: number;
         };
@@ -8151,7 +8392,7 @@ export interface components {
         };
         /** AnnotationState */
         AnnotationState: {
-            annotation: components["schemas"]["AnnotationOut"] | null;
+            annotation: components["schemas"]["jarvis__routers__library__AnnotationOut"] | null;
             reference: components["schemas"]["AnnotationRef"] | null;
             source: components["schemas"]["AnnotationSource"] | null;
         };
@@ -8594,6 +8835,15 @@ export interface components {
             chat_id: string;
             /** Turns */
             turns: components["schemas"]["AskTurn"][];
+        };
+        /** Attest */
+        Attest: {
+            /** Attested */
+            attested: boolean;
+            /** Source Digest */
+            source_digest: string;
+            /** Version */
+            version: number;
         };
         /** AuthorizationPreview */
         AuthorizationPreview: {
@@ -9110,6 +9360,47 @@ export interface components {
             /** Revision */
             revision: string;
         };
+        /** CandidateDistractorTerm */
+        CandidateDistractorTerm: {
+            /** Question Count */
+            question_count: number;
+            /** Term */
+            term: string;
+            /** Year Count */
+            year_count: number;
+        };
+        /** CandidateHypothesisIn */
+        CandidateHypothesisIn: {
+            /** Node Id */
+            node_id: string;
+            /**
+             * Use Ai
+             * @default true
+             */
+            use_ai: boolean;
+            /** Year From */
+            year_from?: number | null;
+            /** Year To */
+            year_to?: number | null;
+        };
+        /** CandidateHypothesisOut */
+        CandidateHypothesisOut: {
+            /** Hypothesis */
+            hypothesis: string;
+            /** Label */
+            label: string;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "template" | "ai";
+            /** Model */
+            model: string | null;
+            /** Node Id */
+            node_id: string;
+            /** Notice */
+            notice: string | null;
+        };
         /** CandidateQuestionOut */
         CandidateQuestionOut: {
             /** Number */
@@ -9140,12 +9431,19 @@ export interface components {
         };
         /** CandidateTheme */
         CandidateTheme: {
+            /**
+             * Band
+             * @enum {string}
+             */
+            band: "watch" | "recurring" | "strong_recurrence";
             /** Counts By Year */
             counts_by_year: {
                 [key: string]: number;
             };
             /** Distractor Noted Questions */
             distractor_noted_questions: number;
+            /** Distractor Terms */
+            distractor_terms: components["schemas"]["CandidateDistractorTerm"][];
             /** Mistake Label Questions */
             mistake_label_questions: {
                 [key: string]: number;
@@ -9853,6 +10151,53 @@ export interface components {
              */
             wide: boolean;
         };
+        /** CopyList */
+        CopyList: {
+            /** Copies */
+            copies: components["schemas"]["CopyOut"][];
+        };
+        /** CopyOut */
+        CopyOut: {
+            /** Annotation */
+            annotation?: string | null;
+            /** Byte Size */
+            byte_size: number;
+            /** Created At */
+            created_at: string;
+            /** Has Reference Text */
+            has_reference_text: boolean;
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pdf" | "png" | "jpeg";
+            /** Rights Attested At */
+            rights_attested_at: string;
+            /** Sha256 */
+            sha256: string;
+            /**
+             * Source Declaration
+             * @enum {string}
+             */
+            source_declaration: "own" | "authorized_private";
+            /** Title */
+            title: string;
+        };
+        /** CriterionRange */
+        CriterionRange: {
+            /** High */
+            high: number;
+            /** Id */
+            id: string;
+            /** Low */
+            low: number;
+            /** Title */
+            title: string;
+            /** Weight */
+            weight: number;
+        };
         /** CriterionScore */
         CriterionScore: {
             /** High */
@@ -10488,10 +10833,184 @@ export interface components {
             /** Tradeoff */
             tradeoff: string;
         };
+        /** DiagramEdge */
+        DiagramEdge: {
+            /** From Node */
+            from_node: string;
+            /** To Node */
+            to_node: string;
+        };
+        /** DiagramNode */
+        DiagramNode: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /** DiagramPoint */
+        DiagramPoint: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /** DiagramScene */
+        DiagramScene: {
+            /** Edges */
+            edges: components["schemas"]["DiagramEdge"][];
+            /** Nodes */
+            nodes: components["schemas"]["DiagramNode"][];
+            /** Strokes */
+            strokes: components["schemas"]["DiagramStroke"][];
+        };
+        /** DiagramSketchDelete */
+        DiagramSketchDelete: {
+            /** Revision */
+            revision: number;
+        };
+        /** DiagramSketchEdit */
+        DiagramSketchEdit: {
+            /** Revision */
+            revision: number | null;
+            scene: components["schemas"]["DiagramScene"];
+        };
+        /** DiagramSketchSaved */
+        DiagramSketchSaved: {
+            /** Revision */
+            revision: number;
+            scene: components["schemas"]["DiagramScene"];
+            /**
+             * Template
+             * @enum {string}
+             */
+            template: "flowchart" | "hub" | "comparison" | "timeline";
+            /** Updated At */
+            updated_at: string;
+        };
+        /** DiagramStroke */
+        DiagramStroke: {
+            /** Points */
+            points: components["schemas"]["DiagramPoint"][];
+        };
+        /** DiffIn */
+        DiffIn: {
+            /** Attempt Id */
+            attempt_id: number;
+        };
+        /** DiffOut */
+        DiffOut: {
+            /** Attempt Id */
+            attempt_id: number;
+            /** Attempt Revision */
+            attempt_revision: number;
+            /** Copy Id */
+            copy_id: number;
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /**
+             * Note
+             * @default Structural paragraph/word differences only. Not a score, grade, or proof of topper status.
+             * @constant
+             */
+            note: "Structural paragraph/word differences only. Not a score, grade, or proof of topper status.";
+            /** Paragraphs */
+            paragraphs: components["schemas"]["ParagraphDiff"][];
+        };
         /** Discarded */
         Discarded: {
             /** Removed */
             removed: number;
+        };
+        /** DistractorBrowseEntry */
+        DistractorBrowseEntry: {
+            /** Number */
+            number: number;
+            /** Options */
+            options: components["schemas"]["DistractorOption"][];
+            /** Paper */
+            paper: string;
+            /** Phase */
+            phase: string;
+            /** Question Id */
+            question_id: string;
+            /** Revision */
+            revision: string;
+            /** Stem */
+            stem: string;
+            /** Version */
+            version: number;
+            /** Year */
+            year: number;
+        };
+        /** DistractorBrowseOut */
+        DistractorBrowseOut: {
+            /** Entries */
+            entries: components["schemas"]["DistractorBrowseEntry"][];
+        };
+        /** DistractorDraftIn */
+        DistractorDraftIn: {
+            /** Confirmed */
+            confirmed: boolean;
+        };
+        /** DistractorDraftOption */
+        DistractorDraftOption: {
+            /** Choice */
+            choice: string;
+            /** Draft */
+            draft: string;
+            /** Text */
+            text: string;
+        };
+        /** DistractorDraftOut */
+        DistractorDraftOut: {
+            /** Label */
+            label: string;
+            /** Model */
+            model: string | null;
+            /** Notice */
+            notice: string | null;
+            /** Options */
+            options: components["schemas"]["DistractorDraftOption"][];
+            /** Revision */
+            revision: string;
+            /**
+             * Saved
+             * @constant
+             */
+            saved: false;
+            /**
+             * Verified
+             * @constant
+             */
+            verified: false;
+        };
+        /** DistractorEnrollIn */
+        DistractorEnrollIn: {
+            /** Confirmed */
+            confirmed: boolean;
+            /** Revision */
+            revision: string;
+            /** Version */
+            version: number;
+        };
+        /** DistractorEnrollOut */
+        DistractorEnrollOut: {
+            /** Already Enrolled */
+            already_enrolled: boolean;
+            /** Card Id */
+            card_id: number;
+            /** Due */
+            due: string;
+            /** Revision */
+            revision: string;
+            /** Version */
+            version: number;
         };
         /** DistractorNotesIn */
         DistractorNotesIn: {
@@ -10687,10 +11206,91 @@ export interface components {
             /** Weight Share Pct */
             weight_share_pct: number;
         };
+        /** DrillFeedback */
+        DrillFeedback: {
+            /** Models */
+            models: string[];
+            /** Notes */
+            notes: string[];
+            /** Remarks */
+            remarks: components["schemas"]["DrillRemark"][];
+            score: components["schemas"]["DrillScore"] | null;
+        };
+        /** DrillIn */
+        DrillIn: {
+            /** Conclusion */
+            conclusion: string;
+            /** Introduction */
+            introduction: string;
+            /** Revision */
+            revision: number;
+        };
+        /** DrillList */
+        DrillList: {
+            /** Drills */
+            drills: components["schemas"]["DrillOut"][];
+        };
         /** DrillNoteIn */
         DrillNoteIn: {
             /** Note */
             note: string;
+        };
+        /** DrillOut */
+        DrillOut: {
+            /** Conclusion */
+            conclusion: string;
+            /** Created At */
+            created_at: string;
+            feedback: components["schemas"]["DrillFeedback"] | null;
+            /** Id */
+            id: number;
+            /** Introduction */
+            introduction: string;
+            /** Prompt */
+            prompt: string;
+            /** Question Id */
+            question_id: number;
+            /** Question Revision */
+            question_revision: number;
+            /** Rubric */
+            rubric: components["schemas"]["RubricCriterion"][];
+        };
+        /** DrillRemark */
+        DrillRemark: {
+            /** Comment */
+            comment: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "strength" | "improve";
+            /** Quote */
+            quote: string;
+            /**
+             * Slot
+             * @enum {string}
+             */
+            slot: "introduction" | "conclusion";
+        };
+        /**
+         * DrillScore
+         * @description A range only: no median or other single exact value is ever exposed.
+         */
+        DrillScore: {
+            /** Criteria */
+            criteria: components["schemas"]["CriterionRange"][];
+            /** High */
+            high: number;
+            /**
+             * Label
+             * @default practice score
+             * @constant
+             */
+            label: "practice score";
+            /** Low */
+            low: number;
+            /** Passes */
+            passes: number;
         };
         /** DrillSyncIn */
         DrillSyncIn: {
@@ -14336,6 +14936,20 @@ export interface components {
              */
             status: "timed" | "expired" | "recovered" | "finished";
         };
+        /** ParagraphDiff */
+        ParagraphDiff: {
+            /** Mine */
+            mine: string;
+            /** Reference */
+            reference: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "same" | "changed" | "only_mine" | "only_reference";
+            /** Word Ops */
+            word_ops: components["schemas"]["WordOp"][];
+        };
         /** ParagraphNote */
         ParagraphNote: {
             /** Chunk Id */
@@ -16274,6 +16888,14 @@ export interface components {
         /** Reviewed */
         Reviewed: {
             /**
+             * Attestation
+             * @default unattested
+             * @enum {string}
+             */
+            attestation: "unattested" | "owner-attested";
+            /** Attested At */
+            attested_at?: string | null;
+            /**
              * Category
              * @enum {string}
              */
@@ -16291,6 +16913,8 @@ export interface components {
              * @constant
              */
             status: "verified-local-edition";
+            /** Tags */
+            tags?: string[];
             /** Version */
             version: number;
         };
@@ -16486,6 +17110,40 @@ export interface components {
             guide: string;
             /** Id */
             id: string;
+            /** Title */
+            title: string;
+            /** Weight */
+            weight: number;
+        };
+        /**
+         * RubricSnapshot
+         * @description A frozen copy of the owner's practice rubric at load time.
+         *
+         *     It is a self-review aid, not an official marking scheme, and later rubric
+         *     edits never mutate a snapshot already handed out.
+         */
+        RubricSnapshot: {
+            /** Criteria */
+            criteria: components["schemas"]["RubricSnapshotCriterion"][];
+            /**
+             * Label
+             * @default Practice rubric snapshot
+             * @constant
+             */
+            label: "Practice rubric snapshot";
+            /** Late Penalty Pct */
+            late_penalty_pct: number;
+            /** Revision */
+            revision: number;
+        };
+        /** RubricSnapshotCriterion */
+        RubricSnapshotCriterion: {
+            /** Guide */
+            guide: string;
+            /** Id */
+            id: string;
+            /** Self Check */
+            self_check: string;
             /** Title */
             title: string;
             /** Weight */
@@ -17316,6 +17974,18 @@ export interface components {
              * @enum {string}
              */
             topic: "Polity & Governance" | "Economy" | "International Relations" | "Environment" | "Science & Tech" | "Social issues" | "Security" | "History & Culture" | "Other";
+        };
+        /** SociologyTemplatesOut */
+        SociologyTemplatesOut: {
+            /**
+             * Note
+             * @default Titles only from the owner-supplied syllabus; unreviewed. Write the content from your own sources.
+             * @constant
+             */
+            note: "Titles only from the owner-supplied syllabus; unreviewed. Write the content from your own sources.";
+            rubric_snapshot: components["schemas"]["RubricSnapshot"];
+            /** Templates */
+            templates: components["schemas"]["ThinkerTemplate"][];
         };
         /** SourceDay */
         SourceDay: {
@@ -18229,6 +18899,32 @@ export interface components {
             text_scale: 100 | 112 | 125 | 150 | 175 | 200;
             /** Warning */
             warning: string;
+        };
+        /** ThinkerTemplate */
+        ThinkerTemplate: {
+            /** Node Id */
+            node_id: string;
+            /**
+             * Paper
+             * @enum {string}
+             */
+            paper: "I" | "II";
+            /**
+             * Reviewed
+             * @default false
+             * @constant
+             */
+            reviewed: false;
+            /** Sections */
+            sections: string[];
+            /**
+             * Source
+             * @default owner-syllabus
+             * @constant
+             */
+            source: "owner-syllabus";
+            /** Title */
+            title: string;
         };
         /** ThreePassAnalysisIn */
         ThreePassAnalysisIn: {
@@ -19177,6 +19873,16 @@ export interface components {
             /** Revision */
             revision: string;
         };
+        /** WordOp */
+        WordOp: {
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "equal" | "insert" | "delete" | "replace";
+            /** Text */
+            text: string;
+        };
         /** WordingLine */
         WordingLine: {
             /** Fact */
@@ -19553,6 +20259,17 @@ export interface components {
             /** Sources */
             sources: components["schemas"]["Evidence"][];
         };
+        /** AnnotationOut */
+        jarvis__mains__topper_diff__AnnotationOut: {
+            /** Annotation */
+            annotation: string;
+            /** Attempt Id */
+            attempt_id: number;
+            /** Copy Id */
+            copy_id: number;
+            /** Updated At */
+            updated_at: string;
+        };
         /** Create */
         jarvis__mains__value_bank__Create: {
             /**
@@ -19570,6 +20287,8 @@ export interface components {
             owner_note: string;
             /** Source Digest */
             source_digest: string;
+            /** Tags */
+            tags?: string[];
         };
         /** Edit */
         jarvis__mains__value_bank__Edit: {
@@ -19584,11 +20303,19 @@ export interface components {
             owner_note: string;
             /** Source Digest */
             source_digest: string;
+            /** Tags */
+            tags?: string[];
             /** Version */
             version: number;
         };
         /** Inventory */
         jarvis__mains__value_bank__Inventory: {
+            /**
+             * Attestation
+             * @default unattested
+             * @enum {string}
+             */
+            attestation: "unattested" | "owner-attested";
             /**
              * Category
              * @enum {string}
@@ -19608,6 +20335,8 @@ export interface components {
              * @constant
              */
             status: "needs-check";
+            /** Tags */
+            tags?: string[];
             /** Version */
             version: number;
         };
@@ -19917,6 +20646,37 @@ export interface components {
             query: string;
             /** Topic Id */
             topic_id: string;
+        };
+        /** AnnotationOut */
+        jarvis__routers__library__AnnotationOut: {
+            /** Book Sha256 */
+            book_sha256: string;
+            /** Char End */
+            char_end: number;
+            /** Char Start */
+            char_start: number;
+            /** Chunk Id */
+            chunk_id: number;
+            /** Created At */
+            created_at: string;
+            /** Document Id */
+            document_id: number;
+            /** Id */
+            id: string;
+            /** Note */
+            note: string;
+            /** Ordinal */
+            ordinal: number;
+            /** Page */
+            page: number;
+            /** Quote */
+            quote: string;
+            /** Source Digest */
+            source_digest: string;
+            /** Updated At */
+            updated_at: string;
+            /** Version */
+            version: number;
         };
         /** CalibrationOut */
         jarvis__routers__pyq__CalibrationOut: {
@@ -24753,7 +25513,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AnnotationOut"];
+                    "application/json": components["schemas"]["jarvis__routers__library__AnnotationOut"];
                 };
             };
             /** @description Validation Error */
@@ -24789,7 +25549,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AnnotationOut"];
+                    "application/json": components["schemas"]["jarvis__routers__library__AnnotationOut"];
                 };
             };
             /** @description Validation Error */
@@ -26475,6 +27235,105 @@ export interface operations {
             };
         };
     };
+    get_diagram_sketch_mains_diagram_sketches__template__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template: "flowchart" | "hub" | "comparison" | "timeline";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiagramSketchSaved"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_diagram_sketch_mains_diagram_sketches__template__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template: "flowchart" | "hub" | "comparison" | "timeline";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiagramSketchEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiagramSketchSaved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_diagram_sketch_mains_diagram_sketches__template__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template: "flowchart" | "hub" | "comparison" | "timeline";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiagramSketchDelete"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     essay_preview_mains_essay_preview_post: {
         parameters: {
             query?: never;
@@ -26861,6 +27720,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MainsFeedbackStatus"];
+                };
+            };
+        };
+    };
+    delete_mains_intro_conclusion_drills__drill_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drill_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    feedback_mains_intro_conclusion_drills__drill_id__feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drill_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrillOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -28032,6 +28951,72 @@ export interface operations {
             };
         };
     };
+    list_saved_mains_questions__question_id__intro_conclusion_drills_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrillList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_mains_questions__question_id__intro_conclusion_drills_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrillIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrillOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     start_saved_mains_question_mains_questions__question_id__practice_post: {
         parameters: {
             query?: never;
@@ -28378,6 +29363,37 @@ export interface operations {
             };
         };
     };
+    get_sociology_templates_mains_sociology_templates_get: {
+        parameters: {
+            query?: {
+                paper?: ("I" | "II") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SociologyTemplatesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     todays_answer_mains_today_get: {
         parameters: {
             query?: never;
@@ -28464,9 +29480,223 @@ export interface operations {
             };
         };
     };
-    inventory_mains_value_bank_get: {
+    list_topper_copies_mains_topper_copies_get: {
+        parameters: {
+            query?: {
+                attempt_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_topper_copy_mains_topper_copies_post: {
         parameters: {
             query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Content Base64 */
+                    content_base64: string;
+                    /**
+                     * Not Paywalled Or Scraped
+                     * @constant
+                     */
+                    not_paywalled_or_scraped: true;
+                    /** Reference Text */
+                    reference_text?: string | null;
+                    /**
+                     * Rights Attested
+                     * @constant
+                     */
+                    rights_attested: true;
+                    /**
+                     * Source Declaration
+                     * @enum {string}
+                     */
+                    source_declaration: "own" | "authorized_private";
+                    /** Title */
+                    title: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyOut"];
+                };
+            };
+        };
+    };
+    remove_topper_copy_mains_topper_copies__copy_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                copy_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    topper_copy_annotation_mains_topper_copies__copy_id__annotation_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                copy_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnotationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["jarvis__mains__topper_diff__AnnotationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    topper_copy_diff_mains_topper_copies__copy_id__diff_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                copy_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiffIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiffOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    topper_copy_file_mains_topper_copies__copy_id__file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                copy_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    inventory_mains_value_bank_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                category?: ("judgment" | "report" | "committee" | "quote" | "stat") | null;
+                tag?: string;
+                attestation?: ("unattested" | "owner-attested") | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -28480,6 +29710,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["jarvis__mains__value_bank__Inventory"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -28606,6 +29845,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    attest_mains_value_bank__entry_id__attest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Attest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reviewed"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -31193,6 +32467,39 @@ export interface operations {
             };
         };
     };
+    post_candidate_hypothesis_pyq_candidate_themes_hypothesis_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CandidateHypothesisIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateHypothesisOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_candidate_question_pyq_candidate_themes_question__qid__get: {
         parameters: {
             query: {
@@ -31214,6 +32521,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CandidateQuestionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    browse_distractor_notes_pyq_distractor_notes_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DistractorBrowseOut"];
                 };
             };
             /** @description Validation Error */
@@ -31837,6 +33176,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DistractorNotesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    draft_distractor_notes_pyq_practice__attempt_id__distractors_draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DistractorDraftIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DistractorDraftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enroll_distractor_notes_pyq_practice__attempt_id__distractors_enroll_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DistractorEnrollIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DistractorEnrollOut"];
                 };
             };
             /** @description Validation Error */

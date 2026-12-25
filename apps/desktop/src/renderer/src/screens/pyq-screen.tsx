@@ -24,6 +24,7 @@ import { BatchTagCard } from '../pyq/batch-tag-card'
 import { BookletShelf } from '../pyq/booklet-shelf'
 import { CandidateThemesPanel } from '../pyq/candidate-themes-panel'
 import { BouncerList, BouncerMark } from '../pyq/bouncer-list'
+import { DistractorNotesBrowser } from '../pyq/distractor-notes'
 import { DrillPanel } from '../pyq/drill-panel'
 import { PracticeLab } from '../pyq/lab/practice-lab'
 import { PracticeInsights } from '../pyq/practice-insights'
@@ -251,6 +252,7 @@ export function PyqScreen({
   const [questions, setQuestions] = useState<PyqQuestion[]>([])
   const [editing, setEditing] = useState<PyqQuestion | null>(null)
   const [notebook, setNotebook] = useState<{ questionId?: string } | null>(null)
+  const [distractorNotesOpen, setDistractorNotesOpen] = useState(false)
   const [bookletsOpen, setBookletsOpen] = useState(false)
   const [repairOpen, setRepairOpen] = useState(false)
   const [keysOpen, setKeysOpen] = useState(false)
@@ -358,6 +360,8 @@ export function PyqScreen({
     return (
       <PrivateNotebook initialQuestionId={notebook.questionId} onBack={() => setNotebook(null)} />
     )
+  if (distractorNotesOpen)
+    return <DistractorNotesBrowser onBack={() => setDistractorNotesOpen(false)} />
   if (candidatesOpen) return <CandidateThemesPanel onBack={() => setCandidatesOpen(false)} />
   if (trapsOpen) return <TrapLab onBack={() => setTrapsOpen(false)} />
   if (explorerOpen)
@@ -497,8 +501,9 @@ export function PyqScreen({
           />
         </div>
       </header>
-      <div>
+      <div className="flex flex-wrap gap-2">
         <Button onClick={() => setNotebook({})}>Private PYQ notebook</Button>
+        <Button onClick={() => setDistractorNotesOpen(true)}>My distractor notes</Button>
       </div>
 
       {error && (
