@@ -10,7 +10,8 @@ from pathlib import Path
 
 import yaml
 
-from jarvis.pyq.repair import save_number_flags
+from jarvis.pyq.booklets import PAPERS, booklet_id, official_urls
+from jarvis.pyq.repair import TOTALS, save_number_flags
 from jarvis.pyq.segment import NUMBER_FLAGS
 from jarvis.pyq.service import PyqError, number_flags
 
@@ -140,6 +141,17 @@ def import_dataset(conn: sqlite3.Connection, root: Path) -> dict[str, int]:
         held = number_flags(conn)
         for path in sorted(root.rglob("*.md")):
             meta, questions = parse_paper(path.read_text(encoding="utf-8"))
+            if meta.get("phase") == "prelims" and meta.get("expected_question_count") in TOTALS.values():
+                known = booklet_id(meta["year"], meta["paper"])
+                if known and (
+                    meta.get("source_url") not in official_urls(known)
+                    or meta.get("source_sha256") != PAPERS[known][1]
+                    or any(
+                        (q["phase"], q["year"], q["paper"]) != ("prelims", meta["year"], meta["paper"])
+                        for q in questions
+                    )
+                ):
+                    raise PyqError("Prelims source does not match the pinned official edition.")
             stats["files"] += 1
             for q in questions:
                 stats["questions"] += 1

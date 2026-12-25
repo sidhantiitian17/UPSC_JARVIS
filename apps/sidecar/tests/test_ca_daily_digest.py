@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from jarvis.app import create_app
 from jarvis.current_affairs.digest import Headline, merge
 from jarvis.current_affairs.feeds import Entry
-from jarvis.current_affairs.service import remember_fetched, save_entries
+from jarvis.current_affairs.service import insert_entries, remember_fetched, save_entries
 from jarvis.db.migrate import transaction
 from jarvis.llm import policy
 from jarvis.llm.types import ProviderResult
@@ -68,9 +68,12 @@ class App:
         key = url.replace("www.pib", "pib")
         at = datetime.combine(date.fromisoformat(day), datetime.min.time(), UTC).replace(hour=hour)
         entry = Entry(title, url, key, at.isoformat(timespec="seconds"), summary)
-        save_entries(self.conn, source, [entry])
-        if summary is not None:
+        if summary is None:
+            save_entries(self.conn, source, [entry])
+        else:
+            # A summary only comes from a publisher check, which also records the headline's origin.
             with transaction(self.conn):
+                insert_entries(self.conn, source, [entry], publisher=True)
                 remember_fetched(self.conn, source, [entry], at.isoformat())
         return {"source_id": source, "url": url}
 

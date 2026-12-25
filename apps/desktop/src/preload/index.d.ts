@@ -3,8 +3,7 @@ import type {
   ApiRequest,
   AntigravityStatusResult,
   ApiResponse,
-  BackupExportResult,
-  BackupRestoreResult,
+  StudyBackupApi,
   CoachReminderApi,
   FocusApi,
   IpcExtensions,
@@ -34,8 +33,8 @@ declare global {
       exportPhoneRevision: (
         request: PhoneRevisionExportRequest
       ) => Promise<PhoneRevisionExportResult>
-      exportStudyBackup: () => Promise<BackupExportResult>
-      restoreStudyBackup: () => Promise<BackupRestoreResult>
+      exportStudyBackup: StudyBackupApi['exportStudyBackup']
+      restoreStudyBackup: StudyBackupApi['restoreStudyBackup']
       pickFolder: () => Promise<string | null>
       previewLocalDocumentInbox: () => Promise<LocalDocumentInboxResult>
       refreshLocalDocumentInbox: () => Promise<LocalDocumentInboxResult>
