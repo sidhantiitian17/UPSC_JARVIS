@@ -4438,6 +4438,19 @@
             "pattern": "^[0-9a-f]{64}$",
             "title": "Preview Digest",
             "type": "string"
+          },
+          "weak_subject": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weak Subject"
           }
         },
         "required": [
@@ -12227,6 +12240,13 @@
       },
       "MainsFeedbackOut": {
         "properties": {
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/FactFlag"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
           "input_truncated": {
             "title": "Input Truncated",
             "type": "boolean"
@@ -12239,23 +12259,24 @@
             "title": "Mode",
             "type": "string"
           },
+          "remarks": {
+            "items": {
+              "$ref": "#/components/schemas/Remark"
+            },
+            "title": "Remarks",
+            "type": "array"
+          },
           "rubric_revision": {
             "title": "Rubric Revision",
             "type": "integer"
-          },
-          "suggestions": {
-            "items": {
-              "$ref": "#/components/schemas/MainsRevisionHint"
-            },
-            "title": "Suggestions",
-            "type": "array"
           }
         },
         "required": [
           "mode",
           "rubric_revision",
           "input_truncated",
-          "suggestions"
+          "remarks",
+          "facts"
         ],
         "title": "MainsFeedbackOut",
         "type": "object"
@@ -13007,34 +13028,6 @@
           "ratings"
         ],
         "title": "MainsReviewEdit",
-        "type": "object"
-      },
-      "MainsRevisionHint": {
-        "properties": {
-          "criterion_id": {
-            "title": "Criterion Id",
-            "type": "string"
-          },
-          "criterion_title": {
-            "title": "Criterion Title",
-            "type": "string"
-          },
-          "excerpt": {
-            "title": "Excerpt",
-            "type": "string"
-          },
-          "hint": {
-            "title": "Hint",
-            "type": "string"
-          }
-        },
-        "required": [
-          "criterion_id",
-          "criterion_title",
-          "excerpt",
-          "hint"
-        ],
-        "title": "MainsRevisionHint",
         "type": "object"
       },
       "MainsRubricEdit": {
@@ -17089,6 +17082,19 @@
             "minimum": 1.0,
             "title": "Free Hours",
             "type": "number"
+          },
+          "weak_subject": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weak Subject"
           }
         },
         "required": [
@@ -24717,6 +24723,20 @@
                 "type": "null"
               }
             ]
+          },
+          "subjects": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SubjectOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subjects"
           },
           "yesterday": {
             "anyOf": [

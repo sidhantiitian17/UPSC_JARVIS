@@ -11,11 +11,24 @@ from jarvis.db.migrate import transaction
 from jarvis.guards.service import set_bad_day
 from jarvis.guards.service import status as guard_status
 from jarvis.planner import intention, mock_calendar, topic_day
-from jarvis.planner.service import build_plan, commit_plan, planner_status, preview_plan, weak_subjects
+from jarvis.planner.service import (
+    build_plan,
+    commit_plan,
+    planner_status,
+    preview_plan,
+    theme,
+    weak_subjects,
+)
 
 
 class Hours(Closed):
     free_hours: float = Field(ge=1, le=16)
+    weak_subject: str | None = Field(
+        default=None,
+        min_length=2,
+        max_length=128,
+        description="Only when the owner names a weak subject: its syllabus title, id or short name",
+    )
 
 
 class Empty(Closed):
@@ -50,11 +63,37 @@ def _lines(plan: dict) -> list[str]:
     ] + plan.get("notes", [])
 
 
+def _matching(ctx: Context, name: str) -> list[intention.SubjectOut]:
+    subjects = intention.snapshot(ctx.conn, ctx.now).subjects
+    words = re.findall(r"\w+", name.casefold())
+    return [s for s in subjects if s.id == name] or [
+        s for s in subjects if words and all(w in s.title.casefold() for w in words)
+    ]
+
+
+def _none_or_many(found: list[intention.SubjectOut]) -> ActionError:
+    names = ", ".join(s.title for s in found[:6])
+    return ActionError(
+        f"Several subjects match: {names}." if found else "No syllabus subject matches that name."
+    )
+
+
+def _stated_weak(ctx: Context, args: Hours) -> str | None:
+    if args.weak_subject is None:
+        return None
+    short = args.weak_subject.strip().casefold()
+    found = [s for s in intention.snapshot(ctx.conn, ctx.now).subjects if theme(s.id) == short]
+    found = found or _matching(ctx, args.weak_subject)
+    # Prelims and Mains polity are one subject to the owner and to the plan.
+    if len({theme(s.id) for s in found}) != 1:
+        raise _none_or_many(found)
+    return found[0].id
+
+
 def _preview(ctx: Context, args: Hours) -> Outcome:
     _available(ctx)
-    return Outcome(
-        f"Draft plan for {args.free_hours:g} hours", _lines(build_plan(ctx.conn, args.free_hours, ctx.now))
-    )
+    plan = build_plan(ctx.conn, args.free_hours, ctx.now, weak_subject=_stated_weak(ctx, args))
+    return Outcome(f"Draft plan for {args.free_hours:g} hours", _lines(plan))
 
 
 def _day(ctx: Context) -> str:
@@ -91,7 +130,7 @@ def _commit(ctx: Context, args: Hours) -> Outcome:
         if topic_day.has_schedule(ctx.conn, ctx.now.astimezone().date()):
             raise ActionError("A confirmed topic schedule already covers today.")
         before = _raw(ctx, key)
-        plan = preview_plan(ctx.conn, args.free_hours, ctx.now)
+        plan = preview_plan(ctx.conn, args.free_hours, ctx.now, weak_subject=_stated_weak(ctx, args))
         commit_plan(ctx.conn, plan, ctx.now)
         after = _raw(ctx, key)
     return Outcome(
@@ -137,15 +176,9 @@ def _tomorrow(ctx: Context, args: Tomorrow) -> Outcome:
     _available(ctx)
     with transaction(ctx.conn):
         now = intention.snapshot(ctx.conn, ctx.now)
-        words = re.findall(r"\w+", args.subject.casefold())
-        found = [s for s in now.subjects if s.id == args.subject] or [
-            s for s in now.subjects if words and all(w in s.title.casefold() for w in words)
-        ]
+        found = _matching(ctx, args.subject)
         if len(found) != 1:
-            names = ", ".join(s.title for s in found[:6])
-            raise ActionError(
-                f"Several subjects match: {names}." if found else "No syllabus subject matches that name."
-            )
+            raise _none_or_many(found)
         saved = intention.save(
             ctx.conn,
             intention.SaveIntention(
@@ -249,7 +282,7 @@ def register(registry: Registry) -> None:
         Action(
             "plan.preview",
             "Draft a plan",
-            "Show a draft plan for a number of free hours today.",
+            "Show a draft plan for a number of free hours today, led by a weak subject the owner names.",
             Risk.READ,
             Hours,
             _preview,

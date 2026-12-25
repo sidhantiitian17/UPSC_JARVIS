@@ -182,3 +182,19 @@ it('Hindi plan controls keep source subject labels and the exact dated preview d
   )
   expect(await screen.findByText(/योजना की पुष्टि हो गई/)).toBeVisible()
 })
+
+it('sends the weak subject the owner names with the preview and the commitment', async () => {
+  const subjects = [{ id: 'pre.economy', title: 'Economy' }]
+  const api = setup({ status: { ...STATUS, subjects } })
+  render(<PlanCard />)
+  await userEvent.selectOptions(await screen.findByLabelText(/weak subject/i), 'Economy')
+  await userEvent.click(screen.getByRole('button', { name: /make plan/i }))
+  await userEvent.click(await screen.findByRole('button', { name: /commit to this plan/i }))
+  for (const path of ['/planner/plan', '/planner/commit'])
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path,
+        body: expect.objectContaining({ free_hours: 4, weak_subject: 'pre.economy' })
+      })
+    )
+})

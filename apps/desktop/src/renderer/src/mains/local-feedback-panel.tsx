@@ -3,7 +3,7 @@ import type { components } from '@jarvis/shared'
 import { ApiError, api } from '../api/client'
 import { Button } from '../components/ui/button'
 import type { Attempt } from './attempt-forms'
-import { AnswerEvaluation } from './evaluation-view'
+import { AnswerEvaluation, FactItem, RemarkItem } from './evaluation-view'
 
 type Status = components['schemas']['MainsFeedbackStatus']
 type Feedback = components['schemas']['MainsFeedbackOut']
@@ -19,7 +19,7 @@ export function LocalFeedbackPanel({ attempt, disabled }: Props): React.JSX.Elem
   )
 }
 
-/** The older single-model hints. They need their own approved local model, so most setups never see them. */
+/** One quick reading by a single approved model, without the practice score. It needs their own approved local model, so most setups never see it. */
 function RevisionHints({ attempt, disabled }: Props): React.JSX.Element {
   const [status, setStatus] = useState<Status | null>(null)
   const [loading, setLoading] = useState(true)
@@ -101,7 +101,7 @@ function RevisionHints({ attempt, disabled }: Props): React.JSX.Element {
     >
       <h3 className="font-semibold">Optional local feedback</h3>
       <p className="mt-2 text-sm text-muted">
-        The button sends this prompt and up to 3,600 characters of your answer to{' '}
+        The button sends this prompt and your whole answer to{' '}
         <span className="break-all font-medium">{target.model}</span> at{' '}
         <span className="break-all font-medium">{target.endpoint}</span> on this PC. Use only a
         local model you trust not to log or forward your text. JARVIS does not send your ratings or
@@ -130,22 +130,35 @@ function RevisionHints({ attempt, disabled }: Props): React.JSX.Element {
         <div className="mt-3">
           <h4 className="text-sm font-semibold">Revision hints, not marks</h4>
           {result.input_truncated && (
-            <p className="text-sm text-muted">The model did not read the entire answer.</p>
+            <p className="text-sm">The model did not read the entire answer.</p>
           )}
-          {result.suggestions.length === 0 ? (
-            <p className="text-sm text-muted">No revision hints were selected.</p>
-          ) : (
-            <ul className="mt-2 space-y-2">
-              {result.suggestions.map(({ criterion_id, criterion_title, excerpt, hint }) => (
-                <li key={criterion_id} className="rounded-lg border border-line p-2 text-sm">
-                  <p className="font-semibold">{criterion_title}</p>
-                  <blockquote className="my-1 whitespace-pre-wrap break-words text-muted">
-                    {excerpt}
-                  </blockquote>
-                  <p>{hint}</p>
-                </li>
-              ))}
-            </ul>
+          {result.facts.length > 0 && (
+            <section aria-label="Facts to check" className="mt-3 text-sm">
+              <h5 className="font-semibold">Facts to check</h5>
+              <p className="text-muted">
+                The model is not sure about these. It can be mistaken, so look each one up.
+              </p>
+              <ul className="mt-2 flex flex-col gap-3">
+                {result.facts.map((fact) => (
+                  <FactItem key={fact.quote} fact={fact} />
+                ))}
+              </ul>
+            </section>
+          )}
+          {result.remarks.length > 0 && (
+            <section aria-label="Remarks" className="mt-3 text-sm">
+              <h5 className="font-semibold">Remarks</h5>
+              <ul className="mt-2 flex flex-col gap-3">
+                {result.remarks.map((remark) => (
+                  <RemarkItem key={`${remark.dimension}:${remark.quote}`} remark={remark} />
+                ))}
+              </ul>
+            </section>
+          )}
+          {result.facts.length + result.remarks.length === 0 && (
+            <p className="text-sm text-muted">
+              The model had no remarks. This does not mean that every fact is right.
+            </p>
           )}
         </div>
       )}

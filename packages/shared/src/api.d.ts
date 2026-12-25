@@ -8248,6 +8248,8 @@ export interface components {
             preview_date: string;
             /** Preview Digest */
             preview_digest: string;
+            /** Weak Subject */
+            weak_subject?: string | null;
         };
         /** Committed */
         Committed: {
@@ -10961,6 +10963,8 @@ export interface components {
         };
         /** MainsFeedbackOut */
         MainsFeedbackOut: {
+            /** Facts */
+            facts: components["schemas"]["FactFlag"][];
             /** Input Truncated */
             input_truncated: boolean;
             /**
@@ -10968,10 +10972,10 @@ export interface components {
              * @enum {string}
              */
             mode: "fixture-only" | "local-model";
+            /** Remarks */
+            remarks: components["schemas"]["Remark"][];
             /** Rubric Revision */
             rubric_revision: number;
-            /** Suggestions */
-            suggestions: components["schemas"]["MainsRevisionHint"][];
         };
         /** MainsFeedbackRequest */
         MainsFeedbackRequest: {
@@ -11212,17 +11216,6 @@ export interface components {
             };
             /** Revision */
             revision: number;
-        };
-        /** MainsRevisionHint */
-        MainsRevisionHint: {
-            /** Criterion Id */
-            criterion_id: string;
-            /** Criterion Title */
-            criterion_title: string;
-            /** Excerpt */
-            excerpt: string;
-            /** Hint */
-            hint: string;
         };
         /** MainsRubricEdit */
         MainsRubricEdit: {
@@ -12640,6 +12633,8 @@ export interface components {
         PlanIn: {
             /** Free Hours */
             free_hours: number;
+            /** Weak Subject */
+            weak_subject?: string | null;
         };
         /** PlanOut */
         PlanOut: {
@@ -15223,6 +15218,8 @@ export interface components {
             catch_up_due: boolean;
             committed_today: components["schemas"]["Committed"] | null;
             last_60?: components["schemas"]["LastSixtyOut"] | null;
+            /** Subjects */
+            subjects?: components["schemas"]["SubjectOut"][] | null;
             yesterday: components["schemas"]["Yesterday"] | null;
         };
         /** StepOut */
