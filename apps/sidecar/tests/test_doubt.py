@@ -349,6 +349,14 @@ def test_ai_switched_off_before_the_rewording_arrives(app):
         ),
         ("Article 21 protects life and liberty.", "Article 21 life aur liberty ko protect karta hai."),
         ("The GDP grew by 7.2 per cent.", "GDP 7.2% badha."),
+        (
+            "The Speaker of the Lok Sabha decides whether a bill is a Money Bill.",
+            "Koi bill Money Bill hai ya nahi, yeh Speaker of the Lok Sabha decide karta hai.",
+        ),
+        (
+            "El Nino weakens the Indian monsoon in most years.",
+            "El Nino zyadatar saalon mein Indian monsoon ko kamzor karta hai.",
+        ),
     ],
 )
 def test_faithful_rewordings_pass(original, hinglish):
@@ -388,6 +396,11 @@ def test_faithful_rewordings_pass(original, hinglish):
         (ORIGINAL, "राज्य सभा 14 दिन में money bill लौटाती है Rajya Sabha"),
         (ORIGINAL, "Rajya Sabha ko <b>money</b> bill 14 din mein lautana hota hai."),
         (ORIGINAL, ""),
+        (
+            "The Speaker decides whether a bill is a Money Bill.",
+            "Speaker decide nahi karta ki bill Money Bill hai ya nahi.",
+        ),
+        ("A bill is a Money Bill.", "Yeh bill Money Bill hai ya nahi."),
     ],
 )
 def test_unfaithful_rewordings_fail(original, hinglish):

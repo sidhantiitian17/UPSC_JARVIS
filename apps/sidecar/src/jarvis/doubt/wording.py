@@ -26,8 +26,9 @@ NUMBERS = _table(
     "quarter quarters chauthai|double dugna dugni doguna"
 )
 UNITS = _table(
-    "day days din dino dinon|week weeks hafte hafta|month months mahina mahine maheene|"
-    "year years saal varsh|hour hours ghanta ghante"
+    "day days din dino dinon|week weeks hafte hafta hafto hafton|"
+    "month months mahina mahine maheene mahino mahinon|"
+    "year years saal saalo saalon varsh varshon|hour hours ghanta ghante ghanto ghanton"
 )
 
 

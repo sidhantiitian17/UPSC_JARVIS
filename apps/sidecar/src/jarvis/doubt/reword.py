@@ -47,6 +47,7 @@ _NOT = re.compile(
     r"\b(?:not|no|never|nor|neither|none|nothing|nobody|cannot|without|except|unless|nahi|nahin|nahee|mat"
     r"|bina|na|naa|siwa|siwaye|alawa)\b|n['’]t\b"
 )
+_OR_NOT = re.compile(r"\bya (?:nahi|nahin|nahee)\b")
 _ONLY = re.compile(r"\b(?:only|solely|exclusively|sirf|keval|kewal|matra)\b")
 _EMPHASIS = re.compile(r"\b(?:hi|bas)\b")
 # Words that may open an English sentence with a capital and are no name.
@@ -88,6 +89,8 @@ def faithful(original: str, hinglish: str) -> bool:
     if amounts(original, NUMBERS | UNITS) != amounts(hinglish, NUMBERS | UNITS):
         return False
     before, after = original.casefold(), hinglish.casefold()
+    if re.search(r"\bwhether\b", before):
+        after = _OR_NOT.sub(" ", after)  # "hai ya nahi" asks, it does not deny
     if len(_NOT.findall(before)) != len(_NOT.findall(after)):
         return False
     only = bool(_ONLY.search(after))
