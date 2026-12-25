@@ -20,6 +20,8 @@ from starlette.requests import ClientDisconnect
 
 from jarvis.current_affairs import (
     brief,
+    daily_quiz,
+    digest_ai,
     edition,
     fetcher,
     mains_prompt,
@@ -33,6 +35,7 @@ from jarvis.current_affairs import (
     revision,
     tracker,
 )
+from jarvis.current_affairs import digest as daily
 from jarvis.current_affairs import related as study_links
 from jarvis.current_affairs.feeds import MAX_FEED_BYTES, FeedError, load_sources, parse_snapshot
 from jarvis.current_affairs.service import list_entries, practice_queue, save_entries, syllabus_headlines
@@ -100,6 +103,11 @@ class CurrentAffairsDigestOut(BaseModel):
     day: date | None
     timezone: Literal["Asia/Kolkata"] = "Asia/Kolkata"
     items: list[CurrentAffairsEntryOut]
+
+
+class DailyIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    day: date
 
 
 class PracticeQueueEntry(CurrentAffairsEntryOut):
@@ -400,6 +408,46 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
             raise HTTPException(422, "digest date is outside the supported range")
         with state.lock:
             return {"day": day, "items": list_entries(state.conn, sources, day, limit)}
+
+    def checked_day(day: date | None) -> date | None:
+        if day is not None and not 10 <= day.year <= 9990:
+            raise HTTPException(422, "digest date is outside the supported range")
+        return day
+
+    @router.get("/daily", response_model=daily.DailyDigestOut)
+    def daily_digest(day: date | None = None) -> daily.DailyDigestOut:
+        checked_day(day)
+        with state.lock:
+            return daily.build(state.conn, sources, day)
+
+    @router.post("/daily/improve", response_model=daily.DailyDigestOut)
+    def improve_daily_digest(body: DailyIn) -> daily.DailyDigestOut:
+        checked_day(body.day)
+        notice = digest_ai.improve(state, sources, body.day)
+        with state.lock:
+            return daily.build(state.conn, sources, body.day).model_copy(update={"notice": notice})
+
+    def quiz_action(action: Callable[[], T]) -> T:
+        try:
+            return action()
+        except daily_quiz.QuizError as exc:
+            raise HTTPException(exc.status, str(exc)) from None
+
+    @router.get("/daily/quiz", response_model=daily_quiz.DailyQuizOut | None)
+    def daily_quiz_of(day: date) -> daily_quiz.DailyQuizOut | None:
+        checked_day(day)
+        with state.lock:
+            return daily_quiz.read(state.conn, day)
+
+    @router.post("/daily/quiz", response_model=daily_quiz.DailyQuizOut)
+    def start_daily_quiz(body: daily_quiz.QuizStart) -> daily_quiz.DailyQuizOut:
+        checked_day(body.day)
+        return quiz_action(lambda: daily_quiz.start(state, sources, body))
+
+    @router.post("/daily/quiz/answers", response_model=daily_quiz.DailyQuizOut)
+    def answer_daily_quiz(body: daily_quiz.QuizAnswers) -> daily_quiz.DailyQuizOut:
+        with state.lock:
+            return quiz_action(lambda: daily_quiz.answer(state.conn, body))
 
     @router.post("/edition/preview", response_model=edition.EditionPreviewOut)
     def preview_edition(body: edition.EditionRef) -> edition.EditionPreviewOut:

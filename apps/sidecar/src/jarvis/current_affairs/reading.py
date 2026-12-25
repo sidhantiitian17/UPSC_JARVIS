@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from jarvis.current_affairs import digest as daily
 from jarvis.current_affairs import edition
 from jarvis.current_affairs.feeds import Source, canonical_article_url
 from jarvis.current_affairs.related import LINK_KIND, SOURCE_TYPE, HeadlineRef
@@ -122,6 +123,8 @@ class ReadingItem(HeadlineRef):
     provenance: Literal["owner_supplied_snapshot"] = "owner_supplied_snapshot"
     reviewed: bool
     note: str
+    relevance: int = Field(ge=0, le=4)
+    reason: str
 
 
 class ReadingOut(BaseModel):
@@ -243,27 +246,37 @@ def _canonical(sources: dict[str, Source], ref: HeadlineRef) -> str | None:
 def _display(
     conn: sqlite3.Connection, sources: dict[str, Source], window: _Window, instant: int
 ) -> ReadingOut:
-    items: list[ReadingItem] = []
+    found: list[tuple[str, HeadlineRef, sqlite3.Row]] = []
     for ref in window.refs:
         canonical = _canonical(sources, ref)
         if canonical is None:
             continue
         row = conn.execute(
-            "select title,url,published_at from current_affairs_entry where source_id=? and url_key=?",
+            "select source_id,url_key,title,url,published_at from current_affairs_entry "
+            "where source_id=? and url_key=?",
             (ref.source_id, canonical),
         ).fetchone()
-        if row is None:
-            continue
-        review = window.reviews.get(f"{ref.source_id}:{canonical}", _Review())
+        if row is not None:
+            found.append((f"{ref.source_id}:{canonical}", ref, row))
+    ranks = daily.rank(conn, [row for _, _, row in found]) if found else {}
+    items = []
+    for key, ref, row in found:
+        review = window.reviews.get(key, _Review())
+        relevance, reason = ranks[key]
         items.append(
             ReadingItem(
-                **dict(row),
+                title=row["title"],
+                url=row["url"],
+                published_at=row["published_at"],
                 source_id=ref.source_id,
                 source_name=sources[ref.source_id].name,
                 reviewed=review.reviewed,
                 note=review.note,
+                relevance=relevance,
+                reason=reason,
             )
         )
+    items.sort(key=lambda item: -item.relevance)
     return ReadingOut(
         **window.model_dump(exclude={"refs", "reviews"}),
         status=_status(window, instant),
@@ -289,7 +302,13 @@ def begin(conn: sqlite3.Connection, sources: dict[str, Source], body: ReadingSta
                 raise ReadingConflict("Confirm replacement of the last reading window and its private notes.")
         elif body.replace_session_id is not None:
             raise ReadingConflict("That reading window no longer exists.")
-        entries = list_entries(conn, sources, body.day, _MAX_ENTRIES)
+        if body.day is None:
+            entries = list_entries(conn, sources, None, _MAX_ENTRIES)
+        else:  # a busy day keeps its most relevant headlines, not only its latest ones
+            whole_day = daily.headlines(conn, sources, body.day, body.day, daily.MAX_DAY)
+            ranks = daily.rank(conn, [vars(item) for item in whole_day]) if whole_day else {}
+            whole_day.sort(key=lambda item: -ranks[item.key][0])
+            entries = [vars(item) for item in whole_day[:_MAX_ENTRIES]]
         if not entries:
             raise ReadingInputError("Save at least one headline in this digest before starting.")
         window = _Window(

@@ -214,6 +214,22 @@ function setup({
       const source = { ...SOURCE, live: { ...live, new_items: 1 } }
       return { status: 200, body: { sources: [source], live_fetch_enabled: true } }
     }
+    if (path.startsWith('/current-affairs/daily')) {
+      return {
+        status: 200,
+        body: {
+          day: null,
+          timezone: 'Asia/Kolkata',
+          minutes: 35,
+          headline_count: 0,
+          stories: [],
+          weak_topics: [],
+          unlinked_relevant: 0,
+          ai_pending: 0,
+          notice: null
+        }
+      }
+    }
     if (path.startsWith('/current-affairs/digest')) {
       return {
         status: 200,

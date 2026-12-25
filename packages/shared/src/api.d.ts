@@ -451,6 +451,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/current-affairs/daily": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daily Digest */
+        get: operations["daily_digest_current_affairs_daily_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-affairs/daily/improve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Improve Daily Digest */
+        post: operations["improve_daily_digest_current_affairs_daily_improve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-affairs/daily/quiz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daily Quiz Of */
+        get: operations["daily_quiz_of_current_affairs_daily_quiz_get"];
+        put?: never;
+        /** Start Daily Quiz */
+        post: operations["start_daily_quiz_current_affairs_daily_quiz_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/current-affairs/daily/quiz/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer Daily Quiz */
+        post: operations["answer_daily_quiz_current_affairs_daily_quiz_answers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/current-affairs/digest": {
         parameters: {
             query?: never;
@@ -7266,6 +7335,15 @@ export interface components {
             /** Languages */
             languages?: ("eng" | "hin" | "eng+hin") | null;
         };
+        /** BookPage */
+        BookPage: {
+            /** Document Id */
+            document_id: number;
+            /** Page */
+            page: number;
+            /** Title */
+            title: string;
+        };
         /** BookletOut */
         BookletOut: {
             /** Id */
@@ -8333,6 +8411,48 @@ export interface components {
             /** Requirement */
             requirement: string;
         };
+        /** DailyDigestOut */
+        DailyDigestOut: {
+            /**
+             * Ai Pending
+             * @description Stories a model has not looked at yet
+             */
+            ai_pending: number;
+            /** Day */
+            day: string | null;
+            /** Headline Count */
+            headline_count: number;
+            /**
+             * Minutes
+             * @default 35
+             */
+            minutes: number;
+            /** Notice */
+            notice?: string | null;
+            /** Stories */
+            stories: components["schemas"]["DailyStory"][];
+            /**
+             * Timezone
+             * @default Asia/Kolkata
+             * @constant
+             */
+            timezone: "Asia/Kolkata";
+            /**
+             * Unlinked Relevant
+             * @description Relevant headlines of the week without a linked topic
+             */
+            unlinked_relevant: number;
+            /** Weak Topics */
+            weak_topics: components["schemas"]["WeakTopic"][];
+        };
+        /** DailyIn */
+        DailyIn: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+        };
         /** DailyPreview */
         DailyPreview: {
             /** Blocks */
@@ -8364,6 +8484,89 @@ export interface components {
             /** Preview Digest */
             preview_digest: string;
         };
+        /** DailyQuizOut */
+        DailyQuizOut: {
+            /** Correct */
+            correct: number | null;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Notice */
+            notice?: string | null;
+            /** Questions */
+            questions: components["schemas"]["QuizQuestion"][];
+            /** Quiz Id */
+            quiz_id: string;
+            /**
+             * Results
+             * @description Empty until the answers are in
+             */
+            results: components["schemas"]["QuizResult"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "done";
+        };
+        /** DailySource */
+        DailySource: {
+            /**
+             * Provenance
+             * @enum {string}
+             */
+            provenance: "owner_supplied_snapshot" | "publisher_feed";
+            /** Published At */
+            published_at: string;
+            /** Source Id */
+            source_id: string;
+            /** Source Name */
+            source_name: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
+        /** DailyStory */
+        DailyStory: {
+            /** Generated Summary */
+            generated_summary: components["schemas"]["SummaryLine"][];
+            /** In Brief */
+            in_brief: boolean;
+            /** Linked Topics */
+            linked_topics: components["schemas"]["DailyTopic"][];
+            /** Published At */
+            published_at: string;
+            /** Publisher Summary */
+            publisher_summary: string | null;
+            /** Read First */
+            read_first: components["schemas"]["StaticGap"][];
+            /** Reason */
+            reason: string;
+            /** Relevance */
+            relevance: number;
+            /**
+             * Relevance By
+             * @enum {string}
+             */
+            relevance_by: "owner" | "rules" | "ai";
+            /** Rule Relevance */
+            rule_relevance: number;
+            /** Source Id */
+            source_id: string;
+            /**
+             * Sources
+             * @description Every merged headline, this one first
+             */
+            sources: components["schemas"]["DailySource"][];
+            /** Suggested Topics */
+            suggested_topics: components["schemas"]["DailyTopic"][];
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
         /** DailyStudyContext */
         DailyStudyContext: {
             facts: components["schemas"]["DailyStudyFacts"];
@@ -8389,6 +8592,23 @@ export interface components {
             scored_pyq_attempts: number;
             /** Source Checked Gate Passes */
             source_checked_gate_passes: number;
+        };
+        /** DailyTopic */
+        DailyTopic: {
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "rules" | "ai";
+            /**
+             * Matched Words
+             * @description Empty when a model suggested it
+             */
+            matched_words: string[];
+            /** Node Id */
+            node_id: string;
+            /** Title */
+            title: string;
         };
         /** DashboardSnapshotOut */
         DashboardSnapshotOut: {
@@ -12236,6 +12456,65 @@ export interface components {
             /** Tries */
             tries: number;
         };
+        /** QuizAnswers */
+        QuizAnswers: {
+            /** Choices */
+            choices: (number | null)[];
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Quiz Id */
+            quiz_id: string;
+        };
+        /** QuizQuestion */
+        QuizQuestion: {
+            /**
+             * By
+             * @description Who chose the blank and the wrong options
+             * @enum {string}
+             */
+            by: "rules" | "ai";
+            /** Options */
+            options: string[];
+            /** Stem */
+            stem: string;
+        };
+        /** QuizResult */
+        QuizResult: {
+            /** Answer Index */
+            answer_index: number;
+            /** Choice */
+            choice: number | null;
+            /** Correct */
+            correct: boolean;
+            /** Source Quote */
+            source_quote: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
+        /** QuizStart */
+        QuizStart: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Replace
+             * @description Make a new quiz for a day that has one
+             * @default false
+             */
+            replace: boolean;
+            /**
+             * Use Ai
+             * @default false
+             */
+            use_ai: boolean;
+        };
         /**
          * RangeOut
          * @description How often a page range was asked. A question on two topics counts once in the total.
@@ -12348,6 +12627,10 @@ export interface components {
             provenance: "owner_supplied_snapshot";
             /** Published At */
             published_at: string;
+            /** Reason */
+            reason: string;
+            /** Relevance */
+            relevance: number;
             /** Reviewed */
             reviewed: boolean;
             /** Source Id */
@@ -14057,6 +14340,18 @@ export interface components {
             /** Verified Sessions */
             verified_sessions: number;
         };
+        /** StaticGap */
+        StaticGap: {
+            book: components["schemas"]["BookPage"] | null;
+            /** Node Id */
+            node_id: string;
+            /** Percent */
+            percent: number | null;
+            /** Title */
+            title: string;
+            /** Verified Sessions */
+            verified_sessions: number;
+        };
         /** StatusOut */
         StatusOut: {
             catch_up?: components["schemas"]["CatchUpOut"] | null;
@@ -14316,6 +14611,16 @@ export interface components {
             action: "add" | "dismiss";
             /** Confirm */
             confirm: boolean;
+        };
+        /** SummaryLine */
+        SummaryLine: {
+            /**
+             * Quote
+             * @description Exact words of the publisher summary behind this line
+             */
+            quote: string;
+            /** Text */
+            text: string;
         };
         /** SwitchIn */
         SwitchIn: {
@@ -15153,6 +15458,19 @@ export interface components {
             suggestions?: components["schemas"]["Suggestion"][];
             /** Text */
             text: string;
+        };
+        /** WeakTopic */
+        WeakTopic: {
+            /** Headlines */
+            headlines: number;
+            /** Node Id */
+            node_id: string;
+            /** Percent */
+            percent: number | null;
+            /** Title */
+            title: string;
+            /** Verified Sessions */
+            verified_sessions: number;
         };
         /** Weekly */
         Weekly: {
@@ -16841,6 +17159,167 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CsatReceiptOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    daily_digest_current_affairs_daily_get: {
+        parameters: {
+            query?: {
+                day?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyDigestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    improve_daily_digest_current_affairs_daily_improve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DailyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyDigestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    daily_quiz_of_current_affairs_daily_quiz_get: {
+        parameters: {
+            query: {
+                day: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyQuizOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_daily_quiz_current_affairs_daily_quiz_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuizStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyQuizOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_daily_quiz_current_affairs_daily_quiz_answers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuizAnswers"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyQuizOut"];
                 };
             };
             /** @description Validation Error */
