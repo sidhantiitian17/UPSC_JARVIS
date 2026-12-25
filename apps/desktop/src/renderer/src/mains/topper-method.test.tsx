@@ -322,7 +322,7 @@ it('shows nothing while private data is being deleted', () => {
 it('offers another try when methods cannot load', async () => {
   api.mockResolvedValueOnce({ status: 500, body: null })
   show()
-  expect(await screen.findByRole('alert')).toHaveTextContent('That did not work')
+  expect(await screen.findByRole('status')).toHaveTextContent('That did not work')
   await userEvent.click(screen.getByRole('button', { name: 'Load methods again' }))
   expect(await screen.findByRole('list', { name: 'My methods' })).toBeVisible()
 })

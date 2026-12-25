@@ -77,7 +77,7 @@ function Panel(): React.JSX.Element {
           </div>
           {error && (
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <p role="alert" className="text-danger">
+              <p role="status" className="text-danger">
                 {error}
               </p>
               <Button onClick={() => void load()}>Load methods again</Button>
