@@ -11403,14 +11403,21 @@
             "type": "integer"
           },
           "origin": {
-            "default": "owner",
-            "enum": [
-              "owner",
-              "official-pdf",
-              "generated"
+            "anyOf": [
+              {
+                "enum": [
+                  "owner",
+                  "official-pdf",
+                  "generated"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Origin",
-            "type": "string"
+            "description": "Always set on a saved question",
+            "title": "Origin"
           },
           "paper": {
             "anyOf": [

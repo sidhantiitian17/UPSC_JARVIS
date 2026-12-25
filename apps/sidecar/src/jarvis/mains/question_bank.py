@@ -56,7 +56,7 @@ class MainsQuestionOut(BaseModel):
     provenance: practice.BankProvenance
     attribution: str
     revision: int
-    origin: practice.Origin = "owner"
+    origin: practice.Origin | None = Field(default=None, description="Always set on a saved question")
     paper: practice.Paper | None = None
     year: int | None = None
     word_limit: int | None = Field(default=None, description="Printed limit; empty when the paper gives none")

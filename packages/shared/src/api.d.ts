@@ -10337,10 +10337,9 @@ export interface components {
             marks: 10 | 15;
             /**
              * Origin
-             * @default owner
-             * @enum {string}
+             * @description Always set on a saved question
              */
-            origin: "owner" | "official-pdf" | "generated";
+            origin?: ("owner" | "official-pdf" | "generated") | null;
             /** Paper */
             paper?: ("gs-1" | "gs-2" | "gs-3" | "gs-4" | "optional-1" | "optional-2") | null;
             /** Prompt */
