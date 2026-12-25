@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from jarvis.citations import paragraph_number
 from jarvis.db.migrate import transaction
 from jarvis.gate.questions import exact_quote
 from jarvis.llm.client import AIUnavailable
@@ -134,12 +135,19 @@ class Remark(BaseModel):
     kind: Literal["strength", "improve"]
     quote: str
     comment: str
+    # Locator in the whole answer (M1.6); None only in results saved before locators.
+    paragraph: int | None = None
+    span_start: int | None = None
+    span_end: int | None = None
 
 
 class FactFlag(BaseModel):
     kind: FactKind
     quote: str
     text: str
+    paragraph: int | None = None
+    span_start: int | None = None
+    span_end: int | None = None
 
 
 class CriterionScore(BaseModel):
@@ -282,9 +290,24 @@ def _whole_sentence(quote: str, part: str) -> str:
     return next((s for s in sentences(part) if quote in s), quote)
 
 
-def checked_remarks(data: dict, part: str, text: str) -> tuple[list[Remark], list[FactFlag], int]:
-    """What survives: exact quotes only, no marks, and no verdict on a fact. Also counts what was dropped."""
+def checked_remarks(
+    data: dict, part: str, text: str, offset: int = 0
+) -> tuple[list[Remark], list[FactFlag], int]:
+    """What survives: exact quotes only, no marks, and no verdict on a fact. Also counts what was dropped.
+
+    `offset` is where `part` starts in the whole `text`, so each quote carries a
+    paragraph and character span in the whole answer (M1.6).
+    """
     remarks, facts, dropped = [], [], 0
+
+    def locator(quote: str) -> dict:
+        start = offset + part.find(quote)
+        return {
+            "paragraph": paragraph_number(text, start),
+            "span_start": start,
+            "span_end": start + len(quote),
+        }
+
     for item in data["remarks"]:
         quote, comment = exact_quote(item["quote"], part), " ".join(item["comment"].split())
         if quote is None or _STATES_MARKS.search(comment):
@@ -292,7 +315,10 @@ def checked_remarks(data: dict, part: str, text: str) -> tuple[list[Remark], lis
             continue
         quote = _whole_words(quote, part)
         if _CALLS_IT_WRONG.search(comment):
-            facts.append(FactFlag(kind="claim", quote=_whole_sentence(quote, part), text=_FACT_TEXT["claim"]))
+            whole = _whole_sentence(quote, part)
+            facts.append(
+                FactFlag(kind="claim", quote=whole, text=_FACT_TEXT["claim"], **locator(whole))
+            )
         else:
             remarks.append(
                 Remark(
@@ -300,6 +326,7 @@ def checked_remarks(data: dict, part: str, text: str) -> tuple[list[Remark], lis
                     kind=item["kind"],
                     quote=quote,
                     comment=comment,
+                    **locator(quote),
                 )
             )
     for item in data["doubtful_facts"]:
@@ -308,7 +335,11 @@ def checked_remarks(data: dict, part: str, text: str) -> tuple[list[Remark], lis
             dropped += 1
         else:
             whole = _whole_sentence(_whole_words(quote, part), part)
-            facts.append(FactFlag(kind=item["kind"], quote=whole, text=_FACT_TEXT[item["kind"]]))
+            facts.append(
+                FactFlag(
+                    kind=item["kind"], quote=whole, text=_FACT_TEXT[item["kind"]], **locator(whole)
+                )
+            )
     return remarks, facts, dropped
 
 
@@ -414,6 +445,7 @@ def evaluate(
         return error.reason != "failed" or failures >= 2
 
     stopped = False
+    offsets = [sum(len(p) for p in parts[:i]) for i in range(len(parts))]
     for index, part in enumerate(parts):
         try:
             data = ask(remark_messages(kind, prompt, parts, index), REMARKS_SCHEMA, "remarks")
@@ -424,7 +456,7 @@ def evaluate(
                 break
             continue
         failures = 0
-        found, doubted, lost = checked_remarks(data, part, text)
+        found, doubted, lost = checked_remarks(data, part, text, offset=offsets[index])
         remarks += found
         facts += doubted
         dropped += lost

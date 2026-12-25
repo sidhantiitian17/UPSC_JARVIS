@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -11,7 +11,7 @@ from time import monotonic, sleep
 
 import jsonschema
 
-from jarvis.llm.config import ProviderSpec, RoutingConfig, Step
+from jarvis.llm.config import TIER_RANK, ProviderSpec, RoutingConfig, Step, classify
 from jarvis.llm.json_wire import load_wire_json
 from jarvis.llm.policy import REASONS, GatewayPolicy
 from jarvis.llm.types import Message, Provider, ProviderError, ProviderResult, check_images
@@ -146,9 +146,29 @@ class LLMClient:
         timeout: float = 60.0,
         repair_schema: bool = True,
         cache_enabled: bool = True,
+        code_first: Callable[[], str | None] | None = None,
     ) -> LLMResult:
-        ladder = self._routing.tasks[task].ladder  # KeyError for unknown tasks
+        task_spec = self._routing.tasks[task]  # KeyError for unknown tasks
+        ladder = task_spec.ladder
         has_images = check_images(messages)
+        floor = classify(task_spec, has_images=has_images, local_only=local_only)
+        if floor == "code" and code_first is not None:
+            # T0: deterministic code needs no AI consent, cache or provider.
+            # Returning None (or schema-invalid output) escalates to the ladder;
+            # a broken handler must never break the feature it only speeds up.
+            try:
+                text = code_first()
+            except Exception:
+                self._record("code", "-", task, None, None, "failed", 0)
+                text = None
+            if text is not None:
+                data, error = (None, None)
+                if json_schema is not None:
+                    data, error = _validate(text, json_schema)
+                if error is None:
+                    self._record("code", "-", task, None, None, "ok", 0)
+                    return LLMResult(text, data, "code", "-", False)
+                self._record("code", "-", task, None, None, "schema_invalid", 0)
         self._check(task)
         key = None
         if cache_enabled and not local_only:
@@ -184,6 +204,8 @@ class LLMClient:
         blind = remote = False
         for step in ladder:
             spec = self._routing.providers[step.provider]
+            if TIER_RANK[step.tier_for(spec)] < TIER_RANK[floor]:
+                continue  # below the task's tier floor
             provider = self._providers.get(step.provider)
             if provider is None or not spec.is_enabled:
                 continue
