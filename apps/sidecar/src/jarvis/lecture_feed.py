@@ -1,7 +1,7 @@
 """The YouTube home JARVIS prepares: a few checked lectures for today's study, from allowed channels only.
 
 A video is shown only when every check says yes: allowed channel, normal finished video, a topic word in both
-its title and its description, no clickbait words, and a yes from Study AI. Any doubt or failure leaves it out.
+its title and description, no clickbait words, and a yes from Study AI. Any doubt or failure leaves it out.
 """
 
 from __future__ import annotations
@@ -38,8 +38,9 @@ CHANNEL = re.compile(r"UC[A-Za-z0-9_-]{22}")
 HANDLE = re.compile(r"@[^\s/?#]{1,100}")
 DURATION = re.compile(r"PT(?:(\d{1,3})H)?(?:(\d{1,3})M)?(?:(\d{1,3})S)?")
 JUNK = re.compile(
-    r"shock|prank|vlog|gossip|roast|exposed|giveaway|unbox|reaction (?:to|video)|reacts? to|(?:goes|gone) viral"
-    r"|viral video|gone wrong|believe|\bsecrets?\b|motivat|interview|topper|lifestyle|day in (?:the|my) life"
+    r"shock|prank|vlog|gossip|roast|exposed|giveaway|unbox|reaction (?:to|video)|reacts? to"
+    r"|(?:goes|gone) viral|viral video|gone wrong|believe|\bsecrets?\b|motivat|interview|topper|lifestyle"
+    r"|day in (?:the|my) life"
     r"|success story|trailer|comedy|funny|\bchallenge\b|announcement|admission|new batch|batch launch"
     r"|\bdiscount|\boffer\b|!!|\?\?",
     re.IGNORECASE,

@@ -1,5 +1,13 @@
-import { Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { SCREENS } from '@jarvis/shared'
+import {
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams
+} from 'react-router-dom'
+import { SCREENS, type PlayerSource } from '@jarvis/shared'
 import { Shell } from './Shell'
 import { ScreenSlots } from './screen-slots'
 import { buildSlots, type SlotLoader } from './slot-files'
@@ -20,6 +28,12 @@ import { TodayScreen } from './screens/today-screen'
 import { SyllabusHeadlinesScreen } from './screens/syllabus-headlines-screen'
 import { SyllabusScreen } from './screens/syllabus-screen'
 
+/** The agent opens a lecture on its own tab, where the lecture desk can approve it. */
+function Browser(): React.JSX.Element {
+  const start = (useLocation().state as { player?: PlayerSource } | null)?.player
+  return <BrowserScreen key={start ?? 'web'} start={start} />
+}
+
 const SCREEN_ELEMENT: Partial<Record<(typeof SCREENS)[number], React.JSX.Element>> = {
   today: (
     <>
@@ -32,7 +46,7 @@ const SCREEN_ELEMENT: Partial<Record<(typeof SCREENS)[number], React.JSX.Element
   ca: <CurrentAffairsScreen />,
   pyq: <PyqScreen />,
   mains: <MainsScreen />,
-  browser: <BrowserScreen />,
+  browser: <Browser />,
   interview: <InterviewScreen />,
   study: <LibraryScreen />,
   agent: <AgentScreen />,
