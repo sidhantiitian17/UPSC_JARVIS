@@ -5,6 +5,9 @@ export type LecturePage = {
   title: string
   description: string
   unlocked: boolean
+  at: number | null
+  playing: boolean
+  transcript: string
 }
 export type LectureApi = {
   lecture: () => Promise<LecturePage | null>

@@ -1,3 +1,4 @@
+import { StudyTools } from './study-tools'
 import { useState, useEffect } from 'react'
 import type { LectureApi, LecturePage } from '@jarvis/shared'
 import { api } from '../api/client'
@@ -62,6 +63,7 @@ function Gate({ page, browser }: { page: LecturePage; browser: LectureApi }): Re
       <h2 className="text-lg font-semibold">Lecture desk</h2>
       <p>{page.title}</p>
       <strong className="text-accent">{page.channel}</strong>
+      {page.unlocked && <StudyTools page={page} browser={browser} />}
       {!page.unlocked && (
         <>
           <p className="text-muted">

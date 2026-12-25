@@ -9390,6 +9390,31 @@
         "title": "LastSixtyOut",
         "type": "object"
       },
+      "LectureChange": {
+        "properties": {
+          "node": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node"
+          },
+          "seconds": {
+            "default": 0,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Seconds",
+            "type": "integer"
+          }
+        },
+        "title": "LectureChange",
+        "type": "object"
+      },
       "LectureHit": {
         "properties": {
           "channel": {
@@ -9444,6 +9469,72 @@
           "description"
         ],
         "title": "LectureMetadata",
+        "type": "object"
+      },
+      "LectureNote": {
+        "properties": {
+          "at": {
+            "maximum": 864000.0,
+            "minimum": 0.0,
+            "title": "At",
+            "type": "integer"
+          },
+          "text": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "text"
+        ],
+        "title": "LectureNote",
+        "type": "object"
+      },
+      "LectureQuestion": {
+        "properties": {
+          "context": {
+            "maxLength": 12000,
+            "minLength": 1,
+            "title": "Context",
+            "type": "string"
+          },
+          "question": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "context"
+        ],
+        "title": "LectureQuestion",
+        "type": "object"
+      },
+      "LectureWatch": {
+        "properties": {
+          "node": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node"
+          },
+          "seconds": {
+            "default": 0,
+            "title": "Seconds",
+            "type": "integer"
+          }
+        },
+        "title": "LectureWatch",
         "type": "object"
       },
       "LinkEdit": {
@@ -32371,6 +32462,45 @@
         ]
       }
     },
+    "/lectures/ask": {
+      "post": {
+        "operationId": "ask_lectures_ask_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LectureQuestion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Ask Lectures Ask Post",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask"
+      }
+    },
     "/lectures/check": {
       "post": {
         "operationId": "check_lectures_check_post",
@@ -32477,6 +32607,145 @@
           }
         },
         "summary": "Save Sources"
+      }
+    },
+    "/lectures/{video}": {
+      "get": {
+        "operationId": "get_watch_lectures__video__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{11}$",
+              "title": "Video",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LectureWatch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Watch"
+      },
+      "post": {
+        "operationId": "change_lectures__video__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{11}$",
+              "title": "Video",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LectureChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LectureWatch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change"
+      }
+    },
+    "/lectures/{video}/note": {
+      "post": {
+        "operationId": "note_lectures__video__note_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{11}$",
+              "title": "Video",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LectureNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Note Lectures  Video  Note Post",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Note"
       }
     },
     "/library/compare": {

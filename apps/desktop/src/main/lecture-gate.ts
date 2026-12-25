@@ -24,7 +24,10 @@ const metadata = `(()=>{
  const playlist=list && member && member.searchParams.get('list')===list && member.searchParams.get('v')===new URL(location.href).searchParams.get('v')?list:''
  const v=q('video')
  if(v && globalThis.locked)v.pause()
- return {channel,playlist,title:document.title.slice(0,300),description:(q('meta[name="description"]')?.content||'').slice(0,2000)}
+ const transcript=globalThis.locked?'':Array.from(document.querySelectorAll('ytd-transcript-segment-renderer, transcript-segment-view-model, .ytp-caption-segment')).map(e=>e.innerText).join(' ').slice(0,9000)
+ const at=v && Number.isFinite(v.currentTime) && !q('.ad-showing')?v.currentTime:null
+ const playing=at!==null&&!v.paused&&!v.seeking&&!v.ended&&v.readyState>=3
+ return {at,playing,transcript,channel,playlist,title:document.title.slice(0,300),description:(q('meta[name="description"]')?.content||'').slice(0,2000)}
 })()`
 
 export class LectureGate {
@@ -76,8 +79,7 @@ export class LectureGate {
       videoId(this.view.webContents.getURL()) !== this.id
     )
       return null
-    const data =
-      await this.read<Pick<LecturePage, 'channel' | 'playlist' | 'title' | 'description'>>(metadata)
+    const data = await this.read<Omit<LecturePage, 'id' | 'unlocked'>>(metadata)
     return epoch === this.epoch ? { ...data, id: this.id, unlocked: this.unlocked } : null
   }
   async check(api: ExtensionContext['api']): Promise<string> {
