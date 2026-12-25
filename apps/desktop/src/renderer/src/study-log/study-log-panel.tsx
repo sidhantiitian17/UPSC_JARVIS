@@ -121,7 +121,9 @@ function Log(): React.JSX.Element {
     try {
       const file = await api<StudyLogCsv>('GET', `/sessions/export${queryOf(filter)}`)
       download(file.csv)
-      setNote(`The file has ${file.sessions} sessions. Choose where to save it.`)
+      setNote(
+        `The file has ${file.sessions} ${file.sessions === 1 ? 'session' : 'sessions'}. Choose where to save it.`
+      )
       setError(null)
     } catch (e) {
       setError(problem(e))
@@ -225,7 +227,7 @@ function Log(): React.JSX.Element {
                 <Fragment key={s.id}>
                   <tr className="border-t border-line align-top">
                     <td className="p-2 whitespace-nowrap">{when.format(new Date(s.started_at))}</td>
-                    <td className="p-2 wrap-anywhere">{s.document_title}</td>
+                    <td className="min-w-40 p-2 wrap-anywhere">{s.document_title}</td>
                     <td className="p-2 whitespace-nowrap">{pages(s)}</td>
                     <td className="p-2">
                       <p>{s.topics.map((t) => t.title).join(', ') || 'No topic'}</p>
@@ -242,7 +244,7 @@ function Log(): React.JSX.Element {
                     </td>
                     <td className="p-2 tabular-nums">{Math.round(s.focused_seconds / 60)}</td>
                     <td className="p-2">{result(s)}</td>
-                    <td className="p-2">
+                    <td className="min-w-48 p-2">
                       {qualityLabel(s.quality)}
                       {s.quality.status !== 'not_recorded' && (
                         <p className="text-muted">{qualityReason(s.quality)}</p>

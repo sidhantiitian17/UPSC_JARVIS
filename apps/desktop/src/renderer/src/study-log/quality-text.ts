@@ -27,7 +27,7 @@ export function qualityReason(q: Quality): string {
     return 'No focus timer record exists for this session, so its pauses and quality are not known.'
   const base = `${duration(q.focused_seconds ?? 0)} focused of ${duration(q.elapsed_seconds ?? 0)}`
   const pauses = q.pauses ? pauseSummary(q.pauses) : 'No pauses'
-  const points = q.pause_points ? `, ${q.pause_points} points off` : ''
+  const points = q.status === 'scored' && q.pause_points ? `, ${q.pause_points} points off` : ''
   const untimed =
     (q.untimed_seconds ?? 0) >= 60 ? `. ${duration(q.untimed_seconds ?? 0)} without the timer` : ''
   return `${base}. ${pauses}${points}${untimed}.`
