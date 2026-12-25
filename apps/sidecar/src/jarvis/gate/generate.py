@@ -13,16 +13,17 @@ from jarvis.gate.evidence import (
     MIN_SOURCE_QUESTIONS,
     SOURCE_CHECKED,
     SOURCE_VALIDATION,
-    checked_membership,
     frozen_membership,
+    leave_out_reported,
     read_proof,
     saved_unchecked_attempts,
+    scored_set,
 )
 from jarvis.gate.fallback import cloze_questions
+from jarvis.gate.mix import application_target, due_target
 from jarvis.study.sessions import SessionConflict
 
 MIN_Q, MAX_Q = MIN_SOURCE_QUESTIONS, 30
-BANK_SHARE = 0.2
 
 
 class GateError(ValueError):
@@ -38,9 +39,14 @@ def _now() -> str:
     return datetime.now(UTC).isoformat()
 
 
-def _range_chunks(conn: sqlite3.Connection, session: sqlite3.Row) -> list[dict]:
+def range_chunks(conn: sqlite3.Connection, session: sqlite3.Row, page_so_far: int = 0) -> list[dict]:
+    """The chunks that were read. A session without an end bookmark ends with the page `page_so_far`."""
     s = conn.execute("select page, ordinal from chunk where id = ?", (session["start_chunk_id"],)).fetchone()
     e = conn.execute("select page, ordinal from chunk where id = ?", (session["end_chunk_id"],)).fetchone()
+    if s is None:
+        return []
+    if e is None:
+        e = {"page": page_so_far, "ordinal": 2**62}
     rows = conn.execute(
         "select id, page, ordinal, text from chunk where document_id = ? "
         "and (page > ? or (page = ? and ordinal >= ?)) and (page < ? or (page = ? and ordinal <= ?)) "
@@ -109,8 +115,9 @@ def gate_view(conn: sqlite3.Connection, session_id: int) -> dict:
         f"where g.session_id = ? and ({predicate}) order by g.position, q.id",
         (session_id,),
     ).fetchall()
+    members = scored_set(conn, session_id)
     if open_gate and not legacy_saved:
-        allowed = set(checked_membership(conn, session_id))
+        allowed = set(members.current)
         rows = [row for row in rows if row["id"] in allowed]
     meta = _setting(conn, f"gate_meta:{session_id}") or {}
     questions = [
@@ -127,28 +134,33 @@ def gate_view(conn: sqlite3.Connection, session_id: int) -> dict:
         }
         for r in rows
     ]
-    frozen = frozen_membership(conn, session_id)
-    current_ids = tuple(q["id"] for q in questions)
-    changed = (
-        open_gate and not legacy_saved and (frozen is not None or bool(current_ids)) and frozen != current_ids
-    )
+    changed = open_gate and not legacy_saved and not members.intact and bool(members.frozen or questions)
+    short = len(questions) < MIN_Q and not members.full
     return {
         "session_id": session_id,
         "composition_version": meta.get("composition_version")
         if meta.get("composition_version") == "current-source-v2"
         else None,
+        "mix": {
+            "scored": len(questions),
+            "due_target": meta["supplement_target"],
+            "application_target": application_target(len(members.frozen or ())),
+        }
+        if open_gate and meta.get("supplement_target") is not None
+        else None,
         "questions": questions,
         "answered_question_ids": [r["id"] for r in rows if r["answered"]],
         "discarded": meta.get("discarded", 0),
         "fallback_used": meta.get("fallback_used", False),
-        "short_range": len(questions) < MIN_Q if open_gate else meta.get("short_range", False),
+        "reported_removed": int(members.intact and members.reported is not None),
+        "short_range": short if open_gate else meta.get("short_range", False),
         "practice_only_reason": (
             "legacy_saved_attempts"
             if legacy_saved
             else "changed_evidence"
             if changed
             else "insufficient_questions"
-            if open_gate and 0 < len(questions) < MIN_Q
+            if open_gate and questions and short
             else None
         ),
     }
@@ -177,7 +189,7 @@ def _build_gate(conn: sqlite3.Connection, session_id: int, today: date | None) -
             return gate_view(conn, session_id)
         raise SessionConflict(session_id, "The recall gate opens after the end bookmark is set.")
 
-    chunks = _range_chunks(conn, session)
+    chunks = range_chunks(conn, session)
     if not chunks:
         raise GateError("This range has no readable text to build questions from.")
     penalty = _setting(conn, "gate_penalty") or {}
@@ -211,7 +223,7 @@ def _build_gate(conn: sqlite3.Connection, session_id: int, today: date | None) -
         "short_range": position < MIN_Q,
         "source_checked_question_ids": ids,
         "composition_version": "current-source-v2",
-        "supplement_target": min(6, round(BANK_SHARE * n)),
+        "supplement_target": due_target(position),
         "source_checked_fingerprints": {str(qid): read_proof(conn, qid) for qid in ids},
     }
     conn.execute(
@@ -222,11 +234,23 @@ def _build_gate(conn: sqlite3.Connection, session_id: int, today: date | None) -
     return gate_view(conn, session_id)
 
 
-def report_question(conn: sqlite3.Connection, question_id: int, reason: str) -> None:
-    if conn.execute("select 1 from question where id = ?", (question_id,)).fetchone() is None:
-        raise KeyError(question_id)
-    conn.execute("update question set status = 'reported' where id = ?", (question_id,))
-    conn.execute(
-        "insert into question_report(question_id, reason, created_at) values (?,?,?)",
-        (question_id, reason[:500], _now()),
-    )
+def report_question(conn: sqlite3.Connection, question_id: int, reason: str) -> str | None:
+    """Retire a question for good. Returns what that means for the open gate it is in, if any."""
+    with transaction(conn):
+        if conn.execute("select 1 from question where id = ?", (question_id,)).fetchone() is None:
+            raise KeyError(question_id)
+        gate = conn.execute(
+            "select s.id from gate_question g join study_session s on s.id=g.session_id "
+            "where g.question_id=? and s.status='gate'",
+            (question_id,),
+        ).fetchone()
+        if gate:
+            leave_out_reported(conn, gate["id"], question_id)
+        conn.execute("update question set status = 'reported' where id = ?", (question_id,))
+        conn.execute(
+            "insert into question_report(question_id, reason, created_at) values (?,?,?)",
+            (question_id, reason[:500], _now()),
+        )
+        if gate is None:
+            return None
+        return "rescored" if scored_set(conn, gate["id"]).intact else "practice_only"

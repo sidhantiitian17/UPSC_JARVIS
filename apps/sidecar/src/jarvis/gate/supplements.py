@@ -8,6 +8,7 @@ import sqlite3
 from datetime import UTC, datetime
 
 from jarvis.gate.evidence import SOURCE_CHECKED, _gate_meta, checked_membership
+from jarvis.gate.mix import MAX_DUE
 from jarvis.gate.questions import _norm
 from jarvis.library.extract import ExtractError, extract_selected_pages
 from jarvis.library.service import indexed_pdf
@@ -16,7 +17,6 @@ from jarvis.review import fsrs_service as review
 from jarvis.syllabus.active_ontology import CheckedRoster, active_node
 
 MAX_CANDIDATES = 24
-MAX_SUPPLEMENTS = 6
 MAX_LOCAL_BYTES = 8 << 20
 TOTAL_LOCAL_BYTES = 32 << 20
 
@@ -37,7 +37,7 @@ def _target(conn: sqlite3.Connection, session_id: int) -> tuple[int, int]:
         session["status"] != "gate"
         or meta.get("composition_version") != "current-source-v2"
         or type(requested) is not int
-        or not 0 <= requested <= MAX_SUPPLEMENTS
+        or not 0 <= requested <= MAX_DUE
     ):
         return 0, 0
     return len(checked_membership(conn, session_id)), requested

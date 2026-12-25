@@ -5271,6 +5271,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sessions/{session_id}/gate/application": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prepare
+         * @description Start or check the part. It answers at once, so the scored gate never waits for a model.
+         */
+        post: operations["prepare_sessions__session_id__gate_application_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{session_id}/gate/application/{question_id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer */
+        post: operations["answer_sessions__session_id__gate_application__question_id__answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{session_id}/gate/application/{question_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report */
+        post: operations["report_sessions__session_id__gate_application__question_id__report_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sessions/{session_id}/gate/finish": {
         parameters: {
             query?: never;
@@ -6540,6 +6594,61 @@ export interface components {
              * @constant
              */
             status: "owner-note-only";
+        };
+        /** ApplicationAnswer */
+        ApplicationAnswer: {
+            /** Answer Index */
+            answer_index: number;
+            /** Chosen Index */
+            chosen_index: number;
+            /** Correct */
+            correct: boolean;
+            /** Explanation */
+            explanation: string;
+            /** Question Id */
+            question_id: number;
+            /** Source Quote */
+            source_quote: string;
+        };
+        /** ApplicationAnswerIn */
+        ApplicationAnswerIn: {
+            /** Chosen Index */
+            chosen_index: number;
+        };
+        /** ApplicationOut */
+        ApplicationOut: {
+            /** Note */
+            note: string | null;
+            /** Questions */
+            questions: components["schemas"]["ApplicationQuestion"][];
+            /** Session Id */
+            session_id: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "none" | "preparing" | "ready";
+            /** Target */
+            target: number;
+        };
+        /** ApplicationQuestion */
+        ApplicationQuestion: {
+            answer: components["schemas"]["ApplicationAnswer"] | null;
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "application" | "blank";
+            /** Options */
+            options: string[];
+            /** Ordinal */
+            ordinal: number;
+            /** Page */
+            page: number;
+            /** Stem */
+            stem: string;
         };
         /** Approve */
         Approve: {
@@ -8797,6 +8906,18 @@ export interface components {
             /** Topic */
             topic: string;
         };
+        /**
+         * GateMix
+         * @description How many questions each part has. Only `scored` counts toward the pass mark.
+         */
+        GateMix: {
+            /** Application Target */
+            application_target: number;
+            /** Due Target */
+            due_target: number;
+            /** Scored */
+            scored: number;
+        };
         /** GateOut */
         GateOut: {
             /** Answered Question Ids */
@@ -8807,10 +8928,16 @@ export interface components {
             discarded: number;
             /** Fallback Used */
             fallback_used: boolean;
+            mix?: components["schemas"]["GateMix"] | null;
             /** Practice Only Reason */
             practice_only_reason?: ("legacy_saved_attempts" | "insufficient_questions" | "changed_evidence") | null;
             /** Questions */
             questions: components["schemas"]["GateQuestion"][];
+            /**
+             * Reported Removed
+             * @default 0
+             */
+            reported_removed: number;
             /** Session Id */
             session_id: number;
             /** Short Range */
@@ -12120,6 +12247,8 @@ export interface components {
         };
         /** ReportOut */
         ReportOut: {
+            /** Gate Effect */
+            gate_effect?: ("rescored" | "practice_only") | null;
             /** Question Id */
             question_id: number;
             /** Status */
@@ -12234,6 +12363,8 @@ export interface components {
             restudy: components["schemas"]["RestudyItem"][];
             /** Retention Pct */
             retention_pct: number;
+            /** Score Note */
+            score_note?: ("reported_left_out" | "reported_answer_still_counts") | null;
             /** Session Id */
             session_id: number;
             /** Skipped */
@@ -26840,6 +26971,103 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AnswerOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    prepare_sessions__session_id__gate_application_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_sessions__session_id__gate_application__question_id__answer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+                question_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplicationAnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_sessions__session_id__gate_application__question_id__report_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+                question_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
