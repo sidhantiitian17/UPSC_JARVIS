@@ -135,3 +135,20 @@ def test_broken_legacy_options_do_not_hide_valid_matches_or_inflate_count(tmp_pa
     assert body["years"] == [2023, 2022]
     assert [row["id"] for row in body["items"]] == ["gs-a", "gs-b"]
     assert "explore.suggested" not in [node["id"] for node in body["nodes"]]
+
+
+def test_unverified_result_opens_and_an_older_revision_is_refused(tmp_path):
+    c, conn = setup(tmp_path)
+    found = c.get(URL, headers=H, params={"paper": "gs-paper-1"}).json()["items"]
+    assert found
+    for row in found:
+        opened = c.get(
+            f"/pyq/questions/{row['id']}", headers=H, params={"review_revision": row["revision"]}
+        )
+        assert opened.status_code == 200, opened.text
+        assert opened.json()["stem"] == row["stem"] and opened.json()["status"] == "parsed"
+    conn.execute("update pyq set stem='Changed stem' where id=?", (found[0]["id"],))
+    old = c.get(
+        f"/pyq/questions/{found[0]['id']}", headers=H, params={"review_revision": found[0]["revision"]}
+    )
+    assert old.status_code == 409
