@@ -432,8 +432,8 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
         )}
         {gate?.fallback_used && answering && (
           <p className="rounded-lg border border-warning p-2 text-sm text-warning">
-            The scored questions are built offline from source-text blanks, without sending study
-            text to online providers. They check recall of the text, not factual or conceptual
+            This quiz includes questions built offline from source-text blanks, without sending
+            study text to online providers. It checks recall of the text, not factual or conceptual
             mastery.
           </p>
         )}
