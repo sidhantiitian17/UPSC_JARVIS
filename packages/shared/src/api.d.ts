@@ -7562,6 +7562,38 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** AnswerOcrPreview */
+        AnswerOcrPreview: {
+            /**
+             * Engine
+             * @default tesseract
+             * @constant
+             */
+            engine: "tesseract";
+            /**
+             * Language
+             * @default eng
+             * @constant
+             */
+            language: "eng";
+            /**
+             * Limitations
+             * @default Local English OCR machine suggestion; handwriting accuracy is unverified. Correct text before use. Temporary PDF/image/text files are cleaned normally; a crash may leave local residue.
+             */
+            limitations: string;
+            /** Pages */
+            pages: components["schemas"]["AnswerPageSuggestion"][];
+            /** Source Sha256 */
+            source_sha256: string;
+            /**
+             * Status
+             * @default machine-suggestion
+             * @constant
+             */
+            status: "machine-suggestion";
+            /** Text */
+            text: string;
+        };
         /** AnswerOut */
         AnswerOut: {
             /** Answer Index */
@@ -7582,6 +7614,21 @@ export interface components {
             question_id: number;
             /** Source Quote */
             source_quote: string;
+        };
+        /** AnswerPageSuggestion */
+        AnswerPageSuggestion: {
+            /** Height */
+            height: number;
+            /** Page */
+            page: number;
+            /** Text */
+            text: string;
+            /** Unclear */
+            unclear: components["schemas"]["UnclearWord"][];
+            /** Unclear Truncated */
+            unclear_truncated: boolean;
+            /** Width */
+            width: number;
         };
         /** AppMinutes */
         AppMinutes: {
@@ -17161,6 +17208,18 @@ export interface components {
             /** Timer Kind */
             timer_kind?: ("focus" | "break") | null;
         };
+        /** UnclearWord */
+        UnclearWord: {
+            /** Box */
+            box: [
+                number,
+                number,
+                number,
+                number
+            ];
+            /** Text */
+            text: string;
+        };
         /** UndoIn */
         UndoIn: {
             ui?: components["schemas"]["UiState"];
@@ -24870,7 +24929,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OcrPreview"];
+                    "application/json": components["schemas"]["AnswerOcrPreview"];
                 };
             };
         };
