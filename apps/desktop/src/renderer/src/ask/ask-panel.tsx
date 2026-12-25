@@ -263,6 +263,10 @@ function Ask(): React.JSX.Element {
   const [relatedTurn, setRelatedTurn] = useState<Turn | null>(null)
   const [scopeOpen, setScopeOpen] = useState(false)
   const [index, setIndex] = useState<Schemas['IndexStatus'] | null>(null)
+  const [preparingAll, setPreparingAll] = useState(false)
+  const [stopRequested, setStopRequested] = useState(false)
+  const [indexNeedsCheck, setIndexNeedsCheck] = useState(false)
+  const stopPreparation = useRef(false)
   const [books, setBooks] = useState<Schemas['RelatedBooks'] | null>(null)
   const [bookId, setBookId] = useState(0)
   const [firstPage, setFirstPage] = useState('1')
@@ -341,19 +345,54 @@ function Ask(): React.JSX.Element {
     void run(async () => {
       setIndex(null)
       const snapshot = await api<Schemas['IndexStatus']>('GET', '/ask/related-index')
-      if (alive.current) setIndex(snapshot)
+      if (alive.current) {
+        setIndex(snapshot)
+        setIndexNeedsCheck(false)
+      }
     })
   }
-  const prepareIndex = (): void => {
-    if (!index || index.ready || index.over_budget || !index.model_fingerprint) return
-    const revision = index.revision
+  const prepareIndex = (all = false): void => {
+    if (
+      busy ||
+      !index ||
+      index.ready ||
+      index.over_budget ||
+      !index.model_fingerprint ||
+      indexNeedsCheck
+    )
+      return
+    const first = index
+    stopPreparation.current = false
+    setStopRequested(false)
+    setPreparingAll(all)
     void run(async () => {
-      setIndex(null)
-      const snapshot = await api<Schemas['IndexStatus']>('POST', '/ask/related-index/prepare', {
-        confirmed: true,
-        expected_revision: revision
-      })
-      if (alive.current) setIndex(snapshot)
+      let current = first
+      try {
+        do {
+          if (!alive.current || stopPreparation.current) return
+          const snapshot = await api<Schemas['IndexStatus']>('POST', '/ask/related-index/prepare', {
+            confirmed: true,
+            expected_revision: current.revision
+          })
+          if (!alive.current) return
+          setIndex(snapshot)
+          if (
+            !snapshot.ready &&
+            (snapshot.computed_this_batch <= 0 || snapshot.revision === current.revision)
+          ) {
+            throw new Error('Local index did not advance. Check the index before preparing again.')
+          }
+          current = snapshot
+        } while (all && !current.ready && !current.over_budget && current.model_fingerprint)
+      } catch (e) {
+        if (alive.current) setIndexNeedsCheck(true)
+        throw e
+      } finally {
+        if (alive.current) {
+          setPreparingAll(false)
+          setStopRequested(false)
+        }
+      }
     })
   }
   const loadScope = (): void => {
@@ -571,9 +610,14 @@ function Ask(): React.JSX.Element {
       >
         <h3 className="text-sm font-semibold">Whole-library offline vector index</h3>
         <p className="text-sm text-muted">
-          Optional: explicitly prepare up to 256 native PDF paragraphs per batch on this computer.
-          Derived vectors stay local and can be erased in Privacy. No model download or online AI is
-          used.
+          Optional: explicitly prepare native PDF paragraphs on this computer (up to 256 per
+          table-model batch or 8 per ONNX batch). Derived vectors stay local and can be erased in
+          Privacy. No model download or online AI is used.
+        </p>
+        <p className="text-sm text-muted">
+          Recommended optional model: E5-small (configured locally by the owner). MiniLM is a
+          smaller-memory alternative. Without explicit model setup, keyword and concept search
+          remain active; nothing is downloaded or activated automatically.
         </p>
         <Button type="button" disabled={busy} onClick={checkIndex}>
           Check local vector index
@@ -582,31 +626,69 @@ function Ask(): React.JSX.Element {
           <>
             <p className="text-sm">
               At last check: {index.processed_chunks}/{index.total_chunks} native paragraphs
-              processed,
-              {index.vector_chunks} with vectors.
+              processed, {index.vector_chunks} with vectors;{' '}
+              {Math.max(0, index.total_chunks - index.processed_chunks)} remaining.
             </p>
             <p className="text-sm text-muted">
               {!index.model_fingerprint
-                ? 'No usable local word-vector file is configured.'
+                ? 'No usable local embedding model is configured.'
                 : index.over_budget
-                  ? 'Library exceeds the whole-library index cap. Choose a PDF page range instead.'
+                  ? 'Library exceeds the whole-library index cap. Keyword and concept search remain available.'
                   : index.ready
                     ? 'Complete at last check. Source or model changes invalidate these vectors.'
                     : 'Index incomplete or stale. Cached vectors are disabled until preparation completes.'}
             </p>
             <Button
               type="button"
-              disabled={busy || index.ready || index.over_budget || !index.model_fingerprint}
-              onClick={prepareIndex}
+              disabled={
+                busy ||
+                index.ready ||
+                index.over_budget ||
+                !index.model_fingerprint ||
+                indexNeedsCheck
+              }
+              onClick={() => prepareIndex()}
             >
               Prepare next local batch
             </Button>
+            <Button
+              type="button"
+              disabled={
+                busy ||
+                index.ready ||
+                index.over_budget ||
+                !index.model_fingerprint ||
+                indexNeedsCheck
+              }
+              onClick={() => prepareIndex(true)}
+            >
+              Prepare all local batches
+            </Button>
+            {preparingAll && (
+              <Button
+                type="button"
+                disabled={stopRequested}
+                onClick={() => {
+                  stopPreparation.current = true
+                  setStopRequested(true)
+                }}
+              >
+                {stopRequested ? 'Stopping after this batch…' : 'Stop after this batch'}
+              </Button>
+            )}
+            {indexNeedsCheck && (
+              <p className="text-sm text-muted">
+                Preparation paused. Check the index before resuming.
+              </p>
+            )}
           </>
         )}
       </section>
       {busy && (
         <p role="status" className="text-sm">
-          Looking in your books. With AI on this can take a minute.
+          {preparingAll
+            ? 'Preparing local index batches. Stay here to continue or stop after the current batch.'
+            : 'Looking in your books. With AI on this can take a minute.'}
         </p>
       )}
       {error && (

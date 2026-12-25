@@ -13,7 +13,7 @@ from hashlib import sha256
 
 from pydantic import BaseModel
 
-from jarvis.ask.semantic import COSINE_FLOOR, MAX_CHUNK_TEXT, MAX_RESULTS, WordVectors
+from jarvis.ask.semantic import COSINE_FLOOR, MAX_CHUNK_TEXT, MAX_RESULTS, SCOPE_SQL, EmbeddingModel, Scope
 from jarvis.library.extract import ExtractError, extract_selected_pages
 from jarvis.library.service import LibraryError, indexed_pdf
 from jarvis.library.source_proof import local_source_path
@@ -52,7 +52,7 @@ def _meta(conn: sqlite3.Connection) -> dict | None:
     return dict(row) if row is not None else None
 
 
-def status(conn: sqlite3.Connection, model: WordVectors | None) -> IndexStatus:
+def status(conn: sqlite3.Connection, model: EmbeddingModel | None) -> IndexStatus:
     meta = _meta(conn)
     total = conn.execute(f"select count(*) {_FROM} where {_NATIVE}").fetchone()[0]
     current_model = model.digest if model else None
@@ -106,11 +106,11 @@ def _source_digest(row: dict) -> str:
     )
 
 
-def _vector_digest(model: WordVectors, source: str, blob: bytes) -> str:
+def _vector_digest(model: EmbeddingModel, source: str, blob: bytes) -> str:
     return sha256(model.digest.encode() + source.encode() + blob).hexdigest()
 
 
-def prepare(conn: sqlite3.Connection, model: WordVectors, expected_revision: str) -> IndexStatus:
+def prepare(conn: sqlite3.Connection, model: EmbeddingModel, expected_revision: str) -> IndexStatus:
     """One bounded batch inside a BEGIN IMMEDIATE transaction, never a background write."""
     previous = status(conn, model)
     if previous.revision != expected_revision:
@@ -130,12 +130,14 @@ def prepare(conn: sqlite3.Connection, model: WordVectors, expected_revision: str
         "case when length(c.text) between 1 and ? then c.text end text "
         f"{_FROM} left join related_index_entry e on e.chunk_id=c.id "
         f"where {_NATIVE} and (e.chunk_id is null or e.edition_sha<>d.sha256) order by c.id limit ?",
-        (MAX_CHUNK_TEXT, MAX_BATCH),
+        (MAX_CHUNK_TEXT, min(MAX_BATCH, model.batch_size)),
     ).fetchall()
+    texts = [row["text"] for row in rows if row["text"] is not None]
+    encoded = iter(model.embed_many(texts) if texts else [])
     for item in rows:
         row = dict(item)
         source = _source_digest(row) if row["text"] is not None else None
-        vector = model.embed(row["text"]) if source is not None else None
+        vector = next(encoded) if source is not None else None
         blob = struct.pack(f"<{model.dimensions}f", *vector) if vector is not None else None
         digest = _vector_digest(model, source, blob) if source is not None and blob is not None else None
         conn.execute(
@@ -151,20 +153,27 @@ def prepare(conn: sqlite3.Connection, model: WordVectors, expected_revision: str
 
 
 def rank(
-    conn: sqlite3.Connection, question: str, model: WordVectors, excluded: set[int]
+    conn: sqlite3.Connection,
+    question: str,
+    model: EmbeddingModel,
+    excluded: set[int],
+    *,
+    scope: Scope | None = None,
 ) -> tuple[list[dict], str]:
     before = status(conn, model)
     if not before.ready:
         return [], "Prepared index is incomplete or stale; no cached vectors were used."
     query = model.embed(question, is_query=True)
     if query is None:
-        return [], "The local word-vector model has too few recognized query words."
+        return [], "The local embedding model could not encode the query."
     # Only six best IDs and one bounded vector in memory, not an all-corpus list or texts.
     heap: list[tuple[float, int]] = []
+    scoped = f" and {SCOPE_SQL}" if scope is not None else ""
     stream = conn.execute(
         f"select c.id,e.vector,e.source_digest,e.vector_digest {_FROM} "
         f"join related_index_entry e on e.chunk_id=c.id "
-        f"where {_NATIVE} and e.edition_sha=d.sha256 and e.vector is not null"
+        f"where {_NATIVE} and e.edition_sha=d.sha256 and e.vector is not null{scoped}",
+        scope or (),
     )
     layout = struct.Struct(f"<{model.dimensions}f")
     for row in stream:

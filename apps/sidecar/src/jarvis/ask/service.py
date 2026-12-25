@@ -411,12 +411,12 @@ def index_status(state: AppState) -> vector_index.IndexStatus:
 def prepare_index(state: AppState, expected_revision: str) -> vector_index.IndexStatus:
     model, _ = semantic.configured_model()
     if model is None:
-        raise AskError(409, "Install and configure a local word-vector table first.")
+        raise AskError(409, "Install and configure a supported local embedding model first.")
     with state.lock, transaction(state.conn):
         _related_available(state.conn)
         try:
             return vector_index.prepare(state.conn, model, expected_revision)
-        except vector_index.IndexConflict as error:
+        except (vector_index.IndexConflict, semantic.onnx_local.ModelError) as error:
             raise AskError(409, str(error)) from None
 
 
@@ -429,7 +429,11 @@ def find_related(state: AppState, question: str, scope: RelatedScope | None = No
         data = _scope_bytes(state.conn, scope) if scope else None
         selected = (scope.document_id, scope.first_page, scope.last_page) if scope else None
         found = search.find(state.conn, question, [], scope=selected)
-        indexed = vector_index.status(state.conn, model) if scope is None else None
+        indexed = (
+            vector_index.status(state.conn, model)
+            if scope is None or (model and model.requires_index)
+            else None
+        )
         if indexed and indexed.has_cache and not indexed.ready:
             model = None
             model_note = (
@@ -444,7 +448,7 @@ def find_related(state: AppState, question: str, scope: RelatedScope | None = No
             scope=selected,
             prepared=bool(indexed and indexed.ready),
         )
-        if indexed and indexed.has_cache:
+        if scope is None and indexed and indexed.has_cache:
             checked = vector_index.verify_hits(state.conn, rows)
             if len(checked) != len(rows):
                 notice += " Stale, non-native or unverified PDF excerpts were omitted."

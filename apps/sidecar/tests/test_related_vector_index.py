@@ -177,12 +177,12 @@ def test_accidentally_swapped_vector_blob_refuses_cached_retrieval(tmp_path, mon
 
 
 def test_migration_rollback_keeps_library_and_reupgrade_starts_empty(tmp_path, monkeypatch):
-    from jarvis.db.migrate import latest_version, migrate
+    from jarvis.db.migrate import load_migrations, migrate
 
     app, _ = seeded(tmp_path, monkeypatch)
     ready = prepare(app)
     conn = app.state.conn
-    version = latest_version()
+    version = next(m.version for m in load_migrations() if m.name == "related_index")
     with app.state.lock:
         migrate(conn, target=version - 1)
         assert (
@@ -194,3 +194,29 @@ def test_migration_rollback_keeps_library_and_reupgrade_starts_empty(tmp_path, m
     fresh = status(app)
     assert fresh["total_chunks"] == 3 and fresh["processed_chunks"] == 0
     prepare(app, expected=ready["revision"], status_code=409)
+
+
+def test_wider_index_upgrade_preserves_old_receipts_and_triggers(tmp_path, monkeypatch):
+    from jarvis.db.migrate import load_migrations, migrate
+
+    app, water = seeded(tmp_path, monkeypatch)
+    conn = app.state.conn
+    version = next(m.version for m in load_migrations() if m.name == "related_index")
+    with app.state.lock:
+        migrate(conn, target=version)
+    original = prepare(app)
+    assert original["ready"]
+    before = [tuple(row) for row in conn.execute("select * from related_index_entry order by chunk_id")]
+    with app.state.lock:
+        migrate(conn)
+    assert [
+        tuple(row) for row in conn.execute("select * from related_index_entry order by chunk_id")
+    ] == before
+    assert status(app)["ready"]
+    conn.execute("update chunk set ordinal=ordinal+1 where document_id=?", (water,))
+    assert not status(app)["ready"]
+    assert prepare(app)["computed_this_batch"] == 1
+    with app.state.lock:
+        migrate(conn, target=version)
+    assert not status(app)["ready"]
+    assert conn.execute("select count(*) from document").fetchone()[0] == 3

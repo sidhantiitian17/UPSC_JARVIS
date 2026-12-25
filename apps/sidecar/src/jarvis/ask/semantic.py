@@ -9,7 +9,9 @@ import stat
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
+from typing import Protocol
 
+from jarvis.ask import onnx_local
 from jarvis.ask.search import _WORD, SCOPE_SQL, Found, Scope, content, fold, stem, words
 from jarvis.llm.json_wire import load_wire_json
 
@@ -50,8 +52,21 @@ def _unit(values: tuple[float, ...]) -> tuple[float, ...] | None:
     return tuple(value / norm for value in values) if norm > 1e-12 else None
 
 
+class EmbeddingModel(Protocol):
+    digest: str
+    dimensions: int
+    requires_index: bool
+    batch_size: int
+
+    def embed(self, text: str, *, is_query: bool = False) -> tuple[float, ...] | None: ...
+
+    def embed_many(self, texts: list[str], *, is_query: bool = False) -> list[tuple[float, ...] | None]: ...
+
+
 @dataclass(frozen=True)
 class WordVectors:
+    requires_index = False
+    batch_size = 256
     digest: str
     dimensions: int
     vocabulary: dict[str, tuple[float, ...]]
@@ -67,6 +82,9 @@ class WordVectors:
         if not vectors or (is_query and 2 * len(vectors) < len(tokens)):
             return None
         return _unit(tuple(map(sum, zip(*vectors, strict=True))))
+
+    def embed_many(self, texts: list[str], *, is_query: bool = False) -> list[tuple[float, ...] | None]:
+        return [self.embed(text, is_query=is_query) for text in texts]
 
 
 def _decode(raw: bytes) -> WordVectors:
@@ -124,8 +142,12 @@ def _read_model(path: Path) -> bytes:
         return raw
 
 
-def configured_model() -> tuple[WordVectors | None, str]:
+def configured_model() -> tuple[EmbeddingModel | None, str]:
     path = os.environ.get(MODEL_ENV)
+    if os.environ.get(onnx_local.MODEL_ENV) or os.environ.get(onnx_local.DIRECTORY_ENV):
+        if path:
+            return None, "Choose one local embedding model, not two."
+        return onnx_local.configured()
     if not path:
         return None, "No local word-vector model is configured."
     try:
@@ -175,10 +197,16 @@ def _alias_rows(conn: sqlite3.Connection, question: str, scope: Scope | None) ->
 def _vector_rows(
     conn: sqlite3.Connection,
     question: str,
-    model: WordVectors,
+    model: EmbeddingModel,
     excluded: set[int],
     scope: Scope | None,
 ) -> tuple[list[dict], str]:
+    if model.requires_index:
+        return (
+            [],
+            "Prepare the whole-library local index before using ONNX vectors; "
+            "keyword and concept matches only.",
+        )
     scoped = f" and {SCOPE_SQL}" if scope is not None else ""
     if conn.execute(
         f"select c.id from chunk c where 1=1{scoped} limit 1 offset ?", (*(scope or ()), MAX_CHUNKS)
@@ -210,7 +238,7 @@ def related(
     conn: sqlite3.Connection,
     question: str,
     direct: Found,
-    model: WordVectors | None,
+    model: EmbeddingModel | None,
     model_note: str,
     *,
     scope: Scope | None = None,
@@ -235,7 +263,13 @@ def related(
     if prepared and model is not None:
         from jarvis.ask import vector_index
 
-        vectors, model_note = vector_index.rank(conn, question, model, set(rows))
+        try:
+            vectors, model_note = vector_index.rank(conn, question, model, set(rows), scope=scope)
+        except onnx_local.ModelError:
+            vectors, model_note = (
+                [],
+                "Local model inference did not complete; keyword and concept matches only.",
+            )
     else:
         vectors, model_note = (
             _vector_rows(conn, question, model, set(rows), scope) if model is not None else ([], model_note)
@@ -245,5 +279,5 @@ def related(
     add(aliases)
     add(vectors)
     return list(rows.values()), (
-        "Related passages only, not a verified answer. Nothing was sent to AI. " + model_note
+        "Related passages only, not a verified answer. Nothing was sent to an AI provider. " + model_note
     )
