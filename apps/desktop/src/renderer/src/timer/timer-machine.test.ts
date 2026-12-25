@@ -3,6 +3,7 @@ import {
   IDLE,
   focusedSeconds,
   pause,
+  pausesUntil,
   remainingMs,
   resume,
   start,
@@ -80,5 +81,34 @@ describe('timer state machine', () => {
     const paused = pause(start('focus', MIN, 0), 10, 'user')
     expect(tick(paused, 5 * MIN)).toBe(paused)
     expect(tick(IDLE, 5 * MIN)).toBe(IDLE)
+  })
+
+  it('records own and idle pauses, with an open pause counted up to now', () => {
+    let s: TimerState = start('focus', 50 * MIN, 0)
+    expect(pausesUntil(s, MIN)).toEqual({ userCount: 0, userMs: 0, idleCount: 0, idleMs: 0 })
+    s = resume(pause(s, 5 * MIN, 'user'), 7 * MIN)
+    s = pause(s, 10 * MIN, 'idle')
+    expect(pausesUntil(s, 14 * MIN)).toEqual({
+      userCount: 1,
+      userMs: 2 * MIN,
+      idleCount: 1,
+      idleMs: 4 * MIN
+    })
+    s = tick(resume(s, 14 * MIN), 200 * MIN)
+    expect(s.status).toBe('expired')
+    expect(pausesUntil(s, 300 * MIN)).toMatchObject({ userMs: 2 * MIN, idleMs: 4 * MIN })
+  })
+
+  it('has no pause record for an idle timer or one saved by an older version', () => {
+    expect(pausesUntil(IDLE, 0)).toBeUndefined()
+    const old: TimerState = {
+      status: 'paused',
+      kind: 'focus',
+      totalMs: MIN,
+      remainingMs: MIN,
+      bankedMs: 0,
+      reason: 'user'
+    }
+    expect(pausesUntil(resume(old, 5), 9)).toBeUndefined()
   })
 })
