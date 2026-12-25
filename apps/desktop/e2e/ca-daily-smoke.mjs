@@ -49,12 +49,15 @@ try {
   await win.getByRole('link', { name: 'Current Affairs', exact: true }).click()
   const digest = win.getByRole('region', { name: '35-minute digest' })
   await digest.getByText('5 stories from 6 headlines', { exact: false }).waitFor()
-  await digest.getByText('1 similar headline merged').waitFor()
+  await digest.getByText('1 similar headline merged', { exact: false }).waitFor()
+  await digest.getByRole('region', { name: 'Polity & Governance' }).waitFor()
+  await digest.locator('mark', { hasText: 'Supreme Court' }).first().waitFor()
   assert.equal(await digest.getByRole('link', { name: titles[4] }).count(), 0)
   await digest.getByRole('button', { name: /^Show all/ }).click()
   await digest.getByRole('link', { name: titles[4] }).waitFor()
   console.log('PASS  brief first, near-duplicate merged, show all')
 
+  for (const summary of await digest.locator('li > details > summary').all()) await summary.click()
   const accept = digest.getByRole('button', { name: /^Accept topic/ }).first()
   if (await accept.count()) {
     await accept.click()
