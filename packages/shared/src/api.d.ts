@@ -9149,6 +9149,8 @@ export interface components {
             timezone: "Asia/Kolkata";
             /** Total */
             total: number;
+            /** Urls Withheld */
+            urls_withheld: number;
             /** Vault Available */
             vault_available: boolean;
         };

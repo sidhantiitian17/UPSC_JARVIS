@@ -7,6 +7,7 @@ type Compilation = {
   month: string
   timezone: 'Asia/Kolkata'
   total: number
+  urls_withheld: number
   markdown: string
   digest: string
   filename: string
@@ -70,6 +71,9 @@ export function MonthlyCompilation({ month }: { month: string }): React.JSX.Elem
         !Number.isSafeInteger(result.total) ||
         result.total < 0 ||
         result.total > 1000 ||
+        !Number.isSafeInteger(result.urls_withheld) ||
+        result.urls_withheld < 0 ||
+        result.urls_withheld > result.total ||
         typeof result.markdown !== 'string' ||
         !result.markdown ||
         !/^[a-f0-9]{64}$/.test(result.digest) ||
@@ -133,6 +137,8 @@ export function MonthlyCompilation({ month }: { month: string }): React.JSX.Elem
         <div className="space-y-3 min-w-0">
           <p className="text-sm">
             All {preview.total} currently saved entries included · IST publication month.
+            {preview.urls_withheld > 0 &&
+              ` ${preview.urls_withheld} source URL(s) withheld for safety; those headlines are included without links.`}
           </p>
           <label className="block text-sm font-medium">
             Complete month Markdown preview
