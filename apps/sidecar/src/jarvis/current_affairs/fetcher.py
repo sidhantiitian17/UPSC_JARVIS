@@ -34,6 +34,7 @@ from jarvis.current_affairs.feeds import (
     PageLink,
     Source,
     parse_links,
+    parse_listing,
     parse_snapshot,
 )
 from jarvis.current_affairs.service import insert_entries, remember_fetched
@@ -201,6 +202,11 @@ class Fetcher:
             if status == 304 and conditions:
                 return Fetched(None)
             _raise_for(status, headers)
+            if source.kind == "page" and _captcha(body):
+                raise FetchError(
+                    "The publisher answered with a CAPTCHA. The check stops here; open the page yourself.",
+                    wait=DAY,
+                )
             return Fetched(body, headers.get("etag", "")[:200], headers.get("last-modified", "")[:100])
         raise FetchError("Too many redirects.")
 
@@ -212,9 +218,15 @@ class Fetcher:
             if status in _REDIRECTS:
                 url = urljoin(url, headers.get("location", ""))
                 continue
+            if status in (404, 410):
+                # RFC 9309: no robots.txt served states no restriction. A malformed or
+                # disallowing file, and 401/403/429/5xx, still stop the check below.
+                return "User-agent: *\nAllow: /"
             if status != 200:
                 raise FetchError(
-                    f"The publisher's robots.txt could not be read (HTTP {status}).", retry=status >= 500
+                    f"The publisher's robots.txt could not be read (HTTP {status}).",
+                    retry=status >= 500,
+                    wait=timedelta(hours=1) if status in (403, 429) else None,
                 )
             return body.decode("utf-8", errors="replace").removeprefix("\ufeff")
         raise FetchError("Too many redirects.")
@@ -289,6 +301,26 @@ def _allowed(url: str, source: Source) -> tuple[str, str]:
     return parts.netloc.lower(), (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
 
 
+_CAPTCHA = (
+    b"g-recaptcha",
+    b"h-captcha",
+    b"hcaptcha",
+    b"verify you are human",
+    b"are you a robot",
+    b"complete the captcha",
+    b"captcha verification",
+)
+
+
+def _captcha(body: bytes) -> bool:
+    lowered = body[:65536].lower()
+    return (
+        any(marker in lowered for marker in _CAPTCHA)
+        or b"<title" in lowered
+        and b"captcha" in lowered.split(b"</title>", 1)[0]
+    )
+
+
 def _raise_for(status: int, headers: httpx.Headers) -> None:
     if status == 200:
         return
@@ -296,7 +328,7 @@ def _raise_for(status: int, headers: httpx.Headers) -> None:
     raise FetchError(
         f"The publisher answered with HTTP {status}.",
         retry=wait is None and status in (500, 502, 503, 504),
-        wait=wait or (timedelta(hours=1) if status == 429 else None),
+        wait=wait or (timedelta(hours=1) if status in (403, 429) else None),
     )
 
 
@@ -363,15 +395,24 @@ def _save(conn: sqlite3.Connection, records: dict[str, Record]) -> None:
     )
 
 
-# Exact ID and URL pairs the owner approved (25 December 2026). Nobody has reviewed the publishers'
-# terms: each source stays off until the owner confirms its terms in the app, and robots.txt is
-# checked on every request.
+# Exact ID and URL pairs approved on 25 December 2026 after the publishers' terms and robots were
+# read that day. Each source still stays off until the owner confirms its terms in the app, and
+# robots.txt is checked on every request. PIB is pinned to Lang=1 and Regid=1; do not drift it.
+# MEA is deliberately absent: no official feed could be confirmed, so it stays a manual link.
 APPROVED: dict[str, str] = {
     "pib-press-releases": "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1",
     "prs-bills": "https://prsindia.org/billtrack/field_bill_category/all",
     "rbi-press-releases": "https://rbi.org.in/pressreleases_rss.xml",
     "down-to-earth": "https://www.downtoearth.org.in/feed",
     "upsc-whats-new": "https://www.upsc.gov.in/whats-new",
+    "niti-aayog": "https://www.niti.gov.in/all-whats-new",
+    "isro": "https://www.isro.gov.in/Archives.html",
+    "dst": "https://dst.gov.in/press-release/all",
+    "moefcc": "https://moef.gov.in/",
+    "law-commission": "https://lawcommissionofindia.nic.in/notice-category/whats-new/",
+    "supreme-court": "https://www.sci.gov.in/all-updates/",
+    "economic-survey": "https://www.indiabudget.gov.in/economicsurvey/",
+    "union-budget": "https://www.indiabudget.gov.in/",
 }
 
 
@@ -489,7 +530,9 @@ class LiveChecks:
         try:
             fetched = self._build().get(source, record.etag, record.last_modified)
             if fetched.body is not None:
-                if source.kind == "page":
+                if source.kind == "page" and source.role == "news":
+                    items, skipped = parse_listing(fetched.body, source)
+                elif source.kind == "page":
                     items = parse_links(fetched.body, source)
                 else:
                     items, skipped = parse_snapshot(fetched.body, source)
@@ -530,7 +573,12 @@ class LiveChecks:
             if failure is None and items:
                 new = _keep(conn, source, items, now)
             if failure is None:
-                update = {"last_success": now, "failures": 0, "error": None, "next_check": now + DAY}
+                update = {
+                    "last_success": now,
+                    "failures": 0,
+                    "error": None,
+                    "next_check": now + DAY * source.check_every_days,
+                }
                 update |= {"new_items": new, "skipped": skipped, "blocked_until": None}
                 if fetched.body is not None:
                     update |= {"etag": fetched.etag or None, "last_modified": fetched.last_modified or None}
@@ -552,7 +600,7 @@ def _keep(
     seen = now.isoformat()
     if source.role == "notices":
         return notices.add_unconfirmed(conn, [(item.title, item.url, item.label) for item in items], seen)
-    if source.kind == "page":
+    if source.kind == "page" and source.role != "news":
         found = [(item.url, item.url_key, item.title, None) for item in items]
         return tracker.suggest_bills(conn, source.id, found, seen)
     new = insert_entries(conn, source.id, items, publisher=True)

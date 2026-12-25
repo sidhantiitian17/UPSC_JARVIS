@@ -9961,10 +9961,14 @@ export interface components {
              * Format: uri
              */
             catalogue_url: string;
+            /** Check Every Days */
+            check_every_days?: number;
             /** Copyright Url */
             copyright_url: string | null;
             /** Feed Url */
             feed_url: string | null;
+            /** Headline Only */
+            headline_only?: boolean;
             /** Id */
             id: string;
             /**
@@ -15459,6 +15463,7 @@ export interface components {
             relevance: number;
             /** Reviewed */
             reviewed: boolean;
+            snapshot: components["schemas"]["Snapshot"];
             /** Source Id */
             source_id: string;
             /** Source Name */

@@ -250,7 +250,7 @@ def test_robots_rules(setup, web, robots, allowed):
         assert "robots.txt" in live["error"] and web.calls == ["https://pib.gov.in/robots.txt"]
 
 
-@pytest.mark.parametrize("status", [401, 403, 404, 410, 500])
+@pytest.mark.parametrize("status", [401, 403, 500])  # 404/410: no robots served, no restriction
 def test_unreadable_robots_stops_the_check(setup, web, status):
     c, *_ = setup
     web.put("https://pib.gov.in/robots.txt", "", status=status)
@@ -533,14 +533,22 @@ def test_live_study_views(setup):
     assert [view["provenance"] for view in views] == ["publisher_feed"] * len(views)
 
 
-def test_the_owner_approved_five_publisher_addresses():
-    """The owner approved these five on 25 December 2026. Each stays off until its terms are confirmed."""
+def test_the_owner_approved_publisher_addresses():
+    """Approved 25 December 2026 (first five, then official listings). Each stays off until terms read."""
     approved = {
         "pib-press-releases": "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1",
         "prs-bills": "https://prsindia.org/billtrack/field_bill_category/all",
         "rbi-press-releases": "https://rbi.org.in/pressreleases_rss.xml",
         "down-to-earth": "https://www.downtoearth.org.in/feed",
         "upsc-whats-new": "https://www.upsc.gov.in/whats-new",
+        "niti-aayog": "https://www.niti.gov.in/all-whats-new",
+        "isro": "https://www.isro.gov.in/Archives.html",
+        "dst": "https://dst.gov.in/press-release/all",
+        "moefcc": "https://moef.gov.in/",
+        "law-commission": "https://lawcommissionofindia.nic.in/notice-category/whats-new/",
+        "supreme-court": "https://www.sci.gov.in/all-updates/",
+        "economic-survey": "https://www.indiabudget.gov.in/economicsurvey/",
+        "union-budget": "https://www.indiabudget.gov.in/",
     }
     assert fetcher.APPROVED == approved
     configured = load_sources()
