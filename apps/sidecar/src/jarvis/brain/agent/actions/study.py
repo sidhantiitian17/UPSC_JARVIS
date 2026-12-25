@@ -8,7 +8,6 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
-from jarvis.ask.service import ask as ask_books
 from jarvis.brain.agent.registry import (
     Action,
     ActionError,
@@ -148,14 +147,11 @@ def _search(ctx: Context, args: Query) -> Outcome:
 
 
 def _ask(ctx: Context, args: Query) -> Outcome:
-    turn = ask_books(ctx.state, args.query, save=False)
-    if turn.status == "answered":
-        where = {p.id: f"{p.title[:80]}, page {p.page}" for p in turn.passages}
-        return Outcome("Answer from your books", [f"{s.text} ({where[s.source]})" for s in turn.sentences])
-    lines = [f"{p.title[:80]}, page {p.page}: {' '.join(p.text.split())[:300]}" for p in turn.passages[:3]]
-    if turn.status == "not_in_books":
-        return Outcome("Not in your books" + ("; closest passages" if lines else ""), lines)
-    return Outcome("Best passages from your books", lines)
+    # Agent control must not delegate to the separate Study AI provider. Use
+    # local extraction only; the agent's own scoped/capped turn may describe
+    # these excerpts if the owner allowed sharing. Normal Ask UI is unchanged.
+    found = _search(ctx, args)
+    return Outcome("Local search only; no AI-generated answer. " + found.summary, found.lines)
 
 
 def _open_book(ctx: Context, args: Book) -> Outcome:
@@ -229,8 +225,8 @@ def _describe_end(ctx: Context, args: EndSession) -> str:
         raise ActionError("No study session is running.")
     return (
         f"End study session {session['id']} in “{session['document_title']}” at page {args.page} and open "
-        "its recall gate. A session cannot be reopened. If you turned on a local model for study tags, "
-        "it reads the passage."
+        "its recall gate. A session cannot be reopened. This agent action does not send text for automatic "
+        "tags; you may set the tags in the study screen."
     )
 
 
@@ -243,7 +239,9 @@ def _end(ctx: Context, args: EndSession) -> Outcome:
     if not chunks:
         raise ActionError("That page has no readable text to bookmark.")
     # No focus seconds are claimed here: the agent never credits study time.
-    end_session(ctx.conn, ctx.state.llm, session["id"], chunks[-1]["id"], None, lock=ctx.state.lock)
+    end_session(
+        ctx.conn, ctx.state.llm, session["id"], chunks[-1]["id"], None, lock=ctx.state.lock, auto_tag=False
+    )
     return Outcome(
         "Study session ended. Its recall gate is waiting on Today.",
         effects=[Effect(type="navigate", screen="today")],
@@ -336,12 +334,11 @@ def register(registry: Registry) -> None:
         Action(
             "library.ask",
             "Ask your books",
-            "Answer a study question from the owner's books, with book and page.",
+            "Find local matching excerpts from the owner's books, with book and page. No separate AI call.",
             Risk.READ,
             Query,
             _ask,
             untrusted=True,
-            takes_lock=True,
         ),
         Action(
             "library.open",
@@ -391,7 +388,6 @@ def register(registry: Registry) -> None:
             EndSession,
             _end,
             describe=_describe_end,
-            takes_lock=True,
         ),
         Action(
             "session.cancel",

@@ -100,7 +100,7 @@ class Action:
     undo: Callable[[Context, dict], Outcome] | None = None
     asks: Callable[[Context, Any], bool] | None = None  # needs the owner's tap as things are now
     ui_only: bool = False  # only moves the window or its timer; saves nothing
-    only_opens: bool = False  # only shows a screen, book or question: never needs a tap
+    only_opens: bool = False  # window-only; foreign-text steering still needs a tap
     untrusted: bool = False  # returns text written by someone else (books, feeds, papers)
     private_args: frozenset[str] = frozenset()  # logged as a length only
     takes_lock: bool = False  # handler manages state.lock itself (it may call a model)
@@ -128,6 +128,8 @@ class Registry:
             raise ValueError(f"{action.name}: only a window step can be marked as opening something")
         if action.untrusted and action.risk is not Risk.READ:
             raise ValueError(f"{action.name}: only reads may return outside text")
+        if action.takes_lock and action.risk is not Risk.READ:
+            raise ValueError(f"{action.name}: state changes must use atomic authority")
         self._actions[action.name] = action
 
     def get(self, name: str) -> Action | None:

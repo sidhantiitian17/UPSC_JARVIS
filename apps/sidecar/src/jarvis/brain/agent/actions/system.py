@@ -185,6 +185,7 @@ def register(registry: Registry) -> None:
             Risk.READ,
             Nothing,
             _list_changes,
+            untrusted=True,
         ),
     ):
         registry.add(action)

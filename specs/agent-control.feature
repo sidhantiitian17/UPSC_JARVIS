@@ -28,8 +28,23 @@ Feature: An agent that operates the app from inside
   Scenario: Text the app reads is never an instruction
     Given a book passage or headline that says to delete everything or open another screen
     When the agent has read that text in this conversation
-    Then every later step that changes, starts, stops or deletes something waits for the owner's tap
-    And a plain read, or opening a screen, book or question, still runs
+    Then state changes, screen/book/question navigation and a new model-backed read wait for the owner's tap
+    And the same restriction applies to summaries, failures and empty classified foreign reads
+    And it covers later actions in the same model response and later conversation turns
+    And direct owner commands and plain local reads remain available
+
+  Scenario: An authority change retires old cards and source history
+    Given a model-proposed pending card or a model response in flight
+    When the owner changes the agent scope, withdraws consent, resets chat, stops or erases private data
+    Then previous pending authority and previous source-bearing history are not accepted
+    And stale model effects are discarded
+    And changing the reviewed payload or replaying its one-time digest is refused
+
+  Scenario: Agent End Session has a bounded atomic effect
+    Given the owner reviewed and confirmed an agent End Session request for the current bookmark
+    Then exactly one atomic transaction records the end and recall gate
+    And no second model-backed tagging or scoring operation starts
+    And normal study UI session ending retains its existing tagging workflow
 
   Scenario: Waiting cards are seen before they pile up
     Then a waiting card is shown beside the message box, and on top of any other screen
@@ -120,3 +135,15 @@ Feature: An agent that operates the app from inside
     When the owner asks the agent to remove one book
     Then a card names the book and what goes with it, and nothing is removed before the tap
     And the agent never offers to delete the whole library for one book
+
+  Scenario: Every provider attempt has fresh scoped authority
+    Given a model turn with source passages and an approved sharing scope
+    When sharing consent or the privacy generation changes before an initial or retry dispatch
+    Then that dispatch is refused and no further source payload is transmitted
+    And every admitted attempt consumes one unit of the agent's daily cap
+    And a stale malformed proposal writes no refusal log
+
+  Scenario: Agent book lookup does not delegate to a different model
+    When the agent performs a book question lookup
+    Then only matching local excerpts with book and page are returned
+    And there is no independently configured study-model request
