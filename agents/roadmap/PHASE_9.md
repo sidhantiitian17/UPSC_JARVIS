@@ -105,5 +105,29 @@ AI review separately. The shared answer review renders ContentScore v1 with evid
 independent of delivery. Editing or leaving detaches the review without deleting the saved copy.
 Verify with the interview profile and microphone Vitest suites.
 
+### WU-P09-480 — Panel room for a phone interview (ready-for-review)
+
+The owner's agent interviews by phone. Its server, built by others to docs/interview-room-protocol.md, tells the
+app who is asking and hands over the result. `interview/room.py` sends only the ticked profile lines, topics,
+choices, board and rubric, after a consent tied to the address, the lines and the data folder; it checks every
+answer against a schema and saves nothing without the owner's press. The room (`renderer interview/room`) is
+drawn in code on a canvas, needs no new package and no graphics card, and moves the lips to the words of the
+question, because the app never hears the call. A missing, unknown or late signal shows the panel listening.
+Spoken answers are rated with a note that a machine wrote them down, so a mishearing is not held against them.
+Migration 0049. Verify with `pytest tests/test_interview_room.py`, the Vitest
+suites under `interview/room`, and after `electron-vite build` with `e2e/interview-room-smoke.mjs`.
+Open: the real server, a real call, Windows, and the Hindi text of this screen.
+
+### WU-P09-481 — Lifelike people in the panel room (ready-for-review)
+
+Five invented, photo-like people in 3D (`interview/room/lifelike-stage.ts`, Three.js). Each head is a relief that
+turns on the neck, and over it a face that moves between photographed mouth shapes. The pictures were made for
+this app with an openly licensed picture model; `interview/room/lifelike/README.md` says how. The room says on
+screen that the people are made by AI. Three.js and the pictures (3.5 MB together) are in one file that loads only
+when the room opens and need no network. Without 3D, or when the driver takes it away, the drawn panel of
+WU-P09-480 takes over. Verify with the Vitest suites under `interview/room` and `e2e/interview-room-smoke.mjs`,
+once as it is and once with `ROOM_3D=1`. Known limits: shoulders and hands stay still, and the lips follow the words
+and not the voice. Open: a real graphics card, Windows.
+
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.

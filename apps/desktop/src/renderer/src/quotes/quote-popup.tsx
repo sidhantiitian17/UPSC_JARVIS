@@ -1,3 +1,9 @@
+import { useLocale } from '../i18n/locale-context'
+import {
+  SETTINGS_RESIDUAL_MESSAGES,
+  type SettingsResidualKey
+} from '../i18n/screens/settings-residual'
+import { screenText } from '../i18n/screens/types'
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
@@ -27,6 +33,9 @@ function isEligiblePopup(item: QuoteApiItem): boolean {
 
 /** Shows only owner-verified verbatim public-domain quotes from GET /quotes/popups. */
 export function QuotePopup(): React.JSX.Element | null {
+  const { locale } = useLocale()
+  const copy = (key: SettingsResidualKey, vars?: Record<string, string | number>): string =>
+    screenText(SETTINGS_RESIDUAL_MESSAGES, locale, key, vars)
   const [quotes, setQuotes] = useState<QuoteApiItem[]>([])
   const [index, setIndex] = useState(0)
   const [dismissed, setDismissed] = useState(false)
@@ -53,7 +62,7 @@ export function QuotePopup(): React.JSX.Element | null {
   const current = quotes[index % quotes.length]
 
   return (
-    <Card role="region" aria-label="Verified quote popup" className="space-y-2 border-accent/40">
+    <Card role="region" aria-label={copy('popupAria')} className="space-y-2 border-accent/40">
       <p className="text-base italic">“{current.text}”</p>
       <p className="text-xs text-muted">
         {current.author} — {current.source_title} ({current.citation})
@@ -61,9 +70,11 @@ export function QuotePopup(): React.JSX.Element | null {
       {current.mains_use_hint && <p className="text-xs text-muted">{current.mains_use_hint}</p>}
       <div className="flex items-center gap-2">
         {quotes.length > 1 && (
-          <Button onClick={() => setIndex((i) => (i + 1) % quotes.length)}>Next quote</Button>
+          <Button onClick={() => setIndex((i) => (i + 1) % quotes.length)}>
+            {copy('popupNext')}
+          </Button>
         )}
-        <Button onClick={() => setDismissed(true)}>Dismiss</Button>
+        <Button onClick={() => setDismissed(true)}>{copy('popupDismiss')}</Button>
       </div>
     </Card>
   )

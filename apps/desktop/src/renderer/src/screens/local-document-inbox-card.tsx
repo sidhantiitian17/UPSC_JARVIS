@@ -1,9 +1,18 @@
+import { useLocale } from '../i18n/locale-context'
+import {
+  SETTINGS_RESIDUAL_MESSAGES,
+  type SettingsResidualKey
+} from '../i18n/screens/settings-residual'
+import { screenText } from '../i18n/screens/types'
 import { useEffect, useRef, useState } from 'react'
 import type { LocalDocumentInboxResult } from '@jarvis/shared'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 
 export function LocalDocumentInboxCard(): React.JSX.Element {
+  const { locale } = useLocale()
+  const copy = (key: SettingsResidualKey, vars?: Record<string, string | number>): string =>
+    screenText(SETTINGS_RESIDUAL_MESSAGES, locale, key, vars)
   const [allowed, setAllowed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [watching, setWatching] = useState(false)
@@ -74,12 +83,8 @@ export function LocalDocumentInboxCard(): React.JSX.Element {
 
   return (
     <Card className="flex flex-col gap-3">
-      <h2 className="text-xl font-semibold">Local document inbox</h2>
-      <p className="text-sm text-muted">
-        Save authorized PDFs into one dedicated local folder. New files normally appear here within
-        about 15 seconds while App Settings is in front. No Telegram account access, library import,
-        or AI upload.
-      </p>
+      <h2 className="text-xl font-semibold">{copy('inboxHeading')}</h2>
+      <p className="text-sm text-muted">{copy('inboxBody')}</p>
       <label className="flex items-start gap-2 text-sm">
         <input
           type="checkbox"
@@ -89,28 +94,29 @@ export function LocalDocumentInboxCard(): React.JSX.Element {
             if (!event.target.checked) stop()
           }}
         />
-        <span>I own these documents or have permission to use them locally.</span>
+        <span>{copy('inboxConsent')}</span>
       </label>
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => void scan()} disabled={!allowed || busy || watching}>
-          {busy ? 'Checking folder…' : 'Choose folder and start preview'}
+          {copy(busy ? 'inboxChecking' : 'inboxChoose')}
         </Button>
-        {(watching || busy) && <Button onClick={stop}>Stop and clear preview</Button>}
+        {(watching || busy) && <Button onClick={stop}>{copy('inboxStop')}</Button>}
       </div>
       <div aria-live="polite" className="text-sm text-muted">
-        {watching && <p>Watching while Settings is in front.</p>}
-        {result?.status === 'unavailable' &&
-          'Folder unavailable or changed. Choose it again to resume.'}
-        {result?.status === 'busy' && 'Waiting for the foreground scan.'}
-        {result?.status === 'cancelled' && 'No folder selected.'}
+        {watching && <p>{copy('inboxWatching')}</p>}
+        {result?.status === 'unavailable' && copy('inboxUnavailable')}
+        {result?.status === 'busy' && copy('inboxBusy')}
+        {result?.status === 'cancelled' && copy('inboxCancelled')}
         {result?.status === 'ok' && (
           <>
             <p>
               {result.documents.length === 0
-                ? 'No eligible PDFs found.'
-                : `${result.documents.length} distinct PDFs.`}
-              {result.duplicateCount > 0 && ` ${result.duplicateCount} duplicate copies hidden.`}
-              {result.limited && ' Scan limit reached. Choose a smaller folder for a full preview.'}
+                ? copy('inboxNone')
+                : copy('inboxCount', { count: result.documents.length })}
+              {result.duplicateCount > 0 && (
+                <> {copy('inboxDuplicates', { count: result.duplicateCount })}</>
+              )}
+              {result.limited && <> {copy('inboxLimited')}</>}
             </p>
             {result.documents.length > 0 && (
               <ul className="mt-2 space-y-1">
@@ -118,7 +124,7 @@ export function LocalDocumentInboxCard(): React.JSX.Element {
                   <li key={name} className="flex items-baseline justify-between gap-4">
                     <span className="min-w-0 break-all">{name}</span>
                     <span className="shrink-0 tabular-nums">
-                      {Math.ceil(bytes / 1024).toLocaleString()} KB
+                      {copy('inboxSize', { size: Math.ceil(bytes / 1024).toLocaleString() })}
                     </span>
                   </li>
                 ))}

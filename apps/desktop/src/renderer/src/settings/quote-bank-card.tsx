@@ -1,3 +1,9 @@
+import { useLocale } from '../i18n/locale-context'
+import {
+  SETTINGS_RESIDUAL_MESSAGES,
+  type SettingsResidualKey
+} from '../i18n/screens/settings-residual'
+import { screenText } from '../i18n/screens/types'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
@@ -5,6 +11,9 @@ import { Card } from '../components/ui/card'
 import { QuotePopup, type QuoteApiItem } from '../quotes/quote-popup'
 
 export function QuoteBankCard(): React.JSX.Element {
+  const { locale } = useLocale()
+  const copy = (key: SettingsResidualKey, vars?: Record<string, string | number>): string =>
+    screenText(SETTINGS_RESIDUAL_MESSAGES, locale, key, vars)
   const [entries, setEntries] = useState<QuoteApiItem[]>([])
   const [text, setText] = useState('')
   const [author, setAuthor] = useState('')
@@ -12,7 +21,7 @@ export function QuoteBankCard(): React.JSX.Element {
   const [citation, setCitation] = useState('')
   const [basis, setBasis] = useState('')
   const [excerpt, setExcerpt] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<SettingsResidualKey | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
 
   const load = useCallback(async (): Promise<void> => {
@@ -20,7 +29,7 @@ export function QuoteBankCard(): React.JSX.Element {
       const data = await api<QuoteApiItem[]>('GET', '/quotes')
       setEntries(Array.isArray(data) ? data : [])
     } catch {
-      setError('Could not load quotes from the local database.')
+      setError('quoteLoadError')
     }
   }, [])
 
@@ -31,7 +40,7 @@ export function QuoteBankCard(): React.JSX.Element {
         if (alive) setEntries(Array.isArray(data) ? data : [])
       })
       .catch(() => {
-        if (alive) setError('Could not load quotes from the local database.')
+        if (alive) setError('quoteLoadError')
       })
     return () => {
       alive = false
@@ -47,11 +56,11 @@ export function QuoteBankCard(): React.JSX.Element {
       !basis.trim() ||
       !excerpt.trim()
     ) {
-      setError('Fill all required citation and public-domain fields.')
+      setError('quoteRequired')
       return
     }
     if (!excerpt.includes(text)) {
-      setError('Quote must match the public-domain excerpt verbatim.')
+      setError('quoteExact')
       return
     }
     const id = `quote-${Date.now()}-${entries.length}`
@@ -75,7 +84,7 @@ export function QuoteBankCard(): React.JSX.Element {
       setRefreshKey((k) => k + 1)
       await load()
     } catch {
-      setError('Could not save quote to the local database.')
+      setError('quoteSaveError')
     }
   }
 
@@ -86,7 +95,7 @@ export function QuoteBankCard(): React.JSX.Element {
       setRefreshKey((k) => k + 1)
       await load()
     } catch {
-      setError('Could not update verification status.')
+      setError('quoteVerifyError')
     }
   }
 
@@ -97,68 +106,65 @@ export function QuoteBankCard(): React.JSX.Element {
       setRefreshKey((k) => k + 1)
       await load()
     } catch {
-      setError('Could not delete quote.')
+      setError('quoteDeleteError')
     }
   }
 
   const verifiedCount = entries.filter((item) => item.owner_verified).length
 
   return (
-    <Card className="space-y-3" aria-label="Quote bank">
+    <Card className="space-y-3" aria-label={copy('quoteAria')}>
       <div>
-        <h2 className="text-lg font-semibold">Verified quote bank</h2>
-        <p className="text-sm text-muted">
-          Quotes must match a public-domain excerpt verbatim with a citation. Popups show only
-          owner-verified quotes ({verifiedCount} verified).
-        </p>
+        <h2 className="text-lg font-semibold">{copy('quoteHeading')}</h2>
+        <p className="text-sm text-muted">{copy('quoteBody', { count: verifiedCount })}</p>
       </div>
       <QuotePopup key={refreshKey} />
       <div className="grid gap-2 sm:grid-cols-2">
         <input
-          aria-label="Quote text"
-          placeholder="Exact quote text"
+          aria-label={copy('quoteText')}
+          placeholder={copy('quoteTextPlaceholder')}
           value={text}
           onChange={(e) => setText(e.target.value)}
           className="min-h-10 rounded-lg border border-line bg-app-bg px-3 text-sm"
         />
         <input
-          aria-label="Quote author"
-          placeholder="Author"
+          aria-label={copy('quoteAuthor')}
+          placeholder={copy('quoteAuthorPlaceholder')}
           value={author}
           onChange={(e) => setAuthor(e.target.value)}
           className="min-h-10 rounded-lg border border-line bg-app-bg px-3 text-sm"
         />
         <input
-          aria-label="Source title"
-          placeholder="Source title"
+          aria-label={copy('quoteTitle')}
+          placeholder={copy('quoteTitle')}
           value={sourceTitle}
           onChange={(e) => setSourceTitle(e.target.value)}
           className="min-h-10 rounded-lg border border-line bg-app-bg px-3 text-sm"
         />
         <input
-          aria-label="Citation"
-          placeholder="Citation (page/section/date)"
+          aria-label={copy('quoteCitation')}
+          placeholder={copy('quoteCitationPlaceholder')}
           value={citation}
           onChange={(e) => setCitation(e.target.value)}
           className="min-h-10 rounded-lg border border-line bg-app-bg px-3 text-sm"
         />
         <input
-          aria-label="Public-domain basis"
-          placeholder="Public-domain basis"
+          aria-label={copy('quoteBasis')}
+          placeholder={copy('quoteBasis')}
           value={basis}
           onChange={(e) => setBasis(e.target.value)}
           className="min-h-10 rounded-lg border border-line bg-app-bg px-3 text-sm sm:col-span-2"
         />
         <textarea
-          aria-label="Source excerpt"
-          placeholder="Public-domain source excerpt containing the quote verbatim"
+          aria-label={copy('quoteExcerpt')}
+          placeholder={copy('quoteExcerptPlaceholder')}
           value={excerpt}
           onChange={(e) => setExcerpt(e.target.value)}
           className="min-h-20 rounded-lg border border-line bg-app-bg p-3 text-sm sm:col-span-2"
         />
       </div>
-      {error && <p className="text-sm text-red-500">{error}</p>}
-      <Button onClick={() => void handleAdd()}>Add unverified quote</Button>
+      {error && <p className="text-sm text-red-500">{copy(error)}</p>}
+      <Button onClick={() => void handleAdd()}>{copy('quoteAdd')}</Button>
       {entries.length > 0 && (
         <ul className="space-y-2 text-sm">
           {entries.map((item) => (
@@ -170,14 +176,14 @@ export function QuoteBankCard(): React.JSX.Element {
                 <p>“{item.text}”</p>
                 <p className="text-xs text-muted">
                   {item.author} — {item.source_title} ({item.citation}) ·{' '}
-                  {item.owner_verified ? 'Verified for popups' : 'Unverified'}
+                  {copy(item.owner_verified ? 'quoteVerified' : 'quoteUnverified')}
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 <Button onClick={() => void toggleVerify(item.id, !item.owner_verified)}>
-                  {item.owner_verified ? 'Revoke' : 'Verify'}
+                  {copy(item.owner_verified ? 'quoteRevoke' : 'quoteVerify')}
                 </Button>
-                <Button onClick={() => void handleDelete(item.id)}>Delete</Button>
+                <Button onClick={() => void handleDelete(item.id)}>{copy('quoteDelete')}</Button>
               </div>
             </li>
           ))}

@@ -1,3 +1,9 @@
+import { useLocale } from '../i18n/locale-context'
+import {
+  SETTINGS_RESIDUAL_MESSAGES,
+  type SettingsResidualKey
+} from '../i18n/screens/settings-residual'
+import { screenText } from '../i18n/screens/types'
 import { useEffect, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
@@ -23,6 +29,9 @@ export function ReportWrong({
   disabled?: boolean
   onReported?: () => void
 }): React.JSX.Element {
+  const { locale } = useLocale()
+  const copy = (key: SettingsResidualKey, vars?: Record<string, string | number>): string =>
+    screenText(SETTINGS_RESIDUAL_MESSAGES, locale, key, vars)
   const [state, setState] = useState<'ready' | 'saving' | 'reported' | 'error'>('ready')
   async function report(): Promise<void> {
     setState('saving')
@@ -35,7 +44,7 @@ export function ReportWrong({
     }
   }
   return state === 'reported' ? (
-    <span role="status">Reported · paused until fixed</span>
+    <span role="status">{copy('reportDone')}</span>
   ) : (
     <span className="text-xs">
       <button
@@ -44,14 +53,17 @@ export function ReportWrong({
         disabled={disabled || state === 'saving'}
         onClick={() => void report()}
       >
-        Report wrong
+        {copy('reportWrong')}
       </button>
-      {state === 'error' && <span role="alert"> Could not save report. Try again.</span>}
+      {state === 'error' && <span role="alert"> {copy('reportError')}</span>}
     </span>
   )
 }
 
 export function PlatformStatus(): React.JSX.Element {
+  const { locale } = useLocale()
+  const copy = (key: SettingsResidualKey, vars?: Record<string, string | number>): string =>
+    screenText(SETTINGS_RESIDUAL_MESSAGES, locale, key, vars)
   const [data, setData] = useState<Status>()
   const [error, setError] = useState(false)
   const [reload, setReload] = useState(0)
@@ -87,40 +99,48 @@ export function PlatformStatus(): React.JSX.Element {
   return (
     <Card className="space-y-4">
       <header className="flex items-center justify-between">
-        <h2 className="font-semibold">Platform status</h2>
-        <Button onClick={() => setReload((n) => n + 1)}>Refresh status</Button>
+        <h2 className="font-semibold">{copy('platformHeading')}</h2>
+        <Button onClick={() => setReload((n) => n + 1)}>{copy('platformRefresh')}</Button>
       </header>
-      {error && <p role="alert">Could not update status. Refresh to retry.</p>}
-      {!data && !error && <p role="status">Reading local usage and versions…</p>}
+      {error && <p role="alert">{copy('platformError')}</p>}
+      {!data && !error && <p role="status">{copy('platformLoading')}</p>}
       {data && (
         <>
           <section className="space-y-2 text-sm">
-            <h3 className="font-medium">AI usage · today</h3>
+            <h3 className="font-medium">{copy('platformUsage')}</h3>
             {[...providers].map((name) => (
               <div className="flex justify-between border-b border-line py-1" key={name}>
                 <span>{name}</span>
                 <span className="tabular-nums">
-                  {data.today[name] ?? 0} / {data.limits[name] ?? 'unlimited'} calls
+                  {copy('platformCalls', {
+                    used: data.today[name] ?? 0,
+                    limit: data.limits[name] ?? copy('platformUnlimited')
+                  })}
                 </span>
               </div>
             ))}
-            <p className="text-xs text-muted">
-              Limits reset at local midnight. Change them in Study AI. Cache hits do not count.
-            </p>
+            <p className="text-xs text-muted">{copy('platformReset')}</p>
             {data.usage.length === 0 ? (
-              <p>No recorded AI usage yet.</p>
+              <p>{copy('platformNoUsage')}</p>
             ) : (
               <div className="max-h-60 overflow-auto">
                 <table className="w-full text-left text-xs tabular-nums">
                   <thead className="sticky top-0 bg-surface">
                     <tr>
-                      {['Local day', 'Provider', 'Task', 'Calls', 'Known tokens', 'Cache hits'].map(
-                        (label) => (
-                          <th className="p-2" key={label}>
-                            {label}
-                          </th>
-                        )
-                      )}
+                      {(
+                        [
+                          'platformDay',
+                          'platformProvider',
+                          'platformTask',
+                          'platformCallsColumn',
+                          'platformTokens',
+                          'platformHits'
+                        ] as const
+                      ).map((label) => (
+                        <th className="p-2" key={label}>
+                          {copy(label)}
+                        </th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody>
@@ -144,43 +164,41 @@ export function PlatformStatus(): React.JSX.Element {
             )}
           </section>
           <section className="text-sm">
-            <h3 className="font-medium">Installed versions</h3>
-            <p className="text-xs text-muted">
-              New version opens the release page only. Nothing installs automatically.
-            </p>
+            <h3 className="font-medium">{copy('platformVersions')}</h3>
+            <p className="text-xs text-muted">{copy('platformNoInstall')}</p>
             {Object.entries(releases).map(([name, repo]) => (
               <div key={name} className="grid grid-cols-3 gap-2 border-b border-line py-2">
                 <span>{name}</span>
                 <span>
                   {(name === 'UPSC JARVIS'
                     ? import.meta.env.JARVIS_VERSION
-                    : data.versions[name]) ?? 'Not detected'}
+                    : data.versions[name]) ?? copy('platformUndetected')}
                 </span>
                 <a
                   className="text-right underline"
-                  aria-label={'New version of ' + name}
+                  aria-label={copy('platformUpgradeAria', { name })}
                   target="_blank"
                   rel="noopener noreferrer"
                   href={'https://github.com/' + repo + '/releases'}
                 >
-                  New version ↗
+                  {copy('platformUpgrade')}
                 </a>
               </div>
             ))}
           </section>
           <section className="text-sm">
-            <h3 className="font-medium">Paused reports · {data.reports.length}</h3>
+            <h3 className="font-medium">
+              {copy('platformPaused', { count: data.reports.length })}
+            </h3>
             {data.reports.length > 0 && (
-              <p className="text-xs text-muted">
-                Confirm only after correcting the source. This returns the item to practice.
-              </p>
+              <p className="text-xs text-muted">{copy('platformConfirmCaution')}</p>
             )}
             {data.reports.map((item) => (
               <div key={item.id} className="flex items-center justify-between gap-2 py-2">
                 <span className="break-all">
                   {item.kind} · {item.target}
                 </span>
-                <Button onClick={() => void fixed(item.id)}>Confirm fixed</Button>
+                <Button onClick={() => void fixed(item.id)}>{copy('platformFixed')}</Button>
               </div>
             ))}
           </section>

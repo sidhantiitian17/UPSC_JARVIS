@@ -9,6 +9,7 @@ import { BACKWARD_PLANNER_MESSAGES } from './planner-backward'
 import { PLANNER_EXTRA_MESSAGES } from './planner-extra'
 import { PRIVACY_MESSAGES } from './privacy'
 import { SETTINGS_MESSAGES } from './settings'
+import { SETTINGS_RESIDUAL_MESSAGES } from './settings-residual'
 import { STUDY_LOG_MESSAGES } from './study-log'
 
 /** Screen catalogues checked by the EN/HI parity test suite. */
@@ -23,5 +24,6 @@ export const SCREEN_CATALOGUES: Record<string, ScreenCatalogue> = {
   'planner-extra': PLANNER_EXTRA_MESSAGES,
   privacy: PRIVACY_MESSAGES,
   settings: SETTINGS_MESSAGES,
+  'settings-residual': SETTINGS_RESIDUAL_MESSAGES,
   'study-log': STUDY_LOG_MESSAGES
 }

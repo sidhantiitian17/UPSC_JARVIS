@@ -1,0 +1,324 @@
+"""WU-P09-480: the panel room's connection to the owner's interview server, against a fake one. Offline."""
+
+import json
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from jarvis.app import create_app
+from jarvis.interview import room as rules
+from jarvis.llm import policy
+
+AUTH = {"Authorization": "Bearer " + "x" * 32}
+CODE = "room-code-not-real-0123456789"
+ADDRESS = "https://room.example.test"
+SETTINGS = {
+    "address": ADDRESS,
+    "language": "hinglish",
+    "style": "board",
+    "minutes": 20,
+    "topics": ["Panchayati Raj"],
+    "send_profile": True,
+}
+CARD = {
+    "criteria": [
+        {"id": c, "score": s, "comment": f"About {c}."}
+        for c, s in {"facts": 60, "balance": 50, "ethics": 70, "structure": 40}.items()
+    ],
+    "summary": "Good calm answers.",
+}
+
+
+class Server:
+    """The fake server. `now` and `result` are what the agent wrote; a callable answers by itself."""
+
+    def __init__(self):
+        self.seen, self.setup, self.now, self.result = [], None, None, None
+        self.status = {}
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.seen.append(request)
+        name = f"{request.method} {request.url.path}"
+        if name in self.status:
+            return httpx.Response(self.status[name], headers={"location": "https://evil.example.test/"})
+        if name == "PUT /app/setup":
+            self.setup = json.loads(request.content)
+            return httpx.Response(204)
+        if name == "DELETE /app/data":
+            self.setup = self.now = self.result = None
+            return httpx.Response(204)
+        body = {"GET /app/now": self.now, "GET /app/result": self.result}[name]
+        if body is None:
+            return httpx.Response(404)
+        return httpx.Response(200, content=body if isinstance(body, bytes) else json.dumps(body))
+
+
+@pytest.fixture
+def server():
+    return Server()
+
+
+@pytest.fixture
+def app(tmp_path, server):
+    client = TestClient(create_app("x" * 32, data_dir=tmp_path), headers=AUTH)
+    client.state = client.app.state.jarvis
+    client.state.run_in_background = lambda work: None
+    client.state.interview_room.transport = httpx.MockTransport(server)
+    set_mode(client, mode="local")
+    client.put("/interview/profile", json={"hobbies": ["Chess"], "state": "Bihar"})
+    return client
+
+
+def set_mode(client, **values):
+    with client.state.lock:
+        policy.save(client.state.conn, policy.PolicyData(**values))
+
+
+def agree(client, consent=True, **changed):
+    assert client.put("/secrets/interview_room_code", json={"value": CODE}).status_code == 200
+    response = client.put(
+        "/interview/room/settings", json={"settings": {**SETTINGS, **changed}, "consent": consent}
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def prepare(client):
+    response = client.post("/interview/room/prepare")
+    assert response.status_code == 201, response.text
+    return response.json()["interview_id"]
+
+
+def speaker(interview, **changed):
+    return {
+        "interview_id": interview,
+        "seq": 1,
+        "member": "w1",
+        "question": "Why?",
+        "age_ms": 100,
+        "over": False,
+        **changed,
+    }
+
+
+def result(interview, **changed):
+    turns = [{"member": "chair", "question": "Why the service?", "answer": "To work in a distrikt."}]
+    return {"version": 1, "interview_id": interview, "transcript": turns, "scorecard": CARD, **changed}
+
+
+# --- consent and switches ---
+
+
+def test_nothing_is_sent_before_consent(app, server):
+    status = agree(app, consent=False)
+    assert status["consent"] is False and "Accept" in status["blocked"]
+    assert status["profile_lines"] == ["Bihar", "Chess"] and ADDRESS in " ".join(status["notice"])
+    for method, path in [("POST", "prepare"), ("GET", "now"), ("GET", "result")]:
+        assert app.request(method, f"/interview/room/{path}").status_code == 409
+    assert app.delete("/interview/room/data").status_code == 204  # nothing is there to delete
+    assert not server.seen
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda c: set_mode(c, mode="off"),
+        lambda c: set_mode(c, mode="local", offline=True),
+        lambda c: c.delete("/secrets/interview_room_code"),
+        lambda c: agree(c, consent=False),
+        lambda c: c.put("/interview/profile", json={"hobbies": ["Chess", "Kabaddi"]}),
+    ],
+)
+def test_a_switch_or_a_changed_line_stops_every_request(app, server, change):
+    agree(app)
+    prepare(app)
+    before = len(server.seen)
+    change(app)
+    for method, path in [("POST", "prepare"), ("GET", "now"), ("GET", "result")]:
+        assert app.request(method, f"/interview/room/{path}").status_code == 409
+    assert len(server.seen) == before
+
+
+def test_a_new_address_needs_a_new_consent(app):
+    agree(app)
+    body = {"settings": {**SETTINGS, "address": "https://other.example.test"}, "consent": False}
+    assert app.put("/interview/room/settings", json=body).json()["consent"] is False
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "http://room.example.test",
+        "https://user:pw@room.example.test",
+        "https://room.example.test/?key=1",
+        "https://room.example.test/#a",
+        "ftp://room.example.test",
+        "https://",
+        "room.example.test",
+        "https://room.example.test/../x",
+    ],
+)
+def test_an_unsafe_address_is_refused(app, address):
+    body = {"settings": {**SETTINGS, "address": address}, "consent": True}
+    assert app.put("/interview/room/settings", json=body).status_code == 422
+
+
+# --- what is sent ---
+
+
+def test_the_setup_holds_only_what_the_interview_needs(app, server):
+    agree(app)
+    interview = prepare(app)
+    sent = server.setup
+    assert set(sent) == {
+        "version", "interview_id", "language", "style", "minutes", "topics", "profile", "board", "rubric",
+        "rules",
+    }  # fmt: skip
+    assert sent["interview_id"] == interview and sent["topics"] == ["Panchayati Raj"]
+    assert sent["profile"] == [{"about": "state", "line": "Bihar"}, {"about": "hobbies", "line": "Chess"}]
+    assert [c["id"] for c in sent["rubric"]["criteria"]] == ["facts", "balance", "ethics", "structure"]
+    assert len(sent["board"]) == 5 and {b["voice"] for b in sent["board"]} == {"male", "female"}
+    request = server.seen[0]
+    assert request.headers["authorization"] == f"Bearer {CODE}"
+    assert CODE not in str(request.url) and CODE not in request.content.decode()
+
+
+def test_the_profile_stays_here_when_it_is_not_ticked(app, server):
+    agree(app, send_profile=False)
+    prepare(app)
+    assert server.setup["profile"] == [] and "Chess" not in json.dumps(server.setup)
+
+
+@pytest.mark.parametrize(("code", "kind"), [(302, "answer"), (401, "code"), (403, "code"), (500, "answer")])
+def test_a_refusal_is_told_and_no_redirect_is_followed(app, server, code, kind):
+    agree(app)
+    server.status["PUT /app/setup"] = code
+    response = app.post("/interview/room/prepare")
+    assert response.status_code == 502 and kind in response.json()["detail"].lower()
+    assert len(server.seen) == 1 and CODE not in response.text
+
+
+# --- who is asking ---
+
+
+def test_the_member_who_asks_reaches_the_room(app, server):
+    agree(app)
+    interview = prepare(app)
+    assert app.get("/interview/room/now").json()["member"] is None  # nothing said yet
+    server.now = speaker(interview, seq=3, question="  Why is the\nGram Sabha weak? ")
+    now = app.get("/interview/room/now").json()
+    assert (now["member"], now["seq"], now["age_ms"]) == ("w1", 3, 100)
+    assert now["question"] == "Why is the Gram Sabha weak?"
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"member": "stranger"},
+        {"interview_id": "f" * 32},
+        {"question": "x" * 601},
+        {"age_ms": -5},
+        {"seq": "1"},
+        {"extra": 1},
+    ],
+)
+def test_an_unusable_signal_shows_the_panel_listening(app, server, bad):
+    agree(app)
+    server.now = speaker(prepare(app), **bad)
+    now = app.get("/interview/room/now").json()
+    assert now["member"] is None and now["question"] == "" and now["problem"]
+
+
+def test_a_lost_line_shows_the_panel_listening(app, server):
+    agree(app)
+    prepare(app)
+    server.status["GET /app/now"] = 503
+    now = app.get("/interview/room/now")
+    assert now.status_code == 200 and now.json()["member"] is None and now.json()["problem"]
+
+
+# --- the result ---
+
+
+def test_the_owner_corrects_and_saves_the_result(app, server):
+    agree(app)
+    interview = prepare(app)
+    assert app.get("/interview/room/result").status_code == 404
+    server.result = result(interview)
+    found = app.get("/interview/room/result").json()
+    assert found["scorecard"]["criteria"][0] == {"id": "facts", "score": 60, "comment": "About facts."}
+    turns = [{"question": "Why the service?", "answer": "To work in a district."}]
+    saved = app.post("/interview/room/save", json={"turns": turns, "score": True, "delete_there": True})
+    assert saved.status_code == 201, saved.text
+    assert saved.json()["deleted_there"] is True and server.setup is None
+    answer = app.get(f"/interview/answers/{saved.json()['answer_ids'][0]}").json()
+    assert answer["answer"].endswith("district.") and answer["source"] == "spoken"
+    assert answer["state"] == "running"  # the app's own practice score was asked for
+    kept = app.get("/interview/room/results").json()
+    assert len(kept) == 1 and kept[0]["overall"] == 55 and kept[0]["scorecard"]["summary"] == CARD["summary"]
+    assert app.get("/interview/room/result").status_code == 404
+    assert app.delete(f"/interview/room/results/{kept[0]['id']}").status_code == 204
+    assert app.get("/interview/room/results").json() == []
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"version": 2},
+        {"interview_id": "f" * 32},
+        {"scorecard": {**CARD, "criteria": CARD["criteria"][:3]}},
+        {"scorecard": {**CARD, "criteria": [CARD["criteria"][0]] * 4}},
+        {"scorecard": {**CARD, "summary": "x" * 1501}},
+        {"transcript": [{"member": "chair", "question": "Q", "answer": "x" * 6001}]},
+        {"transcript": [{"member": "chair", "question": "Q", "answer": "A"}] * 61},
+        {"run": "this"},
+    ],
+)
+def test_a_result_that_does_not_fit_is_refused(app, server, bad):
+    agree(app)
+    server.result = result(prepare(app), **bad)
+    response = app.get("/interview/room/result")
+    assert response.status_code == 502 and "does not fit" in response.json()["detail"]
+    assert app.post("/interview/room/save", json={"turns": [], "score": False}).status_code == 404
+
+
+@pytest.mark.parametrize("body", [b"x" * 400_000, b"not json", b"[]", b"[" * 100_000])
+def test_a_broken_or_huge_result_is_refused(app, server, body):
+    agree(app)
+    prepare(app)
+    server.result = body
+    assert app.get("/interview/room/result").status_code == 502
+
+
+def test_deleting_there_says_whether_it_worked(app, server):
+    agree(app)
+    prepare(app)
+    server.status["DELETE /app/data"] = 500
+    assert app.delete("/interview/room/data").status_code == 502
+    del server.status["DELETE /app/data"]
+    assert app.delete("/interview/room/data").status_code == 204 and server.setup is None
+
+
+def test_deleting_there_still_works_after_the_profile_changed(app, server):
+    """Taking data back must not need a consent to send more."""
+    agree(app)
+    prepare(app)
+    app.put("/interview/profile", json={"hobbies": ["Kabaddi"]})
+    assert app.delete("/interview/room/data").status_code == 204 and server.setup is None
+
+
+def test_the_results_are_a_privacy_category(app):
+    assert "interview_room" in {c["id"] for c in app.get("/privacy/summary").json()["categories"]}
+
+
+def test_the_code_is_in_no_file_or_answer(app, server, tmp_path):
+    agree(app)
+    prepare(app)
+    app.state.conn.commit()
+    assert CODE not in app.get("/interview/room").text
+    assert not any(CODE.encode() in f.read_bytes() for f in tmp_path.rglob("*") if f.is_file())
+
+
+def test_the_board_matches_the_room_on_the_screen():
+    assert [b.member for b in rules.BOARD] == ["chair", "w1", "m2", "w2", "m3"]
