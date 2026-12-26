@@ -75,7 +75,7 @@ def suggest(state: AppState, doc_id: int, *, ask_model: bool) -> None:
     ids, source = [], "words"
     if ask_model and texts:
         found, how = tag_passage_detailed(
-            state.llm, state.conn, _sample(doc["title"], texts), lock=state.lock
+            state.llm, state.conn, _sample(doc["title"], texts), lock=state.lock, prefer_model=True
         )
         if how == "llm":
             ids, source = found[:MAX_SUGGESTIONS], "local_model"

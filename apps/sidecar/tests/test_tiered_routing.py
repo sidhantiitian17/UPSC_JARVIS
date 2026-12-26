@@ -251,3 +251,13 @@ def test_code_first_failure_escalates_instead_of_breaking_the_feature(conn):
     assert r.provider == "local"
     rows = [dict(row) for row in conn.execute("select provider, status from llm_usage order by id")]
     assert rows[0] == {"provider": "code", "status": "failed"}
+
+
+def test_explicit_model_request_does_not_stop_at_confident_keyword(syllabus):
+    llm, local = tagging_client(syllabus, [json.dumps({"node_ids": ["gs1.monsoon"]})])
+    ids, source = tag_passage_detailed(
+        llm, syllabus, "Fundamental rights protect citizens; duties balance those rights.",
+        prefer_model=True,
+    )
+    assert (ids, source) == (["gs1.monsoon"], "llm")
+    assert local.calls == ["small"]

@@ -12611,6 +12611,41 @@ export interface components {
             remarks: components["schemas"]["Remark"][];
             score: components["schemas"]["PracticeScore"] | null;
         };
+        /**
+         * FeedbackFactFlag
+         * @description An exact sentence to check, not a factual verdict.
+         */
+        FeedbackFactFlag: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "figure" | "date" | "law" | "name" | "event" | "claim";
+            /** Quote */
+            quote: string;
+            /** Text */
+            text: string;
+        };
+        /**
+         * FeedbackRemark
+         * @description The standalone feedback wire: validated words and advice, never a grade or locator.
+         */
+        FeedbackRemark: {
+            /** Comment */
+            comment: string;
+            /**
+             * Dimension
+             * @enum {string}
+             */
+            dimension: "introduction" | "body" | "conclusion" | "language" | "diagram";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "strength" | "improve";
+            /** Quote */
+            quote: string;
+        };
         /** FindFile */
         FindFile: {
             /** Path */
@@ -14362,7 +14397,7 @@ export interface components {
         /** MainsFeedbackOut */
         MainsFeedbackOut: {
             /** Facts */
-            facts: components["schemas"]["FactFlag"][];
+            facts: components["schemas"]["FeedbackFactFlag"][];
             /** Input Truncated */
             input_truncated: boolean;
             /**
@@ -14371,7 +14406,7 @@ export interface components {
              */
             mode: "fixture-only" | "local-model";
             /** Remarks */
-            remarks: components["schemas"]["Remark"][];
+            remarks: components["schemas"]["FeedbackRemark"][];
             /** Rubric Revision */
             rubric_revision: number;
         };
@@ -17304,6 +17339,11 @@ export interface components {
         ReadingStart: {
             /** Day */
             day?: string | null;
+            /**
+             * Newspaper Mode
+             * @default false
+             */
+            newspaper_mode: boolean;
             /** Replace Revision */
             replace_revision?: number | null;
             /** Replace Session Id */

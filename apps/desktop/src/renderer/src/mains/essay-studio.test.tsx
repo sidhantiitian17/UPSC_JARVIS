@@ -81,7 +81,15 @@ it('explicitly checks selected opinion revision and never shows a pending source
     source: { status: 'pending-check', passage: null }
   })
   const user = userEvent.setup()
-  render(<EssayStudio prompt="Owner prompt" notes={{ thesis: 'My thesis' }} disabled={false} />)
+  render(
+    <EssayStudio
+      prompt="Owner prompt"
+      notes={{ thesis: 'My thesis' }}
+      text={{ draft: '', rewrite: '' }}
+      onTextChange={vi.fn()}
+      disabled={false}
+    />
+  )
   expect(api).not.toHaveBeenCalled()
   await user.click(screen.getByText('Optional local source from Opinion Bank'))
   await user.click(screen.getByRole('button', { name: 'Load attached local opinion sources' }))

@@ -11403,6 +11403,78 @@
         "title": "Feedback",
         "type": "object"
       },
+      "FeedbackFactFlag": {
+        "description": "An exact sentence to check, not a factual verdict.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "figure",
+              "date",
+              "law",
+              "name",
+              "event",
+              "claim"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "quote",
+          "text"
+        ],
+        "title": "FeedbackFactFlag",
+        "type": "object"
+      },
+      "FeedbackRemark": {
+        "description": "The standalone feedback wire: validated words and advice, never a grade or locator.",
+        "properties": {
+          "comment": {
+            "title": "Comment",
+            "type": "string"
+          },
+          "dimension": {
+            "enum": [
+              "introduction",
+              "body",
+              "conclusion",
+              "language",
+              "diagram"
+            ],
+            "title": "Dimension",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "strength",
+              "improve"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dimension",
+          "kind",
+          "quote",
+          "comment"
+        ],
+        "title": "FeedbackRemark",
+        "type": "object"
+      },
       "FindFile": {
         "additionalProperties": false,
         "properties": {
@@ -16549,7 +16621,7 @@
         "properties": {
           "facts": {
             "items": {
-              "$ref": "#/components/schemas/FactFlag"
+              "$ref": "#/components/schemas/FeedbackFactFlag"
             },
             "title": "Facts",
             "type": "array"
@@ -16568,7 +16640,7 @@
           },
           "remarks": {
             "items": {
-              "$ref": "#/components/schemas/Remark"
+              "$ref": "#/components/schemas/FeedbackRemark"
             },
             "title": "Remarks",
             "type": "array"
@@ -24869,6 +24941,11 @@
               }
             ],
             "title": "Day"
+          },
+          "newspaper_mode": {
+            "default": false,
+            "title": "Newspaper Mode",
+            "type": "boolean"
           },
           "replace_revision": {
             "anyOf": [

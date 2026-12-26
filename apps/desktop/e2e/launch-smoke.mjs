@@ -1289,13 +1289,22 @@ try {
   const wideLabel = 'Ｗ漢Ｗ漢Ｗ漢Ｗ漢Ｗ漢Ｗ漢'
   const firstStep = diagramRegion.getByLabel('First step', { exact: true })
   await firstStep.fill(wideLabel)
-  const drawing = diagramRegion.getByRole('img', { name: new RegExp(wideLabel) })
+  // The editable diagram is an accessible group containing keyboard-movable nodes.
+  const drawing = diagramRegion.getByRole('group', { name: new RegExp(wideLabel) })
   await drawing.waitFor()
+  const movableFirstStep = drawing.getByRole('button', {
+    name: 'Move First step node with arrow keys',
+    exact: true
+  })
+  const keyboardNodePresent =
+    (await movableFirstStep.isVisible()) &&
+    (await movableFirstStep.getAttribute('tabindex')) === '0'
   const drawingProof = await drawing.evaluate((svg) => {
     const box = svg.getBoundingClientRect()
     const region = svg.closest('[role="region"]').getBoundingClientRect()
     const glyphs = [...svg.querySelectorAll('text')]
     return {
+      renderedSvg: svg instanceof SVGSVGElement && svg.isConnected,
       fits: box.width > 0 && box.height > 0 && box.left >= region.left && box.right <= region.right,
       fullLabel: glyphs[0].parentElement.querySelector('title').textContent,
       clipped:
@@ -1328,7 +1337,9 @@ try {
   const diagramAfter = await mainsReceipts()
   check(
     'real compact diagram renders own-node clips and resets private labels without saved effects',
-    drawingProof.fits &&
+    keyboardNodePresent &&
+      drawingProof.renderedSvg &&
+      drawingProof.fits &&
       drawingProof.clipped &&
       drawingProof.fullLabel === wideLabel &&
       diagramReset &&

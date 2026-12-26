@@ -161,9 +161,18 @@ class Fetcher:
         self._sleep = sleep
         self._clock = clock
 
-    def get(self, source: Source, etag: str | None, last_modified: str | None) -> Fetched:
+    def get(
+        self,
+        source: Source,
+        etag: str | None,
+        last_modified: str | None,
+        *,
+        before_dispatch: Callable[[], None] | None = None,
+    ) -> Fetched:
         if source.feed_url is None or source.kind == "manual":
             raise FetchError("This source is a manual link.")
+        admit = before_dispatch or (lambda: None)
+        admit()
         deadline = self._clock() + TOTAL_TIMEOUT
         conditions = {}
         if etag:
@@ -176,15 +185,21 @@ class Fetcher:
         ) as client:
             for pause in (*RETRY_PAUSES, None):
                 try:
-                    return self._visit(client, source, conditions, deadline)
+                    return self._visit(client, source, conditions, deadline, admit)
                 except FetchError as exc:
                     if not exc.retry or pause is None or self._clock() + pause >= deadline:
                         raise
+                    admit()  # do not retry after the owner switches offline
                     self._sleep(pause)
         raise AssertionError("unreachable")
 
     def _visit(
-        self, client: httpx.Client, source: Source, conditions: dict[str, str], deadline: float
+        self,
+        client: httpx.Client,
+        source: Source,
+        conditions: dict[str, str],
+        deadline: float,
+        admit: Callable[[], None],
     ) -> Fetched:
         limit = MAX_PAGE_BYTES if source.kind == "page" else MAX_FEED_BYTES
         url = str(source.feed_url)
@@ -192,10 +207,10 @@ class Fetcher:
         for _hop in range(MAX_REDIRECTS + 1):
             host, path = _allowed(url, source)
             if host not in checked:
-                checked[host] = self._robots(client, source, host, deadline)
+                checked[host] = self._robots(client, source, host, deadline, admit)
             if not robots_allow(checked[host], path):
                 raise FetchError("The publisher's robots.txt does not allow this address.")
-            status, headers, body = self._request(client, url, conditions, limit, deadline)
+            status, headers, body = self._request(client, url, conditions, limit, deadline, admit)
             if status in _REDIRECTS:
                 url = urljoin(url, headers.get("location", ""))
                 continue
@@ -210,11 +225,18 @@ class Fetcher:
             return Fetched(body, headers.get("etag", "")[:200], headers.get("last-modified", "")[:100])
         raise FetchError("Too many redirects.")
 
-    def _robots(self, client: httpx.Client, source: Source, host: str, deadline: float) -> str:
+    def _robots(
+        self,
+        client: httpx.Client,
+        source: Source,
+        host: str,
+        deadline: float,
+        admit: Callable[[], None],
+    ) -> str:
         url = f"https://{host}/robots.txt"
         for _hop in range(MAX_REDIRECTS + 1):
             _allowed(url, source)
-            status, headers, body = self._request(client, url, {}, MAX_ROBOTS_BYTES, deadline)
+            status, headers, body = self._request(client, url, {}, MAX_ROBOTS_BYTES, deadline, admit)
             if status in _REDIRECTS:
                 url = urljoin(url, headers.get("location", ""))
                 continue
@@ -232,10 +254,17 @@ class Fetcher:
         raise FetchError("Too many redirects.")
 
     def _request(
-        self, client: httpx.Client, url: str, extra: dict[str, str], limit: int, deadline: float
+        self,
+        client: httpx.Client,
+        url: str,
+        extra: dict[str, str],
+        limit: int,
+        deadline: float,
+        admit: Callable[[], None],
     ) -> tuple[int, httpx.Headers, bytes]:
         target = httpx.URL(url)
         host = target.host
+        admit()  # DNS is external network work too.
         try:
             addresses = self._resolve(host)
         except OSError as exc:
@@ -260,6 +289,10 @@ class Fetcher:
             request.extensions["timeout"] = httpx.Timeout(
                 max(0.1, min(STEP_TIMEOUT, deadline - self._clock()))
             ).as_dict()
+            # The owner can toggle offline during DNS, a retry pause, a prior
+            # response, a redirect, or the previous address attempt. Recheck at
+            # the actual dispatch boundary, not just once for the whole feed.
+            admit()
             try:
                 response = client.send(request, stream=True)
                 try:
@@ -529,8 +562,20 @@ class LiveChecks:
         failure: FetchError | None = None
         items: list[Entry] | list[PageLink] = []
         fetched, skipped = Fetched(None), 0
+
+        def admit() -> None:
+            # Linearize admission against current settings, without holding the
+            # app lock while a network response is in flight.
+            with self._state.lock:
+                if self._state.ai_policy.network_blocked():
+                    raise FetchError("The offline switch is on. No further publisher requests are allowed.")
+                current = _load(self._state.conn).get(source.id)
+                if not _granted(source, current) or current.grant != record.grant:
+                    raise FetchError("Publisher consent changed. No further publisher requests are allowed.")
+
         try:
-            fetched = self._build().get(source, record.etag, record.last_modified)
+            fetched = self._build().get(source, record.etag, record.last_modified, before_dispatch=admit)
+            admit()  # do not import a response fetched before a revocation while it was in flight
             if fetched.body is not None:
                 if source.kind == "page" and source.role == "news":
                     items, skipped = parse_listing(fetched.body, source)
@@ -569,8 +614,13 @@ class LiveChecks:
         with authority_write(conn):
             records = _load(conn)
             current = records.get(source.id)
-            if current is None or current.grant != started.grant:
-                return  # switched off or wiped while the request was open
+            if not _granted(source, current) or current.grant != started.grant:
+                return  # switched off, changed or wiped while the request was open
+            # `_check` holds state.lock throughout this transaction. A toggle
+            # during parsing must not admit downloaded content after offline.
+            if self._state.ai_policy.network_blocked():
+                failure = FetchError("The offline switch is on. The publisher response was not saved.")
+                skipped = 0
             new = 0
             if failure is None and items:
                 new = _keep(conn, source, items, now)

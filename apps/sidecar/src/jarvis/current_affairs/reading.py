@@ -23,7 +23,7 @@ from jarvis.syllabus.active_ontology import CheckedRoster, authority_write, chec
 SETTING_KEY = "current_affairs_reading_v1"
 _WINDOW_MS = 35 * 60 * 1000
 _MAX_ENTRIES = 15  # newspaper mode: at most fifteen useful stories in 35 minutes
-_MAX_STORED = 50  # windows saved before the cap still load
+_MAX_STORED = 50  # legacy full reading window; old saved windows still load
 _MAX_EDITION_LINKS = 10
 _MAX_READING_STORAGE = 2 * 1024 * 1024
 Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
@@ -40,6 +40,7 @@ class ReadingInputError(ValueError):
 class ReadingStart(BaseModel):
     model_config = ConfigDict(extra="forbid")
     day: date | None = None
+    newspaper_mode: bool = Field(default=False, strict=True)
     replace_session_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
     replace_revision: int | None = Field(default=None, strict=True, ge=0, lt=2**63 - 1)
 
@@ -327,20 +328,26 @@ def begin(conn: sqlite3.Connection, sources: dict[str, Source], body: ReadingSta
                 vars(item) for item in daily.headlines(conn, sources, body.day, body.day, daily.MAX_DAY)
             ]
         ranks = daily.rank(conn, candidates) if candidates else {}
-        useful = [
-            item
-            for item in candidates
-            if ranks[f"{item['source_id']}:{item['url_key']}"][0] >= daily.RELEVANT
-        ]
-        # Most relevant first; within one relevance, newest first.
-        useful.sort(key=lambda item: item["published_at"], reverse=True)
-        useful.sort(key=lambda item: -ranks[f"{item['source_id']}:{item['url_key']}"][0])
-        entries = useful[:_MAX_ENTRIES]
-        if not entries:
-            raise ReadingInputError(
-                "No useful headline (relevance 2 or more) is saved in this digest yet, "
-                "so the newspaper window would only pad routine news. Save or check sources first."
-            )
+        # Rank the complete bounded candidate pool before either cap. Existing
+        # callers retain the full (up to fifty) window, including routine news.
+        # The newspaper UI explicitly requests the shorter, useful-only window.
+        candidates.sort(key=lambda item: item["published_at"], reverse=True)
+        candidates.sort(key=lambda item: -ranks[f"{item['source_id']}:{item['url_key']}"][0])
+        if body.newspaper_mode:
+            entries = [
+                item
+                for item in candidates
+                if ranks[f"{item['source_id']}:{item['url_key']}"][0] >= daily.RELEVANT
+            ][:_MAX_ENTRIES]
+            if not entries:
+                raise ReadingInputError(
+                    "No useful headline (relevance 2 or more) is saved in this digest yet, "
+                    "so the newspaper window would only pad routine news. Save or check sources first."
+                )
+        else:
+            entries = candidates[:_MAX_STORED]
+            if not entries:
+                raise ReadingInputError("Save at least one headline in this digest before starting.")
         window = _Window(
             id=uuid4().hex,
             day=body.day,

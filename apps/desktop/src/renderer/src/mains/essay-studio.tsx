@@ -97,21 +97,26 @@ function validResult(value: Result, source: Opinion | null): boolean {
   )
 }
 
+export type EssayText = { draft: string; rewrite: string }
+
 export function EssayStudio({
   prompt,
   notes,
+  text,
+  onTextChange,
   disabled
 }: {
   prompt: string
   notes: Record<string, string>
+  text: EssayText
+  onTextChange: (text: EssayText) => void
   disabled: boolean
 }): React.JSX.Element {
   const [opinions, setOpinions] = useState<Opinion[]>([])
   const [selection, setSelection] = useState('')
   const [result, setResult] = useState<{ key: string; data: Result } | null>(null)
   const [busy, setBusy] = useState(false)
-  const [draft, setDraft] = useState('')
-  const [rewrite, setRewrite] = useState('')
+  const { draft, rewrite } = text
   const [flow, setFlow] = useState<{
     stages: { stage: string; status: string; detail: string }[]
     next_step: string
@@ -246,8 +251,9 @@ export function EssayStudio({
             rows={5}
             maxLength={16000}
             value={draft}
+            disabled={disabled || busy || !prompt.trim()}
             onChange={(e) => {
-              setDraft(e.target.value)
+              onTextChange({ ...text, draft: e.target.value })
               setFlow(null)
             }}
           />
@@ -260,8 +266,9 @@ export function EssayStudio({
             rows={5}
             maxLength={16000}
             value={rewrite}
+            disabled={disabled || busy || !prompt.trim()}
             onChange={(e) => {
-              setRewrite(e.target.value)
+              onTextChange({ ...text, rewrite: e.target.value })
               setFlow(null)
             }}
           />
@@ -282,6 +289,24 @@ export function EssayStudio({
         >
           Check brainstorm → outline → draft → check → rewrite flow
         </Button>
+        {(draft || rewrite) && (
+          <div className="space-y-1">
+            <p className="text-xs text-muted">
+              Your draft and rewrite stay as you edit notes. They are not saved here. Clear them
+              before changing the question or leaving this outline.
+            </p>
+            <Button
+              type="button"
+              disabled={disabled || busy}
+              onClick={() => {
+                onTextChange({ draft: '', rewrite: '' })
+                setFlow(null)
+              }}
+            >
+              Discard essay draft and rewrite
+            </Button>
+          </div>
+        )}
         {flow && (
           <section aria-label="Essay flow" className="space-y-1 text-sm">
             <ol className="list-decimal space-y-1 pl-5">

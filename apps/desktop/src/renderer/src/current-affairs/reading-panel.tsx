@@ -177,6 +177,7 @@ export function ReadingPanel({
     void update(() =>
       api<ReadingWindow>('POST', READING, {
         day: day || null,
+        newspaper_mode: true,
         ...(snapshot
           ? { replace_session_id: snapshot.id, replace_revision: snapshot.revision }
           : {})
@@ -212,7 +213,7 @@ export function ReadingPanel({
         <div>
           <h2 className="text-lg font-semibold">35-minute reading window</h2>
           <p className="mt-1 text-sm text-muted">
-            At most 15 useful stories (relevance 2 or more), then a hard stop at 35 minutes.
+            New windows include at most 15 useful stories (relevance 2 or more), then a hard stop at 35 minutes. Older saved windows keep their items.
             Opening an item uses its official link; nothing is fetched automatically.
           </p>
         </div>

@@ -16,7 +16,9 @@ from jarvis.mains.evaluation import (
     REMARKS_SCHEMA,
     TIMEOUT,
     FactFlag,
+    FactKind,
     Remark,
+    RemarkDimension,
     checked_remarks,
     keep_remarks,
     remark_messages,
@@ -59,12 +61,27 @@ class MainsFeedbackStatus(BaseModel):
 FeedbackMode = Literal["fixture-only", "local-model"]
 
 
+class FeedbackRemark(BaseModel):
+    """The standalone feedback wire: validated words and advice, never a grade or locator."""
+    dimension: RemarkDimension
+    kind: Literal["strength", "improve"]
+    quote: str
+    comment: str
+
+
+class FeedbackFactFlag(BaseModel):
+    """An exact sentence to check, not a factual verdict."""
+    kind: FactKind
+    quote: str
+    text: str
+
+
 class MainsFeedbackOut(BaseModel):
     mode: FeedbackMode
     rubric_revision: int
     input_truncated: bool  # a part of the answer got no reply
-    remarks: list[Remark]
-    facts: list[FactFlag]
+    remarks: list[FeedbackRemark]
+    facts: list[FeedbackFactFlag]
 
 
 def feedback_for_attempt(
@@ -112,6 +129,12 @@ def feedback_for_attempt(
         mode=mode,
         rubric_revision=attempt.rubric.revision,
         input_truncated=unread > 0,
-        remarks=remarks,
-        facts=facts,
+        # Keep the standalone feedback API stable: the evaluator's new
+        # paragraph/span fields belong to its own response, not this wire.
+        # Project only after exact-quote/no-mark validation and de-duplication.
+        remarks=[
+            FeedbackRemark(dimension=r.dimension, kind=r.kind, quote=r.quote, comment=r.comment)
+            for r in remarks
+        ],
+        facts=[FeedbackFactFlag(kind=f.kind, quote=f.quote, text=f.text) for f in facts],
     )

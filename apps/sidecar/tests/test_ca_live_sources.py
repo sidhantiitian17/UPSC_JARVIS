@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from jarvis.app import create_app
 from jarvis.current_affairs import fetcher
 from jarvis.current_affairs.feeds import FeedError, load_sources, parse_links
+from jarvis.llm import policy
 
 TOKEN = "t" * 32
 H = {"Authorization": f"Bearer {TOKEN}"}
@@ -372,7 +373,8 @@ def test_prs_row_context_is_only_an_unconfirmed_candidate(setup, web):
     fetch(c)
     items = c.get(path).json()["items"]
     assert [i["title"] for i in items] == [
-        "The Fictional Rivers Bill, 2026", "The Fictional Roads Bill, 2026"
+        "The Fictional Rivers Bill, 2026",
+        "The Fictional Roads Bill, 2026",
     ]
     rivers = items[0]
     assert rivers["row_context"] == "Lok Sabha | 01 Dec 2026 | Introduced"
@@ -655,9 +657,7 @@ def test_invalid_stored_bill_row_does_not_wipe_decided_history(setup, web):
     for item in c.get(path).json()["items"]:
         assert c.post(f"{path}/{item['id']}", json={"action": "dismiss", "confirm": True}).status_code == 200
     # One damaged stored row beside the decided rows must not forget the decisions.
-    row = state.conn.execute(
-        "select value_json from setting where key='ca_bill_suggestions_v1'"
-    ).fetchone()
+    row = state.conn.execute("select value_json from setting where key='ca_bill_suggestions_v1'").fetchone()
     stored = json.loads(row[0])
     stored["items"].append({"id": "not-a-digest", "row_context": "x" * 400})
     stored["notices"] = [{"id": "also-bad"}]
@@ -692,3 +692,99 @@ def test_long_bill_row_words_are_bounded_and_round_trip(setup, web):
     again = c.get(path).json()
     assert {i["title"] for i in again["items"]} == {i["title"] for i in items}
     assert all(len(i["row_context"]) <= 300 for i in again["items"])
+
+
+@pytest.mark.parametrize("stage", ["dns", "robots", "redirect", "retry", "retry-pause", "address-fallback"])
+def test_offline_toggle_stops_the_next_publisher_dispatch(setup, web, stage):
+    c, state, *_ = setup
+    turn_on(c, PIB)
+    feed = str(load_sources()[PIB].feed_url)
+    robots = "https://pib.gov.in/robots.txt"
+
+    def go_offline():
+        with state.lock:
+            policy.save(state.conn, policy.load(state.conn).model_copy(update={"offline": True}))
+
+    def toggle_on_response(response):
+        def handle(_request):
+            go_offline()
+            return response
+
+        return handle
+
+    if stage == "dns":
+
+        def resolve(host):
+            go_offline()
+            return ["203.0.114.7"]
+
+        web.resolve = resolve
+        expected = []
+    elif stage == "robots":
+        web.pages[robots] = toggle_on_response(
+            httpx.Response(200, stream=httpx.ByteStream(b"User-agent: *\nAllow: /"))
+        )
+        expected = [robots]
+    elif stage == "redirect":
+        web.pages[feed] = toggle_on_response(
+            httpx.Response(302, headers={"location": "https://www.pib.gov.in/feed"})
+        )
+        expected = [robots, feed]
+    elif stage == "retry":
+        web.pages[feed] = toggle_on_response(httpx.Response(503))
+        expected = [robots, feed]
+    elif stage == "retry-pause":
+        web.put(feed, status=503)
+
+        class OfflinePause(list):
+            def append(self, seconds):
+                super().append(seconds)
+                go_offline()
+
+        web.sleeps = OfflinePause()
+        expected = [robots, feed]
+    else:
+        web.dns["pib.gov.in"] = ["203.0.114.7", "203.0.114.8"]
+
+        def fail_address(request):
+            go_offline()
+            raise httpx.ConnectError("Synthetic first address failure", request=request)
+
+        web.pages[feed] = fail_address
+        expected = [robots, feed]
+    live = fetch(c, PIB)[PIB]
+    assert web.calls == expected
+    assert web.sleeps == ([1] if stage == "retry-pause" else [])
+    assert state.ai_policy.offline() and "offline" in live["error"].lower()
+    assert live["last_success"] is None and digest(c) == []
+
+
+@pytest.mark.parametrize("kind", ["feed", "listing"])
+def test_offline_during_parse_cannot_commit_downloaded_items(setup, web, monkeypatch, kind):
+    c, state, *_ = setup
+    if kind == "feed":
+        ident, parser_name = PIB, "parse_snapshot"
+    else:
+        ident, parser_name = "isro", "parse_listing"
+        web.put("https://www.isro.gov.in/robots.txt", "User-agent: *\nAllow: /")
+        web.put(
+            "https://www.isro.gov.in/Archives.html",
+            '<table><tr><td>24 Dec 2026</td><td><a href="/news/fictional-mission">'
+            "Fictional Mission</a></td></tr></table>",
+        )
+    parse = getattr(fetcher, parser_name)
+
+    def parse_then_offline(*args):
+        result = parse(*args)
+        assert result[0], "The synthetic publisher must supply usable items."
+        with state.lock:
+            policy.save(state.conn, policy.load(state.conn).model_copy(update={"offline": True}))
+        return result
+
+    monkeypatch.setattr(fetcher, parser_name, parse_then_offline)
+    turn_on(c, ident)
+    live = fetch(c, ident)[ident]
+    assert state.ai_policy.offline()
+    assert live["last_success"] is None and live["new_items"] == 0
+    assert "offline" in live["error"].lower()
+    assert digest(c) == []

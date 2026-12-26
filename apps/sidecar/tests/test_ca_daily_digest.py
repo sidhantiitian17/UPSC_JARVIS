@@ -606,6 +606,28 @@ def test_busy_day_window_keeps_its_most_relevant_fifty(app):
     assert len(items) == 50 and items[0]["title"] == "Supreme Court hears petition"
 
 
+@pytest.mark.parametrize("day", [DAY, None])
+def test_explicit_newspaper_mode_keeps_only_fifteen_useful_items(app, day):
+    app.news("Supreme Court hears petition", hour=0)
+    for n in range(20):
+        app.news(f"Supreme Court hears petition number {n}", hour=5)
+    app.news("Minister opens a new building", hour=6)
+    window = app.call("POST", "/reading", {"day": day, "newspaper_mode": True}, 201)
+    assert len(window["items"]) == 15
+    assert all(item["relevance"] >= 2 for item in window["items"])
+    assert all(item["snapshot"] and item["reason"] for item in window["items"])
+    assert app.call("GET", "/reading")["items"] == window["items"]
+    assert app.conn.execute("select count(*) from current_affairs_entry").fetchone()[0] == 22
+
+
+def test_newspaper_mode_refuses_routine_only_but_legacy_window_keeps_it(app):
+    app.news("Minister opens a new building")
+    app.call("POST", "/reading", {"day": DAY, "newspaper_mode": True}, 422)
+    assert app.call("GET", "/reading") is None
+    window = app.call("POST", "/reading", {"day": DAY}, 201)
+    assert [item["title"] for item in window["items"]] == ["Minister opens a new building"]
+
+
 @pytest.mark.parametrize(
     ("summary", "origin"), [(None, "owner_supplied_snapshot"), ("Brief", "publisher_feed")]
 )

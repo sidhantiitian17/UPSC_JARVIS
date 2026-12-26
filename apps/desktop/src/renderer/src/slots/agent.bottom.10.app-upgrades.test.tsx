@@ -130,13 +130,16 @@ it('follows a running request, can cancel it and shows how it ended', async () =
   expect(screen.getByText(/2 attempts outside its folder/)).toBeInTheDocument()
 })
 
-it('shows how far a running request has got, out of the step limit', async () => {
-  await show([job({ state: 'running', message: 'OpenCode is working.', steps: 12, startable: false })], {
-    busy: true
-  })
+it('shows honest step count without treating the step limit as 100%', async () => {
+  await show(
+    [job({ state: 'running', message: 'OpenCode is working.', steps: 12, startable: false })],
+    {
+      busy: true
+    }
+  )
   const bar = screen.getByRole<HTMLProgressElement>('progressbar', { name: 'Steps used' })
-  expect([bar.value, bar.max]).toEqual([12, 80])
-  expect(screen.getByText('12 of 80 steps')).toBeInTheDocument()
+  expect(bar.hasAttribute('value')).toBe(false)
+  expect(screen.getByText('Step 12 (limit 80)')).toBeInTheDocument()
 })
 
 it('sends a finished mod to the normal install flow', async () => {

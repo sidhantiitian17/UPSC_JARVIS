@@ -29,6 +29,7 @@ from jarvis.mains.timed_sets import clear as clear_mains_timed_set
 from jarvis.mains.timed_sets import count as count_mains_timed_sets
 from jarvis.planner import intention, mock_calendar, start_delay, topic_day
 from jarvis.privacy.ext import Category, PrivacyExtension, load_privacy_extensions
+from jarvis.privacy.ext.weekly_test import clear_library_tests
 from jarvis.pyq import lab_journal
 from jarvis.pyq.bouncers import clear_marks, count_saved
 
@@ -50,7 +51,7 @@ _CATEGORIES = {
     "library": {
         "title": "Library text",
         "description": "PDF titles and searchable text, paragraph annotations, and private Mains value-addition citations and notes. The count includes documents, annotations, value-addition entries and owner-mapped syllabus references. Local archive paper associations, linked CA practice source associations, and private owner-corrected scanned-page transcripts are included. The PDF files stay where you keep them.",
-        "warning": "This also removes sessions tied to those books, gate results, generated recall questions and their review cards/logs, Mains citation copies and owner assessments, paragraph annotations, their private notes, private Mains value-addition citations and notes, owner-mapped syllabus references, and source-linked PYQ three-pass plans with private analysis. Independent PYQ cards and practice receipts remain. Private scanned-page transcripts, opinion-bank source locators and local Mains archive and CA practice source associations are removed but owner-written opinion reasoning remains. Manually copied text in saved Mains answers or historical question/paper artifacts may remain; those categories are separate. AI cache, vault notes and existing backups may retain copies.",
+        "warning": "This also removes sessions tied to those books, gate results, generated recall questions and their review cards/logs, Mains citation copies and owner assessments, paragraph annotations, their private notes, private Mains value-addition citations and notes, owner-mapped syllabus references, and source-linked PYQ three-pass plans with private analysis. Weekly consolidation tests containing generated recall items and their drafts are also removed. Independent PYQ cards and practice receipts remain. Private scanned-page transcripts, opinion-bank source locators and local Mains archive and CA practice source associations are removed but owner-written opinion reasoning remains. Manually copied text in saved Mains answers or historical question/paper artifacts may remain; those categories are separate. AI cache, vault notes and existing backups may retain copies.",
     },
     "study_history": {
         "title": "Study history",
@@ -150,8 +151,7 @@ def _counts(conn: sqlite3.Connection) -> dict[str, int]:
         + count_non_gs_papers(conn),
         "mains_questions": _count(conn, "select count(*) from mains_question"),
         "opinion_bank": opinion_bank.count(conn),
-        "review": _count(conn, "select count(*) from card")
-        + _count(conn, "select count(*) from weekly_test"),
+        "review": _count(conn, "select count(*) from card"),
         "ai_cache": _count(conn, "select count(*) from llm_cache")
         + _count(conn, "select count(*) from llm_usage")
         + _count(conn, "select count(*) from llm_queue")
@@ -251,6 +251,7 @@ def delete_category(conn: sqlite3.Connection, category: str) -> None:
             archive_association.clear(conn)
             ca_source_binding.clear(conn)
             transcripts.clear(conn)
+            clear_library_tests(conn)
             conn.execute("delete from question where source in ('generated','fallback')")
             conn.execute("delete from document")
             conn.execute("delete from setting where key glob 'syllabus_source_ref:*'")
@@ -276,8 +277,6 @@ def delete_category(conn: sqlite3.Connection, category: str) -> None:
             opinion_bank.clear(conn)
         elif category == "review":
             conn.execute("delete from setting where key='review_personal_decay'")
-            conn.execute("delete from weekly_test")
-            conn.execute("delete from setting where key like 'weekly_test_draft:%'")
             conn.execute("delete from review_log")
             conn.execute("delete from card")
             conn.execute(

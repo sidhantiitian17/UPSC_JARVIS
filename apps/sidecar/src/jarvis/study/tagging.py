@@ -96,10 +96,13 @@ def tag_passage_detailed(
     passage: str,
     *,
     lock: AbstractContextManager | None = None,
+    prefer_model: bool = False,
 ) -> tuple[list[str], str]:
     """(node ids, source) where source is 'llm', 'keyword' or 'none'.
 
     `lock` guards the database read only. It is not held while the model runs.
+    An explicit request for a local-model suggestion may bypass the keyword shortcut;
+    the gateway still enforces local-only routing and all owner policy checks.
     """
     with lock or nullcontext():
         cands = candidate_nodes(conn, passage)
@@ -113,7 +116,7 @@ def tag_passage_detailed(
         Message("system", _SYSTEM),
         Message("user", f"Candidates:\n{listing}\n\nPassage:\n{_clip(passage)}"),
     ]
-    confident = confident_keyword_tag(passage, cands)
+    confident = [] if prefer_model else confident_keyword_tag(passage, cands)
     try:
         result = llm.complete(
             "tag_chunk",

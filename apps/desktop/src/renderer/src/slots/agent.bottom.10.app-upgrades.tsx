@@ -116,13 +116,8 @@ function Request({
         </p>
         {job.steps > 0 && (
           <div className="flex flex-col gap-1">
-            <progress
-              aria-label="Steps used"
-              className="h-2 w-full"
-              value={job.steps}
-              max={job.max_steps}
-            />
-            <p className="text-xs text-muted">{`${job.steps} of ${job.max_steps} steps`}</p>
+            <progress aria-label="Steps used" className="h-2 w-full" />
+            <p className="text-xs text-muted">{`Step ${job.steps} (limit ${job.max_steps})`}</p>
           </div>
         )}
         {job.message && (
