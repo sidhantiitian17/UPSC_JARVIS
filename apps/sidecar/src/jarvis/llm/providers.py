@@ -260,6 +260,8 @@ def build_providers(
     for name, spec in routing.providers.items():
         if not spec.is_enabled or (spec.kind == "local" and not spec.allows_local_only):
             continue
+        if spec.type == "own_plan":
+            continue  # only the agent builds this one, for a message the owner sent
         key = secrets.get(spec.api_key_secret) if spec.api_key_secret else None
         if spec.api_key_secret and not key:
             continue

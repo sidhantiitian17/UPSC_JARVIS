@@ -371,7 +371,10 @@
               "local",
               "router",
               "omniroute",
-              "gemini"
+              "gemini",
+              "claude",
+              "chatgpt",
+              "antigravity"
             ],
             "title": "Engine",
             "type": "string"
@@ -460,6 +463,11 @@
             "title": "Log",
             "type": "array"
           },
+          "own_plans": {
+            "description": "Whether this computer may use the owner's own AI plans",
+            "title": "Own Plans",
+            "type": "boolean"
+          },
           "paused_until": {
             "anyOf": [
               {
@@ -502,7 +510,8 @@
           "consent",
           "calls_today",
           "pending",
-          "log"
+          "log",
+          "own_plans"
         ],
         "title": "AgentStateOut",
         "type": "object"
@@ -5919,7 +5928,10 @@
               "local",
               "router",
               "omniroute",
-              "gemini"
+              "gemini",
+              "claude",
+              "chatgpt",
+              "antigravity"
             ],
             "title": "Engine",
             "type": "string"
@@ -20799,6 +20811,177 @@
         "title": "OverrideIn",
         "type": "object"
       },
+      "OwnPlanOut": {
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "found": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the program was found, before the owner chose it",
+            "title": "Found"
+          },
+          "id": {
+            "enum": [
+              "claude",
+              "chatgpt",
+              "antigravity"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "install_page": {
+            "title": "Install Page",
+            "type": "string"
+          },
+          "login": {
+            "enum": [
+              "plan",
+              "billed",
+              "out",
+              "unknown"
+            ],
+            "title": "Login",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The program the owner chose",
+            "title": "Path"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it cannot answer yet",
+            "title": "Problem"
+          },
+          "program": {
+            "title": "Program",
+            "type": "string"
+          },
+          "sign_in_command": {
+            "title": "Sign In Command",
+            "type": "string"
+          },
+          "sign_out_command": {
+            "title": "Sign Out Command",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "company",
+          "program",
+          "found",
+          "path",
+          "version",
+          "login",
+          "checked_at",
+          "model",
+          "problem",
+          "install_page",
+          "sign_in_command",
+          "sign_out_command"
+        ],
+        "title": "OwnPlanOut",
+        "type": "object"
+      },
+      "OwnPlanSignInOut": {
+        "properties": {
+          "opened": {
+            "description": "false when the owner has to type the command",
+            "title": "Opened",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "opened"
+        ],
+        "title": "OwnPlanSignInOut",
+        "type": "object"
+      },
+      "OwnPlansOut": {
+        "properties": {
+          "available": {
+            "description": "false unless this computer's data folder switches it on",
+            "title": "Available",
+            "type": "boolean"
+          },
+          "plans": {
+            "items": {
+              "$ref": "#/components/schemas/OwnPlanOut"
+            },
+            "title": "Plans",
+            "type": "array"
+          }
+        },
+        "required": [
+          "available",
+          "plans"
+        ],
+        "title": "OwnPlansOut",
+        "type": "object"
+      },
       "OwnerStatus": {
         "properties": {
           "available": {
@@ -22518,6 +22701,23 @@
         "title": "Plan",
         "type": "object"
       },
+      "PlanConnectIn": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "description": "The program the owner chose",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "PlanConnectIn",
+        "type": "object"
+      },
       "PlanIn": {
         "properties": {
           "free_hours": {
@@ -22544,6 +22744,29 @@
           "free_hours"
         ],
         "title": "PlanIn",
+        "type": "object"
+      },
+      "PlanModelIn": {
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:\\[\\]-]{0,79}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null is the plan's usual model",
+            "title": "Model"
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "title": "PlanModelIn",
         "type": "object"
       },
       "PlanOut": {
@@ -23519,7 +23742,10 @@
               "local",
               "router",
               "omniroute",
-              "gemini"
+              "gemini",
+              "claude",
+              "chatgpt",
+              "antigravity"
             ],
             "title": "Engine",
             "type": "string"
@@ -40317,6 +40543,237 @@
           }
         },
         "summary": "Reject",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/plans": {
+      "get": {
+        "operationId": "list_own_plans_agent_plans_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnPlansOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Own Plans",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/plans/{name}": {
+      "delete": {
+        "description": "Forgets the program. The company's own sign-in stays until the owner signs out there.",
+        "operationId": "disconnect_own_plan_agent_plans__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "enum": [
+                "claude",
+                "chatgpt",
+                "antigravity"
+              ],
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnPlansOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Disconnect Own Plan",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/plans/{name}/connect": {
+      "post": {
+        "description": "Also checks again. Starts the chosen program twice: for its version and its sign-in state.",
+        "operationId": "connect_own_plan_agent_plans__name__connect_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "enum": [
+                "claude",
+                "chatgpt",
+                "antigravity"
+              ],
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanConnectIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnPlansOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Connect Own Plan",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/plans/{name}/model": {
+      "put": {
+        "operationId": "choose_own_plan_model_agent_plans__name__model_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "enum": [
+                "claude",
+                "chatgpt",
+                "antigravity"
+              ],
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanModelIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnPlansOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose Own Plan Model",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/plans/{name}/sign-in": {
+      "post": {
+        "operationId": "open_own_plan_sign_in_agent_plans__name__sign_in_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "enum": [
+                "claude",
+                "chatgpt",
+                "antigravity"
+              ],
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnPlanSignInOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Own Plan Sign In",
         "tags": [
           "agent"
         ]

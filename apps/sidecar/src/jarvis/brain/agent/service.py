@@ -190,6 +190,12 @@ NOTICES = {
     "unavailable": "The AI did not answer, so local rules handled this.",
     "invalid": "The AI's reply was not usable, so local rules handled this.",
     "cap": "Today's AI limit is used up, so local rules handled this.",
+    "limit": "Your plan's limit is used up for now, so local rules handled this. "
+    "Choose another AI or try later.",
+    "signed_out": "The sign-in to your plan has ended, so local rules handled this. "
+    "Sign in again in Settings.",
+    "unsafe": "This version of the program would not work without tools of its own, so its answer was not "
+    "used. Local rules handled this.",
     "secret": "This text contained a saved key, so nothing was sent or shown. Local rules handled this.",
 }
 
