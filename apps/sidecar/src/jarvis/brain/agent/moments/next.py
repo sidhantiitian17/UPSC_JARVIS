@@ -12,6 +12,7 @@ from jarvis.brain.agent.moments import Button, Found, Here
 from jarvis.coverage.service import dashboard_today
 from jarvis.planner import next_study
 from jarvis.planner.service import planner_status
+from jarvis.study.last_place import last_place
 from jarvis.syllabus.active_ontology import checked_roster
 
 KIND = "next"
@@ -108,24 +109,9 @@ def _from_signals(here: Here) -> list[Found]:
 def _buttons(here: Here, node_id: str | None, minutes: int | None) -> tuple[Button, ...]:
     start = {"op": "start_focus"} | ({"minutes": min(minutes, 180)} if minutes else {})
     focus = Button("timer.control", start, here.tell("next.focus"))
-    place = _where(here.conn, node_id) if node_id else None
+    place = last_place(here.conn, node_id) if node_id else None
     if place is None:
         return (focus,)
     document_id, page = place
     label = here.tell("next.book", page=page)
     return (Button("library.open", {"document_id": document_id, "page": page}, label), focus)
-
-
-def _where(conn: sqlite3.Connection, node_id: str) -> tuple[int, int] | None:
-    """Where the owner last stopped reading this topic or anything under it."""
-    row = conn.execute(
-        "with recursive under(id) as (select ? union select n.id from syllabus_node n "
-        "join under u on n.parent_id = u.id) "
-        "select s.document_id, coalesce(e.page, b.page) as page from study_session s "
-        "join link l on l.src_type='session' and l.src_id=cast(s.id as text) "
-        "and l.dst_type='node' and l.kind='tag' join under u on u.id=l.dst_id "
-        "left join chunk b on b.id=s.start_chunk_id left join chunk e on e.id=s.end_chunk_id "
-        "order by coalesce(s.ended_at, s.started_at) desc limit 1",
-        (node_id,),
-    ).fetchone()
-    return (row["document_id"], row["page"]) if row and row["page"] else None

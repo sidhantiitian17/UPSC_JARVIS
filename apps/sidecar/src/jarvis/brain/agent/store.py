@@ -19,7 +19,7 @@ CONFIG_KEY = "agent_control_v1"
 RUNTIME_KEY = "agent_runtime_v1"
 LOG_KEY = "agent_log_v1"
 QUIET_KEY = "agent_quiet_v1"
-COMEBACK_KEY = "agent_comeback_v1"
+SAID_KEY = "agent_said_v1"
 MAX_LOG = 200
 QUIET_AFTER = 3  # dismissals in a row
 QUIET_FOR = timedelta(days=14)
@@ -208,13 +208,20 @@ def answer_wake(conn: sqlite3.Connection, now: datetime, kind: str, used: bool) 
         _put_quiet(conn, quiet)
 
 
-def comeback_said(conn: sqlite3.Connection) -> str | None:
-    """The last study day before the break that the owner was already welcomed back from."""
-    return _read(conn, COMEBACK_KEY)
+def last_said(conn: sqlite3.Connection, kind: str) -> str | None:
+    """What a kind of suggestion was last about, for one that must not be repeated on another day."""
+    try:
+        return json.loads(_read(conn, SAID_KEY) or "{}").get(kind)
+    except (ValueError, TypeError, AttributeError):
+        return None
 
 
-def say_comeback(conn: sqlite3.Connection, last_day: str) -> None:
-    _put(conn, COMEBACK_KEY, json.dumps(last_day))
+def say_once(conn: sqlite3.Connection, kind: str, about: str) -> None:
+    try:
+        said = dict(json.loads(_read(conn, SAID_KEY) or "{}"))
+    except (ValueError, TypeError):
+        said = {}
+    _put(conn, SAID_KEY, json.dumps({**said, kind: about}))
 
 
 def bring_back(conn: sqlite3.Connection, kind: str) -> None:
@@ -256,7 +263,7 @@ def amend(conn: sqlite3.Connection, entry_id: str, **changes) -> LogEntry | None
 
 
 def clear_log(conn: sqlite3.Connection) -> None:
-    conn.execute("delete from setting where key in (?,?,?)", (LOG_KEY, QUIET_KEY, COMEBACK_KEY))
+    conn.execute("delete from setting where key in (?,?,?)", (LOG_KEY, QUIET_KEY, SAID_KEY))
 
 
 def forget_undo(conn: sqlite3.Connection) -> None:

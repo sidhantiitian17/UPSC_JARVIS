@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from datetime import date, datetime, timedelta
 
 from jarvis.brain.agent import store
@@ -26,7 +25,7 @@ def look(here: Here) -> Found | None:
     last, today = _last_study_day(here), here.now.astimezone().date()
     if last is None or last >= today - timedelta(days=1):
         return None
-    if store.comeback_said(here.conn) == json.dumps(last.isoformat()):
+    if store.last_said(here.conn, KIND) == last.isoformat():
         return None
     rested = rest_day.acknowledged_days(here.conn)
     between = [last + timedelta(days=n) for n in range(1, (today - last).days)]
@@ -45,5 +44,5 @@ def look(here: Here) -> Found | None:
             ),
             Button("guard.bad_day", {"active": True}, here.tell("comeback.light"), tap=True),
         ),
-        claimed=lambda conn: store.say_comeback(conn, last.isoformat()),
+        claimed=lambda conn: store.say_once(conn, KIND, last.isoformat()),
     )
