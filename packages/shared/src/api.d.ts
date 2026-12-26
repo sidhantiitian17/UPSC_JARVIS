@@ -6883,6 +6883,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pyq/second-look/after-mock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** After Mock */
+        get: operations["after_mock_pyq_second_look_after_mock_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pyq/second-look/sure-mistakes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sure */
+        get: operations["sure_pyq_second_look_sure_mistakes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pyq/sectional": {
         parameters: {
             query?: never;
@@ -9389,6 +9423,25 @@ export interface components {
             source: "owner";
             /** Title */
             title: string;
+        };
+        /** AfterMockOut */
+        AfterMockOut: {
+            /**
+             * Finished At
+             * Format: date-time
+             */
+            finished_at: string;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "mini" | "full";
+            /** Title */
+            title: string;
+            /** Topics */
+            topics: components["schemas"]["TopicOut"][];
         };
         /** AgentLogOut */
         AgentLogOut: {
@@ -17725,6 +17778,15 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** PlaceOut */
+        PlaceOut: {
+            /** Document Id */
+            document_id: number;
+            /** Page */
+            page: number;
+            /** Title */
+            title: string;
+        };
         /** PlaceRemove */
         PlaceRemove: {
             /** Confirm */
@@ -18519,6 +18581,15 @@ export interface components {
         QuestionMatches: {
             /** Items */
             items: components["schemas"]["QuestionMatch"][];
+        };
+        /** QuestionOut */
+        QuestionOut: {
+            /** Id */
+            id: string;
+            /** Stem */
+            stem: string;
+            /** Year */
+            year: number;
         };
         /** QueueItem */
         QueueItem: {
@@ -21588,6 +21659,20 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** SureMistakeOut */
+        SureMistakeOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Id */
+            id: string;
+            /** Stem */
+            stem: string;
+            /** Year */
+            year: number;
+        };
         /** SwitchIn */
         SwitchIn: {
             /** Running */
@@ -22382,6 +22467,16 @@ export interface components {
             links: components["schemas"]["TopicLink"][];
             /** Undecided */
             undecided: number;
+        };
+        /** TopicOut */
+        TopicOut: {
+            /** Node Id */
+            node_id: string | null;
+            place: components["schemas"]["PlaceOut"] | null;
+            /** Questions */
+            questions: components["schemas"]["QuestionOut"][];
+            /** Title */
+            title: string | null;
         };
         /** TopicRecoveryCommitted */
         TopicRecoveryCommitted: {
@@ -39513,6 +39608,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    after_mock_pyq_second_look_after_mock_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AfterMockOut"] | null;
+                };
+            };
+        };
+    };
+    sure_pyq_second_look_sure_mistakes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SureMistakeOut"][];
                 };
             };
         };

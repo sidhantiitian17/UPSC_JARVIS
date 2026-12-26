@@ -270,6 +270,48 @@
         "title": "AddedNode",
         "type": "object"
       },
+      "AfterMockOut": {
+        "additionalProperties": false,
+        "properties": {
+          "finished_at": {
+            "format": "date-time",
+            "title": "Finished At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "mini",
+              "full"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/TopicOut"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "finished_at",
+          "topics"
+        ],
+        "title": "AfterMockOut",
+        "type": "object"
+      },
       "AgentLogOut": {
         "properties": {
           "action": {
@@ -23644,6 +23686,30 @@
         "title": "PlaceAdd",
         "type": "object"
       },
+      "PlaceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "page",
+          "title"
+        ],
+        "title": "PlaceOut",
+        "type": "object"
+      },
       "PlaceRemove": {
         "additionalProperties": false,
         "properties": {
@@ -25922,6 +25988,30 @@
           "items"
         ],
         "title": "QuestionMatches",
+        "type": "object"
+      },
+      "QuestionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "stem": {
+            "title": "Stem",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "stem",
+          "year"
+        ],
+        "title": "QuestionOut",
         "type": "object"
       },
       "QueueItem": {
@@ -34773,6 +34863,36 @@
         "title": "SummaryLine",
         "type": "object"
       },
+      "SureMistakeOut": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "stem": {
+            "title": "Stem",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "stem",
+          "year",
+          "day"
+        ],
+        "title": "SureMistakeOut",
+        "type": "object"
+      },
       "SwitchIn": {
         "additionalProperties": false,
         "properties": {
@@ -37060,6 +37180,58 @@
           "undecided"
         ],
         "title": "TopicLinks",
+        "type": "object"
+      },
+      "TopicOut": {
+        "additionalProperties": false,
+        "properties": {
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Id"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionOut"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "node_id",
+          "title",
+          "questions",
+          "place"
+        ],
+        "title": "TopicOut",
         "type": "object"
       },
       "TopicRecoveryCommitted": {
@@ -65216,6 +65388,60 @@
           }
         },
         "summary": "Reread Booklet",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/second-look/after-mock": {
+      "get": {
+        "operationId": "after_mock_pyq_second_look_after_mock_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AfterMockOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response After Mock Pyq Second Look After Mock Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "After Mock",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/second-look/sure-mistakes": {
+      "get": {
+        "operationId": "sure_pyq_second_look_sure_mistakes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SureMistakeOut"
+                  },
+                  "title": "Response Sure Pyq Second Look Sure Mistakes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sure",
         "tags": [
           "pyq"
         ]

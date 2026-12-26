@@ -19,6 +19,8 @@ export const AGENT_SUGGESTIONS_EN = {
     review: 'Revision cards',
     evening: 'Evening check',
     next: 'One thing to do now',
-    comeback: 'Coming back after some days'
+    comeback: 'Coming back after some days',
+    sure: 'Sure mistakes to try again',
+    mock: 'Topics after a mock'
   }
 } as const

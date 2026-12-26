@@ -96,6 +96,28 @@ TEXTS: dict[str, dict[str, str]] = {
     "next.book": {"hinglish": "Kitab kholein, page {page}", "en": "Open the book, page {page}"},
     "next.focus": {"hinglish": "Focus shuru karein", "en": "Start focus"},
     "next.other": {"hinglish": "Doosra kaam do", "en": "Give me another"},
+    "sure.text": {
+        "hinglish": "{count} sawaal phir se dekhne laayak hain. Inme aap pakka the, par jawab alag nikla.",
+        "en": "{count} questions deserve a second look. You were sure of them, but the answer was another.",
+    },
+    "sure.why": {
+        "hinglish": "Pakke yakeen wali galti theek ho jaye to sabse achhi yaad rehti hai.",
+        "en": "A mistake made while sure is remembered best once it is corrected.",
+    },
+    "sure.open": {"hinglish": "Phir se try karein", "en": "Try them again"},
+    "mock.topics": {
+        "hinglish": "Mock poora hua. Score ko abhi rehne dijiye. Pehle ye dekh lein: {topics}.",
+        "en": "The mock is done. Leave the score for now. Look at these first: {topics}.",
+    },
+    "mock.text": {
+        "hinglish": "Mock poora hua. Score ko abhi rehne dijiye. Pehle galat gaye topic dekh lein.",
+        "en": "The mock is done. Leave the score for now. Look at the topics that went wrong first.",
+    },
+    "mock.why": {
+        "hinglish": "Aapne abhi ek mock khatam kiya hai.",
+        "en": "You have just finished a mock.",
+    },
+    "mock.open": {"hinglish": "Topic dekhein", "en": "See the topics"},
     "exam.confirm": {
         "hinglish": "UPSC {year} ka form {date} se khulega. Tareekhein ek baar dekh kar confirm kar lijiye, "
         "phir yaad samay par milegi.",
