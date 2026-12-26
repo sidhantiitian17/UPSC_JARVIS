@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   IDLE,
   focusedSeconds,
+  formatClock,
   pause,
   pausesUntil,
   remainingMs,
@@ -110,5 +111,12 @@ describe('timer state machine', () => {
       reason: 'user'
     }
     expect(pausesUntil(resume(old, 5), 9)).toBeUndefined()
+  })
+
+  it('never shows a negative or non-finite clock', () => {
+    expect(formatClock(-61_000)).toBe('00:00')
+    expect(formatClock(Number.NaN)).toBe('00:00')
+    expect(formatClock(Number.POSITIVE_INFINITY)).toBe('00:00')
+    expect(formatClock(61_000)).toBe('01:01')
   })
 })

@@ -82,3 +82,17 @@ Feature: Daily planner and commitment contract
     When a plan with room for two study blocks is built
     Then the first block is still the weakest area
     And one block goes to a subject not studied yet
+  Scenario: A short timer focus still plans useful study blocks
+    Given the timer focus setting is below 25 minutes
+    When a daily plan is built
+    Then every study block is at least 25 minutes
+    And the planned minutes never exceed the free time
+
+  Scenario: Non-finite or non-numeric free hours are refused
+    Given free hours sent as NaN, Infinity, a boolean, or a string
+    Then the request is refused with a validation error, never a server error
+
+  Scenario: An unreadable saved plan does not crash the planner
+    Given a saved daily plan or focus setting that cannot be read or has the wrong shape
+    When the planner status or a new plan is requested
+    Then it is treated as no commitment and the request still succeeds

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import sqlite3
 from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
@@ -20,28 +21,68 @@ MAX_RISK_NODES = 5
 
 def _setting(conn: sqlite3.Connection, key: str):  # noqa: ANN202
     row = conn.execute("select value_json from setting where key = ?", (key,)).fetchone()
-    return json.loads(row["value_json"]) if row else None
+    if not row:
+        return None
+    try:
+        return json.loads(row["value_json"])
+    except (TypeError, ValueError):  # corrupt value_json: treat as unset
+        return None
 
 
-def _local_date(iso: str) -> date:
-    return datetime.fromisoformat(iso).astimezone().date()
+def _local_date(iso: object) -> date | None:
+    """Local date of an ISO timestamp, or None for corrupt/legacy values."""
+    if not isinstance(iso, str):
+        return None
+    try:
+        return datetime.fromisoformat(iso).astimezone().date()
+    except ValueError:
+        return None
 
 
-def _claimed_by_day(conn: sqlite3.Connection) -> dict[date, float]:
+def _hours(focused_seconds: object) -> float | None:
+    """Focused hours, or None for corrupt values (text, NULL, negative, inf)."""
+    if isinstance(focused_seconds, bool) or not isinstance(focused_seconds, (int, float)):
+        return None
+    if not math.isfinite(focused_seconds) or focused_seconds < 0:
+        return None
+    return focused_seconds / 3600
+
+
+def _since(today: date) -> str:
+    # Only the 7-day window and 28-day pace window are ever read. Bound the
+    # scan in SQL (ISO dates sort lexicographically); the 3-day buffer covers
+    # timezone offsets between the stored timestamp and the local date.
+    return (today - timedelta(days=PACE_DAYS + 3)).isoformat()
+
+
+def _claimed_by_day(conn: sqlite3.Connection, today: date) -> dict[date, float]:
     out: dict[date, float] = defaultdict(float)
-    for r in conn.execute("select coalesce(ended_at, started_at) as at, focused_seconds from study_session"):
-        out[_local_date(r["at"])] += r["focused_seconds"] / 3600
+    for r in conn.execute(
+        "select coalesce(ended_at, started_at) as at, focused_seconds from study_session "
+        "where coalesce(ended_at, started_at) >= ?",
+        (_since(today),),
+    ):
+        day, hours = _local_date(r["at"]), _hours(r["focused_seconds"])
+        if day is not None and hours is not None:
+            out[day] += hours
     return out
 
 
-def _verified_by_day(conn: sqlite3.Connection) -> dict[date, float]:
+def _verified_by_day(conn: sqlite3.Connection, today: date) -> dict[date, float]:
+    # Verified hours belong to the day the time was studied (same day the
+    # claimed hours land on), not the day the gate happened to finish.
+    # Attributing by gate finish let verified time enter the 7-day window
+    # without its claimed time, pushing verified_share past 100%.
     out: dict[date, float] = defaultdict(float)
     for r in conn.execute(
-        "select g.finished_at, s.focused_seconds from gate_result g "
+        "select coalesce(s.ended_at, s.started_at) as at, s.focused_seconds from gate_result g "
         "join study_session s on s.id = g.session_id "
-        f"where {checked_pass('g')}"
+        f"where {checked_pass('g')} and coalesce(s.ended_at, s.started_at) >= ?",
+        (_since(today),),
     ):
-        out[_local_date(r["finished_at"])] += r["focused_seconds"] / 3600
+        day, hours = _local_date(r["at"]), _hours(r["focused_seconds"])
+        if day is not None and hours is not None:
+            out[day] += hours
     return out
 
 
@@ -52,8 +93,12 @@ def _retained_by_day(conn: sqlite3.Connection) -> dict[date, float]:
         "join study_session s on s.id = g.session_id "
         f"where {checked_pass('g')}"
     ):
-        pct = max(0.0, min(100.0, float(r["retention_pct"] or 0.0)))
-        out[_local_date(r["finished_at"])] += (r["focused_seconds"] / 60.0) * (pct / 100.0)
+        day, hours = _local_date(r["finished_at"]), _hours(r["focused_seconds"])
+        raw_pct = r["retention_pct"]
+        if day is None or hours is None or isinstance(raw_pct, bool) or not isinstance(raw_pct, (int, float)):
+            continue
+        pct = max(0.0, min(100.0, float(raw_pct)))
+        out[day] += hours * (pct / 100.0)
     return out
 
 
@@ -68,13 +113,16 @@ def _weekly(claimed: dict[date, float], verified: dict[date, float], today: date
                 "verified_hours": round(verified.get(d, 0.0), 1),
             }
         )
-    c = sum(claimed.get(today - timedelta(days=i), 0.0) for i in range(WINDOW_DAYS))
-    v = sum(verified.get(today - timedelta(days=i), 0.0) for i in range(WINDOW_DAYS))
+    # Totals are the sum of the rounded per-day figures the user sees, so the
+    # headline numbers always add up from the day rows (and the share is the
+    # ratio of the displayed totals).
+    c = sum(day["claimed_hours"] for day in days)
+    v = sum(day["verified_hours"] for day in days)
     return {
         "days": days,
         "claimed_hours": round(c, 1),
         "verified_hours": round(v, 1),
-        "verified_share": round(100 * v / c) if c > 0 else None,
+        "verified_share": min(100, round(100 * v / c)) if c > 0 else None,
     }
 
 
@@ -161,13 +209,19 @@ def _forgetting_risk(conn: sqlite3.Connection, now: datetime | None) -> dict:
 
 def _forecast(conn: sqlite3.Connection, verified: dict[date, float], today: date) -> dict:
     stored = _setting(conn, "exam_date")
-    exam = date.fromisoformat(stored or DEFAULT_EXAM_DATE)
+    try:
+        exam = date.fromisoformat(stored) if isinstance(stored, str) else None
+    except ValueError:
+        exam = None
+    assumed = exam is None
+    if exam is None:  # unset or malformed: fall back to the assumed date
+        exam = date.fromisoformat(DEFAULT_EXAM_DATE)
     days_left = max(0, (exam - today).days)
     minutes = sum(verified.get(today - timedelta(days=i), 0.0) for i in range(PACE_DAYS)) * 60
     avg = round(minutes / PACE_DAYS)
     return {
         "exam_date": exam.isoformat(),
-        "assumed_exam_date": stored is None,
+        "assumed_exam_date": assumed,
         "days_left": days_left,
         "avg_daily_verified_minutes": avg,
         "projected_verified_hours": round(avg * days_left / 60),
@@ -228,7 +282,7 @@ def _report(
 
 def truth(conn: sqlite3.Connection, now: datetime | None = None) -> dict:
     today = (now or datetime.now(UTC)).astimezone().date()
-    claimed, verified, retained_map = _claimed_by_day(conn), _verified_by_day(conn), _retained_by_day(conn)
+    claimed, verified, retained_map = _claimed_by_day(conn, today), _verified_by_day(conn, today), _retained_by_day(conn)
     weekly = _weekly(claimed, verified, today)
     retained = _retained(verified, retained_map, today)
     calibration = _calibration(conn)

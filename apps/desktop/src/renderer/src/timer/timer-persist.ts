@@ -15,7 +15,8 @@ function isTimer(s: unknown): s is Exclude<TimerState, { status: 'idle' }> {
   return (
     !!fields &&
     (t.kind === 'focus' || t.kind === 'break') &&
-    fields.every((f) => Number.isFinite(t[f]))
+    (t.status !== 'paused' || t.reason === 'user' || t.reason === 'idle') &&
+    fields.every((f) => Number.isFinite(t[f]) && (t[f] as number) >= 0)
   )
 }
 
@@ -51,7 +52,8 @@ export function restoreTimer(): TimerState {
     } | null
     const raw = saved?.state
     const savedAt = saved?.savedAt
-    if (!isTimer(raw) || typeof savedAt !== 'number') return IDLE
+    if (!isTimer(raw) || typeof savedAt !== 'number' || !Number.isFinite(savedAt) || savedAt < 0)
+      return IDLE
     const state = withCheckedPauses(raw)
     if (state.status !== 'running') return state
     const last = tick(state, savedAt)

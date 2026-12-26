@@ -470,3 +470,66 @@ def test_the_stated_weak_subject_is_part_of_the_preview_that_is_committed(client
     assert saved.status_code == 200 and saved.json()["blocks"] == seen["blocks"]
     unknown = client.post("/planner/plan", headers=H, json={**asked, "weak_subject": "pre.nothing"})
     assert unknown.status_code == 422
+
+
+def _set_setting(conn, key, value, *, raw=False):
+    conn.execute(
+        "insert into setting(key,value_json) values (?,?) "
+        "on conflict(key) do update set value_json=excluded.value_json",
+        (key, value if raw else json.dumps(value)),
+    )
+
+
+@pytest.mark.parametrize("focus", [5, 10, 24])
+def test_short_timer_focus_still_plans_useful_study_blocks(client, focus):
+    # Settings allows a 5-minute timer focus; planned study blocks stay >= 25 minutes.
+    conn = conn_of(client)
+    _set_setting(conn, "focus_minutes", focus)
+    plan = build_plan(conn, 2, NOW)
+    study = [b for b in plan["blocks"] if b["kind"] == "study"]
+    assert study and all(b["minutes"] >= 25 for b in study)
+    assert plan["planned_minutes"] <= 120
+
+
+def test_plan_api_refuses_non_finite_and_non_numeric_free_hours(client):
+    for raw in (
+        b'{"free_hours": NaN}',
+        b'{"free_hours": Infinity}',
+        b'{"free_hours": -Infinity}',
+        b'{"free_hours": true}',
+        b'{"free_hours": "3"}',
+        b'{"free_hours": 3, "extra": 1}',
+    ):
+        response = client.post(
+            "/planner/plan", headers={**H, "Content-Type": "application/json"}, content=raw
+        )
+        assert response.status_code == 422, raw
+    assert client.post("/planner/plan", headers=H, json={"free_hours": 3}).status_code == 200
+
+
+def test_unreadable_saved_plan_and_focus_do_not_crash_the_planner(client, monkeypatch):
+    monkeypatch.setattr("jarvis.routers.planner.current_time", lambda: NOW)
+    conn = conn_of(client)
+    today = NOW.date().isoformat()
+    yesterday = (NOW - timedelta(days=1)).date().isoformat()
+    for saved in (
+        {"study_minutes": "abc", "blocks": []},
+        {"blocks": "x", "free_minutes": 60, "study_minutes": 50},
+        {"free_minutes": "x", "study_minutes": 50, "blocks": [{"kind": "study", "minutes": "50"}]},
+    ):
+        _set_setting(conn, f"plan:{today}", saved)
+        _set_setting(conn, f"plan:{yesterday}", saved)
+        assert client.get("/planner/status", headers=H).status_code == 200
+        assert client.post("/planner/plan", headers=H, json={"free_hours": 2}).status_code == 200
+    _set_setting(conn, f"plan:{today}", "not json", raw=True)
+    _set_setting(conn, f"plan:{yesterday}", "not json", raw=True)
+    _set_setting(conn, "focus_minutes", "not json", raw=True)
+    status = client.get("/planner/status", headers=H)
+    assert status.status_code == 200 and status.json()["committed_today"] is None
+    assert client.post("/planner/plan", headers=H, json={"free_hours": 2}).status_code == 200
+    # A negative saved focus/break must terminate with a bounded plan, never loop.
+    _set_setting(conn, "focus_minutes", -5)
+    _set_setting(conn, "break_minutes", -5)
+    plan = build_plan(conn, 2, NOW)
+    assert 0 < plan["planned_minutes"] <= 120
+    assert all(b["minutes"] > 0 for b in plan["blocks"])

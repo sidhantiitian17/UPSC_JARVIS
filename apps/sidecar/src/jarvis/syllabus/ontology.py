@@ -14,8 +14,29 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from jarvis.syllabus import optional_store, owner_review
 from jarvis.syllabus.active_ontology import authority_write, loaded_intact, replace_loaded
 
+
 # The same safe loader, in C where PyYAML has it: every start and reload reads some 700 nodes.
-_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+# Duplicate mapping keys are refused instead of silently keeping the last value: a repeated
+# `id:`/`reviewed:` line must not quietly replace the one the owner read first.
+class _Loader(getattr(yaml, "CSafeLoader", yaml.SafeLoader)):  # type: ignore[misc,valid-type]
+    pass
+
+
+def _mapping(loader: yaml.SafeLoader, node: yaml.MappingNode) -> dict:
+    pairs = loader.construct_pairs(node, deep=True)
+    seen: set = set()
+    for key, _value in pairs:
+        try:
+            duplicate = key in seen
+        except TypeError:  # unhashable key: the schema validation below names it
+            continue
+        if duplicate:
+            raise ValueError(f"duplicate key {key!r}")
+        seen.add(key)
+    return dict(pairs)
+
+
+_Loader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _mapping)
 
 Kind = Literal["paper", "subject", "topic", "microtheme", "thinker", "concept"]
 PACKAGED_SYLLABUS_FILES = tuple(
@@ -29,13 +50,15 @@ class OntologyError(ValueError):
 
 
 class OntologyNode(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    # strict: `reviewed: yes`/`reviewed: 1`/`version: true` are wrong types, not truthy spellings.
+    model_config = ConfigDict(extra="forbid", strict=True)
 
     id: str
     title: str
     kind: Kind
     paper: str | None = None
-    target_pages: int | None = Field(default=None, ge=0)
+    # Same cap the owner-target route enforces; an unbounded int overflowed SQLite on sync.
+    target_pages: int | None = Field(default=None, ge=0, le=5000)
     source: Literal["draft", "official", "owner"] = "draft"
     reviewed: bool = False
     children: list[OntologyNode] = Field(default_factory=list)
@@ -62,9 +85,16 @@ class OntologyNode(BaseModel):
 
 
 class OntologyFile(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", strict=True)
     version: Literal[1]
     nodes: list[OntologyNode]
+
+    @field_validator("version", mode="before")
+    @classmethod
+    def _exact_version(cls, v: object) -> object:
+        if type(v) is not int:  # strict Literal still lets `true` through as 1
+            raise ValueError("version must be the integer 1")
+        return v
 
 
 @dataclass(frozen=True)
@@ -108,15 +138,22 @@ def _describe(e: ValidationError, file: str) -> str:
 
 
 def load_ontology(directory: Path, *, required_files: tuple[str, ...] = ()) -> list[FlatNode]:
+    # A missing/emptied directory must fail loudly: returning [] made reload (and a restart
+    # pointing at the wrong folder) prune the whole stored syllabus and call it loaded.
+    directory = Path(directory)
+    if not directory.is_dir():
+        raise OntologyError(f"Syllabus directory not found: {directory}")
     out: list[FlatNode] = []
     seen: dict[str, str] = {}
-    paths = sorted(Path(directory).glob("*.yaml"))
+    paths = sorted(directory.glob("*.yaml"))
+    if not paths:
+        raise OntologyError(f"No syllabus YAML files in {directory}")
     missing = set(required_files) - {path.name for path in paths if path.is_file()}
     if missing:
         raise OntologyError(f"Missing packaged syllabus file: {sorted(missing)[0]}")
     for path in paths:
         try:
-            raw = yaml.load(path.read_text(encoding="utf-8"), Loader=_LOADER)
+            raw = yaml.load(path.read_text(encoding="utf-8"), Loader=_Loader)
             parsed = OntologyFile.model_validate(raw)
         except (OSError, UnicodeError) as e:
             raise OntologyError(f"{path.name}: cannot read ontology ({e})") from e
@@ -124,9 +161,13 @@ def load_ontology(directory: Path, *, required_files: tuple[str, ...] = ()) -> l
             raise OntologyError(f"{path.name}: not valid YAML ({e})") from e
         except ValidationError as e:
             raise OntologyError(_describe(e, path.name)) from e
+        except ValueError as e:  # duplicate mapping key, from _mapping above
+            raise OntologyError(f"{path.name}: invalid ontology ({e})") from e
         if path.name in required_files and not parsed.nodes:
             raise OntologyError(f"{path.name}: packaged syllabus must contain nodes")
         _flatten(parsed.nodes, None, None, out, seen, path.name)
+    if not out:
+        raise OntologyError(f"Syllabus files in {directory} contain no nodes")
     return out
 
 
@@ -221,11 +262,16 @@ def _sync_rows(conn: sqlite3.Connection, nodes: list[FlatNode]) -> dict[str, int
 
 
 def build_tree(conn: sqlite3.Connection) -> list[dict]:
-    rows = [dict(r) for r in conn.execute("select * from syllabus_node order by sort_order, rowid")]
+    # sort_order is per-parent (each file's roots restart at 0), so ordering every row by it
+    # interleaved roots from different files (a1, b1, a2). Roots keep insertion (file) order;
+    # children keep their sort_order within the parent.
+    rows = [dict(r) for r in conn.execute("select * from syllabus_node order by rowid")]
     by_id = {r["id"]: {**r, "reviewed": bool(r["reviewed"]), "children": []} for r in rows}
     roots: list[dict] = []
     for r in rows:
         node = by_id[r["id"]]
         parent = by_id.get(r["parent_id"]) if r["parent_id"] else None
         (parent["children"] if parent else roots).append(node)
+    for node in by_id.values():
+        node["children"].sort(key=lambda child: child["sort_order"])
     return roots

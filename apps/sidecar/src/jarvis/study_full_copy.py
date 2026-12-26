@@ -37,6 +37,7 @@ from jarvis.study_backup import (
     MAX_DATABASE,
     BackupError,
     _absent,
+    _existing_parent,
     _publish,
     _unique_fields,
     _validate_snapshot,
@@ -285,6 +286,9 @@ def create_full_copy(
 ) -> dict[str, int]:
     """Write a new full copy. `lock` is held only for the database snapshot. Returns what went in."""
     _absent(output, database=False)
+    _existing_parent(output)
+    if not database.is_file():
+        raise BackupError("The source study database does not exist.")
     lecture_data = None if lectures is None else _lecture_bytes(lectures)
     found = find_files(sources, pdfs=pdfs, notes=notes)
     if len(found.pdfs) + len(found.notes) > MAX_FILES:
@@ -380,11 +384,12 @@ def _check_envelope(file: BinaryIO) -> int:
     if not EOCD.size <= size <= MAX_TOTAL + MAX_ARCHIVE + MAX_DIRECTORY * 2:
         raise refused
     file.seek(size - EOCD.size)
-    signature, disk, central_disk, disk_items, items, directory, _, comment = EOCD.unpack(
+    signature, disk, central_disk, disk_items, items, directory, offset, comment = EOCD.unpack(
         file.read(EOCD.size)
     )
     if signature != b"PK\x05\x06" or comment:
         raise refused
+    directory_ends = size - EOCD.size
     locator_at = size - EOCD.size - ZIP64_LOCATOR.size
     if locator_at >= ZIP64_EOCD.size:
         file.seek(locator_at)
@@ -394,9 +399,16 @@ def _check_envelope(file: BinaryIO) -> int:
                 raise refused
             file.seek(record_at)
             record = ZIP64_EOCD.unpack(file.read(ZIP64_EOCD.size))
-            signature, _, _, _, disk, central_disk, disk_items, items, directory, _ = record
-            if signature != b"PK\x06\x06":
+            signature, record_size, _, _, disk, central_disk, disk_items, items, directory, offset = (
+                record
+            )
+            if signature != b"PK\x06\x06" or record_size != ZIP64_EOCD.size - 12:
                 raise refused
+            directory_ends = record_at
+    # The directory must end exactly where the end records begin: no prepended or
+    # hidden bytes that ZipFile would silently skip over, as in a database backup.
+    if offset + directory != directory_ends:
+        raise refused
     if (disk, central_disk) != (0, 0) or disk_items != items:
         raise refused
     if not 2 <= items <= MAX_FILES + 3 or not 0 < directory <= MAX_DIRECTORY:
@@ -461,6 +473,7 @@ def _read_manifest(z: ZipFile, items: int) -> tuple[dict, str]:
             not isinstance(entry, dict)
             or set(entry) != {"name", "kind", "sha256", "bytes"}
             or not isinstance(entry["name"], str)
+            or not isinstance(entry["kind"], str)
             or entry["kind"] not in limits
             or not _whole(entry["bytes"], limits[entry["kind"]])
             or not _is_digest(entry["sha256"])
@@ -562,6 +575,7 @@ def restore_full_copy(
     progress: Progress = _quiet,
 ) -> dict[str, int]:
     """Restore to a new database and a new `<name>-files` folder beside it, or to nothing at all."""
+    _existing_parent(output)
     output = output.parent.resolve(strict=True) / output.name
     folder = files_folder(output)
     _absent(output, database=True)

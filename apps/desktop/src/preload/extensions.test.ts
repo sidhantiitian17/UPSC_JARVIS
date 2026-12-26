@@ -71,4 +71,26 @@ describe('preload extensions', () => {
       './ext/object.ts'
     ])
   })
+
+  it('unsubscribes a broken extension that listened while building', () => {
+    const renderer = ipc()
+    const listener = vi.fn()
+    const exposed = buildPreloadExtensions(
+      {
+        './ext/leaky.ts': {
+          default: ({ on }: { on: (verb: string, fn: (payload: unknown) => void) => () => void }) => {
+            on('changed', listener)
+            throw new Error('boom')
+          }
+        },
+        './ext/good.ts': { default: demo }
+      },
+      renderer as never,
+      vi.fn()
+    )
+    expect(Object.keys(exposed)).toEqual(['good'])
+    const [channel, relay] = renderer.on.mock.calls[0]
+    expect(channel).toBe('ext:leaky:changed')
+    expect(renderer.removeListener).toHaveBeenCalledExactlyOnceWith(channel, relay)
+  })
 })

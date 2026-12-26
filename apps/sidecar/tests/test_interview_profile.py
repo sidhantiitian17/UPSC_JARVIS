@@ -79,6 +79,9 @@ def test_the_profile_is_saved_changed_and_deleted(tmp_path):
     assert client.get("/interview/profile").json()["saved_at"] is None
     saved = save(client, hobbies=["Kite  flying", "kite flying", "Chess"])
     assert saved["hobbies"] == ["Kite flying", "Chess"] and saved["saved_at"]
+    # A repeat later in the list must not move the first choice down the preference order.
+    saved = save(client, services=["IAS", "IPS", "ias"], cadres=["Kerala", "Bihar", "kerala"])
+    assert saved["services"] == ["IAS", "IPS"] and saved["cadres"] == ["Kerala", "Bihar"]
     assert make(tmp_path).get("/interview/profile").json() == saved
     assert client.delete("/interview/profile").status_code == 204
     assert client.get("/interview/profile").json()["state"] == ""

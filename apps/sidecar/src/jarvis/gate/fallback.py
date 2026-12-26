@@ -28,7 +28,8 @@ def _answer_span(sentence: str) -> tuple[re.Match, str] | None:
     if number and len(number.group()) <= 32:
         return number, "num"
     for name in _CAP.finditer(sentence):
-        if name.start() > 0:
+        # Options are capped at 128 chars by the source proof (cloze_proof).
+        if name.start() > 0 and len(name.group()) <= 128:
             return name, "cap"
     return None
 
@@ -56,6 +57,11 @@ def cloze_questions(
     rng = random.Random(seed)
     candidates = []
     for chunk_id, sentence in _sentences(chunks):
+        # The source proof rejects fields over 8192 bytes; the explanation is
+        # "From the text: " + sentence, so longer sentences can never be
+        # stored and must not crowd out usable ones.
+        if len(sentence.encode("utf-8")) > 8192 - len("From the text: "):
+            continue
         span = _answer_span(sentence)
         if span is None:
             continue

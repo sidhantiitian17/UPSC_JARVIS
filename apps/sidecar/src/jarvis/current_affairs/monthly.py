@@ -69,6 +69,19 @@ def _bounds(month: str) -> tuple[str, str]:
     return utc_bound(first), utc_bound(end)
 
 
+def _publication_date_ist(published_at: object) -> date:
+    """Saved rows carry canonical UTC seconds; anything else is unreadable, not a 500."""
+    try:
+        stamp = datetime.fromisoformat(published_at)  # type: ignore[arg-type]
+        if stamp.utcoffset() is None or stamp.astimezone(UTC).isoformat(timespec="seconds") != published_at:
+            raise ValueError
+        return stamp.astimezone(IST).date()
+    except (ValueError, TypeError, OverflowError):
+        raise MonthError(
+            "A saved headline date cannot be read; clear current affairs data in Privacy."
+        ) from None
+
+
 def _literal(value: str) -> str:
     """Normalize untrusted display data to a single Markdown text line."""
     plain = " ".join(
@@ -160,7 +173,7 @@ def review(
             title=row["title"],
             url=row["url"],
             published_at=row["published_at"],
-            publication_date_ist=datetime.fromisoformat(row["published_at"]).astimezone(IST).date(),
+            publication_date_ist=_publication_date_ist(row["published_at"]),
             category=labels.get(identity),
             syllabus_links=_links(conn, identity),
         )

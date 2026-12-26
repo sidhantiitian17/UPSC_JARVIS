@@ -32,10 +32,11 @@ _STOP = frozenset(
     और का कब कहाँ की के को कैसे कौन क्या क्यों था थी थे तथा पर बताओ बताइए में से है हैं हो यह वह इसका उसका इसके
     उसके""".split()
 )
-# Words that point back at the last question.
+# Words that point back at the last question. "it" is case-sensitive so the IT sector,
+# a subject of its own, does not drag the earlier question into the search or the prompt.
 _BACK = re.compile(
-    r"\b(?:it|its|they|them|their|this|that|these|those|he|she|his|her|him|iska|iske|iski|inka|inke|uska"
-    r"|uske|uski|unka|unke|ye|yeh|woh)\b|इसका|इसके|इसकी|उसका|उसके|उसकी|इनका|उनका|यह|वह",
+    r"\b(?:its|they|them|their|this|that|these|those|he|she|his|her|him|iska|iske|iski|inka|inke|uska"
+    r"|uske|uski|unka|unke|ye|yeh|woh)\b|(?-i:\b(?:it|It)\b)|इसका|इसके|इसकी|उसका|उसके|उसकी|इनका|उनका|यह|वह",
     re.IGNORECASE,
 )
 
@@ -53,6 +54,10 @@ def words(text: str) -> list[str]:
 def stem(word: str) -> str:
     if len(word) > 5 and word.endswith("ies"):
         return word[:-3]
+    if word.endswith("yses"):  # analyses -> analysis, as the singular is spelled
+        return word[:-4] + "ysis"
+    if word.endswith(("sses", "xes", "zes", "ches", "shes")):  # classes, watches, boxes
+        return word[:-2]
     if len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is")):
         return word[:-1]
     return word

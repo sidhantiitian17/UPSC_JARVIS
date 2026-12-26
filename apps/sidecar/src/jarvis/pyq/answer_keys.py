@@ -67,12 +67,15 @@ def _add(rows: dict[int, str], number: int, letter: str) -> None:
 
 def parse_csv(text: str, paper: str) -> dict[int, str]:
     rows: dict[int, str] = {}
+    seen_row = False
     for i, row in enumerate(csv.reader(StringIO(text.lstrip("\ufeff")))):
         cells = [c.strip() for c in row]
         if not any(cells):
             continue
-        if i == 0 and not cells[0].isdecimal():
-            continue  # heading
+        if not seen_row and not cells[0].isdecimal():
+            seen_row = True
+            continue  # heading, possibly after blank lines
+        seen_row = True
         if len(cells) != 2 or not cells[0].isdecimal():
             raise PyqError(f"Line {i + 1} must be a question number and one answer.")
         letter = cells[1].lower()
@@ -165,7 +168,12 @@ def _skip_reason(q: dict | None, letter: str, key: dict) -> str | None:
 
 
 def _plan(conn: sqlite3.Connection, key: dict) -> tuple[dict, list[tuple[dict, str]]]:
-    questions = {q["number"]: q for q in open_prelims(conn, key["year"], key["paper"], every_status=True)}
+    listed = open_prelims(conn, key["year"], key["paper"], every_status=True)
+    questions = {q["number"]: q for q in listed}
+    counts: dict[int, int] = {}
+    for q in listed:
+        counts[q["number"]] = counts.get(q["number"], 0) + 1
+    duplicates = {n for n, c in counts.items() if c > 1}
     record = _record(conn, key["year"], key["paper"])
     if record and (record["series"], record["url"], record["sha256"]) != (
         key["series"],
@@ -178,13 +186,15 @@ def _plan(conn: sqlite3.Connection, key: dict) -> tuple[dict, list[tuple[dict, s
         q = questions.get(number)
         if letter == DROPPED:
             dropped.append(number)
+        elif number in duplicates:
+            skipped.append({"number": number, "reason": "more than one question has this number"})
         elif reason := _skip_reason(q, letter, key):
             skipped.append({"number": number, "reason": reason})
         elif q["answer"] == letter:
             already += 1
         else:
             todo.append((q, letter))
-    seen = [[q["id"], question_revision(q)] for _, q in sorted(questions.items())]
+    seen = [[q["id"], question_revision(q)] for q in sorted(listed, key=lambda q: (q["number"], q["id"]))]
     token = hashlib.sha256(
         json.dumps(
             [

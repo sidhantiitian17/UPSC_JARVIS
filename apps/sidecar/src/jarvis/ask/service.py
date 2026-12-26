@@ -95,6 +95,73 @@ def _digest(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def _whole(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _clean(result: object) -> dict:
+    """A saved result in the shape _view reads. Anything damaged or from an older shape
+    degrades to an unreadable turn instead of breaking the whole chat on open."""
+    if not isinstance(result, dict):
+        result = {}
+    passages = (
+        [
+            {"chunk_id": p["chunk_id"], "digest": p["digest"]}
+            for p in result.get("passages", [])
+            if isinstance(p, dict) and _whole(p.get("chunk_id")) and isinstance(p.get("digest"), str)
+        ]
+        if isinstance(result.get("passages"), list)
+        else []
+    )
+    sentences = (
+        [
+            {"text": s["text"], "passage": s["passage"], "start": s["start"], "end": s["end"]}
+            for s in result.get("sentences", [])
+            if isinstance(s, dict)
+            and isinstance(s.get("text"), str)
+            and _whole(s.get("passage"))
+            and _whole(s.get("start"))
+            and _whole(s.get("end"))
+        ]
+        if isinstance(result.get("sentences"), list)
+        else []
+    )
+    status = result.get("status")
+    readable = status in ("answered", "passages", "not_in_books")
+    return {
+        "status": status if readable else "not_in_books",
+        "terms": [t for t in result.get("terms", []) if isinstance(t, str)]
+        if isinstance(result.get("terms"), list)
+        else [],
+        "passages": passages,
+        "sentences": sentences,
+        "syllabus": [s for s in result.get("syllabus", []) if isinstance(s, str)]
+        if isinstance(result.get("syllabus"), list)
+        else [],
+        "headlines": [
+            [h[0], h[1]]
+            for h in result.get("headlines", [])
+            if isinstance(h, list) and len(h) == 2 and all(isinstance(x, str) for x in h)
+        ]
+        if isinstance(result.get("headlines"), list)
+        else [],
+        "notice": result.get("notice")
+        if isinstance(result.get("notice"), str)
+        else None
+        if readable
+        else "This saved answer could not be read, so it is not shown.",
+        "dropped": result["dropped"] if _whole(result.get("dropped")) and result["dropped"] >= 0 else 0,
+        "model": result.get("model") if isinstance(result.get("model"), str) else None,
+    }
+
+
+def _parse(raw: str) -> dict:
+    try:
+        return _clean(json.loads(raw))
+    except (ValueError, TypeError, RecursionError):
+        return _clean(None)
+
+
 def _related(conn: sqlite3.Connection, result: dict) -> list[AskRelated]:
     out = []
     for node_id in result["syllabus"]:
@@ -121,7 +188,14 @@ def _related(conn: sqlite3.Connection, result: dict) -> list[AskRelated]:
                     kind="headline", title=row["title"], detail=f"Headline · {row['published_at'][:10]}"
                 )
             )
-    return out
+    # The same headline from two sources, or two syllabus nodes with one title, is one row.
+    seen, unique = set(), []
+    for item in out:
+        key = (item.kind, item.title, item.detail)
+        if key not in seen:
+            seen.add(key)
+            unique.append(item)
+    return unique
 
 
 def _indexed_citation(row: dict) -> ComparedPassage | None:
@@ -153,6 +227,7 @@ def _saved_passage(row: dict) -> dict:
 
 def _view(conn: sqlite3.Connection, turn: dict, result: dict) -> AskTurn:
     """Read every cited passage again; what no longer matches its stored digest is left out."""
+    result = _clean(result)
     now = search.read_passages(conn, [p["chunk_id"] for p in result["passages"]])
     passages: dict[int, AskPassage] = {}
     for place, ref in enumerate(result["passages"]):
@@ -182,14 +257,17 @@ def _view(conn: sqlite3.Connection, turn: dict, result: dict) -> AskTurn:
             quote=passages[s["passage"]].text[s["start"] : s["end"]],
         )
         for s in result["sentences"]
-        if s["passage"] in passages
+        if s["passage"] in passages and 0 <= s["start"] < s["end"] <= len(passages[s["passage"]].text)
     ]
     status: Status = result["status"]
-    if sentences and conn.execute(
-        "select 1 from platform_report r join ask_turn t on t.id=r.target where r.kind='answer' "
-        "and json_extract(t.result_json,'$.sentences')=json(?)",
-        (json.dumps(result["sentences"]),),
-    ).fetchone():
+    if (
+        sentences
+        and conn.execute(
+            "select 1 from platform_report r join ask_turn t on t.id=r.target where r.kind='answer' "
+            "and json_valid(t.result_json) and json_extract(t.result_json,'$.sentences')=json(?)",
+            (json.dumps(result["sentences"]),),
+        ).fetchone()
+    ):
         sentences = []
     if status == "answered" and not sentences:
         status = "passages"
@@ -208,7 +286,7 @@ def _view(conn: sqlite3.Connection, turn: dict, result: dict) -> AskTurn:
 
 def _row(conn: sqlite3.Connection, row: sqlite3.Row) -> AskTurn:
     turn = {key: row[key] for key in ("id", "chat_id", "question", "asked_at")}
-    return _view(conn, turn, json.loads(row["result_json"]))
+    return _view(conn, turn, _parse(row["result_json"]))
 
 
 def _start(conn: sqlite3.Connection, question: str, chat_id: str | None) -> tuple[dict, dict, list[str]]:
@@ -220,7 +298,7 @@ def _start(conn: sqlite3.Connection, question: str, chat_id: str | None) -> tupl
             raise AskError(404, "That chat was deleted. Start a new one.")
         if len(rows) >= MAX_TURNS:
             raise AskError(409, "This chat is full. Start a new one.")
-    terms = json.loads(rows[-1]["result_json"])["terms"] if rows else []
+    terms = _parse(rows[-1]["result_json"])["terms"] if rows else []
     found = search.find(conn, question, terms)
     texts = [p["text"] for p in found.passages]
     result = {

@@ -369,14 +369,19 @@ def add_unconfirmed(conn: sqlite3.Connection, found: list[tuple[str, str, str]],
         if ident not in known:
             known.add(ident)
             fresh.append(InboxNotice(id=ident, title=title, kind=_kind(label), url=url, first_seen=seen))
-    if fresh:
+    if fresh or len(saved) > MAX_INBOX:
         # Rows still on the page stay, so an opened notice cannot fall off and return as new.
-        listed = {hashlib.sha256(_canonical(["upsc-inbox-v1", url])).hexdigest() for _, url, _ in found}
-        rows = fresh + saved
-        kept = [row for row in rows if row.id in listed]
-        gone = [row for row in rows if row.id not in listed]
-        _save_inbox(conn, kept + gone[: max(0, MAX_INBOX - len(kept))])
-    return len(fresh)
+        # A long page (up to 250 links) must not break the inbox cap: page order wins.
+        listed = list(dict.fromkeys(
+            hashlib.sha256(_canonical(["upsc-inbox-v1", url])).hexdigest() for _, url, _ in found
+        ))
+        by_id = {row.id: row for row in fresh + saved}
+        kept = [by_id[ident] for ident in listed if ident in by_id]
+        gone = [row for row in saved if row.id not in set(listed)]
+        stored = (kept + gone)[:MAX_INBOX]
+        _save_inbox(conn, stored)
+        return sum(row.id in {item.id for item in fresh} for row in stored)
+    return 0
 
 
 def mark_opened(conn: sqlite3.Connection, ident: str) -> None:

@@ -75,7 +75,9 @@ def change(conn: sqlite3.Connection, action: PersonalAction, now: datetime) -> P
     if saved.active:
         return saved
     report, train, test = calibration.cohorts(conn, now)
-    result = PersonalSchedule(cards=report.distinct_cards)
+    # distinct_cards is None when the history scan hit its cap; that path
+    # must abstain with the reason below, not fail validation.
+    result = PersonalSchedule(cards=report.distinct_cards or 0)
     if report.metrics is None or len(train) < 700 or len(test) < 300:
         result.reason = (
             "History exceeds scan limit"

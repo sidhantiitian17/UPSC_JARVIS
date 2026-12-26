@@ -163,6 +163,9 @@ def read(conn: sqlite3.Connection, day: date, notice: str | None = None) -> Dail
     row = conn.execute("select * from ca_daily_quiz where day=?", (day.isoformat(),)).fetchone()
     if row is None:
         return None
+    # Answers must carry this exact id; an unreadable one would strand the quiz.
+    if not isinstance(row["quiz_id"], str) or not re.fullmatch(r"[a-f0-9]{32}", row["quiz_id"]):
+        return None
     try:
         questions = _QUESTIONS.validate_json(row["questions_json"])
         if any(

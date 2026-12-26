@@ -56,6 +56,47 @@ _NEGATION = re.compile(
 )
 _NAME = re.compile(r"\b[A-Z][\w’'-]+")
 _PLAIN = str.maketrans("“”„‘’‐‑–—", '"""\'\'----')
+# Capitalised only because they open the sentence, so they are not names to check.
+_OPENERS = frozenset(
+    "a an as at by for from he in it its on she that the these they this those with "
+    "according additionally finally hence however meanwhile overall similarly therefore thus".split()
+)
+# Spelled-out numbers count as numbers: "thirty days" is not backed by a quote saying 14.
+# "one" and "first" are left out; they are as often grammar as quantity.
+_NUMBER_WORDS = {
+    word: str(value)
+    for value, word in enumerate(
+        "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
+        "fifteen sixteen seventeen eighteen nineteen".split()
+    )
+    if word != "one"
+}
+_NUMBER_WORDS |= {
+    word: str(value)
+    for value, word in zip(
+        range(20, 100, 10),
+        "twenty thirty forty fifty sixty seventy eighty ninety".split(),
+        strict=True,
+    )
+}
+_NUMBER_WORDS |= {
+    word: str(value)
+    for value, word in enumerate(
+        "second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth".split(), 2
+    )
+}
+# Scale words must appear as themselves; their value depends on what they multiply.
+_SCALE_WORDS = frozenset("hundred thousand million billion lakh crore half double twice".split())
+
+
+def _numbers(text: str) -> set[str]:
+    found = {number.replace(",", "") for number in _NUMBER.findall(text)}
+    for word in words(text):
+        if word in _NUMBER_WORDS:
+            found.add(_NUMBER_WORDS[word])
+        elif word in _SCALE_WORDS:
+            found.add(word)
+    return found
 
 
 def build_messages(question: str, earlier: list[dict], passages: list[str]) -> list[Message]:
@@ -78,14 +119,17 @@ def locate(quote: str, text: str) -> tuple[int, int] | None:
 
 def supported(sentence: str, quote: str, passage: str) -> bool:
     inside = set(words(quote))
-    if not set(_NUMBER.findall(sentence)) <= set(_NUMBER.findall(quote)):
+    if not _numbers(sentence) <= _numbers(quote):
         return False
     if bool(_NEGATION.search(sentence.casefold())) != bool(_NEGATION.search(quote.casefold())):
         return False
-    around = set(words(passage))
-    names = [m.group() for m in _NAME.finditer(sentence) if m.start() > 0]
-    if any(not held(word, around) for name in names for word in words(name) if len(word) > 1):
-        return False
+    # Every name must stand in the quote itself, including one that opens the sentence;
+    # a name elsewhere in the passage does not back this sentence.
+    for match in _NAME.finditer(sentence):
+        for word in words(match.group()):
+            if len(word) > 1 and not held(word, inside):
+                if not (match.start() == 0 and word in _OPENERS):
+                    return False
     said = content(sentence)
     return bool(said) and sum(held(w, inside) for w in said) >= MIN_SHARED * len(said)
 
