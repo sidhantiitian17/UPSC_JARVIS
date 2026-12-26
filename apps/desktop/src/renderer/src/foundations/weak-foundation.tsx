@@ -135,7 +135,9 @@ function Result({ source, id, onOpenPage }: Props): React.JSX.Element | null {
                     </Button>
                   </>
                 ) : (
-                  <p className="text-muted">No book in your library covers “{topic.title}” yet.</p>
+                  <p className="text-muted">
+                    No matching passage was found in your books for “{topic.title}”.
+                  </p>
                 )}
               </div>
             ))}

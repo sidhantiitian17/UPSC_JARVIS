@@ -68,7 +68,7 @@ Feature: Weak-foundation finder
   Scenario: What to read first
     Then the first one or two topics show a passage from the owner's own books, preferring pages of a session
     tagged with that topic
-    And when no passage fits well enough it says that no book in the library covers it yet
+    And when no passage fits well enough it says that no matching passage was found in the owner's books
 
   # Never a hint
   Scenario Outline: Nothing is shown before a wrong answer

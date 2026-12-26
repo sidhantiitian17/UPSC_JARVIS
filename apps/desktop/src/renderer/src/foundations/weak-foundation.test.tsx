@@ -133,7 +133,7 @@ it('says when the wider topic was counted, when nothing was, and when no book co
   expect(screen.getByText(/You added this link/)).toBeInTheDocument()
   expect(screen.getByText(/No answers in the last 90 days/)).toBeInTheDocument()
   expect(
-    screen.getByText(/No book in your library covers “Structure of Parliament” yet/)
+    screen.getByText(/No matching passage was found in your books for “Structure of Parliament”/)
   ).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Not related/ })).toBeNull()
 })
