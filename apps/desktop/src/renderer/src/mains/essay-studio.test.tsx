@@ -53,6 +53,8 @@ it('shows owner-authored map and explicit structural review; changing notes clea
   await user.type(screen.getByLabelText('Thesis'), ' changed')
   expect(screen.queryByRole('region', { name: 'Structural self-review' })).not.toBeInTheDocument()
   expect(api).toHaveBeenCalledTimes(3)
+  // Previewing and typing never save: zero PUTs in the whole essay flow.
+  expect(vi.mocked(api).mock.calls.filter((call) => call[0] === 'PUT')).toHaveLength(0)
 })
 
 it('explicitly checks selected opinion revision and never shows a pending source quote', async () => {

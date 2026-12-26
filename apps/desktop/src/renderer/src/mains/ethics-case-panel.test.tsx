@@ -37,6 +37,8 @@ it('requires exact owner consent and resets self-checks when a case changes', as
   const save = screen.getByRole('button', { name: 'Save private ethics case' })
   expect(save).toBeDisabled()
   expect(api).toHaveBeenCalledTimes(1)
+  // Typing the case and answering the self-check rubric writes nothing yet.
+  expect(vi.mocked(api).mock.calls.filter((call) => call[0] === 'PUT')).toHaveLength(0)
   await user.selectOptions(check, 'false')
   await user.click(permission)
   await user.click(save)
