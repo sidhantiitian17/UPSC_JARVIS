@@ -123,11 +123,31 @@ Open: the real server, a real call, Windows, and the Hindi text of this screen.
 Five invented, photo-like people in 3D (`interview/room/lifelike-stage.ts`, Three.js). Each head is a relief that
 turns on the neck, and over it a face that moves between photographed mouth shapes. The pictures were made for
 this app with an openly licensed picture model; `interview/room/lifelike/README.md` says how. The room says on
-screen that the people are made by AI. Three.js and the pictures (3.5 MB together) are in one file that loads only
+screen that the people are made by AI. Three.js, the pictures and the clips of WU-P09-484 (7 MB together) are in one file that loads only
 when the room opens and need no network. Without 3D, or when the driver takes it away, the drawn panel of
 WU-P09-480 takes over. Verify with the Vitest suites under `interview/room` and `e2e/interview-room-smoke.mjs`,
-once as it is and once with `ROOM_3D=1`. Known limits: shoulders and hands stay still, and the lips follow the words
+once as it is and once with `ROOM_3D=1`. Known limits: the lips follow the words
 and not the voice. Open: a real graphics card, Windows.
+
+### WU-P09-482 — The interviewer changes voice silently (ready-for-review)
+
+The rules sent with every setup now say: one voice per member, changed without a word; a turn begins with the
+question; no member number, name, role, voice or stage direction aloud; one short greeting by the chair. The owner
+heard such remarks on a real call. Verify with `pytest tests/test_interview_room.py`. Open: a call with these rules.
+
+### WU-P09-483 — A second "Prepare interview" keeps the last one (ready-for-review)
+
+A new setup removes the old interview on the server, so a second press could lose a result nobody had saved. The app
+now first asks the server for a result and for a begun interview, and refuses with a plain reason while one is there.
+A setup nobody used is replaced as before, and a result already saved here holds nothing back. The protocol stays.
+
+### WU-P09-484 — Small acts in the panel room (ready-for-review)
+
+Now and then a member who is not asking does something small: Member 2 writes a note, the Chairperson reads a page,
+others move a hand. One at a time, at uneven moments, mostly notes while the candidate answers, never the member who
+asks (they return at once when their turn comes), and none with reduced motion. Each act is a short clip that begins
+and ends with the room's own picture (`acts.ts`, `lifelike-act.ts`). The drawn panel has none. Verify with the Vitest
+suites `acts` and `lifelike-act`.
 
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.
