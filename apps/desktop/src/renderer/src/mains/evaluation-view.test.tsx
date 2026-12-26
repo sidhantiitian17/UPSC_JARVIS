@@ -182,7 +182,7 @@ it('checks an essay from a finished paper, then deletes it after a second press'
   const found = await screen.findByRole('list', { name: 'Essays from finished papers' })
   await owner.click(within(found).getByRole('button', { name: /Rivers/ }))
   expect(screen.getByLabelText('Your essay')).toHaveValue(essay.answer)
-  await owner.click(screen.getByRole('button', { name: 'Check essay' }))
+  await owner.click(screen.getByRole('button', { name: 'Save and check essay' }))
   expect(api).toHaveBeenCalledWith('POST', '/mains/evaluations/essays', {
     prompt: 'Rivers',
     answer: essay.answer
