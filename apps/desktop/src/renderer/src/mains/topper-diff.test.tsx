@@ -110,3 +110,60 @@ it('reads a copy with local OCR as an unsaved suggestion, saving only on explici
     confirm: true
   })
 })
+
+it("never saves one copy's annotation onto the copy that was just read with OCR", async () => {
+  const puts: { path: string; body?: unknown }[] = []
+  const a = { ...copy, id: 3, title: 'a.pdf', annotation: 'note about A' }
+  const b = {
+    ...copy,
+    id: 4,
+    title: 'b.png',
+    kind: 'png',
+    has_reference_text: false,
+    annotation: 'note about B'
+  }
+  const api = vi.fn(async (req: { method: string; path: string; body?: unknown }) => {
+    if (req.method === 'GET') return { status: 200, body: { copies: [a, b] } }
+    if (req.path.endsWith('/diff'))
+      return {
+        status: 200,
+        body: {
+          copy_id: 3,
+          attempt_id: 12,
+          attempt_revision: 2,
+          paragraphs: [],
+          counts: {
+            mine_paragraphs: 0,
+            reference_paragraphs: 0,
+            mine_words: 0,
+            reference_words: 0,
+            mine_only_words: 0,
+            reference_only_words: 0
+          },
+          note: 'Differences for copy A.'
+        }
+      }
+    if (req.path.endsWith('/ocr-preview')) return { status: 200, body: { text: 'Read from B.' } }
+    if (req.method === 'PUT') puts.push(req)
+    return { status: 200, body: {} }
+  })
+  ;(window as unknown as { jarvis: unknown }).jarvis = { api }
+  const user = userEvent.setup()
+  render(<TopperDiff attempt={{ id: 12, revision: 2, status: 'submitted' }} />)
+  await user.click(screen.getByRole('button', { name: /Topper diff/ }))
+  const compare = await screen.findAllByRole('button', { name: /Compare paragraphs/ })
+  await user.click(compare[0])
+  expect(await screen.findByText('Differences for copy A.')).toBeTruthy()
+  const read = screen.getAllByRole('button', { name: /local OCR/ })
+  await user.click(read[read.length - 1])
+  expect(screen.getByLabelText(/Saved private annotation/)).toHaveValue('note about B')
+  expect(screen.queryByText('Differences for copy A.')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Save annotation' }))
+  expect(puts).toEqual([
+    {
+      method: 'PUT',
+      path: '/mains/topper-copies/4/annotation',
+      body: { attempt_id: 12, annotation: 'note about B' }
+    }
+  ])
+})

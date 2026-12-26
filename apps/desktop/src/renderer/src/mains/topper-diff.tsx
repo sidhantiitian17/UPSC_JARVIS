@@ -188,6 +188,9 @@ export function TopperDiff({
                           `/mains/topper-copies/${copy.id}/ocr-preview`
                         )
                         setSelected(copy.id)
+                        // The note box and the diff must belong to the copy now selected.
+                        setAnnotation(copy.annotation ?? '')
+                        setDiff(null)
                         setOcrCopyId(copy.id)
                         setOcrText(suggestion.text)
                       })
