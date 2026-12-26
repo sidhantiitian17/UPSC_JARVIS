@@ -1,0 +1,8 @@
+{
+  "sha256": "0acc774c3ea7e7e63da8d3dc9bb53a21704b2ed50976fe70c3acc0f3bc036a5b",
+  "tables": [
+    "reader_line",
+    "subject_shelf",
+    "subject_shelf_book"
+  ]
+}

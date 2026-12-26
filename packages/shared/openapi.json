@@ -1597,6 +1597,39 @@
         "title": "AnswerPageSuggestion",
         "type": "object"
       },
+      "AnswerPoint": {
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "document_id",
+          "title",
+          "page",
+          "quote"
+        ],
+        "title": "AnswerPoint",
+        "type": "object"
+      },
       "AppMinutes": {
         "properties": {
           "app": {
@@ -3286,6 +3319,66 @@
           "page"
         ],
         "title": "BookPage",
+        "type": "object"
+      },
+      "BookPassage": {
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "title",
+          "page",
+          "text"
+        ],
+        "title": "BookPassage",
+        "type": "object"
+      },
+      "BookPlaces": {
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/TopicPlace"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "found",
+              "guess",
+              "not_found",
+              "no_text"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "status",
+          "places"
+        ],
+        "title": "BookPlaces",
         "type": "object"
       },
       "BookRemoved": {
@@ -15312,6 +15405,108 @@
         "title": "LikelyQuestions",
         "type": "object"
       },
+      "LineDeleteIn": {
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "LineDeleteIn",
+        "type": "object"
+      },
+      "LineDoneIn": {
+        "additionalProperties": false,
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "done"
+        ],
+        "title": "LineDoneIn",
+        "type": "object"
+      },
+      "LineIn": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AnswerPoint"
+            },
+            "maxItems": 8,
+            "title": "Answer",
+            "type": "array"
+          },
+          "book_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Book Sha256",
+            "type": "string"
+          },
+          "document_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "bookmark",
+              "doubt"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "occurrence": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Occurrence",
+            "type": "integer"
+          },
+          "page": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "question": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Question",
+            "type": "string"
+          },
+          "quote": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Quote",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "book_sha256",
+          "page",
+          "quote",
+          "occurrence",
+          "kind"
+        ],
+        "title": "LineIn",
+        "type": "object"
+      },
       "LineQuestions": {
         "properties": {
           "field": {
@@ -22136,6 +22331,42 @@
         "title": "PlaceView",
         "type": "object"
       },
+      "PlacesIn": {
+        "additionalProperties": false,
+        "properties": {
+          "book_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Book Id",
+            "type": "integer"
+          },
+          "document_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "focus": {
+            "default": "",
+            "maxLength": 3000,
+            "title": "Focus",
+            "type": "string"
+          },
+          "page": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "document_id",
+          "page",
+          "book_id"
+        ],
+        "title": "PlacesIn",
+        "type": "object"
+      },
       "PlacesOut": {
         "properties": {
           "items": {
@@ -24745,6 +24976,81 @@
           "note"
         ],
         "title": "ReaderHighlight",
+        "type": "object"
+      },
+      "ReaderLine": {
+        "properties": {
+          "answer": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerPoint"
+            },
+            "title": "Answer",
+            "type": "array"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "bookmark",
+              "doubt"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "occurrence": {
+            "title": "Occurrence",
+            "type": "integer"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "document_id",
+          "title",
+          "page",
+          "quote",
+          "occurrence",
+          "kind",
+          "question",
+          "answer",
+          "done",
+          "created_at"
+        ],
+        "title": "ReaderLine",
         "type": "object"
       },
       "ReadingDelete": {
@@ -30702,6 +31008,82 @@
         "title": "SetupRevision",
         "type": "object"
       },
+      "Shelf": {
+        "properties": {
+          "books": {
+            "items": {
+              "$ref": "#/components/schemas/ShelfBook"
+            },
+            "title": "Books",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "books"
+        ],
+        "title": "Shelf",
+        "type": "object"
+      },
+      "ShelfBook": {
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "has_text": {
+            "title": "Has Text",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "title",
+          "has_text"
+        ],
+        "title": "ShelfBook",
+        "type": "object"
+      },
+      "ShelfIn": {
+        "additionalProperties": false,
+        "properties": {
+          "document_ids": {
+            "items": {
+              "maximum": 9.223372036854776e+18,
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 12,
+            "title": "Document Ids",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "document_ids"
+        ],
+        "title": "ShelfIn",
+        "type": "object"
+      },
       "Signal": {
         "properties": {
           "enough_data": {
@@ -32684,6 +33066,119 @@
           "minutes"
         ],
         "title": "SubjectAllocation",
+        "type": "object"
+      },
+      "SubjectAnswer": {
+        "properties": {
+          "dropped": {
+            "title": "Dropped",
+            "type": "integer"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice"
+          },
+          "passages": {
+            "items": {
+              "$ref": "#/components/schemas/BookPassage"
+            },
+            "title": "Passages",
+            "type": "array"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerPoint"
+            },
+            "title": "Points",
+            "type": "array"
+          }
+        },
+        "required": [
+          "points",
+          "passages",
+          "missing",
+          "notice",
+          "dropped",
+          "model"
+        ],
+        "title": "SubjectAnswer",
+        "type": "object"
+      },
+      "SubjectAskIn": {
+        "additionalProperties": false,
+        "properties": {
+          "book_ids": {
+            "items": {
+              "maximum": 9.223372036854776e+18,
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 11,
+            "title": "Book Ids",
+            "type": "array"
+          },
+          "document_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "focus": {
+            "default": "",
+            "maxLength": 3000,
+            "title": "Focus",
+            "type": "string"
+          },
+          "line": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Line",
+            "type": "string"
+          },
+          "page": {
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "question": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "page",
+          "book_ids"
+        ],
+        "title": "SubjectAskIn",
         "type": "object"
       },
       "SubjectOut": {
@@ -34957,6 +35452,29 @@
           "language"
         ],
         "title": "TopicIn",
+        "type": "object"
+      },
+      "TopicPlace": {
+        "properties": {
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "paragraph": {
+            "title": "Paragraph",
+            "type": "string"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "words",
+          "paragraph"
+        ],
+        "title": "TopicPlace",
         "type": "object"
       },
       "TopicRecoveryCommitted": {
@@ -65203,6 +65721,432 @@
         "summary": "Discard One",
         "tags": [
           "study-ai"
+        ]
+      }
+    },
+    "/subject-books": {
+      "get": {
+        "operationId": "list_subject_books_subject_books_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Shelf"
+                  },
+                  "title": "Response List Subject Books Subject Books Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Subject Books",
+        "tags": [
+          "subject books"
+        ]
+      },
+      "post": {
+        "operationId": "add_subject_subject_books_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShelfIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Shelf"
+                  },
+                  "title": "Response Add Subject Subject Books Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Subject",
+        "tags": [
+          "subject books"
+        ]
+      }
+    },
+    "/subject-books/ask": {
+      "post": {
+        "operationId": "ask_subject_books_subject_books_ask_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubjectAskIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubjectAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask Subject Books",
+        "tags": [
+          "subject books"
+        ]
+      }
+    },
+    "/subject-books/lines": {
+      "get": {
+        "operationId": "list_lines_subject_books_lines_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReaderLine"
+                  },
+                  "title": "Response List Lines Subject Books Lines Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Lines",
+        "tags": [
+          "subject books"
+        ]
+      },
+      "post": {
+        "operationId": "add_line_subject_books_lines_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReaderLine"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Line",
+        "tags": [
+          "subject books"
+        ]
+      }
+    },
+    "/subject-books/lines/{line_id}": {
+      "delete": {
+        "operationId": "delete_line_subject_books_lines__line_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Line Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineDeleteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReaderLine"
+                  },
+                  "title": "Response Delete Line Subject Books Lines  Line Id  Delete",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Line",
+        "tags": [
+          "subject books"
+        ]
+      },
+      "put": {
+        "operationId": "mark_line_subject_books_lines__line_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Line Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineDoneIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReaderLine"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Line",
+        "tags": [
+          "subject books"
+        ]
+      }
+    },
+    "/subject-books/places": {
+      "post": {
+        "operationId": "same_topic_places_subject_books_places_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlacesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookPlaces"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Same Topic Places",
+        "tags": [
+          "subject books"
+        ]
+      }
+    },
+    "/subject-books/{shelf_id}": {
+      "delete": {
+        "operationId": "delete_subject_subject_books__shelf_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shelf_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Shelf Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Shelf"
+                  },
+                  "title": "Response Delete Subject Subject Books  Shelf Id  Delete",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Subject",
+        "tags": [
+          "subject books"
+        ]
+      },
+      "put": {
+        "operationId": "change_subject_subject_books__shelf_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shelf_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Shelf Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShelfIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Shelf"
+                  },
+                  "title": "Response Change Subject Subject Books  Shelf Id  Put",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Subject",
+        "tags": [
+          "subject books"
         ]
       }
     },

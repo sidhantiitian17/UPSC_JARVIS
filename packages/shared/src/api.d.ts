@@ -7903,6 +7903,112 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/subject-books": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Subject Books */
+        get: operations["list_subject_books_subject_books_get"];
+        put?: never;
+        /** Add Subject */
+        post: operations["add_subject_subject_books_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subject-books/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask Subject Books */
+        post: operations["ask_subject_books_subject_books_ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subject-books/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Lines */
+        get: operations["list_lines_subject_books_lines_get"];
+        put?: never;
+        /** Add Line */
+        post: operations["add_line_subject_books_lines_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subject-books/lines/{line_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mark Line */
+        put: operations["mark_line_subject_books_lines__line_id__put"];
+        post?: never;
+        /** Delete Line */
+        delete: operations["delete_line_subject_books_lines__line_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subject-books/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Same Topic Places */
+        post: operations["same_topic_places_subject_books_places_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subject-books/{shelf_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Subject */
+        put: operations["change_subject_subject_books__shelf_id__put"];
+        post?: never;
+        /** Delete Subject */
+        delete: operations["delete_subject_subject_books__shelf_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/syllabus/custom-optional": {
         parameters: {
             query?: never;
@@ -9237,6 +9343,19 @@ export interface components {
             /** Width */
             width: number;
         };
+        /** AnswerPoint */
+        AnswerPoint: {
+            /** Document Id */
+            document_id: number;
+            /** Page */
+            page: number;
+            /** Quote */
+            quote: string;
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
+        };
         /** AppMinutes */
         AppMinutes: {
             /** App */
@@ -9849,6 +9968,29 @@ export interface components {
             page: number;
             /** Title */
             title: string;
+        };
+        /** BookPassage */
+        BookPassage: {
+            /** Document Id */
+            document_id: number;
+            /** Page */
+            page: number;
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
+        };
+        /** BookPlaces */
+        BookPlaces: {
+            /** Document Id */
+            document_id: number;
+            /** Places */
+            places: components["schemas"]["TopicPlace"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "found" | "guess" | "not_found" | "no_text";
         };
         /** BookRemoved */
         BookRemoved: {
@@ -14179,6 +14321,46 @@ export interface components {
              */
             note: string | null;
         };
+        /** LineDeleteIn */
+        LineDeleteIn: {
+            /** Version */
+            version: number;
+        };
+        /** LineDoneIn */
+        LineDoneIn: {
+            /** Done */
+            done: boolean;
+            /** Version */
+            version: number;
+        };
+        /** LineIn */
+        LineIn: {
+            /**
+             * Answer
+             * @default []
+             */
+            answer: components["schemas"]["AnswerPoint"][];
+            /** Book Sha256 */
+            book_sha256: string;
+            /** Document Id */
+            document_id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "bookmark" | "doubt";
+            /** Occurrence */
+            occurrence: number;
+            /** Page */
+            page: number;
+            /**
+             * Question
+             * @default
+             */
+            question: string;
+            /** Quote */
+            quote: string;
+        };
         /** LineQuestions */
         LineQuestions: {
             /**
@@ -16544,6 +16726,20 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** PlacesIn */
+        PlacesIn: {
+            /** Book Id */
+            book_id: number;
+            /** Document Id */
+            document_id: number;
+            /**
+             * Focus
+             * @default
+             */
+            focus: string;
+            /** Page */
+            page: number;
+        };
         /** PlacesOut */
         PlacesOut: {
             /** Items */
@@ -17465,6 +17661,36 @@ export interface components {
             page: number;
             /** Quote */
             quote: string;
+            /** Version */
+            version: number;
+        };
+        /** ReaderLine */
+        ReaderLine: {
+            /** Answer */
+            answer: components["schemas"]["AnswerPoint"][];
+            /** Created At */
+            created_at: string;
+            /** Document Id */
+            document_id: number;
+            /** Done */
+            done: boolean;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "bookmark" | "doubt";
+            /** Occurrence */
+            occurrence: number;
+            /** Page */
+            page: number;
+            /** Question */
+            question: string;
+            /** Quote */
+            quote: string;
+            /** Title */
+            title: string;
             /** Version */
             version: number;
         };
@@ -19527,6 +19753,31 @@ export interface components {
             /** Revision */
             revision: string;
         };
+        /** Shelf */
+        Shelf: {
+            /** Books */
+            books: components["schemas"]["ShelfBook"][];
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** ShelfBook */
+        ShelfBook: {
+            /** Document Id */
+            document_id: number;
+            /** Has Text */
+            has_text: boolean;
+            /** Title */
+            title: string;
+        };
+        /** ShelfIn */
+        ShelfIn: {
+            /** Document Ids */
+            document_ids: number[];
+            /** Name */
+            name: string;
+        };
         /** Signal */
         Signal: {
             /** Enough Data */
@@ -20166,6 +20417,45 @@ export interface components {
             subject_id: string;
             /** Title */
             title: string;
+        };
+        /** SubjectAnswer */
+        SubjectAnswer: {
+            /** Dropped */
+            dropped: number;
+            /** Missing */
+            missing: string[];
+            /** Model */
+            model: string | null;
+            /** Notice */
+            notice: string | null;
+            /** Passages */
+            passages: components["schemas"]["BookPassage"][];
+            /** Points */
+            points: components["schemas"]["AnswerPoint"][];
+        };
+        /** SubjectAskIn */
+        SubjectAskIn: {
+            /** Book Ids */
+            book_ids: number[];
+            /** Document Id */
+            document_id: number;
+            /**
+             * Focus
+             * @default
+             */
+            focus: string;
+            /**
+             * Line
+             * @default
+             */
+            line: string;
+            /** Page */
+            page: number;
+            /**
+             * Question
+             * @default
+             */
+            question: string;
         };
         /** SubjectOut */
         SubjectOut: {
@@ -20962,6 +21252,15 @@ export interface components {
             language: "en" | "hi";
             /** Topic Id */
             topic_id: string;
+        };
+        /** TopicPlace */
+        TopicPlace: {
+            /** Page */
+            page: number;
+            /** Paragraph */
+            paragraph: string;
+            /** Words */
+            words: string;
         };
         /** TopicRecoveryCommitted */
         TopicRecoveryCommitted: {
@@ -39675,6 +39974,314 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Discarded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_subject_books_subject_books_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shelf"][];
+                };
+            };
+        };
+    };
+    add_subject_subject_books_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShelfIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shelf"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_subject_books_subject_books_ask_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubjectAskIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubjectAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_lines_subject_books_lines_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReaderLine"][];
+                };
+            };
+        };
+    };
+    add_line_subject_books_lines_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReaderLine"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_line_subject_books_lines__line_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                line_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineDoneIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReaderLine"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_line_subject_books_lines__line_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                line_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineDeleteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReaderLine"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    same_topic_places_subject_books_places_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlacesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookPlaces"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_subject_subject_books__shelf_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shelf_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShelfIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shelf"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_subject_subject_books__shelf_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shelf_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shelf"][];
                 };
             };
             /** @description Validation Error */
