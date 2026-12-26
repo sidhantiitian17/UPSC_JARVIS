@@ -709,6 +709,12 @@ def tick(app, event="schedule", **ui):
     return app.call("POST", "/agent/tick", {"event": event, "ui": ui})
 
 
+def tip(app):
+    """The first suggestion of the day, then the AI tip that the window asks for on its own."""
+    wake = tick(app)
+    return app.call("POST", f"/agent/wake/tip?reason={wake['reason']}")["text"]
+
+
 def test_wakes_are_opt_in_once_per_reason_and_quiet_in_focus(app, monkeypatch):
     monkeypatch.setattr(service, "_now", lambda: at("10:00"))
     assert tick(app) is None
@@ -778,7 +784,7 @@ def test_daily_brief_uses_the_reserved_request_and_six_facts(app, monkeypatch):
     monkeypatch.setattr(service, "_now", lambda: at("10:00"))
     app.online(proactive=True)
     # Agent consent alone does not allow the recurring request.
-    assert tick(app)["ai_text"] is None and app.script.calls == []
+    assert tip(app) is None and app.script.calls == []
     app.state.conn.execute("delete from setting where key=?", (store.RUNTIME_KEY,))
     consent = app.call("GET", "/study-agent/proactive/consent")
     assert consent["worker_connected"] is False
@@ -794,10 +800,10 @@ def test_daily_brief_uses_the_reserved_request_and_six_facts(app, monkeypatch):
     )
     assert consent["worker_connected"] is True
     app.script.replies = ["Start with one review session."]
-    assert tick(app)["ai_text"] == "Start with one review session."
+    assert tip(app) == "Start with one review session."
     assert len(app.script.calls) == 1 and len(json.loads(app.script.calls[0][1])) == 6
     app.state.conn.execute("delete from setting where key=?", (store.RUNTIME_KEY,))
-    assert tick(app)["ai_text"] is None and len(app.script.calls) == 1  # one a day, whatever else resets
+    assert tip(app) is None and len(app.script.calls) == 1  # one a day, whatever else resets
 
 
 # --- Privacy and backup ---------------------------------------------------------------------------------
@@ -814,8 +820,7 @@ def test_a_slow_ai_tip_does_not_block_the_owner(app, monkeypatch):
         return "A tip"
 
     monkeypatch.setattr(service.engine, "daily_brief", slow_tip)
-    wake = tick(app)
-    assert during == ["done"] and wake["ai_text"] == "A tip"
+    assert tip(app) == "A tip" and during == ["done"]
 
 
 def test_conversation_stays_out_of_settings_and_caches_and_log_follows_the_ai_cache(app):
@@ -1192,9 +1197,8 @@ def test_proactive_brief_privacy_generation_is_checked_at_dispatch(app, monkeypa
         return original(self, *args, **kwargs)
 
     monkeypatch.setattr(llm_client.LLMClient, "_try", revoke_before_dispatch)
-    wake = tick(app)
-    assert app.script.calls == [] and app.view()["calls_today"] == 0
-    assert wake is None or wake["ai_text"] is None
+    text = tip(app)
+    assert app.script.calls == [] and app.view()["calls_today"] == 0 and text is None
 
 
 def test_agent_can_retry_with_fresh_scope_and_counts_both_calls(app, monkeypatch):
@@ -1226,9 +1230,8 @@ def test_recurring_online_brief_cannot_retry_its_once_a_day_claim(app, monkeypat
         },
     )
     app.script.replies = [ProviderError("unavailable", status=503), "Unexpected second daily request"]
-    wake = tick(app)
-    assert len(app.script.calls) == app.view()["calls_today"] == 1
-    assert wake["ai_text"] is None
+    text = tip(app)
+    assert len(app.script.calls) == app.view()["calls_today"] == 1 and text is None
 
 
 def test_retry_admission_charges_its_actual_next_day(app, monkeypatch):
@@ -1276,8 +1279,7 @@ def test_prior_day_recurring_reservation_cannot_dispatch_after_midnight(app, mon
 
     monkeypatch.setattr(llm_client.LLMClient, "_try", advance_before_try)
     app.script.replies = ["Unexpected prior-day tip"]
-    wake = tick(app)
-    assert app.script.calls == []
-    assert wake is None or wake["ai_text"] is None
+    text = tip(app)
+    assert app.script.calls == [] and text is None
     with app.state.lock:
         assert store.runtime(app.state.conn, current[0]).calls == 0

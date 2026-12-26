@@ -58,7 +58,8 @@ type AgentApi = {
   deleteChat: (id: string) => Promise<boolean>
   attach: (file: File) => Promise<boolean>
   detach: (file: ChatFile) => Promise<boolean>
-  dismissWake: () => void
+  /** Takes the suggestion down, and tells the assistant whether it was of use. */
+  dismissWake: (used?: boolean) => void
 }
 
 const nothing = async (): Promise<boolean> => false
@@ -123,6 +124,20 @@ const base64Of = (file: File): Promise<string> =>
 const screenOf = (path: string): ScreenId | null =>
   SCREENS.find((id) => path === `/${id}` || path.startsWith(`/${id}/`)) ?? null
 
+/** The card is already up; a slow or silent AI only means that it stays without a tip. */
+async function addTip(
+  wake: AgentWake,
+  setWake: React.Dispatch<React.SetStateAction<AgentWake | null>>
+): Promise<void> {
+  try {
+    const path = `/agent/wake/tip?reason=${encodeURIComponent(wake.reason)}`
+    const { text } = await api<{ text: string | null }>('POST', path)
+    if (text) setWake((now) => (now === wake ? { ...wake, ai_text: text } : now))
+  } catch {
+    // No tip, the suggestion stands on its own.
+  }
+}
+
 export function AgentProvider({ children }: { children: React.ReactNode }): React.JSX.Element {
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -157,7 +172,11 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
     return {
       screen,
       timer: now.state.status,
-      timer_kind: now.state.status === 'idle' ? null : now.state.kind
+      timer_kind: now.state.status === 'idle' ? null : now.state.kind,
+      ...(now.state.status === 'expired' &&
+        now.state.endedAt !== undefined && {
+          timer_ended_at: new Date(now.state.endedAt).toISOString()
+        })
     }
   }, [])
 
@@ -482,11 +501,11 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
 
   const tick = useCallback(
     async (event: WakeEvent): Promise<void> => {
-      if (working.current) return
       try {
         const found = await api<AgentWake | null>('POST', '/agent/tick', { event, ui: ui() })
         if (!found) return
         setWake(found)
+        if (found.tip) void addTip(found, setWake)
         settled(found.steps ?? [])
         await refresh()
       } catch {
@@ -586,7 +605,13 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
       deleteChat,
       attach,
       detach,
-      dismissWake: () => setWake(null)
+      dismissWake: (used = false) => {
+        setWake(null)
+        if (!wake) return
+        void api<AgentState>('POST', '/agent/wake/answer', { reason: wake.reason, used })
+          .then(setState)
+          .catch(() => undefined) // not counting one answer is harmless
+      }
     }),
     [
       state,

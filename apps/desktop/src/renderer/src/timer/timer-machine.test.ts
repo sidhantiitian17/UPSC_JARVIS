@@ -112,3 +112,8 @@ describe('timer state machine', () => {
     expect(pausesUntil(resume(old, 5), 9)).toBeUndefined()
   })
 })
+
+it('remembers when a block ended, not when that was noticed', () => {
+  const s = tick(start('focus', 60_000, 1_000), 999_000)
+  expect(s).toMatchObject({ status: 'expired', endedAt: 61_000 })
+})

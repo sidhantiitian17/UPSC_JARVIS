@@ -45,7 +45,9 @@ const base = (): AgentState => ({
     daily_cap: 30,
     plan_time: '07:00',
     evening_time: '20:30',
-    daily_hours: 4
+    daily_hours: 4,
+    daily_wakes: 3,
+    language: 'hinglish'
   },
   revision: '1'.repeat(32),
   running: true,
@@ -55,6 +57,7 @@ const base = (): AgentState => ({
   destination: null,
   consent: null,
   calls_today: 0,
+  silenced: [],
   pending: [],
   log: []
 })

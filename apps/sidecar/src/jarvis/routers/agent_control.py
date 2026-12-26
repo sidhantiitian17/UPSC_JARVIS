@@ -89,6 +89,24 @@ class WakeCheckOut(BaseModel):
     open: bool = Field(description="false once what the suggestion asks for is done")
 
 
+class WakeAnswerIn(In):
+    reason: str = Field(min_length=1, max_length=40)
+    used: bool = Field(description="true when a button of the suggestion was used, false when dismissed")
+
+
+class WakeKindIn(In):
+    kind: str = Field(min_length=1, max_length=40)
+
+
+class WakeTipOut(BaseModel):
+    text: str | None
+
+
+class SilencedOut(BaseModel):
+    kind: str
+    until: AwareDatetime
+
+
 class AgentLogOut(BaseModel):
     id: str
     at: AwareDatetime
@@ -111,6 +129,7 @@ class AgentStateOut(BaseModel):
     destination: str | None
     consent: ConsentOffer | None
     calls_today: int
+    silenced: list[SilencedOut] = Field(description="Kinds of suggestion dismissed three times in a row")
     pending: list[PendingOut]
     log: list[AgentLogOut] = Field(description="Newest first")
 
@@ -156,6 +175,7 @@ def build_router(state: AppState) -> APIRouter:
                 destination=route.destination if route else None,
                 consent=offer,
                 calls_today=min(store.runtime(state.conn, now).calls, config.daily_cap),
+                silenced=[SilencedOut(kind=k, until=u) for k, u in agent.silenced().items()],
                 pending=agent.pending(),
                 log=[
                     AgentLogOut(**e.model_dump(exclude={"undo"}), undoable=e.undo is not None)
@@ -198,6 +218,20 @@ def build_router(state: AppState) -> APIRouter:
     @router.get("/wake", response_model=WakeCheckOut)
     def check_wake(reason: Annotated[str, Query(max_length=40)]) -> WakeCheckOut:
         return WakeCheckOut(open=agent.wake_open(reason))
+
+    @router.post("/wake/tip", response_model=WakeTipOut)
+    def tip(reason: Annotated[str, Query(max_length=40)]) -> WakeTipOut:
+        return WakeTipOut(text=agent.tip(reason))
+
+    @router.post("/wake/answer", response_model=AgentStateOut)
+    def answer(body: WakeAnswerIn) -> AgentStateOut:
+        agent.answer_wake(body.reason, body.used)
+        return view()
+
+    @router.post("/wake/bring-back", response_model=AgentStateOut)
+    def bring_back(body: WakeKindIn) -> AgentStateOut:
+        agent.bring_back(body.kind)
+        return view()
 
     @router.post("/pending/{pending_id}/confirm", response_model=Turn)
     def confirm(pending_id: str, body: ConfirmIn) -> Turn:
