@@ -165,3 +165,113 @@ def test_reupload_conflict_file_headers_and_list_query(tmp_path):
             c.post(f"{BASE}/{copy['id']}/diff", headers=AUTH, json={"attempt_id": huge}).status_code
             == 422
         )
+
+
+def test_image_ocr_suggestion_persists_nothing_until_confirmed_save(tmp_path, monkeypatch):
+    from jarvis.mains import ocr
+
+    seen = {}
+
+    def fake_recognise(path, **kwargs):
+        seen.update(kwargs, suffix=path.suffix, raw=path.read_bytes(), path=path)
+        return ocr.OcrPage(
+            page=1, text="Trust builds federalism.", confidence=90.0, width=0, height=0, words=[]
+        )
+
+    monkeypatch.setattr(ocr, "recognise", fake_recognise)
+    with _app(tmp_path) as c:
+        attempt_id = _attempt(c)
+        copy = _upload(c, PNG, name="scan.png", source_declaration="own").json()
+        assert c.post(f"{BASE}/{copy['id']}/ocr-preview").status_code == 401
+        r = c.post(f"{BASE}/{copy['id']}/ocr-preview", headers=AUTH)
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["copy_id"] == copy["id"] and body["text"] == "Trust builds federalism."
+        assert body["status"] == "machine-suggestion"
+        assert "correct before saving" in body["limitations"]
+        assert seen["single_block"] is True and 0 < seen["timeout"] <= 60
+        assert seen["suffix"] == ".png" and seen["raw"] == PNG
+        assert not seen["path"].exists()  # temp image cleaned up
+        # Suggestion alone persists nothing: still no diffable text.
+        listed = c.get(BASE, headers=AUTH).json()["copies"]
+        assert listed[0]["has_reference_text"] is False
+        conn = c.app.state.jarvis.conn
+        assert conn.execute("select reference_text from topper_copy").fetchone()[0] is None
+        diff = c.post(f"{BASE}/{copy['id']}/diff", headers=AUTH, json={"attempt_id": attempt_id})
+        assert diff.status_code == 409
+        # Save requires explicit confirmation and non-empty corrected text.
+        for bad in (
+            {"reference_text": "Trust builds federalism."},
+            {"reference_text": "Trust builds federalism.", "confirm": False},
+            {"reference_text": "   ", "confirm": True},
+            {"reference_text": "x", "confirm": True, "url": "https://example.invalid"},
+        ):
+            assert c.put(f"{BASE}/{copy['id']}/reference-text", headers=AUTH, json=bad).status_code == 422
+        assert conn.execute("select reference_text from topper_copy").fetchone()[0] is None
+        saved = c.put(
+            f"{BASE}/{copy['id']}/reference-text",
+            headers=AUTH,
+            json={"reference_text": "Trust builds federalism and dialogue.", "confirm": True},
+        )
+        assert saved.status_code == 200, saved.text
+        assert saved.json()["has_reference_text"] is True
+        diff = c.post(f"{BASE}/{copy['id']}/diff", headers=AUTH, json={"attempt_id": attempt_id})
+        assert diff.status_code == 200, diff.text
+        assert c.post(f"{BASE}/999/ocr-preview", headers=AUTH).status_code == 404
+        assert (
+            c.put(
+                f"{BASE}/999/reference-text",
+                headers=AUTH,
+                json={"reference_text": "x", "confirm": True},
+            ).status_code
+            == 404
+        )
+
+
+def test_pdf_ocr_preview_uses_preview_and_maps_busy_unavailable(tmp_path, monkeypatch):
+    from jarvis.mains import ocr
+
+    pdf = make_pdf(["Scanned words."])
+    calls = []
+
+    def fake_preview(raw):
+        calls.append(raw)
+        return ocr.OcrPreview(
+            source_sha256="a" * 64,
+            pages=[ocr.PageSuggestion(page=1, text="Scanned words.")],
+            text="Scanned words.",
+        )
+
+    monkeypatch.setattr(ocr, "preview", fake_preview)
+    with _app(tmp_path) as c:
+        copy = _upload(c, pdf, reference_text=None).json()
+        # Upload already extracted PDF text; OCR preview still only suggests.
+        r = c.post(f"{BASE}/{copy['id']}/ocr-preview", headers=AUTH)
+        assert r.status_code == 200, r.text
+        assert r.json()["text"] == "Scanned words." and calls == [pdf]
+
+        def unavailable(raw):
+            raise ocr.OcrUnavailable("Local English OCR is unavailable on this installation.")
+
+        monkeypatch.setattr(ocr, "preview", unavailable)
+        assert c.post(f"{BASE}/{copy['id']}/ocr-preview", headers=AUTH).status_code == 503
+
+        def busy(raw):
+            raise ocr.OcrBusy("Local OCR preview already running.")
+
+        monkeypatch.setattr(ocr, "preview", busy)
+        assert c.post(f"{BASE}/{copy['id']}/ocr-preview", headers=AUTH).status_code == 429
+
+        # Image OCR reuses the same preview lease: held lease -> 429, no recognise call.
+        img = _upload(c, PNG, name="scan.png", source_declaration="own").json()
+        called = []
+        monkeypatch.setattr(ocr, "recognise", lambda *a, **k: called.append(a))
+        with ocr._PREVIEW_LEASE:
+            assert c.post(f"{BASE}/{img['id']}/ocr-preview", headers=AUTH).status_code == 429
+        assert called == []
+
+        def no_engine(path, **kwargs):
+            raise ocr.OcrUnavailable("Tesseract OCR was not found on this computer.")
+
+        monkeypatch.setattr(ocr, "recognise", no_engine)
+        assert c.post(f"{BASE}/{img['id']}/ocr-preview", headers=AUTH).status_code == 503

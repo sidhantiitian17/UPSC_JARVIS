@@ -19845,6 +19845,38 @@
         "title": "OcrStatus",
         "type": "object"
       },
+      "OcrSuggestionOut": {
+        "properties": {
+          "copy_id": {
+            "title": "Copy Id",
+            "type": "integer"
+          },
+          "limitations": {
+            "const": "Local OCR machine suggestion, correct before saving. Nothing is saved until you press Save corrected text.",
+            "default": "Local OCR machine suggestion, correct before saving. Nothing is saved until you press Save corrected text.",
+            "title": "Limitations",
+            "type": "string"
+          },
+          "status": {
+            "const": "machine-suggestion",
+            "default": "machine-suggestion",
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 16000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "copy_id",
+          "text"
+        ],
+        "title": "OcrSuggestionOut",
+        "type": "object"
+      },
       "OfficialDownloadIn": {
         "additionalProperties": false,
         "properties": {
@@ -25493,6 +25525,28 @@
           "digest"
         ],
         "title": "Ref",
+        "type": "object"
+      },
+      "ReferenceTextIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "const": true,
+            "title": "Confirm",
+            "type": "boolean"
+          },
+          "reference_text": {
+            "maxLength": 16000,
+            "minLength": 1,
+            "title": "Reference Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference_text",
+          "confirm"
+        ],
+        "title": "ReferenceTextIn",
         "type": "object"
       },
       "RejectIn": {
@@ -54123,6 +54177,104 @@
           }
         },
         "summary": "Topper Copy File",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/topper-copies/{copy_id}/ocr-preview": {
+      "post": {
+        "operationId": "topper_copy_ocr_preview_mains_topper_copies__copy_id__ocr_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "copy_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Copy Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OcrSuggestionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Topper Copy Ocr Preview",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/topper-copies/{copy_id}/reference-text": {
+      "put": {
+        "operationId": "topper_copy_reference_text_mains_topper_copies__copy_id__reference_text_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "copy_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Copy Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReferenceTextIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Topper Copy Reference Text",
         "tags": [
           "mains"
         ]
