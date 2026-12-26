@@ -181,6 +181,7 @@ export function BillSuggestions({ onAdded }: { onAdded: () => void }): React.JSX
 
 function BillSuggestionsCurrent({ onAdded }: { onAdded: () => void }): React.JSX.Element | null {
   const [items, setItems] = useState<Suggestions['items']>([])
+  const [notices, setNotices] = useState<NonNullable<Suggestions['notices']>>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const alive = useRef(true)
@@ -188,7 +189,10 @@ function BillSuggestionsCurrent({ onAdded }: { onAdded: () => void }): React.JSX
     alive.current = true
     void api<Suggestions>('GET', PATH + '/suggestions')
       .then((result) => {
-        if (alive.current && Array.isArray(result?.items)) setItems(result.items)
+        if (alive.current && Array.isArray(result?.items)) {
+          setItems(result.items)
+          setNotices(Array.isArray(result.notices) ? result.notices : [])
+        }
       })
       .catch(() => {
         // The bill tracker below reports its own load problem.
@@ -197,7 +201,7 @@ function BillSuggestionsCurrent({ onAdded }: { onAdded: () => void }): React.JSX
       alive.current = false
     }
   }, [])
-  async function decide(id: string, action: 'add' | 'dismiss'): Promise<void> {
+  async function decide(id: string, action: 'add' | 'dismiss' | 'dismiss-notice'): Promise<void> {
     if (busy) return
     setBusy(true)
     setError('')
@@ -208,6 +212,7 @@ function BillSuggestionsCurrent({ onAdded }: { onAdded: () => void }): React.JSX
       })
       if (!alive.current) return
       setItems(result.items)
+      setNotices(Array.isArray(result.notices) ? result.notices : [])
       if (action === 'add') onAdded()
     } catch {
       if (alive.current) setError('This suggestion could not be saved. Reopen the page and retry.')
@@ -215,16 +220,49 @@ function BillSuggestionsCurrent({ onAdded }: { onAdded: () => void }): React.JSX
       if (alive.current) setBusy(false)
     }
   }
-  if (items.length === 0 && !error) return null
+  if (items.length === 0 && notices.length === 0 && !error) return null
   return (
     <Card role="region" aria-label="Bill suggestions" className="space-y-3">
       <div>
         <h2 className="text-lg font-semibold">Bill suggestions</h2>
         <p className="mt-1 text-sm text-muted">
           Names found by a live check. Adding one saves it to your bill tracker with house and stage
-          unknown; dismissing one hides it for good.
+          unknown; dismissing one hides it for good. Row words and status changes are unconfirmed
+          candidates from the list page, not confirmed facts.
         </p>
       </div>
+      {notices.length > 0 && (
+        <ul className="space-y-2">
+          {notices.map((notice) => (
+            <li key={notice.id} className="space-y-1 rounded border border-line p-2 text-sm">
+              <p className="font-medium">Unconfirmed status change: {notice.title}</p>
+              <p className="text-xs text-muted">
+                List row said “{notice.previous_status}”, now says “{notice.new_status}” (
+                {notice.source_name}). Your saved observation was not changed; open the bill page to
+                check before recording anything.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <a
+                  className="text-xs underline"
+                  href={notice.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open bill page
+                </a>
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  aria-label={`Dismiss status notice: ${notice.title}`}
+                  onClick={() => void decide(notice.id, 'dismiss-notice')}
+                >
+                  Dismiss notice
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
       {error && (
         <p role="alert" className="text-sm text-danger">
           {error}
@@ -242,6 +280,9 @@ function BillSuggestionsCurrent({ onAdded }: { onAdded: () => void }): React.JSX
               {item.title}
             </a>
             <p className="text-xs text-muted">{item.source_name}</p>
+            {!!item.row_context && (
+              <p className="text-xs text-muted">Row words (unconfirmed): {item.row_context}</p>
+            )}
             <div className="flex flex-wrap gap-2">
               <Button
                 disabled={busy}

@@ -403,3 +403,159 @@ def test_yaml_and_json_save_the_same_version(client):
         json={"format": "yaml", "text": text, "expected_overlay_digest": digest},
     )
     assert r.status_code == 200 and len(r.json()["versions"]) == 1
+
+
+# ---- M2.10: Sociology per-paper review progress + next-subject chunk ----
+
+
+def sociology_files(syl):
+    write(
+        syl,
+        "soc.yaml",
+        [
+            node(
+                "soc1",
+                "Sociology Paper I",
+                "paper",
+                paper="SOC1",
+                source="owner",
+                children=[
+                    node(
+                        "soc1.s1",
+                        "The Discipline",
+                        "subject",
+                        children=[
+                            node(
+                                "soc1.s1.a",
+                                "Emergence",
+                                children=[node("soc1.s1.a.m", "Modernity", "concept")],
+                            )
+                        ],
+                    ),
+                    node(
+                        "soc1.s2",
+                        "Sociology as Science",
+                        "subject",
+                        children=[node("soc1.s2.a", "Scientific method")],
+                    ),
+                ],
+            ),
+            node(
+                "soc2",
+                "Sociology Paper II",
+                "paper",
+                paper="SOC2",
+                source="owner",
+                children=[
+                    node(
+                        "soc2.a",
+                        "Introducing Indian Society",
+                        "subject",
+                        children=[node("soc2.a.x", "Perspectives")],
+                    )
+                ],
+            ),
+            node("gs2", "GS Paper", "paper", paper="GS2", source="owner"),
+        ],
+    )
+
+
+@pytest.fixture
+def soc_client(tmp_path):
+    (tmp_path / "syl").mkdir()
+    sociology_files(tmp_path / "syl")
+    return open_app(tmp_path)
+
+
+def test_sociology_progress_is_per_paper_with_next_subject_chunk(soc_client):
+    s = status(soc_client)
+    assert s["reviewed_nodes"] == 0  # reading progress marks nothing
+    assert s["sociology_papers"] == [
+        {
+            "paper": "SOC1",
+            "title": "Sociology Paper I",
+            "total_nodes": 6,
+            "reviewed_nodes": 0,
+            "unreviewed_nodes": 6,
+            "percent_reviewed": 0,
+            "subjects_total": 2,
+            "subjects_fully_reviewed": 0,
+            "next_subject": {
+                "id": "soc1.s1",
+                "title": "The Discipline",
+                "total_nodes": 3,
+                "reviewed_nodes": 0,
+                "unreviewed_nodes": 3,
+            },
+        },
+        {
+            "paper": "SOC2",
+            "title": "Sociology Paper II",
+            "total_nodes": 3,
+            "reviewed_nodes": 0,
+            "unreviewed_nodes": 3,
+            "percent_reviewed": 0,
+            "subjects_total": 1,
+            "subjects_fully_reviewed": 0,
+            "next_subject": {
+                "id": "soc2.a",
+                "title": "Introducing Indian Society",
+                "total_nodes": 2,
+                "reviewed_nodes": 0,
+                "unreviewed_nodes": 2,
+            },
+        },
+    ]
+
+
+def test_next_sociology_subject_advances_only_on_owner_review(soc_client):
+    # Partial chunk: next subject stays, with its remaining count.
+    mark(soc_client, ["soc1.s1.a.m"])
+    papers = {p["paper"]: p for p in status(soc_client)["sociology_papers"]}
+    assert papers["SOC1"]["reviewed_nodes"] == 1
+    assert papers["SOC1"]["percent_reviewed"] == 17
+    assert papers["SOC1"]["next_subject"]["id"] == "soc1.s1"
+    assert papers["SOC1"]["next_subject"]["unreviewed_nodes"] == 2
+    # Owner finishes the chunk: next subject moves on, Paper II untouched.
+    mark(soc_client, ["soc1.s1", "soc1.s1.a"])
+    papers = {p["paper"]: p for p in status(soc_client)["sociology_papers"]}
+    assert papers["SOC1"]["reviewed_nodes"] == 3
+    assert papers["SOC1"]["percent_reviewed"] == 50
+    assert papers["SOC1"]["subjects_fully_reviewed"] == 1
+    assert papers["SOC1"]["next_subject"] == {
+        "id": "soc1.s2",
+        "title": "Sociology as Science",
+        "total_nodes": 2,
+        "reviewed_nodes": 0,
+        "unreviewed_nodes": 2,
+    }
+    assert papers["SOC2"]["reviewed_nodes"] == 0
+    # Every subject chunk done in Paper II: no next chunk, paper node still counts.
+    mark(soc_client, ["soc2.a", "soc2.a.x"])
+    papers = {p["paper"]: p for p in status(soc_client)["sociology_papers"]}
+    assert papers["SOC2"]["next_subject"] is None
+    assert papers["SOC2"]["subjects_fully_reviewed"] == 1
+    assert papers["SOC2"]["percent_reviewed"] == 67
+    assert papers["SOC2"]["unreviewed_nodes"] == 1
+
+
+def test_shipped_sociology_progress_counts_without_reviewing_anything(tmp_path):
+    from jarvis.state import DEFAULT_SYLLABUS
+
+    client = TestClient(
+        create_app(
+            TOKEN,
+            data_dir=tmp_path / "d",
+            syllabus_dir=DEFAULT_SYLLABUS,
+            provider_builder=lambda *_: {},
+        )
+    )
+    papers = {p["paper"]: p for p in status(client)["sociology_papers"]}
+    assert (papers["SOC1"]["total_nodes"], papers["SOC1"]["reviewed_nodes"]) == (181, 0)
+    assert (papers["SOC2"]["total_nodes"], papers["SOC2"]["reviewed_nodes"]) == (105, 0)
+    assert papers["SOC1"]["subjects_total"] == 10
+    assert papers["SOC2"]["subjects_total"] == 3
+    assert papers["SOC1"]["next_subject"]["id"] == "soc1.s1"
+    assert papers["SOC1"]["next_subject"]["total_nodes"] == 12
+    assert papers["SOC2"]["next_subject"]["id"] == "soc2.a"
+    assert papers["SOC2"]["next_subject"]["total_nodes"] == 19

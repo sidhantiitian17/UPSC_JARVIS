@@ -428,3 +428,35 @@ def test_offline_stops_the_coach_and_speech_routes(tmp_path):
     for path, body in calls.items():
         reply = client.post(path, headers=H, json=body)
         assert (reply.status_code, reply.json()["detail"]) == (503, policy.REASONS["offline"]), path
+
+
+@pytest.mark.parametrize("boundary", ["retry", "schema_repair"])
+@pytest.mark.parametrize("revocation", ["offline", "consent"])
+def test_ordinary_provider_checks_policy_again_before_every_dispatch(
+    state, net, monkeypatch, boundary, revocation
+):
+    monkeypatch.setattr("jarvis.llm.client.RETRY_PAUSE", 0)
+    keys(state, "gemini_key")
+    go_online(state)
+
+    def revoke(_name):
+        if len(net.calls) == 1:
+            change = {"offline": True} if revocation == "offline" else {"consent": "revoked"}
+            policy.save(state.conn, policy.load(state.conn).model_copy(update=change))
+            if boundary == "retry":
+                raise ProviderError("unavailable", status=500)
+
+    net.on_call = revoke
+    schema = {"type": "object"} if boundary == "schema_repair" else None
+    error = refused(state, json_schema=schema, cache_enabled=False)
+    assert error.reason == ("offline" if revocation == "offline" else "consent_required")
+    assert net.names == ["gemini"]
+    assert policy.calls_today(state.conn) == {"gemini": 1}
+
+
+def test_one_actual_invalid_response_exhausts_daily_budget_before_repair(state, net):
+    keys(state, "gemini_key")
+    go_online(state, daily_limits={"gemini": 1})
+    assert refused(state, json_schema={"type": "object"}, cache_enabled=False).reason == "daily_limit"
+    assert net.names == ["gemini"]
+    assert policy.calls_today(state.conn) == {"gemini": 1}

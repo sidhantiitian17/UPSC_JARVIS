@@ -113,7 +113,7 @@ def test_exact_done_range_proposals_and_explicit_idempotent_save(tmp_path):
     assert client.get(route).status_code == 409
     assert client.post(route + "/save", json=body).status_code == 409
     pdf.write_bytes(original)
-    conn.execute("delete from setting where key=?", (f"session_flashcard_range_v1:{sid}",))
+    conn.execute("delete from setting where key=?", (f"session_flashcard_range_v2:{sid}",))
     assert client.get(route).status_code == 409  # no historical receipt retrofit
 
 
@@ -125,14 +125,14 @@ def test_gap_before_end_refuses_range_receipt_without_breaking_study(tmp_path):
     end(client, doc, sid, page=3)
     assert conn.execute("select status from study_session where id=?", (sid,)).fetchone()[0] == "gate"
     assert (
-        conn.execute("select 1 from setting where key=?", (f"session_flashcard_range_v1:{sid}",)).fetchone()
+        conn.execute("select 1 from setting where key=?", (f"session_flashcard_range_v2:{sid}",)).fetchone()
         is None
     )
     assert client.post(f"/sessions/{sid}/gate/skip", json={"penalty": False}).is_success
     assert client.get(f"/sessions/{sid}/flashcards").status_code == 409
 
 
-def test_sparse_cloze_set_stays_unavailable_after_completed_short_gate(tmp_path):
+def test_one_card_batch_is_offered_after_completed_short_gate(tmp_path):
     sentences = "\n".join(
         f"The fictional reading exercise recorded {n} units over a simulated period."
         for n in (12, 23, 34, 45)
@@ -142,8 +142,61 @@ def test_sparse_cloze_set_stays_unavailable_after_completed_short_gate(tmp_path)
     end(client, doc, sid, page=1)
     assert finish(client, conn, sid)["total"] == 1
     result = client.get(f"/sessions/{sid}/flashcards")
-    assert result.status_code == 409 and "Fewer than three" in result.json()["detail"]
-    assert conn.execute("select count(*) from card").fetchone()[0] == 0
+    assert result.is_success, result.text
+    batch = result.json()
+    assert len(batch["cards"]) == 1
+    card = batch["cards"][0]
+    assert card["source_quote"] in sentences
+    saved = client.post(
+        f"/sessions/{sid}/flashcards/save",
+        json={"range_digest": batch["range_digest"], "preview_id": card["preview_id"], "confirmed": True},
+    )
+    assert saved.is_success, saved.text
+    assert conn.execute("select count(*) from card").fetchone()[0] == 1
+
+
+def test_long_range_gets_v2_receipt_and_preview(tmp_path):
+    pages = [
+        f"The fictional district {word} counted {10 + i} baskets during a recorded harvest trial."
+        for i, word in enumerate(
+            "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima "
+            "mike november oscar papa quebec romeo sierra tango".split()
+        )
+    ]
+    assert len(pages) == 20  # beyond the old twelve-page v1 bound
+    client, conn, _, doc = setup(tmp_path, pages=pages)
+    sid = start(client, doc)
+    end(client, doc, sid, page=20)
+    assert conn.execute(
+        "select 1 from setting where key=?", (f"session_flashcard_range_v2:{sid}",)
+    ).fetchone()
+    finish(client, conn, sid)
+    result = client.get(f"/sessions/{sid}/flashcards")
+    assert result.is_success, result.text
+    batch = result.json()
+    assert (batch["first_page"], batch["last_page"]) == (1, 20)
+    assert 1 <= len(batch["cards"]) <= 10
+    assert all(1 <= card["page"] <= 20 for card in batch["cards"])
+
+
+def test_v1_receipt_still_verifies(tmp_path):
+    import json
+
+    from jarvis.study.session_range import checked_range
+
+    client, conn, _, doc = setup(tmp_path)
+    sid = start(client, doc)
+    end(client, doc, sid)
+    finish(client, conn, sid)
+    _, _, v1_digest = checked_range(conn, sid, version=1)
+    conn.execute("delete from setting where key=?", (f"session_flashcard_range_v2:{sid}",))
+    conn.execute(
+        "insert into setting(key,value_json) values (?,?)",
+        (f"session_flashcard_range_v1:{sid}", json.dumps(v1_digest)),
+    )
+    result = client.get(f"/sessions/{sid}/flashcards")
+    assert result.is_success, result.text
+    assert result.json()["range_digest"] == v1_digest
 
 
 @pytest.mark.parametrize("category", ["library", "study_history"])
@@ -151,12 +204,22 @@ def test_range_receipt_removed_with_private_source_or_study_history(tmp_path, ca
     client, conn, _, doc = setup(tmp_path)
     sid = start(client, doc)
     end(client, doc, sid)
-    key = f"session_flashcard_range_v1:{sid}"
+    key = f"session_flashcard_range_v2:{sid}"
     receipt = conn.execute("select value_json from setting where key=?", (key,)).fetchone()
     assert receipt is not None and len(receipt[0]) == 66
+    conn.execute(
+        "insert into setting(key,value_json) values (?,?)",
+        (f"session_flashcard_range_v1:{sid}", receipt[0]),
+    )
     result = client.delete(f"/privacy/{category}?confirm=yes")
     assert result.is_success, result.text
     assert conn.execute("select 1 from setting where key=?", (key,)).fetchone() is None
+    assert (
+        conn.execute(
+            "select 1 from setting where key=?", (f"session_flashcard_range_v1:{sid}",)
+        ).fetchone()
+        is None
+    )
     assert client.get(f"/sessions/{sid}/flashcards").status_code == 404
 
 
@@ -266,7 +329,7 @@ def test_optional_native_failure_does_not_break_end(tmp_path, monkeypatch, targe
     end(client, doc, sid)
     assert conn.execute("select status from study_session where id=?", (sid,)).fetchone()[0] == "gate"
     assert (
-        conn.execute("select 1 from setting where key=?", (f"session_flashcard_range_v1:{sid}",)).fetchone()
+        conn.execute("select 1 from setting where key=?", (f"session_flashcard_range_v2:{sid}",)).fetchone()
         is None
     )
 

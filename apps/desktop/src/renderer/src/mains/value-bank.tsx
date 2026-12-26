@@ -6,6 +6,7 @@ import type { CheckedPassage } from '../reader/checked-source'
 const path = '/mains/value-bank'
 const categories = ['judgment', 'report', 'committee', 'quote', 'stat'] as const
 type Category = (typeof categories)[number]
+type Attestation = 'unattested' | 'owner-attested'
 type Metadata = {
   id: string
   category: Category
@@ -13,6 +14,8 @@ type Metadata = {
   document_title: string
   page: number
   version: number
+  tags: string[]
+  attestation: Attestation
   status: 'needs-check'
 }
 type Reviewed = {
@@ -22,8 +25,15 @@ type Reviewed = {
   version: number
   document_title: string
   passage: CheckedPassage
+  tags: string[]
+  attestation: Attestation
+  attested_at: string | null
   status: 'verified-local-edition'
 }
+const validTags = (tags: unknown): tags is string[] =>
+  Array.isArray(tags) &&
+  tags.length <= 8 &&
+  tags.every((t) => typeof t === 'string' && /^[a-z0-9][a-z0-9 -]{0,39}$/.test(t))
 const field = 'mt-1 block w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm'
 const sha = /^[a-f0-9]{64}$/
 const positive = (n: number): boolean => Number.isSafeInteger(n) && n > 0
@@ -80,6 +90,9 @@ export function ValueBank({
   const [review, setReview] = useState<Reviewed | null>(null)
   const [category, setCategory] = useState<Category>('quote')
   const [note, setNote] = useState('')
+  const [tagsText, setTagsText] = useState('')
+  const [query, setQuery] = useState('')
+  const [attestCheck, setAttestCheck] = useState(false)
   const [confirmation, setConfirmation] = useState(false)
   const [remove, setRemove] = useState<Metadata | null>(null)
   const [busy, setBusy] = useState(false)
@@ -126,9 +139,14 @@ export function ValueBank({
     setConfirmation(false)
     setRemove(null)
     setNote('')
+    setTagsText('')
+    setAttestCheck(false)
   }
-  async function reload(): Promise<void> {
-    const data = await api<Metadata[]>('GET', path)
+  async function reload(search = query): Promise<void> {
+    const data = await api<Metadata[]>(
+      'GET',
+      search.trim() ? `${path}?q=${encodeURIComponent(search.trim())}` : path
+    )
     if (
       !Array.isArray(data) ||
       data.length > 256 ||
@@ -140,6 +158,8 @@ export function ValueBank({
           !Number.isSafeInteger(x.version) ||
           x.version < 1 ||
           !categories.includes(x.category) ||
+          !validTags(x.tags) ||
+          (x.attestation !== 'unattested' && x.attestation !== 'owner-attested') ||
           x.status !== 'needs-check' ||
           typeof x.document_title !== 'string'
       )
@@ -156,6 +176,9 @@ export function ValueBank({
       !positive(r.passage.chunk_id) ||
       r.document_title !== item.document_title ||
       typeof r.owner_note !== 'string' ||
+      !validTags(r.tags) ||
+      r.attestation !== item.attestation ||
+      (r.attestation === 'owner-attested') !== (typeof r.attested_at === 'string') ||
       !r.owner_note.trim() ||
       r.owner_note.length > 1000 ||
       !validPassage(r.passage, item.document_id, r.passage.chunk_id) ||
@@ -204,10 +227,30 @@ export function ValueBank({
             type="button"
             onClick={() => {
               clearSelection()
-              void run(reload)
+              void run(() => reload())
             }}
           >
             Reload bank
+          </Button>
+          <label className="block text-sm">
+            Search bank metadata (category, document, tags)
+            <input
+              aria-label="Search bank metadata"
+              className={field}
+              maxLength={80}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              clearSelection()
+              void run(() => reload(query))
+            }}
+          >
+            Search bank
           </Button>
           <ul className="space-y-2">
             {items.map((item, index) => (
@@ -219,11 +262,16 @@ export function ValueBank({
                 >
                   <p id={`${labelId}-${item.id}`} className="text-sm [overflow-wrap:anywhere]">
                     Entry {index + 1} · {item.category} · {item.document_title} · page {item.page} ·
-                    needs source check
+                    needs source check ·{' '}
+                    {item.attestation === 'owner-attested'
+                      ? 'owner-attested'
+                      : 'not owner-attested'}
+                    {item.tags.length > 0 ? ` · tags: ${item.tags.join(', ')}` : ''}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     <Button
                       type="button"
+                      aria-label={`Review source for entry ${index + 1}: ${item.document_title} page ${item.page}`}
                       onClick={() => {
                         clearSelection()
                         void run(async () => {
@@ -232,6 +280,7 @@ export function ValueBank({
                           setReview(r)
                           setCategory(r.category)
                           setNote(r.owner_note)
+                          setTagsText(r.tags.join(', '))
                         })
                       }}
                     >
@@ -240,6 +289,7 @@ export function ValueBank({
                     <Button
                       type="button"
                       variant="ghost"
+                      aria-label={`Delete entry ${index + 1}: ${item.document_title} page ${item.page}`}
                       onClick={() => {
                         clearSelection()
                         setRemove(item)
@@ -397,6 +447,19 @@ export function ValueBank({
                   }}
                 />
               </label>
+              <label className="block text-sm">
+                Tags (comma-separated, optional)
+                <input
+                  aria-label="Tags"
+                  className={field}
+                  maxLength={200}
+                  value={tagsText}
+                  onChange={(e) => {
+                    setTagsText(e.target.value)
+                    setConfirmation(false)
+                  }}
+                />
+              </label>
               <label className="flex items-start gap-2 text-sm">
                 <input
                   type="checkbox"
@@ -415,6 +478,10 @@ export function ValueBank({
                       source_digest: expected.source_digest,
                       category,
                       owner_note: note.trim(),
+                      tags: tagsText
+                        .split(',')
+                        .map((t) => t.trim().toLowerCase())
+                        .filter(Boolean),
                       confirmed: true
                     }
                     const result = review
@@ -431,6 +498,8 @@ export function ValueBank({
                       !samePassage(result.passage, expected) ||
                       result.category !== category ||
                       result.owner_note !== note.trim() ||
+                      !validTags(result.tags) ||
+                      result.attestation !== 'unattested' ||
                       result.status !== 'verified-local-edition' ||
                       !/^[a-f0-9]{32}$/.test(result.id) ||
                       !Number.isSafeInteger(result.version) ||
@@ -447,6 +516,78 @@ export function ValueBank({
               >
                 {review ? 'Confirm label update' : 'Confirm save entry'}
               </Button>
+              {review && (
+                <div className="space-y-2 rounded-lg border border-line p-3">
+                  {review.attestation === 'owner-attested' ? (
+                    <>
+                      <p className="text-sm">
+                        Owner-attested: you personally checked this fact or attribution against the
+                        exact source above.
+                      </p>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() =>
+                          void run(async () => {
+                            const r = await api<Reviewed>('POST', `${path}/${review.id}/attest`, {
+                              version: review.version,
+                              source_digest: review.passage.source_digest,
+                              attested: false
+                            })
+                            if (r.attestation !== 'unattested' || r.version !== review.version + 1)
+                              throw new Error('Withdraw mismatch')
+                            clearSelection()
+                            await reload()
+                            setStatus('Attestation withdrawn. Entry is not owner-attested.')
+                          })
+                        }
+                      >
+                        Withdraw attestation
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm text-muted">
+                        Not owner-attested. Saving labels does not verify a fact or attribution.
+                      </p>
+                      <label className="flex items-start gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={attestCheck}
+                          onChange={(e) => setAttestCheck(e.target.checked)}
+                        />
+                        I personally checked this fact or attribution against the exact source above
+                        and attest it is accurate.
+                      </label>
+                      <Button
+                        type="button"
+                        disabled={!attestCheck}
+                        onClick={() =>
+                          void run(async () => {
+                            const r = await api<Reviewed>('POST', `${path}/${review.id}/attest`, {
+                              version: review.version,
+                              source_digest: review.passage.source_digest,
+                              attested: true
+                            })
+                            if (
+                              r.attestation !== 'owner-attested' ||
+                              typeof r.attested_at !== 'string' ||
+                              r.version !== review.version + 1 ||
+                              !samePassage(r.passage, review.passage)
+                            )
+                              throw new Error('Attest mismatch')
+                            clearSelection()
+                            await reload()
+                            setStatus('Owner-attested against the exact source.')
+                          })
+                        }
+                      >
+                        Attest as owner
+                      </Button>
+                    </>
+                  )}
+                </div>
+              )}
               {review && onInsert && (
                 <>
                   <p className="text-sm text-muted">

@@ -1,8 +1,9 @@
 """Local owner value bank, never exposes a tool or provider dispatch."""
 
 import sqlite3
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 
 from jarvis.library import annotations
 from jarvis.library.compare import ComparedPassage
@@ -41,8 +42,16 @@ def build_router(state: AppState) -> APIRouter:
                     unavailable = True
 
     @router.get("", response_model=list[value_bank.Inventory])
-    def inventory():
-        return run(value_bank.inventory, read=True)
+    def inventory(
+        q: Annotated[str, Query(max_length=80)] = "",
+        category: value_bank.Category | None = None,
+        tag: Annotated[str, Query(max_length=40)] = "",
+        attestation: value_bank.Attestation | None = None,
+    ):
+        return run(
+            lambda conn: value_bank.inventory(conn, q=q, category=category, tag=tag, attestation=attestation),
+            read=True,
+        )
 
     @router.post("/preview", response_model=ComparedPassage)
     def preview(body: value_bank.Select):
@@ -59,6 +68,10 @@ def build_router(state: AppState) -> APIRouter:
     @router.post("/{entry_id}/use", response_model=value_bank.Reviewed)
     def use(entry_id: value_bank.EntryId, body: value_bank.Use):
         return run(value_bank.checked_use, entry_id, body, read=True)
+
+    @router.post("/{entry_id}/attest", response_model=value_bank.Reviewed)
+    def attest(entry_id: value_bank.EntryId, body: value_bank.Attest):
+        return run(value_bank.attest, entry_id, body)
 
     @router.put("/{entry_id}", response_model=value_bank.Reviewed)
     def edit(entry_id: value_bank.EntryId, body: value_bank.Edit):

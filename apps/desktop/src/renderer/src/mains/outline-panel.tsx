@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
 import type { Attempt } from './attempt-forms'
-import { EssayStudio } from './essay-studio'
+import { EssayStudio, type EssayText } from './essay-studio'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 
@@ -32,6 +32,8 @@ export function OutlinePanel({
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [essayText, setEssayText] = useState<EssayText>({ draft: '', rewrite: '' })
+  const hasEssayText = Boolean(essayText.draft || essayText.rewrite)
   const [marks, setMarks] = useState<'' | 10 | 15>('')
   const starting = useRef(false)
   const [confirmRemove, setConfirmRemove] = useState(false)
@@ -103,7 +105,16 @@ export function OutlinePanel({
   }
 
   const start = async (): Promise<void> => {
-    if (!current || dirty || busy || !marks || !onAttempt || practiceDisabled || starting.current)
+    if (
+      !current ||
+      dirty ||
+      hasEssayText ||
+      busy ||
+      !marks ||
+      !onAttempt ||
+      practiceDisabled ||
+      starting.current
+    )
       return
     starting.current = true
     setBusy(true)
@@ -128,7 +139,7 @@ export function OutlinePanel({
   }
 
   const remove = async (): Promise<void> => {
-    if (!view || !current || busy || !confirmRemove) return
+    if (!view || !current || hasEssayText || busy || !confirmRemove) return
     setBusy(true)
     setError('')
     setMessage('')
@@ -157,7 +168,7 @@ export function OutlinePanel({
         variant="ghost"
         className="w-full justify-between px-0 text-left"
         aria-expanded={open}
-        disabled={open && (busy || dirty)}
+        disabled={open && (busy || dirty || hasEssayText)}
         onClick={() => {
           if (!open) prepareLoad()
           setOpen(!open)
@@ -181,7 +192,7 @@ export function OutlinePanel({
                 prepareLoad()
                 setMode(e.target.value as Mode)
               }}
-              disabled={busy || dirty}
+              disabled={busy || dirty || hasEssayText}
             >
               {modes.map((m) => (
                 <option value={m.id} key={m.id}>
@@ -199,7 +210,7 @@ export function OutlinePanel({
                   prepareLoad()
                   setReload((n) => n + 1)
                 }}
-                disabled={busy || dirty}
+                disabled={busy || dirty || hasEssayText}
               >
                 Reload saved outline
               </Button>
@@ -220,7 +231,7 @@ export function OutlinePanel({
                   rows={3}
                   required
                   maxLength={2000}
-                  disabled={busy}
+                  disabled={busy || hasEssayText}
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
                 />
@@ -251,9 +262,12 @@ export function OutlinePanel({
               </div>
               {mode === 'essay' && (
                 <EssayStudio
+                  // A changed outline invalidates previews, but not the owner's prose.
                   key={JSON.stringify([prompt, notes])}
                   prompt={prompt}
                   notes={notes}
+                  text={essayText}
+                  onTextChange={setEssayText}
                   disabled={busy}
                 />
               )}
@@ -276,7 +290,7 @@ export function OutlinePanel({
                 </Button>
                 {dirty && (
                   <Button
-                    disabled={busy}
+                    disabled={busy || (hasEssayText && prompt !== (current?.prompt ?? ''))}
                     onClick={() => {
                       setPrompt(current?.prompt ?? '')
                       setNotes(current?.notes ?? {})
@@ -287,7 +301,11 @@ export function OutlinePanel({
                   </Button>
                 )}
                 {current && !dirty && (
-                  <Button variant="danger" disabled={busy} onClick={() => setConfirmRemove(true)}>
+                  <Button
+                    variant="danger"
+                    disabled={busy || hasEssayText}
+                    onClick={() => setConfirmRemove(true)}
+                  >
                     Remove saved outline
                   </Button>
                 )}
@@ -297,7 +315,11 @@ export function OutlinePanel({
                   <p className="text-sm">
                     Remove this outline and its notes? Your practice answers stay.
                   </p>
-                  <Button variant="danger" disabled={busy || dirty} onClick={() => void remove()}>
+                  <Button
+                    variant="danger"
+                    disabled={busy || dirty || hasEssayText}
+                    onClick={() => void remove()}
+                  >
                     Confirm removal
                   </Button>
                   <Button disabled={busy} onClick={() => setConfirmRemove(false)}>
@@ -320,7 +342,7 @@ export function OutlinePanel({
                 <select
                   className={field}
                   value={marks}
-                  disabled={busy || dirty || practiceDisabled}
+                  disabled={busy || dirty || hasEssayText || practiceDisabled}
                   onChange={(e) =>
                     setMarks(e.target.value === '10' ? 10 : e.target.value === '15' ? 15 : '')
                   }
@@ -331,7 +353,7 @@ export function OutlinePanel({
                 </select>
               </label>
               <Button
-                disabled={!marks || busy || dirty || practiceDisabled}
+                disabled={!marks || busy || dirty || hasEssayText || practiceDisabled}
                 onClick={() => void start()}
               >
                 Start timed practice

@@ -7,7 +7,7 @@ import json
 import sqlite3
 import threading
 from collections.abc import Iterator
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from secrets import token_hex
@@ -168,6 +168,8 @@ class Pending:
     action: Action
     args: BaseModel
     origin: store.Origin
+    revision: str
+    privacy_revision: int
     deadline: float
 
 
@@ -181,6 +183,7 @@ class Talk:
     outside_text: bool = field(default=False, init=False)
     destination: str | None = field(default=None, init=False)
     carried: bool = field(default=False, init=False)
+    scope: tuple[str, int] | None = field(default=None, init=False)
 
 
 NOTICES = {
@@ -235,21 +238,31 @@ class AgentService:
             # so the owner's next message after Start does not wait for it.
             self._running = threading.Lock()
             self._pending.clear()
+            chats.forget_sharing(self.state.conn)
             if self.state.upgrades is not None:
                 self.state.upgrades.cancel_running("The agent was stopped.")
 
     def reset_chat(self) -> None:
         """The next message that names no chat starts a new one."""
         with self.state.lock:
+            store.invalidate_turns(self.state.conn)
+            self._running = threading.Lock()
+            self._pending.clear()
             self._chat_id = None
 
     def pending(self) -> list[PendingOut]:
         with self.state.lock:
             self._expire()
-            return [p.view for p in self._pending.values()]
+            return [p.view.model_copy(deep=True) for p in self._pending.values()]
 
     def _expire(self) -> None:
-        for key in [k for k, p in self._pending.items() if monotonic() >= p.deadline]:
+        revision = store.load(self.state.conn).revision
+        privacy = self.state.interview_privacy_revision
+        for key in [
+            k
+            for k, p in self._pending.items()
+            if monotonic() >= p.deadline or p.revision != revision or p.privacy_revision != privacy
+        ]:
             del self._pending[key]
 
     # --- running actions ------------------------------------------------
@@ -286,8 +299,17 @@ class AgentService:
             undo=undo,
         )
 
-    def _refuse(self, name: str, origin: store.Origin, text: str) -> StepOut:
+    def _refuse(
+        self,
+        name: str,
+        origin: store.Origin,
+        text: str,
+        *,
+        revision: str | None = None,
+        privacy_revision: int | None = None,
+    ) -> StepOut:
         with self.state.lock:
+            self._still_on(revision, privacy_revision)
             shown = name if self.registry.get(name) else "unknown"
             entry = store.record(
                 self.state.conn,
@@ -309,23 +331,43 @@ class AgentService:
         *,
         outside_text: bool = False,
         revision: str | None = None,
+        privacy_revision: int | None = None,
     ) -> tuple[StepOut, Outcome | None]:
         """The only door from a proposal to a change. Tiers are decided here, never by the caller's text."""
-        action = self.registry.get(name)
-        if action is None:
-            return self._refuse(name, origin, "The agent asked for an action that does not exist."), None
-        try:
-            args = action.args.model_validate(raw_args)
-        except ValidationError as error:
-            where = ", ".join(sorted({str(e["loc"][0]) if e["loc"] else "arguments" for e in error.errors()}))
-            return self._refuse(name, origin, f"{action.title}: invalid {where[:120]}."), None
-        # Opening a screen changes nothing, so text the agent has read cannot do harm with it.
-        steered = outside_text and action.risk is Risk.REVERSIBLE and not action.only_opens
         with self.state.lock:
+            self._still_on(revision, privacy_revision)
+            action = self.registry.get(name)
+            if action is None:
+                return self._refuse(
+                    name,
+                    origin,
+                    "The agent asked for an action that does not exist.",
+                    revision=revision,
+                    privacy_revision=privacy_revision,
+                ), None
+            try:
+                args = action.args.model_validate(raw_args)
+            except ValidationError:
+                # An unknown field name can contain arbitrary private source
+                # text; never echo it into the owner UI or persistent log.
+                return self._refuse(
+                    name,
+                    origin,
+                    f"{action.title}: invalid arguments.",
+                    revision=revision,
+                    privacy_revision=privacy_revision,
+                ), None
+        # Foreign data is never authority to move the UI, mutate study state or
+        # trigger a further model-backed read. Owner taps remain a distinct path.
+        steered = outside_text and (action.risk is not Risk.READ or action.takes_lock)
+        with self.state.lock:
+            self._still_on(revision, privacy_revision)
             asks = action.asks is not None and action.asks(self._context(ui), args)
         if action.risk is Risk.CONFIRM or steered or asks:
-            return self._propose(action, args, ui, origin, revision, steered=steered), None
-        return self._execute(action, args, ui, origin, revision)
+            return self._propose(
+                action, args, ui, origin, revision, privacy_revision=privacy_revision, steered=steered
+            ), None
+        return self._execute(action, args, ui, origin, revision, privacy_revision=privacy_revision)
 
     def _describe(self, action: Action, args: BaseModel, ui: UiState) -> str:
         if action.describe is not None:
@@ -335,11 +377,18 @@ class AgentService:
         )
         return f"{action.title}" + (f" ({values})" if values else "")
 
-    def _still_on(self, revision: str | None) -> None:
+    def _still_on(self, revision: str | None, privacy_revision: int | None = None) -> None:
         """Caller holds the lock. Stop, or any new setting, ends every turn that began before it."""
         config = store.load(self.state.conn)
         if not config.running or (revision is not None and config.revision != revision):
             raise AgentStopped("The agent was stopped or its settings changed.")
+        if privacy_revision is not None and privacy_revision != self.state.interview_privacy_revision:
+            raise AgentStopped("Private data changed. Ask the agent again.")
+
+    @staticmethod
+    def _card_digest(identifier, action, args, effect, revision, privacy_revision) -> str:
+        body = [identifier, action.name, args.model_dump(mode="json"), effect, revision, privacy_revision]
+        return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
 
     def _propose(
         self,
@@ -349,10 +398,13 @@ class AgentService:
         origin: store.Origin,
         revision: str | None,
         *,
+        privacy_revision: int | None = None,
         steered: bool,
     ) -> StepOut:
         with self.state.lock:
-            self._still_on(revision)
+            self._still_on(revision, privacy_revision)
+            revision = store.load(self.state.conn).revision
+            privacy_revision = self.state.interview_privacy_revision
             self._expire()
             try:
                 effect = self._describe(action, args, ui)
@@ -375,51 +427,84 @@ class AgentService:
                 )
                 return self._refuse(action.name, origin, text)
             identifier = token_hex(16)
-            body = [identifier, action.name, args.model_dump(mode="json"), effect]
             view = PendingOut(
                 id=identifier,
-                digest=hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest(),
+                digest=self._card_digest(identifier, action, args, effect, revision, privacy_revision),
                 action=action.name,
                 title=action.title,
                 effect=effect,
                 reason="outside-text" if steered else "always",
                 expires_at=_now() + timedelta(seconds=CONFIRM_SECONDS),
             )
-            self._pending[identifier] = Pending(view, action, args, origin, monotonic() + CONFIRM_SECONDS)
+            self._pending[identifier] = Pending(
+                view,
+                action,
+                args.model_copy(deep=True),
+                origin,
+                revision,
+                privacy_revision,
+                monotonic() + CONFIRM_SECONDS,
+            )
             entry = self._log(action, args, origin, "waiting", "Asked for your confirmation")
         return StepOut(
             action=action.name, title=action.title, status="waiting", summary=entry.summary, log_id=entry.id
         )
 
     def _execute(
-        self, action: Action, args: BaseModel, ui: UiState, origin: store.Origin, revision: str | None = None
+        self,
+        action: Action,
+        args: BaseModel,
+        ui: UiState,
+        origin: store.Origin,
+        revision: str | None = None,
+        *,
+        privacy_revision: int | None = None,
     ) -> tuple[StepOut, Outcome | None]:
-        with self.state.lock:
-            self._still_on(revision)
-        with nullcontext() if action.takes_lock else self.state.lock:
+        def perform():
             try:
-                outcome = action.run(self._context(ui), args)
+                return action.run(self._context(ui), args), ""
+            except AgentStopped:
+                raise
             except FAILED as error:
-                outcome, text = None, _problem(error)
-            with self.state.lock:
-                if outcome is None:
-                    entry = self._log(action, args, origin, "failed", text)
-                else:
-                    entry = self._log(
-                        action, args, origin, "done", outcome.summary, outcome.undo if action.undo else None
-                    )
-        return (
-            StepOut(
-                action=action.name,
-                title=action.title,
-                status=entry.status,
-                summary=entry.summary,
-                lines=outcome.lines if outcome else [],
-                log_id=entry.id,
-                undoable=entry.undo is not None,
-            ),
-            outcome,
-        )
+                return None, _problem(error)
+
+        def finish(outcome: Outcome | None, text: str):
+            if outcome is None:
+                entry = self._log(action, args, origin, "failed", text)
+            else:
+                entry = self._log(
+                    action, args, origin, "done", outcome.summary, outcome.undo if action.undo else None
+                )
+            return (
+                StepOut(
+                    action=action.name,
+                    title=action.title,
+                    status=entry.status,
+                    summary=entry.summary,
+                    lines=outcome.lines if outcome else [],
+                    log_id=entry.id,
+                    undoable=entry.undo is not None,
+                ),
+                outcome,
+            )
+
+        with self.state.lock:
+            self._still_on(revision, privacy_revision)
+            revision = store.load(self.state.conn).revision
+            privacy_revision = self.state.interview_privacy_revision
+            if not action.takes_lock:
+                # The authority check and actual mutation are linearized together.
+                return finish(*perform())
+            if action.risk is not Risk.READ:
+                return self._refuse(
+                    action.name, origin, "This action has no safe atomic authority path."
+                ), None
+        # Read-only model-backed work may be slow. Its admission is scoped
+        # above and its result is discarded if Stop/scope/privacy changed.
+        outcome, text = perform()
+        with self.state.lock:
+            self._still_on(revision, privacy_revision)
+            return finish(outcome, text)
 
     def _take(self, pending_id: str, digest: str) -> Pending:
         """Caller holds the lock. One use, even when the action then fails."""
@@ -427,6 +512,19 @@ class AgentService:
         found = self._pending.get(pending_id)
         if found is None or found.view.digest != digest:
             raise store.Conflict("That card expired or changed. Ask the agent again.")
+        if (
+            self._card_digest(
+                found.view.id,
+                found.action,
+                found.args,
+                found.view.effect,
+                found.revision,
+                found.privacy_revision,
+            )
+            != digest
+        ):
+            self._pending.pop(pending_id)
+            raise store.Conflict("The reviewed payload changed. Ask the agent again.")
         return self._pending.pop(pending_id)
 
     def confirm(self, pending_id: str, body: ConfirmIn) -> Turn:
@@ -442,9 +540,23 @@ class AgentService:
                 raise store.Conflict("Something changed since this card was shown. Ask the agent again.")
             step, outcome = (None, None)
             if not item.action.takes_lock:
-                step, outcome = self._execute(item.action, item.args, body.ui, "owner")
+                step, outcome = self._execute(
+                    item.action,
+                    item.args,
+                    body.ui,
+                    "owner",
+                    item.revision,
+                    privacy_revision=item.privacy_revision,
+                )
         if step is None:
-            step, outcome = self._execute(item.action, item.args, body.ui, "owner")
+            step, outcome = self._execute(
+                item.action,
+                item.args,
+                body.ui,
+                "owner",
+                item.revision,
+                privacy_revision=item.privacy_revision,
+            )
         return Turn(
             reply=step.summary, source="local", steps=[step], effects=outcome.effects if outcome else []
         )
@@ -471,8 +583,12 @@ class AgentService:
     def run_suggestion(self, name: str, args: dict, ui: UiState) -> Turn:
         """The owner tapped a suggested action. Confirm-tier actions still get their own card."""
         with self._turn(OWNER_WAIT):
-            config = self._require_running()
-            step, outcome = self.step(name, args, ui, "owner", revision=config.revision)
+            with self.state.lock:
+                config = self._require_running()
+                privacy_revision = self.state.interview_privacy_revision
+            step, outcome = self.step(
+                name, args, ui, "owner", revision=config.revision, privacy_revision=privacy_revision
+            )
             return Turn(
                 reply=step.summary, source="local", steps=[step], effects=outcome.effects if outcome else []
             )
@@ -495,16 +611,19 @@ class AgentService:
         carry: bool | None = None,
     ) -> Turn:
         with self._turn(OWNER_WAIT):
-            config = self._require_running()
             with self.state.lock:
+                config = self._require_running()
+                privacy_revision = self.state.interview_privacy_revision
                 talk = self._open(chat_id, file_ids, carry)
                 found = engine.resolve(self.state, config)
             if config.engine == "off":
-                turn = self._local(message, ui, None, config)
+                turn = self._local(message, ui, None, config, privacy_revision)
             elif not found.ready:
-                turn = self._local(message, ui, f"{found.reason} Local rules handled this.", config)
+                turn = self._local(
+                    message, ui, f"{found.reason} Local rules handled this.", config, privacy_revision
+                )
             else:
-                turn = self._ai(message, ui, config, talk)
+                turn = self._ai(message, ui, config, privacy_revision, talk)
             if file_ids and turn.source == "local":
                 unread = (
                     "The attached files are saved in this chat and were not read, because no AI answered."
@@ -528,6 +647,11 @@ class AgentService:
         """Keep what was said and done. Effects belong to this moment only, and a saved key is never kept."""
         turn.chat_id = talk.chat_id
         with self.state.lock:
+            if talk.scope is not None:
+                try:
+                    self._still_on(*talk.scope)
+                except AgentStopped:
+                    talk.destination = None  # stopped or private data deleted since: ask again next time
             secrets = self.state.secrets.values()
             kept = turn.model_copy(update={"effects": [], "reply": chats.without_keys(turn.reply, secrets)})
             raw = kept.model_dump_json()
@@ -552,10 +676,14 @@ class AgentService:
         """A button, card or undo pressed while a chat is open is part of that chat."""
         return self._saved(turn, None, Talk(chat_id)) if chat_id else turn
 
-    def _local(self, message: str, ui: UiState, notice: str | None, config: store.Config) -> Turn:
+    def _local(
+        self, message: str, ui: UiState, notice: str | None, config: store.Config, privacy_revision: int
+    ) -> Turn:
         steps, effects, reply = [], [], intents.HELP
         for name, args in intents.parse(message):
-            step, outcome = self.step(name, args, ui, "owner", revision=config.revision)
+            step, outcome = self.step(
+                name, args, ui, "owner", revision=config.revision, privacy_revision=privacy_revision
+            )
             steps.append(step)
             if outcome:
                 effects += outcome.effects
@@ -582,13 +710,15 @@ class AgentService:
             )
         return json.dumps(rows, ensure_ascii=False, separators=(",", ":"))
 
-    def _ai(self, message: str, ui: UiState, config: store.Config, talk: Talk) -> Turn:
+    def _ai(self, message: str, ui: UiState, config: store.Config, privacy_revision: int, talk: Talk) -> Turn:
         today = _now().astimezone()
         facts = {"now": today.strftime("%A %Y-%m-%d %H:%M"), **_facts(ui)}
         # A local model stays on this PC, so it may see text; an online one only if the owner allowed it.
         local = config.engine == "local"
         share = config.share_text or local
+        talk.scope = (config.revision, privacy_revision)
         with self.state.lock:
+            self._still_on(config.revision, privacy_revision)
             route = engine.resolve(self.state, config).route
             if route is None:
                 raise AgentStopped("The agent was stopped or its settings changed.")
@@ -616,8 +746,19 @@ class AgentService:
         reply, notice, retried, failed = "", shared.notice, False, False
         try:
             for _ in range(MAX_ROUNDS):
+                # Every provider round has its own admission. A completed read
+                # must not feed a new request after a scope/privacy revocation.
+                with self.state.lock:
+                    self._still_on(config.revision, privacy_revision)
                 try:
-                    _text, data = engine.ask(self.state, config, messages, _now(), schema=STEP_SCHEMA)
+                    _text, data = engine.ask(
+                        self.state,
+                        config,
+                        messages,
+                        schema=STEP_SCHEMA,
+                        privacy_revision=privacy_revision,
+                        dispatch_clock=_now,
+                    )
                 except engine.AskFailed as error:
                     if error.kind == "stopped":
                         raise AgentStopped("The agent was stopped or its settings changed.") from None
@@ -633,6 +774,8 @@ class AgentService:
                         continue
                     notice, failed = NOTICES[error.kind], True
                     break
+                with self.state.lock:
+                    self._still_on(config.revision, privacy_revision)
                 reply = data["reply"].strip()
                 if not data["actions"]:
                     break
@@ -645,16 +788,18 @@ class AgentService:
                         "agent",
                         outside_text=outside,
                         revision=config.revision,
+                        privacy_revision=privacy_revision,
                     )
                     steps.append(step)
                     if outcome:
                         effects += outcome.effects
                         ui = _after(ui, outcome.effects)
                     action = self.registry.get(wanted["name"])
-                    foreign = bool(action and action.untrusted and outcome and outcome.lines)
+                    # Summaries, errors and empty untrusted reads can carry
+                    # source provenance as well, and taint the rest of the turn.
+                    foreign = bool(action and action.untrusted)
                     results.append(_result(step, foreign, share))
-                    # Only text that really reached the model can steer it.
-                    outside = outside or (foreign and share)
+                    outside = outside or foreign
                     again = (
                         again
                         or step.status in ("refused", "failed")
@@ -677,10 +822,26 @@ class AgentService:
             notice = "The agent was stopped before it finished."
         if failed and not steps:
             talk.destination = None  # nothing it said is part of this chat
-            return self._local(message, ui, notice, config)
+            with self.state.lock:
+                self._still_on(config.revision, privacy_revision)
+            return self._local(message, ui, notice, config, privacy_revision)
         if not reply:
             reply = steps[-1].summary if steps else intents.HELP
         talk.outside_text = outside
+        with self.state.lock:
+            try:
+                self._still_on(config.revision, privacy_revision)
+            except AgentStopped:
+                return Turn(
+                    source="ai",
+                    reply="The agent stopped before finishing.",
+                    notice="The scope changed.",
+                    steps=[
+                        item.model_copy(update={"summary": "Prior action details withheld.", "lines": []})
+                        for item in steps
+                    ],
+                    effects=[],
+                )
         return Turn(reply=reply, source="ai", notice=notice, steps=steps, effects=effects, model=route.label)
 
     # --- proactive --------------------------------------------------------
@@ -690,14 +851,24 @@ class AgentService:
         now = _now()
         try:
             with self._turn():
-                wake, brief = self._tick(event, ui, now)
+                with self.state.lock:
+                    privacy_revision = self.state.interview_privacy_revision
+                    revision = store.load(self.state.conn).revision
+                    wake, brief = self._tick(event, ui, now)
         except (AgentBusy, AgentStopped):
             return None
         if wake is not None and brief is not None:
             # After the turn: a slow model must not keep the owner's own message waiting.
-            wake.ai_text = engine.daily_brief(self.state, brief, now)
+            wake.ai_text = engine.daily_brief(
+                self.state, brief, now, privacy_revision=privacy_revision, dispatch_clock=_now
+            )
             if not wake.steps and not self.wake_open(wake.reason):
                 return None  # the owner did it while the tip was being written
+        with self.state.lock:
+            try:
+                self._still_on(revision, privacy_revision)
+            except AgentStopped:
+                return None
         return wake
 
     def wake_open(self, reason: str) -> bool:
@@ -723,6 +894,7 @@ class AgentService:
         with self.state.lock:
             conn = self.state.conn
             config = store.load(conn)
+            privacy_revision = self.state.interview_privacy_revision
             if (
                 not config.running
                 or not config.proactive
@@ -743,7 +915,14 @@ class AgentService:
                 action = self.registry.get(item.action)
                 # Never move the owner's screen or timer unasked; those stay as buttons.
                 if action and action.risk is Risk.REVERSIBLE and not action.ui_only:
-                    step, _ = self.step(item.action, item.args, ui, "proactive", revision=config.revision)
+                    step, _ = self.step(
+                        item.action,
+                        item.args,
+                        ui,
+                        "proactive",
+                        revision=config.revision,
+                        privacy_revision=privacy_revision,
+                    )
                     wake.steps.append(step)
                 else:
                     left.append(item)
@@ -851,6 +1030,7 @@ def _compact(field: dict, schema: dict) -> dict:
 def _result(step: StepOut, foreign: bool, share: bool) -> dict:
     out: dict = {"action": step.action, "status": step.status, "result": step.summary}
     if foreign and not share:
+        out["result"] = "This source was read locally."
         out["note"] = "The text was shown to the owner but is not shared with you."
     elif step.lines:
         text, size = [], 0

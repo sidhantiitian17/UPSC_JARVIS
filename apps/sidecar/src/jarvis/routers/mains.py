@@ -13,6 +13,7 @@ from starlette.requests import ClientDisconnect
 from jarvis.db.migrate import transaction
 from jarvis.llm.client import LLMClient
 from jarvis.mains import (
+    diagram_sketch,
     essay,
     ethics_case,
     evidence,
@@ -30,8 +31,10 @@ from jarvis.mains import (
     practice,
     question_bank,
     question_generator,
+    sociology_templates,
     source_builder,
     timed_sets,
+    topper_diff,
 )
 from jarvis.mains.rubric import (
     MainsRubricEdit,
@@ -195,6 +198,21 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
         )
         return await run_in_threadpool(run_essay, body)
 
+    @router.post(
+        "/essay/flow",
+        response_model=essay.EssayFlowOut,
+        openapi_extra=_closed_request_schema(essay.EssayFlowIn),
+    )
+    async def essay_flow(request: Request, response: Response) -> essay.EssayFlowOut:
+        response.headers["Cache-Control"] = "no-store"
+        body = await _streamed_body(
+            request,
+            essay.EssayFlowIn,
+            max_bytes=PREVIEW_REQUEST_BYTES,
+            error="Malformed or oversized private essay flow.",
+        )
+        return essay.flow(body)  # deterministic, AI-off; nothing is saved
+
     def run_ethics(fn: Callable[[], T]) -> T:
         try:
             with state.lock:
@@ -227,6 +245,21 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
             error="Malformed or oversized private ethics case request.",
         )
         return await run_in_threadpool(run_ethics, lambda: ethics_case.save(state.conn, body))
+
+    @router.post(
+        "/ethics-case/rubric",
+        response_model=ethics_case.RubricOut,
+        openapi_extra=_closed_request_schema(ethics_case.RubricIn),
+    )
+    async def ethics_rubric(request: Request, response: Response) -> ethics_case.RubricOut:
+        response.headers["Cache-Control"] = "no-store"
+        body = await _streamed_body(
+            request,
+            ethics_case.RubricIn,
+            max_bytes=ethics_case.MAX_REQUEST_BYTES,
+            error="Malformed or oversized private ethics case.",
+        )
+        return ethics_case.decision_rubric(body)  # practice rubric; nothing is saved
 
     @router.delete("/ethics-case", status_code=204, openapi_extra=_closed_request_schema(ethics_case.Delete))
     async def delete_ethics_case(request: Request) -> Response:
@@ -282,6 +315,40 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
         except PermissionError as exc:
             raise HTTPException(400, str(exc)) from exc
         except outline.OutlineConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return Response(status_code=204)
+
+    @router.get("/sociology/templates", response_model=sociology_templates.SociologyTemplatesOut)
+    def get_sociology_templates(
+        paper: sociology_templates.Paper | None = None,
+    ) -> sociology_templates.SociologyTemplatesOut:
+        with state.lock:
+            return sociology_templates.load(state.conn, paper)
+    @router.get("/diagram-sketches/{template}", response_model=diagram_sketch.DiagramSketchSaved | None)
+    def get_diagram_sketch(
+        template: diagram_sketch.Template,
+    ) -> diagram_sketch.DiagramSketchSaved | None:
+        with state.lock:
+            return diagram_sketch.read(state.conn, template)
+
+    @router.put("/diagram-sketches/{template}", response_model=diagram_sketch.DiagramSketchSaved)
+    def save_diagram_sketch(
+        template: diagram_sketch.Template, body: diagram_sketch.DiagramSketchEdit
+    ) -> diagram_sketch.DiagramSketchSaved:
+        try:
+            with state.lock, transaction(state.conn):
+                return diagram_sketch.save(state.conn, template, body)
+        except diagram_sketch.Conflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+    @router.delete("/diagram-sketches/{template}", status_code=204)
+    def delete_diagram_sketch(
+        template: diagram_sketch.Template, body: diagram_sketch.DiagramSketchDelete
+    ) -> Response:
+        try:
+            with state.lock, transaction(state.conn):
+                diagram_sketch.remove(state.conn, template, body)
+        except diagram_sketch.Conflict as exc:
             raise HTTPException(409, str(exc)) from exc
         return Response(status_code=204)
 
@@ -811,7 +878,9 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
                         status_code=409, detail="Answer or destination changed. Reload before sending."
                     )
 
-            result = local_feedback.request_local_feedback(routing, target, attempt)
+            result = local_feedback.request_local_feedback(
+                routing, target, attempt, policy=state.ai_policy
+            )
 
             with state.lock:
                 current = run_practice(lambda: practice.get_attempt(state.conn, attempt_id))
@@ -831,6 +900,79 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
         if confirm != "yes":
             raise HTTPException(status_code=400, detail="Confirm before deleting a practice attempt.")
         run_practice(lambda: practice.delete_attempt(state.conn, attempt_id))
+        return Response(status_code=204)
+
+    # M7.9 Topper-diff: rights-gated local-only copies; no sharing/egress route exists.
+    def run_topper(fn):
+        try:
+            with state.lock:
+                return fn()
+        except KeyError:
+            raise HTTPException(404, "That local copy or attempt is not available.") from None
+        except (topper_diff.NoReferenceText, topper_diff.DuplicateCopy) as exc:
+            raise HTTPException(409, str(exc)) from None
+        except topper_diff.TopperError as exc:
+            raise HTTPException(422, str(exc)) from None
+        except sqlite3.Error:
+            raise HTTPException(503, "Local topper-diff library is unavailable.") from None
+
+    @router.get("/topper-copies", response_model=topper_diff.CopyList)
+    def list_topper_copies(attempt_id: int | None = Query(default=None, ge=1, le=2**63 - 1)):
+        return run_topper(lambda: topper_diff.list_copies(state.conn, attempt_id))
+
+    @router.post(
+        "/topper-copies",
+        response_model=topper_diff.CopyOut,
+        status_code=201,
+        openapi_extra=_closed_request_schema(topper_diff.UploadIn),
+    )
+    async def upload_topper_copy(request: Request):
+        body = await _streamed_body(
+            request,
+            topper_diff.UploadIn,
+            max_bytes=topper_diff.MAX_ENCODED + 65536,
+            error="Invalid, oversized or unattested topper copy upload.",
+        )
+        return await run_in_threadpool(run_topper, lambda: topper_diff.upload(state.conn, body))
+
+    @router.get(
+        "/topper-copies/{copy_id}/file",
+        response_class=Response,
+        responses={
+            200: {
+                "content": {
+                    "application/pdf": {"schema": {"type": "string", "format": "binary"}},
+                    "image/png": {"schema": {"type": "string", "format": "binary"}},
+                    "image/jpeg": {"schema": {"type": "string", "format": "binary"}},
+                }
+            }
+        },
+    )
+    def topper_copy_file(copy_id: AttemptId):
+        content, media, _title = run_topper(lambda: topper_diff.get_file(state.conn, copy_id))
+        ext = {"application/pdf": "pdf", "image/png": "png", "image/jpeg": "jpg"}.get(media, "bin")
+        return Response(
+            content=content,
+            media_type=media,
+            headers={
+                "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff",
+                "Content-Disposition": f'attachment; filename="topper-copy-{copy_id}.{ext}"',
+                "Content-Security-Policy": "sandbox",
+            },
+        )
+
+    @router.post("/topper-copies/{copy_id}/diff", response_model=topper_diff.DiffOut)
+    def topper_copy_diff(copy_id: AttemptId, body: topper_diff.DiffIn):
+        return run_topper(lambda: topper_diff.diff(state.conn, copy_id, body))
+
+    @router.put("/topper-copies/{copy_id}/annotation", response_model=topper_diff.TopperAnnotationOut)
+    def topper_copy_annotation(copy_id: AttemptId, body: topper_diff.AnnotationIn):
+        return run_topper(lambda: topper_diff.save_annotation(state.conn, copy_id, body))
+
+    @router.delete("/topper-copies/{copy_id}", status_code=204)
+    def remove_topper_copy(copy_id: AttemptId) -> Response:
+        run_topper(lambda: topper_diff.delete_copy(state.conn, copy_id))
         return Response(status_code=204)
 
     return router

@@ -109,8 +109,9 @@ function LiveSourcesCurrent({ sources, onRegistry, onChecked }: Props): React.JS
         <div className="min-w-0">
           <h2 className="text-lg font-semibold">Live sources</h2>
           <p className="mt-1 text-sm text-muted">
-            Only approved sources can be turned on. Check now contacts them once. No automatic
-            checks run. Only titles, links, dates and the publisher’s own short summary are saved.
+            Only approved sources can be turned on, each after you read its terms. Check now
+            contacts them once; no automatic checks run. Official listing sources save only the
+            headline, the date on the official listing and the official link — no summary.
           </p>
         </div>
         <Button variant="primary" disabled={!!busy || on.length === 0} onClick={check}>
@@ -133,6 +134,14 @@ function LiveSourcesCurrent({ sources, onRegistry, onChecked }: Props): React.JS
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="min-w-0 font-medium">
                 {source.name} · {source.live.enabled ? 'On' : 'Off'}
+                {source.headline_only &&
+                  ` · headline, date and official link only${
+                    source.check_every_days >= 365
+                      ? ' · yearly'
+                      : source.check_every_days > 1
+                        ? ` · every ${source.check_every_days} days`
+                        : ''
+                  }`}
               </p>
               {!source.live.approved ? (
                 <span>Publisher review and owner approval required</span>

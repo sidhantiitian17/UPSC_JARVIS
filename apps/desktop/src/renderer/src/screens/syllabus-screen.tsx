@@ -280,7 +280,7 @@ export function SyllabusScreen(): React.JSX.Element {
       </header>
 
       {owner?.available && !reviewId && !mappedNode && (
-        <OwnerStatusCard status={owner} onStatus={setOwner} />
+        <OwnerStatusCard status={owner} onStatus={setOwner} onReview={openReview} />
       )}
       {!mappedNode && !reviewId && (
         <CustomOptionalPreview disabled={reloading} onSaved={setOptional} />

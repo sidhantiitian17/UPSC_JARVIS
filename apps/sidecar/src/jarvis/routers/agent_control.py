@@ -217,7 +217,10 @@ def build_router(state: AppState) -> APIRouter:
         def save() -> None:
             with state.lock:
                 values = store.Preferences(**body.model_dump(exclude={"expected_revision"}))
+                narrower = store.load(state.conn).share_text and not values.share_text
                 store.update(state.conn, body.expected_revision, values)
+                if narrower:
+                    chats.forget_sharing(state.conn)
 
         mapped(save)
         return view()
@@ -239,6 +242,7 @@ def build_router(state: AppState) -> APIRouter:
     def withdraw() -> AgentStateOut:
         with state.lock:
             store.set_consent(state.conn, None)
+            chats.forget_sharing(state.conn)
         return view()
 
     @router.post("/pause", response_model=AgentStateOut)

@@ -1,7 +1,10 @@
-"""One fill-in-the-blank quiz a day from the exact words of saved headlines and publisher summaries.
+"""One quiz a day, ten questions when the saved corpus allows, from exact saved headlines and summaries.
 
-The answer is always cut out of the stored text. A model, if the owner asks for one, only picks the sentence,
-the blank and the wrong options. The result is a practice score: no XP, streak, review card or coverage.
+Questions are fill-in-the-blank or headline-match. A quiet day tops up first from the previous seven
+days, then from the previous thirty; if even that makes fewer than ten, the quiz says so plainly.
+The answer is always cut out of the stored text. A model, if the owner asks for one, only picks the
+sentence, the blank and the wrong options, and its questions are never labelled verified. The result
+is a practice score: no XP, streak, review card or coverage.
 """
 
 from __future__ import annotations
@@ -35,8 +38,20 @@ PER_HEADLINE = 2
 MAX_STORIES = 15
 BLANK = "_____"
 NOT_ENOUGH = (
-    "This day has too little saved text for a quiz. It needs publisher summaries or headlines with numbers."
+    "This day and the previous 30 days have too little saved text for a quiz. "
+    "It needs publisher summaries or headlines with numbers."
 )
+Kind = Literal["cloze", "headline_match"]
+Origin = Literal["today", "prior_week", "prior_30d"]
+_STOP = frozenset("the and for with from that this will over after before into about between under".split())
+
+
+def _short_notice(count: int) -> str:
+    return (
+        f"Only {count} of {MAX_QUESTIONS} questions could be made from the saved news of this day "
+        "and the previous 30 days. Save more headlines or publisher summaries to reach ten."
+    )
+
 
 SCHEMA = {
     "type": "object",
@@ -108,12 +123,17 @@ class _Question(BaseModel):
     url: str
     title: str
     by: Literal["rules", "ai"]
+    # Defaults keep quizzes stored before these fields existed readable; no migration.
+    kind: Kind = "cloze"
+    origin: Origin = "today"
 
 
 class QuizQuestion(BaseModel):
     stem: str
     options: list[str]
     by: Literal["rules", "ai"] = Field(description="Who chose the blank and the wrong options")
+    kind: Kind = Field(description="Fill in the blank, or match the summary to its headline")
+    origin: Origin = Field(description="This day, the previous week top-up, or the previous 30 days")
 
 
 class QuizResult(BaseModel):
@@ -172,10 +192,15 @@ def read(conn: sqlite3.Connection, day: date, notice: str | None = None) -> Dail
         day=day,
         quiz_id=row["quiz_id"],
         status="open" if choices is None else "done",
-        questions=[QuizQuestion(stem=q.stem, options=q.options, by=q.by) for q in questions],
+        questions=[
+            QuizQuestion(stem=q.stem, options=q.options, by=q.by, kind=q.kind, origin=q.origin)
+            for q in questions
+        ],
         results=results,
         correct=None if choices is None else sum(result.correct for result in results),
-        notice=notice,
+        notice=notice
+        if notice is not None or len(questions) >= MAX_QUESTIONS
+        else _short_notice(len(questions)),
     )
 
 
@@ -188,24 +213,81 @@ def _usable(items: list[digest.Headline]) -> list[digest.Headline]:
     return [item for item in items if item.summary or _NUM.search(item.title)]
 
 
-def _made(item: digest.Headline, quote: str, stem: str, options: list[str], answer: int, by: str) -> dict:
+def _made(
+    item: digest.Headline, quote: str, stem: str, options: list[str], answer: int, by: str,
+    kind: Kind = "cloze", origin: Origin = "today",
+) -> dict:  # fmt: skip
     return {
         "stem": stem, "options": options, "answer_index": answer, "source_quote": quote, "by": by,
+        "kind": kind, "origin": origin,
         "source_id": item.source_id, "url_key": item.url_key, "url": item.url, "title": item.title,
     }  # fmt: skip
 
 
-def _by_rules(items: list[digest.Headline], pool: list[digest.Headline], seed: int) -> list[dict]:
+def _by_rules(
+    items: list[digest.Headline], pool: list[digest.Headline], seed: int, origin: Origin
+) -> list[dict]:
     """`pool` only lends wrong options, so that a quiet day can still have a quiz."""
     all_items = [*_usable(items), *_usable(pool)]
     chunks = [{"id": place, "text": _text(item)} for place, item in enumerate(all_items)]
     own = len(_usable(items))
     made = cloze_questions(chunks, len(chunks) * 10, set(), seed)
     return [
-        _made(all_items[place], q["source_quote"], q["stem"], q["options"], q["answer_index"], "rules")
+        _made(
+            all_items[place], q["source_quote"], q["stem"], q["options"], q["answer_index"],
+            "rules", origin=origin,
+        )
         for q in made
         if (place := q["source_chunk_id"]) < own
-    ]
+    ]  # fmt: skip
+
+
+def _words(text: str) -> set[str]:
+    return {word for word in re.findall(r"[a-z0-9]+", text.casefold()) if len(word) >= 4} - _STOP
+
+
+def _headline_match(
+    items: list[digest.Headline], pool: list[digest.Headline], seed: int, origin: Origin
+) -> list[dict]:
+    """Match a publisher summary to its own headline, only when its words clearly pick that headline.
+
+    The summary must share at least two content words with its headline, and more than with each
+    wrong headline offered, so the question is answerable from the saved text alone.
+    """
+    made = []
+    pool_words = [(other, _words(other.title)) for other in pool]
+    for place, item in enumerate(items):
+        if not item.summary:
+            continue
+        summary_words = _words(item.summary)
+        overlap = len(_words(item.title) & summary_words)
+        if overlap < 2:
+            continue
+        wrong: list[str] = []
+        seen = {item.title.casefold()}
+        ranked = sorted(
+            pool_words,
+            key=lambda pair: (len(pair[1] & summary_words), pair[0].title.casefold()),
+        )
+        for other, other_words in ranked:
+            if other.url_key == item.url_key or other.title.casefold() in seen:
+                continue
+            if len(other_words & summary_words) >= overlap:
+                continue
+            seen.add(other.title.casefold())
+            wrong.append(other.title)
+            if len(wrong) == 3:
+                break
+        if len(wrong) < 3:
+            continue
+        options = [item.title, *wrong]
+        random.Random(f"{seed}:match:{origin}:{place}").shuffle(options)
+        stem = f"Which headline matches this summary? {item.summary}"
+        made.append(
+            _made(item, item.summary, stem, options, options.index(item.title), "rules",
+                  kind="headline_match", origin=origin)
+        )  # fmt: skip
+    return made
 
 
 def _by_model(data: dict, items: list[digest.Headline], seed: int) -> list[dict]:
@@ -292,15 +374,36 @@ def start(state: AppState, sources: dict[str, Source], body: QuizStart) -> Daily
         existing = read(state.conn, day)
         if existing is not None and not body.replace:
             return existing
-        stories = digest.day_stories(state.conn, sources, day, digest.SyllabusIndex(state.conn))
-        pool = digest.headlines(
-            state.conn, sources, day - timedelta(days=digest.WEEK), day - timedelta(days=1), digest.MAX_DAY
-        )
+        index = digest.SyllabusIndex(state.conn)
+        stories = digest.day_stories(state.conn, sources, day, index)
+
+        def top_up(first: date, last: date) -> list[digest.Headline]:
+            # Same bar as today: merged stories, most relevant first, routine filler left out.
+            merged = digest.merge(digest.headlines(state.conn, sources, first, last, digest.MAX_DAY))
+            for story in merged:
+                digest.score(story, index)
+            merged.sort(key=lambda story: -story.score)
+            return [story.lead for story in merged if story.score > 0]
+
+        # Top-up tiers: the previous seven days, then back to thirty days ago.
+        week = top_up(day - timedelta(days=digest.WEEK), day - timedelta(days=1))
+        month = top_up(day - timedelta(days=30), day - timedelta(days=digest.WEEK + 1))
     quiz_id = uuid.uuid4().hex
     seed = int(quiz_id[:8], 16)
     items = [story.lead for story in stories if story.score > 0]
     chosen, notice = _ask(state, _usable(items)[:MAX_STORIES], seed) if body.use_ai else ([], None)
-    questions = _limit([*chosen, *_by_rules(items, pool, seed)])
+    tiers: list[tuple[Origin, list[digest.Headline]]] = [
+        ("today", items),
+        ("prior_week", week),
+        ("prior_30d", month),
+    ]
+    every = [item for _, tier in tiers for item in tier]
+    candidates = list(chosen)
+    for place, (origin, tier) in enumerate(tiers):
+        others = [item for at, (_, other) in enumerate(tiers) if at != place for item in other]
+        candidates += _by_rules(tier, others, seed, origin)
+        candidates += _headline_match(tier, every, seed, origin)
+    questions = _limit(candidates)
     with state.lock, transaction(state.conn):
         latest = read(state.conn, day)
         if latest is not None and (existing is None or latest.quiz_id != existing.quiz_id):
@@ -316,6 +419,8 @@ def start(state: AppState, sources: dict[str, Source], body: QuizStart) -> Daily
         ]
         if not questions:
             raise QuizError(409, NOT_ENOUGH)
+        if len(questions) < MAX_QUESTIONS:
+            notice = " ".join(part for part in (notice, _short_notice(len(questions))) if part)
         state.conn.execute(
             "insert or replace into ca_daily_quiz(day,quiz_id,questions_json,created_at) values (?,?,?,?)",
             (

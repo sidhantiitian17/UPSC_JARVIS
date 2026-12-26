@@ -80,3 +80,9 @@ Feature: One switchable study AI gateway
   Scenario: Names for later credentials
     Then the Telegram API ID, API hash and bot token can be stored encrypted
     And a value with the wrong shape is refused
+
+  Scenario: A switch flipped while work is running stops the rest of it
+    Given a long Mains feedback, a passage question, a Telegram download or an official download
+    When the owner switches AI off, or offline, after it has started
+    Then nothing more is sent, not even a retry or the next part
+    And a Telegram file stays queued and no part of a download is left behind

@@ -34,6 +34,11 @@ Feature: Chats with the agent stay in the app
     And only the new message goes when the owner says no or was not asked
     And a model on this computer gets the chat without a question, because nothing leaves
 
+  Scenario: Taking something back
+    When the owner stops the agent, withdraws the consent, shares less or deletes private data or a book
+    Then no online AI gets the earlier part of any chat until the owner is asked again in that chat
+    And another setting, such as the daily limit, does not cut a chat
+
   Scenario: The consent text names files and earlier messages
     Then it names messages, replies and files of the open chat
     And a consent given to the older text does not count any more

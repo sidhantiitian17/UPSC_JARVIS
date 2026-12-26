@@ -62,6 +62,8 @@ class CurrentAffairsSourceOut(BaseModel):
     kind: Literal["feed", "page", "manual"]
     role: Literal["news", "bills", "notices"]
     link_only: bool
+    headline_only: bool
+    check_every_days: int
     feed_url: HttpUrl | None
     catalogue_url: HttpUrl
     copyright_url: HttpUrl | None

@@ -343,6 +343,11 @@ def check_files(conn: sqlite3.Connection, chat_id: str, file_ids: tuple[str, ...
             raise ChatError(409, "An attached file changed. Attach it again.")
 
 
+def forget_sharing(conn: sqlite3.Connection) -> None:
+    """After Stop, a withdrawn consent or a deletion, no online AI gets an earlier part unasked."""
+    conn.execute("update agent_chat set destination=null where destination is not null")
+
+
 # --- what a model may see -----------------------------------------------------------------------------
 
 

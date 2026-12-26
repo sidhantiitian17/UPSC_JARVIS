@@ -171,3 +171,14 @@ it('says when the log is empty or cannot be read', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('That did not work')
   expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
 })
+
+it('opens flashcards from a finished log row, fetching only on preview', async () => {
+  await open()
+  const [, first, second] = screen.getAllByRole('row')
+  expect(within(second).queryByRole('button', { name: /flashcards/i })).toBeNull()
+  fireEvent.click(within(first).getByRole('button', { name: /flashcards of Polity/i }))
+  expect(
+    await screen.findByRole('button', { name: /preview session flashcards/i })
+  ).toBeInTheDocument()
+  expect(sent().some((call) => call.includes('/flashcards'))).toBe(false)
+})

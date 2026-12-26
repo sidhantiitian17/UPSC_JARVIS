@@ -406,11 +406,12 @@ def clear(app):
 # --- The daily quiz -------------------------------------------------------------------------------
 
 
-def facts(app, count=6):
-    for n in range(count):
+def facts(app, count=6, day=DAY, start=0):
+    for n in range(start, start + count):
         app.news(
-            f"Supreme Court hears petition on river {'abcdefghijklm'[n] * 4}",
+            f"Supreme Court hears petition on river {'abcdefghijklm'[n % 13] * 4} {n}",
             f"The fictional river board number {n} will spend {100 + n} crore rupees on new wells.",
+            day=day,
         )
 
 
@@ -428,7 +429,9 @@ def test_quiz_quotes_saved_words_and_hides_answers(app):
         [],
         None,
     )
-    assert set(made["questions"][0]) == {"stem", "options", "by"}
+    assert set(made["questions"][0]) == {"stem", "options", "by", "kind", "origin"}
+    assert {(q["kind"], q["origin"]) for q in made["questions"]} == {("cloze", "today")}
+    assert made["notice"] is None
     assert quiz(app)["quiz_id"] == made["quiz_id"]
     answers = {"day": DAY, "quiz_id": made["quiz_id"], "choices": [0] * 9 + [None]}
     app.call("POST", "/daily/quiz/answers", {**answers, "choices": [0]}, 422)
@@ -464,7 +467,8 @@ def test_quiz_ai_off_sends_nothing_and_still_works(app):
     app.mode(mode="off")
     facts(app)
     made = quiz(app, use_ai=True)
-    assert made["notice"] == policy.REASONS["off"] and len(made["questions"]) == 6
+    assert made["notice"].startswith(policy.REASONS["off"]) and "Only 6 of 10" in made["notice"]
+    assert len(made["questions"]) == 6
     assert {q["by"] for q in made["questions"]} == {"rules"} and app.script.calls == []
 
 
@@ -491,8 +495,76 @@ def test_model_picks_blanks_but_never_the_answer(app):
     made = quiz(app, use_ai=True)
     ai = [q for q in made["questions"] if q["by"] == "ai"]
     assert len(ai) == 1 and "river board" in ai[0]["options"] and "_____ number" in ai[0]["stem"]
-    assert made["notice"] is None and len(made["questions"]) == 6
+    assert "Only 6 of 10" in made["notice"] and len(made["questions"]) == 6
+    assert "verified" not in json.dumps(made).lower()
     assert app.script.calls[0][-1].content.count("PRID") == 0
+
+
+def test_quiz_tops_up_from_prior_week_then_30_days_to_exactly_ten(app):
+    facts(app, 3)
+    facts(app, 4, day="2026-12-20", start=20)  # inside the previous seven days
+    facts(app, 6, day="2026-12-01", start=40)  # inside thirty days, outside the week
+    facts(app, 6, day="2026-11-20", start=60)  # older than thirty days: never used
+    made = quiz(app)
+    assert len(made["questions"]) == 10 and made["notice"] is None
+    assert [q["origin"] for q in made["questions"]] == (
+        ["today"] * 3 + ["prior_week"] * 4 + ["prior_30d"] * 3
+    )
+    assert {q["kind"] for q in made["questions"]} == {"cloze"}
+
+
+def test_quiz_short_corpus_says_so_honestly(app):
+    facts(app, 4)
+    made = quiz(app)
+    assert len(made["questions"]) == 4
+    assert "Only 4 of 10" in made["notice"] and "previous 30 days" in made["notice"]
+    # A quiz stored before kind/origin existed still reads, with the old meaning.
+    row = app.conn.execute("select questions_json from ca_daily_quiz where day=?", (DAY,)).fetchone()
+    stripped = [{k: v for k, v in q.items() if k not in ("kind", "origin")} for q in json.loads(row[0])]
+    with transaction(app.conn):
+        app.conn.execute("update ca_daily_quiz set questions_json=? where day=?", (json.dumps(stripped), DAY))
+    again = app.call("GET", f"/daily/quiz?day={DAY}")
+    assert {(q["kind"], q["origin"]) for q in again["questions"]} == {("cloze", "today")}
+
+
+def test_quiz_headline_match_questions(app):
+    stories = [
+        (
+            "Reserve Bank keeps repo rate unchanged",
+            "the reserve bank kept the repo rate unchanged for borrowers across the country today.",
+        ),
+        (
+            "Supreme Court hears petition on river dispute",
+            "the supreme court heard a petition about the river dispute between two states today.",
+        ),
+        (
+            "ISRO launches satellite for weather forecasting",
+            "isro launched a satellite to improve weather forecasting for farmers and coastal districts.",
+        ),
+        (
+            "Ramsar site added for wetland birds in Gujarat",
+            "a new ramsar site will protect wetland birds and mangroves along the gujarat coast.",
+        ),
+    ]
+    for title, summary in stories:
+        app.news(title, summary)
+    made = quiz(app)
+    assert len(made["questions"]) == 4 and "Only 4 of 10" in made["notice"]
+    assert {(q["kind"], q["origin"], q["by"]) for q in made["questions"]} == {
+        ("headline_match", "today", "rules")
+    }
+    for question in made["questions"]:
+        assert question["stem"].startswith("Which headline matches this summary?")
+        assert set(question["options"]) == {title for title, _ in stories}
+    done = app.call(
+        "POST",
+        "/daily/quiz/answers",
+        {"day": DAY, "quiz_id": made["quiz_id"], "choices": [0, 0, 0, 0]},
+    )
+    summaries = {title: summary for title, summary in stories}
+    for question, result in zip(done["questions"], done["results"], strict=True):
+        assert question["options"][result["answer_index"]] == result["title"]
+        assert result["source_quote"] == summaries[result["title"]]
 
 
 def test_two_quizzes_at_once_keep_the_first(app):
@@ -532,6 +604,28 @@ def test_busy_day_window_keeps_its_most_relevant_fifty(app):
         app.news(f"Minister visits town number {n}", hour=5)
     items = app.call("POST", "/reading", {"day": DAY}, 201)["items"]
     assert len(items) == 50 and items[0]["title"] == "Supreme Court hears petition"
+
+
+@pytest.mark.parametrize("day", [DAY, None])
+def test_explicit_newspaper_mode_keeps_only_fifteen_useful_items(app, day):
+    app.news("Supreme Court hears petition", hour=0)
+    for n in range(20):
+        app.news(f"Supreme Court hears petition number {n}", hour=5)
+    app.news("Minister opens a new building", hour=6)
+    window = app.call("POST", "/reading", {"day": day, "newspaper_mode": True}, 201)
+    assert len(window["items"]) == 15
+    assert all(item["relevance"] >= 2 for item in window["items"])
+    assert all(item["snapshot"] and item["reason"] for item in window["items"])
+    assert app.call("GET", "/reading")["items"] == window["items"]
+    assert app.conn.execute("select count(*) from current_affairs_entry").fetchone()[0] == 22
+
+
+def test_newspaper_mode_refuses_routine_only_but_legacy_window_keeps_it(app):
+    app.news("Minister opens a new building")
+    app.call("POST", "/reading", {"day": DAY, "newspaper_mode": True}, 422)
+    assert app.call("GET", "/reading") is None
+    window = app.call("POST", "/reading", {"day": DAY}, 201)
+    assert [item["title"] for item in window["items"]] == ["Minister opens a new building"]
 
 
 @pytest.mark.parametrize(

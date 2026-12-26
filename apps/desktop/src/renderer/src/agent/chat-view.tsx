@@ -263,7 +263,7 @@ function Composer(): React.JSX.Element {
       <ConsentBox onlyWhenNeeded />
       {change && (
         <fieldset className="flex flex-col gap-1 rounded-lg border border-line p-3 text-sm">
-          <legend className="px-1 font-semibold">This AI is new to this chat</legend>
+          <legend className="px-1 font-semibold">Earlier part of this chat</legend>
           <p className="text-muted">What may {change.destination} get?</p>
           <label className="flex min-h-8 items-center gap-2">
             <input type="radio" name="carry" checked={!carry} onChange={() => setCarry(false)} />

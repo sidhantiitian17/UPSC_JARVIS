@@ -311,6 +311,47 @@ def test_the_first_ai_must_be_asked_again_about_what_another_one_said(app):
     assert app.script.calls[-1][1:] == ["to A again"]
 
 
+@pytest.mark.parametrize("why", ["stop", "withdraw", "privacy", "narrower", "book"])
+def test_the_earlier_chat_is_not_sent_unasked_after_the_owner_took_something_back(app, why):
+    """Release 1: an authority change retires earlier source-bearing history."""
+    app.online(share_text=True)
+    book = app.add_book("Some passage about owner rights and duties in the constitution of the land.")
+    chat = new(app)
+    app.script.replies = [say("PRIVATE canary")]
+    send(app, chat, "first")
+    if why == "stop":
+        app.call("PUT", "/agent/running", {"running": False})
+        app.call("PUT", "/agent/running", {"running": True})
+    elif why == "withdraw":
+        app.call("DELETE", "/agent/consent")
+        app.accept()
+    elif why == "privacy":
+        app.call("DELETE", "/privacy/focus?confirm=yes")
+    elif why == "narrower":
+        app.prefer(share_text=False)
+        app.accept()
+    else:
+        plan = app.call("GET", f"/library/documents/{book}/removal")
+        body = {"revision": plan["revision"], "confirmed": True}
+        app.call("DELETE", f"/library/documents/{book}", body)
+    assert opened(app, chat)["switch"]["messages"] == 2
+    app.script.replies = [say("next"), say("later")]
+    send(app, chat, "second")
+    assert app.script.calls[-1][1:] == ["second"]
+    send(app, chat, "third")
+    assert app.script.calls[-1][1:] == ["second", "next", "third"]
+
+
+def test_an_ordinary_setting_does_not_cut_the_chat(app):
+    app.online()
+    chat = new(app)
+    app.script.replies = [say("one"), say("two")]
+    send(app, chat, "first")
+    app.prefer(daily_cap=50)
+    send(app, chat, "second")
+    assert app.script.calls[-1][1:] == ["first", "one", "second"]
+
+
 # --- Consent, keys and lost turns ---------------------------------------------------------------
 
 
