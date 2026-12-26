@@ -64,14 +64,21 @@ def test_hint_without_ai_points_at_the_page_and_blanks_the_answer(app):
     assert turns(app) == []
 
 
-@pytest.mark.parametrize("off", [{"mode": "off"}, {"mode": "local", "offline": True}])
-def test_nothing_is_sent_while_ai_is_off(app, off):
+def test_nothing_is_sent_while_ai_is_off(app):
     app.local_model()
-    app.mode(**off)
+    app.mode(mode="off")
     assert ask_hint(app)["kind"] == "book"
     assert ask_hint(app, "धन विधेयक कौन प्रमाणित करता है?")["status"] == "none"
     assert answer(app)["turn"]["status"] == "passages"
     assert app.script.calls == []
+
+
+def test_offline_still_uses_the_model_on_this_computer(app):
+    app.local_model()
+    app.mode(mode="local", offline=True)
+    app.script.replies = [ai_hint("Socho ki lower house mein kiska faisla aakhri hota hai.")]
+    assert ask_hint(app)["kind"] == "ai"
+    assert len(app.script.calls) == 1
 
 
 def test_everyday_hinglish_does_not_hide_the_page(app):
