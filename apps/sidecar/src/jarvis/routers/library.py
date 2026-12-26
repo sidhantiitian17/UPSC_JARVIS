@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import sqlite3
 from pathlib import Path
 from threading import Lock
@@ -16,12 +17,15 @@ from jarvis.library import (
     annotations,
     compare,
     evidence_answer,
+    ingest,
     ocr_book,
     ocr_jobs,
     page_ocr,
     pyq_relevance,
+    searchable_pdf,
     source_answers,
     study_cards,
+    topics,
 )
 from jarvis.library.service import (
     IndexedPdfChanged,
@@ -98,7 +102,15 @@ class OcrEngineIn(BaseModel):
 class BookOcrIn(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     action: Literal["start", "pause", "resume", "cancel"]
-    languages: ocr_book.Languages | None = None
+    # Plain text here so an unknown code is refused with a reason (409), not a schema error.
+    languages: str | None = Field(default=None, max_length=20)
+    confirmed: bool
+
+
+class AutoOcrIn(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    enabled: bool
+    languages: ocr_book.Languages = "eng"
     confirmed: bool
 
 
@@ -183,9 +195,19 @@ def build_router(state: AppState) -> APIRouter:
     def add_document(body: AddDocumentIn) -> dict:
         try:
             with state.lock:
-                return add_pdf(state.conn, Path(body.path))
+                doc = add_pdf(state.conn, Path(body.path))
+                ingest.note_added(state.conn, doc["id"])
+                if doc["scanned"]:
+                    # Opt-in only, off by default. Also on a duplicate re-add, so a
+                    # book first imported with auto-OCR off can still start; a
+                    # running/done/owner-paused job is left alone by auto_start.
+                    book_ocr.auto_start(doc["id"])
         except LibraryError as e:
             raise HTTPException(status_code=422, detail=str(e)) from e
+        if not doc["duplicate"]:
+            # Words only: the owner is waiting, and "Suggest topics" may ask the local model later.
+            topics.suggest(state, doc["id"], ask_model=False)
+        return doc
 
     @router.get("/documents/{doc_id}", response_model=DocumentOut)
     def document(doc_id: int) -> dict:
@@ -252,6 +274,20 @@ def build_router(state: AppState) -> APIRouter:
             ocr_engine.use_owner_path(None if body.path is None else Path(body.path))
         return engine_status(ocr_engine.find_engine())
 
+    @router.get("/ocr/auto", response_model=ocr_book.AutoOcr)
+    def auto_ocr_status() -> ocr_book.AutoOcr:
+        with state.lock:
+            return ocr_book.auto_ocr(state.conn)
+
+    @router.put("/ocr/auto", response_model=ocr_book.AutoOcr)
+    def choose_auto_ocr(body: AutoOcrIn) -> ocr_book.AutoOcr:
+        if not body.confirmed:
+            raise HTTPException(422, "Confirm automatic reading of scanned books on import.")
+        with state.lock:
+            return ocr_book.save_auto_ocr(
+                state.conn, ocr_book.AutoOcr(enabled=body.enabled, languages=body.languages)
+            )
+
     def scanned_document(doc_id: int) -> dict:
         doc = get_document(state.conn, doc_id)
         if doc is None:
@@ -262,6 +298,15 @@ def build_router(state: AppState) -> APIRouter:
     def book_ocr_status(doc_id: int) -> ocr_book.BookOcr:
         with state.lock:
             return ocr_book.status(state.conn, scanned_document(doc_id))
+
+    @router.get("/documents/{doc_id}/ocr/bad-pages", response_model=ocr_book.BadPages)
+    def book_ocr_bad_pages(
+        doc_id: int,
+        offset: int = Query(0, ge=0),
+        limit: int = Query(50, ge=1, le=200),
+    ) -> ocr_book.BadPages:
+        with state.lock:
+            return ocr_book.bad_pages(state.conn, scanned_document(doc_id), offset=offset, limit=limit)
 
     @router.post("/documents/{doc_id}/ocr", response_model=ocr_book.BookOcr)
     def book_ocr_action(doc_id: int, body: BookOcrIn) -> ocr_book.BookOcr:
@@ -282,6 +327,56 @@ def build_router(state: AppState) -> APIRouter:
             raise HTTPException(409, str(exc)) from exc
         except ocr.OcrUnavailable as exc:
             raise HTTPException(503, str(exc)) from exc
+
+    @router.get(
+        "/documents/{doc_id}/ocr/searchable-pdf",
+        response_class=Response,
+        responses={
+            200: {
+                "description": "Searchable copy of the scanned book (PDF bytes)",
+                "content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}},
+            }
+        },
+    )
+    def searchable_pdf_export(doc_id: int) -> Response:
+        with state.lock:
+            doc = scanned_document(doc_id)
+            if (doc["page_count"] or 0) > searchable_pdf.MAX_EXPORT_PAGES:
+                raise HTTPException(
+                    413,
+                    "This book is too large for a searchable copy "
+                    f"(limit {searchable_pdf.MAX_EXPORT_PAGES} pages).",
+                )
+            records = ocr_book.page_records(state.conn, doc) if doc["scanned"] else []
+            if not any(r is not None and not r.failed and r.shown.strip() for r in records):
+                raise HTTPException(409, "This book has no OCR text yet. Make it searchable first.")
+            try:
+                content = indexed_pdf(
+                    doc, include_bytes=True, max_bytes=searchable_pdf.MAX_EXPORT_BYTES
+                )
+            except IndexedPdfMissing as e:
+                raise HTTPException(status_code=410, detail=str(e)) from e
+            except IndexedPdfChanged as e:
+                if "bounded" in str(e):
+                    raise HTTPException(
+                        413,
+                        "This book is too large for a searchable copy "
+                        f"(limit {searchable_pdf.MAX_EXPORT_BYTES >> 20} MB).",
+                    ) from e
+                raise HTTPException(status_code=409, detail=str(e)) from e
+        try:
+            built = searchable_pdf.build(content or b"", records)
+        except searchable_pdf.TooLarge as e:
+            raise HTTPException(413, str(e)) from e
+        except Exception as e:  # a damaged PDF must not take the sidecar down with it
+            raise HTTPException(422, "A searchable copy could not be made from this PDF.") from e
+        # Bounded stem: a long title must not exceed Windows' 255-char filename limit.
+        name = re.sub(r"[^A-Za-z0-9._-]+", "-", doc["title"])[:80].strip("-.") or "book"
+        return Response(
+            content=built,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{name}-searchable.pdf"'},
+        )
 
     @router.get("/documents/{doc_id}/pages/{page}/ocr", response_model=ocr_book.PageText)
     def book_ocr_page(doc_id: int, page: int, response: Response) -> ocr_book.PageText:
@@ -502,7 +597,9 @@ def build_router(state: AppState) -> APIRouter:
                 preview = source_answers.selection(state.conn, doc_id, chunk_id, state.local_model)
                 source_answers.authorize(preview, body)
                 target = state.local_model
-            result = source_answers.request_excerpt(preview, target, body.question, lambda: state.local_model)
+            result = source_answers.request_excerpt(
+                preview, target, body.question, lambda: state.local_model, policy=state.ai_policy
+            )
             with state.lock:
                 current = source_answers.selection(state.conn, doc_id, chunk_id, state.local_model)
                 source_answers.authorize(current, body)

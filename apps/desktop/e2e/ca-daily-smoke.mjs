@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url'
 import { _electron as electron } from 'playwright-core'
 
 // The daily digest, quiz and reading window in the built app: invented headlines, no publisher, no model.
-const root = fileURLToPath(new URL('../', import.meta.url))
+// No trailing separator: on Windows "…\\desktop\\" would escape the closing quote in the spawned command line.
+const root = fileURLToPath(new URL('../', import.meta.url)).replace(/[\\/]+$/, '')
 const executablePath = createRequire(import.meta.url)('electron')
 const scratch = await mkdtemp(path.join(tmpdir(), 'jarvis-ca-daily-'))
 const titles = [
@@ -49,18 +50,33 @@ try {
   await win.getByRole('link', { name: 'Current Affairs', exact: true }).click()
   const digest = win.getByRole('region', { name: '35-minute digest' })
   await digest.getByText('5 stories from 6 headlines', { exact: false }).waitFor()
-  await digest.getByText('1 similar headline merged').waitFor()
+  await digest.getByText('1 similar headline merged', { exact: false }).waitFor()
+  await digest.getByRole('region', { name: 'Polity & Governance' }).waitFor()
+  await digest.locator('mark', { hasText: 'Supreme Court' }).first().waitFor()
   assert.equal(await digest.getByRole('link', { name: titles[4] }).count(), 0)
   await digest.getByRole('button', { name: /^Show all/ }).click()
   await digest.getByRole('link', { name: titles[4] }).waitFor()
   console.log('PASS  brief first, near-duplicate merged, show all')
 
+  for (const summary of await digest.locator('li > details > summary').all()) await summary.click()
   const accept = digest.getByRole('button', { name: /^Accept topic/ }).first()
   if (await accept.count()) {
     await accept.click()
     await digest.getByText(/Read this static topic first/).waitFor()
     console.log('PASS  accepted topic asks for static reading first')
   }
+
+  await digest.getByText('Paste an article you are reading').click()
+  await digest.getByLabel('Article link').fill('https://www.thehindu.com/news/fictional.ece')
+  await digest
+    .getByLabel('Article text')
+    .fill(
+      'Fictional river board to dig wells\n\nThe Fictional River Board will spend Rs 90 crore on wells in 14 districts. The plan does not cover the coast.'
+    )
+  await digest.getByRole('button', { name: 'Make snapshot' }).click()
+  await digest.getByText('The Hindu · Pasted by you').waitFor()
+  await digest.locator('mark', { hasText: 'Rs 90 crore' }).first().waitFor()
+  console.log('PASS  pasted article becomes a highlighted snapshot without AI')
 
   await digest.getByRole('button', { name: 'Improve with AI' }).click()
   await digest.getByText(/No AI model|only use a model on this computer/).waitFor()

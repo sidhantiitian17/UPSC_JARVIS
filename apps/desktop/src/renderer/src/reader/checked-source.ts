@@ -16,6 +16,8 @@ export type CheckedPassage = {
     review_digest: string
     role: 'static' | 'ca'
   }
+  /** Renderer-only Ask handoff; the indexed paragraph above remains the proof identity. */
+  ask_reference?: { selected_quote: string | null; privacy_revision: number }
   syllabus_reference?: { node_id: string; node_revision: string; mapping_revision: string }
 }
 

@@ -9,6 +9,7 @@ const mock = vi.hoisted(() => ({
   locked: false,
   rects: vi.fn<(text: HTMLElement, stage: HTMLElement, quote: string) => unknown>(() => null)
 }))
+vi.mock('../pdfjs-engine', () => ({ pdfjsEngine: {} }))
 vi.mock('../citation-highlight', () => ({ measuredCitationRects: mock.rects }))
 vi.mock('../../gate/gate-host', () => ({
   useGate: () => ({ annotationsLocked: mock.locked })
@@ -95,7 +96,7 @@ it('shows each mapped page side by side with the linked question and the saved p
   expect(fake.destroyed()).toBe(2)
 })
 
-it('highlights the paragraph and scrolls it into view, using its opening when the rest differs', async () => {
+it('highlights only the entire uniquely located passage and scrolls that pane', async () => {
   stubFiles()
   const long = `${'canal water '.repeat(30)}end`
   mock.rects.mockImplementation((_text, _stage, quote) =>
@@ -105,13 +106,12 @@ it('highlights the paragraph and scrolls it into view, using its opening when th
   render(
     <SplitView panes={[{ ...one, quote: long }, two]} engine={engine().engine} onClose={vi.fn()} />
   )
-  await waitFor(() => expect(screen.getAllByTestId('split-highlight-rect')).toHaveLength(2))
-  const tried = mock.rects.mock.calls.map((call) => call[2]).filter((q) => q.startsWith('canal'))
-  expect(tried[0]).toBe(long)
-  expect(tried[1].length).toBeLessThanOrEqual(200)
-  expect(long.startsWith(`${tried[1]} `)).toBe(true)
-  const pages = screen.getAllByTestId('split-page')
-  await waitFor(() => expect(pages.map((page) => page.scrollTop)).toEqual([852, 852]))
+  await waitFor(() => {
+    expect(screen.getAllByTestId('split-highlight-rect')).toHaveLength(1)
+    expect(mock.rects.mock.calls.map((call) => call[2]).sort()).toEqual([long, two.quote].sort())
+    const pages = screen.getAllByTestId('split-page')
+    expect(pages.map((page) => page.scrollTop)).toEqual([0, 852])
+  })
 })
 
 it('refuses a file that differs from the compared edition', async () => {
@@ -123,6 +123,7 @@ it('refuses a file that differs from the compared edition', async () => {
     expect(screen.getAllByText(/differs from the compared edition/i)).toHaveLength(2)
   )
   expect(fake.pages).toEqual([])
+  expect(screen.queryByText('Union list')).not.toBeInTheDocument()
 })
 
 it('hides the pages while a recall gate or privacy lock is open', async () => {
@@ -131,5 +132,19 @@ it('hides the pages while a recall gate or privacy lock is open', async () => {
   render(<SplitView panes={await panes()} engine={engine().engine} onClose={vi.fn()} />)
   expect(screen.getByText(/pages are hidden/i)).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Book One, page 2' })).not.toBeInTheDocument()
+  expect(api).not.toHaveBeenCalled()
+})
+
+it('refuses duplicate document locators before opening any file', async () => {
+  const api = stubFiles()
+  const [one, two] = await panes()
+  render(
+    <SplitView
+      panes={[one, { ...two, document_id: one.document_id }]}
+      engine={engine().engine}
+      onClose={vi.fn()}
+    />
+  )
+  expect(screen.getByRole('alert')).toHaveTextContent(/distinct books/i)
   expect(api).not.toHaveBeenCalled()
 })

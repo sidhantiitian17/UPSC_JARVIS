@@ -1,4 +1,4 @@
-"""Original, deterministic numeracy templates with exact rational arithmetic."""
+"""Original, deterministic numeracy, reasoning, reading, and DI templates with exact arithmetic."""
 
 from __future__ import annotations
 
@@ -7,11 +7,14 @@ from dataclasses import dataclass
 from fractions import Fraction
 from random import Random
 
+from jarvis.csat.data_interpretation import make_data_interpretation
 from jarvis.csat.ordering import make_ordering
 from jarvis.csat.reading import sample_reading
+from jarvis.csat.reasoning import make_number_series, make_syllogism
 
 CHOICES = ("a", "b", "c", "d")
 TOPICS = ("percentages", "ratios", "work", "averages")
+EXTENDED_TOPICS = ("ordering", "reading", "syllogisms", "number_series", "data_interpretation")
 SIZES = (5, 10)
 
 
@@ -121,7 +124,7 @@ def _question(rng: Random, topic: str, exercise: _Exercise) -> Question:
 
 
 def generate_set(seed: int, topic: str, size: int) -> list[Question]:
-    if size not in SIZES or topic not in (*TOPICS, "mixed", "ordering", "reading"):
+    if size not in SIZES or topic not in (*TOPICS, "mixed", *EXTENDED_TOPICS):
         raise ValueError("Choose 5 or 10 original exercises and an available practice topic.")
     rng = Random(seed)
     if topic == "reading":
@@ -152,6 +155,21 @@ def generate_set(seed: int, topic: str, size: int) -> list[Question]:
         for _ in range(64):
             if current == "ordering":
                 puzzle = make_ordering(rng)
+                question = Question(
+                    current, puzzle.prompt, puzzle.options, CHOICES[puzzle.answer_index], puzzle.worked_steps
+                )
+            elif current == "syllogisms":
+                puzzle = make_syllogism(rng)
+                question = Question(
+                    current, puzzle.prompt, puzzle.options, CHOICES[puzzle.answer_index], puzzle.worked_steps
+                )
+            elif current == "number_series":
+                puzzle = make_number_series(rng)
+                question = Question(
+                    current, puzzle.prompt, puzzle.options, CHOICES[puzzle.answer_index], puzzle.worked_steps
+                )
+            elif current == "data_interpretation":
+                puzzle = make_data_interpretation(rng)
                 question = Question(
                     current, puzzle.prompt, puzzle.options, CHOICES[puzzle.answer_index], puzzle.worked_steps
                 )

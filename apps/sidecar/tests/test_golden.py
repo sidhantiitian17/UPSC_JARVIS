@@ -149,3 +149,29 @@ def test_eval_uses_in_memory_db_only(client_for, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     run_cases(client_for(GOOD), [case()])
     assert list(tmp_path.iterdir()) == []
+
+
+def test_golden_cases_name_the_prompt_version_their_task_sends():
+    for c in load_cases(GOLDEN):
+        assert c.prompt_version == TASKS[c.task].prompt_version, c.id
+
+
+def test_prompt_version_mismatch_fails_without_calling_a_provider(client_for):
+    report = run_cases(client_for(), [case(prompt_version="v999")])
+    r = report.results[0]
+    assert not r.passed and "prompt_version mismatch" in r.reason
+
+
+def test_prompt_manifest_hashes_match_the_checked_in_manifest():
+    from jarvis.llm.tasks import prompt_manifest
+
+    checked_in = json.loads((GOLDEN / "prompt-manifest.json").read_text(encoding="utf-8"))
+    assert prompt_manifest() == checked_in
+
+
+def test_live_eval_is_scheduled_not_a_pull_request_gate():
+    workflows = Path(__file__).parents[3] / ".github" / "workflows"
+    scheduled = (workflows / "prompt-eval.yml").read_text(encoding="utf-8")
+    assert "schedule:" in scheduled and "jarvis.llm.evals" in scheduled and "--live" in scheduled
+    assert "pull_request" not in scheduled
+    assert "jarvis.llm.evals" not in (workflows / "ci.yml").read_text(encoding="utf-8")

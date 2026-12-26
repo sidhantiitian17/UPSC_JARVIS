@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, api, getHealth, startupRetry } from './client'
+import { ApiError, answerReviewCard, api, getHealth, rateReviewCard, startupRetry } from './client'
 
 function bridge(res: { status: number; body: unknown }): ReturnType<typeof vi.fn> {
   const call = vi.fn(async () => res)
@@ -61,4 +61,14 @@ it('does not keep platform status waiting once local startup has failed', async 
   window.jarvis.status = async () => ({ ready: false, error: 'startup failed' })
   await expect(api('GET', '/platform')).rejects.toMatchObject({ status: 503 })
   expect(call).toHaveBeenCalledTimes(1)
+})
+
+it('never retries explicit shutdown mutations during a sidecar restart', async () => {
+  const call = bridge({ status: 503, body: { error: 'sidecar-not-ready' } })
+  const revision = 'a'.repeat(64)
+  await expect(answerReviewCard(1, 0, revision, false, true)).rejects.toMatchObject({ status: 503 })
+  await expect(rateReviewCard(1, 1, revision, revision, true)).rejects.toMatchObject({
+    status: 503
+  })
+  expect(call).toHaveBeenCalledTimes(2)
 })

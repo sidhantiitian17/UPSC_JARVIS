@@ -17,18 +17,10 @@ export type SplitPane = {
 }
 export type SplitQuestion = { year: number; stem: string; tags: string[] }
 
-const LEAD_CHARS = 200
+const MAX_FILE_BYTES = 32 * 1024 * 1024
 
 function decodeBase64(b64: string): Uint8Array {
   return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
-}
-
-/** The start of a long paragraph, cut at a word, for when the whole text does not match the page. */
-function lead(quote: string): string | null {
-  if (quote.length <= LEAD_CHARS) return null
-  const cut = quote.slice(0, LEAD_CHARS + 1)
-  const space = cut.lastIndexOf(' ')
-  return space > 0 ? cut.slice(0, space) : null
 }
 
 function PassagePage({ pane, engine }: { pane: SplitPane; engine: PdfEngine }): React.JSX.Element {
@@ -45,7 +37,16 @@ function PassagePage({ pane, engine }: { pane: SplitPane; engine: PdfEngine }): 
     ;(async () => {
       try {
         const file = await getDocumentFile(pane.document_id)
+        if (!alive) return
+        if (
+          file.contentType !== 'application/pdf' ||
+          typeof file.base64 !== 'string' ||
+          file.base64.length > 4 * Math.ceil(MAX_FILE_BYTES / 3)
+        ) {
+          throw new Error('This file is not a PDF within the comparison size limit.')
+        }
         const bytes = decodeBase64(file.base64)
+        if (bytes.length > MAX_FILE_BYTES) throw new Error('This PDF is too large to compare.')
         // Hash before the engine may transfer the buffer to its worker.
         if ((await digestLoadedEdition(bytes)) !== pane.book_sha256) {
           throw new Error(
@@ -64,15 +65,16 @@ function PassagePage({ pane, engine }: { pane: SplitPane; engine: PdfEngine }): 
         const text = textRef.current
         const stage = stageRef.current
         if (!alive || !canvas || !text || !stage) return
-        const width = boxRef.current?.clientWidth ?? 0
+        if (!Number.isFinite(page.baseWidth) || page.baseWidth <= 0) {
+          throw new Error('This page has an invalid width.')
+        }
+        const width = Math.min(boxRef.current?.clientWidth ?? 0, 800)
         await page.render(canvas, text, width > 48 ? (width - 16) / page.baseWidth : 1)
         if (!alive) return
-        const start = lead(pane.quote)
-        const rects =
-          measuredCitationRects(text, stage, pane.quote) ??
-          (start ? measuredCitationRects(text, stage, start) : null)
-        setShown({ rects })
+        setShown({ rects: measuredCitationRects(text, stage, pane.quote) })
       } catch (e) {
+        handle?.destroy()
+        handle = null
         if (alive) setError(e instanceof Error ? e.message : 'This page could not be shown.')
       }
     })()
@@ -109,7 +111,12 @@ function PassagePage({ pane, engine }: { pane: SplitPane; engine: PdfEngine }): 
               The paragraph could not be located exactly on the page; it is quoted below.
             </p>
           )}
-          <div ref={boxRef} data-testid="split-page" className="max-h-[70vh] overflow-auto">
+          <div
+            ref={boxRef}
+            data-testid="split-page"
+            style={{ opacity: shown ? undefined : 0 }}
+            className="max-h-[70vh] overflow-auto"
+          >
             <div ref={stageRef} className="relative mx-auto w-fit">
               <canvas ref={canvasRef} aria-label={`${pane.title} page ${pane.page}`} />
               <div ref={textRef} className="textLayer absolute left-0 top-0" />
@@ -129,9 +136,11 @@ function PassagePage({ pane, engine }: { pane: SplitPane; engine: PdfEngine }): 
           </div>
         </>
       )}
-      <blockquote className="whitespace-pre-wrap break-words border-l-2 border-line pl-3 text-sm">
-        {pane.quote}
-      </blockquote>
+      {shown && !error && (
+        <blockquote className="whitespace-pre-wrap break-words border-l-2 border-line pl-3 text-sm">
+          {pane.quote}
+        </blockquote>
+      )}
     </section>
   )
 }
@@ -148,14 +157,30 @@ export function SplitView({
   engine?: PdfEngine
   onClose: () => void
 }): React.JSX.Element {
-  const { annotationsLocked } = useGate()
+  const { annotationsLocked, privacyPending, privacyUncertain, privacyRevision } = useGate()
+  const blocked = annotationsLocked || privacyPending || privacyUncertain
+  const valid =
+    panes.length >= 2 &&
+    panes.length <= 3 &&
+    new Set(panes.map((p) => p.document_id)).size === panes.length &&
+    panes.every(
+      (p) =>
+        Number.isSafeInteger(p.document_id) &&
+        p.document_id > 0 &&
+        Number.isSafeInteger(p.page) &&
+        p.page > 0 &&
+        /^[0-9a-f]{64}$/.test(p.book_sha256) &&
+        typeof p.quote === 'string' &&
+        p.quote.trim().length > 0 &&
+        p.quote.length <= 1800
+    )
   return (
     <section aria-label="Side-by-side pages" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="mr-auto text-lg font-semibold">Side-by-side pages</h3>
         <Button onClick={onClose}>Close side-by-side view</Button>
       </div>
-      {question && (
+      {!blocked && valid && question && (
         <div className="rounded-lg border border-line p-3">
           <p className="text-sm text-muted">
             PYQ {question.year} · {question.tags.join(', ') || 'No accepted tags'}
@@ -163,12 +188,24 @@ export function SplitView({
           <p className="whitespace-pre-wrap break-words">{question.stem}</p>
         </div>
       )}
-      {annotationsLocked ? (
+      {blocked ? (
         <p role="status">Pages are hidden while a recall gate or privacy action is open.</p>
+      ) : !valid ? (
+        <p role="alert">Choose valid citations from two or three distinct books.</p>
       ) : (
         <div className={`grid gap-3 ${panes.length > 2 ? 'xl:grid-cols-3' : 'lg:grid-cols-2'}`}>
           {panes.map((pane) => (
-            <PassagePage key={pane.key} pane={pane} engine={engine} />
+            <PassagePage
+              key={JSON.stringify([
+                privacyRevision,
+                pane.document_id,
+                pane.page,
+                pane.book_sha256,
+                pane.quote
+              ])}
+              pane={pane}
+              engine={engine}
+            />
           ))}
         </div>
       )}

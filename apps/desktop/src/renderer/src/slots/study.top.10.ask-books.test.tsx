@@ -11,6 +11,8 @@ type Request = { method: string; path: string; body?: Record<string, unknown> }
 const gate = vi.hoisted(() => ({
   annotationsLocked: false,
   privacyRevision: 0,
+  privacyPending: false,
+  privacyUncertain: false,
   requestReader: vi.fn()
 }))
 vi.mock('../gate/gate-host', () => ({ useGate: () => gate }))
@@ -35,7 +37,25 @@ const turn = (more: Partial<Turn> = {}): Turn => ({
   ...more
 })
 function passage(id: string, page: number, text: string): Turn['passages'][number] {
-  return { id, document_id: 7, title: 'Polity Reader', page, paragraph: 2, text }
+  return {
+    id,
+    document_id: 7,
+    title: 'Polity Reader',
+    page,
+    paragraph: 2,
+    text,
+    citation: {
+      document_id: 7,
+      chunk_id: page,
+      source_digest: 'a'.repeat(64),
+      book_sha256: 'b'.repeat(64),
+      page,
+      ordinal: 1,
+      char_start: 0,
+      char_end: text.length,
+      quote: text
+    }
+  }
 }
 
 let answer: Turn
@@ -57,6 +77,8 @@ beforeEach(() => {
   answer = turn()
   chats = []
   gate.annotationsLocked = false
+  gate.privacyPending = false
+  gate.privacyUncertain = false
   api.mockClear()
   gate.requestReader.mockClear()
   Object.defineProperty(window, 'jarvis', { configurable: true, value: { api } })
@@ -90,7 +112,14 @@ it('opens the cited page and folds the answers away', async () => {
   await userEvent.click(
     (await screen.findAllByRole('button', { name: /Polity Reader, page 12, paragraph 2/ }))[0]
   )
-  expect(gate.requestReader).toHaveBeenCalledWith({ documentId: 7, page: 12 })
+  expect(gate.requestReader).toHaveBeenCalledWith({
+    documentId: 7,
+    page: 12,
+    citation: {
+      ...answer.passages[1].citation,
+      ask_reference: { selected_quote: 'The Speaker certifies', privacy_revision: 0 }
+    }
+  })
   expect(screen.queryByRole('article')).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: 'Back to your answer' }))
   expect(screen.getByRole('article')).toBeInTheDocument()
@@ -157,4 +186,42 @@ it('is locked during recall', () => {
   show()
   expect(screen.queryByRole('textbox')).toBeNull()
   expect(screen.getByRole('status')).toHaveTextContent('after the recall gate')
+})
+
+it.each(['unbound', 'wrong-page', 'wrong-paragraph', 'ocr'] as const)(
+  'explains why a %s source cannot be opened as a verified citation',
+  async (kind) => {
+    const source = answer.passages[1]
+    if (kind === 'unbound') source.citation = null
+    if (kind === 'wrong-page') source.citation!.page += 1
+    if (kind === 'wrong-paragraph') source.citation!.ordinal += 1
+    if (kind === 'ocr') source.text_source = 'ocr'
+    show()
+    await ask()
+    expect(await screen.findByText(/exact PDF source is unavailable/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /open Polity Reader, page 12/i })).toBeNull()
+    expect(gate.requestReader).not.toHaveBeenCalled()
+  }
+)
+
+it('opens only the verified page and requests no highlight for a malformed sentence quote', async () => {
+  answer.sentences[0].quote = 'fabricated lines'
+  show()
+  await ask()
+  await userEvent.click(await screen.findByRole('button', { name: /open Polity Reader, page 12/i }))
+  expect(gate.requestReader).toHaveBeenCalledWith({
+    documentId: 7,
+    page: 12,
+    citation: {
+      ...answer.passages[1].citation,
+      ask_reference: { selected_quote: null, privacy_revision: 0 }
+    }
+  })
+})
+
+it('keeps Ask closed while privacy state is uncertain', () => {
+  gate.privacyUncertain = true
+  show()
+  expect(screen.queryByRole('textbox')).toBeNull()
+  expect(screen.getByRole('status')).toHaveTextContent(/privacy/i)
 })

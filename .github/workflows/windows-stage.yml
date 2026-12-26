@@ -7,6 +7,8 @@ on:
       - 'apps/desktop/e2e/windows-backup-smoke.mjs'
       - 'apps/desktop/src/main/study-*.ts'
       - 'apps/sidecar/src/jarvis/packaging_preflight.py'
+      - 'apps/sidecar/src/jarvis/__main__.py'
+      - 'apps/sidecar/pyproject.toml'
       - 'apps/sidecar/uv.lock'
 
 permissions:
@@ -39,7 +41,7 @@ jobs:
 
       - name: Freeze and inventory the Windows x64 candidate
         working-directory: apps/sidecar
-        run: uv run --locked --python 3.12 --group package python ../desktop/build/windows_stage.py stage
+        run: uv run --locked --python 3.12 --group package --extra telegram --extra audio python ../desktop/build/windows_stage.py stage
 
       - name: Build source desktop
         run: pnpm --filter desktop exec electron-vite build

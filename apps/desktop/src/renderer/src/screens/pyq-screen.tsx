@@ -24,7 +24,9 @@ import { BatchTagCard } from '../pyq/batch-tag-card'
 import { BookletShelf } from '../pyq/booklet-shelf'
 import { CandidateThemesPanel } from '../pyq/candidate-themes-panel'
 import { BouncerList, BouncerMark } from '../pyq/bouncer-list'
+import { DistractorNotesBrowser } from '../pyq/distractor-notes'
 import { DrillPanel } from '../pyq/drill-panel'
+import { FullExamPanel } from '../pyq/full-exam-panel'
 import { PracticeLab } from '../pyq/lab/practice-lab'
 import { PracticeInsights } from '../pyq/practice-insights'
 import { PracticePanel } from '../pyq/practice-panel'
@@ -251,6 +253,7 @@ export function PyqScreen({
   const [questions, setQuestions] = useState<PyqQuestion[]>([])
   const [editing, setEditing] = useState<PyqQuestion | null>(null)
   const [notebook, setNotebook] = useState<{ questionId?: string } | null>(null)
+  const [distractorNotesOpen, setDistractorNotesOpen] = useState(false)
   const [bookletsOpen, setBookletsOpen] = useState(false)
   const [repairOpen, setRepairOpen] = useState(false)
   const [keysOpen, setKeysOpen] = useState(false)
@@ -265,6 +268,7 @@ export function PyqScreen({
   const [trapsOpen, setTrapsOpen] = useState(false)
   const [insightsOpen, setInsightsOpen] = useState(false)
   const [sectionalOpen, setSectionalOpen] = useState(false)
+  const [fullExamOpen, setFullExamOpen] = useState(false)
   const [bouncersOpen, setBouncersOpen] = useState(false)
   const [csatOpen, setCsatOpen] = useState(false)
   const [strategyOpen, setStrategyOpen] = useState(false)
@@ -358,6 +362,8 @@ export function PyqScreen({
     return (
       <PrivateNotebook initialQuestionId={notebook.questionId} onBack={() => setNotebook(null)} />
     )
+  if (distractorNotesOpen)
+    return <DistractorNotesBrowser onBack={() => setDistractorNotesOpen(false)} />
   if (candidatesOpen) return <CandidateThemesPanel onBack={() => setCandidatesOpen(false)} />
   if (trapsOpen) return <TrapLab onBack={() => setTrapsOpen(false)} />
   if (explorerOpen)
@@ -383,6 +389,7 @@ export function PyqScreen({
   if (privateMockOpen) return <PrivateMockPanel onBack={() => setPrivateMockOpen(false)} />
   if (insightsOpen) return <PracticeInsights onBack={() => setInsightsOpen(false)} />
   if (sectionalOpen) return <SectionalPanel onBack={() => setSectionalOpen(false)} />
+  if (fullExamOpen) return <FullExamPanel onBack={() => setFullExamOpen(false)} />
   if (statementOpen) return <StatementCountPanel onBack={() => setStatementOpen(false)} />
   if (threePass)
     return (
@@ -482,6 +489,7 @@ export function PyqScreen({
               { label: 'Practice lab & original papers', open: () => setLabOpen(true) },
               { label: 'Private custom mock', open: () => setPrivateMockOpen(true) },
               { label: 'Sectional mini-mock', open: () => setSectionalOpen(true) },
+              { label: 'Full Prelims mock', open: () => setFullExamOpen(true) },
               { label: 'Statement count trainer', open: () => setStatementOpen(true) },
               { label: 'CSAT numeracy, reasoning & reading', open: () => setCsatOpen(true) }
             ]}
@@ -497,8 +505,9 @@ export function PyqScreen({
           />
         </div>
       </header>
-      <div>
+      <div className="flex flex-wrap gap-2">
         <Button onClick={() => setNotebook({})}>Private PYQ notebook</Button>
+        <Button onClick={() => setDistractorNotesOpen(true)}>My distractor notes</Button>
       </div>
 
       {error && (

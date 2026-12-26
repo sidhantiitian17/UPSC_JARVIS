@@ -18,3 +18,9 @@ Feature: Manually track saved current-affairs headlines
     Then the source headline and its other connections remain
     When current-affairs privacy data is explicitly deleted
     Then remaining tracker records and notes are cleared and their text was never returned by the privacy summary
+
+  Scenario: Scheme, index and report entries are browsable as a table
+    Given tracked headlines with owner-entered name, edition, reporting body, year, rank and value
+    When the owner searches or sorts the tracker in the app
+    Then matching rows are shown in a table with those columns, unknown fields stay unknown
+    And searching and sorting happen locally without fetching or auto-populating any field

@@ -22,6 +22,12 @@ export function CoachChat(): React.JSX.Element {
   const [key, setKey] = useState('')
   const [question, setQuestion] = useState('')
   const [answer, setAnswer] = useState('')
+  const [grounding, setGrounding] = useState<{
+    verified_minutes_today: number
+    due_reviews: number
+    recall_waiting: boolean
+    notice: string
+  } | null>(null)
   const [approved, setApproved] = useState(false)
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
@@ -29,6 +35,7 @@ export function CoachChat(): React.JSX.Element {
   const customize = (command: string): void => {
     setApproved(false)
     setAnswer('')
+    setGrounding(null)
     // A command typed at either provider composer is held locally until the owner explicitly previews it.
     setCustomization((previous) => ({ command, id: (previous?.id ?? 0) + 1 }))
   }
@@ -62,6 +69,7 @@ export function CoachChat(): React.JSX.Element {
           setKey('')
           setApproved(false)
           setAnswer('')
+          setGrounding(null)
           if (!open) void run(load)
         }}
         disabled={busy}
@@ -115,6 +123,7 @@ export function CoachChat(): React.JSX.Element {
                 setApproved(false)
                 setKey('')
                 setAnswer('')
+                setGrounding(null)
                 setStatus('Router saved. Configure its own key below.')
                 // Never retire the old native credential until the server confirms a new route.
                 if (setup && setup.secret_name !== saved.secret_name) {
@@ -168,6 +177,7 @@ export function CoachChat(): React.JSX.Element {
                         await window.jarvis.secrets.delete(setup.secret_name)
                         await load()
                         setAnswer('')
+                        setGrounding(null)
                       })
                     }
                   >
@@ -212,12 +222,22 @@ export function CoachChat(): React.JSX.Element {
                   void run(async () => {
                     setApproved(false)
                     setAnswer('')
-                    const res = await api<{ answer: string }>('POST', '/coach/ask', {
+                    setGrounding(null)
+                    const res = await api<{
+                      answer: string
+                      grounding: {
+                        verified_minutes_today: number
+                        due_reviews: number
+                        recall_waiting: boolean
+                        notice: string
+                      }
+                    }>('POST', '/coach/ask', {
                       revision: setup.revision,
                       question,
                       approved: true
                     })
                     setAnswer(res.answer)
+                    setGrounding(res.grounding)
                   })
                 }}
               >
@@ -228,6 +248,14 @@ export function CoachChat(): React.JSX.Element {
                   <p className="whitespace-pre-wrap rounded border border-line p-3" role="status">
                     {answer}
                   </p>
+                  {grounding && (
+                    <p className="text-xs text-muted">
+                      Based on: {grounding.verified_minutes_today} verified minutes today,{' '}
+                      {grounding.due_reviews} due reviews
+                      {grounding.recall_waiting ? ', a recall check waiting' : ''}.{' '}
+                      {grounding.notice}
+                    </p>
+                  )}
                   <CoachSpeech key={answer} text={answer} />
                 </>
               )}

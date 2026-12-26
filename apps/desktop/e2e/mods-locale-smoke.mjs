@@ -7,12 +7,14 @@ export async function modsLocaleSmoke(win, check) {
   const hindi = win.getByRole('navigation', { name: 'मुख्य नेविगेशन', exact: true })
   const preview = win.getByRole('region', { name: 'Review proposed change' })
   const apply = preview.getByRole('button', { name: 'Apply exact change' })
-  const confirm = async () => {
-    await preview
-      .getByRole('checkbox', { name: 'I approve these exact experience changes' })
-      .check()
-    await apply.click()
-    await preview.waitFor({ state: 'detached' })
+  const confirm = async (
+    region = preview,
+    checkbox = 'I approve these exact experience changes',
+    action = apply
+  ) => {
+    await region.getByRole('checkbox', { name: checkbox, exact: true }).check()
+    await action.click()
+    await region.waitFor({ state: 'detached' })
   }
   const before = await get('/mods')
   if (before.status !== 200 || before.body.profile.locale !== 'en' || before.body.pending !== null)
@@ -98,7 +100,17 @@ export async function modsLocaleSmoke(win, check) {
             .isVisible())
   )
   await hindi.getByRole('link', { name: 'अध्ययन', exact: true }).click()
-  await win.getByRole('button', { name: 'Open e2e-polity' }).click()
+  const studyHeading = win.getByRole('heading', { name: 'अध्ययन', exact: true })
+  await studyHeading.waitFor()
+  const originalBook = win.getByRole('button', { name: 'e2e-polity खोलें', exact: true })
+  await originalBook.waitFor()
+  check(
+    'native Hindi library controls preserve the original source title',
+    (await studyHeading.isVisible()) &&
+      (await originalBook.textContent()) === 'e2e-polity' &&
+      (await win.evaluate(() => location.hash)) === '#/study'
+  )
+  await originalBook.click()
   await win.getByRole('region', { name: 'PDF page viewer' }).waitFor()
   const readerPage = win.getByRole('spinbutton', { name: 'पृष्ठ संख्या', exact: true })
   const readerFit = win.getByRole('button', { name: 'चौड़ाई फ़िट करें', exact: true })
@@ -123,19 +135,28 @@ export async function modsLocaleSmoke(win, check) {
     JSON.stringify(readerEvidence)
   )
   await hindi.getByRole('link', { name: 'सेटिंग्स', exact: true }).click()
-  await win.getByRole('button', { name: 'Open experience mods' }).click()
-  await win.getByRole('button', { name: 'Preview English controls', exact: true }).waitFor()
+  await win.getByRole('button', { name: 'मॉड्स खोलें', exact: true }).click()
+  await win
+    .getByRole('button', { name: 'अंग्रेज़ी नियंत्रणों का पूर्वावलोकन', exact: true })
+    .waitFor()
   const reread = await get('/mods')
   check(
     'native committed Hindi preference survives navigation and reopening Settings',
     reread.status === 200 &&
       reread.body.revision === committed.body.revision &&
       reread.body.profile.locale === 'hi' &&
-      (await win.getByRole('button', { name: /Preview Hindi controls/ }).isDisabled())
+      (await win
+        .getByRole('button', { name: 'हिन्दी नियंत्रणों का पूर्वावलोकन (हिन्दी)', exact: true })
+        .isDisabled())
   )
-  await win.getByLabel('Experience command').fill('/mods undo')
-  await win.getByRole('button', { name: 'Preview command' }).click()
-  await preview.waitFor()
+  await win.getByLabel('मॉड कमांड', { exact: true }).fill('/mods undo')
+  await win.getByRole('button', { name: 'कमांड का पूर्वावलोकन', exact: true }).click()
+  const hindiPreview = win.getByRole('region', {
+    name: 'प्रस्तावित बदलाव की समीक्षा करें',
+    exact: true
+  })
+  const hindiApply = hindiPreview.getByRole('button', { name: 'सटीक बदलाव लागू करें', exact: true })
+  await hindiPreview.waitFor()
   const undo = await get('/mods')
   check(
     'native Undo preview still leaves Hindi controls until separately approved',
@@ -143,10 +164,15 @@ export async function modsLocaleSmoke(win, check) {
       undo.body.pending?.after.locale === 'en' &&
       undo.body.profile.locale === 'hi' &&
       (await hindi.isVisible()) &&
-      (await apply.isDisabled())
+      (await hindiApply.isDisabled())
   )
-  await confirm()
+  await confirm(hindiPreview, 'मैं ठीक इन्हीं बदलावों को स्वीकार करता हूँ', hindiApply)
   await english.waitFor()
+  await win.getByRole('button', { name: 'Preview English controls', exact: true }).waitFor()
+  check(
+    'native Undo also restores English Mods controls',
+    await win.getByRole('button', { name: 'Preview English controls', exact: true }).isDisabled()
+  )
   const restored = await get('/mods')
   const restoredLabels = await english
     .getByRole('link')

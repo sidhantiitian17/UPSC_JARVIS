@@ -138,7 +138,8 @@ def effective_routing(base: RoutingConfig, setup: LocalSetupOut) -> RoutingConfi
         cfg["providers"][name] = _provider(setup)
         step = {"provider": name, "model": setup.model}
         for task in LOCAL_ONLY_TASKS:
-            cfg["tasks"][task] = {"ladder": [step]}
+            # Keep the task tier floor (tag_chunk is code-first) with the new ladder.
+            cfg["tasks"][task] = {**cfg["tasks"].get(task, {}), "ladder": [step]}
         # The other study tasks run only when a study feature is used; try this computer first.
         # The general ping stays separate: it has its own exact-target test.
         for task, spec in cfg["tasks"].items():

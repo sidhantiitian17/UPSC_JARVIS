@@ -19,3 +19,13 @@ Feature: Windows study recovery rehearsal
   Scenario: Explain the installer hold
     When the Windows build refuses an unverified installer
     Then its repository documentation link resolves to the Windows rehearsal and pending release checks
+
+  Scenario: Verify Telegram and audio in the frozen sidecar
+    When Windows staging runs the frozen executable before writing the manifest
+    Then it must import TelegramClient and WhisperModel without login or model downloads
+    And a missing package or native dependency fails staging
+
+  Scenario: Symlink checks distinguish privilege denial from a broken fixture
+    When a test cannot create its symlink
+    Then only Windows privilege error 1314 skips that test
+    And every other filesystem error fails the check

@@ -125,10 +125,12 @@ body {
 /* Minimum desktop window: keep the 18px icons and a 44px+ target instead
    of shrinking a padded wide navigation item into the 64px rail. */
 @media (width < 1200px) {
+  /* Rail content was 671px tall, but a 700px window has 663px of content on Windows, so the
+     timer chip ended below the viewport. Tighten the vertical rhythm to keep it inside. */
   .shell-nav-rail {
     width: 4rem;
-    padding: 0.5rem;
-    gap: 0.5rem;
+    padding: 0.25rem 0.5rem;
+    gap: 0;
   }
 
   /* Twelve 44px targets plus the timer must fit a 700px-tall window. */

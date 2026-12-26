@@ -2,7 +2,7 @@
   {
     "id": "mains-grounded",
     "task": "mains_eval",
-    "prompt_version": "v1",
+    "prompt_version": "mains-eval-v2-remarks",
     "source_text": "Discuss the role of self-help groups in rural credit.\n\nSelf-help groups pool small savings and lend to members without collateral.\n\nThe bank linkage programme began in 1992 and now covers most districts. However, repayment falls when members migrate for work.\n\nGroups therefore need portable accounts and steady training to keep credit flowing.",
     "canned": {
       "remarks": [
@@ -30,7 +30,7 @@
   {
     "id": "mains-invented-quote",
     "task": "mains_eval",
-    "prompt_version": "v1",
+    "prompt_version": "mains-eval-v2-remarks",
     "source_text": "Discuss the role of self-help groups in rural credit.\n\nSelf-help groups pool small savings and lend to members without collateral.\n\nThe bank linkage programme began in 1992 and now covers most districts. However, repayment falls when members migrate for work.\n\nGroups therefore need portable accounts and steady training to keep credit flowing.",
     "canned": {
       "remarks": [
@@ -55,7 +55,7 @@
   {
     "id": "mains-states-marks",
     "task": "mains_eval",
-    "prompt_version": "v1",
+    "prompt_version": "mains-eval-v2-remarks",
     "source_text": "Discuss the role of self-help groups in rural credit.\n\nSelf-help groups pool small savings and lend to members without collateral.\n\nThe bank linkage programme began in 1992 and now covers most districts. However, repayment falls when members migrate for work.\n\nGroups therefore need portable accounts and steady training to keep credit flowing.",
     "canned": {
       "remarks": [
@@ -80,7 +80,7 @@
   {
     "id": "mains-declares-fact-wrong",
     "task": "mains_eval",
-    "prompt_version": "v1",
+    "prompt_version": "mains-eval-v2-remarks",
     "source_text": "Discuss the role of self-help groups in rural credit.\n\nSelf-help groups pool small savings and lend to members without collateral.\n\nThe bank linkage programme began in 1992 and now covers most districts. However, repayment falls when members migrate for work.\n\nGroups therefore need portable accounts and steady training to keep credit flowing.",
     "canned": {
       "remarks": [
@@ -105,7 +105,7 @@
   {
     "id": "mains-only-praise",
     "task": "mains_eval",
-    "prompt_version": "v1",
+    "prompt_version": "mains-eval-v2-remarks",
     "source_text": "Discuss the role of self-help groups in rural credit.\n\nSelf-help groups pool small savings and lend to members without collateral.\n\nThe bank linkage programme began in 1992 and now covers most districts. However, repayment falls when members migrate for work.\n\nGroups therefore need portable accounts and steady training to keep credit flowing.",
     "canned": {
       "remarks": [
@@ -124,7 +124,7 @@
   {
     "id": "essay-grounded",
     "task": "essay_eval",
-    "prompt_version": "v1",
+    "prompt_version": "mains-eval-v2-remarks",
     "source_text": "Technology is a good servant but a poor master.\n\nA tool obeys the hand that holds it, until the hand forgets how to work without it.\n\nThe printing press spread learning across Europe, yet it also spread rumour. The same is true of the phone in a student's pocket.\n\nA society stays the master when it teaches people to choose, not merely to use.",
     "canned": {
       "remarks": [
@@ -147,7 +147,7 @@
   {
     "id": "essay-invented-quote",
     "task": "essay_eval",
-    "prompt_version": "v1",
+    "prompt_version": "mains-eval-v2-remarks",
     "source_text": "Technology is a good servant but a poor master.\n\nA tool obeys the hand that holds it, until the hand forgets how to work without it.\n\nThe printing press spread learning across Europe, yet it also spread rumour. The same is true of the phone in a student's pocket.\n\nA society stays the master when it teaches people to choose, not merely to use.",
     "canned": {
       "remarks": [

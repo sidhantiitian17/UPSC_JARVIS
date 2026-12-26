@@ -95,6 +95,10 @@ def main() -> None:
                 "--collect-all",
                 "pypdfium2_raw",
                 "--collect-data",
+                "faster_whisper",
+                "--collect-binaries",
+                "ctranslate2",
+                "--collect-data",
                 "jarvis",
                 "src/jarvis/__main__.py",
             ],
@@ -102,6 +106,12 @@ def main() -> None:
             check=True,
         )
     (STAGE / "jarvis").rename(STAGE / "jarvis-sidecar")
+    subprocess.run(
+        [STAGE / "jarvis-sidecar/jarvis.exe", "--check-packaged-imports"],
+        cwd=STAGE,
+        check=True,
+        timeout=60,
+    )
     metadata(STAGE, commit, PyInstaller.__version__)
     candidate = inspect_staging(STAGE, "windows", "x64", release=True)
     manifest = STAGE.parents[1] / "dist/windows-candidate.json"

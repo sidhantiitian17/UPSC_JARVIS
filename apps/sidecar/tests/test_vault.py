@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from jarvis.vault import library_notes
 from jarvis.vault.mirror import mirror_after_gate
 from jarvis.vault.writer import VaultError, VaultWriter, safe_filename, write_atomic
 from tests.test_gate import FakeLLM, H, finished_session, make
@@ -123,16 +124,19 @@ def test_rewriting_the_daily_note_is_idempotent(tmp_path):
     assert daily.read_text(encoding="utf-8") == first
 
 
-def test_no_vault_file_contains_a_stored_api_key(tmp_path):
+def test_no_vault_file_contains_a_stored_api_key(tmp_path, monkeypatch):
+    monkeypatch.setattr(library_notes, "run_later", lambda work: work())
     client, vault = vault_setup(tmp_path)
     secret = "AIzaSyD-FAKEKEY-1234567890abcdef"
     client.put("/secrets/gemini_key", headers=H, json={"value": secret})
     play(client, tmp_path, 4)
+    assert (vault / "JARVIS/Index.md").is_file()
     for p in (vault / "JARVIS").rglob("*.md"):
         assert secret not in p.read_text(encoding="utf-8")
 
 
-def test_a_question_containing_a_secret_is_not_mirrored_but_the_gate_still_completes(tmp_path):
+def test_a_question_containing_a_secret_is_not_mirrored_but_the_gate_still_completes(tmp_path, monkeypatch):
+    monkeypatch.setattr(library_notes, "run_later", lambda work: work())
     client, vault = vault_setup(tmp_path)
     secret = "AIzaSyD-FAKEKEY-1234567890abcdef"
     client.put("/secrets/gemini_key", headers=H, json={"value": secret})
@@ -188,11 +192,56 @@ def test_a_card_that_cannot_be_written_is_reported(tmp_path):
     client, vault = vault_setup(tmp_path)
     sid, _, _ = play(client, tmp_path, 3)
 
-    class NoCards(VaultWriter):
-        def write(self, rel, text):
-            if "/Cards/" in rel:
-                raise VaultError("refused")
-            return super().write(rel, text)
-
-    warning = mirror_after_gate(client.app.state.jarvis.conn, NoCards(vault, secrets=lambda: []), sid)
+    cards = vault / "JARVIS/Cards"
+    shutil.rmtree(cards)
+    cards.write_text("a file where the folder should be")
+    writer = VaultWriter(vault, secrets=lambda: [])
+    warning = mirror_after_gate(client.app.state.jarvis.conn, writer, sid)
     assert warning is not None and "card" in warning.lower()
+
+
+def test_write_atomic_retries_a_transient_permission_error(tmp_path, monkeypatch):
+    # Windows: Obsidian/OneDrive holding the note makes os.replace raise
+    # PermissionError; a bounded retry rides out the transient lock.
+    import jarvis.vault.writer as writer
+
+    real_replace = writer.os.replace
+    calls = {"n": 0}
+
+    def flaky(src, dst):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise PermissionError(13, "held by another process")
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(writer.os, "replace", flaky)
+    monkeypatch.setattr(writer.time, "sleep", lambda _s: None)
+    target = tmp_path / "Dashboard data.md"
+    write_atomic(target, "fresh")
+    assert target.read_text(encoding="utf-8") == "fresh"
+    assert calls["n"] == 3
+
+
+def test_write_atomic_gives_up_bounded_and_leaves_no_temp(tmp_path, monkeypatch):
+    import jarvis.vault.writer as writer
+
+    calls = {"n": 0}
+
+    def locked(src, dst):
+        calls["n"] += 1
+        raise PermissionError(13, "held by another process")
+
+    monkeypatch.setattr(writer.os, "replace", locked)
+    monkeypatch.setattr(writer.time, "sleep", lambda _s: None)
+    with pytest.raises(PermissionError):
+        write_atomic(tmp_path / "Dashboard data.md", "fresh")
+    assert 1 < calls["n"] <= 6
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_managed_file_state_tolerates_a_file_vanishing_mid_check(tmp_path, monkeypatch):
+    import jarvis.vault.writer as writer
+
+    monkeypatch.setattr(writer.os.path, "lexists", lambda _p: True)
+    w = VaultWriter(tmp_path, secrets=lambda: [])
+    assert w.managed_file_state("JARVIS/Dashboard data.md", "vault-dashboard-data-v1") == "absent"

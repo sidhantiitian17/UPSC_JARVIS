@@ -18,6 +18,7 @@ import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
 import { createHash } from 'node:crypto'
 import { citationHighlightSmoke } from './citation-highlight-smoke.mjs'
+import { askCitationSmoke } from './ask-citation-smoke.mjs'
 import { caEditionSmoke, prepareCaEditionFixture } from './ca-edition-smoke.mjs'
 import { mainsValueBankSmoke } from './mains-value-bank-smoke.mjs'
 import { mainsSourceQuestionSmoke } from './mains-source-question-smoke.mjs'
@@ -600,8 +601,17 @@ try {
     await win.waitForSelector('[data-testid="verdict"]')
     await win.keyboard.press('Enter')
   }
-  const resultShown = await win
-    .waitForSelector('section[aria-label="Gate result"]', { timeout: 15000 })
+  // Optional practice questions come first when they are ready before the last answer.
+  const gateResult = win.locator('section[aria-label="Gate result"]')
+  const seeResult = modal.getByRole('button', { name: 'See scored result' })
+  await gateResult
+    .or(seeResult)
+    .first()
+    .waitFor({ timeout: 15000 })
+    .catch(() => undefined)
+  if (await seeResult.isVisible()) await seeResult.click()
+  const resultShown = await gateResult
+    .waitFor({ timeout: 15000 })
     .then(() => true)
     .catch(() => false)
   check('gate result is shown after the last answer', resultShown)
@@ -808,48 +818,148 @@ try {
       effectsBefore.statuses.every((status) => status === 200) &&
       JSON.stringify(effectsBefore) === JSON.stringify(effectsAfter)
   )
-  const statementBefore = await statementReceipts()
+  // The public Phase-0 import does not provide an eligible verified source
+  // pair. Exercise the real refusal before introducing a wholly synthetic,
+  // isolated native PDF + test-only owner-confirmed PYQ row.
+  const noSourceBefore = await statementReceipts()
   await win.getByRole('button', { name: 'Statement count trainer' }).click()
-  const premises = win.getByRole('list', { name: 'Premises' })
-  const statements = win.getByRole('list', { name: 'Statements', exact: true })
+  const unavailable = win.getByText(/No current edition-checked line/)
+  await unavailable.waitFor()
   const checkCount = win.getByRole('button', { name: 'Check count' })
+  check(
+    'real statement trainer refuses missing verified source without leaking a key',
+    (await unavailable.isVisible()) &&
+      (await checkCount.count()) === 0 &&
+      (await win.getByRole('list', { name: 'Statement verdicts' }).count()) === 0 &&
+      JSON.stringify(noSourceBefore) === JSON.stringify(await statementReceipts())
+  )
+  const trainerLines = [
+    'The Zoraflex archive stores 17 fictional boxes for the training exercise.',
+    'The Zoraflex archive has 28 painted wooden signs for the fictional exercise.',
+    'The Zoraflex archive lists 39 invented markers in the practice register.',
+    'The Zoraflex archive contains 50 sample folders on an imaginary shelf.'
+  ]
+  const trainerPdf = path.join(userData, 'e2e-zoraflex.pdf')
+  writeFileSync(trainerPdf, tinyPdf(trainerLines))
+  const trainerNative = await win.evaluate(async (p) => {
+    const api = window.jarvis.api
+    const doc = await api({ method: 'POST', path: '/library/documents', body: { path: p } })
+    if (doc.status !== 200) return { doc, chunks: null }
+    const chunks = await api({
+      method: 'GET',
+      path: `/library/documents/${doc.body.id}/pages/1/chunks`
+    })
+    return { doc, chunks }
+  }, trainerPdf)
+  if (
+    trainerNative.doc.status !== 200 ||
+    trainerNative.chunks?.status !== 200 ||
+    !trainerNative.chunks.body.length
+  )
+    throw new Error('Native trainer fixture unavailable')
+  // The throwaway profile was created by this script above. No owner DB, live
+  // provider, or official paper is touched. Mark synthetic fixtures only;
+  // the runtime must still prove the current native bytes and exact cached lines.
+  const trainerDbPath = path.join(userData, 'jarvis.db')
+  if (!existsSync(trainerDbPath) || !path.basename(userData).startsWith('jarvis-e2e-')) {
+    throw new Error('Refusing to seed a non-disposable trainer profile')
+  }
+  const { DatabaseSync } = await import('node:sqlite')
+  const trainerId = 'PRE-2024-GS1-901'
+  const fixtureEdit = (fn) => {
+    const db = new DatabaseSync(trainerDbPath)
+    try {
+      db.exec('PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON; BEGIN IMMEDIATE')
+      const out = fn(db)
+      db.exec('COMMIT')
+      return out
+    } catch (e) {
+      db.exec('ROLLBACK')
+      throw e
+    } finally {
+      db.close()
+    }
+  }
+  const sessionId = fixtureEdit((db) => {
+    db.prepare(
+      "insert into pyq(id,phase,year,paper,number,page,stem,options_json,source_url,source_sha256,status,updated_at) values (?,'prelims',2024,'gs-paper-1',901,1,?,?,?,?,'verified',?)"
+    ).run(
+      trainerId,
+      'Consider the statements about the Zoraflex archive.',
+      JSON.stringify(['One', 'Two', 'Three', 'Four']),
+      'https://www.upsc.gov.in/synthetic-paper.pdf',
+      'd'.repeat(64),
+      '2030-01-01T00:00:00Z'
+    )
+    const chunks = trainerNative.chunks.body
+    return db
+      .prepare(
+        "insert into study_session(document_id,start_chunk_id,end_chunk_id,started_at,ended_at,status) values (?,?,?,?,?,'done')"
+      )
+      .run(
+        trainerNative.doc.body.id,
+        chunks[0].id,
+        chunks.at(-1).id,
+        '2030-01-01T00:00:00Z',
+        '2030-01-01T00:00:01Z'
+      ).lastInsertRowid
+  })
+  const statementBefore = await statementReceipts()
+  await win.getByRole('button', { name: 'Refresh round' }).click()
+  const statements = win.getByRole('list', { name: 'Statements', exact: true })
+  await statements.waitFor()
+  check(
+    'native statement anchor is the explicit synthetic fixture',
+    await win.getByText(/Anchored to 2024 Prelims GS-I Question 901/).isVisible()
+  )
+  const shown = await statements.locator(':scope > li > p').allTextContents()
+  const expectedCount = shown.filter((line) => trainerLines.includes(line)).length
   const hidden =
     (await checkCount.isDisabled()) &&
     (await win.getByRole('list', { name: 'Statement verdicts' }).count()) === 0 &&
-    (await premises.getByRole('listitem').count()) === 3 &&
-    (await statements.getByRole('listitem').count()) === 3
+    shown.length === 3 &&
+    expectedCount === 2
   await win.getByRole('radio', { name: '2', exact: true }).check()
   await checkCount.click()
   const verdictList = win.getByRole('list', { name: 'Statement verdicts' })
   await verdictList.waitFor()
   const verdicts = await verdictList.getByRole('listitem').allTextContents()
-  const correctCount = verdicts.filter((verdict) => verdict.includes('True — supported')).length
-  const premiseTexts = await premises.getByRole('listitem').allTextContents()
-  const verdictMatchesPremise = verdicts.every((verdict) =>
-    premiseTexts.some((premise) => verdict.includes(premise))
+  const matchCount = verdicts.filter((verdict) => verdict.includes('Matches source')).length
+  const verdictMatchesNative = verdicts.every((verdict) =>
+    trainerLines.some((line) => verdict.includes(`Source (e2e-zoraflex, page 1): “${line}”`))
   )
   const frozenReveal =
-    (await win
-      .getByText(`Correct count: ${correctCount}. You chose 2.`, { exact: true })
-      .isVisible()) &&
+    (await win.getByText(/Match count: 2\. You chose 2\./).isVisible()) &&
     (await win.getByRole('radio', { name: '1', exact: true }).isDisabled()) &&
     (await win.getByRole('radio', { name: '2', exact: true }).isChecked()) &&
     (await win.getByRole('radio', { name: '2', exact: true }).isDisabled()) &&
     (await checkCount.count()) === 0
-  await win.getByRole('button', { name: 'New fictional round' }).click()
+  await win.getByRole('button', { name: 'Next statement round' }).click()
+  await checkCount.waitFor()
   const cleared = (await verdictList.count()) === 0 && (await checkCount.isDisabled())
   const statementAfter = await statementReceipts()
   check(
-    'real statement trainer freezes first reveal and records no practice effect or XP',
+    'real source-match trainer reveals exact native lines, freezes receipt, and records no practice effect or XP',
     hidden &&
       verdicts.length === 3 &&
-      verdictMatchesPremise &&
+      matchCount === expectedCount &&
+      verdictMatchesNative &&
       frozenReveal &&
       cleared &&
       statementBefore.statuses.every((status) => status === 200) &&
       JSON.stringify(statementBefore) === JSON.stringify(statementAfter)
   )
   await win.getByRole('button', { name: 'Back to PYQ Lab' }).click()
+  fixtureEdit((db) => {
+    db.prepare('delete from study_session where id=? and document_id=?').run(
+      sessionId,
+      trainerNative.doc.body.id
+    )
+    db.prepare('delete from pyq where id=? and stem=?').run(
+      trainerId,
+      'Consider the statements about the Zoraflex archive.'
+    )
+  })
   await win.locator('li[aria-label="Prelims 2023 gs-paper-1"]').waitFor({ state: 'visible' })
   const missingReceipt = await win.evaluate(async () => {
     const api = window.jarvis.api
@@ -1179,13 +1289,22 @@ try {
   const wideLabel = 'Ｗ漢Ｗ漢Ｗ漢Ｗ漢Ｗ漢Ｗ漢'
   const firstStep = diagramRegion.getByLabel('First step', { exact: true })
   await firstStep.fill(wideLabel)
-  const drawing = diagramRegion.getByRole('img', { name: new RegExp(wideLabel) })
+  // The editable diagram is an accessible group containing keyboard-movable nodes.
+  const drawing = diagramRegion.getByRole('group', { name: new RegExp(wideLabel) })
   await drawing.waitFor()
+  const movableFirstStep = drawing.getByRole('button', {
+    name: 'Move First step node with arrow keys',
+    exact: true
+  })
+  const keyboardNodePresent =
+    (await movableFirstStep.isVisible()) &&
+    (await movableFirstStep.getAttribute('tabindex')) === '0'
   const drawingProof = await drawing.evaluate((svg) => {
     const box = svg.getBoundingClientRect()
     const region = svg.closest('[role="region"]').getBoundingClientRect()
     const glyphs = [...svg.querySelectorAll('text')]
     return {
+      renderedSvg: svg instanceof SVGSVGElement && svg.isConnected,
       fits: box.width > 0 && box.height > 0 && box.left >= region.left && box.right <= region.right,
       fullLabel: glyphs[0].parentElement.querySelector('title').textContent,
       clipped:
@@ -1218,7 +1337,9 @@ try {
   const diagramAfter = await mainsReceipts()
   check(
     'real compact diagram renders own-node clips and resets private labels without saved effects',
-    drawingProof.fits &&
+    keyboardNodePresent &&
+      drawingProof.renderedSvg &&
+      drawingProof.fits &&
       drawingProof.clipped &&
       drawingProof.fullLabel === wideLabel &&
       diagramReset &&
@@ -2238,6 +2359,13 @@ try {
       const window = BrowserWindow.getAllWindows()[0]
       return { size: window.getSize(), zoom: window.webContents.getZoomFactor() }
     })
+    // getSize() is the outer frame size: Windows adds window borders (1100x700 -> 1102x700).
+    const frameSlack = 4
+    const isActualSize = (size) =>
+      size[0] >= 1100 &&
+      size[0] <= 1100 + frameSlack &&
+      size[1] >= 700 &&
+      size[1] <= 700 + frameSlack
     await nativeNav.getByRole('link', { name: 'Study', exact: true }).click()
     await win.getByRole('button', { name: 'Open e2e-polity' }).click()
     const pageViewer = win.getByRole('region', { name: 'PDF page viewer' })
@@ -2274,7 +2402,7 @@ try {
     })
     check(
       `native ${scale}% reader at actual 1100x700 reflows and bookmark remains focusable`,
-      windowState.size.join('x') === '1100x700' &&
+      isActualSize(windowState.size) &&
         windowState.zoom === baselineZoom &&
         geometry.stacked &&
         geometry.viewerHeight >= 240 &&
@@ -2335,6 +2463,7 @@ try {
   await pyqLabSmoke(win, check)
   await citationHighlightSmoke(win, userData, tinyPdf, check)
   await scannedReaderSmoke(win, userData, check)
+  await askCitationSmoke(win, userData, tinyPdf, check)
   await win.click('text=Syllabus')
   const banner = await win.locator('[role=alert]').count()
   check('no error banner', banner === 0)

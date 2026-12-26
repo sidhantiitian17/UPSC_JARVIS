@@ -59,7 +59,7 @@ function Probe(): React.JSX.Element {
     <div>
       <output aria-label="clock">{t.clock}</output>
       <output aria-label="status">{t.state.status}</output>
-      <button onClick={t.startFocus}>start</button>
+      <button onClick={() => t.startFocus()}>start</button>
     </div>
   )
 }

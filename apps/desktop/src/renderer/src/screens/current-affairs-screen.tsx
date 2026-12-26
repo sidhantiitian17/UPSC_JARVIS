@@ -50,8 +50,8 @@ export function CurrentAffairsScreen(): React.JSX.Element {
   const linksChanged = (): void => setBriefRevision((old) => old + 1)
   const [digest, setDigest] = useState<CurrentAffairsDigest | null>(null)
   const [digestError, setDigestError] = useState('')
-  // A list page is not a feed file, so only feeds and manual sources take a saved snapshot.
-  const importable = sources.filter((item) => item.kind !== 'page')
+  // A list page is not a feed file, and a link-only publisher's terms rule out saving its feed.
+  const importable = sources.filter((item) => item.kind !== 'page' && !item.link_only)
   const source = importable.find((item) => item.id === sourceId)
   const live = sources.some((item) => item.live?.enabled)
 
@@ -62,7 +62,9 @@ export function CurrentAffairsScreen(): React.JSX.Element {
         if (!active) return
         setSources(registry.sources)
         setSourceId(
-          (old) => old || (registry.sources.find((item) => item.kind !== 'page')?.id ?? '')
+          (old) =>
+            old ||
+            (registry.sources.find((item) => item.kind !== 'page' && !item.link_only)?.id ?? '')
         )
       })
       .catch(() => {

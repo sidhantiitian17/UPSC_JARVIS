@@ -11,3 +11,20 @@ Feature: Short private opening and closing drills
     When it is closed or its question revision changes or the question disappears
     Then the scratch text is discarded rather than transferred or stored
     And a later full timed practice starts with its original answer field
+
+  Scenario: Save a drill only on explicit request
+    Given both drill passages are written for the exact displayed question revision
+    When the owner explicitly chooses to save the drill
+    Then the question prompt snapshot, revision, both passages and the drill rubric are stored locally
+    And saving makes no model call and awards no grade or XP
+    And a stale question revision is refused instead of saving against changed text
+    And the owner can list and delete saved drills for that question
+
+  Scenario: Ask for AI feedback only on explicit request
+    Given a saved drill
+    When the owner explicitly asks for AI feedback
+    Then the question and both passages go through the LLM client against the drill rubric
+    And feedback remarks quote the owner's exact words or are left out
+    And any score is a practice score range from at least two rating passes, never a single exact score
+    And the feedback is never labelled verified or as predicted UPSC marks
+    And if fewer than two passes complete there is no score, only a note saying why
