@@ -207,12 +207,13 @@ export async function createLifelikeStage(
     const whole = Math.min(ROOM.h / 2, ROOM.w / 2 / camera.aspect)
     const close = speaker && !calm
     const shown = speaker ?? people.find(({ id }) => id === doing?.player.clip.member)
-    let half = shown ? 330 : 420
+    // Someone who writes is shown with their hands.
+    let half = speaker ? 330 : shown ? 400 : 420
     if (wide) half = close ? whole * 0.955 : whole
     const side = Math.max(0, ROOM.w / 2 - half * camera.aspect)
     const x = between(-side, wide ? (close ? speaker.x * 0.08 : 0) : (shown?.x ?? 0), side)
     const rise = Math.max(0, ROOM.h / 2 - half)
-    const y = between(-rise, wide ? -10 : -60, rise)
+    const y = between(-rise, wide ? -10 : shown && !speaker ? -140 : -60, rise)
     const speed = first || calm ? 1e6 : 1.9
     first = false
     view.x = glide(view.x, x, speed, dt || 1)
