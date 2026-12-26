@@ -955,6 +955,30 @@
         "title": "AnnotationUpdate",
         "type": "object"
       },
+      "AnswerAt": {
+        "properties": {
+          "copy": {
+            "$ref": "#/components/schemas/PublishedCopy"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          }
+        },
+        "required": [
+          "page",
+          "copy"
+        ],
+        "title": "AnswerAt",
+        "type": "object"
+      },
       "AnswerCheck": {
         "properties": {
           "dimension": {
@@ -1442,6 +1466,227 @@
           "reason"
         ],
         "title": "AnswerKeySkip",
+        "type": "object"
+      },
+      "AnswerMethod": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "label": {
+            "const": "One person's method. Not a UPSC rule.",
+            "default": "One person's method. Not a UPSC rule.",
+            "title": "Label",
+            "type": "string"
+          },
+          "link": {
+            "title": "Link",
+            "type": "string"
+          },
+          "most_missed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MostMissed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerMethodStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "source",
+          "link",
+          "created_at",
+          "steps",
+          "most_missed"
+        ],
+        "title": "AnswerMethod",
+        "type": "object"
+      },
+      "AnswerMethodIn": {
+        "additionalProperties": false,
+        "properties": {
+          "link": {
+            "default": "",
+            "maxLength": 500,
+            "minLength": 0,
+            "title": "Link",
+            "type": "string"
+          },
+          "source": {
+            "default": "",
+            "maxLength": 200,
+            "minLength": 0,
+            "title": "Source",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerMethodStepIn"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Steps",
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "steps"
+        ],
+        "title": "AnswerMethodIn",
+        "type": "object"
+      },
+      "AnswerMethodStep": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "origin": {
+            "enum": [
+              "ai",
+              "found",
+              "own"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "quote",
+          "at",
+          "origin"
+        ],
+        "title": "AnswerMethodStep",
+        "type": "object"
+      },
+      "AnswerMethodStepIn": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "maximum": 360000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seconds into the video",
+            "title": "At"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "maximum": 9.223372036854776e+18,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A saved step that stays",
+            "title": "Id"
+          },
+          "origin": {
+            "default": "own",
+            "enum": [
+              "ai",
+              "found",
+              "own"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "quote": {
+            "default": "",
+            "maxLength": 200,
+            "minLength": 0,
+            "title": "Quote",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "AnswerMethodStepIn",
+        "type": "object"
+      },
+      "AnswerMethods": {
+        "properties": {
+          "methods": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerMethod"
+            },
+            "maxItems": 50,
+            "title": "Methods",
+            "type": "array"
+          }
+        },
+        "required": [
+          "methods"
+        ],
+        "title": "AnswerMethods",
         "type": "object"
       },
       "AnswerOcrPreview": {
@@ -4779,11 +5024,154 @@
         "title": "CategoryOut",
         "type": "object"
       },
+      "ChatCreated": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "ChatCreated",
+        "type": "object"
+      },
+      "ChatExport": {
+        "properties": {
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "text"
+        ],
+        "title": "ChatExport",
+        "type": "object"
+      },
+      "ChatFile": {
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "media_type": {
+            "title": "Media Type",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "sent": {
+            "title": "Sent",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "media_type",
+          "bytes",
+          "sent"
+        ],
+        "title": "ChatFile",
+        "type": "object"
+      },
+      "ChatFileContent": {
+        "properties": {
+          "base64": {
+            "title": "Base64",
+            "type": "string"
+          },
+          "media_type": {
+            "title": "Media Type",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "media_type",
+          "base64"
+        ],
+        "title": "ChatFileContent",
+        "type": "object"
+      },
+      "ChatFileIn": {
+        "additionalProperties": false,
+        "properties": {
+          "base64": {
+            "maxLength": 14000000,
+            "title": "Base64",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "base64"
+        ],
+        "title": "ChatFileIn",
+        "type": "object"
+      },
       "ChatIn": {
         "additionalProperties": false,
         "properties": {
+          "carry": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "true lets an AI that is new to this chat see its earlier part",
+            "title": "Carry"
+          },
+          "chat_id": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null continues the last chat of this run",
+            "title": "Chat Id"
+          },
+          "file_ids": {
+            "items": {
+              "pattern": "^[a-f0-9]{32}$",
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "File Ids",
+            "type": "array"
+          },
           "message": {
-            "maxLength": 2000,
+            "maxLength": 4000,
             "minLength": 1,
             "title": "Message",
             "type": "string"
@@ -4796,6 +5184,215 @@
           "message"
         ],
         "title": "ChatIn",
+        "type": "object"
+      },
+      "ChatList": {
+        "properties": {
+          "chats": {
+            "items": {
+              "$ref": "#/components/schemas/ChatSummary"
+            },
+            "title": "Chats",
+            "type": "array"
+          }
+        },
+        "required": [
+          "chats"
+        ],
+        "title": "ChatList",
+        "type": "object"
+      },
+      "ChatMessage": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ChatFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "from": {
+            "enum": [
+              "owner",
+              "agent"
+            ],
+            "title": "From",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "turn": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Turn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The whole answer of the agent"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "from",
+          "text",
+          "turn",
+          "files"
+        ],
+        "title": "ChatMessage",
+        "type": "object"
+      },
+      "ChatNameIn": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "ChatNameIn",
+        "type": "object"
+      },
+      "ChatOut": {
+        "properties": {
+          "earlier": {
+            "description": "There are older messages; ask with `before`",
+            "title": "Earlier",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/ChatMessage"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "switch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatSwitch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "waiting_files": {
+            "items": {
+              "$ref": "#/components/schemas/ChatFile"
+            },
+            "title": "Waiting Files",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "messages",
+          "earlier",
+          "waiting_files",
+          "switch"
+        ],
+        "title": "ChatOut",
+        "type": "object"
+      },
+      "ChatSummary": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "messages": {
+            "title": "Messages",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "updated_at",
+          "messages"
+        ],
+        "title": "ChatSummary",
+        "type": "object"
+      },
+      "ChatSwitch": {
+        "description": "Earlier parts of the chat that the AI chosen now has not been given yet.",
+        "properties": {
+          "destination": {
+            "title": "Destination",
+            "type": "string"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "messages": {
+            "title": "Messages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "destination",
+          "messages",
+          "files"
+        ],
+        "title": "ChatSwitch",
+        "type": "object"
+      },
+      "ChatsExport": {
+        "properties": {
+          "chats": {
+            "title": "Chats",
+            "type": "integer"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "text",
+          "chats"
+        ],
+        "title": "ChatsExport",
         "type": "object"
       },
       "CheckResult": {
@@ -5630,6 +6227,18 @@
       "ConfirmIn": {
         "additionalProperties": false,
         "properties": {
+          "chat_id": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chat Id"
+          },
           "confirmed": {
             "const": true,
             "title": "Confirmed",
@@ -8717,6 +9326,265 @@
         "title": "DoomscrollOut",
         "type": "object"
       },
+      "DoubtAnswer": {
+        "properties": {
+          "hinglish": {
+            "description": "One for each sentence of the turn; null keeps the original",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Hinglish",
+            "type": "array"
+          },
+          "hinglish_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hinglish Model"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why some or all sentences stay as they are",
+            "title": "Notice"
+          },
+          "terms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Terms",
+            "type": "array"
+          },
+          "turn": {
+            "$ref": "#/components/schemas/AskTurn"
+          }
+        },
+        "required": [
+          "turn",
+          "hinglish",
+          "hinglish_model",
+          "terms",
+          "notice"
+        ],
+        "title": "DoubtAnswer",
+        "type": "object"
+      },
+      "DoubtAnswerIn": {
+        "additionalProperties": false,
+        "properties": {
+          "chat_id": {
+            "title": "Chat Id",
+            "type": "null"
+          },
+          "question": {
+            "maxLength": 500,
+            "minLength": 2,
+            "title": "Question",
+            "type": "string"
+          },
+          "terms": {
+            "anyOf": [
+              {
+                "items": {
+                  "pattern": "^[A-Za-z][A-Za-z0-9 '-]{1,39}$",
+                  "type": "string"
+                },
+                "maxItems": 6,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The English words of the hint. Leave out when no hint was asked for.",
+            "title": "Terms"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "DoubtAnswerIn",
+        "type": "object"
+      },
+      "DoubtHint": {
+        "properties": {
+          "kind": {
+            "description": "book: made by code from the passage",
+            "enum": [
+              "ai",
+              "book",
+              "none"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why there is no AI hint or no search in English",
+            "title": "Notice"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DoubtPlace"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "found",
+              "weak",
+              "none"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "terms": {
+            "description": "English words the books were searched for as well",
+            "items": {
+              "type": "string"
+            },
+            "title": "Terms",
+            "type": "array"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The AI hint, or a line of the book with its new words left blank",
+            "title": "Text"
+          }
+        },
+        "required": [
+          "status",
+          "kind",
+          "text",
+          "place",
+          "terms",
+          "notice",
+          "model"
+        ],
+        "title": "DoubtHint",
+        "type": "object"
+      },
+      "DoubtIn": {
+        "additionalProperties": false,
+        "properties": {
+          "chat_id": {
+            "title": "Chat Id",
+            "type": "null"
+          },
+          "question": {
+            "maxLength": 500,
+            "minLength": 2,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "DoubtIn",
+        "type": "object"
+      },
+      "DoubtPlace": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "paragraph": {
+            "title": "Paragraph",
+            "type": "integer"
+          },
+          "text_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ocr",
+                  "owner"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Source"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "title",
+          "page",
+          "paragraph"
+        ],
+        "title": "DoubtPlace",
+        "type": "object"
+      },
       "DraftDay": {
         "properties": {
           "capacity_minutes": {
@@ -9782,6 +10650,96 @@
           "due"
         ],
         "title": "DueSource",
+        "type": "object"
+      },
+      "EarlierTopic": {
+        "properties": {
+          "counted_in": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FoundationTopic"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when only the wider topic around it has answers"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_answer": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Answer"
+          },
+          "needed_by": {
+            "$ref": "#/components/schemas/FoundationTopic"
+          },
+          "right": {
+            "title": "Right",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "suggested",
+              "confirmed",
+              "own",
+              "rejected"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "verdict": {
+            "enum": [
+              "shaky",
+              "untested",
+              "steady"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "verdict",
+          "right",
+          "total",
+          "last_answer",
+          "counted_in",
+          "needed_by",
+          "why",
+          "state"
+        ],
+        "title": "EarlierTopic",
         "type": "object"
       },
       "EditIn": {
@@ -11307,6 +12265,24 @@
         "title": "ExternalMockSaveOut",
         "type": "object"
       },
+      "Facet": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "count"
+        ],
+        "title": "Facet",
+        "type": "object"
+      },
       "FactFlag": {
         "properties": {
           "kind": {
@@ -11875,6 +12851,174 @@
           "at_risk_nodes"
         ],
         "title": "ForgettingRiskSummary",
+        "type": "object"
+      },
+      "FoundationPassage": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left out in a review, where later cards may come from this page",
+            "title": "Excerpt"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "paragraph": {
+            "title": "Paragraph",
+            "type": "integer"
+          },
+          "text_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ocr",
+                  "owner"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Source"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "title",
+          "page",
+          "paragraph",
+          "excerpt"
+        ],
+        "title": "FoundationPassage",
+        "type": "object"
+      },
+      "FoundationReading": {
+        "properties": {
+          "passage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FoundationPassage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "topic": {
+            "$ref": "#/components/schemas/FoundationTopic"
+          }
+        },
+        "required": [
+          "topic",
+          "passage"
+        ],
+        "title": "FoundationReading",
+        "type": "object"
+      },
+      "FoundationTopic": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "FoundationTopic",
+        "type": "object"
+      },
+      "FoundationView": {
+        "properties": {
+          "earlier": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EarlierTopic"
+            },
+            "title": "Earlier",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "read_first": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FoundationReading"
+            },
+            "title": "Read First",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "no_topic",
+              "no_links",
+              "shaky",
+              "untested",
+              "steady"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/FoundationTopic"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "status",
+          "summary",
+          "topics"
+        ],
+        "title": "FoundationView",
         "type": "object"
       },
       "Frame": {
@@ -14859,6 +16003,69 @@
         "title": "Keyword",
         "type": "object"
       },
+      "KindThenAndNow": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "check",
+              "review",
+              "pyq"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "now": {
+            "$ref": "#/components/schemas/RightOf"
+          },
+          "seen_before": {
+            "title": "Seen Before",
+            "type": "integer"
+          },
+          "then": {
+            "$ref": "#/components/schemas/RightOf"
+          },
+          "then_from": {
+            "format": "date",
+            "title": "Then From",
+            "type": "string"
+          },
+          "then_to": {
+            "format": "date",
+            "title": "Then To",
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "better",
+              "lower",
+              "within_chance"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "then_from",
+          "then_to",
+          "then",
+          "now",
+          "verdict",
+          "seen_before",
+          "note"
+        ],
+        "title": "KindThenAndNow",
+        "type": "object"
+      },
       "LabAttempt": {
         "additionalProperties": false,
         "properties": {
@@ -15370,6 +16577,26 @@
           "questions"
         ],
         "title": "LineQuestions",
+        "type": "object"
+      },
+      "LinkAnswer": {
+        "properties": {
+          "answer": {
+            "enum": [
+              "opens",
+              "not_served",
+              "needs_permission",
+              "not_a_pdf",
+              "no_answer"
+            ],
+            "title": "Answer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer"
+        ],
+        "title": "LinkAnswer",
         "type": "object"
       },
       "LinkEdit": {
@@ -17752,6 +18979,206 @@
         "title": "ManualTagIn",
         "type": "object"
       },
+      "MethodCheck": {
+        "properties": {
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/MethodFinding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice"
+          }
+        },
+        "required": [
+          "findings",
+          "model",
+          "notice"
+        ],
+        "title": "MethodCheck",
+        "type": "object"
+      },
+      "MethodDraft": {
+        "properties": {
+          "method": {
+            "enum": [
+              "words",
+              "ai"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "notices": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notices",
+            "type": "array"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestedStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps",
+          "method",
+          "notices"
+        ],
+        "title": "MethodDraft",
+        "type": "object"
+      },
+      "MethodDraftIn": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 60000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "use_ai": {
+            "default": false,
+            "title": "Use Ai",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "MethodDraftIn",
+        "type": "object"
+      },
+      "MethodFinding": {
+        "properties": {
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "met",
+              "partly",
+              "not_found",
+              "no_proof",
+              "no_reply"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "step_id",
+          "result",
+          "quote"
+        ],
+        "title": "MethodFinding",
+        "type": "object"
+      },
+      "MethodSheet": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "answer_id": {
+            "title": "Answer Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "attempt",
+              "essay"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "method": {
+            "$ref": "#/components/schemas/AnswerMethod"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "ticks": {
+            "additionalProperties": {
+              "enum": [
+                "done",
+                "partly",
+                "missed"
+              ],
+              "type": "string"
+            },
+            "title": "Ticks",
+            "type": "object"
+          }
+        },
+        "required": [
+          "method",
+          "kind",
+          "answer_id",
+          "prompt",
+          "answer",
+          "ticks"
+        ],
+        "title": "MethodSheet",
+        "type": "object"
+      },
+      "MethodTickIn": {
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "done",
+                  "partly",
+                  "missed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null takes the tick back",
+            "title": "State"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "MethodTickIn",
+        "type": "object"
+      },
       "Metrics": {
         "properties": {
           "brier": {
@@ -18582,6 +20009,34 @@
           "markdown"
         ],
         "title": "MonthlyOut",
+        "type": "object"
+      },
+      "MostMissed": {
+        "description": "From the owner's own ticks on the last few answers.",
+        "properties": {
+          "answers": {
+            "title": "Answers",
+            "type": "integer"
+          },
+          "missed": {
+            "title": "Missed",
+            "type": "integer"
+          },
+          "steps": {
+            "description": "Steps missed equally often",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "answers",
+          "steps",
+          "missed"
+        ],
+        "title": "MostMissed",
         "type": "object"
       },
       "NextBlock": {
@@ -21798,6 +23253,22 @@
         "title": "PauseLog",
         "type": "object"
       },
+      "PdfIn": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "PdfIn",
+        "type": "object"
+      },
       "PendingIntention": {
         "additionalProperties": false,
         "properties": {
@@ -23725,6 +25196,104 @@
         "title": "ProviderInfo",
         "type": "object"
       },
+      "PublishedCopy": {
+        "properties": {
+          "checked": {
+            "anyOf": [
+              {
+                "enum": [
+                  "opens",
+                  "not_served",
+                  "needs_permission",
+                  "not_a_pdf",
+                  "no_answer"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "document_pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Pages"
+          },
+          "host": {
+            "title": "Host",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "link": {
+            "enum": [
+              "served",
+              "not_served",
+              "not_checked"
+            ],
+            "title": "Link",
+            "type": "string"
+          },
+          "paper": {
+            "title": "Paper",
+            "type": "string"
+          },
+          "questions": {
+            "title": "Questions",
+            "type": "integer"
+          },
+          "saved": {
+            "default": false,
+            "title": "Saved",
+            "type": "boolean"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "url",
+          "host",
+          "paper",
+          "source",
+          "questions",
+          "link"
+        ],
+        "title": "PublishedCopy",
+        "type": "object"
+      },
       "PyqCompareOut": {
         "properties": {
           "passages": {
@@ -24179,6 +25748,73 @@
         "title": "Quality",
         "type": "object"
       },
+      "QuestionIn": {
+        "additionalProperties": false,
+        "properties": {
+          "question": {
+            "maxLength": 6000,
+            "minLength": 3,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "QuestionIn",
+        "type": "object"
+      },
+      "QuestionMatch": {
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerAt"
+            },
+            "title": "Answers",
+            "type": "array"
+          },
+          "match": {
+            "enum": [
+              "same",
+              "similar"
+            ],
+            "title": "Match",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "text",
+          "match",
+          "total",
+          "answers"
+        ],
+        "title": "QuestionMatch",
+        "type": "object"
+      },
+      "QuestionMatches": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionMatch"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "QuestionMatches",
+        "type": "object"
+      },
       "QueueItem": {
         "properties": {
           "created_at": {
@@ -24621,6 +26257,54 @@
           "questions"
         ],
         "title": "RangeTopic",
+        "type": "object"
+      },
+      "RankNote": {
+        "properties": {
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "official_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Official Name"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "state": {
+            "enum": [
+              "matched",
+              "differs",
+              "not_matched",
+              "no_list"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "note",
+          "official_name",
+          "source_url"
+        ],
+        "title": "RankNote",
         "type": "object"
       },
       "RateIn": {
@@ -27314,6 +28998,24 @@
         "title": "RevisionRepeat",
         "type": "object"
       },
+      "RightOf": {
+        "properties": {
+          "right": {
+            "title": "Right",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "right",
+          "total"
+        ],
+        "title": "RightOf",
+        "type": "object"
+      },
       "Risk": {
         "enum": [
           "read",
@@ -28293,6 +29995,18 @@
             "title": "Args",
             "type": "object"
           },
+          "chat_id": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chat Id"
+          },
           "ui": {
             "$ref": "#/components/schemas/UiState"
           }
@@ -28835,6 +30549,22 @@
           "digest"
         ],
         "title": "SavedCompilation",
+        "type": "object"
+      },
+      "SavedCopies": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PublishedCopy"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SavedCopies",
         "type": "object"
       },
       "SavedPlan": {
@@ -32850,6 +34580,46 @@
         "title": "SuggestedSessionFlashcards",
         "type": "object"
       },
+      "SuggestedStep": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "origin": {
+            "enum": [
+              "ai",
+              "found",
+              "own"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "quote",
+          "at",
+          "origin"
+        ],
+        "title": "SuggestedStep",
+        "type": "object"
+      },
       "SuggestionDecision": {
         "additionalProperties": false,
         "properties": {
@@ -34055,6 +35825,70 @@
         "title": "Theme",
         "type": "object"
       },
+      "ThenAndNow": {
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ThenAndNowCounts"
+          },
+          "interpretation": {
+            "title": "Interpretation",
+            "type": "string"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/TopicThenAndNow"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "counts",
+          "topics",
+          "interpretation"
+        ],
+        "title": "ThenAndNow",
+        "type": "object"
+      },
+      "ThenAndNowCounts": {
+        "properties": {
+          "better": {
+            "title": "Better",
+            "type": "integer"
+          },
+          "lower": {
+            "title": "Lower",
+            "type": "integer"
+          },
+          "thin": {
+            "title": "Thin",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          },
+          "within_chance": {
+            "title": "Within Chance",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "better",
+          "within_chance",
+          "lower",
+          "waiting",
+          "thin"
+        ],
+        "title": "ThenAndNowCounts",
+        "type": "object"
+      },
       "ThinkerTemplate": {
         "additionalProperties": false,
         "properties": {
@@ -35019,6 +36853,105 @@
         "title": "TopicIn",
         "type": "object"
       },
+      "TopicLink": {
+        "properties": {
+          "needs": {
+            "$ref": "#/components/schemas/FoundationTopic"
+          },
+          "paper": {
+            "$ref": "#/components/schemas/FoundationTopic"
+          },
+          "state": {
+            "enum": [
+              "suggested",
+              "confirmed",
+              "own",
+              "rejected"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "topic": {
+            "$ref": "#/components/schemas/FoundationTopic"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "required": [
+          "topic",
+          "needs",
+          "paper",
+          "why",
+          "state"
+        ],
+        "title": "TopicLink",
+        "type": "object"
+      },
+      "TopicLinkIn": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "confirm",
+              "reject",
+              "undo",
+              "add"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "node": {
+            "description": "The earlier topic",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Node",
+            "type": "string"
+          },
+          "topic": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic",
+          "node",
+          "decision"
+        ],
+        "title": "TopicLinkIn",
+        "type": "object"
+      },
+      "TopicLinks": {
+        "properties": {
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/TopicLink"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "undecided": {
+            "title": "Undecided",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "links",
+          "undecided"
+        ],
+        "title": "TopicLinks",
+        "type": "object"
+      },
       "TopicRecoveryCommitted": {
         "additionalProperties": false,
         "properties": {
@@ -35094,6 +37027,86 @@
           "saved"
         ],
         "title": "TopicScheduleView",
+        "type": "object"
+      },
+      "TopicThenAndNow": {
+        "properties": {
+          "day": {
+            "title": "Day",
+            "type": "integer"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KindThenAndNow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "opens_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opens On"
+          },
+          "others": {
+            "items": {
+              "$ref": "#/components/schemas/KindThenAndNow"
+            },
+            "title": "Others",
+            "type": "array"
+          },
+          "sentence": {
+            "title": "Sentence",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "better",
+              "lower",
+              "within_chance",
+              "waiting",
+              "thin"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "title",
+          "state",
+          "day",
+          "opens_on",
+          "sentence",
+          "headline",
+          "others",
+          "missing"
+        ],
+        "title": "TopicThenAndNow",
         "type": "object"
       },
       "TopicTrend": {
@@ -35234,6 +37247,265 @@
           "updated_at"
         ],
         "title": "TopperAnnotationOut",
+        "type": "object"
+      },
+      "TopperDetail": {
+        "properties": {
+          "check": {
+            "$ref": "#/components/schemas/RankNote"
+          },
+          "copies": {
+            "title": "Copies",
+            "type": "integer"
+          },
+          "exam": {
+            "title": "Exam",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PublishedCopy"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "not_served": {
+            "title": "Not Served",
+            "type": "integer"
+          },
+          "papers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Papers",
+            "type": "array"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "rank",
+          "year",
+          "exam",
+          "check",
+          "papers",
+          "copies",
+          "not_served",
+          "items"
+        ],
+        "title": "TopperDetail",
+        "type": "object"
+      },
+      "TopperPage": {
+        "properties": {
+          "copies": {
+            "title": "Copies",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TopperSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "copies",
+          "items"
+        ],
+        "title": "TopperPage",
+        "type": "object"
+      },
+      "TopperStatus": {
+        "properties": {
+          "copies": {
+            "title": "Copies",
+            "type": "integer"
+          },
+          "generated": {
+            "title": "Generated",
+            "type": "string"
+          },
+          "links_checked": {
+            "title": "Links Checked",
+            "type": "string"
+          },
+          "matched": {
+            "title": "Matched",
+            "type": "integer"
+          },
+          "not_served": {
+            "title": "Not Served",
+            "type": "integer"
+          },
+          "official_years": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Official Years",
+            "type": "array"
+          },
+          "papers": {
+            "items": {
+              "$ref": "#/components/schemas/Facet"
+            },
+            "title": "Papers",
+            "type": "array"
+          },
+          "question_search": {
+            "title": "Question Search",
+            "type": "boolean"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Facet"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "subjects": {
+            "items": {
+              "$ref": "#/components/schemas/Facet"
+            },
+            "title": "Subjects",
+            "type": "array"
+          },
+          "toppers": {
+            "title": "Toppers",
+            "type": "integer"
+          },
+          "update": {
+            "$ref": "#/components/schemas/UpdateState"
+          },
+          "years": {
+            "items": {
+              "$ref": "#/components/schemas/Facet"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "generated",
+          "links_checked",
+          "toppers",
+          "copies",
+          "not_served",
+          "matched",
+          "official_years",
+          "question_search",
+          "update",
+          "years",
+          "papers",
+          "subjects",
+          "sources"
+        ],
+        "title": "TopperStatus",
+        "type": "object"
+      },
+      "TopperSummary": {
+        "properties": {
+          "check": {
+            "$ref": "#/components/schemas/RankNote"
+          },
+          "copies": {
+            "title": "Copies",
+            "type": "integer"
+          },
+          "exam": {
+            "title": "Exam",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "not_served": {
+            "title": "Not Served",
+            "type": "integer"
+          },
+          "papers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Papers",
+            "type": "array"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "rank",
+          "year",
+          "exam",
+          "check",
+          "papers",
+          "copies",
+          "not_served"
+        ],
+        "title": "TopperSummary",
         "type": "object"
       },
       "TotalsOut": {
@@ -35792,12 +38064,35 @@
       },
       "Turn": {
         "properties": {
+          "chat_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chat Id"
+          },
           "effects": {
             "items": {
               "$ref": "#/components/schemas/Effect"
             },
             "title": "Effects",
             "type": "array"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The AI that answered, or null for fixed rules",
+            "title": "Model"
           },
           "notice": {
             "anyOf": [
@@ -35948,11 +38243,73 @@
       "UndoIn": {
         "additionalProperties": false,
         "properties": {
+          "chat_id": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chat Id"
+          },
           "ui": {
             "$ref": "#/components/schemas/UiState"
           }
         },
         "title": "UndoIn",
+        "type": "object"
+      },
+      "UpdateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "questions": {
+            "default": false,
+            "title": "Questions",
+            "type": "boolean"
+          }
+        },
+        "title": "UpdateIn",
+        "type": "object"
+      },
+      "UpdateState": {
+        "properties": {
+          "message": {
+            "default": "",
+            "title": "Message",
+            "type": "string"
+          },
+          "received": {
+            "default": 0,
+            "title": "Received",
+            "type": "integer"
+          },
+          "status": {
+            "default": "idle",
+            "enum": [
+              "idle",
+              "running",
+              "done",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "default": "",
+            "title": "Step",
+            "type": "string"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "title": "UpdateState",
         "type": "object"
       },
       "UpgradeDiffOut": {
@@ -40021,6 +42378,338 @@
         ]
       }
     },
+    "/agent/chats": {
+      "get": {
+        "operationId": "list_agent_chats_agent_chats_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Agent Chats",
+        "tags": [
+          "agent"
+        ]
+      },
+      "post": {
+        "operationId": "create_agent_chat_agent_chats_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Create Agent Chat",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/chats/export": {
+      "get": {
+        "operationId": "export_agent_chats_agent_chats_export_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatsExport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Export Agent Chats",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/chats/{chat_id}": {
+      "delete": {
+        "operationId": "delete_agent_chat_agent_chats__chat_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chat_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Chat Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Agent Chat",
+        "tags": [
+          "agent"
+        ]
+      },
+      "get": {
+        "operationId": "read_agent_chat_agent_chats__chat_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chat_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Chat Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Agent Chat",
+        "tags": [
+          "agent"
+        ]
+      },
+      "put": {
+        "operationId": "rename_agent_chat_agent_chats__chat_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chat_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Chat Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatNameIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rename Agent Chat",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/chats/{chat_id}/export": {
+      "get": {
+        "operationId": "export_agent_chat_agent_chats__chat_id__export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chat_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Chat Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatExport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Agent Chat",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/chats/{chat_id}/files": {
+      "post": {
+        "operationId": "attach_agent_file_agent_chats__chat_id__files_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chat_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Chat Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatFileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatFile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Attach Agent File",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
     "/agent/consent": {
       "delete": {
         "operationId": "withdraw_agent_consent_delete",
@@ -40076,6 +42765,90 @@
           }
         },
         "summary": "Consent",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/files/{file_id}": {
+      "delete": {
+        "operationId": "remove_agent_file_agent_files__file_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "File Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Agent File",
+        "tags": [
+          "agent"
+        ]
+      },
+      "get": {
+        "operationId": "read_agent_file_agent_files__file_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "File Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatFileContent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Agent File",
         "tags": [
           "agent"
         ]
@@ -40978,6 +43751,27 @@
           }
         },
         "summary": "Put Setup"
+      }
+    },
+    "/competence/then-and-now": {
+      "get": {
+        "operationId": "get_then_and_now_competence_then_and_now_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThenAndNow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Then And Now",
+        "tags": [
+          "insights"
+        ]
       }
     },
     "/coverage/heatmap": {
@@ -44411,6 +47205,88 @@
         ]
       }
     },
+    "/doubt/answer": {
+      "post": {
+        "operationId": "doubt_answer_doubt_answer_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DoubtAnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoubtAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Doubt Answer",
+        "tags": [
+          "doubt"
+        ]
+      }
+    },
+    "/doubt/hint": {
+      "post": {
+        "operationId": "doubt_hint_doubt_hint_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DoubtIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoubtHint"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Doubt Hint",
+        "tags": [
+          "doubt"
+        ]
+      }
+    },
     "/first-run": {
       "get": {
         "operationId": "first_run_first_run_get",
@@ -44619,6 +47495,242 @@
         "summary": "Get Summary",
         "tags": [
           "focus"
+        ]
+      }
+    },
+    "/foundations/gate/{session_id}": {
+      "get": {
+        "operationId": "behind_a_recall_check_foundations_gate__session_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Session Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundationView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Behind A Recall Check",
+        "tags": [
+          "foundations"
+        ]
+      }
+    },
+    "/foundations/links": {
+      "get": {
+        "operationId": "read_links_foundations_links_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicLinks"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Links",
+        "tags": [
+          "foundations"
+        ]
+      },
+      "post": {
+        "operationId": "decide_link_foundations_links_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TopicLinkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicLinks"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Link",
+        "tags": [
+          "foundations"
+        ]
+      }
+    },
+    "/foundations/node/{node_id}": {
+      "get": {
+        "operationId": "before_a_topic_foundations_node__node_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "maxLength": 80,
+              "minLength": 1,
+              "title": "Node Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundationView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Before A Topic",
+        "tags": [
+          "foundations"
+        ]
+      }
+    },
+    "/foundations/pyq/{question_id}": {
+      "get": {
+        "operationId": "behind_a_pyq_foundations_pyq__question_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "title": "Question Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundationView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Behind A Pyq",
+        "tags": [
+          "foundations"
+        ]
+      }
+    },
+    "/foundations/review/{question_id}": {
+      "get": {
+        "operationId": "behind_a_review_foundations_review__question_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Question Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundationView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Behind A Review",
+        "tags": [
+          "foundations"
         ]
       }
     },
@@ -51232,6 +54344,423 @@
           }
         },
         "summary": "Feedback",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/methods": {
+      "get": {
+        "operationId": "list_answer_methods_mains_methods_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerMethods"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Answer Methods",
+        "tags": [
+          "mains"
+        ]
+      },
+      "post": {
+        "operationId": "add_answer_method_mains_methods_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerMethodIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerMethod"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Answer Method",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/methods/draft": {
+      "post": {
+        "description": "Propose steps from a pasted text. Stores nothing, and sends nothing unless `use_ai` is set.",
+        "operationId": "draft_answer_method_mains_methods_draft_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MethodDraftIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MethodDraft"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Draft Answer Method",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/methods/{method_id}": {
+      "delete": {
+        "operationId": "delete_answer_method_mains_methods__method_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "method_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Method Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Answer Method",
+        "tags": [
+          "mains"
+        ]
+      },
+      "put": {
+        "operationId": "change_answer_method_mains_methods__method_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "method_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Method Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerMethodIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerMethod"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Answer Method",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/methods/{method_id}/answers/{kind}/{answer_id}": {
+      "get": {
+        "operationId": "read_method_sheet_mains_methods__method_id__answers__kind___answer_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "method_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Method Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "attempt",
+                "essay"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "answer_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Answer Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MethodSheet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Method Sheet",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/methods/{method_id}/answers/{kind}/{answer_id}/check": {
+      "post": {
+        "description": "Send the steps and the answer to study AI. Changes no tick.",
+        "operationId": "check_method_steps_mains_methods__method_id__answers__kind___answer_id__check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "method_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Method Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "attempt",
+                "essay"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "answer_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Answer Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MethodCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Method Steps",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/methods/{method_id}/answers/{kind}/{answer_id}/steps/{step_id}": {
+      "put": {
+        "operationId": "tick_method_step_mains_methods__method_id__answers__kind___answer_id__steps__step_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "method_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Method Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "attempt",
+                "essay"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "answer_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Answer Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "step_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Step Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MethodTickIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MethodSheet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tick Method Step",
         "tags": [
           "mains"
         ]
@@ -66773,6 +70302,541 @@
         "summary": "Get Status",
         "tags": [
           "telegram"
+        ]
+      }
+    },
+    "/topper-answers/copies/{key}/check": {
+      "post": {
+        "operationId": "check_link_topper_answers_copies__key__check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Link",
+        "tags": [
+          "topper-answers"
+        ]
+      }
+    },
+    "/topper-answers/questions/find": {
+      "post": {
+        "operationId": "find_questions_topper_answers_questions_find_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionMatches"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Find Questions",
+        "tags": [
+          "topper-answers"
+        ]
+      }
+    },
+    "/topper-answers/saved": {
+      "get": {
+        "operationId": "saved_copies_topper_answers_saved_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedCopies"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Saved Copies",
+        "tags": [
+          "topper-answers"
+        ]
+      }
+    },
+    "/topper-answers/saved/{key}": {
+      "delete": {
+        "operationId": "forget_copy_topper_answers_saved__key__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Forget Copy",
+        "tags": [
+          "topper-answers"
+        ]
+      },
+      "put": {
+        "operationId": "save_copy_topper_answers_saved__key__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishedCopy"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Copy",
+        "tags": [
+          "topper-answers"
+        ]
+      }
+    },
+    "/topper-answers/saved/{key}/pdf": {
+      "post": {
+        "operationId": "add_copy_pdf_topper_answers_saved__key__pdf_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PdfIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishedCopy"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Copy Pdf",
+        "tags": [
+          "topper-answers"
+        ]
+      }
+    },
+    "/topper-answers/status": {
+      "get": {
+        "operationId": "status_topper_answers_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopperStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Status",
+        "tags": [
+          "topper-answers"
+        ]
+      }
+    },
+    "/topper-answers/toppers": {
+      "get": {
+        "operationId": "toppers_topper_answers_toppers_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 2000,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year"
+            }
+          },
+          {
+            "in": "query",
+            "name": "paper",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "GS1",
+                    "GS2",
+                    "GS3",
+                    "GS4",
+                    "Essay",
+                    "Optional",
+                    "Other"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Paper"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subject",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subject"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rank_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1500,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rank From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rank_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1500,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rank To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "open_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Open Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopperPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Toppers",
+        "tags": [
+          "topper-answers"
+        ]
+      }
+    },
+    "/topper-answers/toppers/{entry_id}": {
+      "get": {
+        "operationId": "topper_topper_answers_toppers__entry_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopperDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Topper",
+        "tags": [
+          "topper-answers"
+        ]
+      }
+    },
+    "/topper-answers/update": {
+      "post": {
+        "operationId": "update_topper_answers_update_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update",
+        "tags": [
+          "topper-answers"
+        ]
+      }
+    },
+    "/topper-answers/update/cancel": {
+      "post": {
+        "operationId": "cancel_update_topper_answers_update_cancel_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Cancel Update",
+        "tags": [
+          "topper-answers"
         ]
       }
     },

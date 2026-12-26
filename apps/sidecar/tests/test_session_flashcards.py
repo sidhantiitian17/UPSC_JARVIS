@@ -526,3 +526,41 @@ def test_policy_revoked_during_model_call_discards_selection(tmp_path):
     assert result.is_success, result.text
     assert result.json() == {**batch, "selection": "deterministic"}
     assert len(local.calls) == 1 and not cloud.calls
+
+
+def test_hosted_loopback_tags_are_not_local_flashcard_models(tmp_path):
+    import json
+
+    from jarvis.llm.local_setup import SETTING
+    from jarvis.study.session_flashcards import TASK
+
+    client, conn, _, route, batch, local, cloud = ai_preview_fixture(tmp_path)
+    state = client.app.state.jarvis
+    notice = client.get("/study-ai").json()["notice"]["digest"]
+    assert client.put("/study-ai", json={"mode": "online", "accept_notice": notice}).is_success
+
+    # A hand-edited routing file can bypass the new setup form, but it must not
+    # let a known hosted Ollama tag send even a source-proven cloze away.
+    state.base_routing.tasks[TASK].ladder[0].model = "synthetic:120b-cloud"
+    state.rebuild_llm()
+    result = client.post(route + "/suggest", json=suggest_body(batch))
+    assert result.is_success, result.text
+    assert result.json() == {**batch, "selection": "deterministic"}
+    assert not local.calls and not cloud.calls
+
+    # Old databases (saved before the hosted-tag restriction) fail closed as
+    # well, rather than reviving the manual ladder or forwarding to the router.
+    conn.execute(
+        "insert into setting(key,value_json) values (?,?)",
+        (SETTING, json.dumps({
+            "revision": "a" * 32,
+            "endpoint": "http://127.0.0.1:11434/v1",
+            "model": "synthetic:cloud",
+            "study_enabled": True,
+        })),
+    )
+    assert state.local_model.needs_repair
+    result = client.post(route + "/suggest", json=suggest_body(batch))
+    assert result.is_success, result.text
+    assert result.json() == {**batch, "selection": "deterministic"}
+    assert not local.calls and not cloud.calls

@@ -1,6 +1,6 @@
 """Agent settings, daily counters and the activity log, kept in `setting` (no table, never in a backup).
 
-Callers hold `state.lock`. Conversation text is never written here.
+Callers hold `state.lock`. Conversation text is never written here; saved chats are in `chats`.
 """
 
 from __future__ import annotations

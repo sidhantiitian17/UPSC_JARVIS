@@ -13,6 +13,7 @@ import {
   type GateResult
 } from '../api/client'
 import { Button } from '../components/ui/button'
+import { WeakFoundation } from '../foundations/weak-foundation'
 import { useLocale } from '../i18n/locale-context'
 import { GATE_MESSAGES, type GateMessageKey } from '../i18n/screens/gate'
 import { screenText } from '../i18n/screens/types'
@@ -118,6 +119,12 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
   const restudy =
     result?.restudy.filter((r) => Number.isSafeInteger(r.document_id) && r.document_id > 0) ?? []
 
+  // The check is loaded once per session: a language change must not request it again.
+  const loadText = useRef(tg)
+  useLayoutEffect(() => {
+    loadText.current = tg
+  }, [tg])
+
   useEffect(() => {
     let alive = true
     getProgress()
@@ -141,19 +148,19 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
         } else if (g.questions.length || g.practice_only_reason === 'changed_evidence') {
           setPhase('ready-to-score')
         } else {
-          setError(tg('noQuestionsLeft'))
+          setError(loadText.current('noQuestionsLeft'))
           setPhase('error')
         }
       })
       .catch((e) => {
         if (!alive) return
-        setError(errorText(e, tg('genericError')))
+        setError(errorText(e, loadText.current('genericError')))
         setPhase('error')
       })
     return () => {
       alive = false
     }
-  }, [sessionId, tg])
+  }, [sessionId])
 
   const pick = useCallback((i: number) => {
     setChosen(i)
@@ -698,6 +705,15 @@ export function GateView({ sessionId, documentId, onClose }: Props): React.JSX.E
                 )}
               </>
             )}
+            {!historicalResult &&
+              result.evidence_status !== 'practice_legacy' &&
+              result.correct < result.total && (
+                <WeakFoundation
+                  source="gate"
+                  id={sessionId}
+                  onOpenPage={(openPage) => onClose({ openPage })}
+                />
+              )}
             {application && !applicationSeen && <ApplicationPanel part={application} />}
             <SessionFlashcardsPanel key={sessionId} sessionId={sessionId} />
             <Button variant="primary" onClick={() => onClose()}>

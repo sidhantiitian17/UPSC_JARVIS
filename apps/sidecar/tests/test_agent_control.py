@@ -823,7 +823,7 @@ def test_a_slow_ai_tip_does_not_block_the_owner(app, monkeypatch):
     assert tip(app) == "A tip" and during == ["done"]
 
 
-def test_conversation_is_never_stored_and_log_follows_the_ai_cache(app):
+def test_conversation_stays_out_of_settings_and_caches_and_log_follows_the_ai_cache(app):
     app.online()
     app.script.replies = [say("a very private answer", ("settings.update", {"focus_minutes": 35}))]
     app.chat("a very private question")
