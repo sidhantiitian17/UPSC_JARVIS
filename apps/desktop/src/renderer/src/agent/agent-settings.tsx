@@ -2,14 +2,9 @@ import { useState } from 'react'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { useAgent, type AgentPreferences, type AgentState } from './agent-context'
+import { ConsentBox } from './consent-box'
+import { ENGINES } from './engines'
 
-const ENGINES: [AgentPreferences['engine'], string][] = [
-  ['off', 'No AI, fixed rules only'],
-  ['local', 'Local model on this PC'],
-  ['router', 'My AI router (free models)'],
-  ['omniroute', 'OmniRoute'],
-  ['gemini', 'Google Gemini key']
-]
 const field = 'block min-h-10 rounded-lg border border-line bg-app-bg px-3'
 
 export function AgentSettings({ state }: { state: AgentState }): React.JSX.Element {
@@ -17,11 +12,10 @@ export function AgentSettings({ state }: { state: AgentState }): React.JSX.Eleme
   const [form, setForm] = useState<AgentPreferences>(state.preferences)
   const set = (change: Partial<AgentPreferences>): void => setForm((old) => ({ ...old, ...change }))
   const changed = JSON.stringify(form) !== JSON.stringify(state.preferences)
-  const consent = state.consent
 
   return (
     <Card className="flex flex-col gap-4">
-      <h2 className="text-xl font-semibold">Agent settings</h2>
+      <h3 className="text-xl font-semibold">Agent settings</h3>
       <form
         className="flex flex-col gap-4"
         onSubmit={(event) => {
@@ -129,30 +123,7 @@ export function AgentSettings({ state }: { state: AgentState }): React.JSX.Eleme
         </Button>
       </form>
 
-      {consent && (
-        <section aria-label="What is sent" className="rounded-lg border border-line p-3 text-sm">
-          <p>{consent.text}</p>
-          <div className="mt-3">
-            {consent.accepted ? (
-              <Button disabled={busy} onClick={() => void control('DELETE', '/agent/consent')}>
-                Stop sending to this AI
-              </Button>
-            ) : (
-              <Button
-                disabled={busy || changed}
-                onClick={() =>
-                  void control('POST', '/agent/consent', {
-                    digest: consent.digest,
-                    confirmed: true
-                  })
-                }
-              >
-                I agree, use this AI
-              </Button>
-            )}
-          </div>
-        </section>
-      )}
+      <ConsentBox unsaved={changed} />
 
       {state.running && state.preferences.proactive && (
         <div className="flex flex-wrap gap-2">
