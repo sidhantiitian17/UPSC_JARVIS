@@ -506,6 +506,8 @@ class LiveChecks:
         self._run(wanted, source_id)
 
     def _run(self, wanted: Callable[[Record], bool], only: str | None = None) -> None:
+        if self._state.ai_policy.network_blocked():
+            return  # M16.6: the offline switch stops non-AI network work too
         if not self._running.acquire(blocking=False):
             raise Busy("A check is already running.")
         try:

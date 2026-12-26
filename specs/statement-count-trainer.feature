@@ -19,3 +19,14 @@ Feature: Source-bound statement-count training (M6.14)
     Then each statement shows its verdict and the exact source line with book title and page
     And a false statement differs from its source line only in the mutated number
     And skip is recorded as skipped, distinct from a wrong count
+
+  Scenario: Cached lines need the current native PDF edition
+    Given a studied book whose PDF file was deleted or replaced by another edition
+    When the trainer is asked for a round
+    Then cached chunk lines from that book serve no question
+    And checking a round built before the deletion or replacement is refused as stale
+
+  Scenario: Round fingerprint binds question revision and source identity
+    Given a served round
+    When the question is edited or the same lines come from a different book edition
+    Then the old fingerprint is refused as stale even if the statements read the same

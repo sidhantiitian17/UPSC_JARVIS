@@ -1,7 +1,8 @@
-"""Tag syllabus nodes using an on-device model or deterministic keyword fallback."""
+"""Tag syllabus nodes keyword-first (T0), then an on-device model, then keywords again."""
 
 from __future__ import annotations
 
+import json
 import re
 import sqlite3
 from contextlib import AbstractContextManager, nullcontext
@@ -53,11 +54,23 @@ def candidate_nodes(conn: sqlite3.Connection, passage: str) -> list[Candidate]:
     return cands
 
 
-def keyword_tag(passage: str, candidates: list[Candidate]) -> list[str]:
+def _scored(passage: str, candidates: list[Candidate]) -> list[tuple[int, str]]:
     words = _tokens(passage)
     scored = [(len(_tokens(c.title) & words), c.id) for c in candidates]
-    best = sorted((s for s in scored if s[0] > 0), key=lambda s: -s[0])[:2]
-    return [cid for _, cid in best]
+    return sorted((s for s in scored if s[0] > 0), key=lambda s: -s[0])
+
+
+def keyword_tag(passage: str, candidates: list[Candidate]) -> list[str]:
+    return [cid for _, cid in _scored(passage, candidates)[:2]]
+
+
+def confident_keyword_tag(passage: str, candidates: list[Candidate]) -> list[str]:
+    """The T0 answer: one node matching at least two title words, strictly ahead
+    of every other candidate. Anything weaker is left for the local model."""
+    scored = _scored(passage, candidates)
+    if scored and scored[0][0] >= 2 and (len(scored) == 1 or scored[0][0] > scored[1][0]):
+        return [scored[0][1]]
+    return []
 
 
 def _clip(passage: str) -> str:
@@ -100,6 +113,7 @@ def tag_passage_detailed(
         Message("system", _SYSTEM),
         Message("user", f"Candidates:\n{listing}\n\nPassage:\n{_clip(passage)}"),
     ]
+    confident = confident_keyword_tag(passage, cands)
     try:
         result = llm.complete(
             "tag_chunk",
@@ -109,6 +123,9 @@ def tag_passage_detailed(
             local_only=True,
             queue_on_failure=False,
             timeout=20.0,
+            # M1.3: tag_chunk's floor is the code tier, so a confident keyword
+            # match answers with no model call; otherwise this escalates.
+            code_first=lambda: json.dumps({"node_ids": confident}) if confident else None,
         )
         chosen = (result.data or {}).get("node_ids", [])
         ids = [i for i in chosen if i in valid]
@@ -117,7 +134,7 @@ def tag_passage_detailed(
             if i not in seen:
                 seen.append(i)
         if seen:
-            return seen[:MAX_TAGS], "llm"
+            return seen[:MAX_TAGS], "keyword" if result.provider == "code" else "llm"
         if not chosen or NONE_FITS in chosen:
             return [], "llm"  # the model read it and found no place; matching words would only guess
     except AllProvidersFailed:

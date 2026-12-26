@@ -18,9 +18,14 @@ def main():
     plan = json.loads((HERE / "plan.json").read_text(encoding="utf-8"))
     args = sys.argv[1:]
     if "debug" in args:
+        if plan.get("record_debug"):
+            (HERE / "debug.json").write_text(json.dumps(dict(os.environ)), encoding="utf-8")
         tools = {"read": True, "edit": True, "bash": False, "webfetch": False, **plan.get("tools", {})}
         rules = [{"permission": "*", "pattern": "*", "action": "deny"}]
         rules += [{"permission": "external_directory", "pattern": "*", "action": plan.get("outside", "deny")}]
+        if plan.get("strict_policy"):
+            rules += [{"permission": tool, "pattern": "*", "action": "allow"} for tool in ("read", "edit")]
+        rules += plan.get("extra_rules", [])
         print(json.dumps({"permission": rules, "tools": tools}))
         return 0
     seen = HERE / "seen.json"

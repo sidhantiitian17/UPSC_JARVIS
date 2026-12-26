@@ -11,7 +11,7 @@ from time import monotonic, sleep
 
 import jsonschema
 
-from jarvis.llm.config import ProviderSpec, RoutingConfig, Step
+from jarvis.llm.config import TIER_RANK, ProviderSpec, RoutingConfig, Step, classify
 from jarvis.llm.json_wire import load_wire_json
 from jarvis.llm.policy import REASONS, GatewayPolicy
 from jarvis.llm.types import Message, Provider, ProviderError, ProviderResult, check_images
@@ -41,6 +41,13 @@ class AIUnavailable(AllProvidersFailed):
         super().__init__(task, attempts or [])
         self.reason, self.queue_id = reason, queue_id
         self.message = REASONS[reason]
+
+
+class _DispatchBlocked(Exception):
+    """Policy refusal before a provider call; never a billed usage event."""
+
+    def __init__(self, reason: str) -> None:
+        self.reason = reason
 
 
 @dataclass
@@ -84,10 +91,6 @@ def _with_schema(messages: list[Message], schema: dict) -> list[Message]:
     if messages and messages[0].role == "system":
         return [Message("system", f"{messages[0].content}\n\n{rule}"), *messages[1:]]
     return [Message("system", rule), *messages]
-
-
-def _add(a: int | None, b: int | None) -> int | None:
-    return None if a is None and b is None else (a or 0) + (b or 0)
 
 
 class LLMClient:
@@ -147,9 +150,29 @@ class LLMClient:
         repair_schema: bool = True,
         cache_enabled: bool = True,
         before_dispatch: Callable[[], None] | None = None,
+        code_first: Callable[[], str | None] | None = None,
     ) -> LLMResult:
-        ladder = self._routing.tasks[task].ladder  # KeyError for unknown tasks
+        task_spec = self._routing.tasks[task]  # KeyError for unknown tasks
+        ladder = task_spec.ladder
         has_images = check_images(messages)
+        floor = classify(task_spec, has_images=has_images, local_only=local_only)
+        if floor == "code" and code_first is not None:
+            # T0: deterministic code needs no AI consent, cache or provider.
+            # Returning None (or schema-invalid output) escalates to the ladder;
+            # a broken handler must never break the feature it only speeds up.
+            try:
+                text = code_first()
+            except Exception:
+                self._record("code", "-", task, None, None, "failed", 0)
+                text = None
+            if text is not None:
+                data, error = (None, None)
+                if json_schema is not None:
+                    data, error = _validate(text, json_schema)
+                if error is None:
+                    self._record("code", "-", task, None, None, "ok", 0)
+                    return LLMResult(text, data, "code", "-", False)
+                self._record("code", "-", task, None, None, "schema_invalid", 0)
         self._check(task)
         key = None
         if cache_enabled and not local_only:
@@ -185,8 +208,13 @@ class LLMClient:
         blind = remote = False
         for step in ladder:
             spec = self._routing.providers[step.provider]
+            if TIER_RANK[step.tier_for(spec)] < TIER_RANK[floor]:
+                continue  # below the task's tier floor
             provider = self._providers.get(step.provider)
             if provider is None or not spec.is_enabled:
+                # Offline disables non-local providers in the routing; that still reads as offline.
+                if self._policy is not None and self._policy.offline() and not spec.allows_local_only:
+                    remote = True
                 continue
             if local_only and (not spec.allows_local_only or provider.kind != "local"):
                 remote = True
@@ -203,7 +231,8 @@ class LLMClient:
                     attempts.append(f"{step.provider}:daily_limit")
                     continue
             outcome = self._try(
-                provider, step.model, task, messages, json_schema, timeout, repair_schema, before_dispatch
+                provider, spec, step.model, task, messages, json_schema, timeout,
+                repair_schema, before_dispatch,
             )
             if isinstance(outcome, LLMResult):
                 if key is not None:
@@ -220,6 +249,8 @@ class LLMClient:
                             (key, json.dumps(saved), _now()),
                         )
                 return outcome
+            if outcome in ("offline", "consent_required", "local_only"):
+                remote = True
             attempts.append(f"{step.provider}:{outcome}")
 
         queue_id = None
@@ -239,7 +270,12 @@ class LLMClient:
             raise AllProvidersFailed(task, attempts)
         if attempts:
             limited = all(a.endswith(":daily_limit") for a in attempts)
-            reason = "daily_limit" if limited else "failed"
+            if remote and self._policy.offline():
+                reason = "offline"
+            elif any(a.endswith((":consent_required", ":local_only")) for a in attempts):
+                reason = self._policy.why_not_online()
+            else:
+                reason = "daily_limit" if limited else "failed"
         else:
             reason = self._policy.why_not_online() if remote else "no_vision" if blind else "no_provider"
         raise AIUnavailable(task, reason, attempts, queue_id)
@@ -247,6 +283,7 @@ class LLMClient:
     def _try(
         self,
         provider: Provider,
+        spec: ProviderSpec,
         model: str,
         task: str,
         messages: list[Message],
@@ -255,18 +292,30 @@ class LLMClient:
         repair_schema: bool,
         before_dispatch: Callable[[], None] | None = None,
     ) -> LLMResult | str:
-        """Returns an LLMResult, or the failure status string (already written to the ledger)."""
+        """Return a result or refusal/failure reason; only actual calls enter the ledger."""
         retried, deadline = False, monotonic() + timeout
+
+        def dispatch(request: list[Message], timeout_left: float) -> ProviderResult:
+            # The actual provider/spec may be re-used for a retry or repair.
+            # Recheck the live settings and budget at EVERY physical dispatch;
+            # the agent-specific, one-use admission remains an additional guard.
+            self._check(task)
+            if self._policy is not None:
+                if not self._policy.allows(task, spec) or (
+                    self._policy.offline() and provider.kind != "local"
+                ):
+                    raise _DispatchBlocked(self._policy.why_not_online())
+                if not self._policy.within_limit(provider.name):
+                    raise _DispatchBlocked("daily_limit")
+            if before_dispatch is not None:
+                before_dispatch()
+            return provider.complete(request, model=model, json_schema=schema, timeout=timeout_left)
 
         def send(request: list[Message]) -> ProviderResult:
             """One request, with one more at most after a server error, within the same time."""
             nonlocal retried
-            # A caller's authorization is scoped to an actual dispatch, not
-            # to the whole logical request or any later retry/repair.
-            if before_dispatch is not None:
-                before_dispatch()
             try:
-                return provider.complete(request, model=model, json_schema=schema, timeout=timeout)
+                return dispatch(request, timeout)
             except ProviderError as e:
                 left = deadline - monotonic() - RETRY_PAUSE
                 if e.status not in _RETRY_STATUSES or retried or left <= 0:
@@ -274,17 +323,14 @@ class LLMClient:
                 retried = True
                 self._record(provider.name, model, task, None, None, e.kind, 0)
             sleep(RETRY_PAUSE)
-            self._check(task)  # the owner may have switched AI off meanwhile
-            if self._policy is not None and not self._policy.within_limit(provider.name):
-                raise ProviderError("daily_limit")
-            if before_dispatch is not None:
-                before_dispatch()
-            return provider.complete(request, model=model, json_schema=schema, timeout=left)
+            return dispatch(request, left)
 
         # A caller that turns the repair off describes the format in its own words.
         first = _with_schema(messages, schema) if schema is not None and repair_schema else messages
         try:
             res = send(first)
+        except _DispatchBlocked as e:
+            return e.reason
         except ProviderError as e:
             self._record(provider.name, model, task, None, None, e.kind, 0)
             return e.kind
@@ -295,11 +341,9 @@ class LLMClient:
                 self._record(provider.name, model, task, tin, tout, "schema_invalid", 0)
                 return "schema_invalid"
             if err:  # one repair attempt on the same provider
-                try:
-                    self._check(task)
-                except AIUnavailable:
-                    self._record(provider.name, model, task, tin, tout, "schema_invalid", 0)
-                    raise
+                # This was an actual provider call even though JSON was invalid.
+                # Charge it before checking whether a second call is allowed.
+                self._record(provider.name, model, task, tin, tout, "schema_invalid", 0)
                 repair = first + [
                     Message("assistant", res.text),
                     Message(
@@ -309,10 +353,12 @@ class LLMClient:
                 ]
                 try:
                     res2 = send(repair)
+                except _DispatchBlocked as e:
+                    return e.reason
                 except ProviderError as e:
-                    self._record(provider.name, model, task, tin, tout, e.kind, 0)
+                    self._record(provider.name, model, task, None, None, e.kind, 0)
                     return e.kind
-                tin, tout = _add(tin, res2.tokens_in), _add(tout, res2.tokens_out)
+                tin, tout = res2.tokens_in, res2.tokens_out
                 res = res2
                 data, err = _validate(res2.text, schema)
                 if err:

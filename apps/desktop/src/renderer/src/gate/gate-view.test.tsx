@@ -63,6 +63,7 @@ function setup(opts: {
   failFinish?: boolean
   skipResult?: object
   application?: object
+  supplements?: object
   reportEffect?: string
 }): ReturnType<typeof vi.fn> {
   const api = vi.fn(
@@ -138,6 +139,8 @@ function setup(opts: {
             gate_effect: opts.reportEffect ?? 'practice_only'
           }
         }
+      if (req.path === '/sessions/3/gate/supplements' && opts.supplements)
+        return { status: 200, body: opts.supplements }
       if (req.path === '/sessions/3/gate/application' && opts.application)
         return { status: 200, body: opts.application }
       return { status: 404, body: null }
@@ -374,7 +377,9 @@ describe('GateView', () => {
     await screen.findByText('First question?')
     const mix = screen.getByRole('list', { name: /how this check counts/i })
     expect(mix).toHaveTextContent(/2 questions from the pages you just read: scored/i)
-    expect(mix).toHaveTextContent(/up to 3 related due cards: optional/i)
+    expect(mix).toHaveTextContent(
+      /up to 3 due cards interleaved between scored questions: optional/i
+    )
     expect(mix).toHaveTextContent(/1 application question at the end: practice, not scored/i)
     await userEvent.keyboard('2g')
     await userEvent.click(await screen.findByRole('button', { name: /next question/i }))
@@ -691,11 +696,17 @@ it('wraps Shift+Tab from the selected radio, the first native Tab stop', async (
 })
 
 it('optional due review controls do not trigger scored-gate keyboard shortcuts', async () => {
-  const api = setup({ gate: gate({ composition_version: 'current-source-v2' }) })
+  const api = setup({
+    gate: gate({
+      composition_version: 'current-source-v2',
+      mix: { scored: 2, due_target: 2, application_target: 0 }
+    }),
+    supplements: { scored_count: 2, requested: 2, cards: [] }
+  })
   open()
   await screen.findByText('First question?')
   await userEvent.keyboard('2g')
-  const supplemental = await screen.findByRole('button', { name: 'Check related due reviews' })
+  const supplemental = await screen.findByRole('button', { name: 'Close optional review' })
   supplemental.focus()
   fireEvent.keyDown(supplemental, { key: 'Enter' })
   expect(screen.getByText('First question?')).toBeInTheDocument()
@@ -727,4 +738,25 @@ it('says so when the vault note could not be saved after an emergency skip', asy
   const confirm = await screen.findByRole('alertdialog')
   await userEvent.click(within(confirm).getByRole('button', { name: /skip anyway/i }))
   expect(await screen.findByText(/vault note was not saved/i)).toBeInTheDocument()
+})
+
+it('interleaves due-review slots between scored questions, presentation only', async () => {
+  const api = setup({
+    gate: gate({
+      composition_version: 'current-source-v2',
+      mix: { scored: 2, due_target: 1, application_target: 0 }
+    }),
+    supplements: { scored_count: 2, requested: 1, cards: [] }
+  })
+  open()
+  await screen.findByText('First question?')
+  await userEvent.keyboard('2g')
+  await screen.findByRole('button', { name: /next question/i })
+  expect(screen.queryByText(/interleaved due review/i)).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: /next question/i }))
+  await userEvent.keyboard('3g')
+  expect(await screen.findByText(/interleaved due review · slot 1 of 1/i)).toBeInTheDocument()
+  expect(api.mock.calls.filter(([r]) => r.path === '/sessions/3/gate/supplements')).toHaveLength(1)
+  await userEvent.click(screen.getByRole('button', { name: /see result/i }))
+  expect(await screen.findByText('100%')).toBeInTheDocument()
 })

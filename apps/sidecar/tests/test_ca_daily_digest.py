@@ -282,7 +282,7 @@ def test_nothing_is_sent_when_ai_is_off_or_missing(app):
     app.news(DISASTER, SUMMARY)
     rules = app.daily()
     assert app.script.calls == [] and rules["ai_pending"] == 1
-    for changes, reason in (({"mode": "off"}, "off"), ({"mode": "local", "offline": True}, "offline")):
+    for changes, reason in (({"mode": "off"}, "off"),):  # offline+local: test_offline_switch.py
         app.mode(**changes)
         assert improve(app) == {**rules, "notice": policy.REASONS[reason]}
     assert app.script.calls == []

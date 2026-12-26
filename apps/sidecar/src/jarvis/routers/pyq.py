@@ -245,9 +245,17 @@ class CandidateQuestionRef(BaseModel):
     revision: str
 
 
+class CandidateDistractorTerm(BaseModel):
+    term: str
+    question_count: int
+    year_count: int
+
+
 class CandidateTheme(BaseModel):
     node_id: str
     title: str
+    band: Literal["watch", "recurring", "strong_recurrence"]
+    distractor_terms: list[CandidateDistractorTerm]
     question_count: int
     year_count: int
     counts_by_year: dict[int, int]
@@ -271,6 +279,23 @@ class CandidateThemesOut(BaseModel):
     years: list[CandidateYear]
     themes: list[CandidateTheme]
     omitted_themes: int
+
+
+class CandidateHypothesisIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    node_id: str = Field(min_length=1, max_length=200)
+    year_from: int | None = Field(default=None, ge=1900, le=2100)
+    year_to: int | None = Field(default=None, ge=1900, le=2100)
+    use_ai: StrictBool = True
+
+
+class CandidateHypothesisOut(BaseModel):
+    node_id: str
+    label: str
+    hypothesis: str
+    method: Literal["template", "ai"]
+    model: str | None
+    notice: str | None
 
 
 class CandidateQuestionOut(BaseModel):
@@ -316,12 +341,89 @@ class DriftEvidence(BaseModel):
     unmapped_minutes: float
 
 
+class DriftLevelRow(BaseModel):
+    node_id: str
+    title: str
+    subject_title: str | None
+    weight_share_pct: int
+    time_share_pct: int
+    verified_minutes: int
+
+
+class DriftLevelAlert(BaseModel):
+    node_id: str
+    title: str
+    kind: str
+    weight_share_pct: int
+    time_share_pct: int
+    text: str
+
+
+class DriftLevelEvidence(BaseModel):
+    tagged_questions: int
+    eligible_questions: int
+    tagged_years: int
+    checked_sessions: int
+    mapped_sessions: int
+    unmapped_sessions: int
+    checked_minutes: float
+    mapped_minutes: float
+    unmapped_minutes: float
+
+
+class DriftLevel(BaseModel):
+    level: Literal["subject", "topic", "microtheme"]
+    enough_data: bool
+    message: str
+    alerts: list[DriftLevelAlert]
+    rows: list[DriftLevelRow]
+    omitted_rows: int
+    evidence: DriftLevelEvidence
+
+
+class DriftMainsRow(BaseModel):
+    node_id: str
+    title: str
+    marks: float
+    marks_share_pct: int
+    time_share_pct: int
+    verified_minutes: int
+
+
+class DriftMainsEvidence(BaseModel):
+    local_rows: int
+    readable_rows: int
+    duplicate_locator_rows: int
+    eligible_questions: int
+    tagged_questions: int
+    missing_tags: int
+    tagged_years: int
+    questions_without_marks: int
+    total_marks: float
+    checked_sessions: int
+    mapped_sessions: int
+    unmapped_sessions: int
+    checked_minutes: float
+    mapped_minutes: float
+    unmapped_minutes: float
+
+
+class DriftMains(BaseModel):
+    enough_data: bool
+    message: str
+    alerts: list[DriftLevelAlert]
+    rows: list[DriftMainsRow]
+    evidence: DriftMainsEvidence
+
+
 class DriftOut(BaseModel):
     enough_data: bool
     message: str
     alerts: list[DriftAlert]
     rows: list[DriftRow]
     evidence: DriftEvidence
+    levels: list[DriftLevel]
+    mains: DriftMains
 
 
 class PyqSourceOut(BaseModel):
@@ -769,6 +871,7 @@ class StatementSourceOut(BaseModel):
     title: str
     page: int
     chunk_id: int
+    book_sha256: str
     line: str
 
 
@@ -803,9 +906,62 @@ class DistractorNotesOut(BaseModel):
 class DistractorNotesIn(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     revision: str = Field(pattern=r"^[0-9a-f]{64}$")
-    version: int = Field(ge=0)
+    version: int = Field(ge=0, le=2**63 - 2)
     notes: dict[str, str] = Field(max_length=3)
     confirmed: bool
+
+
+class DistractorDraftIn(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    confirmed: bool
+
+
+class DistractorDraftOption(BaseModel):
+    choice: str
+    text: str
+    draft: str
+
+
+class DistractorDraftOut(BaseModel):
+    # An AI draft is never verified and never saved; the literals keep it that way.
+    revision: str
+    verified: Literal[False]
+    saved: Literal[False]
+    label: str
+    model: str | None
+    notice: str | None
+    options: list[DistractorDraftOption]
+
+
+class DistractorEnrollIn(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    revision: str = Field(pattern=r"^[0-9a-f]{64}$")
+    version: int = Field(ge=0, le=2**63 - 2)
+    confirmed: bool
+
+
+class DistractorEnrollOut(BaseModel):
+    card_id: int
+    due: str
+    already_enrolled: bool
+    revision: str
+    version: int
+
+
+class DistractorBrowseEntry(BaseModel):
+    question_id: str
+    revision: str
+    version: int
+    year: int
+    phase: str
+    paper: str
+    number: int
+    stem: str
+    options: list[DistractorOption]
+
+
+class DistractorBrowseOut(BaseModel):
+    entries: list[DistractorBrowseEntry]
 
 
 class NotebookEntryOut(BaseModel):
@@ -905,6 +1061,22 @@ def build_router(state: AppState) -> APIRouter:
             lambda roster: candidate_themes.candidates(
                 state.conn, roster=roster, year_from=year_from, year_to=year_to
             )
+        )
+
+    @router.post("/candidate-themes/hypothesis", response_model=CandidateHypothesisOut)
+    def post_candidate_hypothesis(body: CandidateHypothesisIn) -> dict:
+        # Snapshot the theme under the lock, then draft outside it: a model may
+        # take a minute, and the ephemeral draft is never saved.
+        report = candidate_read(
+            lambda roster: candidate_themes.candidates(
+                state.conn, roster=roster, year_from=body.year_from, year_to=body.year_to
+            )
+        )
+        theme = next((t for t in report["themes"] if t["node_id"] == body.node_id), None)
+        if theme is None:
+            raise HTTPException(409, "This theme is not in the current local sample. Refresh it first.")
+        return candidate_themes.hypothesis(
+            theme, llm_call=state.study_llm if body.use_ai else None
         )
 
     @router.get("/candidate-themes/question/{qid}", response_model=CandidateQuestionOut)
@@ -1152,6 +1324,25 @@ def build_router(state: AppState) -> APIRouter:
                 state.conn, str(attempt_id), body.revision, body.version, body.notes, body.confirmed
             )
         )
+
+    @router.post("/practice/{attempt_id}/distractors/draft", response_model=DistractorDraftOut)
+    def draft_distractor_notes(attempt_id: UUID, body: DistractorDraftIn) -> dict:
+        # Not guarded: study_llm must not run while holding state.lock.
+        return mapped(lambda: distractors.draft(state, str(attempt_id), body.confirmed))
+
+    @router.post("/practice/{attempt_id}/distractors/enroll", response_model=DistractorEnrollOut)
+    def enroll_distractor_notes(attempt_id: UUID, body: DistractorEnrollIn) -> dict:
+        return guarded(
+            lambda: distractors.enroll(
+                state.conn, str(attempt_id), body.revision, body.version, body.confirmed
+            )
+        )
+
+    @router.get("/distractor-notes", response_model=DistractorBrowseOut)
+    def browse_distractor_notes(
+        q: str = Query("", max_length=200), limit: int = Query(50, ge=1, le=100)
+    ) -> dict:
+        return guarded(lambda: distractors.browse(state.conn, q, limit))
 
     @router.get("/practice/{attempt_id}/traps", response_model=PracticeTrapsOut)
     def practice_traps(attempt_id: UUID) -> dict:

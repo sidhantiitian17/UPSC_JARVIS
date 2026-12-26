@@ -462,6 +462,7 @@ dependencies = [
     { name = "pypdfium2" },
     { name = "pyyaml" },
     { name = "sqlite-vec" },
+    { name = "truststore" },
     { name = "uvicorn" },
 ]
 
@@ -501,6 +502,7 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6" },
     { name = "sqlite-vec", specifier = ">=0.1.9" },
     { name = "telethon", marker = "extra == 'telegram'", specifier = ">=1.46.0" },
+    { name = "truststore", specifier = ">=0.10.5" },
     { name = "uvicorn", specifier = ">=0.30" },
 ]
 provides-extras = ["telegram", "audio"]

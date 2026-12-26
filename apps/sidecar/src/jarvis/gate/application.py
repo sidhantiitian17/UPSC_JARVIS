@@ -198,7 +198,8 @@ class ApplicationPart:
         self._state = state
         self._working: set[int] = set()
         self._complete: set[int] = set()
-        self._tried: set[tuple[int, str]] = set()
+        # Keyed by phase too: a failed write while reading is retried once at the gate.
+        self._tried: set[tuple[int, str, bool]] = set()
         self._notes: dict[int, str] = {}
 
     def ensure(self, session_id: int) -> dict:
@@ -208,7 +209,10 @@ class ApplicationPart:
             start = (
                 plan.open
                 and session_id not in self._working | self._complete
-                and (not plan.reading or (plan.need > 0 and (session_id, plan.digest) not in self._tried))
+                and (
+                    not plan.reading
+                    or (plan.need > 0 and (session_id, plan.digest, True) not in self._tried)
+                )
             )
             if start:
                 self._working.add(session_id)
@@ -223,8 +227,8 @@ class ApplicationPart:
             with state.lock:
                 plan = _Plan(state.conn, session_id)
             written: list[dict] = []
-            if plan.need and (session_id, plan.digest) not in self._tried:
-                self._tried.add((session_id, plan.digest))
+            if plan.need and (session_id, plan.digest, plan.reading) not in self._tried:
+                self._tried.add((session_id, plan.digest, plan.reading))
                 self._notes.pop(session_id, None)
                 try:
                     written = write_questions(state, plan.chunks, plan.need, session_id)

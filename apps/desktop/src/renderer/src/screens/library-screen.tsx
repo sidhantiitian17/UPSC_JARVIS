@@ -7,17 +7,10 @@ import {
   type LibraryDocument,
   type SearchHit
 } from '../api/client'
-import {
-  getBookTopics,
-  getMissingFiles,
-  reason,
-  relocateBook,
-  type BookTopic
-} from '../api/library-folder'
+import { getBookTopics, getMissingFiles, relocateBook, type BookTopic } from '../api/library-folder'
 import { EmptyState } from '../components/empty-state'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
-import { SCREEN_META } from '../screens'
 import { BookTopics } from '../library/book-topics'
 import { FolderImportCard } from '../library/folder-import-card'
 import { RemoveBook } from '../library/remove-book'
@@ -29,19 +22,33 @@ import { ScannedBookOcr } from '../reader/scanned-book-ocr'
 import { BookComparison } from '../reader/book-comparison'
 import type { CheckedPassage } from '../reader/checked-source'
 import { useTimer } from '../timer/timer-context'
+import { useLocale } from '../i18n/locale-context'
+import { LIBRARY_MESSAGES, type LibraryMessageKey } from '../i18n/screens/library'
+import { screenText } from '../i18n/screens/types'
 
-function addError(e: unknown): string {
-  if (e instanceof ApiError && e.status === 422) {
-    return (e.body as { detail?: string } | null)?.detail ?? 'That file could not be added.'
-  }
-  return 'Could not add the file. Is the local service running?'
+// Store authored notification keys, not translated snapshots. Server text remains verbatim.
+type Message = { key: LibraryMessageKey; vars?: Record<string, string | number> } | { raw: string }
+
+function detailOr(e: unknown, fallback: LibraryMessageKey): Message {
+  const detail = e instanceof ApiError ? (e.body as { detail?: unknown } | null)?.detail : undefined
+  return typeof detail === 'string' ? { raw: detail } : { key: fallback }
+}
+
+function addError(e: unknown): Message {
+  return e instanceof ApiError && e.status === 422
+    ? detailOr(e, 'addErrorFallback')
+    : { key: 'addErrorOffline' }
 }
 
 export function LibraryScreen(): React.JSX.Element {
-  const m = SCREEN_META.study
+  const { locale } = useLocale()
+  const txt = (key: LibraryMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(LIBRARY_MESSAGES, locale, key, vars)
+  const showMessage = (message: Message): string =>
+    'raw' in message ? message.raw : txt(message.key, message.vars)
   const [docs, setDocs] = useState<LibraryDocument[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [error, setError] = useState<Message | null>(null)
+  const [notice, setNotice] = useState<Message | null>(null)
   const [busy, setBusy] = useState(false)
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<SearchHit[] | null>(null)
@@ -77,7 +84,7 @@ export function LibraryScreen(): React.JSX.Element {
     let alive = true
     listDocuments()
       .then((d) => alive && setDocs(d))
-      .catch(() => alive && setError('Could not load the library. Is the local service running?'))
+      .catch(() => alive && setError({ key: 'loadError' }))
     // Extras: the list of books works without them.
     getMissingFiles()
       .then((ids) => alive && setMissing(ids))
@@ -96,9 +103,17 @@ export function LibraryScreen(): React.JSX.Element {
     setNotice(null)
     try {
       const res = await addDocument(path)
-      if (res.duplicate) setNotice(`“${res.title}” is already in your library.`)
-      else if (res.warning) setNotice(res.warning)
-      else setNotice(`Added “${res.title}” (${res.page_count} pages, ${res.chunks} chunks).`)
+      if (res.duplicate) setNotice({ key: 'duplicateNotice', vars: { title: res.title } })
+      else if (res.warning) setNotice({ raw: res.warning })
+      else
+        setNotice(
+          res.page_count === null
+            ? { key: 'addedNoticeUnknownPages', vars: { title: res.title, chunks: res.chunks } }
+            : {
+                key: 'addedNotice',
+                vars: { title: res.title, pages: res.page_count, chunks: res.chunks }
+              }
+        )
       setReloads((n) => n + 1)
     } catch (e) {
       setError(addError(e))
@@ -121,10 +136,10 @@ export function LibraryScreen(): React.JSX.Element {
       const path = await window.jarvis.pickPdf()
       if (!path) return
       await relocateBook(doc.id, path)
-      setNotice(`“${doc.title}” now opens from its new place.`)
+      setNotice({ key: 'relocatedNotice', vars: { title: doc.title } })
       reload()
     } catch (e) {
-      setError(reason(e, 'Could not use that file. Nothing was changed.'))
+      setError(detailOr(e, 'relocateError'))
     }
   }
 
@@ -142,7 +157,7 @@ export function LibraryScreen(): React.JSX.Element {
     try {
       setHits(await searchLibrary(query))
     } catch {
-      setError('Search failed. Is the local service running?')
+      setError({ key: 'searchFailed' })
     }
   }
 
@@ -175,36 +190,39 @@ export function LibraryScreen(): React.JSX.Element {
       onDragOver={(e) => e.preventDefault()}
       onDrop={onDrop}
     >
-      <header className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">{m.label}</h1>
-          <p className="mt-1 text-muted">{m.description}</p>
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 wrap-anywhere">
+          <h1 className="text-3xl font-semibold tracking-tight">{txt('heading')}</h1>
+          <p className="mt-1 text-muted">{txt('description')}</p>
         </div>
         {docs && docs.length > 0 && (
           <Button variant="primary" onClick={pick} disabled={busy}>
-            Add PDF
+            {txt('addPdf')}
           </Button>
         )}
       </header>
 
       {error && (
-        <div role="alert" className="rounded-lg border border-danger p-3 text-sm text-danger">
-          {error}
+        <div
+          role="alert"
+          className="rounded-lg border border-danger p-3 text-sm text-danger wrap-anywhere"
+        >
+          {showMessage(error)}
         </div>
       )}
       {notice && (
-        <p role="status" className="rounded-lg border border-line p-3 text-sm">
-          {notice}
+        <p role="status" className="rounded-lg border border-line p-3 text-sm wrap-anywhere">
+          {showMessage(notice)}
         </p>
       )}
 
       {docs && docs.length === 0 && (
         <EmptyState
-          title={m.emptyTitle}
-          body={`${m.emptyBody} You can also drop a PDF anywhere on this screen.`}
+          title={txt('emptyTitle')}
+          body={`${txt('emptyBody')} ${txt('dropHint')}`}
           action={
             <Button variant="primary" onClick={pick} disabled={busy}>
-              Add PDF
+              {txt('addPdf')}
             </Button>
           }
         />
@@ -215,8 +233,8 @@ export function LibraryScreen(): React.JSX.Element {
           <form onSubmit={runSearch} role="search">
             <input
               type="search"
-              aria-label="Search library"
-              placeholder="Search all your books…"
+              aria-label={txt('searchAria')}
+              placeholder={txt('searchPlaceholder')}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="min-h-10 w-full rounded-lg border border-line bg-app-bg px-3 text-sm"
@@ -240,24 +258,28 @@ export function LibraryScreen(): React.JSX.Element {
           {hits && (
             <Card>
               <h2 className="mb-2 text-xl font-semibold">
-                {hits.length === 0 ? 'No matches' : `${hits.length} matches`}
+                {hits.length === 0 ? txt('noMatches') : txt('matchesCount', { count: hits.length })}
               </h2>
               <ul className="flex flex-col gap-3">
                 {hits.map((h) => (
                   <li key={h.id} className="border-b border-line pb-3 last:border-0">
                     <div className="text-xs text-muted">
-                      <span data-testid="hit-doc">{titleOf(h.document_id)}</span> · page {h.page}
+                      <span data-testid="hit-doc">{titleOf(h.document_id)}</span> ·{' '}
+                      {txt('pageMeta', { page: h.page })}
                       <TextOrigin chunk={h} />
                     </div>
                     <p className="text-sm">{h.text}</p>
                     <Button
                       variant="ghost"
-                      aria-label={`Open ${titleOf(h.document_id)} at page ${h.page}`}
+                      aria-label={txt('openPageAria', {
+                        title: titleOf(h.document_id),
+                        page: h.page
+                      })}
                       onClick={() =>
                         setReader({ documentId: h.document_id, page: h.page, revision: 0 })
                       }
                     >
-                      Open this page
+                      {txt('openThisPage')}
                     </Button>
                   </li>
                 ))}
@@ -266,7 +288,7 @@ export function LibraryScreen(): React.JSX.Element {
           )}
 
           <Card>
-            <ul aria-label="Documents" className="flex flex-col">
+            <ul aria-label={txt('documentsAria')} className="flex flex-col">
               {docs.map((d) => (
                 <li
                   key={d.id}
@@ -274,49 +296,49 @@ export function LibraryScreen(): React.JSX.Element {
                 >
                   <button
                     type="button"
-                    aria-label={`Open ${d.title}`}
+                    aria-label={txt('openDocAria', { title: d.title })}
                     onClick={() => setReader({ documentId: d.id, revision: 0 })}
-                    className="text-left font-semibold underline-offset-4 hover:underline"
+                    className="min-w-0 max-w-full wrap-anywhere text-left font-semibold underline-offset-4 hover:underline"
                   >
                     {d.title}
                   </button>
                   {!annotationLock && (
                     <Button
                       variant="ghost"
-                      aria-label={`Manage highlights for ${d.title}`}
+                      aria-label={txt('manageHighlightsAria', { title: d.title })}
                       onClick={() => setManage(d)}
                     >
-                      Manage highlights
+                      {txt('manageHighlights')}
                     </Button>
                   )}
                   {!annotationLock && (
                     <Button
                       variant="ghost"
-                      aria-label={`Remove ${d.title}`}
+                      aria-label={txt('removeAria', { title: d.title })}
                       onClick={() => setRemoving(d.id)}
                     >
-                      Remove…
+                      {txt('removeButton')}
                     </Button>
                   )}
                   <span className="text-sm text-muted">
-                    {d.page_count} pages · {d.chunks} chunks
+                    {d.page_count === null
+                      ? txt('docMetaUnknownPages', { chunks: d.chunks })
+                      : txt('docMeta', { pages: d.page_count, chunks: d.chunks })}
                     {d.scanned && (
                       <span className="ml-2 rounded border border-warning px-1.5 text-xs text-warning">
-                        {d.chunks > 0 ? 'Scanned · OCR text' : 'Scanned · reading only'}
+                        {d.chunks > 0 ? txt('scannedOcr') : txt('scannedReadOnly')}
                       </span>
                     )}
                   </span>
                   {d.scanned && <ScannedBookOcr document={d} onChanged={reload} />}
                   {missing.includes(d.id) && (
                     <div className="flex w-full flex-wrap items-center gap-3 text-sm">
-                      <span className="text-warning">
-                        The PDF is not at its saved place. Your notes and cards are safe.
-                      </span>
+                      <span className="text-warning">{txt('missingWarning')}</span>
                       <Button
-                        aria-label={`Find file for ${d.title}`}
+                        aria-label={txt('findFileAria', { title: d.title })}
                         onClick={() => void findFile(d)}
                       >
-                        Find file
+                        {txt('findFile')}
                       </Button>
                     </div>
                   )}
@@ -334,7 +356,7 @@ export function LibraryScreen(): React.JSX.Element {
                       onDone={() => {
                         setRemoving(null)
                         setHits(null)
-                        setNotice(`Removed “${d.title}”. The PDF file is still on your PC.`)
+                        setNotice({ key: 'removedNotice', vars: { title: d.title } })
                         reload()
                       }}
                     />

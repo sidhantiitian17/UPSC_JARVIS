@@ -11,6 +11,7 @@ from itertools import zip_longest
 
 from jarvis.coverage.service import coverage_nodes
 from jarvis.gamification.service import load_days
+from jarvis.guards import rest_day as rest_day_guard
 from jarvis.planner import catch_up as catch_up_gate
 from jarvis.planner import day_clock, last_sixty, mock_calendar
 from jarvis.review.cycles import topics_due
@@ -148,7 +149,8 @@ def yesterday_status(conn: sqlite3.Connection, now: datetime | None) -> dict | N
     return {
         "committed_minutes": mins,
         "verified_minutes": verified,
-        "missed": verified < CATCH_UP_THRESHOLD * mins,
+        # M13.7: an acknowledged rest day is never missed, so it adds no catch-up.
+        "missed": verified < CATCH_UP_THRESHOLD * mins and not rest_day_guard.is_acknowledged(conn, y),
     }
 
 
@@ -300,8 +302,15 @@ def _build_plan_minutes(
         if clock.room - rest >= MIN_STUDY_BLOCK:
             place("break", rest, "rest")
 
+    resting_today = rest_day_guard.is_acknowledged(conn, today)
+    if resting_today:
+        notes.append(
+            "Today is your acknowledged rest day. No catch-up work is added; "
+            "rest is part of the plan."
+        )
     catch_up = (
-        _missed(yesterday_status(conn, now))
+        not resting_today
+        and _missed(yesterday_status(conn, now))
         and not catch_up_gate.is_done(conn, today)
         and free >= 3 * MIN_STUDY_BLOCK
         and clock.seek(CATCH_UP_MINUTES)

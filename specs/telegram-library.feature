@@ -26,6 +26,12 @@ Feature: Telegram library, channel finder and material inbox
     Then the session is ended at Telegram when it can be reached and always removed from this PC
     And chosen channels and waiting files are removed, and saved files stay
 
+  Scenario: The offline switch stops Telegram (M16.6)
+    Given the owner turned the offline switch on
+    Then sign-in, channel checks, the channel finder, previews and file downloads are refused with a message saying the offline switch is on
+    And no Telegram client is made or asked, and a queued download waits until the switch is turned off
+    And signing out still forgets the session on this PC, without contacting Telegram to end it
+
   Scenario: The optional part is not installed
     Then the card says so in plain words and nothing else fails
 
@@ -93,3 +99,7 @@ Feature: Telegram library, channel finder and material inbox
     Given the owner skipped several files about the same thing
     Then later files like them are held back
     And saving such files, or undoing a skip, teaches the opposite
+
+  Scenario: The offline switch stops phone nudges (M16.6)
+    Given phone nudges are on and the offline switch is on, or it cannot be checked
+    Then no plan summary and no quiz poll is sent to Telegram

@@ -12,9 +12,9 @@ export function countFromMarks(marks: readonly StatementMark[]): number | null {
 }
 
 export function outcomeText(outcome: 'correct' | 'incorrect' | 'skipped'): string {
-  if (outcome === 'correct') return 'Count sahi hai.'
+  if (outcome === 'correct') return 'Source-match count agrees.'
   if (outcome === 'skipped') return 'Skipped — skip bhi ek decision hai; source lines neeche dekho.'
-  return 'Count galat hai — har statement ki source line se check karo.'
+  return 'Source-match count differs — compare each original line.'
 }
 
 /** Right count via wrong statement calls is not mastery; say so plainly. */
@@ -24,6 +24,6 @@ export function reasoningWarning(
 ): string | null {
   if (outcome !== 'correct') return null
   return markCorrect.some((ok) => ok === false)
-    ? 'Count sahi, lekin kuch statement calls galat the — reasoning abhi pakka nahi hai.'
+    ? 'Count agrees, but some source-match marks differed — check your reasoning.'
     : null
 }

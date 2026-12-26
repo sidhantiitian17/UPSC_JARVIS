@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
+  ackRestDay,
   getAwaitingGate,
   getGuard,
   getProgress,
@@ -120,10 +121,14 @@ function ProgressCard({ g }: { g: GameProgress }): React.JSX.Element {
 
 function GuardCard({
   g,
-  onToggle
+  onToggle,
+  onAckRestDay,
+  restError
 }: {
   g: GuardStatus
   onToggle: (active: boolean) => void
+  onAckRestDay: () => void
+  restError?: string | null
 }): React.JSX.Element {
   return (
     <Card className="flex flex-col items-start gap-2">
@@ -132,6 +137,28 @@ function GuardCard({
           {m}
         </p>
       ))}
+      {g.rest_day.today_is_rest_day && (
+        <p role="status">
+          Today is your rest day. No catch-up work will be added for it; rest is part of the plan.
+        </p>
+      )}
+      {g.rest_day.suggested &&
+        (g.rest_day.acknowledged ? (
+          <p role="status">
+            Rest day planned for tomorrow ({g.rest_day.suggested_for}). No catch-up work will be
+            added for it.
+          </p>
+        ) : (
+          <>
+            <p role="status">{g.rest_day.note}</p>
+            {restError && (
+              <p role="alert" className="text-sm text-danger">
+                {restError}
+              </p>
+            )}
+            <Button onClick={onAckRestDay}>Plan a rest day tomorrow</Button>
+          </>
+        ))}
       {g.bad_day.today_active ? (
         <>
           <p>Bad-day mode is on for today. {g.bad_day.note}</p>
@@ -166,6 +193,7 @@ export function TodayScreen(): React.JSX.Element {
   const [reloads, setReloads] = useState(0)
   const [resumingGate, setResumingGate] = useState(false)
   const [resumeError, setResumeError] = useState<string | null>(null)
+  const [restError, setRestError] = useState<string | null>(null)
 
   const [studyDay, setStudyDay] = useState(() => localStudyDay(new Date()))
   useEffect(() => {
@@ -422,6 +450,15 @@ export function TodayScreen(): React.JSX.Element {
       {guard && (
         <GuardCard
           g={guard}
+          restError={restError}
+          onAckRestDay={async () => {
+            try {
+              setGuard(await ackRestDay())
+              setRestError(null)
+            } catch {
+              setRestError('Your rest day was not saved. Please try again.')
+            }
+          }}
           onToggle={async (active) => {
             try {
               setGuard(await setBadDay(active))

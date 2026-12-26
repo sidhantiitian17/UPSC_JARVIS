@@ -40,6 +40,7 @@ from jarvis.current_affairs import related as study_links
 from jarvis.current_affairs.feeds import MAX_FEED_BYTES, FeedError, load_sources, parse_snapshot
 from jarvis.current_affairs.service import list_entries, practice_queue, save_entries, syllabus_headlines
 from jarvis.db.migrate import transaction
+from jarvis.llm import policy
 from jarvis.mains import practice, question_bank
 from jarvis.routers.mains import _closed_request_schema, _streamed_body
 from jarvis.state import AppState
@@ -61,8 +62,8 @@ class CurrentAffairsSourceOut(BaseModel):
     kind: Literal["feed", "page", "manual"]
     role: Literal["news", "bills", "notices"]
     link_only: bool
-    headline_only: bool = False
-    check_every_days: int = 1
+    headline_only: bool
+    check_every_days: int
     feed_url: HttpUrl | None
     catalogue_url: HttpUrl
     copyright_url: HttpUrl | None
@@ -337,6 +338,8 @@ def build_router(state: AppState, sources_path: Path | None = None) -> APIRouter
 
     @router.post("/fetch", response_model=CurrentAffairsSourcesOut)
     def check_sources(body: LiveFetchIn) -> dict:
+        if reason := state.ai_policy.network_blocked():
+            raise HTTPException(503, policy.REASONS[reason])
         if not body.opt_in:
             raise HTTPException(422, "Consent required for this check.")
         if body.source_id is not None and body.source_id not in sources:

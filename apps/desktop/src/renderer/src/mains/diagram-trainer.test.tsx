@@ -4,10 +4,10 @@ import { DiagramTrainer } from './diagram-trainer'
 
 it('offers four accessible distinct original templates and explains their uses', () => {
   render(<DiagramTrainer />)
-  expect(screen.queryByRole('img')).not.toBeInTheDocument()
+  expect(screen.queryByRole('group', { name: /flowchart/i })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Diagram trainer' }))
   const selector = screen.getByLabelText('Diagram template')
-  expect(screen.getByRole('img', { name: /flowchart/i })).toBeVisible()
+  expect(screen.getByRole('group', { name: /flowchart/i })).toBeVisible()
   expect(screen.getByText(/sequence of causes or steps/i)).toBeVisible()
   for (const [value, name] of [
     ['hub', /hub-and-spoke/i],
@@ -15,7 +15,7 @@ it('offers four accessible distinct original templates and explains their uses',
     ['timeline', /timeline/i]
   ] as const) {
     fireEvent.change(selector, { target: { value } })
-    expect(screen.getByRole('img', { name })).toBeVisible()
+    expect(screen.getByRole('group', { name })).toBeVisible()
     expect(screen.getByRole('heading', { name })).toBeVisible()
   }
   expect(screen.getByText(/no answer, score or xp/i)).toBeVisible()
@@ -32,7 +32,7 @@ it('keeps editable labels transient, clears on reset/switch/close and never call
     }
     open()
     fireEvent.change(screen.getByLabelText('First step'), { target: { value: 'My private label' } })
-    expect(screen.getByRole('img', { name: /my private label/i })).toBeVisible()
+    expect(screen.getByRole('group', { name: /my private label/i })).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Reset labels' }))
     expect(screen.getByLabelText('First step')).toHaveValue('Cause')
     fireEvent.change(screen.getByLabelText('First step'), { target: { value: 'Different label' } })
@@ -61,7 +61,7 @@ it('clips even short wide Unicode labels within their own node and keeps their f
   fireEvent.click(screen.getByRole('button', { name: 'Diagram trainer' }))
   const wide = 'Ｗ漢Ｗ漢Ｗ漢Ｗ漢Ｗ漢Ｗ漢'
   fireEvent.change(screen.getByLabelText('First step'), { target: { value: wide } })
-  const diagram = screen.getByRole('img', { name: /Ｗ漢Ｗ漢Ｗ漢Ｗ漢Ｗ漢Ｗ漢/ })
+  const diagram = screen.getByRole('group', { name: /Ｗ漢Ｗ漢Ｗ漢Ｗ漢Ｗ漢Ｗ漢/ })
   const glyphs = Array.from(diagram.querySelectorAll('text'))
   expect(glyphs).toHaveLength(3)
   for (const glyph of glyphs) {
@@ -109,7 +109,7 @@ describe('timed diagram sketch', () => {
     expect(screen.getByLabelText('Sketch time limit')).toBeDisabled()
     expect(screen.getByLabelText('Central issue')).toHaveValue('')
     fireEvent.change(screen.getByLabelText('Central issue'), { target: { value: 'Urban trees' } })
-    expect(screen.getByRole('img', { name: /urban trees/i })).toBeVisible()
+    expect(screen.getByRole('group', { name: /urban trees/i })).toBeVisible()
   })
 
   it('freezes a sketch when the countdown reaches zero, including after delayed ticks', () => {
@@ -185,20 +185,161 @@ describe('timed diagram sketch', () => {
   })
 })
 
-import { suggestDiagram } from './diagram-trainer'
+import { suggestDiagram } from './diagram-suggestion'
 
 it('suggests a template from intent and applies it transiently (M7.13)', () => {
   expect(suggestDiagram('sequence').template).toBe('flowchart')
   expect(suggestDiagram('dimensions').template).toBe('hub')
   expect(suggestDiagram('comparison').template).toBe('comparison')
   expect(suggestDiagram('chronology').template).toBe('timeline')
+  const api = vi.fn()
+  const oldBridge = Object.getOwnPropertyDescriptor(window, 'jarvis')
+  Object.defineProperty(window, 'jarvis', { configurable: true, value: { api } })
+  try {
+    render(<DiagramTrainer />)
+    fireEvent.click(screen.getByRole('button', { name: 'Diagram trainer' }))
+    fireEvent.change(screen.getByLabelText(/what must the diagram show/i), {
+      target: { value: 'dimensions' }
+    })
+    expect(screen.getByText(/suggested: hub-and-spoke/i)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest diagram' }))
+    expect(screen.getByRole('group', { name: /hub-and-spoke/i })).toBeVisible()
+    expect(screen.getByText(/nothing is saved automatically/i)).toBeVisible()
+    expect(api).not.toHaveBeenCalled()
+  } finally {
+    if (oldBridge) Object.defineProperty(window, 'jarvis', oldBridge)
+    else Reflect.deleteProperty(window, 'jarvis')
+  }
+})
+
+describe('diagram editor with explicit save (M7.18 remainder)', () => {
+  function mockBridge(handler: (method: string, path: string, body?: unknown) => unknown): {
+    api: ReturnType<typeof vi.fn>
+    restore: () => void
+  } {
+    const api = vi.fn(async (req: { method: string; path: string; body?: unknown }) => ({
+      status: 200,
+      body: handler(req.method, req.path, req.body)
+    }))
+    const old = Object.getOwnPropertyDescriptor(window, 'jarvis')
+    Object.defineProperty(window, 'jarvis', { configurable: true, value: { api } })
+    return {
+      api,
+      restore: () => {
+        if (old) Object.defineProperty(window, 'jarvis', old)
+        else Reflect.deleteProperty(window, 'jarvis')
+      }
+    }
+  }
+
+  it('adds nodes, connections and freehand strokes, then saves the scene per template', async () => {
+    const calls: [string, string, unknown][] = []
+    const { restore } = mockBridge((method, path, body) => {
+      calls.push([method, path, body])
+      return {
+        template: 'flowchart',
+        revision: 0,
+        scene: (body as { scene: unknown }).scene,
+        updated_at: 'now'
+      }
+    })
+    try {
+      render(<DiagramTrainer />)
+      fireEvent.click(screen.getByRole('button', { name: 'Diagram trainer' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Add node' }))
+      fireEvent.change(screen.getByLabelText('Extra node 1'), { target: { value: 'Evidence' } })
+      fireEvent.change(screen.getByLabelText('Connect from'), { target: { value: 't2' } })
+      fireEvent.change(screen.getByLabelText('Connect to'), { target: { value: 'extra-1' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Add connection' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Draw strokes' }))
+      const svg = screen.getByRole('group', { name: /flowchart/i })
+      fireEvent.pointerDown(svg, { clientX: 10, clientY: 12 })
+      fireEvent.pointerMove(svg, { clientX: 40, clientY: 30 })
+      fireEvent.pointerUp(svg)
+      expect(screen.getByRole('group', { name: /1 freehand stroke/i })).toBeVisible()
+      fireEvent.click(screen.getByRole('button', { name: 'Save sketch' }))
+      expect(await screen.findByText(/sketch saved for this template/i)).toBeVisible()
+      expect(calls).toHaveLength(1)
+      const [method, path, body] = calls[0] as [
+        string,
+        string,
+        {
+          revision: unknown
+          scene: { nodes: { label: string }[]; edges: unknown[]; strokes: { points: unknown[] }[] }
+        }
+      ]
+      expect(method).toBe('PUT')
+      expect(path).toBe('/mains/diagram-sketches/flowchart')
+      expect(body.revision).toBeNull()
+      expect(body.scene.nodes.map((n) => n.label)).toContain('Evidence')
+      expect(body.scene.edges).toContainEqual({ from_node: 't2', to_node: 'extra-1' })
+      expect(body.scene.strokes[0].points.length).toBeGreaterThanOrEqual(2)
+    } finally {
+      restore()
+    }
+  })
+
+  it('loads and deletes a saved sketch only on explicit clicks', async () => {
+    const saved = {
+      template: 'flowchart',
+      revision: 3,
+      updated_at: 'now',
+      scene: {
+        nodes: [{ id: 't0', label: 'Saved cause', x: 78, y: 105 }],
+        edges: [],
+        strokes: []
+      }
+    }
+    const { api, restore } = mockBridge((method) => (method === 'GET' ? saved : null))
+    try {
+      render(<DiagramTrainer />)
+      fireEvent.click(screen.getByRole('button', { name: 'Diagram trainer' }))
+      expect(api).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: 'Load saved sketch' }))
+      expect(await screen.findByText(/saved sketch loaded/i)).toBeVisible()
+      expect(screen.getByLabelText('First step')).toHaveValue('Saved cause')
+      fireEvent.click(screen.getByRole('button', { name: 'Delete saved sketch' }))
+      expect(await screen.findByText(/saved sketch deleted/i)).toBeVisible()
+      expect(api).toHaveBeenLastCalledWith({
+        method: 'DELETE',
+        path: '/mains/diagram-sketches/flowchart',
+        body: { revision: 3 }
+      })
+    } finally {
+      restore()
+    }
+  })
+
+  it('keeps the sketch on screen when saving fails and blocks saving a timed sketch', async () => {
+    const { restore } = mockBridge(() => {
+      throw new Error('down')
+    })
+    try {
+      render(<DiagramTrainer />)
+      fireEvent.click(screen.getByRole('button', { name: 'Diagram trainer' }))
+      fireEvent.change(screen.getByLabelText('First step'), { target: { value: 'Keep me' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save sketch' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(/could not be saved/i)
+      expect(screen.getByLabelText('First step')).toHaveValue('Keep me')
+      fireEvent.click(screen.getByRole('button', { name: 'Start timed sketch' }))
+      expect(screen.getByRole('button', { name: 'Save sketch' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Add node' })).toBeEnabled()
+      fireEvent.click(screen.getByRole('button', { name: 'Finish sketch' }))
+      expect(screen.getByRole('button', { name: 'Add node' })).toBeDisabled()
+    } finally {
+      restore()
+    }
+  })
+})
+
+it('moves a focused node with arrow keys', () => {
   render(<DiagramTrainer />)
   fireEvent.click(screen.getByRole('button', { name: 'Diagram trainer' }))
-  fireEvent.change(screen.getByLabelText(/what must the diagram show/i), {
-    target: { value: 'dimensions' }
-  })
-  expect(screen.getByText(/suggested: hub-and-spoke/i)).toBeVisible()
-  fireEvent.click(screen.getByRole('button', { name: 'Suggest diagram' }))
-  expect(screen.getByRole('img', { name: /hub-and-spoke/i })).toBeVisible()
-  expect(screen.getByText(/nothing is saved automatically/i)).toBeVisible()
+  const node = screen.getByRole('button', { name: /move first step node with arrow keys/i })
+  const rect = node.querySelector('rect')
+  const before = Number(rect?.getAttribute('x'))
+  fireEvent.keyDown(node, { key: 'ArrowRight' })
+  expect(Number(node.querySelector('rect')?.getAttribute('x'))).toBe(before + 5)
+  fireEvent.keyDown(node, { key: 'ArrowDown', shiftKey: true })
+  expect(Number(node.querySelector('rect')?.getAttribute('y'))).toBeGreaterThan(0)
 })

@@ -227,7 +227,7 @@ function setup(
           ],
           choices: [0, 1, 2, 3],
           fingerprint: 'a'.repeat(64),
-          variant: 0
+          variant: Number(new URLSearchParams(req.path.split('?')[1]).get('variant') ?? 0)
         }
       }
     if (req.path === '/pyq/statement-trainer/check') {
@@ -248,7 +248,13 @@ function setup(
             truth: i !== 0,
             mark: null,
             mark_correct: null,
-            source: { title: 'Indian Geography', page: 7, chunk_id: 1, line }
+            source: {
+              title: 'Indian Geography',
+              page: 7,
+              chunk_id: 1,
+              book_sha256: 'b'.repeat(64),
+              line
+            }
           })),
           label:
             'Generated practice from your studied book and a verified PYQ — not an official UPSC question and not verified.'
@@ -1132,15 +1138,17 @@ describe('PYQ screen', () => {
     const api = setup({ papers: [paper()] })
     render(<PyqScreen />)
     await userEvent.click(await screen.findByRole('button', { name: /statement count trainer/i }))
-    expect(await screen.findByText(/not an official UPSC question and not verified/i)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/not an official UPSC question and not verified/i)
+    ).toBeInTheDocument()
     expect(screen.queryByText(/fictional/i)).not.toBeInTheDocument()
     expect(screen.getByRole('list', { name: /statements/i }).children).toHaveLength(3)
-    expect(screen.queryByText(/correct count:/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/match count:/i)).not.toBeInTheDocument()
     expect(screen.queryByRole('list', { name: /statement verdicts/i })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /check count/i })).toBeDisabled()
     await userEvent.click(screen.getByRole('radio', { name: '2' }))
     await userEvent.click(screen.getByRole('button', { name: /check count/i }))
-    expect(await screen.findByText(/correct count: 2/i)).toBeInTheDocument()
+    expect(await screen.findByText(/match count: 2/i)).toBeInTheDocument()
     expect(screen.getByRole('list', { name: /statement verdicts/i }).children).toHaveLength(3)
     expect(screen.getAllByText(/Indian Geography, page 7/)).toHaveLength(3)
     expect(screen.getByText(/75 percent/)).toBeInTheDocument()

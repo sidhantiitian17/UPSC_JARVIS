@@ -16,6 +16,10 @@ PREFIX_V1 = "session_flashcard_range_v1:"
 # (captured under the old 12-page / 64-chunk bound) still verify.
 MAX_PAGES = 48
 MAX_CHUNKS = 256
+# The reader PYQ range (specs/reader-marks.feature) keeps its own bound; the
+# wider session receipt above must not silently widen it.
+READER_MAX_PAGES = 12
+READER_MAX_CHUNKS = 64
 MAX_BYTES = 32 * 1024 * 1024
 
 
@@ -86,7 +90,7 @@ def checked_range(
 
 def checked_pages(conn: sqlite3.Connection, doc_id: int, sha: str, start: int, end: int) -> list[dict]:
     """Check every indexed paragraph in explicitly selected whole pages of a loaded edition."""
-    if end < start or start < 1 or end - start + 1 > MAX_PAGES:
+    if end < start or start < 1 or end - start + 1 > READER_MAX_PAGES:
         raise RangeUnavailable("Choose at most 12 consecutive pages.")
     doc = conn.execute("select * from document where id=?", (doc_id,)).fetchone()
     if doc is None:
@@ -98,17 +102,22 @@ def checked_pages(conn: sqlite3.Connection, doc_id: int, sha: str, start: int, e
         for row in conn.execute(
             "select c.*,d.sha256 from chunk c join document d on d.id=c.document_id "
             "where c.document_id=? and c.page between ? and ? order by c.page,c.ordinal limit ?",
-            (doc_id, start, end, MAX_CHUNKS + 1),
+            (doc_id, start, end, READER_MAX_CHUNKS + 1),
         )
     ]
-    if not rows or len(rows) > MAX_CHUNKS:
+    if not rows or len(rows) > READER_MAX_CHUNKS:
         raise RangeUnavailable("The indexed reading range is incomplete or too large.")
-    _check_complete(doc, rows, (start, 0), (end, MAX_CHUNKS))
+    _check_complete(doc, rows, (start, 0), (end, READER_MAX_CHUNKS), max_chunks=READER_MAX_CHUNKS)
     return rows
 
 
 def _check_complete(
-    doc: sqlite3.Row, rows: list[dict], first: tuple[int, int], last: tuple[int, int]
+    doc: sqlite3.Row,
+    rows: list[dict],
+    first: tuple[int, int],
+    last: tuple[int, int],
+    *,
+    max_chunks: int = MAX_CHUNKS,
 ) -> None:
     # Re-extract every page of the recorded range, not only pages with retained
     # chunk rows. Even a missing whole interior page must fail closed.
@@ -126,7 +135,7 @@ def _check_complete(
             for ordinal, (char_start, char_end, quote) in enumerate(chunks):
                 if first <= (number, ordinal) <= last:
                     expected.append((number, ordinal, char_start, char_end, quote))
-                    if len(expected) > MAX_CHUNKS:
+                    if len(expected) > max_chunks:
                         raise RangeUnavailable("The reading range exceeds the bounded paragraph check.")
     except (OSError, ExtractError, ValueError, TypeError, KeyError, RuntimeError) as exc:
         raise RangeUnavailable("The exact local PDF reading range could not be checked.") from exc

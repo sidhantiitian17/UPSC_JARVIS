@@ -30,3 +30,21 @@ Feature: Offline diagram template trainer
     When the learner closes the trainer, navigates away or chooses a new sketch after review
     Then the timer is cancelled and the labels and review are discarded
     And nothing is sent to the app bridge or written into a saved attempt
+  # Amendment (M7.18 remainder, WU-P05-476): the scenarios above said a sketch is
+  # never saved. That save behaviour now changes ONLY on an explicit learner
+  # click, below. This change is pending owner confirmation; until confirmed,
+  # saving stays opt-in per click, nothing auto-saves, and timed sketches
+  # still cannot be saved. The editor is hand-rolled SVG (no Excalidraw:
+  # CSP, bundle size and accessibility), storing scene nodes/edges/strokes.
+  Scenario: Edit the scene beyond template labels
+    Given a learner is in the diagram trainer outside review
+    When the learner adds or removes a node, connects two nodes, drags a box or draws freehand strokes
+    Then the accessible diagram reflects the edited scene
+    And nothing is saved or sent until the learner explicitly saves
+  Scenario: Explicitly save, load or delete one sketch per template
+    Given a learner edited a diagram scene
+    When the learner clicks Save sketch
+    Then only that template's scene is stored locally with a revision check
+    And Load saved sketch and Delete saved sketch act only on explicit clicks
+    And a failed or stale save keeps the on-screen sketch and explains the failure
+    And no answer, score, XP or AI request is created

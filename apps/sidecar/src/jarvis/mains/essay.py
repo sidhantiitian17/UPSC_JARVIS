@@ -130,6 +130,8 @@ def flow(body: EssayFlowIn) -> EssayFlowOut:
     draft_done = len(draft_paras) >= 2
     # Check = the draft can be handed to the existing evaluator/check guides:
     # it has an opening, a body and a close to check against ESSAY_GUIDES.
+    # This flow holds no evaluation receipt, so it can only say the essay is
+    # ready for review -- never that checking/evaluation is complete.
     check_done = draft_done and len(draft_paras) >= 3
     rewrite_paras = _paragraphs(body.rewrite)
     changed = sum(
@@ -138,7 +140,7 @@ def flow(body: EssayFlowIn) -> EssayFlowOut:
         if (draft_paras[i] if i < len(draft_paras) else "")
         != (rewrite_paras[i] if i < len(rewrite_paras) else "")
     )
-    rewrite_done = bool(rewrite_paras) and changed > 0
+    rewrite_done = len(rewrite_paras) >= 3 and changed > 0
     stages = [
         FlowStage(
             stage="brainstorm",
@@ -158,12 +160,20 @@ def flow(body: EssayFlowIn) -> EssayFlowOut:
         FlowStage(
             stage="check",
             status="done" if check_done else "missing",
-            detail="Draft has opening, body and close to check with the essay guides/evaluator.",
+            detail=(
+                "Draft has opening, body and close and is ready for review; no evaluation receipt yet."
+                if check_done
+                else "Draft needs at least three paragraphs (opening, body, close) "
+                "before it is ready for review."
+            ),
         ),
         FlowStage(
             stage="rewrite",
             status="done" if rewrite_done else "missing",
-            detail=f"{changed} paragraph(s) changed from the draft.",
+            detail=(
+                f"{len(rewrite_paras)} paragraph(s) rewritten, {changed} changed "
+                "from the draft; at least three paragraphs required."
+            ),
         ),
     ]
     first = next((s for s in stages if s.status == "missing"), None)
@@ -171,11 +181,16 @@ def flow(body: EssayFlowIn) -> EssayFlowOut:
         "brainstorm": "Brainstorm first: write a thesis and at least two perspectives.",
         "outline": "Turn the brainstorm into an ordered outline.",
         "draft": "Write the draft from your outline (at least two paragraphs).",
-        "check": "Add a closing paragraph, then run the essay check/evaluator.",
-        "rewrite": "Rewrite at least one paragraph using the check feedback.",
+        "check": "Add paragraphs until the draft has at least three (opening, body, close).",
+        "rewrite": "Rewrite at least three paragraphs, changing at least one, after review.",
     }
     return EssayFlowOut(
         stages=stages,
         changed_paragraphs=changed,
-        next_step=hints[first.stage] if first else "Flow complete; save the rewrite or start a timed essay.",
+        next_step=(
+            hints[first.stage]
+            if first
+            else "Ready for review; no evaluation receipt yet, so run the essay "
+            "check/evaluator, then save the rewrite or start a timed essay."
+        ),
     )

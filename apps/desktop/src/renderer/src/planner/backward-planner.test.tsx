@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi, type Mock } from 'vitest'
 import { BackwardPlanner } from './backward-planner'
+import { LocaleProvider } from '../i18n/locale-context'
 import { localStudyDay } from '../today/daily-coach'
 
 const path = '/planner/long-range'
@@ -353,4 +354,114 @@ it('fills blank minutes from measured speed and says when evidence is thin', asy
   fireEvent.click(ask)
   await waitFor(() => expect(field).toHaveValue(90))
   expect(screen.getByText(/1 of 1 topics filled at your measured 3 min per page/)).toBeVisible()
+})
+
+it('keeps the exact preview across English → Hindi → English; only the owner confirms save and withdrawal', async () => {
+  const replies: Record<string, unknown> = {
+    ...base,
+    'GET /planner/backward-plan': savedPlan,
+    'POST /planner/backward-plan/save': savedPlan,
+    'POST /planner/backward-plan/withdraw': none
+  }
+  const api = vi.fn(async (input: { method: string; path: string }) => ({
+    status: 200,
+    body: replies[input.method + ' ' + input.path]
+  }))
+  vi.stubGlobal('jarvis', { api })
+  const draw = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <BackwardPlanner />
+    </LocaleProvider>
+  )
+  const view = render(draw('en'))
+  await prepare()
+  expect(api).toHaveBeenCalledTimes(1)
+  view.rerender(draw('hi'))
+  expect(screen.getByLabelText('परीक्षा की अंतिम तिथि (शामिल नहीं)')).toHaveValue(exam)
+  expect(screen.getByLabelText('Fixture microtheme के लिए शेष मिनट')).toHaveValue(120)
+  expect(screen.getByLabelText('ओवरराइड मिनट 2')).toHaveValue(null)
+  expect(api).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('button', { name: 'पीछे से अध्ययन योजना का पूर्वावलोकन' }))
+  expect(await screen.findByRole('heading', { name: 'केवल-पठन योजना पूर्वावलोकन' })).toBeVisible()
+  expect(api).toHaveBeenLastCalledWith({ method: 'POST', path, body: request })
+  expect(screen.getByText('Owner workload only.')).toBeVisible()
+  const week = screen.getAllByRole('button', { name: /सप्ताह / }).at(-1)
+  if (!week) throw Error('missing week')
+  fireEvent.click(week)
+  expect(screen.getByText(/क्षमता अज्ञात/)).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(2)
+  view.rerender(draw('en'))
+  expect(screen.getByRole('heading', { name: 'Read-only plan preview' })).toBeVisible()
+  expect(screen.getByText(/Capacity Unknown/)).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Save this exam plan' }))
+  await screen.findByRole('button', { name: 'Replace saved plan' })
+  expect(api.mock.calls.some(([r]) => r.path.endsWith('/save'))).toBe(false)
+  view.rerender(draw('hi'))
+  expect(screen.getByRole('button', { name: 'सहेजी गई योजना बदलें' })).toBeEnabled()
+  expect(api).toHaveBeenCalledTimes(3)
+  fireEvent.click(screen.getByRole('button', { name: 'सहेजी गई योजना बदलें' }))
+  expect(
+    await screen.findByText(
+      'परीक्षा योजना सहेज दी गई। आपकी दैनिक योजना अब उसी दिन के विषयों से शुरू होती है।'
+    )
+  ).toBeVisible()
+  expect(api).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: '/planner/backward-plan/save',
+    body: {
+      request,
+      preview_digest: plan.preview_digest,
+      expected_revision: savedPlan.plan.revision,
+      confirmed: true
+    }
+  })
+  view.rerender(draw('en'))
+  expect(screen.getByText(/Exam plan saved/)).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(4)
+  fireEvent.click(screen.getByRole('button', { name: 'Remove my exam plan' }))
+  expect(await screen.findByText(/Exam plan removed/)).toBeVisible()
+  expect(api).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: '/planner/backward-plan/withdraw',
+    body: { expected_revision: savedPlan.plan.revision, confirmed: true }
+  })
+})
+
+it('keeps sparse-capacity scenario abstention and error receipts localized without retries', async () => {
+  const api = vi.fn(async (input: { method: string; path: string }) => ({
+    status: 200,
+    body: input.method === 'GET' ? roster : range
+  }))
+  vi.stubGlobal('jarvis', { api })
+  const draw = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <BackwardPlanner />
+    </LocaleProvider>
+  )
+  const view = render(draw('en'))
+  await prepare()
+  fireEvent.click(screen.getByText('Compare conditional completion capacity'))
+  fireEvent.click(screen.getByRole('button', { name: 'Compare capacity scenarios' }))
+  expect(await screen.findByRole('heading', { name: 'Conditional completion range' })).toBeVisible()
+  view.rerender(draw('hi'))
+  expect(screen.getByRole('heading', { name: 'सशर्त पूर्णता अवधि' })).toBeVisible()
+  expect(screen.getByText(/सशर्त तिथि अवधि नहीं/)).toBeVisible()
+  expect(screen.getByText(/वर्णनात्मक दैनिक औसत नहीं/)).toBeVisible()
+  expect(api).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: '/planner/completion-range',
+    body: { plan: request, conservative_capacity_percent: 60, history_days: 14 }
+  })
+  expect(api).toHaveBeenCalledTimes(2)
+  api.mockResolvedValueOnce({
+    status: 409,
+    body: { detail: 'sensitive error body not displayed' }
+  } as never)
+  fireEvent.click(screen.getByRole('button', { name: 'पीछे से अध्ययन योजना का पूर्वावलोकन' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(/सक्रिय स्थानीय विषय-संरचना बदल गई/)
+  expect(screen.queryByText(/sensitive error body/)).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'पीछे से अध्ययन योजना का पूर्वावलोकन' })).toBeDisabled()
+  view.rerender(draw('en'))
+  expect(screen.getByRole('alert')).toHaveTextContent(/ontology changed or is unavailable/)
+  expect(api).toHaveBeenCalledTimes(3)
 })

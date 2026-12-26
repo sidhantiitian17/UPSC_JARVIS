@@ -28,6 +28,8 @@ const feed: Source = {
   kind: 'feed',
   role: 'news',
   link_only: false,
+  headline_only: false,
+  check_every_days: 1,
   feed_url: 'https://bureau.example/rss',
   catalogue_url: 'https://bureau.example/',
   copyright_url: 'https://bureau.example/terms',
@@ -208,4 +210,14 @@ it('does not offer activation for an unapproved source', () => {
     <Host start={[{ ...feed, live: { ...off, approved: false } }]} onChecked={() => undefined} />
   )
   expect(screen.queryByRole('button', { name: /Turn on Fictional Bureau/ })).toBeNull()
+})
+
+it('labels a yearly headline-only official source', () => {
+  render(
+    <Host
+      start={[{ ...feed, headline_only: true, check_every_days: 365 }]}
+      onChecked={() => undefined}
+    />
+  )
+  expect(screen.getByText(/headline, date and official link only · yearly/)).toBeVisible()
 })

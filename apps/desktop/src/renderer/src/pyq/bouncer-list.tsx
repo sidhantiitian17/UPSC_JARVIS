@@ -137,8 +137,8 @@ export function BouncerList({
       </header>
       <p className="text-sm text-muted">
         Questions for practising when to skip. Suggestions below carry their reasons — nothing is
-        saved until you confirm it. A Bouncer label does not rate difficulty or change the
-        practice score.
+        saved until you confirm it. A Bouncer label does not rate difficulty or change the practice
+        score.
       </p>
       {suggestions.filter((q) => !dismissed.has(q.question_id)).length > 0 && (
         <div className="flex flex-col gap-3">
@@ -211,6 +211,9 @@ export function BouncerList({
                   {q.year} Prelims GS-I · Question {q.number}
                 </p>
                 <p className="font-semibold">{q.stem}</p>
+                <p className="text-sm text-muted">
+                  Manually selected or explicitly confirmed by you.
+                </p>
                 {!q.current && (
                   <p className="text-sm text-muted">
                     This revision changed. Verify and save the current prompt before practising it

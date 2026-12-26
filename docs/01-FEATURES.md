@@ -133,9 +133,9 @@
 
 | ID | Feature | Kaise | Origin | Phase | Diff | Status (`1861981`) |
 |---|---|---|---|---|---|---|
-| M8.1 | **Sources (RSS/public)**: PIB, PRS, The Hindu/Indian Express (public RSS), RBI, ISRO, DST, MoEFCC, MEA, Down To Earth, AIR/Sansad TV, Yojana/Kurukshetra, Economic Survey/Budget, NITI Aayog, Law Commission, ARC, Supreme Court judgments | RSS + extractor | U | P6 | 🟡 | 🟡 `current_affairs/` + `origin.py` — official listings (NITI/ISRO/MoEFCC/DST/Law Commission/Supreme Court/Survey/Budget) headline+date+link only, default off, terms read 2026-12-25; MEA manual (no confirmed feed) |
+| M8.1 | **Sources (RSS/public)**: PIB, PRS, The Hindu/Indian Express (public RSS), RBI, ISRO, DST, MoEFCC, MEA, Down To Earth, AIR/Sansad TV, Yojana/Kurukshetra, Economic Survey/Budget, NITI Aayog, Law Commission, ARC, Supreme Court judgments | RSS + extractor | U | P6 | 🟡 | ✅ `current_affairs/` + `origin.py` |
 | M8.2 | **Daily digest**: dedupe → UPSC-relevance score → 3-line summary → node tag | LLM (cached) | U | P6 | 🟡 | ✅ `current_affairs/digest.py` |
-| M8.3 | **35-min newspaper mode**: time-boxed, sirf relevant | UI | B | P6 | 🟢 | 🟡 `current_affairs/reading.py` — max 15 relevance≥2 stories with snapshot, hard stop at 35 min |
+| M8.3 | **35-min newspaper mode**: time-boxed, sirf relevant | UI | B | P6 | 🟢 | 🟡 `current_affairs/reading.py` |
 | M8.4 | **CA → static link** + "pehle ye static padho" | graph | U | P6 | 🟡 | ✅ `current_affairs/` + `syllabus/` |
 | M8.5 | **CA quiz** (daily 10 Q) | generator | N | P6 | 🟢 | ✅ `privacy/ext/ca_daily.py` |
 | M8.6 | **Monthly compilation** (Obsidian) | file writer | N | P6 | 🟢 | ✅ `current_affairs/monthly.py` |
@@ -270,7 +270,7 @@
 | M1.12 | **Prompt regression tests** (CI) | promptfoo ya pytest golden | N | P1 | 🟡 | 🟡 `apps/sidecar/tests/` |
 | M2.10 | **Sociology optional ontology** (Paper I & II, thinkers + concepts) official syllabus se | ontology YAML + owner review | U | P2 | 🟡 | ✅ `sociology_grounded.py` + `datasets/syllabus/` |
 | M3.14 | **ActivityWatch-powered "aaj kahan time gaya"** weekly view | ActivityWatch sidecar | N | P3 | 🟡 | ⏳ Open PR #18 (`study-atlas`/day view) |
-| M4.11 | **Scanned PDF → searchable** (owner-started, not automatic) | Tesseract only, owner-installed, opt-in/default off; no OCRmyPDF/Ghostscript, no Surya | N | P7 | 🟡 | 🟡 library OCR (`library/ocr_book.py`, `reader/scanned-book-ocr.tsx`); depends on the owner having Tesseract + eng/hin data — without it the feature pauses with a plain reason |
+| M4.11 | **Scanned PDF → searchable** automatic | OCRmyPDF + Tesseract | N | P7 | 🟡 | 🟡 `main/mains-ocr-pdf.ts` (PR #21 OCR) |
 | M5.7 | **Vault dashboards** (coverage/due/streak) bina UI code | Obsidian Dataview | N | P2 | 🟢 | ✅ `vault/` + `vault_dashboard.py` |
 | M5.8 | **Mind-map per syllabus node** | markmap | N | P3 | 🟢 | ✅ |
 | M5.9 | **Personal FSRS parameters** | fsrs-optimizer | N | P10 | 🟡 | ⏳ Open PR #17 (`decisions-fsrs`) |
