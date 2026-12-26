@@ -117,5 +117,16 @@ Verify with `pytest tests/test_interview_live.py tests/test_interview_review.py`
 server on this computer. No call to the real Gemini Live has been made with a key: its Hinglish quality, its
 use of the word list and the free limits are open until the owner tries it.
 
+### WU-P09-471 — Live spoken interview, screen and microphone (ready-for-review)
+
+`slots/interview.top.10.live.tsx` adds the panel without touching interview-screen.tsx. The microphone opens
+before the connection and closes before it; hiding or minimising the window, locking the PC or leaving the
+screen ends both, while another window may have the focus. The interviewer's sound is dropped at once when it
+is interrupted. The owner corrects the written words before anything is saved or scored.
+Verify with the desktop Vitest suites under `interview/live` and `main/ext/interview-live.test.ts`, and after
+`electron-vite build` with `e2e/interview-live-smoke.mjs` (real app, fake microphone, fake server).
+English interface only: the Hindi text belongs to the interview Hindi work. Physical microphone, echo without
+headphones and Windows remain open.
+
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.

@@ -54,6 +54,22 @@ Saari API keys **Electron `safeStorage`** (Windows DPAPI / OS keystore) ke throu
 
 ---
 
+### Live Interview (aapki apni Gemini key se)
+
+`Interview` screen ke sabse upar **Live interview** panel hai. Yeh by default **OFF** hai.
+
+1. Google AI Studio mein apni Gemini API key khud banao (Google ki terms wahan aap khud accept karte ho).
+2. Key ko `Settings` ke Gemini field mein save karo. Key kabhi kisi chat ya file mein mat daalo.
+3. `Interview` kholo, notice padho aur **I agree, turn on live interview** dabao.
+4. Language, pause aur time chuno, headphones lagao aur **Start with the microphone** dabao.
+5. **Stop** dabao, galat suni gayi lines theek karo, phir **Save and score** dabao.
+
+- **Kya kahan jaata hai:** Mic on hone ke baad aapki awaaz aur topics Google ke paas jaate hain. Free key par Google is data ko apne products behtar karne ke liye use kar sakta hai aur log ise sun ya padh sakte hain. Score ke liye sirf save kiya hua question aur answer us AI ke paas jaata hai jo aapne Study AI mein chuna hai.
+- **Kab band hota hai:** Stop, offline switch, AI off, screen chhodna, window minimise karna, PC lock, ek minute ki khamoshi ya chuna hua time poora hona.
+- **Abhi test nahi hua:** asli Gemini Live ke saath call aur Hinglish quality. Automated tests ek nakli server se chalte hain.
+
+---
+
 ## 4. YouTube Lecture Search Key
 
 Focus Browser mein lecture search (`apps/sidecar/src/jarvis/lecture_search.py`) ke liye ek optional YouTube API key use hoti hai:
