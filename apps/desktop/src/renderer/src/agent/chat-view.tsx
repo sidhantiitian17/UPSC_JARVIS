@@ -221,12 +221,19 @@ function ModelPicker(): React.JSX.Element | null {
 function Composer(): React.JSX.Element {
   const { state, chat, busy, send, attach, detach } = useAgent()
   const [draft, setDraft] = useState('')
-  const [carry, setCarry] = useState(false)
+  /** The chat and AI the owner said yes for; any other pair starts at no. */
+  const [carryFor, setCarryFor] = useState<string | null>(null)
   const [adding, setAdding] = useState(0)
   const picker = useRef<HTMLInputElement>(null)
   const stopped = state?.running === false
   const files = chat?.waiting_files ?? []
   const change = chat?.switch ?? null
+  // Right after a change of AI the question on screen is still about the old one.
+  const asked =
+    chat && change && change.destination === state?.destination
+      ? `${chat.id} ${change.destination}`
+      : null
+  const carry = asked !== null && carryFor === asked
   const cannotSend = busy || stopped || adding > 0 || !draft.trim()
 
   const submit = async (): Promise<void> => {
@@ -234,7 +241,7 @@ function Composer(): React.JSX.Element {
     if (!message || cannotSend) return
     setDraft('')
     const ok = await send(message, change ? carry : undefined)
-    if (ok) setCarry(false)
+    if (ok) setCarryFor(null)
     else setDraft((now) => now || message)
   }
   const add = async (chosen: Iterable<File>): Promise<void> => {
@@ -266,11 +273,11 @@ function Composer(): React.JSX.Element {
           <legend className="px-1 font-semibold">Earlier part of this chat</legend>
           <p className="text-muted">What may {change.destination} get?</p>
           <label className="flex min-h-8 items-center gap-2">
-            <input type="radio" name="carry" checked={!carry} onChange={() => setCarry(false)} />
+            <input type="radio" name="carry" checked={!carry} onChange={() => setCarryFor(null)} />
             Only what I send from now on
           </label>
           <label className="flex min-h-8 items-center gap-2">
-            <input type="radio" name="carry" checked={carry} onChange={() => setCarry(true)} />
+            <input type="radio" name="carry" checked={carry} onChange={() => setCarryFor(asked)} />
             Also the earlier part: {count(change.messages, 'message')} and{' '}
             {count(change.files, 'file')}
           </label>

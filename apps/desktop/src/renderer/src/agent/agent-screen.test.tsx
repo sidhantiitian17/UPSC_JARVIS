@@ -508,6 +508,7 @@ it('refuses a file over 10 MB before reading it', async () => {
 
 it.each([false, true])('another AI gets the earlier chat only when chosen (%s)', async (all) => {
   listOne()
+  state = { ...state, destination: 'Google Gemini (g)' }
   replies[`GET /agent/chats/${CHAT}`] = () =>
     saved({ switch: { destination: 'Google Gemini (g)', messages: 4, files: 1 } })
   replies['POST /agent/chat'] = () => turnOf({})
@@ -518,6 +519,45 @@ it.each([false, true])('another AI gets the earlier chat only when chosen (%s)',
   if (all) await userEvent.click(old)
   await userEvent.type(screen.getByLabelText('Message to the agent'), 'hi{Enter}')
   await waitFor(() => expect(sent('/agent/chat')[0].body).toMatchObject({ carry: all }))
+})
+
+it('a yes for the earlier part counts for that chat and that AI only', async () => {
+  const other = 'b'.repeat(32)
+  let ai = 'Google Gemini (g)'
+  const asks = (id: string, title: string) => () =>
+    saved({ id, title, switch: { destination: ai, messages: 4, files: 1 } })
+  replies['GET /agent/chats?q='] = () => ({
+    chats: [
+      { id: CHAT, title: 'Federalism', updated_at: '', messages: 2 },
+      { id: other, title: 'Diary', updated_at: '', messages: 2 }
+    ]
+  })
+  replies[`GET /agent/chats/${CHAT}`] = asks(CHAT, 'Federalism')
+  replies[`GET /agent/chats/${other}`] = asks(other, 'Diary')
+  state = { ...state, destination: ai }
+  replies['PUT /agent/preferences'] = () => {
+    ai = 'your AI router'
+    return (state = { ...state, destination: ai })
+  }
+  replies['POST /agent/chat'] = () => turnOf({})
+  show()
+  await openSaved()
+  const yes = (): Promise<HTMLElement> => screen.findByLabelText(/earlier part: 4 messages/)
+  await userEvent.click(await yes())
+  expect(await yes()).toBeChecked()
+
+  await userEvent.selectOptions(screen.getByLabelText('AI for this chat'), 'router')
+  await screen.findByText('What may your AI router get?')
+  expect(await yes()).not.toBeChecked()
+
+  await userEvent.click(await yes())
+  await userEvent.click(screen.getByRole('button', { name: /^Diary/ }))
+  await screen.findByRole('heading', { name: 'Diary' })
+  expect(await yes()).not.toBeChecked()
+  await userEvent.type(screen.getByLabelText('Message to the agent'), 'hi{Enter}')
+  await waitFor(() =>
+    expect(sent('/agent/chat')[0].body).toMatchObject({ chat_id: other, carry: false })
+  )
 })
 
 it('changes the AI from the message box against the version on screen', async () => {
