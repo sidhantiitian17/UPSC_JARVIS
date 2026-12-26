@@ -13,8 +13,7 @@ const ENGINES: Engine[] = [
 /** The owner's own subscriptions, offered only where this computer has them switched on. */
 const OWN_PLANS: Engine[] = [
   ['claude', 'Claude, my plan'],
-  ['chatgpt', 'ChatGPT, my plan'],
-  ['antigravity', 'Google Antigravity, my plan']
+  ['chatgpt', 'ChatGPT, my plan']
 ]
 
 export const enginesFor = (state: AgentState): Engine[] =>

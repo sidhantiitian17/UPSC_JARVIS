@@ -1,4 +1,4 @@
-"""Stands in for claude, codex and agy: same arguments and output shapes, no network."""
+"""Stands in for claude and codex: same arguments and output shapes, no network."""
 
 import json
 import os
@@ -32,8 +32,6 @@ if name == "codex" and args == ["login", "status"]:
             login
         ]
     )
-    sys.exit(login == "out")
-if name == "agy" and args == ["login", "--status"]:
     sys.exit(login == "out")
 if args[-2:] == ["features", "list"]:
     off = {args[i + 1] for i, word in enumerate(args[:-2]) if word == "--disable"}
@@ -76,7 +74,7 @@ if name == "claude":
             "usage": {"input_tokens": 3, "output_tokens": 4},
         }
     )
-elif name == "codex":
+else:
     say({"type": "thread.started"})
     if tool:
         say({"type": "item.started", "item": {"type": "command_execution", "command": "dir"}})
@@ -85,11 +83,3 @@ elif name == "codex":
         sys.exit(1)
     say({"type": "item.completed", "item": {"type": "agent_message", "text": reply}})
     say({"type": "turn.completed", "usage": {"input_tokens": 3, "output_tokens": 4}})
-else:
-    say({"event": "init", "init": {"tools": ["run_command"]}})
-    if tool:
-        say({"event": "step_update", "step_update": {"tool_info": {"name": "run_command"}}})
-    status = (
-        {"status": "ERROR", "error": f"status {fail}"} if fail else {"status": "SUCCESS", "response": reply}
-    )
-    say({"event": "result", "result": status})

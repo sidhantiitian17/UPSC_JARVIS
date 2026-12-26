@@ -5,7 +5,10 @@ request at a time. It never sees a password, code or token. The program is only 
 `engine.ask`: its own tools are off, and its answer is a choice of this app's actions like any other.
 
 Checked on 26 Dec 2026 with Claude Code 2.1.358 and Codex 0.180.0 against a loopback stub model.
-Antigravity follows Google's published reference only. None was run with a real plan or on Windows.
+Neither was run with a real plan or on Windows.
+
+Google's Antigravity is left out on purpose. Its terms (section 6) forbid using it as "a raw model proxy
+for an external agent loop", and this is one. It may run as an agent of its own; that is another route.
 
 Only a data folder that holds a file named `own-plans.txt` can use this: it is for the owner's own
 computer until each company's terms for other users are settled (docs/own-plans.md).
@@ -34,7 +37,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationErro
 from jarvis.brain.upgrades.opencode import WINDOWS, end_tree, owner_env
 from jarvis.llm.types import Message, ProviderError, ProviderResult
 
-PlanName = Literal["claude", "chatgpt", "antigravity"]
+PlanName = Literal["claude", "chatgpt"]
 Login = Literal["plan", "billed", "out", "unknown"]
 SETTING = "own_plans_v1"
 SWITCH_FILE = "own-plans.txt"
@@ -158,23 +161,6 @@ class ChatGptReader(Reader):
             )
 
 
-class AntigravityReader(Reader):
-    def line(self, event: dict) -> None:
-        kind = event.get("event")
-        if kind == "step_update" and (event.get("step_update") or {}).get("tool_info"):
-            raise _unsafe("a tool was used")
-        if kind == "result":
-            result = event.get("result") or {}
-            text = result.get("response")
-            if result.get("status") != "SUCCESS" or not isinstance(text, str):
-                self.failure = _failure(None, str(result.get("error") or text))
-            else:
-                usage = result.get("usage")
-                self.answer = Answer(
-                    text, None, _count(usage, "input_tokens"), _count(usage, "output_tokens")
-                )
-
-
 @dataclass(frozen=True)
 class Plan:
     id: PlanName
@@ -227,20 +213,6 @@ PLANS: dict[PlanName, Plan] = {
         adds="Codex adds the date, time zone, the path of the empty folder it runs in and your own "
         "AGENTS.md notes for Codex, if you wrote any.",
         reader=ChatGptReader,
-    ),
-    "antigravity": Plan(
-        id="antigravity",
-        title="Google Antigravity",
-        company="Google",
-        program="Antigravity CLI",
-        names=("agy", "agy.exe", "agy.cmd"),
-        install_page="https://antigravity.google/docs/cli/",
-        version_args=("--version",),
-        status_args=("login", "--status"),
-        sign_in_args=("login",),
-        sign_out_args=("logout",),
-        adds="Antigravity adds details of this computer and may keep the conversation in its own history.",
-        reader=AntigravityReader,
     ),
 }
 
@@ -425,9 +397,7 @@ def _login(plan: Plan, code: int, text: str) -> Login:
         return "plan" if found.get("authMethod") in ("claude.ai", "oauth_token") else "billed"
     if code != 0:
         return "out" if code == 1 else "unknown"
-    if plan.id == "chatgpt":
-        return "plan" if "chatgpt" in text.lower() else "billed"
-    return "plan"
+    return "plan" if "chatgpt" in text.lower() else "billed"
 
 
 def check(plan: Plan, path: Path) -> Saved:
@@ -487,7 +457,6 @@ CODEX_OFF = (
     "tool_suggest",
     "view_image",
 )
-AGY_DENY = ("command", "read_file", "write_file", "read_url", "execute_url", "download_url", "mcp")
 
 
 def _features(argv: list[str], room: Path) -> dict[str, bool]:
@@ -510,27 +479,19 @@ def _prepare(plan: Plan, path: Path, room: Path, system: str, talk: str, model: 
             "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence", "--no-chrome",
             "--permission-mode", "dontAsk", "--system-prompt-file", "rules.txt", *chosen,
         ], talk  # fmt: skip
-    if plan.id == "chatgpt":
-        (room / "rules.txt").write_text(system, encoding="utf-8")
-        known = _features([exe, "features", "list"], room)
-        off = [word for name in CODEX_OFF if name in known for word in ("--disable", name)]
-        now = _features([exe, *off, "features", "list"], room)
-        if any(now.get(name, name in CODEX_MUST_KNOW) for name in CODEX_OFF):
-            raise _unsafe("this version keeps tools on")
-        return [
-            exe, "exec", "--json", "--ephemeral", "--ignore-user-config", "--ignore-rules",
-            "--skip-git-repo-check", "--sandbox", "read-only", "--web-search", "disabled", "--no-subagents",
-            "--no-read-memories", "--color", "never", *off, "-c", "approval_policy=never",
-            "-c", "project_doc_max_bytes=0", "-c", "skills.include_instructions=false",
-            "-c", "model_instructions_file=rules.txt", *chosen, "-",
-        ], talk  # fmt: skip
-    deny = {"permissions": {"deny": [f"{name}(*)" for name in AGY_DENY]}}
-    (room / "settings.json").write_text(json.dumps(deny), encoding="utf-8")
-    event = {"event": "user", "message": {"content": f"{system}\n\n{talk}"}}
+    (room / "rules.txt").write_text(system, encoding="utf-8")
+    known = _features([exe, "features", "list"], room)
+    off = [word for name in CODEX_OFF if name in known for word in ("--disable", name)]
+    now = _features([exe, *off, "features", "list"], room)
+    if any(now.get(name, name in CODEX_MUST_KNOW) for name in CODEX_OFF):
+        raise _unsafe("this version keeps tools on")
     return [
-        exe, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--sandbox",
-        "--mode", "plan", "--settings", "settings.json", *chosen,
-    ], json.dumps(event) + "\n"  # fmt: skip
+        exe, "exec", "--json", "--ephemeral", "--ignore-user-config", "--ignore-rules",
+        "--skip-git-repo-check", "--sandbox", "read-only", "--web-search", "disabled", "--no-subagents",
+        "--no-read-memories", "--color", "never", *off, "-c", "approval_policy=never",
+        "-c", "project_doc_max_bytes=0", "-c", "skills.include_instructions=false",
+        "-c", "model_instructions_file=rules.txt", *chosen, "-",
+    ], talk  # fmt: skip
 
 
 def _talk(messages: list[Message]) -> str:

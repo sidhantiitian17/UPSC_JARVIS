@@ -106,5 +106,5 @@ it('offers the plans as an AI only where this computer has them switched on', ()
   const names = (own_plans: boolean): string[] =>
     enginesFor({ own_plans } as AgentState).map(([id]) => id)
   expect(names(false)).not.toContain('claude')
-  expect(names(true)).toEqual(expect.arrayContaining(['claude', 'chatgpt', 'antigravity']))
+  expect(names(true)).toEqual(expect.arrayContaining(['claude', 'chatgpt']))
 })

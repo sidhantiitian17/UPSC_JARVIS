@@ -8979,7 +8979,7 @@ export interface components {
              * @default off
              * @enum {string}
              */
-            engine: "off" | "local" | "router" | "omniroute" | "gemini" | "claude" | "chatgpt" | "antigravity";
+            engine: "off" | "local" | "router" | "omniroute" | "gemini" | "claude" | "chatgpt";
             /**
              * Evening Time
              * @default 20:30
@@ -10958,7 +10958,7 @@ export interface components {
              * @default off
              * @enum {string}
              */
-            engine: "off" | "local" | "router" | "omniroute" | "gemini" | "claude" | "chatgpt" | "antigravity";
+            engine: "off" | "local" | "router" | "omniroute" | "gemini" | "claude" | "chatgpt";
         };
         /** ConfirmAction */
         ConfirmAction: {
@@ -16233,7 +16233,7 @@ export interface components {
              * Id
              * @enum {string}
              */
-            id: "claude" | "chatgpt" | "antigravity";
+            id: "claude" | "chatgpt";
             /** Install Page */
             install_page: string;
             /**
@@ -17267,7 +17267,7 @@ export interface components {
              * @default off
              * @enum {string}
              */
-            engine: "off" | "local" | "router" | "omniroute" | "gemini" | "claude" | "chatgpt" | "antigravity";
+            engine: "off" | "local" | "router" | "omniroute" | "gemini" | "claude" | "chatgpt";
             /**
              * Evening Time
              * @default 20:30
@@ -23565,7 +23565,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                name: "claude" | "chatgpt" | "antigravity";
+                name: "claude" | "chatgpt";
             };
             cookie?: never;
         };
@@ -23596,7 +23596,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                name: "claude" | "chatgpt" | "antigravity";
+                name: "claude" | "chatgpt";
             };
             cookie?: never;
         };
@@ -23631,7 +23631,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                name: "claude" | "chatgpt" | "antigravity";
+                name: "claude" | "chatgpt";
             };
             cookie?: never;
         };
@@ -23666,7 +23666,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                name: "claude" | "chatgpt" | "antigravity";
+                name: "claude" | "chatgpt";
             };
             cookie?: never;
         };

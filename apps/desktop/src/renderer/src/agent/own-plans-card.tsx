@@ -22,7 +22,7 @@ const problem = (e: unknown): string => {
   return typeof detail === 'string' ? detail : 'That did not work. Nothing was changed.'
 }
 
-/** The owner's own Claude, ChatGPT and Google plans, each through the company's own program. */
+/** The owner's own Claude and ChatGPT plans, each through the company's own program. */
 export function OwnPlansCard(): React.JSX.Element {
   const { refresh } = useAgent()
   const [plans, setPlans] = useState<Plan[] | null>(null)
@@ -60,7 +60,10 @@ export function OwnPlansCard(): React.JSX.Element {
     })
   const signIn = (plan: Plan): void =>
     void work(async () => {
-      const { opened } = await api<Schemas['OwnPlanSignInOut']>('POST', `/agent/plans/${plan.id}/sign-in`)
+      const { opened } = await api<Schemas['OwnPlanSignInOut']>(
+        'POST',
+        `/agent/plans/${plan.id}/sign-in`
+      )
       return opened
         ? `${plan.program} opened its own sign-in. Finish there, then press Check again.`
         : `Type “${plan.sign_in_command}” in a terminal, sign in there, then press Check again.`
@@ -70,9 +73,9 @@ export function OwnPlansCard(): React.JSX.Element {
     <Card className="flex flex-col gap-4">
       <h3 className="text-xl font-semibold">My AI plans</h3>
       <p className="max-w-prose text-sm text-muted">
-        Use the Claude, ChatGPT or Google plan you already have. You sign in inside each company’s
-        own program, so your password never comes here, and the three can use different email
-        addresses. After this, choose the plan under Agent settings or in a chat.
+        Use the Claude or ChatGPT plan you already have. You sign in inside each company’s own
+        program, so your password never comes here, and the two can use different email addresses.
+        After this, choose the plan under Agent settings or in a chat.
       </p>
       <ul className="flex flex-col gap-3">
         {plans?.map((plan) => (

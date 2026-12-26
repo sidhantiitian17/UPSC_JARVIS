@@ -1,5 +1,5 @@
 Feature: The agent answers through the owner's own AI plan
-  The owner may have Claude, ChatGPT or Google plans, each with its own sign-in. The company's own
+  The owner may have Claude and ChatGPT plans, each with its own sign-in. The company's own
   command line app, installed and signed in by the owner, answers for that plan. This is for the
   owner's own computer until each company's terms for other users are settled.
 
@@ -18,7 +18,7 @@ Feature: The agent answers through the owner's own AI plan
     When the owner chooses to sign in
     Then the company's own sign-in opens in its own window
     And this app never sees, asks for or keeps a password, code or token
-    And the three plans can belong to three email addresses, or to one
+    And the plans can belong to different email addresses, or to one
 
   Scenario: A sign-in that is billed by use
     Given the program is signed in with an API key
@@ -43,6 +43,10 @@ Feature: The agent answers through the owner's own AI plan
     And stopping the agent ends a program that is still answering
     And a used-up plan, or a sign-in that ended, is said in plain words and never retried by itself
     And another AI is never used in its place without the owner's choice
+
+  Scenario: Google
+    Then the Antigravity CLI is not offered as an AI here, because Google's terms forbid using it as a
+      raw model behind another program's agent loop
 
   Scenario: Only when asked
     Then a plan answers messages the owner sends, and is never used for suggestions, briefs or mods

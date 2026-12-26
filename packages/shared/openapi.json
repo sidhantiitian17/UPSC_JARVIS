@@ -373,8 +373,7 @@
               "omniroute",
               "gemini",
               "claude",
-              "chatgpt",
-              "antigravity"
+              "chatgpt"
             ],
             "title": "Engine",
             "type": "string"
@@ -5930,8 +5929,7 @@
               "omniroute",
               "gemini",
               "claude",
-              "chatgpt",
-              "antigravity"
+              "chatgpt"
             ],
             "title": "Engine",
             "type": "string"
@@ -20872,8 +20870,7 @@
           "id": {
             "enum": [
               "claude",
-              "chatgpt",
-              "antigravity"
+              "chatgpt"
             ],
             "title": "Id",
             "type": "string"
@@ -23772,8 +23769,7 @@
               "omniroute",
               "gemini",
               "claude",
-              "chatgpt",
-              "antigravity"
+              "chatgpt"
             ],
             "title": "Engine",
             "type": "string"
@@ -41094,8 +41090,7 @@
             "schema": {
               "enum": [
                 "claude",
-                "chatgpt",
-                "antigravity"
+                "chatgpt"
               ],
               "title": "Name",
               "type": "string"
@@ -41142,8 +41137,7 @@
             "schema": {
               "enum": [
                 "claude",
-                "chatgpt",
-                "antigravity"
+                "chatgpt"
               ],
               "title": "Name",
               "type": "string"
@@ -41199,8 +41193,7 @@
             "schema": {
               "enum": [
                 "claude",
-                "chatgpt",
-                "antigravity"
+                "chatgpt"
               ],
               "title": "Name",
               "type": "string"
@@ -41256,8 +41249,7 @@
             "schema": {
               "enum": [
                 "claude",
-                "chatgpt",
-                "antigravity"
+                "chatgpt"
               ],
               "title": "Name",
               "type": "string"
