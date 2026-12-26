@@ -97,6 +97,11 @@ jobs:
         working-directory: apps/desktop
         run: xvfb-run -a node e2e/mods-smoke.mjs
 
+      - name: Focus Browser smoke (a page made here, nothing is loaded)
+        working-directory: apps/desktop
+        timeout-minutes: 2
+        run: xvfb-run -a node e2e/focus-browser-smoke.mjs
+
       - name: Background progress smoke
         working-directory: apps/desktop
         timeout-minutes: 2

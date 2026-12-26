@@ -49,3 +49,12 @@ Feature: Read one study page inside Focus Browser
     Then autoplay cannot advance to the next video
     And the home feed, sidebar and end suggestions remain hidden
     But Music may advance to another song
+
+  Scenario: Read or watch in full screen
+    Given a study page, a lecture or a song is open
+    When I choose Full screen
+    Then the page fills the screen below one line with its name, my study timer and the way back
+    And the page is not reloaded
+    And Escape brings the app back, also when I last clicked inside the page
+    And closing the page, the end of a break and going to another screen leave full screen
+    And a recall gate still covers the page, and a lecture still needs its approval first
