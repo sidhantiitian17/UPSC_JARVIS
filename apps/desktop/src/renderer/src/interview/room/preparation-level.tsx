@@ -2,7 +2,7 @@ import type { components } from '@jarvis/shared'
 
 type Schemas = components['schemas']
 type Status = Schemas['RoomStatus']
-type Level = Status['preparation']['level']
+type Level = NonNullable<Status['preparation']['level']>
 type Assessment = Schemas['Assessment']
 const LEVELS: Record<Level, string> = {
   foundation: 'Foundation',
@@ -13,11 +13,14 @@ const LEVELS: Record<Level, string> = {
 
 /** How far the owner has prepared, from their own records on this PC. */
 export function PreparationCard({
-  preparation: { level, why, basis, subjects },
+  preparation: { level, why, basis, subjects, headings },
   last
 }: Pick<Status, 'preparation' | 'last'>): React.JSX.Element {
   const lines: [string, string][] = [
-    ['Syllabus covered', `${basis.coverage_pct}%`],
+    [
+      'Syllabus read and recalled',
+      level === null ? 'nothing counted yet' : `${basis.coverage_pct}%`
+    ],
     [
       'Revised in the last 45 days',
       basis.revision_score_pct === null ? 'nothing due yet' : `${basis.revision_score_pct}%`
@@ -31,7 +34,9 @@ export function PreparationCard({
   ]
   return (
     <section aria-label="My preparation level" className="flex flex-col gap-3">
-      <h3 className="text-lg font-semibold">My preparation level: {LEVELS[level]}</h3>
+      <h3 className="text-lg font-semibold">
+        My preparation level: {level === null ? 'not known yet' : LEVELS[level]}
+      </h3>
       <ol className="flex flex-wrap gap-2 text-sm">
         {(Object.keys(LEVELS) as Level[]).map((name) => (
           <li
@@ -68,6 +73,12 @@ export function PreparationCard({
             ))}
           </ul>
         </details>
+      )}
+      {level !== null && headings > 0 && (
+        <p className="text-sm">
+          {headings === 1 ? 'One heading was' : `${headings} headings were`} read as a whole. Tag
+          such readings to the smaller parts, so that they count.
+        </p>
       )}
       <p className="text-sm text-muted">
         Counted on this PC from readings whose recall check you passed. It is an estimate, not a

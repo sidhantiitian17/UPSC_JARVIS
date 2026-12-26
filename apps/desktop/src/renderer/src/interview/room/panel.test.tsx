@@ -50,7 +50,8 @@ const ready = {
         last_revised: null,
         revisions: 0
       }
-    ]
+    ],
+    headings: 2
   },
   last: null
 }
@@ -238,12 +239,32 @@ it('shows the level, what it rests on and what the last interview showed', async
   const card = await screen.findByRole('region', { name: 'My preparation level' })
   expect(card).toHaveTextContent('My preparation level: Developing')
   expect(within(card).getByText('Developing')).toHaveAttribute('aria-current', 'step')
-  expect(card).toHaveTextContent('Syllabus covered45%')
+  expect(card).toHaveTextContent('Syllabus read and recalled45%')
+  expect(card).toHaveTextContent('2 headings were read as a whole')
   expect(card).toHaveTextContent('nothing due yet')
   expect(card).toHaveTextContent('62 of 100 (1 interview)')
   expect(card).toHaveTextContent('Parliament; Judiciary: Appointments')
   expect(card).toHaveTextContent('The agent judged your answers: Advanced')
   expect(card).toHaveTextContent('The 73rd Amendment was shaky')
+})
+
+it('says that the level is not known rather than low when nothing is counted', async () => {
+  status = {
+    ...ready,
+    preparation: {
+      ...ready.preparation,
+      level: null,
+      why: 'No level yet.',
+      subjects: [],
+      headings: 0
+    }
+  }
+  open()
+  const card = await screen.findByRole('region', { name: 'My preparation level' })
+  expect(card).toHaveTextContent('My preparation level: not known yet')
+  expect(card).toHaveTextContent('nothing counted yet')
+  expect(card.querySelector('[aria-current]')).toBeNull()
+  expect(card).not.toHaveTextContent('45%')
 })
 
 it('shows how prepared the answers were beside the result', async () => {

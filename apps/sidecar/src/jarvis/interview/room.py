@@ -33,10 +33,11 @@ from jarvis.interview.readiness import (
     Level,
     LevelBasis,
     PreparationLevel,
+    Study,
     SubjectCoverage,
     SyllabusCoverage,
-    coverage,
     level_of,
+    study,
 )
 from jarvis.interview.score import CRITERIA, TITLES, CriterionId
 from jarvis.llm.policy import REASONS
@@ -254,10 +255,11 @@ class KeptResult(BaseModel):
 
 
 class Preparation(BaseModel):
-    level: Level
-    why: str = Field(description="What holds the level there")
+    level: Level | None = Field(description="Null when nothing is counted yet, which is not a low level")
+    why: str = Field(description="What holds the level there, or why there is none")
     basis: LevelBasis
     subjects: list[SubjectCoverage]
+    headings: int = Field(description="Headings read as a whole, which count for no single part")
 
 
 class RoomStatus(BaseModel):
@@ -330,16 +332,32 @@ class InterviewRoom:
             return own
         return (INVENTED if settings.trial else InterviewProfileIn()).model_copy(update={"name": own.name})
 
-    def _study(self) -> tuple[SyllabusCoverage, LevelBasis]:
+    def _study(self) -> tuple[Study, LevelBasis]:
         with self._state.lock:
-            covered, revision = coverage(self._state.conn, datetime.now(UTC))
+            found = study(self._state.conn, datetime.now(UTC))
         scores = [kept.overall for kept in self.kept() if not kept.trial]
-        return covered, LevelBasis(
-            coverage_pct=covered.overall_coverage_pct,
-            revision_score_pct=revision,
+        return found, LevelBasis(
+            coverage_pct=found.coverage.overall_coverage_pct,
+            revision_score_pct=found.revision_pct,
             mock_score_pct=round(sum(scores[:5]) / len(scores[:5]), 1) if scores else None,
             mocks_taken=len(scores),
         )
+
+    def _record(self, settings: RoomSettings) -> dict[str, object]:
+        """The covered syllabus and the level. Each is left out while there is nothing true to say."""
+        if settings.trial:
+            covered, basis = INVENTED_COVERAGE, INVENTED_BASIS
+        elif settings.send_coverage:
+            found, basis = self._study()
+            covered = found.coverage
+            if not found.counted:
+                return {"syllabus_coverage": covered.model_dump()} if covered.subjects else {}
+        else:
+            return {}
+        return {
+            "syllabus_coverage": covered.model_dump(),
+            "preparation_level": PreparationLevel(level=level_of(basis)[0], basis=basis).model_dump(),
+        }
 
     def notice(self, settings: RoomSettings) -> list[str]:
         name = self._own().name
@@ -401,8 +419,9 @@ class InterviewRoom:
         saved = self._load()
         reason = self._blocked(saved)
         own = self._own()
-        covered, basis = self._study()
-        level, why = level_of(basis)
+        found, basis = self._study()
+        nothing = found.nothing()
+        level, why = (None, nothing) if nothing else level_of(basis)
         return RoomStatus(
             notice=self.notice(saved.settings),
             consent=saved.consent == self._digest(saved.settings),
@@ -416,7 +435,13 @@ class InterviewRoom:
                 *([own.motivation] if own.motivation else []),
             ],
             prepared=saved.interview_id is not None,
-            preparation=Preparation(level=level, why=why, basis=basis, subjects=covered.subjects),
+            preparation=Preparation(
+                level=level,
+                why=why,
+                basis=basis,
+                subjects=found.coverage.subjects,
+                headings=found.headings,
+            ),
             last=next((kept for kept in self.kept() if not kept.trial), None),
         )
 
@@ -488,13 +513,6 @@ class InterviewRoom:
         settings = saved.settings
         who = self._candidate(settings)
         daf = who.daf()
-        study: dict[str, object] = {}
-        if settings.trial or settings.send_coverage:
-            covered, basis = (INVENTED_COVERAGE, INVENTED_BASIS) if settings.trial else self._study()
-            study = {
-                "syllabus_coverage": covered.model_dump(),
-                "preparation_level": PreparationLevel(level=level_of(basis)[0], basis=basis).model_dump(),
-            }
         body = {
             "version": VERSION,
             "interview_id": secrets.token_hex(16),
@@ -504,7 +522,7 @@ class InterviewRoom:
             "topics": settings.topics,
             "candidate": "fake" if settings.trial else "own",
             **({"daf": daf} if daf else {}),
-            **study,
+            **self._record(settings),
             "profile": [{"about": about, "line": line} for about, line in who.lines() if about == "cadres"],
             "board": [member.model_dump() for member in BOARD],
             "rubric": {

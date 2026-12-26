@@ -58,10 +58,13 @@ stores nothing of it. Keep the name and the DAF out of logs, tests and code.
 There is no field for a date of birth, address, phone, email, roll number or category. `profile` holds the lines
 that `daf` has no field for, which are the cadre preferences.
 
-`syllabus_coverage` and `preparation_level` come together, or not at all when the owner keeps their study record on
-the PC. A part of the syllabus is covered when a reading of it passed its recall check. At most 30 subjects, each
-name once, with at most 100 topics. A topic has its own name when all of it is covered, otherwise
-`topic: part`. `revisions` counts the days on which a due revision was done.
+`syllabus_coverage` and `preparation_level` are missing when the owner keeps their study record on the PC, and while
+nothing is counted yet. Without them ask from the DAF and the topics alone, and never read it as "not prepared".
+A part of the syllabus counts when a reading of it passed its recall check. At most 60 subjects, each name once,
+with at most 100 lines of 200 characters in `covered_topics`. A line is a topic whose parts all count, or
+`topic: part; part` for some of its parts, or `topic (read in part)` for a heading that was read as a whole. Such a
+heading counts for no part, so `syllabus_coverage` can come with 0% and without a level. `revisions` counts the days
+on which a due revision was done.
 
 The level comes from one formula, which the app computes and the server only checks for its shape:
 

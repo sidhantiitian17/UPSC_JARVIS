@@ -7,8 +7,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from jarvis.app import create_app
+from jarvis.gate.evidence import SOURCE_TEXT_RESULT
 from jarvis.interview import room as rules
 from jarvis.llm import policy
+from jarvis.syllabus.ontology import FlatNode, sync_ontology
 
 AUTH = {"Authorization": "Bearer " + "x" * 32}
 CODE = "room-code-not-real-0123456789"
@@ -176,17 +178,13 @@ def test_the_setup_holds_only_what_the_interview_needs(app, server):
     sent = server.setup
     assert set(sent) == {
         "version", "interview_id", "language", "style", "minutes", "topics", "candidate", "daf",
-        "syllabus_coverage", "preparation_level", "profile", "board", "rubric", "rules",
+        "profile", "board", "rubric", "rules",
     }  # fmt: skip
     assert sent["interview_id"] == interview and sent["topics"] == ["Panchayati Raj"]
     assert sent["candidate"] == "own"
     assert sent["daf"] == {"name": NAME, "home_state": "Bihar", "hobbies": ["Chess"]}
-    assert sent["syllabus_coverage"] == {
-        "overall_coverage_pct": 0,
-        "source": "app_tracker",
-        "subjects": [],
-    }
-    assert sent["preparation_level"]["level"] == "foundation"
+    preparation = app.get("/interview/room").json()["preparation"]
+    assert preparation["level"] is None and "No level yet" in preparation["why"]  # so none was sent
     assert sent["profile"] == []
     assert [c["id"] for c in sent["rubric"]["criteria"]] == ["facts", "balance", "ethics", "structure"]
     assert len(sent["board"]) == 5 and {b["voice"] for b in sent["board"]} == {"male", "female"}
@@ -306,7 +304,54 @@ def test_the_whole_daf_goes_in_the_shape_of_the_server(app, server):
     assert server.setup["profile"] == [{"about": "cadres", "line": "Kerala"}]
 
 
+def study_something(app):
+    """One passed reading of one part of a small syllabus."""
+    nodes = [
+        ("s", None, "Polity", "subject"),
+        ("s.a", "s", "Judiciary", "topic"),
+        ("s.b", "s", "Parties", "topic"),
+    ]
+    with app.state.lock:
+        conn = app.state.conn
+        sync_ontology(
+            conn,
+            [
+                FlatNode(id, up, title, kind, "GS2", at, None, False, "draft")
+                for at, (id, up, title, kind) in enumerate(nodes)
+            ],
+        )
+        book = conn.execute(
+            "insert into document(sha256,path,title,added_at) values ('a','p','B','x')"
+        ).lastrowid
+        at = "2026-12-20T10:00:00+00:00"
+        sid = conn.execute(
+            "insert into study_session(document_id,started_at,status) values (?,?,'done')", (book, at)
+        ).lastrowid
+        conn.execute(
+            "insert into gate_result(session_id,total,correct,retention_pct,passed,skipped,finished_at,"
+            "evidence_status) values (?,5,5,100,1,0,?,?)",
+            (sid, at, SOURCE_TEXT_RESULT),
+        )
+        conn.execute(
+            "insert into link(src_type,src_id,dst_type,dst_id,kind) values ('session',?,'node',?,'tag')",
+            (str(sid), "s.a"),
+        )
+        conn.commit()
+
+
+def test_what_was_studied_goes_with_the_level(app, server):
+    study_something(app)
+    agree(app)
+    prepare(app)
+    [subject] = server.setup["syllabus_coverage"]["subjects"]
+    assert subject["covered_topics"] == ["Judiciary"]
+    assert server.setup["syllabus_coverage"]["overall_coverage_pct"] == 50
+    level = server.setup["preparation_level"]
+    assert level["level"] == "foundation" and level["basis"]["coverage_pct"] == 50
+
+
 def test_the_study_record_stays_here_when_it_is_not_ticked(app, server):
+    study_something(app)
     status = agree(app, send_coverage=False)
     assert "covered" not in " ".join(status["notice"])
     prepare(app)

@@ -161,8 +161,9 @@ Open: the real server, and the Hindi text of the new tick box.
 
 The interview profile grew into a DAF form (education, optional subject, achievements, attempts, motivation), saved
 on the PC only. `interview/readiness.py` counts the covered syllabus, the revision and the interview practice, and
-gives one of four levels by the formula in docs/interview-room-protocol.md; it counts microthemes, so a finer
-syllabus needs no change here. The setup carries both after the owner's yes, with invented ones during a trial. The
+gives one of four levels by the formula in docs/interview-room-protocol.md; it counts the smallest
+parts of the syllabus in use, reviewed or not, so a finer syllabus needs no change here, and it shows no level at all
+while nothing is counted. The setup carries both after the owner's yes, with invented ones during a trial. The
 result may hold the agent's judgement, which is saved with the score and shown beside the level. No migration. Verify
 with `pytest tests/test_interview_readiness.py tests/test_interview_room.py tests/test_interview_profile.py`, the
 Vitest suites under `interview` and `e2e/interview-room-smoke.mjs`. Open: the real server, Windows, the Hindi text of

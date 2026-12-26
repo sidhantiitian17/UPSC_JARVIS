@@ -18122,15 +18122,20 @@ export interface components {
         Preparation: {
             basis: components["schemas"]["LevelBasis"];
             /**
-             * Level
-             * @enum {string}
+             * Headings
+             * @description Headings read as a whole, which count for no single part
              */
-            level: "foundation" | "developing" | "advanced" | "board-ready";
+            headings: number;
+            /**
+             * Level
+             * @description Null when nothing is counted yet, which is not a low level
+             */
+            level: ("foundation" | "developing" | "advanced" | "board-ready") | null;
             /** Subjects */
             subjects: components["schemas"]["SubjectCoverage"][];
             /**
              * Why
-             * @description What holds the level there
+             * @description What holds the level there, or why there is none
              */
             why: string;
         };

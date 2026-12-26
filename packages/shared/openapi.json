@@ -24960,15 +24960,28 @@
           "basis": {
             "$ref": "#/components/schemas/LevelBasis"
           },
+          "headings": {
+            "description": "Headings read as a whole, which count for no single part",
+            "title": "Headings",
+            "type": "integer"
+          },
           "level": {
-            "enum": [
-              "foundation",
-              "developing",
-              "advanced",
-              "board-ready"
+            "anyOf": [
+              {
+                "enum": [
+                  "foundation",
+                  "developing",
+                  "advanced",
+                  "board-ready"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Level",
-            "type": "string"
+            "description": "Null when nothing is counted yet, which is not a low level",
+            "title": "Level"
           },
           "subjects": {
             "items": {
@@ -24978,7 +24991,7 @@
             "type": "array"
           },
           "why": {
-            "description": "What holds the level there",
+            "description": "What holds the level there, or why there is none",
             "title": "Why",
             "type": "string"
           }
@@ -24987,7 +25000,8 @@
           "level",
           "why",
           "basis",
-          "subjects"
+          "subjects",
+          "headings"
         ],
         "title": "Preparation",
         "type": "object"

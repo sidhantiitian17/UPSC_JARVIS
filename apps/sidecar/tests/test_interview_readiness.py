@@ -6,7 +6,8 @@ import pytest
 
 from jarvis.app import create_app
 from jarvis.gate.evidence import SOURCE_TEXT_RESULT
-from jarvis.interview.readiness import LevelBasis, coverage, level_of
+from jarvis.interview.readiness import LevelBasis, level_of, study
+from jarvis.syllabus.ontology import FlatNode, sync_ontology
 
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 NODES = (
@@ -20,11 +21,20 @@ NODES = (
 )
 
 
+def load(conn, nodes):
+    sync_ontology(
+        conn,
+        [
+            FlatNode(id, up, title, kind, paper, at, None, False, "draft")
+            for at, (id, up, title, kind, paper) in enumerate(nodes)
+        ],
+    )
+
+
 @pytest.fixture
 def conn(tmp_path):
     conn = create_app("t" * 32, data_dir=tmp_path / "d").state.jarvis.conn
-    conn.execute("delete from syllabus_node")
-    conn.executemany("insert into syllabus_node(id,parent_id,title,kind,paper) values (?,?,?,?,?)", NODES)
+    load(conn, NODES)
     return conn
 
 
@@ -49,42 +59,79 @@ def read(conn, *nodes, days_ago=0, passed=1):
         )
 
 
-def test_nothing_read_is_nothing_covered(conn):
-    found, revision = coverage(conn, NOW)
-    assert found.overall_coverage_pct == 0 and found.subjects == [] and revision is None
+def test_nothing_read_is_no_level_and_not_a_low_one(conn):
+    found = study(conn, NOW)
+    assert found.counted == 0 and found.coverage.subjects == [] and found.revision_pct is None
+    assert "No level yet" in found.nothing()
 
 
-def test_only_a_passed_reading_covers_a_part(conn):
+def test_only_a_passed_reading_counts_and_it_needs_no_review(conn):
     read(conn, "p.a.1")
     read(conn, "p.b", passed=0)
-    found, _ = coverage(conn, NOW)
-    [polity] = found.subjects
+    found = study(conn, NOW)
+    [polity] = found.coverage.subjects
     assert polity.subject == "Polity (GS2)" and polity.covered_topics == ["Parliament: Money Bills"]
-    assert polity.coverage_pct == 33.3 and found.overall_coverage_pct == 25
+    assert polity.coverage_pct == 33.3 and found.coverage.overall_coverage_pct == 25
+    assert found.nothing() is None
 
 
-@pytest.mark.parametrize("nodes", [("p.a",), ("p.a.1", "p.a.2")])
-def test_a_topic_read_as_one_or_in_all_its_parts_has_its_own_name(conn, nodes):
-    read(conn, *nodes)
-    [polity] = coverage(conn, NOW)[0].subjects
+def test_a_topic_with_all_its_parts_has_its_own_name(conn):
+    read(conn, "p.a.1", "p.a.2")
+    [polity] = study(conn, NOW).coverage.subjects
     assert polity.covered_topics == ["Parliament"] and polity.coverage_pct == 66.7
+
+
+def test_a_heading_read_as_a_whole_is_named_but_counts_for_no_part(conn):
+    read(conn, "p.a")
+    found = study(conn, NOW)
+    [polity] = found.coverage.subjects
+    assert polity.covered_topics == ["Parliament (read in part)"] and polity.coverage_pct == 0
+    assert found.headings == 1 and "smaller parts" in found.nothing()
+
+
+def test_a_part_that_left_the_syllabus_no_longer_counts(conn):
+    read(conn, "p.a.1", "p.b")
+    load(conn, [node for node in NODES if node[0] != "p.a.1"])
+    found = study(conn, NOW)
+    assert found.counted == 1 and found.coverage.subjects[0].covered_topics == ["Judiciary"]
+
+
+def test_an_unreadable_syllabus_is_said_and_not_shown_as_zero(conn):
+    read(conn, "p.b")
+    conn.execute("delete from ontology_loaded_state")
+    assert "could not be read" in study(conn, NOW).nothing()
+
+
+def test_a_topic_with_hundreds_of_parts_fits_the_limits(conn):
+    parts = [(f"h.a.{i}", "h.a", f"Part number {i} of a long topic", "microtheme", "GS1") for i in range(400)]
+    load(
+        conn,
+        [("h", None, "History", "subject", "GS1"), ("h.a", "h", "Freedom struggle", "topic", "GS1"), *parts],
+    )
+    read(conn, *(f"h.a.{i}" for i in range(399)))
+    [history] = study(conn, NOW).coverage.subjects
+    lines = history.covered_topics
+    assert len(lines) <= 100 and all(len(line) <= 200 for line in lines)
+    assert all(line.startswith("Freedom struggle: ") for line in lines)
+    assert sum(line.count("Part number") for line in lines) == 399
 
 
 def test_revision_counts_only_what_was_due(conn):
     read(conn, "p.b")
-    assert coverage(conn, NOW)[1] is None  # read today, so nothing is late
-    read(conn, "p.a", days_ago=20)
-    assert coverage(conn, NOW)[1] == 0
-    read(conn, "p.a", days_ago=10)
-    found, revision = coverage(conn, NOW)
-    assert revision == 100
-    assert found.subjects[0].revisions == 1 and found.subjects[0].last_revised == "2026-12-10"
+    assert study(conn, NOW).revision_pct is None  # read today, so nothing is late
+    read(conn, "p.a.1", days_ago=20)
+    assert study(conn, NOW).revision_pct == 0
+    read(conn, "p.a.1", days_ago=10)
+    found = study(conn, NOW)
+    assert found.revision_pct == 100
+    polity = found.coverage.subjects[0]
+    assert polity.revisions == 1 and polity.last_revised == "2026-12-10"
 
 
 def test_an_old_revision_is_no_longer_recent(conn):
-    read(conn, "p.a", days_ago=90)
-    read(conn, "p.a", days_ago=80)
-    assert coverage(conn, NOW)[1] == 0
+    read(conn, "p.b", days_ago=90)
+    read(conn, "p.b", days_ago=80)
+    assert study(conn, NOW).revision_pct == 0
 
 
 @pytest.mark.parametrize(
