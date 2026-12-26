@@ -26,6 +26,8 @@ type NewLine =
   { from: 'owner'; text: string; files?: ChatFile[] } | { from: 'agent'; turn: AgentTurn }
 
 const TICK_MS = 60_000
+/** How long a suggestion that nobody answered stays before another may replace it. */
+const KEEP_WAKE_MS = 30 * 60_000
 /** Saving often comes in bursts; one check after it is enough. */
 const CHECK_MS = 300
 
@@ -499,11 +501,23 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
     })
   }, [newChat, privacyRevision, readChat])
 
-  const tick = useCallback(
+  /** The suggestion on screen and since when, known before React has drawn it. */
+  const up = useRef<{ wake: AgentWake; since: number } | null>(null)
+  useEffect(() => {
+    if (up.current && up.current.wake.reason !== wake?.reason) up.current = null
+  }, [wake])
+  const lastTick = useRef<Promise<void>>(Promise.resolve())
+
+  const askForWake = useCallback(
     async (event: WakeEvent): Promise<void> => {
+      const shown = up.current
+      // An unanswered suggestion is not pushed away by the next one, except by the break after a block.
+      const breakNow = event === 'focus_finished' && !shown?.wake.reason.startsWith('break:')
+      if (shown && !breakNow && Date.now() - shown.since < KEEP_WAKE_MS) return
       try {
         const found = await api<AgentWake | null>('POST', '/agent/tick', { event, ui: ui() })
         if (!found) return
+        up.current = { wake: found, since: Date.now() }
         setWake(found)
         if (found.tip) void addTip(found, setWake)
         settled(found.steps ?? [])
@@ -513,6 +527,12 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
       }
     },
     [refresh, settled, ui]
+  )
+  /** One check at a time: two answers together would show only the later one. */
+  const tick = useCallback(
+    (event: WakeEvent): Promise<void> =>
+      (lastTick.current = lastTick.current.then(() => askForWake(event))),
+    [askForWake]
   )
 
   useEffect(() => {
