@@ -105,5 +105,17 @@ AI review separately. The shared answer review renders ContentScore v1 with evid
 independent of delivery. Editing or leaving detaches the review without deleting the saved copy.
 Verify with the interview profile and microphone Vitest suites.
 
+### WU-P09-470 — Live spoken interview, engine and rules (ready-for-review)
+
+`llm/live.py` holds the wire format of Gemini Live behind a small `Connection` interface;
+`interview/live.py` decides when a connection may exist. It needs the owner's own key, an accepted notice,
+AI on and the offline switch off, and it asks again every quarter second while one is open. Silence, the time
+limit, a missing screen or a stop closes it. Words stay in memory until the owner corrects and saves them;
+only then does the usual rubric read them, one answer after another, with a reader told that a machine wrote
+the words down. No migration: answers use `interview_answer`, settings and consent use `setting`.
+Verify with `pytest tests/test_interview_live.py tests/test_interview_review.py`; the other side is a fake
+server on this computer. No call to the real Gemini Live has been made with a key: its Hinglish quality, its
+use of the word list and the free limits are open until the owner tries it.
+
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.

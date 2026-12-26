@@ -150,6 +150,7 @@ PyYAML (MIT, already listed in G) is also used by the syllabus ontology loader (
 | `genanki` 0.13.1 | MIT | Anki `.apkg` export | Pulls `frozendict` (**LGPL-3.0-only**, used unmodified as a separate library), `chevron` (MIT), `cached-property` (BSD) |
 | `telethon` 1.46.0 | MIT | Telegram library (extra `telegram`) | Pulls `pyaes` (MIT), `rsa` (Apache-2.0), `pyasn1` (BSD-2-Clause) |
 | `faster-whisper` 1.2.1 | MIT | Speech to text (extra `audio`) | Pulls `ctranslate2`, `onnxruntime` (MIT), `tokenizers`, `huggingface-hub` (Apache-2.0), `av` (BSD-3-Clause; its wheels bundle FFmpeg libraries with their own LGPL/GPL terms, check before redistributing), `numpy` (BSD), `tqdm` (MPL-2.0 AND MIT). Model weights are downloaded separately and carry their own terms |
+| `websockets` >=17.1 | BSD-3-Clause | WebSocket client for the live interview, and the fake server in its tests | PyPI metadata read 2026-12-26; no dependencies |
 | `numpy` >=1.26 | BSD-3-Clause | Interview signal analysis (audio extra + tests) | Already in faster-whisper; retain bundled library notices for redistribution |
 | `pyinstaller` 6.22.3 | GPL-2.0-or-later with the bootloader exception | Build tool only (group `package`) | The exception allows bundling the built app under other terms |
 | `@ghostery/adblocker` 2.20.3 | MPL-2.0 | Focus Browser network matching only | npm view + package LICENSE; upstream filter lists have separate licences |

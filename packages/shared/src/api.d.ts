@@ -1739,6 +1739,188 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/interview/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status */
+        get: operations["status_interview_live_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/live/scoring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Scoring */
+        get: operations["scoring_interview_live_scoring_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/live/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Settings
+         * @description Save the choices. Without `consent` a running interview ends.
+         */
+        put: operations["settings_interview_live_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/live/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start
+         * @description Open the connection. Only the microphone button may call this.
+         */
+        post: operations["start_interview_live_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/live/{live_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Discard */
+        delete: operations["discard_interview_live__live_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/live/{live_id}/audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Audio */
+        post: operations["audio_interview_live__live_id__audio_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/live/{live_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Events
+         * @description What happened since `after`. Waits a moment for news, so the screen can ask again at once.
+         */
+        get: operations["events_interview_live__live_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/live/{live_id}/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save
+         * @description Save the words as the owner left them, forget the interview and, if asked, start the scores.
+         */
+        post: operations["save_interview_live__live_id__save_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/live/{live_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop */
+        post: operations["stop_interview_live__live_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/live/{live_id}/transcript": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Transcript */
+        get: operations["transcript_interview_live__live_id__transcript_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/interview/opinion-drafts": {
         parameters: {
             query?: never;
@@ -12420,6 +12602,210 @@ export interface components {
             opt_in: boolean;
             /** Source Id */
             source_id?: string | null;
+        };
+        /** LiveInterviewAudioIn */
+        LiveInterviewAudioIn: {
+            /**
+             * Pcm
+             * @description Base64 of 16 kHz mono PCM16
+             */
+            pcm: string;
+        };
+        /**
+         * LiveInterviewEvent
+         * @description `audio` is base64 of 24 kHz mono PCM16. `drop` tells the player to forget what it has not played.
+         */
+        LiveInterviewEvent: {
+            /**
+             * Audio
+             * @default
+             */
+            audio: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "phase" | "audio" | "drop" | "said" | "heard" | "note";
+            /** Seq */
+            seq: number;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+        };
+        /** LiveInterviewEvents */
+        LiveInterviewEvents: {
+            /** Ended */
+            ended: ("stopped" | "screen_closed" | "silence" | "time_up" | "off" | "offline" | "consent" | "no_key" | "daily_limit" | "refused" | "limit" | "network" | "unexpected") | null;
+            /** Events */
+            events: components["schemas"]["LiveInterviewEvent"][];
+            /**
+             * Phase
+             * @enum {string}
+             */
+            phase: "connecting" | "asking" | "listening" | "ended";
+            /** Seconds Left */
+            seconds_left: number;
+        };
+        /** LiveInterviewSaveIn */
+        LiveInterviewSaveIn: {
+            /**
+             * Score
+             * @default true
+             */
+            score: boolean;
+            /** Turns */
+            turns: components["schemas"]["InterviewAnswerIn"][];
+        };
+        /** LiveInterviewSaved */
+        LiveInterviewSaved: {
+            /** Answer Ids */
+            answer_ids: number[];
+        };
+        /** LiveInterviewScoring */
+        LiveInterviewScoring: {
+            /** Waiting */
+            waiting: number[];
+        };
+        /** LiveInterviewSettings */
+        "LiveInterviewSettings-Input": {
+            /**
+             * Language
+             * @default follow
+             * @enum {string}
+             */
+            language: "english" | "hindi" | "hinglish" | "follow";
+            /**
+             * Minutes
+             * @default 20
+             * @enum {integer}
+             */
+            minutes: 10 | 20 | 30;
+            /**
+             * Model
+             * @default gemini-live-1
+             */
+            model: string;
+            /**
+             * Pause Ms
+             * @description How long a pause ends an answer
+             * @default 1500
+             * @enum {integer}
+             */
+            pause_ms: 800 | 1500 | 2500;
+            /**
+             * Voice
+             * @default Kore
+             * @enum {string}
+             */
+            voice: "Kore" | "Charon" | "Orus" | "Aoede" | "Puck" | "Zephyr";
+        };
+        /** LiveInterviewSettings */
+        "LiveInterviewSettings-Output": {
+            /**
+             * Language
+             * @default follow
+             * @enum {string}
+             */
+            language: "english" | "hindi" | "hinglish" | "follow";
+            /**
+             * Minutes
+             * @default 20
+             * @enum {integer}
+             */
+            minutes: 10 | 20 | 30;
+            /**
+             * Model
+             * @default gemini-live-1
+             */
+            model: string;
+            /**
+             * Pause Ms
+             * @description How long a pause ends an answer
+             * @default 1500
+             * @enum {integer}
+             */
+            pause_ms: 800 | 1500 | 2500;
+            /**
+             * Voice
+             * @default Kore
+             * @enum {string}
+             */
+            voice: "Kore" | "Charon" | "Orus" | "Aoede" | "Puck" | "Zephyr";
+        };
+        /** LiveInterviewSettingsIn */
+        LiveInterviewSettingsIn: {
+            /**
+             * Consent
+             * @description The owner accepts the notice shown with GET /interview/live
+             */
+            consent: boolean;
+            settings: components["schemas"]["LiveInterviewSettings-Input"];
+        };
+        /** LiveInterviewStart */
+        LiveInterviewStart: {
+            /**
+             * Style
+             * @default board
+             * @enum {string}
+             */
+            style: "board" | "friendly" | "stern";
+            /** Topics */
+            topics?: string[];
+            /**
+             * Use Profile
+             * @default false
+             */
+            use_profile: boolean;
+        };
+        /** LiveInterviewStarted */
+        LiveInterviewStarted: {
+            /** Id */
+            id: string;
+        };
+        /** LiveInterviewStatus */
+        LiveInterviewStatus: {
+            /**
+             * Blocked
+             * @description Why it cannot start now, or null
+             */
+            blocked: string | null;
+            /** Consent */
+            consent: boolean;
+            /** Destination */
+            destination: string;
+            /** Key Set */
+            key_set: boolean;
+            /** Notice */
+            notice: string[];
+            /**
+             * Profile Lines
+             * @description What would be sent when the profile is ticked
+             */
+            profile_lines: string[];
+            settings: components["schemas"]["LiveInterviewSettings-Output"];
+            /**
+             * Unsaved
+             * @description An ended interview whose words are still only in memory
+             */
+            unsaved: string | null;
+        };
+        /** LiveInterviewTranscript */
+        LiveInterviewTranscript: {
+            /** Ended */
+            ended: ("stopped" | "screen_closed" | "silence" | "time_up" | "off" | "offline" | "consent" | "no_key" | "daily_limit" | "refused" | "limit" | "network" | "unexpected") | null;
+            /** Id */
+            id: string;
+            /** Turns */
+            turns: components["schemas"]["LiveInterviewTurn"][];
+        };
+        /** LiveInterviewTurn */
+        LiveInterviewTurn: {
+            /** Answer */
+            answer: string;
+            /** Question */
+            question: string;
         };
         /** LiveStatus */
         LiveStatus: {
@@ -23698,6 +24084,304 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HomeFact"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    status_interview_live_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveInterviewStatus"];
+                };
+            };
+        };
+    };
+    scoring_interview_live_scoring_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveInterviewScoring"];
+                };
+            };
+        };
+    };
+    settings_interview_live_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveInterviewSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveInterviewStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_interview_live_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveInterviewStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveInterviewStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discard_interview_live__live_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                live_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    audio_interview_live__live_id__audio_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                live_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveInterviewAudioIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    events_interview_live__live_id__events_get: {
+        parameters: {
+            query?: {
+                after?: number;
+            };
+            header?: never;
+            path: {
+                live_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveInterviewEvents"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_interview_live__live_id__save_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                live_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveInterviewSaveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveInterviewSaved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_interview_live__live_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                live_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveInterviewTranscript"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    transcript_interview_live__live_id__transcript_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                live_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveInterviewTranscript"];
                 };
             };
             /** @description Validation Error */

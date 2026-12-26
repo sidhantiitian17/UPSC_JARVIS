@@ -12812,6 +12812,499 @@
         "title": "LiveFetchIn",
         "type": "object"
       },
+      "LiveInterviewAudioIn": {
+        "additionalProperties": false,
+        "properties": {
+          "pcm": {
+            "description": "Base64 of 16 kHz mono PCM16",
+            "maxLength": 21341,
+            "title": "Pcm",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pcm"
+        ],
+        "title": "LiveInterviewAudioIn",
+        "type": "object"
+      },
+      "LiveInterviewEvent": {
+        "description": "`audio` is base64 of 24 kHz mono PCM16. `drop` tells the player to forget what it has not played.",
+        "properties": {
+          "audio": {
+            "default": "",
+            "title": "Audio",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "phase",
+              "audio",
+              "drop",
+              "said",
+              "heard",
+              "note"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "kind",
+          "text",
+          "audio"
+        ],
+        "title": "LiveInterviewEvent",
+        "type": "object"
+      },
+      "LiveInterviewEvents": {
+        "properties": {
+          "ended": {
+            "anyOf": [
+              {
+                "enum": [
+                  "stopped",
+                  "screen_closed",
+                  "silence",
+                  "time_up",
+                  "off",
+                  "offline",
+                  "consent",
+                  "no_key",
+                  "daily_limit",
+                  "refused",
+                  "limit",
+                  "network",
+                  "unexpected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/LiveInterviewEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "phase": {
+            "enum": [
+              "connecting",
+              "asking",
+              "listening",
+              "ended"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "seconds_left": {
+            "title": "Seconds Left",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "events",
+          "phase",
+          "ended",
+          "seconds_left"
+        ],
+        "title": "LiveInterviewEvents",
+        "type": "object"
+      },
+      "LiveInterviewSaveIn": {
+        "additionalProperties": false,
+        "properties": {
+          "score": {
+            "default": true,
+            "title": "Score",
+            "type": "boolean"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/InterviewAnswerIn"
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "title": "Turns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "turns"
+        ],
+        "title": "LiveInterviewSaveIn",
+        "type": "object"
+      },
+      "LiveInterviewSaved": {
+        "properties": {
+          "answer_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Answer Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "answer_ids"
+        ],
+        "title": "LiveInterviewSaved",
+        "type": "object"
+      },
+      "LiveInterviewScoring": {
+        "properties": {
+          "waiting": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Waiting",
+            "type": "array"
+          }
+        },
+        "required": [
+          "waiting"
+        ],
+        "title": "LiveInterviewScoring",
+        "type": "object"
+      },
+      "LiveInterviewSettings-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "default": "follow",
+            "enum": [
+              "english",
+              "hindi",
+              "hinglish",
+              "follow"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "minutes": {
+            "default": 20,
+            "enum": [
+              10,
+              20,
+              30
+            ],
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "model": {
+            "default": "gemini-live-1",
+            "pattern": "^[a-z0-9][a-z0-9.-]{0,79}$",
+            "title": "Model",
+            "type": "string"
+          },
+          "pause_ms": {
+            "default": 1500,
+            "description": "How long a pause ends an answer",
+            "enum": [
+              800,
+              1500,
+              2500
+            ],
+            "title": "Pause Ms",
+            "type": "integer"
+          },
+          "voice": {
+            "default": "Kore",
+            "enum": [
+              "Kore",
+              "Charon",
+              "Orus",
+              "Aoede",
+              "Puck",
+              "Zephyr"
+            ],
+            "title": "Voice",
+            "type": "string"
+          }
+        },
+        "title": "LiveInterviewSettings",
+        "type": "object"
+      },
+      "LiveInterviewSettings-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "default": "follow",
+            "enum": [
+              "english",
+              "hindi",
+              "hinglish",
+              "follow"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "minutes": {
+            "default": 20,
+            "enum": [
+              10,
+              20,
+              30
+            ],
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "model": {
+            "default": "gemini-live-1",
+            "pattern": "^[a-z0-9][a-z0-9.-]{0,79}$",
+            "title": "Model",
+            "type": "string"
+          },
+          "pause_ms": {
+            "default": 1500,
+            "description": "How long a pause ends an answer",
+            "enum": [
+              800,
+              1500,
+              2500
+            ],
+            "title": "Pause Ms",
+            "type": "integer"
+          },
+          "voice": {
+            "default": "Kore",
+            "enum": [
+              "Kore",
+              "Charon",
+              "Orus",
+              "Aoede",
+              "Puck",
+              "Zephyr"
+            ],
+            "title": "Voice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "voice",
+          "language",
+          "pause_ms",
+          "minutes"
+        ],
+        "title": "LiveInterviewSettings",
+        "type": "object"
+      },
+      "LiveInterviewSettingsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "consent": {
+            "description": "The owner accepts the notice shown with GET /interview/live",
+            "title": "Consent",
+            "type": "boolean"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/LiveInterviewSettings-Input"
+          }
+        },
+        "required": [
+          "settings",
+          "consent"
+        ],
+        "title": "LiveInterviewSettingsIn",
+        "type": "object"
+      },
+      "LiveInterviewStart": {
+        "additionalProperties": false,
+        "properties": {
+          "style": {
+            "default": "board",
+            "enum": [
+              "board",
+              "friendly",
+              "stern"
+            ],
+            "title": "Style",
+            "type": "string"
+          },
+          "topics": {
+            "items": {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 6,
+            "title": "Topics",
+            "type": "array"
+          },
+          "use_profile": {
+            "default": false,
+            "title": "Use Profile",
+            "type": "boolean"
+          }
+        },
+        "title": "LiveInterviewStart",
+        "type": "object"
+      },
+      "LiveInterviewStarted": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "LiveInterviewStarted",
+        "type": "object"
+      },
+      "LiveInterviewStatus": {
+        "properties": {
+          "blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it cannot start now, or null",
+            "title": "Blocked"
+          },
+          "consent": {
+            "title": "Consent",
+            "type": "boolean"
+          },
+          "destination": {
+            "title": "Destination",
+            "type": "string"
+          },
+          "key_set": {
+            "title": "Key Set",
+            "type": "boolean"
+          },
+          "notice": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notice",
+            "type": "array"
+          },
+          "profile_lines": {
+            "description": "What would be sent when the profile is ticked",
+            "items": {
+              "type": "string"
+            },
+            "title": "Profile Lines",
+            "type": "array"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/LiveInterviewSettings-Output"
+          },
+          "unsaved": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An ended interview whose words are still only in memory",
+            "title": "Unsaved"
+          }
+        },
+        "required": [
+          "notice",
+          "destination",
+          "consent",
+          "key_set",
+          "blocked",
+          "settings",
+          "profile_lines",
+          "unsaved"
+        ],
+        "title": "LiveInterviewStatus",
+        "type": "object"
+      },
+      "LiveInterviewTranscript": {
+        "properties": {
+          "ended": {
+            "anyOf": [
+              {
+                "enum": [
+                  "stopped",
+                  "screen_closed",
+                  "silence",
+                  "time_up",
+                  "off",
+                  "offline",
+                  "consent",
+                  "no_key",
+                  "daily_limit",
+                  "refused",
+                  "limit",
+                  "network",
+                  "unexpected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/LiveInterviewTurn"
+            },
+            "title": "Turns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "ended",
+          "turns"
+        ],
+        "title": "LiveInterviewTranscript",
+        "type": "object"
+      },
+      "LiveInterviewTurn": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "answer"
+        ],
+        "title": "LiveInterviewTurn",
+        "type": "object"
+      },
       "LiveStatus": {
         "properties": {
           "approved": {
@@ -40363,6 +40856,409 @@
           }
         },
         "summary": "Tick Fact",
+        "tags": [
+          "interview"
+        ]
+      }
+    },
+    "/interview/live": {
+      "get": {
+        "operationId": "status_interview_live_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveInterviewStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Status",
+        "tags": [
+          "interview"
+        ]
+      }
+    },
+    "/interview/live/scoring": {
+      "get": {
+        "operationId": "scoring_interview_live_scoring_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveInterviewScoring"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Scoring",
+        "tags": [
+          "interview"
+        ]
+      }
+    },
+    "/interview/live/settings": {
+      "put": {
+        "description": "Save the choices. Without `consent` a running interview ends.",
+        "operationId": "settings_interview_live_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveInterviewSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveInterviewStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Settings",
+        "tags": [
+          "interview"
+        ]
+      }
+    },
+    "/interview/live/start": {
+      "post": {
+        "description": "Open the connection. Only the microphone button may call this.",
+        "operationId": "start_interview_live_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveInterviewStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveInterviewStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start",
+        "tags": [
+          "interview"
+        ]
+      }
+    },
+    "/interview/live/{live_id}": {
+      "delete": {
+        "operationId": "discard_interview_live__live_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "live_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Live Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Discard",
+        "tags": [
+          "interview"
+        ]
+      }
+    },
+    "/interview/live/{live_id}/audio": {
+      "post": {
+        "operationId": "audio_interview_live__live_id__audio_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "live_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Live Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveInterviewAudioIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Audio",
+        "tags": [
+          "interview"
+        ]
+      }
+    },
+    "/interview/live/{live_id}/events": {
+      "get": {
+        "description": "What happened since `after`. Waits a moment for news, so the screen can ask again at once.",
+        "operationId": "events_interview_live__live_id__events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "live_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Live Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "After",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveInterviewEvents"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Events",
+        "tags": [
+          "interview"
+        ]
+      }
+    },
+    "/interview/live/{live_id}/save": {
+      "post": {
+        "description": "Save the words as the owner left them, forget the interview and, if asked, start the scores.",
+        "operationId": "save_interview_live__live_id__save_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "live_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Live Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveInterviewSaveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveInterviewSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save",
+        "tags": [
+          "interview"
+        ]
+      }
+    },
+    "/interview/live/{live_id}/stop": {
+      "post": {
+        "operationId": "stop_interview_live__live_id__stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "live_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Live Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveInterviewTranscript"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop",
+        "tags": [
+          "interview"
+        ]
+      }
+    },
+    "/interview/live/{live_id}/transcript": {
+      "get": {
+        "operationId": "transcript_interview_live__live_id__transcript_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "live_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Live Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveInterviewTranscript"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Transcript",
         "tags": [
           "interview"
         ]
