@@ -278,6 +278,7 @@
 | M6.17 | **Official syllabus + answer-key ingest** (sirf official) | `tools/pyq` | N | P0 | 🟡 | ✅ `tools/pyq/` + `pyq/booklets.py` |
 | M7.17 | **Sociology answer templates** (directive + thinkers + Indian sociologists) | rubric + LLM | N | P5 | 🟡 | ✅ `sociology_grounded.py` + `mains/` |
 | M7.18 | **Diagram trainer** (flowchart/hub-spoke, timed) | excalidraw | N | P5 | 🟡 | ⬜ Not found in `1861981` |
+| M7.19 | **Topper's answers**: published Mains test copies, naam, rank, saal aur paper se; question se dhoondo, apne answer ke saath rakho (sirf links) | index + split view | N | P5 | 🟢 | ✅ `toppers/` + `routers/ext/topper_answers.py` |
 | M12.9 | **Verified quote bank** (public-domain texts mein exact-match + citation) | script + owner review | N | P3 | 🟡 | ⏳ Open PR #31 (`quotes-m12-7-9`) |
 | M12.10 | **Wellbeing via OpenPets plugins** (Focus Buddy, Mood Check-in, Water, Anxiety Aid) | openpets | U | P3 | 🟢 | ⏳ Open PR #30 (`wellbeing-m12-10`) |
 | M16.9 | **Phone revision pack** (`.apkg` export → Anki mobile) | genanki | N | P10 | 🟢 | ⏳ Branch `feat/vault-and-phone` |

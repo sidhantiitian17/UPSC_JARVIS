@@ -169,3 +169,15 @@ Adapted to local SVG paths in india-outlines.json: WGS84 longitude/latitude
 from 66°E, 39°N at 10 units per degree, rounded to 0.1 units and simplified
 with Douglas–Peucker (0.42 units); small rings omitted. Not a verified
 official border, suitable for approximate study context only.
+
+### Topper's answers index
+
+[Topper's Copy by Hashin](https://topperscopy.hashin.me) and the community sources it draws on, including upsckata.com:
+the compilation of topper names, ranks, years, papers, institutes and links, snapshot 2026-12-22,
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Input `copies.csv` SHA-256:
+`e61126fe101cb4ec9f055265157597d4a60d7c1b135591ba9b52f6df34b98a70`. That file is packaged
+unchanged, and of `toppers.csv` only the name, rank and year. The app tidies names, corrects years against UPSC's lists
+and adds link states from the index's own check of 2026-12-25 when it shows them. The PDFs belong to the institutes and
+toppers. They are linked, never bundled, downloaded or rehosted. Ranks come from UPSC's published lists, 2017 to 2025
+(upsc.gov.in, static.pib.gov.in): only the name and rank of people the index names. No marks, roll numbers, categories
+or disability details. Rebuilt offline by `tools/toppers/build_data.py`; no new dependency.
