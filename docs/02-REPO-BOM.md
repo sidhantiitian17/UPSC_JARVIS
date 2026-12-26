@@ -155,6 +155,8 @@ PyYAML (MIT, already listed in G) is also used by the syllabus ontology loader (
 | `@ghostery/adblocker` 2.20.3 | MPL-2.0 | Focus Browser network matching only | npm view + package LICENSE; upstream filter lists have separate licences |
 | `@ghostery/adblocker-electron` 2.20.3 | MPL-2.0 | Ad blocking in the focus browser | Pulls `@ghostery/*` (MPL-2.0), `tldts-experimental` (MIT). Filter lists have their own licences |
 | `@mediapipe/tasks-vision` 1.5.0 | Apache-2.0 | On-device camera cues | Model files are downloaded separately; check each model card |
+| `three` 0.188.0 (`@types/three` for development) | MIT | The 3D panel room | npm package LICENSE; no dependency of its own. Loaded only when the room opens |
+| Panel pictures in `interview/room/lifelike` | Made for this app | Five invented people and their room | Made with FLUX.2 [klein] 4B (Apache-2.0 weights and model card, read 2026-12-26). MediaPipe Face Landmarker and MODNet (both Apache-2.0) measured them. None of the three ships. See the README there |
 
 Optional extras: `uv sync --extra audio --extra telegram`. A plain `uv sync` installs neither.
 
