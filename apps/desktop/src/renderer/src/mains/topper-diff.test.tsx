@@ -68,3 +68,45 @@ it('gates upload on rights attestation and shows paragraph/word diff + saved ann
   expect(screen.getByLabelText(/Saved private annotation/)).toHaveValue('saved note')
   expect(screen.queryByText(/verified topper/i)).toBeNull()
 })
+
+it('reads a copy with local OCR as an unsaved suggestion, saving only on explicit press', async () => {
+  const calls: { method: string; path: string; body?: unknown }[] = []
+  const api = vi.fn(async (req: { method: string; path: string; body?: unknown }) => {
+    calls.push(req)
+    if (req.method === 'GET')
+      return {
+        status: 200,
+        body: { copies: [{ ...copy, kind: 'png', has_reference_text: false }] }
+      }
+    if (req.path.endsWith('/ocr-preview'))
+      return {
+        status: 200,
+        body: {
+          copy_id: 3,
+          text: 'Trust builds federalism.',
+          status: 'machine-suggestion',
+          limitations: 'Local OCR machine suggestion, correct before saving.'
+        }
+      }
+    return { status: 200, body: { ...copy, has_reference_text: true } }
+  })
+  ;(window as unknown as { jarvis: unknown }).jarvis = { api }
+  const user = userEvent.setup()
+  render(<TopperDiff attempt={{ id: 12, revision: 2, status: 'submitted' }} />)
+  await user.click(screen.getByRole('button', { name: /Topper diff/ }))
+  await user.click(await screen.findByRole('button', { name: /Read this copy with local OCR/ }))
+  const box = await screen.findByLabelText(/Corrected reference text/)
+  expect(box).toHaveValue('Trust builds federalism.')
+  expect(screen.getByText(/machine suggestion, correct before saving/i)).toBeTruthy()
+  expect(calls.some((c) => c.method === 'PUT')).toBe(false)
+  await user.clear(box)
+  await user.type(box, 'Trust builds federalism and dialogue.')
+  expect(calls.some((c) => c.method === 'PUT')).toBe(false)
+  await user.click(screen.getByRole('button', { name: /Save corrected text/ }))
+  const put = calls.find((c) => c.method === 'PUT')
+  expect(put?.path).toBe('/mains/topper-copies/3/reference-text')
+  expect(put?.body).toEqual({
+    reference_text: 'Trust builds federalism and dialogue.',
+    confirm: true
+  })
+})

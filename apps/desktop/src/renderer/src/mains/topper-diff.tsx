@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { api, type TopperCopy, type TopperDiff } from '../api/client'
+import { api, type TopperCopy, type TopperDiff, type TopperOcrSuggestion } from '../api/client'
 import { Button } from '../components/ui/button'
 import type { Attempt } from './attempt-forms'
 
@@ -29,6 +29,8 @@ export function TopperDiff({
   const [diff, setDiff] = useState<TopperDiff | null>(null)
   const [annotation, setAnnotation] = useState('')
   const [selected, setSelected] = useState<number | null>(null)
+  const [ocrCopyId, setOcrCopyId] = useState<number | null>(null)
+  const [ocrText, setOcrText] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -138,7 +140,7 @@ export function TopperDiff({
             />
           </label>
           <label className="block text-sm">
-            Your transcript (needed to diff an image; optional for PDF)
+            Your transcript (optional; an uploaded copy can also be read with local OCR below)
             <textarea
               rows={3}
               maxLength={16000}
@@ -181,6 +183,24 @@ export function TopperDiff({
                     disabled={busy}
                     onClick={() =>
                       void run(async () => {
+                        const suggestion = await api<TopperOcrSuggestion>(
+                          'POST',
+                          `/mains/topper-copies/${copy.id}/ocr-preview`
+                        )
+                        setSelected(copy.id)
+                        setOcrCopyId(copy.id)
+                        setOcrText(suggestion.text)
+                      })
+                    }
+                  >
+                    Read this copy with local OCR
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () => {
                         await api('DELETE', `/mains/topper-copies/${copy.id}`)
                         if (selected === copy.id) setDiff(null)
                         await refresh()
@@ -193,6 +213,42 @@ export function TopperDiff({
               </li>
             ))}
           </ul>
+          {ocrCopyId !== null && (
+            <div className="space-y-2">
+              <p className="text-sm text-muted">
+                Local OCR machine suggestion, correct before saving. Nothing is saved until you
+                press Save corrected text.
+              </p>
+              <label className="block text-sm">
+                Corrected reference text
+                <textarea
+                  rows={6}
+                  maxLength={16000}
+                  className="mt-1 block w-full rounded-lg border border-line bg-surface-2 p-2 text-sm"
+                  value={ocrText}
+                  onChange={(e) => setOcrText(e.target.value)}
+                />
+              </label>
+              <Button
+                type="button"
+                variant="primary"
+                disabled={busy || !ocrText.trim()}
+                onClick={() =>
+                  void run(async () => {
+                    await api('PUT', `/mains/topper-copies/${ocrCopyId}/reference-text`, {
+                      reference_text: ocrText,
+                      confirm: true
+                    })
+                    setOcrCopyId(null)
+                    setOcrText('')
+                    await refresh()
+                  })
+                }
+              >
+                Save corrected text
+              </Button>
+            </div>
+          )}
           {diff && (
             <div className="space-y-2">
               <p className="text-xs text-muted">{diff.note}</p>
@@ -202,9 +258,16 @@ export function TopperDiff({
                 {diff.counts.reference_only_words} reference-only words
               </p>
               <p className="text-xs text-muted">
-                Legend: <ins className="bg-emerald-200 px-0.5 font-semibold text-emerald-950 no-underline dark:bg-emerald-800 dark:text-emerald-50">added in the reference</ins>{' '}
-                <del className="bg-red-200 px-0.5 text-red-950 dark:bg-red-900 dark:text-red-50">only in yours</del>{' '}
-                <mark className="bg-amber-300 px-0.5 text-amber-950 dark:bg-amber-600 dark:text-amber-50">changed wording</mark>
+                Legend:{' '}
+                <ins className="bg-emerald-200 px-0.5 font-semibold text-emerald-950 no-underline dark:bg-emerald-800 dark:text-emerald-50">
+                  added in the reference
+                </ins>{' '}
+                <del className="bg-red-200 px-0.5 text-red-950 dark:bg-red-900 dark:text-red-50">
+                  only in yours
+                </del>{' '}
+                <mark className="bg-amber-300 px-0.5 text-amber-950 dark:bg-amber-600 dark:text-amber-50">
+                  changed wording
+                </mark>
               </p>
               {diff.paragraphs.map((p, i) => (
                 <article key={i} className="border-t border-line pt-2 text-sm">
@@ -214,13 +277,26 @@ export function TopperDiff({
                       op.op === 'equal' ? (
                         <span key={j}>{op.text} </span>
                       ) : op.op === 'insert' ? (
-                        <ins key={j} className="bg-emerald-200 px-0.5 font-semibold text-emerald-950 no-underline dark:bg-emerald-800 dark:text-emerald-50">
+                        <ins
+                          key={j}
+                          className="bg-emerald-200 px-0.5 font-semibold text-emerald-950 no-underline dark:bg-emerald-800 dark:text-emerald-50"
+                        >
                           {op.text}{' '}
                         </ins>
                       ) : op.op === 'delete' ? (
-                        <del key={j} className="bg-red-200 px-0.5 text-red-950 dark:bg-red-900 dark:text-red-50">{op.text} </del>
+                        <del
+                          key={j}
+                          className="bg-red-200 px-0.5 text-red-950 dark:bg-red-900 dark:text-red-50"
+                        >
+                          {op.text}{' '}
+                        </del>
                       ) : (
-                        <mark key={j} className="bg-amber-300 px-0.5 text-amber-950 dark:bg-amber-600 dark:text-amber-50">{op.text} </mark>
+                        <mark
+                          key={j}
+                          className="bg-amber-300 px-0.5 text-amber-950 dark:bg-amber-600 dark:text-amber-50"
+                        >
+                          {op.text}{' '}
+                        </mark>
                       )
                     )}
                   </p>
