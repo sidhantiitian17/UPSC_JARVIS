@@ -104,6 +104,16 @@ def test_a_subject_finds_the_book_of_a_topic_under_it(app):
     assert tick(app)["suggestions"][0]["args"]["document_id"] == book
 
 
+def test_the_mains_book_counts_for_the_prelims_subject_and_the_name_is_short(app):
+    topic, _ = nodes(app)
+    app.state.conn.execute("insert into syllabus_node(id,title,kind) values ('other.polity','x','subject')")
+    book = studied(app, 1, node=topic)
+    plan(app, ("study", "other.polity", 50, None, "Indian Polity: Constitution, rights"))
+    wake = tick(app)
+    assert wake["text"] == "Abhi ka ek kaam: Indian Polity, 50 minute."
+    assert wake["suggestions"][0]["args"]["document_id"] == book
+
+
 def test_another_choice_is_not_a_new_suggestion(app):
     plan(
         app, ("study", "a", 50, None, "One"), ("study", "b", 40, None, "Two"), ("study", "a", 50, None, "One")

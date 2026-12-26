@@ -8,7 +8,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime, timedelta
 
-from jarvis.brain.agent.moments import Button, Found, Here
+from jarvis.brain.agent.moments import Button, Found, Here, short
 from jarvis.coverage.service import dashboard_today
 from jarvis.planner import next_study
 from jarvis.planner.service import planner_status
@@ -82,7 +82,7 @@ def _from_plan(here: Here) -> list[Found]:
             if topic in seen:
                 continue
             seen.add(topic)
-            text = here.tell("next.study", topic=topic, minutes=block["minutes"])
+            text = here.tell("next.study", topic=short(topic), minutes=block["minutes"])
             node = block.get("node_id") or block["subject_id"]
             out.append(
                 Found(
@@ -101,7 +101,7 @@ def _from_signals(here: Here) -> list[Found]:
     for item in next_study.snapshot(here.conn, here.now, roster=roster).suggestions:
         if item.kind in WHY:
             why = here.tell(WHY[item.kind], count=item.data.get("below_target"))
-            text = here.tell("next.topic", topic=item.title)
+            text = here.tell("next.topic", topic=short(item.title))
             out.append(Found(text=text, why=why, buttons=_buttons(here, item.node_id, None)))
     return out
 

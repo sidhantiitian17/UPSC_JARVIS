@@ -46,6 +46,11 @@ class Here:
         return say(key, self.config.language, **values)
 
 
+def short(title: str) -> str:
+    """Syllabus titles list their contents after a colon; one line to the owner needs only the name."""
+    return title.partition(":")[0].strip()
+
+
 @dataclass(frozen=True)
 class Button:
     action: str
