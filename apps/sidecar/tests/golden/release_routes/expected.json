@@ -1,0 +1,92 @@
+{
+  "release-oracle-ask-accepted": {
+    "outcome": "accepted",
+    "status": "answered",
+    "dropped": 0,
+    "citations": [
+      {
+        "text": "The Alder irrigation board installed 26 water meters for farm canals in spring.",
+        "quote": "The Alder irrigation board installed 26 water meters for farm canals in spring.",
+        "book": "Invented Alder Reader",
+        "page": 2,
+        "paragraph": 1
+      }
+    ]
+  },
+  "release-oracle-ask-wrong_fact": {
+    "outcome": "wrong_fact",
+    "status": "passages",
+    "dropped": 1,
+    "citations": [],
+    "notice": "not shown"
+  },
+  "release-oracle-ask-wrong_source": {
+    "outcome": "wrong_source",
+    "status": "passages",
+    "dropped": 1,
+    "citations": [],
+    "notice": "not shown"
+  },
+  "release-oracle-ask-abstained": {
+    "outcome": "abstained",
+    "status": "passages",
+    "dropped": 0,
+    "citations": [],
+    "notice": "no direct answer"
+  },
+  "release-oracle-ca_digest-accepted": {
+    "outcome": "accepted",
+    "lines_by_headline": {
+      "Alder water board announces river irrigation metering": [
+        {
+          "text": "The Alder irrigation board installed 26 water meters for farm canals in spring.",
+          "quote": "The Alder irrigation board installed 26 water meters for farm canals in spring."
+        }
+      ],
+      "Birch dam authority upgrades agricultural distribution": []
+    }
+  },
+  "release-oracle-ca_digest-wrong_fact": {
+    "outcome": "wrong_fact",
+    "lines_by_headline": {
+      "Alder water board announces river irrigation metering": [],
+      "Birch dam authority upgrades agricultural distribution": []
+    }
+  },
+  "release-oracle-ca_digest-wrong_source": {
+    "outcome": "wrong_source",
+    "lines_by_headline": {
+      "Alder water board announces river irrigation metering": [],
+      "Birch dam authority upgrades agricultural distribution": []
+    }
+  },
+  "release-oracle-ca_digest-abstained": {
+    "outcome": "abstained",
+    "lines_by_headline": {
+      "Alder water board announces river irrigation metering": [],
+      "Birch dam authority upgrades agricultural distribution": []
+    }
+  },
+  "release-oracle-ca_quiz-accepted": {
+    "outcome": "accepted",
+    "ai": {
+      "stem": "Fill in the blank: The Alder irrigation board installed _____ water meters for farm canals in spring.",
+      "answer": "26",
+      "quote": "The Alder irrigation board installed 26 water meters for farm canals in spring.",
+      "headline": "Alder water board announces river irrigation metering",
+      "correct": true
+    }
+  },
+  "release-oracle-ca_quiz-wrong_fact": {
+    "outcome": "wrong_fact",
+    "ai": null
+  },
+  "release-oracle-ca_quiz-wrong_source": {
+    "outcome": "wrong_source",
+    "ai": null
+  },
+  "release-oracle-ca_quiz-abstained": {
+    "outcome": "abstained",
+    "ai": null
+  }
+}
