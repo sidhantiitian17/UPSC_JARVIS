@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LibraryScreen } from './library-screen'
+import { LocaleProvider } from '../i18n/locale-context'
 
 const DOC = {
   id: 1,
@@ -85,6 +86,98 @@ describe('Library screen', () => {
     expect(within(list).getByText(/340 chunks/)).toBeInTheDocument()
   })
 
+  it('distinguishes unknown page count from a known zero in both languages without changing titles', async () => {
+    const title = 'Original संविधानBookTitle'.repeat(12)
+    const { api } = setup({
+      docs: [
+        { ...DOC, title, page_count: null },
+        { ...DOC, id: 2, title: 'Zero', page_count: 0 }
+      ]
+    })
+    const view = render(
+      <LocaleProvider locale="en">
+        <LibraryScreen />
+      </LocaleProvider>
+    )
+    expect(await screen.findByText('Page count unknown · 340 chunks')).toBeInTheDocument()
+    expect(screen.getByText('0 pages · 340 chunks')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: `Open ${title}` })).toHaveTextContent(title)
+    const requestCount = api.mock.calls.filter(([r]) => r.path === '/library/documents').length
+    view.rerender(
+      <LocaleProvider locale="hi">
+        <LibraryScreen />
+      </LocaleProvider>
+    )
+    expect(screen.getByText('पृष्ठों की संख्या अज्ञात · 340 हिस्से')).toBeInTheDocument()
+    expect(screen.getByText('0 पृष्ठ · 340 हिस्से')).toBeInTheDocument()
+    const titleButton = screen.getByRole('button', { name: `${title} खोलें` })
+    expect(titleButton).toHaveTextContent(title)
+    // Structural wrapping guard; jsdom does not measure pixel layout.
+    expect(titleButton).toHaveClass('min-w-0', 'max-w-full', 'wrap-anywhere')
+    view.rerender(
+      <LocaleProvider locale="en">
+        <LibraryScreen />
+      </LocaleProvider>
+    )
+    expect(screen.getByText('Page count unknown · 340 chunks')).toBeInTheDocument()
+    expect(screen.getByText('0 pages · 340 chunks')).toBeInTheDocument()
+    expect(api.mock.calls.filter(([r]) => r.path === '/library/documents')).toHaveLength(
+      requestCount
+    )
+  })
+
+  it('re-renders an unknown-page import notice across language changes without repeating import', async () => {
+    const { api } = setup({
+      add: {
+        status: 200,
+        body: { ...DOC, title: 'Original book', page_count: null, duplicate: false, warning: null }
+      }
+    })
+    const view = render(
+      <LocaleProvider locale="en">
+        <LibraryScreen />
+      </LocaleProvider>
+    )
+    await userEvent.click(await screen.findByRole('button', { name: /add pdf/i }))
+    expect(
+      await screen.findByText('Added “Original book” (page count unknown, 340 chunks).')
+    ).toBeInTheDocument()
+    view.rerender(
+      <LocaleProvider locale="hi">
+        <LibraryScreen />
+      </LocaleProvider>
+    )
+    expect(
+      screen.getByText('“Original book” जोड़ी गई (पृष्ठों की संख्या अज्ञात, 340 हिस्से)।')
+    ).toBeInTheDocument()
+    view.rerender(
+      <LocaleProvider locale="en">
+        <LibraryScreen />
+      </LocaleProvider>
+    )
+    expect(
+      screen.getByText('Added “Original book” (page count unknown, 340 chunks).')
+    ).toBeInTheDocument()
+    expect(
+      api.mock.calls.filter(([r]) => r.method === 'POST' && r.path === '/library/documents')
+    ).toHaveLength(1)
+  })
+
+  it('keeps actual zero in a known-page import notice', async () => {
+    setup({
+      add: { status: 200, body: { ...DOC, page_count: 0, duplicate: false, warning: null } }
+    })
+    render(
+      <LocaleProvider locale="hi">
+        <LibraryScreen />
+      </LocaleProvider>
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'PDF जोड़ें' }))
+    expect(
+      await screen.findByText('“Laxmikanth Polity” जोड़ी गई (0 पृष्ठ, 340 हिस्से)।')
+    ).toBeInTheDocument()
+  })
+
   it('adds the picked PDF through the sidecar and refreshes the list', async () => {
     const { api, pickPdf } = setup({ docs: [] })
     render(<LibraryScreen />)
@@ -130,9 +223,25 @@ describe('Library screen', () => {
 
   it('shows the sidecar message when a file is refused', async () => {
     setup({ docs: [], add: { status: 422, body: { detail: 'Only PDF files can be added.' } } })
-    render(<LibraryScreen />)
+    const view = render(
+      <LocaleProvider locale="en">
+        <LibraryScreen />
+      </LocaleProvider>
+    )
     await userEvent.click(await screen.findByRole('button', { name: /add pdf/i }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Only PDF files can be added.')
+    view.rerender(
+      <LocaleProvider locale="hi">
+        <LibraryScreen />
+      </LocaleProvider>
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent('Only PDF files can be added.')
+    view.rerender(
+      <LocaleProvider locale="en">
+        <LibraryScreen />
+      </LocaleProvider>
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent('Only PDF files can be added.')
   })
 
   it('searches the library and shows page and text of each hit', async () => {
@@ -149,7 +258,11 @@ describe('Library screen', () => {
         }
       ]
     })
-    render(<LibraryScreen />)
+    const view = render(
+      <LocaleProvider locale="en">
+        <LibraryScreen />
+      </LocaleProvider>
+    )
     await userEvent.type(
       await screen.findByRole('searchbox', { name: /search library/i }),
       'equality{enter}'
@@ -160,6 +273,22 @@ describe('Library screen', () => {
     expect(
       screen.getByText(/Laxmikanth Polity/, { selector: '[data-testid="hit-doc"]' })
     ).toBeInTheDocument()
+    view.rerender(
+      <LocaleProvider locale="hi">
+        <LibraryScreen />
+      </LocaleProvider>
+    )
+    expect(screen.getByRole('heading', { name: 'अध्ययन' })).toBeInTheDocument()
+    expect(screen.getByText('Article 14 guarantees equality.')).toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: 'पुस्तकालय में खोजें' })).toHaveValue('equality')
+    expect(screen.getByText(/पृष्ठ 42/)).toBeInTheDocument()
+    view.rerender(
+      <LocaleProvider locale="en">
+        <LibraryScreen />
+      </LocaleProvider>
+    )
+    expect(screen.getByText('Article 14 guarantees equality.')).toBeInTheDocument()
+    expect(screen.getByText(/page 42/i)).toBeInTheDocument()
   })
 
   it('opens the reader for a document and returns to the list', async () => {

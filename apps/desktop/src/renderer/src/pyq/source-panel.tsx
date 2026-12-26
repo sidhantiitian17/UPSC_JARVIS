@@ -15,7 +15,18 @@ import { Card } from '../components/ui/card'
 import { useGate } from '../gate/gate-host'
 import { SplitView, type SplitQuestion } from '../reader/split-view/split-view'
 
-export function SourcePanel({ questionId }: { questionId: string }): React.JSX.Element {
+export function SourcePanel({ questionId }: { questionId: string }): React.JSX.Element | null {
+  const { annotationsLocked, privacyPending, privacyUncertain, privacyRevision } = useGate()
+  if (annotationsLocked || privacyPending || privacyUncertain) return null
+  return (
+    <ActiveSourcePanel
+      key={JSON.stringify([privacyRevision, questionId])}
+      questionId={questionId}
+    />
+  )
+}
+
+function ActiveSourcePanel({ questionId }: { questionId: string }): React.JSX.Element {
   const [sources, setSources] = useState<PyqSources | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -78,6 +89,8 @@ export function SourcePanel({ questionId }: { questionId: string }): React.JSX.E
       setBusy(false)
     }
   }
+
+  const visualOpen = split !== null && split.comparison === comparison
 
   function passage(source: PyqSource, saved: boolean): React.JSX.Element {
     return (
@@ -154,7 +167,7 @@ export function SourcePanel({ questionId }: { questionId: string }): React.JSX.E
           No matching passages yet. Try adding a relevant PDF with selectable text in Study.
         </p>
       )}
-      {sources && sources.saved.length + sources.suggestions.length > 0 && (
+      {!visualOpen && sources && sources.saved.length + sources.suggestions.length > 0 && (
         <ul aria-label="Matched passages" className="flex flex-col gap-2">
           {sources.saved.map((source) => passage(source, true))}
           {sources.suggestions.map((source) => passage(source, false))}
@@ -189,7 +202,12 @@ export function SourcePanel({ questionId }: { questionId: string }): React.JSX.E
                 book_sha256: p.book_sha256
               }))}
               question={split.question}
-              onClose={() => setSplit(null)}
+              onClose={() => {
+                setSplit(null)
+                setComparison(null)
+                setSources(null)
+                setSelected([])
+              }}
             />
           ) : (
             <div>
@@ -198,31 +216,33 @@ export function SourcePanel({ questionId }: { questionId: string }): React.JSX.E
               </Button>
             </div>
           )}
-          <div
-            className={`grid gap-3 ${comparison.passages.length === 3 ? 'lg:grid-cols-3' : 'sm:grid-cols-2'}`}
-          >
-            {comparison.passages.map((p) => (
-              <Card key={p.chunk_id} className="flex min-w-0 flex-col gap-2">
-                <h5 className="font-semibold">
-                  {p.title} · Page {p.page}
-                </h5>
-                <p className="text-xs text-muted">
-                  Imported file fingerprint:{' '}
-                  <code title={p.book_sha256}>{p.book_sha256.slice(0, 12)}…</code>
-                </p>
-                <blockquote className="whitespace-pre-wrap border-l-2 border-line pl-3 text-sm">
-                  {p.text}
-                </blockquote>
-                <div className="mt-auto">
-                  <Button
-                    onClick={() => requestReader({ documentId: p.document_id, page: p.page })}
-                  >
-                    Open {p.title}, page {p.page}
-                  </Button>
-                </div>
-              </Card>
-            ))}
-          </div>
+          {split?.comparison !== comparison && (
+            <div
+              className={`grid gap-3 ${comparison.passages.length === 3 ? 'lg:grid-cols-3' : 'sm:grid-cols-2'}`}
+            >
+              {comparison.passages.map((p) => (
+                <Card key={p.chunk_id} className="flex min-w-0 flex-col gap-2">
+                  <h5 className="font-semibold">
+                    {p.title} · Page {p.page}
+                  </h5>
+                  <p className="text-xs text-muted">
+                    Imported file fingerprint:{' '}
+                    <code title={p.book_sha256}>{p.book_sha256.slice(0, 12)}…</code>
+                  </p>
+                  <blockquote className="whitespace-pre-wrap border-l-2 border-line pl-3 text-sm">
+                    {p.text}
+                  </blockquote>
+                  <div className="mt-auto">
+                    <Button
+                      onClick={() => requestReader({ documentId: p.document_id, page: p.page })}
+                    >
+                      Open {p.title}, page {p.page}
+                    </Button>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )}
         </section>
       )}
     </section>

@@ -18,10 +18,12 @@ const indiaDate = new Intl.DateTimeFormat('en-IN', {
 function ReviewEntry({
   item,
   busy,
+  frozen,
   onSave
 }: {
   item: Item
   busy: boolean
+  frozen: boolean
   onSave: (item: Item, review: Review) => void
 }): React.JSX.Element {
   const [note, setNote] = useState(item.note)
@@ -47,6 +49,14 @@ function ReviewEntry({
           Relevance {item.relevance} of 4 · {item.reason}
         </p>
       )}
+      {item.snapshot && (
+        <p className="mt-1 break-words text-xs text-muted">
+          {item.snapshot.topic}
+          {item.snapshot.keywords.length > 0 &&
+            ` · ${item.snapshot.keywords.map((keyword) => keyword.text).join(' · ')}`}
+        </p>
+      )}
+      {!frozen && (
       <details className="mt-2">
         <summary className="cursor-pointer text-sm">Review this item</summary>
         <form
@@ -102,6 +112,7 @@ function ReviewEntry({
           </div>
         </form>
       </details>
+      )}
     </li>
   )
 }
@@ -166,6 +177,7 @@ export function ReadingPanel({
     void update(() =>
       api<ReadingWindow>('POST', READING, {
         day: day || null,
+        newspaper_mode: true,
         ...(snapshot
           ? { replace_session_id: snapshot.id, replace_revision: snapshot.revision }
           : {})
@@ -201,8 +213,8 @@ export function ReadingPanel({
         <div>
           <h2 className="text-lg font-semibold">35-minute reading window</h2>
           <p className="mt-1 text-sm text-muted">
-            Read selected saved headlines yourself. The clock keeps running after you close the app.
-            Opening an item uses its publisher link; nothing is fetched automatically.
+            New windows include at most 15 useful stories (relevance 2 or more), then a hard stop at 35 minutes. Older saved windows keep their items.
+            Opening an item uses its official link; nothing is fetched automatically.
           </p>
         </div>
         {ready && !snapshot && (
@@ -237,6 +249,8 @@ export function ReadingPanel({
           )}
           <p className="mt-1 text-sm text-muted">
             {snapshot.reviewed_count} of {snapshot.item_count} explicitly reviewed
+            {!running &&
+              ` · ${snapshot.item_count - snapshot.reviewed_count} skipped — this window is frozen; start a new one to continue`}
           </p>
           <p className="mt-1 text-xs text-muted">
             Your private review checkmarks, notes and eligible current topic receipts are saved. The
@@ -322,6 +336,7 @@ export function ReadingPanel({
                 key={`${snapshot.id}-${item.source_id}-${item.url}`}
                 item={item}
                 busy={busy}
+                frozen={!running}
                 onSave={reviewed}
               />
             ))}

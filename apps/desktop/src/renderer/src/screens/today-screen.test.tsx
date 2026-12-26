@@ -60,7 +60,11 @@ function setup(
       }
     if (req.path === '/gamification/progress')
       return progress ? { status: 200, body: progress } : { status: 404, body: null }
-    if (req.path === '/guard/status' || req.path === '/guard/bad-day')
+    if (
+      req.path === '/guard/status' ||
+      req.path === '/guard/bad-day' ||
+      req.path === '/guard/rest-day/ack'
+    )
       return guard ? { status: 200, body: guard } : { status: 404, body: null }
     if (req.path.endsWith('/rate'))
       return { status: 200, body: { card_id: 1, due: 'x', interval_days: 1 } }
@@ -96,6 +100,14 @@ const guardOf = (over: object = {}): object => ({
   bad_day: {
     today_active: false,
     note: 'Bad-day mode keeps your streak safe with a smaller goal.'
+  },
+  rest_day: {
+    suggested: false,
+    reason: null,
+    suggested_for: null,
+    acknowledged: false,
+    today_is_rest_day: false,
+    note: 'A rest day tomorrow can help you come back fresh. Rest is part of the plan.'
   },
   messages: [],
   ...over
@@ -212,6 +224,16 @@ describe('Today screen', () => {
     expect(screen.getByText('250 XP')).toBeInTheDocument()
   })
 
+  it('reports Focus debits separately from the retained historical award', async () => {
+    setup(dash(), [], prog({ legacy_xp_total: 39, xp_spent: 5, xp_total: 34 }))
+    renderToday()
+    expect(await screen.findByText('34 XP')).toBeInTheDocument()
+    expect(screen.getByText(/5 XP used for Focus overrides/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/before Focus overrides: 39 recorded historical XP/i)
+    ).toBeInTheDocument()
+  })
+
   it('shows level, XP towards the next level, streak and freezes, with honest wording', async () => {
     setup(dash({ verified_minutes_today: 40 }), [], prog())
     renderToday()
@@ -289,6 +311,59 @@ describe('Today screen', () => {
       path: '/guard/bad-day',
       body: { active: false }
     })
+  })
+
+  it('shows a rest-day suggestion and acknowledges it', async () => {
+    const api = setup(
+      dash(),
+      [],
+      prog(),
+      guardOf({
+        rest_day: {
+          suggested: true,
+          reason: 'heavy_stretch',
+          suggested_for: '2026-11-06',
+          acknowledged: false,
+          today_is_rest_day: false,
+          note: 'Several long days in a row. A rest day tomorrow can help you come back fresh.'
+        }
+      })
+    )
+    renderToday()
+    expect(await screen.findByText(/come back fresh/i)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /plan a rest day/i }))
+    expect(api).toHaveBeenCalledWith({
+      method: 'POST',
+      path: '/guard/rest-day/ack',
+      body: undefined
+    })
+  })
+
+  it('surfaces a rest-day acknowledgement failure instead of staying silent', async () => {
+    const api = setup(
+      dash(),
+      [],
+      prog(),
+      guardOf({
+        rest_day: {
+          suggested: true,
+          reason: 'heavy_stretch',
+          suggested_for: '2026-11-06',
+          acknowledged: false,
+          today_is_rest_day: false,
+          note: 'Several long days in a row. A rest day tomorrow can help you come back fresh.'
+        }
+      })
+    )
+    const original = api.getMockImplementation()
+    api.mockImplementation(async (req: { path: string }) =>
+      req.path === '/guard/rest-day/ack' ? { status: 500, body: null } : original?.(req)
+    )
+    renderToday()
+    await userEvent.click(await screen.findByRole('button', { name: /plan a rest day/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/rest day.*not saved|not saved/i)
+    // The suggestion is still there to retry.
+    expect(screen.getByRole('button', { name: /plan a rest day/i })).toBeVisible()
   })
 
   it('never makes guard buttons primary', async () => {

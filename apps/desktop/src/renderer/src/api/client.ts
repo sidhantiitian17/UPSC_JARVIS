@@ -15,16 +15,25 @@ export const startupRetry = { tries: 60, delayMs: 500 }
 const notReady = (res: { status: number; body: unknown }): boolean =>
   res.status === 503 && (res.body as { error?: string } | null)?.error === 'sidecar-not-ready'
 
+/** Sent after a request that may have changed saved data, so a notice on screen can check itself. */
+export const DATA_CHANGED = 'jarvis:data-changed'
+
 /** Calls the sidecar through the preload bridge (main adds the token). */
-export async function api<T>(method: ApiMethod, path: string, body?: unknown): Promise<T> {
+export async function api<T>(
+  method: ApiMethod,
+  path: string,
+  body?: unknown,
+  retryStartup = true
+): Promise<T> {
   let res = await window.jarvis.api({ method, path, body })
-  for (let i = 0; i < startupRetry.tries && notReady(res); i++) {
+  for (let i = 0; retryStartup && i < startupRetry.tries && notReady(res); i++) {
     const engine = await window.jarvis.status?.().catch(() => null)
     if (engine?.error && !engine.ready) break
     await new Promise((r) => setTimeout(r, startupRetry.delayMs))
     res = await window.jarvis.api({ method, path, body })
   }
   if (res.status < 200 || res.status >= 300) throw new ApiError(res.status, res.body)
+  if (method !== 'GET') window.dispatchEvent(new Event(DATA_CHANGED))
   return res.body as T
 }
 
@@ -32,10 +41,36 @@ export const getHealth = (): Promise<components['schemas']['Health']> => api('GE
 
 type Schemas = components['schemas']
 
-export type CsatStart = Schemas['CsatStartIn']
-export type CsatSession = Schemas['CsatSessionOut']
+export type CsatTopic =
+  Schemas['CsatStartIn']['topic'] | 'syllogisms' | 'number_series' | 'data_interpretation'
+export type CsatStart = { topic: CsatTopic; size: 5 | 10 }
+export type CsatSession = Omit<Schemas['CsatSessionOut'], 'topic' | 'items'> & {
+  topic: CsatTopic
+  items: Array<Omit<Schemas['CsatItemOut'], 'topic'> & { topic: CsatTopic }>
+}
 export type CsatReceipt = Schemas['CsatReceiptOut']
 export type CsatChoice = Schemas['CsatChoiceIn']['choice']
+export type CsatHistory = {
+  entries: Array<{
+    session_id: string
+    topic: CsatTopic
+    size: 5 | 10
+    answered: number
+    correct: number
+    incorrect: number
+    accuracy_pct: number | null
+    completed: boolean
+  }>
+  by_topic: Array<{
+    topic: CsatTopic
+    sets: number
+    answered: number
+    correct: number
+    accuracy_pct: number | null
+  }>
+  note: string
+}
+export const getCsatHistory = (): Promise<CsatHistory> => api('GET', '/csat/history')
 export const getCurrentCsat = (): Promise<CsatSession | null> =>
   api('GET', '/csat/sessions/current')
 export const startCsat = (body: CsatStart): Promise<CsatSession> =>
@@ -59,6 +94,12 @@ export type VaultDashboard = Schemas['DashboardSnapshotOut']
 export const previewVaultDashboard = (): Promise<VaultDashboard> => api('GET', '/vault/dashboard')
 export const saveVaultDashboard = (revision: string): Promise<Schemas['SaveDashboardOut']> =>
   api('POST', '/vault/dashboard', { revision })
+export type LiveVaultDashboard = Schemas['LiveDashboardOut']
+export const previewLiveVaultDashboard = (): Promise<LiveVaultDashboard> =>
+  api('GET', '/vault/dashboard/live')
+export const saveLiveVaultDashboard = (
+  revision: string
+): Promise<Schemas['SaveLiveDashboardOut']> => api('POST', '/vault/dashboard/live', { revision })
 
 export const getSyllabusTree = (): Promise<SyllabusNode[]> => api('GET', '/syllabus/tree')
 export const reloadSyllabus = (): Promise<Schemas['ReloadOut']> => api('POST', '/syllabus/reload')
@@ -126,8 +167,17 @@ export const getAwaitingGate = (): Promise<StudySession | null> =>
 
 export type ReviewCard = Schemas['ReviewCard']
 export type ReviewStats = Schemas['ReviewStats']
+export const getShutdownQueue = (): Promise<ReviewCard[]> => api('GET', '/review/shutdown')
 export const getReviewQueue = (): Promise<ReviewCard[]> => api('GET', '/review/queue')
 export const getReviewStats = (): Promise<ReviewStats> => api('GET', '/review/stats')
+export type WeeklyTest = Schemas['WeeklyTestOut']
+export const getWeeklyTest = (): Promise<WeeklyTest> => api('GET', '/review/weekly-test')
+export const saveWeeklyTestDraft = (
+  answers: { question_id: number; chosen_index: number }[]
+): Promise<WeeklyTest> => api('PUT', '/review/weekly-test/draft', { answers })
+export const submitWeeklyTest = (
+  answers: { question_id: number; chosen_index: number }[]
+): Promise<WeeklyTest> => api('POST', '/review/weekly-test/submit', { answers })
 export type ReviewPreview = { answer_index: number; explanation: string; source_quote: string }
 export type ReviewAnswer = ReviewPreview & {
   chosen_index: number
@@ -138,45 +188,94 @@ export const answerReviewCard = (
   cardId: number,
   chosenIndex: number,
   revision: string,
-  resume = false
+  resume = false,
+  firstResponseOnly = false
 ): Promise<ReviewAnswer> =>
-  api('POST', `/review/cards/${cardId}/answer`, {
-    chosen_index: chosenIndex,
-    revision,
-    ...(resume ? { resume: true } : {})
-  })
+  api(
+    'POST',
+    `/review/cards/${cardId}/answer`,
+    {
+      chosen_index: chosenIndex,
+      revision,
+      ...(resume ? { resume: true } : {}),
+      ...(firstResponseOnly ? { first_response_only: true } : {})
+    },
+    !firstResponseOnly
+  )
 export const revealReviewPreview = (cardId: number, revision: string): Promise<ReviewPreview> =>
   api('GET', `/review/cards/${cardId}/preview?revision=${encodeURIComponent(revision)}`)
 export const rateReviewCard = (
   cardId: number,
   rating: 1 | 2 | 3 | 4,
   revision: string,
-  answerReceipt: string
+  answerReceipt: string,
+  firstResponseOnly = false
 ): Promise<Schemas['RateOut']> =>
-  api('POST', `/review/cards/${cardId}/rate`, { rating, revision, answer_receipt: answerReceipt })
+  api(
+    'POST',
+    `/review/cards/${cardId}/rate`,
+    {
+      rating,
+      revision,
+      answer_receipt: answerReceipt,
+      ...(firstResponseOnly ? { first_response_only: true } : {})
+    },
+    !firstResponseOnly
+  )
 
 export type NodeCoverage = Schemas['NodeCoverage']
 export type TodayDashboard = Schemas['TodayOut']
 export const getCoverage = (): Promise<NodeCoverage[]> => api('GET', '/coverage/nodes')
 export const getToday = (): Promise<TodayDashboard> => api('GET', '/dashboard/today')
 
-export type GameProgress = Schemas['ProgressOut']
+export type GameProgress = Schemas['ProgressOut'] & { xp_spent?: number }
 export const getProgress = (): Promise<GameProgress> => api('GET', '/gamification/progress')
 
 export type GuardStatus = Schemas['GuardOut']
 export const getGuard = (): Promise<GuardStatus> => api('GET', '/guard/status')
 export const setBadDay = (active: boolean): Promise<GuardStatus> =>
   api('PUT', '/guard/bad-day', { active })
+export const ackRestDay = (): Promise<GuardStatus> => api('POST', '/guard/rest-day/ack')
 
 export type DayPlan = Schemas['DailyPreview']
 export type PlannerStatus = Schemas['StatusOut']
-export const makePlan = (free_hours: number): Promise<DayPlan> =>
-  api('POST', '/planner/plan', { free_hours })
+export const makePlan = (free_hours: number, weak_subject?: string): Promise<DayPlan> =>
+  api('POST', '/planner/plan', { free_hours, ...(weak_subject && { weak_subject }) })
 export const commitPlan = (body: Schemas['CommitIn']): Promise<Schemas['Committed']> =>
   api('POST', '/planner/commit', body)
 export const getPlannerStatus = (): Promise<PlannerStatus> => api('GET', '/planner/status')
 
-export type Truth = Schemas['TruthOut']
+export type TruthRetainedDay = {
+  date: string
+  verified_minutes: number
+  retained_minutes: number
+}
+export type TruthRetained = {
+  days: TruthRetainedDay[]
+  verified_minutes: number
+  retained_minutes: number
+  retention_share_pct: number | null
+  avg_daily_retained_minutes: number
+}
+export type TruthRiskNode = {
+  node_id: string | null
+  title: string
+  cards: number
+  due_now: number
+  below_target: number
+  mean_retrievability_pct: number | null
+}
+export type TruthForgettingRisk = {
+  total_cards: number
+  due_now: number
+  below_target: number
+  target_retention_pct: number
+  at_risk_nodes: TruthRiskNode[]
+}
+export type Truth = Schemas['TruthOut'] & {
+  retained: TruthRetained
+  forgetting_risk: TruthForgettingRisk
+}
 export const getTruth = (): Promise<Truth> => api('GET', '/insights/truth')
 
 export type PrivacySummary = Schemas['PrivacyOut']
@@ -185,7 +284,7 @@ export const deletePrivacyCategory = (id: string): Promise<PrivacySummary> =>
   api('DELETE', `/privacy/${id}?confirm=yes`)
 
 export type FocusSummary = Schemas['FocusSummaryOut']
-export const getFocusSummary = (): Promise<FocusSummary> => api('GET', '/focus/summary?days=7')
+export const getFocusSummary = (): Promise<FocusSummary> => api('GET', '/focus/summary?days=14')
 
 export type PyqPaper = Schemas['PaperOut']
 export type PyqQuestion = Schemas['PyqOut']
@@ -228,6 +327,7 @@ export type PyqPracticeInsights = Schemas['PracticeInsightsOut']
 export type PyqSectionalRun = Schemas['SectionalRunOut']
 export type PyqSectionalTopic = Schemas['SectionalTopicOut']
 export type PyqSectionalStart = Schemas['SectionalStartIn']
+export type PyqSectionalAggregate = Schemas['SectionalAggregateOut']
 export type PyqBouncer = Schemas['BouncerOut']
 export type PyqBouncerMark = Schemas['BouncerMarkOut']
 export type ThreePassPlan = Schemas['ThreePassPlanOut']
@@ -291,6 +391,8 @@ export const getActiveSectional = (): Promise<PyqSectionalRun | null> =>
   api('GET', '/pyq/sectional/active')
 export const getLatestSectional = (): Promise<PyqSectionalRun | null> =>
   api('GET', '/pyq/sectional/latest')
+export const getSectionalAggregate = (): Promise<PyqSectionalAggregate> =>
+  api('GET', '/pyq/sectional/aggregate')
 export const startSectional = (body: PyqSectionalStart): Promise<PyqSectionalRun> =>
   api('POST', '/pyq/sectional', body)
 export const chooseSectional = (
@@ -311,6 +413,50 @@ export const removePyqBouncer = (id: string): Promise<PyqBouncerMark> =>
   api('DELETE', pyqBouncerPath(id))
 export const startPyqBouncer = (id: string): Promise<PyqPractice> =>
   api('POST', `${pyqBouncerPath(id)}/practice`)
+// M6.10/M6.14 trainers. Manual types until packages/shared gen:api is re-run.
+export type PyqBouncerSuggestion = {
+  question_id: string
+  stem: string
+  year: number
+  number: number
+  page: number | null
+  score: number
+  reasons: string[]
+}
+export const getPyqBouncerSuggestions = (): Promise<PyqBouncerSuggestion[]> =>
+  api('GET', '/pyq/bouncers/suggestions')
+export type StatementRound = {
+  available: boolean
+  reason: string | null
+  label: string
+  pyq: { question_id: string; year: number; number: number; page: number | null; stem: string } | null
+  statements: string[]
+  choices: number[]
+  fingerprint: string | null
+  variant: number
+}
+export type StatementReceipt = {
+  outcome: 'correct' | 'incorrect' | 'skipped'
+  chosen_count: number | null
+  correct_count: number
+  verdicts: {
+    statement: string
+    truth: boolean
+    mark: boolean | null
+    mark_correct: boolean | null
+    source: { title: string; page: number; chunk_id: number; book_sha256: string; line: string }
+  }[]
+  label: string
+}
+export const getStatementRound = (variant = 0): Promise<StatementRound> =>
+  api('GET', `/pyq/statement-trainer?variant=${variant}`)
+export const checkStatementRound = (body: {
+  pyq_id: string
+  fingerprint: string
+  chosen_count: number | null
+  marks: (boolean | null)[]
+  variant: number
+}): Promise<StatementReceipt> => api('POST', '/pyq/statement-trainer/check', body)
 export const startPyqDrill = (id: string): Promise<PyqDrill> =>
   api('POST', `/pyq/questions/${encodeURIComponent(id)}/drill`)
 export const syncPyqDrill = (id: string, continue_to_notes = false): Promise<PyqDrill> =>
@@ -374,3 +520,6 @@ export const deletePyqNotebook = (entry: PyqNotebookEntry): Promise<Schemas['Not
     'DELETE',
     `${notebookPath(entry.question_id)}/${encodeURIComponent(entry.revision)}?token=${encodeURIComponent(entry.token)}`
   )
+
+export type TopperCopy = Schemas['CopyOut']
+export type TopperDiff = Schemas['DiffOut']

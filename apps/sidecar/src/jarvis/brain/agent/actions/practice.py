@@ -128,6 +128,7 @@ def register(registry: Registry) -> None:
             PyqOpen,
             _open,
             ui_only=True,
+            only_opens=True,
         ),
         Action(
             "mains.start",

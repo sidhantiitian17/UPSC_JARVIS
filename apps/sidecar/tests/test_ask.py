@@ -1,5 +1,6 @@
 """WU-P02-410: ask your own books (specs/ask-jarvis.feature). Every model is a script; nothing is sent."""
 
+import hashlib
 import json
 
 import pytest
@@ -108,6 +109,56 @@ def test_best_passage_has_book_page_and_paragraph(app):
     assert all(p["title"] != "Geography Reader" for p in turn["passages"])
 
 
+def test_native_citation_carries_exact_opening_identity_and_rechecks_on_click(app):
+    app.local_model()
+    app.script.replies = [reply(SPEAKER)]
+    turn = app.ask()
+    passage = turn["passages"][0]
+    ref = passage["citation"]
+    assert ref["document_id"] == passage["document_id"] == app.polity
+    assert ref["page"] == passage["page"] == 2
+    assert ref["ordinal"] + 1 == passage["paragraph"]
+    assert ref["quote"] == passage["text"]
+    assert turn["sentences"][0]["quote"] in ref["quote"]
+    assert len(ref["book_sha256"]) == 64
+    locator = {key: ref[key] for key in ("document_id", "chunk_id", "source_digest")}
+    assert app.call("POST", "/library/compare/recheck", locator) == ref
+    (app.tmp_path / "Polity Reader.pdf").write_bytes(make_pdf(["Replacement page", MONEY]))
+    app.call("POST", "/library/compare/recheck", locator, status=409)
+
+
+@pytest.mark.parametrize("change", ("page", "sha256", "char_start", "scanned"))
+def test_existing_answer_does_not_rebind_to_same_text_with_changed_source(app, change):
+    turn = app.ask()
+    changes = {
+        "page": "update chunk set page=3 where document_id=? and page=2",
+        "sha256": "update document set sha256=printf('%064d', 0) where id=?",
+        "char_start": "update chunk set char_start=char_start+1 where document_id=? and page=2",
+        "scanned": "update document set scanned=1 where id=?",
+    }
+    app.state.conn.execute(changes[change], (app.polity,))
+    (read,) = app.call("GET", f"/ask/chats/{turn['chat_id']}")["turns"]
+    assert not read["passages"] and not read["sentences"] and read["gone"] == 1
+
+
+def test_legacy_unbound_chat_does_not_mint_a_citation_on_reopen(app):
+    turn = app.ask()
+    conn = app.state.conn
+    row = conn.execute("select result_json from ask_turn where id=?", (turn["id"],)).fetchone()
+    saved = json.loads(row[0])
+    for passage in saved["passages"]:
+        passage.pop("source_digest", None)
+    conn.execute("update ask_turn set result_json=? where id=?", (json.dumps(saved), turn["id"]))
+    (read,) = app.call("GET", f"/ask/chats/{turn['chat_id']}")["turns"]
+    assert read["passages"][0]["citation"] is None
+
+
+def test_scanned_text_remains_readable_but_cannot_point_to_a_native_line(app):
+    app.state.conn.execute("update document set scanned=1 where id=?", (app.polity,))
+    passage = app.ask()["passages"][0]
+    assert passage["text"] and passage["text_source"] == "ocr" and passage["citation"] is None
+
+
 def test_a_question_the_books_do_not_cover(app):
     app.local_model()
     turn = app.ask("Who won the cricket world cup in 1983?")
@@ -159,13 +210,21 @@ def test_related_topics_and_headlines_are_listed_but_not_sent(app):
 # --- Without AI ---------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("off", [{"mode": "off"}, {"mode": "local", "offline": True}])
-def test_nothing_is_sent_while_ai_is_off(app, off):
+def test_nothing_is_sent_while_ai_is_off(app):
     app.local_model()
-    app.mode(**off)
+    app.mode(mode="off")
     turn = app.ask()
     assert turn["status"] == "passages" and turn["passages"] and turn["notice"]
     assert app.script.calls == []
+
+
+def test_offline_still_asks_the_local_model(app):
+    app.local_model()
+    app.mode(mode="local", offline=True)
+    app.script.replies = [reply(SPEAKER)]
+    turn = app.ask()
+    assert turn["status"] == "answered"
+    assert len(app.script.calls) == 1
 
 
 def test_no_model_still_gives_passages(app):
@@ -209,12 +268,12 @@ def test_no_supported_sentence_means_no_answer(app):
     assert "no direct answer" in app.ask()["notice"]
 
 
-def test_the_request_holds_only_the_question_and_passages(app):
+def test_the_request_holds_the_question_passages_and_context_pack(app):
     app.local_model()
     app.script.replies = [reply(SPEAKER)]
     app.ask()
     system, user = app.script.calls[0]
-    assert "data" in system.content and "Student profile" not in system.content
+    assert "data" in system.content and "Student profile" in system.content and "STUDENT:" in system.content
     data = json.loads(user.content)
     assert set(data) == {"question", "earlier", "passages"} and data["earlier"] == []
     assert data["passages"][0]["id"] == "S1" and "Speaker" in data["passages"][0]["text"]
@@ -331,11 +390,29 @@ def test_the_token_is_needed(app):
 
 def test_the_agent_asks_the_books_without_saving_a_chat(app):
     app.local_model()
+    # Even though a separate Study AI route is available, agent lookup must
+    # not use it. Keep the exact passage, relevant edition, and no-save gates.
     app.script.replies = [reply(SPEAKER)]
     turn = app.call("POST", "/agent/chat", {"message": "ask my books what is a money bill", "ui": {}})
     (step,) = turn["steps"]
+    edition = hashlib.sha256((app.tmp_path / "Polity Reader.pdf").read_bytes()).hexdigest()
     assert (step["action"], step["status"]) == ("library.ask", "done")
-    assert step["lines"] == [f"{SPEAKER[0]} (Polity Reader, page 2)"]
+    assert "local search only" in step["summary"].lower()
+    assert step["lines"] == [f"Book #{app.polity} Polity Reader, page 2 (edition sha256 {edition}): {MONEY}"]
+    assert "Godavari" not in json.dumps(step)
+    assert app.script.calls == [] and len(app.script.replies) == 1
+    assert app.call("GET", "/ask/chats")["chats"] == []
+
+
+def test_agent_book_lookup_refuses_a_replaced_pdf_edition(app):
+    app.local_model()
+    app.script.replies = [reply(SPEAKER)]
+    (app.tmp_path / "Polity Reader.pdf").write_bytes(make_pdf(["Replacement page", MONEY]))
+    turn = app.call("POST", "/agent/chat", {"message": "ask my books what is a money bill", "ui": {}})
+    (step,) = turn["steps"]
+    assert (step["action"], step["status"]) == ("library.ask", "done")
+    assert not step["lines"] and "edition" in step["summary"].lower()
+    assert app.script.calls == [] and len(app.script.replies) == 1
     assert app.call("GET", "/ask/chats")["chats"] == []
 
 

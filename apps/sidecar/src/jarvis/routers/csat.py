@@ -10,7 +10,18 @@ from pydantic import BaseModel, ConfigDict
 
 from jarvis.csat.sessions import SessionStore
 
-Topic = Literal["mixed", "percentages", "ratios", "work", "averages", "ordering", "reading"]
+Topic = Literal[
+    "mixed",
+    "percentages",
+    "ratios",
+    "work",
+    "averages",
+    "ordering",
+    "reading",
+    "syllogisms",
+    "number_series",
+    "data_interpretation",
+]
 Choice = Literal["a", "b", "c", "d"]
 
 
@@ -50,6 +61,31 @@ class CsatReceiptOut(BaseModel):
     worked_steps: list[str]
 
 
+class CsatHistoryEntryOut(BaseModel):
+    session_id: str
+    topic: Topic
+    size: Literal[5, 10]
+    answered: int
+    correct: int
+    incorrect: int
+    accuracy_pct: int | None
+    completed: bool
+
+
+class CsatTopicSummaryOut(BaseModel):
+    topic: Topic
+    sets: int
+    answered: int
+    correct: int
+    accuracy_pct: int | None
+
+
+class CsatHistoryOut(BaseModel):
+    entries: list[CsatHistoryEntryOut]
+    by_topic: list[CsatTopicSummaryOut]
+    note: str
+
+
 def build_router() -> APIRouter:
     router = APIRouter(prefix="/csat", tags=["csat"])
     store = SessionStore()
@@ -63,6 +99,10 @@ def build_router() -> APIRouter:
             ) from e
         except ValueError as e:
             raise HTTPException(status_code=422, detail=str(e)) from e
+
+    @router.get("/history", response_model=CsatHistoryOut)
+    def history() -> dict:
+        return store.history()
 
     @router.get("/sessions/current", response_model=CsatSessionOut | None)
     def current() -> dict | None:

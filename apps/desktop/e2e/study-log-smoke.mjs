@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url'
 import { _electron as electron } from 'playwright-core'
 
 // One real short session with a pause, then its log row, CSV file and new topic, in a disposable profile.
-const root = fileURLToPath(new URL('../', import.meta.url))
+// No trailing separator: on Windows "…\\desktop\\" would escape the closing quote in the spawned command line.
+const root = fileURLToPath(new URL('../', import.meta.url)).replace(/[\\/]+$/, '')
 const executablePath = createRequire(import.meta.url)('electron')
 const scratch = await mkdtemp(path.join(tmpdir(), 'jarvis-study-log-smoke-'))
 const pdf = path.join(scratch, 'Invented Council.pdf')

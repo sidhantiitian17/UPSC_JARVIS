@@ -1,8 +1,9 @@
 # Nothing here is contacted until the owner turns that source on in the app (enabled is always false here).
 # kind: feed = RSS/Atom, page = one public list page whose links are read, manual = link only.
-# "Address and terms page located" means the page was found on the publisher's own domain through a web
-# search on 2026-12-24. The build machine could not open these sites, so the terms text, robots.txt and live
-# feed content were NOT read. The owner reads the terms before turning a source on; robots.txt is checked live.
+# Terms and robots for the official sources below were read on 2026-12-25. Every source stays off
+# until the owner reads its terms in the app and turns it on; robots.txt is re-checked on every
+# request, and a 403, 429 or CAPTCHA answer stops the check. Headline-only sources save only the
+# headline, the date shown on the official listing and the official link: no publisher summary.
 sources:
   - id: pib-press-releases
     name: Press Information Bureau (PIB)
@@ -11,7 +12,7 @@ sources:
     enabled: false
     feed_url: https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1
     catalogue_url: https://www.pib.gov.in/ViewRss.aspx?lang=1&reg=1
-    copyright_url: https://www.pib.gov.in/content/3604_2_CopyrightPolicy.aspx?lang=2&reg=6
+    copyright_url: https://archive.pib.gov.in/newsite/terms.aspx
     licence_note: Government press releases. Read the PIB copyright policy before turning this on.
     fetch_hosts: [pib.gov.in, www.pib.gov.in]
     article_hosts: [pib.gov.in, www.pib.gov.in]
@@ -67,60 +68,133 @@ sources:
   - id: mea
     name: Ministry of External Affairs
     kind: manual
-    catalogue_url: https://www.mea.gov.in/rss-feeds.htm
+    catalogue_url: https://www.mea.gov.in/
     copyright_url: https://www.mea.gov.in/copyright-policy-mea
-    licence_note: MEA has an RSS page, but the exact feed address could not be confirmed. Open the page and save the feed yourself.
+    licence_note: Not checked automatically - no official MEA feed could be confirmed on 2026-12-25, so this stays a link to open yourself. MEA releases also reach the digest through PIB.
     article_hosts: [www.mea.gov.in, mea.gov.in]
     article_path_prefixes: [/]
   - id: niti-aayog
     name: NITI Aayog
-    kind: manual
-    catalogue_url: https://www.niti.gov.in/
+    kind: page
+    role: news
+    enabled: false
+    headline_only: true
+    feed_url: https://www.niti.gov.in/all-whats-new
+    catalogue_url: https://www.niti.gov.in/all-whats-new
     copyright_url: https://www.niti.gov.in/copyright-policy
-    licence_note: No feed address could be confirmed.
+    licence_note: Headline, date and official link only. Terms read 2026-12-25 - reproduction needs permission by mail first, so no summary or full text is saved.
+    fetch_hosts: [www.niti.gov.in, niti.gov.in]
     article_hosts: [www.niti.gov.in, niti.gov.in]
     article_path_prefixes: [/]
   - id: isro
     name: ISRO
-    kind: manual
-    catalogue_url: https://www.isro.gov.in/
-    licence_note: No feed address or terms page could be confirmed.
+    kind: page
+    role: news
+    enabled: false
+    headline_only: true
+    feed_url: https://www.isro.gov.in/Archives.html
+    catalogue_url: https://www.isro.gov.in/Archives.html
+    copyright_url: https://www.isro.gov.in/Copyright_Policy.html
+    licence_note: Headline, date and official link only. Terms read 2026-12-25 - free to reproduce with prominent credit, but this app still saves no summary or full text.
+    fetch_hosts: [www.isro.gov.in, isro.gov.in]
     article_hosts: [www.isro.gov.in, isro.gov.in]
     article_path_prefixes: [/]
   - id: dst
     name: Department of Science and Technology
-    kind: manual
+    kind: page
+    role: news
+    enabled: false
+    headline_only: true
+    feed_url: https://dst.gov.in/press-release/all
     catalogue_url: https://dst.gov.in/press-release/all
-    licence_note: The press release page is known, but no feed address or terms page could be confirmed.
+    copyright_url: https://www.dst.gov.in/policies/copyright-policy
+    licence_note: Headline, date and official link only. Terms read 2026-12-25 - free with credit, no summary saved. The DST sitemap is not read - its addresses point at another ministry.
+    fetch_hosts: [dst.gov.in, www.dst.gov.in]
     article_hosts: [dst.gov.in, www.dst.gov.in]
     article_path_prefixes: [/]
   - id: moefcc
     name: Ministry of Environment, Forest and Climate Change
-    kind: manual
+    kind: page
+    role: news
+    enabled: false
+    headline_only: true
+    feed_url: https://moef.gov.in/
     catalogue_url: https://moef.gov.in/
-    licence_note: No feed address or terms page for the main site could be confirmed.
+    copyright_url: https://portals.moef.gov.in/policy/copyright-policy
+    licence_note: Headline, date and official link only. Terms read 2026-12-25 - no reproduction without written permission, so no summary or full text is saved.
+    fetch_hosts: [moef.gov.in, www.moef.gov.in]
     article_hosts: [moef.gov.in, www.moef.gov.in]
     article_path_prefixes: [/]
   - id: law-commission
     name: Law Commission of India
-    kind: manual
+    kind: page
+    role: news
+    enabled: false
+    headline_only: true
+    check_every_days: 7
+    feed_url: https://lawcommissionofindia.nic.in/notice-category/whats-new/
     catalogue_url: https://lawcommissionofindia.nic.in/documents/
-    licence_note: No feed address or terms page could be confirmed.
+    copyright_url: https://lawcommissionofindia.nic.in/website-policies/
+    licence_note: Headline, date and official link only, checked weekly. Terms read 2026-12-25 - reproduction needs permission by mail first, so no report text is saved.
+    fetch_hosts: [lawcommissionofindia.nic.in]
     article_hosts: [lawcommissionofindia.nic.in]
     article_path_prefixes: [/]
   - id: supreme-court
     name: Supreme Court of India
-    kind: manual
-    catalogue_url: https://www.sci.gov.in/
-    licence_note: No feed address or terms page could be confirmed.
+    kind: page
+    role: news
+    enabled: false
+    headline_only: true
+    feed_url: https://www.sci.gov.in/all-updates/
+    catalogue_url: https://www.sci.gov.in/all-updates/
+    copyright_url: https://www.sci.gov.in/disclaimer
+    licence_note: Headline, date and official link only, with credit. Terms read 2026-12-25. Judgments are never searched automatically - that search is CAPTCHA-gated; open them yourself.
+    fetch_hosts: [www.sci.gov.in, sci.gov.in]
     article_hosts: [www.sci.gov.in, sci.gov.in]
+    article_path_prefixes: [/]
+  - id: economic-survey
+    name: Economic Survey
+    kind: page
+    role: news
+    enabled: false
+    headline_only: true
+    check_every_days: 365
+    feed_url: https://www.indiabudget.gov.in/economicsurvey/
+    catalogue_url: https://www.indiabudget.gov.in/economicsurvey/
+    copyright_url: https://www.indiabudget.gov.in/website-policies.php
+    licence_note: Headline, date and official link only, checked once a year by edition. Terms read 2026-12-25 - no reproduction without Ministry of Finance permission, so no chapter text is saved.
+    fetch_hosts: [www.indiabudget.gov.in, indiabudget.gov.in]
+    article_hosts: [www.indiabudget.gov.in, indiabudget.gov.in]
+    article_path_prefixes: [/economicsurvey/]
+  - id: union-budget
+    name: Union Budget
+    kind: page
+    role: news
+    enabled: false
+    headline_only: true
+    check_every_days: 365
+    feed_url: https://www.indiabudget.gov.in/
+    catalogue_url: https://www.indiabudget.gov.in/
+    copyright_url: https://www.indiabudget.gov.in/website-policies.php
+    licence_note: Headline, date and official link only, checked once a year by edition. Terms read 2026-12-25 - no reproduction without Ministry of Finance permission, so no document text is saved.
+    fetch_hosts: [www.indiabudget.gov.in, indiabudget.gov.in]
+    article_hosts: [www.indiabudget.gov.in, indiabudget.gov.in]
     article_path_prefixes: [/]
   - id: the-hindu
     name: The Hindu
     kind: manual
     catalogue_url: https://www.thehindu.com/
-    licence_note: Feed addresses were seen only on other sites and the terms could not be confirmed. Subscriber content stays with the publisher.
+    link_only: true
+    licence_note: Link only, because its terms forbid scraping and caching. Paste an article you are reading to get a snapshot.
     article_hosts: [www.thehindu.com, thehindu.com]
+    article_path_prefixes: [/]
+  - id: economic-times
+    name: The Economic Times
+    kind: manual
+    link_only: true
+    catalogue_url: https://economictimes.indiatimes.com/
+    licence_note: Link only, because its feed terms forbid changing and collecting the feed. Paste an article you are reading to get a snapshot.
+    article_hosts: [economictimes.indiatimes.com]
     article_path_prefixes: [/]
   - id: indian-express
     name: The Indian Express

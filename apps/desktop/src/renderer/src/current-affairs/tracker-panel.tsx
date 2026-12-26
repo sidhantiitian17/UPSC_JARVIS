@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { ApiError, api } from '../api/client'
 import { Button } from '../components/ui/button'
@@ -11,7 +11,6 @@ import {
   type BillObservation
 } from './bill-observation'
 import {
-  StructuredSummary,
   StructuredRevisionUse,
   TrackerPassagePicker,
   type Structured,
@@ -102,6 +101,63 @@ function normalizeDetails(value: DetailDraft): Structured {
 const itemKey = (item: Pick<Headline, 'source_id' | 'url'>): string =>
   `${item.source_id}:${item.url}`
 const inIndia = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' })
+const sortOptions = [
+  ['saved', 'Saved order'],
+  ['published_desc', 'Recently published'],
+  ['published_asc', 'Oldest published'],
+  ['title', 'Headline A–Z'],
+  ['year_desc', 'Year (newest first)'],
+  ['rank_asc', 'Rank (lowest first)'],
+  ['reporting_body', 'Reporting body A–Z']
+] as const
+type SortKey = (typeof sortOptions)[number][0]
+function searchText(item: Tracked): string {
+  const d = item.structured
+  return [
+    item.title,
+    item.source_name,
+    item.category,
+    item.note,
+    d?.name,
+    d?.edition,
+    d?.reporting_body,
+    d?.year,
+    d?.rank,
+    d?.value,
+    d?.units,
+    item.bill?.name,
+    item.bill?.stage
+  ]
+    .filter((value) => value !== null && value !== undefined)
+    .join(' ')
+    .toLowerCase()
+}
+function compareTracked(sort: SortKey): (a: Tracked, b: Tracked) => number {
+  const text = (value: string | null | undefined): string => value?.toLowerCase() ?? ''
+  const last = (value: number | null | undefined, fallback: number): number => value ?? fallback
+  return (a, b) => {
+    switch (sort) {
+      case 'published_desc':
+        return b.published_at.localeCompare(a.published_at)
+      case 'published_asc':
+        return a.published_at.localeCompare(b.published_at)
+      case 'title':
+        return text(a.title).localeCompare(text(b.title))
+      case 'year_desc':
+        return last(b.structured?.year, -Infinity) - last(a.structured?.year, -Infinity)
+      case 'rank_asc':
+        return last(a.structured?.rank, Infinity) - last(b.structured?.rank, Infinity)
+      case 'reporting_body': {
+        const left = text(a.structured?.reporting_body)
+        const right = text(b.structured?.reporting_body)
+        if (!left || !right) return left ? -1 : right ? 1 : 0
+        return left.localeCompare(right)
+      }
+      default:
+        return 0
+    }
+  }
+}
 
 function TrackerForm({
   entry,
@@ -378,6 +434,8 @@ function TrackerPanelCurrent({ entries }: { entries: readonly Headline[] }): Rea
   const [items, setItems] = useState<Tracked[]>([])
   const [selected, setSelected] = useState('')
   const [filter, setFilter] = useState('')
+  const [search, setSearch] = useState('')
+  const [sort, setSort] = useState<SortKey>('saved')
   const [confirm, setConfirm] = useState('')
   const [reload, setReload] = useState(0)
   const [loaded, setLoaded] = useState(false)
@@ -387,7 +445,11 @@ function TrackerPanelCurrent({ entries }: { entries: readonly Headline[] }): Rea
   const options = new Map([...entries, ...items].map((item) => [itemKey(item), item]))
   const entry = options.get(selected)
   const previous = items.find((item) => itemKey(item) === selected)
-  const shown = items.filter((item) => !filter || item.category === filter)
+  const query = search.trim().toLowerCase()
+  const shown = items
+    .filter((item) => !filter || item.category === filter)
+    .filter((item) => !query || searchText(item).includes(query))
+    .sort(compareTracked(sort))
 
   useEffect(() => {
     let current = true
@@ -510,125 +572,204 @@ function TrackerPanelCurrent({ entries }: { entries: readonly Headline[] }): Rea
             )}
           </div>
           <div>
-            <label className="block text-sm">
-              Filter tracker category
-              <select
-                className={field}
-                value={filter}
-                onChange={(event) => setFilter(event.currentTarget.value)}
-              >
-                <option value="">All owner categories</option>
-                {categories.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="grid gap-2 sm:grid-cols-3">
+              <label className="block text-sm">
+                Filter tracker category
+                <select
+                  className={field}
+                  value={filter}
+                  onChange={(event) => setFilter(event.currentTarget.value)}
+                >
+                  <option value="">All owner categories</option>
+                  {categories.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-sm">
+                Search tracker
+                <input
+                  className={field}
+                  type="search"
+                  value={search}
+                  placeholder="Name, body, year, rank…"
+                  onChange={(event) => setSearch(event.currentTarget.value)}
+                />
+              </label>
+              <label className="block text-sm">
+                Sort tracker
+                <select
+                  className={field}
+                  value={sort}
+                  onChange={(event) => {
+                    const value = sortOptions.find(([key]) => key === event.currentTarget.value)
+                    if (value) setSort(value[0])
+                  }}
+                >
+                  {sortOptions.map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
             {shown.length === 0 && (
               <p className="mt-3 text-sm text-muted">No tracked headlines in this view.</p>
             )}
-            <ul className="mt-3 space-y-2">
-              {shown.map((item) => {
-                const key = itemKey(item)
-                return (
-                  <li className="rounded-lg border border-line p-3" key={key}>
-                    <a
-                      className="break-words font-medium underline underline-offset-4"
-                      href={item.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {item.title}
-                    </a>
-                    <p className="mt-1 text-xs text-muted">
-                      Owner category: {item.category} · {item.source_name} ·{' '}
-                      {inIndia.format(new Date(item.published_at))}
-                    </p>
-                    {item.review_on && (
-                      <p className="mt-1 text-xs text-muted">
-                        {item.due ? 'Revisit due: ' : 'Revisit on: '}
-                        {item.review_on} IST
-                      </p>
-                    )}
-                    {item.note && (
-                      <p className="my-2 whitespace-pre-wrap break-words text-sm">{item.note}</p>
-                    )}
-                    {structuredCategory(item.category) && (
-                      <div className="mt-2 space-y-2">
-                        <p className="text-xs text-muted">
-                          Owner-entered structured revision details; not independently validated.
-                        </p>
-                        {item.structured ? (
-                          <StructuredSummary
-                            value={item.structured}
-                            showRank={item.category === 'index'}
-                          />
-                        ) : (
-                          <p className="text-xs text-muted">
-                            No structured details saved; fields remain unknown.
-                          </p>
-                        )}
-                        <StructuredRevisionUse
-                          key={`${item.record_id}:${item.revision}:${reload}`}
-                          item={item}
-                          disabled={busy || stale}
-                        />
-                      </div>
-                    )}
-                    {item.category === 'bill' && (
-                      <BillObservationSummary
-                        key={`${item.record_id}:${item.revision}:${reload}`}
-                        item={item}
-                      />
-                    )}
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {confirm === key ? (
-                        <>
-                          <Button
-                            type="button"
-                            variant="danger"
-                            disabled={busy || stale}
-                            onClick={() => remove(item)}
-                          >
-                            Remove tracker and note
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            disabled={busy || stale}
-                            onClick={() => setConfirm('')}
-                          >
-                            Keep tracker
-                          </Button>
-                        </>
-                      ) : (
-                        <>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            disabled={busy || stale}
-                            onClick={() => setSelected(key)}
-                          >
-                            Edit tracker
-                          </Button>
-                          {!item.bill && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              disabled={busy || stale}
-                              onClick={() => setConfirm(key)}
-                            >
-                              Remove from tracker
-                            </Button>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
+            {shown.length > 0 && (
+              <div className="mt-3 overflow-x-auto">
+                <table
+                  aria-label="Scheme, index and report tracker table"
+                  className="w-full border-collapse text-left text-xs"
+                >
+                  <thead>
+                    <tr className="border-b border-line">
+                      {[
+                        'Headline',
+                        'Category',
+                        'Name',
+                        'Edition',
+                        'Reporting body',
+                        'Year',
+                        'Rank (owner-entered)',
+                        'Value / units',
+                        'Revisit',
+                        'Actions'
+                      ].map((heading) => (
+                        <th key={heading} scope="col" className="p-2 font-semibold">
+                          {heading}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shown.map((item) => {
+                      const key = itemKey(item)
+                      const details = item.structured
+                      const cell = 'border-b border-line p-2 align-top break-words'
+                      return (
+                        <Fragment key={key}>
+                          <tr>
+                            <td className={cell}>
+                              <a
+                                className="break-words font-medium underline underline-offset-4"
+                                href={item.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                {item.title}
+                              </a>
+                              <p className="mt-1 text-muted">
+                                {item.source_name} · {inIndia.format(new Date(item.published_at))}
+                              </p>
+                            </td>
+                            <td className={cell}>Owner category: {item.category}</td>
+                            <td className={cell}>{details?.name ?? 'Unknown'}</td>
+                            <td className={cell}>{details?.edition ?? 'Unknown'}</td>
+                            <td className={cell}>{details?.reporting_body ?? 'Unknown'}</td>
+                            <td className={cell}>{details?.year ?? 'Unknown'}</td>
+                            <td className={cell}>
+                              {item.category === 'index' ? (details?.rank ?? 'Unknown') : 'Unknown'}
+                            </td>
+                            <td className={cell}>
+                              {details?.value == null
+                                ? 'Unknown'
+                                : `${details.value} ${details.units ?? ''}`.trim()}
+                            </td>
+                            <td className={cell}>
+                              {item.review_on
+                                ? `${item.due ? 'Revisit due: ' : 'Revisit on: '}${item.review_on} IST`
+                                : 'Unknown'}
+                            </td>
+                            <td className={cell}>
+                              <div className="flex flex-wrap gap-2">
+                                {confirm === key ? (
+                                  <>
+                                    <Button
+                                      type="button"
+                                      variant="danger"
+                                      disabled={busy || stale}
+                                      onClick={() => remove(item)}
+                                    >
+                                      Remove tracker and note
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      disabled={busy || stale}
+                                      onClick={() => setConfirm('')}
+                                    >
+                                      Keep tracker
+                                    </Button>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Button
+                                      type="button"
+                                      variant="secondary"
+                                      disabled={busy || stale}
+                                      onClick={() => setSelected(key)}
+                                    >
+                                      Edit tracker
+                                    </Button>
+                                    {!item.bill && (
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        disabled={busy || stale}
+                                        onClick={() => setConfirm(key)}
+                                      >
+                                        Remove from tracker
+                                      </Button>
+                                    )}
+                                  </>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className={cell} colSpan={10}>
+                              {item.note && (
+                                <p className="my-2 whitespace-pre-wrap break-words text-sm">
+                                  {item.note}
+                                </p>
+                              )}
+                              {structuredCategory(item.category) && (
+                                <div className="mt-2 space-y-2">
+                                  <p className="text-xs text-muted">
+                                    Owner-entered structured revision details; not independently
+                                    validated.
+                                  </p>
+                                  {!item.structured && (
+                                    <p className="text-xs text-muted">
+                                      No structured details saved; fields remain unknown.
+                                    </p>
+                                  )}
+                                  <StructuredRevisionUse
+                                    key={`${item.record_id}:${item.revision}:${reload}`}
+                                    item={item}
+                                    disabled={busy || stale}
+                                  />
+                                </div>
+                              )}
+                              {item.category === 'bill' && (
+                                <BillObservationSummary
+                                  key={`${item.record_id}:${item.revision}:${reload}`}
+                                  item={item}
+                                />
+                              )}
+                            </td>
+                          </tr>
+                        </Fragment>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       )}

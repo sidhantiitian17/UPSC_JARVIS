@@ -157,13 +157,16 @@ def read_page(source: Path, number: int, engine: Path, languages: str, single_bl
     return {"page": number, "width": width, "height": height, **read_tsv(raw.decode("utf-8"))}
 
 
-def _ocr(image: Path, output: Path, engine: Path | None = None) -> str:
+def _ocr(
+    image: Path, output: Path, engine: Path | None = None, *, marks: bool = False
+) -> str | dict:
     try:
         engine = engine or trusted_engine()
         if engine is None:
             raise RuntimeError
         result = subprocess.run(
-            [str(engine), str(image), str(output), "-l", "eng", "--psm", "6", "--dpi", "180"],
+            [str(engine), str(image), str(output), "-l", "eng", "--psm", "6", "--dpi", "180"]
+            + (["txt", "tsv"] if marks else []),
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -180,7 +183,18 @@ def _ocr(image: Path, output: Path, engine: Path | None = None) -> str:
         text = raw.decode("utf-8").strip()
         if "\x00" in text or len(text) > MAX_TEXT:
             raise ValueError
-        return text
+        if not marks:
+            return text
+        with output.with_suffix(".tsv").open("rb") as file:
+            tsv = file.read(512_001)
+        if len(tsv) > 512_000:
+            raise ValueError
+        unclear = [
+            {"text": word["text"], "box": word["box"]}
+            for word in read_tsv(tsv.decode("utf-8"))["words"]
+            if word["confidence"] < 65 and len(word["text"]) <= 120
+        ]
+        return {"text": text, "unclear": unclear[:60], "unclear_truncated": len(unclear) > 60}
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise RuntimeError from exc
 
@@ -244,11 +258,19 @@ def main(argv: list[str] | None = None) -> int:
                 page = pdf[index]
                 try:
                     image = Path(f"page-{index + 1}.pgm")
-                    _render(page, image)
+                    width, height = _render(page, image)
                 finally:
                     page.close()
-                text = _ocr(image, Path(f"page-{index + 1}"), args.engine)
-                pages.append({"page": index + 1, "text": text})
+                if selected_page is not None:
+                    text = _ocr(image, Path(f"page-{index + 1}"), args.engine)
+                    pages.append({"page": index + 1, "text": text})
+                    continue
+                parsed = _ocr(image, Path(f"page-{index + 1}"), args.engine, marks=True)
+                for word in parsed["unclear"]:
+                    x, y, w, h = word["box"]
+                    if min(x, y) < 0 or min(w, h) < 1 or x + w > width or y + h > height:
+                        raise ValueError
+                pages.append({"page": index + 1, "width": width, "height": height, **parsed})
         combined = "\n\n".join(page["text"] for page in pages).strip()
         if not combined or len(combined) > MAX_TEXT:
             raise ValueError

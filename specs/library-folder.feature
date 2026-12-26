@@ -1,0 +1,71 @@
+Feature: Library folder, book topics, removal and first run
+  The owner puts PDFs in one folder and they are ready to study, with every result visible.
+
+  # Folder import
+  Scenario: A new PDF in the library folder is added by itself
+    Given the owner chose a library folder and automatic import is on
+    When a PDF is copied into that folder or one of its sub-folders
+    Then it is read in the background, page by page, without blocking the rest of the app
+    And it appears in the library and in the list as added
+    And the folder is watched from the start of the app, not only while a screen is open
+
+  Scenario: Every file has a visible result
+    Given a folder with a new book, a second copy of it and a damaged file
+    When the folder is checked
+    Then the list shows one as added, one as already in the library, and one as failed with a reason
+    And a failed file is tried again when it changes or when the owner asks
+
+  Scenario: A file that is still being copied waits
+    Given a PDF whose size or time is still changing
+    When the folder is checked
+    Then it is not read yet and not shown as failed
+
+  Scenario: Import can be paused
+    Given automatic import is paused, or no folder is chosen, or the folder is missing
+    Then nothing is read and the status says why
+
+  Scenario: Deleting the library text pauses import
+    Given books came from the library folder
+    When the owner deletes "Library text" in Privacy
+    Then the import list is cleared and import is paused, so the books do not come back by themselves
+
+  # Moved files
+  Scenario: A moved PDF is found again
+    Given a book whose file is no longer at its old place
+    When the same bytes turn up in the library folder, are added again, or are picked with "Find file"
+    Then the book opens from the new place and keeps its notes, sessions and cards
+    But a file with other bytes is refused and the old place is kept
+
+  # Topics
+  Scenario: Topics are suggested, never decided
+    Given a book was added
+    Then up to three syllabus topics are suggested from its words, or by the local model if the owner enabled it
+    And nothing is sent when study AI is off
+    And a suggestion counts only after the owner accepts it, and never as study time or coverage
+
+  # Removing a book
+  Scenario: The owner sees what goes with a book before it is removed
+    Given a book with sessions, cards, highlights and notes
+    When the owner chooses to remove it
+    Then every kind of record that will go is listed with its number, and what stays
+    And nothing is removed without confirmation, or if the list changed meanwhile
+    And after removal other books keep all their records
+    And the PDF file stays on disk and is not imported again by itself
+
+  Scenario: A book in use is not removed
+    Given a running study session on the book, or an open recall check that uses its questions
+    Then removal is refused with the reason
+
+  # Search
+  Scenario: A search result opens its page
+    When the owner picks a library search result
+    Then the book opens at the page of that result
+
+  # First run
+  Scenario: First steps on a new profile
+    Given a profile with no folder, vault, exam date or book
+    When the app opens
+    Then Today offers four steps: library folder, vault, exam date and study AI
+    And each step can be skipped, and all of them can be closed for good
+    And online AI still needs its own notice to be accepted
+    And a profile that was already set up never sees the steps

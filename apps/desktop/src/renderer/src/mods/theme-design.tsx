@@ -1,6 +1,11 @@
 import { useState } from 'react'
+import { getProgress } from '../api/client'
+import { useGate } from '../gate/gate-host'
 import { Button } from '../components/ui/button'
 import { contrastRatio } from '../lib/contrast'
+import { useLocale } from '../i18n/locale-context'
+import { MODS_MESSAGES, type ModsMessageKey } from '../i18n/screens/mods'
+import { screenText } from '../i18n/screens/types'
 
 import {
   fonts,
@@ -17,19 +22,19 @@ import {
   type ThemePatch
 } from './theme-design-contract'
 
-const labels: Record<Color, string> = {
-  bg: 'Background color',
-  surface: 'Surface color',
-  surface2: 'Secondary surface color',
-  fg: 'Text color',
-  accent: 'Accent color',
-  muted: 'Muted text',
-  accent_fg: 'Accent text',
-  info: 'Information',
-  success: 'Success',
-  warning: 'Warning',
-  danger: 'Danger',
-  line: 'Border'
+const labelKeys: Record<Color, ModsMessageKey> = {
+  bg: 'colorBg',
+  surface: 'colorSurface',
+  surface2: 'colorSurface2',
+  fg: 'colorFg',
+  accent: 'colorAccent',
+  muted: 'colorMuted',
+  accent_fg: 'colorAccentFg',
+  info: 'colorInfo',
+  success: 'colorSuccess',
+  warning: 'colorWarning',
+  danger: 'colorDanger',
+  line: 'colorLine'
 }
 const coreDefaults: Record<CoreColor, string> = {
   bg: '#0F1220',
@@ -46,6 +51,74 @@ const fontFamily: Record<Font, string> = {
   mono: 'ui-monospace, monospace'
 }
 
+const earnedAccents = [
+  { name: 'Jade', level: 2, colors: ['#70CBA9', '#17634D'] },
+  { name: 'Sunrise', level: 3, colors: ['#F3AF64', '#7B390B'] }
+]
+
+function EarnedAccents({
+  busy,
+  palette,
+  choose
+}: {
+  busy: boolean
+  palette: Record<CoreColor, string>
+  choose: (color: string) => void
+}): React.JSX.Element {
+  const { locale } = useLocale()
+  const msg = (key: ModsMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(MODS_MESSAGES, locale, key, vars)
+  const [level, setLevel] = useState<number | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(false)
+  async function load(): Promise<void> {
+    setLoading(true)
+    setError(false)
+    setLevel(null)
+    try {
+      const progress = await getProgress()
+      if (!Number.isSafeInteger(progress.level) || progress.level < 1)
+        throw Error('Level unavailable')
+      setLevel(progress.level)
+    } catch {
+      setError(true)
+    } finally {
+      setLoading(false)
+    }
+  }
+  return (
+    <section aria-label={msg('earnedAccentsAria')} className="space-y-2">
+      <Button type="button" disabled={busy || loading} onClick={() => void load()}>
+        {msg('checkUnlockedAccents')}
+      </Button>
+      {error && <p role="status">{msg('accentsError')}</p>}
+      {level !== null &&
+        earnedAccents.map(({ name, level: required, colors: candidates }) => {
+          const pick = candidates.find((color) =>
+            (['bg', 'surface', 'surface2'] as const).every(
+              (key) => HEX.test(palette[key]) && contrastRatio(color, palette[key]) >= 4.5
+            )
+          )
+          return (
+            <Button
+              key={name}
+              type="button"
+              disabled={busy || required > level || !pick}
+              onClick={() => pick && choose(pick)}
+            >
+              {name}
+              {required > level
+                ? msg('accentLevelRequired', { level: required })
+                : !pick
+                  ? msg('accentContrastUnavailable')
+                  : ''}
+            </Button>
+          )
+        })}
+    </section>
+  )
+}
+
 function minimumContrast(theme: Theme, foreground: 'fg' | 'accent'): number {
   return Math.min(
     ...(['bg', 'surface', 'surface2'] as const).map((key) =>
@@ -55,13 +128,16 @@ function minimumContrast(theme: Theme, foreground: 'fg' | 'accent'): number {
 }
 
 export function ThemeSummary({ theme }: { theme: Theme | null }): React.JSX.Element {
+  const { locale } = useLocale()
+  const msg = (key: ModsMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(MODS_MESSAGES, locale, key, vars)
   if (theme === null)
     return (
       <div className="space-y-2">
-        <p className="text-sm text-muted">Theme: Legacy appearance (existing app defaults)</p>
+        <p className="text-sm text-muted">{msg('themeLegacy')}</p>
         <div
           role="group"
-          aria-label="Study visual sample"
+          aria-label={msg('sampleAria')}
           className="rounded border p-3"
           style={{
             backgroundColor: coreDefaults.bg,
@@ -70,18 +146,22 @@ export function ThemeSummary({ theme }: { theme: Theme | null }): React.JSX.Elem
             fontSize: '16px'
           }}
         >
-          Read, revise, recall.
+          {msg('sampleQuote')}
         </div>
       </div>
     )
   return (
     <div className="space-y-2 text-sm">
       <p>
-        Theme: {theme.mode}; font: {theme.font}; text size: {theme.text_scale}%
+        {msg('themeSummary', {
+          mode: theme.mode,
+          font: theme.font,
+          scale: theme.text_scale
+        })}
       </p>
       <div
         role="group"
-        aria-label="Study visual sample"
+        aria-label={msg('sampleAria')}
         className="rounded border p-3"
         style={{
           backgroundColor: theme.bg,
@@ -92,18 +172,20 @@ export function ThemeSummary({ theme }: { theme: Theme | null }): React.JSX.Elem
         }}
       >
         <div className="rounded p-2" style={{ backgroundColor: theme.surface }}>
-          <span style={{ color: theme.accent }}>Study preview</span>
-          <p style={{ backgroundColor: theme.surface2 }}>Read, revise, recall.</p>
+          <span style={{ color: theme.accent }}>{msg('samplePreview')}</span>
+          <p style={{ backgroundColor: theme.surface2 }}>{msg('sampleQuote')}</p>
         </div>
       </div>
       <p className="text-xs text-muted">
-        Minimum contrast on the three surfaces: text {minimumContrast(theme, 'fg').toFixed(2)}:1;
-        accent {minimumContrast(theme, 'accent').toFixed(2)}:1.
+        {msg('minContrast', {
+          fg: minimumContrast(theme, 'fg').toFixed(2),
+          accent: minimumContrast(theme, 'accent').toFixed(2)
+        })}
       </p>
       <dl className="grid grid-cols-2 gap-2">
         {colors.map((key) => (
           <div key={key} className="flex flex-col gap-1">
-            <dt className="text-xs text-muted">{labels[key]}</dt>
+            <dt className="text-xs text-muted">{msg(labelKeys[key])}</dt>
             <dd className="flex items-center gap-1">
               <span
                 aria-hidden="true"
@@ -128,6 +210,8 @@ export function ThemeDesign({
   busy: boolean
   onPreview: (patch: ThemePatch) => void
 }): React.JSX.Element {
+  const { locale } = useLocale()
+  const msg = (key: ModsMessageKey): string => screenText(MODS_MESSAGES, locale, key)
   const [mode, setMode] = useState<Mode | 'legacy'>(theme?.mode ?? 'legacy')
   const [font, setFont] = useState<Font>(theme?.font ?? 'inter')
   const [scale, setScale] = useState<Scale>(theme?.text_scale ?? 100)
@@ -139,6 +223,7 @@ export function ThemeDesign({
         >)
       : coreDefaults
   )
+  const gate = useGate()
   const valid = mode !== 'custom' || coreColors.every((key) => HEX.test(palette[key]))
   function submit(): void {
     if (!valid || busy) return
@@ -158,30 +243,38 @@ export function ThemeDesign({
         submit()
       }}
     >
-      <h4 className="font-semibold">Visual design</h4>
-      <p className="text-sm text-muted">
-        Choose local appearance preferences. Colors must keep text and accent contrast at least
-        4.5:1 against all surfaces. Only an approved preview changes the app.
-      </p>
+      <h4 className="font-semibold">{msg('visualDesignHeading')}</h4>
+      <p className="text-sm text-muted">{msg('visualDesignBody')}</p>
+      {!gate.privacyPending && !gate.privacyUncertain && !gate.annotationsLocked && (
+        <EarnedAccents
+          key={gate.privacyRevision}
+          busy={busy}
+          palette={palette}
+          choose={(accent) => {
+            setMode('custom')
+            setPalette((current) => ({ ...current, accent }))
+          }}
+        />
+      )}
       <div className="grid gap-2 sm:grid-cols-3">
         <label className="block text-sm">
-          Theme mode
+          {msg('themeMode')}
           <select
             className="block w-full rounded border border-line bg-app-bg p-2"
             value={mode}
             onChange={(event) => setMode(event.currentTarget.value as Mode | 'legacy')}
             disabled={busy}
           >
-            <option value="legacy">Existing defaults</option>
-            <option value="dark">Dark</option>
-            <option value="light">Light</option>
-            <option value="custom">Custom colors</option>
+            <option value="legacy">{msg('modeLegacy')}</option>
+            <option value="dark">{msg('modeDark')}</option>
+            <option value="light">{msg('modeLight')}</option>
+            <option value="custom">{msg('modeCustom')}</option>
           </select>
         </label>
         {mode !== 'legacy' && (
           <>
             <label className="block text-sm">
-              Local font
+              {msg('localFont')}
               <select
                 className="block w-full rounded border border-line bg-app-bg p-2"
                 value={font}
@@ -196,7 +289,7 @@ export function ThemeDesign({
               </select>
             </label>
             <label className="block text-sm">
-              Text size
+              {msg('textSize')}
               <select
                 className="block w-full rounded border border-line bg-app-bg p-2"
                 value={scale}
@@ -217,7 +310,7 @@ export function ThemeDesign({
         <div className="grid gap-2 sm:grid-cols-2">
           {coreColors.map((key) => (
             <label className="block text-sm" key={key}>
-              {labels[key]}
+              {msg(labelKeys[key])}
               <div className="flex items-center gap-2">
                 <input
                   className="block min-w-0 flex-1 rounded border border-line bg-app-bg p-2"
@@ -239,11 +332,11 @@ export function ThemeDesign({
               </div>
             </label>
           ))}
-          {!valid && <p className="text-sm text-danger">Enter all five colors as #RRGGBB.</p>}
+          {!valid && <p className="text-sm text-danger">{msg('hexError')}</p>}
         </div>
       )}
       <Button type="submit" disabled={busy || !valid}>
-        Preview visual design
+        {msg('previewVisualDesign')}
       </Button>
     </form>
   )

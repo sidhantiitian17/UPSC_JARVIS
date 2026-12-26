@@ -16,11 +16,12 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from jarvis.citations import paragraph_number
 from jarvis.db.migrate import transaction
 from jarvis.gate.questions import exact_quote
 from jarvis.llm.client import AIUnavailable
 from jarvis.llm.types import Message
-from jarvis.mains.answer_checks import AnswerChecks, Kind, check_answer, paragraphs
+from jarvis.mains.answer_checks import AnswerChecks, Kind, check_answer, paragraphs, sentences
 from jarvis.mains.essay import ESSAY_GUIDES
 from jarvis.mains.practice import PracticeConflict, get_attempt
 from jarvis.mains.rubric import MainsRubricOut, RubricCriterion, read_rubric, weighted_pct
@@ -29,7 +30,7 @@ if TYPE_CHECKING:
     from jarvis.state import AppState
 
 TASKS: dict[Kind, str] = {"answer": "mains_eval", "essay": "essay_eval"}
-PROMPT_VERSION = "mains-eval-v1"
+PROMPT_VERSION = "mains-eval-v2"
 TIMEOUT = 120.0
 # UTF-8 bytes, so that a part in any script fits a small local model beside the prompt and the reply.
 PART_BYTES = 6000
@@ -112,9 +113,11 @@ _REMARK = (
     "You coach a UPSC Mains candidate on {what}. Give short, specific remarks on the introduction, body, "
     "conclusion, language, and on one place where a small diagram, map or table would help. For every "
     "remark copy `quote` character for character from the text, one phrase or sentence, and say in "
-    "`comment` what works or what to change and how. List under `doubtful_facts` the exact words of any "
-    "figure, date, law, name or event you are not sure about; do not say what the right fact is and do "
-    "not call it wrong. Never give marks or a score." + _DATA_RULE
+    "`comment` what works or what to change and how. Then read every sentence once more for its facts: "
+    "each figure, date, law, Article, name and event, and who does, heads or sets up what. List under "
+    "`doubtful_facts` the whole sentence, exactly as written, for each one that you are not sure about or "
+    "that does not match what you know; do not say what the right fact is and do not call it "
+    "wrong. Never give marks or a score." + _DATA_RULE
 )
 _RATE = (
     "You rate {what} for practice against a rubric. {reader} Rate each listed criterion from 0 to 4: "
@@ -132,12 +135,19 @@ class Remark(BaseModel):
     kind: Literal["strength", "improve"]
     quote: str
     comment: str
+    # Locator in the whole answer (M1.6); None only in results saved before locators.
+    paragraph: int | None = None
+    span_start: int | None = None
+    span_end: int | None = None
 
 
 class FactFlag(BaseModel):
     kind: FactKind
     quote: str
     text: str
+    paragraph: int | None = None
+    span_start: int | None = None
+    span_end: int | None = None
 
 
 class CriterionScore(BaseModel):
@@ -264,15 +274,71 @@ def _place(dimension: RemarkDimension, quote: str, text: str) -> RemarkDimension
     return dimension
 
 
-def checked_remarks(data: dict, part: str, text: str) -> tuple[list[Remark], list[FactFlag], int]:
-    """What survives: exact quotes only, no marks, and no verdict on a fact. Also counts what was dropped."""
+def _whole_words(quote: str, part: str) -> str:
+    """A quote the model cut inside a word, widened to the word's edges."""
+    start = part.find(quote)
+    end = start + len(quote)
+    while start > 0 and part[start - 1].isalnum() and part[start].isalnum():
+        start -= 1
+    while end < len(part) and part[end].isalnum() and part[end - 1].isalnum():
+        end += 1
+    return part[start:end]
+
+
+def _whole_sentence(quote: str, part: str) -> str:
+    """A doubted fact is shown with its sentence, so the owner sees what to check."""
+    return next((s for s in sentences(part) if quote in s), quote)
+
+
+def checked_remarks(
+    data: dict, part: str, text: str, offset: int = 0
+) -> tuple[list[Remark], list[FactFlag], int]:
+    """What survives: exact quotes only, no marks, and no verdict on a fact. Also counts what was dropped.
+
+    Model output shape is untrusted: malformed items are dropped and counted,
+    never raised (a bad shape must not turn the coach ask into a 500).
+    """
     remarks, facts, dropped = [], [], 0
-    for item in data["remarks"]:
+    if not isinstance(data, dict):
+        return remarks, facts, 1
+    raw_remarks = data.get("remarks")
+    raw_facts = data.get("doubtful_facts")
+    if not isinstance(raw_remarks, list):
+        dropped += 1
+        raw_remarks = []
+    if not isinstance(raw_facts, list):
+        dropped += 1
+        raw_facts = []
+    def locator(quote: str) -> dict:
+        start = offset + part.find(quote)
+        return {
+            "paragraph": paragraph_number(text, start),
+            "span_start": start,
+            "span_end": start + len(quote),
+        }
+
+    for item in raw_remarks:
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("quote"), str)
+            or not isinstance(item.get("comment"), str)
+            or not isinstance(item.get("dimension"), str)
+            or item.get("dimension") not in _REMARK_DIMENSIONS
+            or not isinstance(item.get("kind"), str)
+            or item.get("kind") not in ("strength", "improve")
+        ):
+            dropped += 1
+            continue
         quote, comment = exact_quote(item["quote"], part), " ".join(item["comment"].split())
         if quote is None or _STATES_MARKS.search(comment):
             dropped += 1
-        elif _CALLS_IT_WRONG.search(comment):
-            facts.append(FactFlag(kind="claim", quote=quote, text=_FACT_TEXT["claim"]))
+            continue
+        quote = _whole_words(quote, part)
+        if _CALLS_IT_WRONG.search(comment):
+            whole = _whole_sentence(quote, part)
+            facts.append(
+                FactFlag(kind="claim", quote=whole, text=_FACT_TEXT["claim"], **locator(whole))
+            )
         else:
             remarks.append(
                 Remark(
@@ -280,18 +346,33 @@ def checked_remarks(data: dict, part: str, text: str) -> tuple[list[Remark], lis
                     kind=item["kind"],
                     quote=quote,
                     comment=comment,
+                    **locator(quote),
                 )
             )
-    for item in data["doubtful_facts"]:
+    for item in raw_facts:
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("quote"), str)
+            # Type-check before dict membership: unhashable kind ([]/{}) would TypeError.
+            or not isinstance(item.get("kind"), str)
+            or item.get("kind") not in _FACT_TEXT
+        ):
+            dropped += 1
+            continue
         quote = exact_quote(item["quote"], part)
         if quote is None:
             dropped += 1
         else:
-            facts.append(FactFlag(kind=item["kind"], quote=quote, text=_FACT_TEXT[item["kind"]]))
+            whole = _whole_sentence(_whole_words(quote, part), part)
+            facts.append(
+                FactFlag(
+                    kind=item["kind"], quote=whole, text=_FACT_TEXT[item["kind"]], **locator(whole)
+                )
+            )
     return remarks, facts, dropped
 
 
-def _keep(remarks: list[Remark], facts: list[FactFlag]) -> tuple[list[Remark], list[FactFlag]]:
+def keep_remarks(remarks: list[Remark], facts: list[FactFlag]) -> tuple[list[Remark], list[FactFlag]]:
     kept: list[Remark] = []
     for dimension in _REMARK_DIMENSIONS:
         seen: dict[str, Remark] = {}
@@ -393,6 +474,7 @@ def evaluate(
         return error.reason != "failed" or failures >= 2
 
     stopped = False
+    offsets = [sum(len(p) for p in parts[:i]) for i in range(len(parts))]
     for index, part in enumerate(parts):
         try:
             data = ask(remark_messages(kind, prompt, parts, index), REMARKS_SCHEMA, "remarks")
@@ -403,11 +485,11 @@ def evaluate(
                 break
             continue
         failures = 0
-        found, doubted, lost = checked_remarks(data, part, text)
+        found, doubted, lost = checked_remarks(data, part, text, offset=offsets[index])
         remarks += found
         facts += doubted
         dropped += lost
-    result.remarks, result.facts = _keep(remarks, facts)
+    result.remarks, result.facts = keep_remarks(remarks, facts)
     if unread and not stopped:
         result.notes.append(
             f"No remarks could be made on part {', '.join(map(str, unread))} of {len(parts)}."
@@ -447,6 +529,8 @@ class _Item:
 
     def __init__(self, conn: sqlite3.Connection, row: sqlite3.Row | None, attempt_id: int | None) -> None:
         self.row, self.attempt_id, self.deduction = row, attempt_id, 0.0
+        if row is not None and (row["kind"] == "answer") != (attempt_id is not None):
+            raise KeyError(attempt_id)
         if attempt_id is not None:
             attempt = get_attempt(conn, attempt_id)
             if attempt.status != "submitted":
@@ -457,6 +541,10 @@ class _Item:
             if attempt.late:
                 self.deduction = float(attempt.rubric.late_penalty_pct)
         else:
+            if row is None or row["kind"] != "essay":
+                # No readable essay row: report not-found (the router maps
+                # KeyError to 404) instead of crashing on row["prompt"].
+                raise KeyError(attempt_id)
             self.kind, self.target = "essay", 0
             self.prompt, self.answer = row["prompt"], row["answer"]
             self.rubric = MainsRubricOut.model_validate_json(row["rubric_json"])

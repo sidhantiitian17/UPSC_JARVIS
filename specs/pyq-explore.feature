@@ -16,3 +16,15 @@ Feature: Explore local UPSC Prelims questions without revealing answers
   Scenario: Unsupported filters do not silently broaden results
     Given a learner requests a paper or syllabus facet outside the supported local corpus
     Then the service returns a validation error
+
+  Scenario: A question found through Explore opens even before its answer is verified
+    Given an imported question whose answer the owner has not verified
+    When the learner opens it from the results
+    Then the same question opens
+    And a link to an older revision is still refused
+
+  Scenario: Search by words
+    When the learner searches with one or more words
+    Then a question matches when its stem and options together hold every word, in any order
+    And a word matches at the start of a word and in its singular or plural form, never inside another word
+    And connecting words such as "of" and "the" are not required

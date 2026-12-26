@@ -12,15 +12,28 @@ Feature: Grounded Mains feedback contract, fixture-only
     Given an explicitly injected fake local provider with a cloud fallback trap
     And a submitted synthetic answer with its original rubric
     When the harness explicitly allows the local fixture model
-    Then the result names the exact rubric criterion and cites a verbatim answer excerpt
-    And it uses a fixed revision hint without generating any grade
+    Then every remark names its dimension and quotes the exact words of the answer
+    And a quote is never cut inside a word
+    And no grade is generated
     And it leaves the attempt and self-review untouched
 
   Scenario: Missing consent, a draft or malformed feedback causes refusal
     Given the fixture or its model output is not admissible
     When feedback is requested
-    Then no result with unsupported criterion, evidence, or marks is released
+    Then no result with an unknown dimension, a quote that is not in the answer, or marks is released
     And the cloud fallback remains unused
+
+  Scenario: A doubtful fact is flagged to be checked, never called wrong
+    Given an answer that says the Finance Commission is set up under Article 370
+    When the approved local model is not sure about that statement
+    Then the whole sentence is shown under "Facts to check" with where to look it up
+    And a model comment that calls a fact wrong becomes the same request to check it
+
+  Scenario: The whole answer is read
+    Given an answer too long for one request
+    When feedback is requested
+    Then every part of the answer is sent, one part at a time
+    And if a part got no reply the result says that the entire answer was not read
 
   Scenario: A configured keyless local model is called only for one explicitly selected answer
     Given an owner-chosen Mains feedback task pointing at a literal loopback listener

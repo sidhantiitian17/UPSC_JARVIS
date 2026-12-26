@@ -37,3 +37,19 @@ Feature: Focus Guard (opt-in, local)
     Then I see 24 clock hours of category estimates only from opt-in Focus Guard samples
     And duplicate five-second slots count once, with all gaps explicitly unobserved
     And no app names, titles or URLs are returned and disabling the guard hides the view
+
+  Scenario: Doomscroll detector is a second, separate opt-in (M13.3)
+    Given Focus Guard is on but the doomscroll detector is off
+    Then no planned-window sample is stored, and turning one on never turns on the other
+
+  Scenario: Planned-window sampling is validated by the sidecar
+    Given the doomscroll detector is on and a planned start exists for today
+    Then samples inside the planned window are stored with context "planned"
+    And samples before it, after it, in the future, or with no current plan are refused whole-batch
+
+  Scenario: Custom app rules win over the built-in rules
+    Given the owner marks an app as study or distraction in Settings
+    Then that app is classified by the owner's rule, and JARVIS/OpenPets are still never sampled
+
+  Scenario: Distraction trend splits planned window from focus blocks
+    Then Insights shows the last 14 days of distraction minutes, split planned versus in-session

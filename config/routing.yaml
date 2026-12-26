@@ -9,6 +9,10 @@
 # A model saved in Settings > Local model is put first in every study ladder, and your own router
 # (FreeLLMAPI, OmniRoute or another OpenAI-compatible one, saved in Settings > Study AI) comes right after it.
 # `vision: true` marks a model that reads images; Gemini's API is assumed to, others are not.
+# Tiered routing (M1.3): code (T0, no LLM) -> local (T1) -> free cloud (T2) -> vision/heavy (T3).
+# A task's `tier` is its floor, the cheapest tier allowed to answer it (default `local`); ladder
+# steps below the floor are skipped, and a step's tier comes from its provider kind unless the
+# step sets `tier:` itself. A local-only request degrades a cloud/heavy floor to `local`.
 providers:
   ollama:
     type: openai_compat
@@ -32,6 +36,7 @@ tasks:
       - {provider: omniroute, model: auto}
       - {provider: gemini, model: gemini-flash-latest}
   tag_chunk:
+    tier: code   # keyword tagging answers first; the local model only sees unclear passages
     ladder:
       - {provider: ollama, model: llama3.2:3b}
       - {provider: omniroute, model: auto}
@@ -49,14 +54,17 @@ tasks:
   essay_eval: {ladder: *study}
   mains_question: {ladder: *study}
   weekly_review: {ladder: *study}
+  candidate_hypothesis: {ladder: *study}
   interview_questions: {ladder: *study}
   interview_eval: {ladder: *study}
   opinion_draft: {ladder: *study}
   lecture_gate: {ladder: *study}
   lecture_ask: {ladder: *study}
   decision_teacher: {ladder: *study}
+  telegram_channel_check: {ladder: *study}
+  distractor_draft: {ladder: *study}
   transcribe_image:
     ladder:
       - {provider: ollama, model: llama3.2-vision, vision: true}
-      - {provider: gemini, model: gemini-flash-latest, vision: true}
-      - {provider: omniroute, model: auto}
+      - {provider: gemini, model: gemini-flash-latest, vision: true, tier: heavy}
+      - {provider: omniroute, model: auto, tier: heavy}

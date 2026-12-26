@@ -10,6 +10,7 @@ from jarvis.app import create_app
 from jarvis.interview import review
 from jarvis.interview.review import check_content, content_score
 from jarvis.interview.score import CRITERIA, ContentScore, answer_digest
+from jarvis.llm import policy
 from jarvis.llm.types import ProviderError, ProviderResult
 
 AUTH = {"Authorization": "Bearer " + "x" * 32}
@@ -51,11 +52,11 @@ class Model:
         return ProviderResult(json.dumps(answer), 1, 1, model)
 
 
-def make(tmp_path, model=None, background=lambda work: work()):
+def make(tmp_path, model=None, background=lambda work: work(), providers=None):
+    if providers is None:
+        providers = {"ollama": model} if model else {}
     client = TestClient(
-        create_app(
-            "x" * 32, data_dir=tmp_path, provider_builder=lambda *_: {"ollama": model} if model else {}
-        ),
+        create_app("x" * 32, data_dir=tmp_path, provider_builder=lambda *_: providers),
         headers=AUTH,
     )
     state = client.app.state.jarvis
@@ -137,18 +138,40 @@ def test_one_finished_reading_gives_no_score(tmp_path):
     assert result["score"] is None and any("no practice score" in n for n in result["notes"])
 
 
-@pytest.mark.parametrize("change", [{"mode": "off"}, {"offline": True}])
-def test_nothing_is_sent_while_ai_is_off(tmp_path, change):
-    model = Model(reply())
-    client = make(tmp_path, model)
+def set_policy(client, **change):
     state = client.app.state.jarvis
-    from jarvis.llm import policy
-
     with state.lock:
         policy.save(state.conn, policy.load(state.conn).model_copy(update=change))
+
+
+def test_nothing_is_sent_while_ai_is_off(tmp_path):
+    model = Model(reply())
+    client = make(tmp_path, model)
+    set_policy(client, mode="off")
     done = client.post(f"/interview/answers/{add(client)['id']}/review").json()
     assert not model.calls and done["result"]["score"] is None and done["checks"]
-    assert done["result"]["notes"][0] == policy.REASONS["offline" if "offline" in change else "off"]
+    assert done["result"]["notes"][0] == policy.REASONS["off"]
+
+
+def test_offline_still_asks_the_local_model(tmp_path):
+    model = Model(reply())
+    client = make(tmp_path, model)
+    set_policy(client, offline=True)
+    done = client.post(f"/interview/answers/{add(client)['id']}/review").json()
+    assert done["result"]["score"] is not None and len(model.calls) == 3
+
+
+def test_offline_never_calls_the_router_or_gemini(tmp_path):
+    # No local model; the router and Gemini are ready, with online consent.
+    # Offline must still keep the answer on this computer.
+    online = Model(reply())
+    online.name, online.kind = "gemini", "recurring_free"
+    client = make(tmp_path, providers={"omniroute": online, "gemini": online})
+    state = client.app.state.jarvis
+    set_policy(client, mode="online", consent=state.ai_policy.consent_digest(), offline=True)
+    done = client.post(f"/interview/answers/{add(client)['id']}/review").json()
+    assert not online.calls and done["result"]["score"] is None and done["checks"]
+    assert done["result"]["notes"][0] == policy.REASONS["offline"]
 
 
 def test_a_failed_retry_keeps_the_earlier_score(tmp_path):

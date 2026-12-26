@@ -4,6 +4,7 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { Maximize2 } from 'lucide-react'
 import { APP_NAME, SCREENS, type ScreenId } from '@jarvis/shared'
 import { SidecarStatus } from './components/sidecar-status'
+import { BackgroundProgressStrip } from './components/background-progress-strip'
 import { TimerChip } from './timer/timer-chip'
 import { useTimer } from './timer/timer-context'
 import { BreakAfterGate } from './timer/break-after-gate'
@@ -15,6 +16,7 @@ import { Button } from './components/ui/button'
 import { SCREEN_META } from './screens'
 import { cn } from './lib/utils'
 import { ProactiveBriefBanner } from './today/proactive-brief-banner'
+import { OfflineBanner } from './components/offline-banner'
 import { ModSlot } from './mods/mod-frame'
 import { AgentProvider } from './agent/agent-context'
 import { AgentWakeCard } from './agent/agent-wake-card'
@@ -125,6 +127,8 @@ export function Shell(): React.JSX.Element {
       >
         <SidecarStatus />
         <MiniPlayer />
+        <OfflineBanner />
+        <BackgroundProgressStrip compact={focusing} />
         <ProactiveBriefBanner />
         <AgentWakeCard />
         <BreakAfterGate gateRevision={gate.gateRevision} restudy={gate.readerRequest !== null} />

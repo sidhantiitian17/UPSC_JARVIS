@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from jarvis.db.migrate import transaction
 from jarvis.lecture_search import SECRET_NAME, Language, LectureHit, SearchUnavailable, search, valid_key
+from jarvis.llm import policy
 from jarvis.state import AppState
 
 DAILY_LIMIT = 10
@@ -148,6 +149,8 @@ class SearchHost:
         return key
 
     def run(self, args: ToolArguments) -> dict:
+        if reason := self.state.ai_policy.network_blocked():
+            raise HTTPException(503, policy.REASONS[reason])
         with self.state.lock:
             claim = self.approved
             if claim is None or claim.nonce != args.approval_id:

@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
+  ackRestDay,
   getAwaitingGate,
   getGuard,
   getProgress,
@@ -21,10 +22,12 @@ import { MultidayRecoveryCard } from '../planner/multiday-recovery-card'
 import { TopicRecoveryPanel } from '../planner/topic-recovery-panel'
 import { RecoveryCard } from '../planner/recovery-card'
 import { HorizonCard } from '../planner/horizon-card'
+import { NextStudyCard } from '../planner/next-study-card'
 import { ReviewSession } from '../review/review-session'
 import { PhoneRevisionExportPanel } from '../review/phone-revision-export-panel'
 import { localStudyDay } from '../today/daily-coach'
 import { DailyCoachCard } from '../today/daily-coach-card'
+import { ShutdownRitual } from '../today/shutdown-ritual'
 import { EveningPreview } from '../today/evening-preview'
 import { StartRitual } from '../today/start-ritual'
 import { StudyDesk } from '../today/study-desk'
@@ -68,10 +71,14 @@ function ProgressCard({ g }: { g: GameProgress }): React.JSX.Element {
     <Card className="flex flex-col gap-2">
       <h2 className="text-xl font-semibold">Level {g.level}</h2>
       <p>{g.xp_total} XP</p>
+      {(g.xp_spent ?? 0) > 0 && (
+        <p className="text-xs text-muted">{g.xp_spent} XP used for Focus overrides.</p>
+      )}
       {(g.legacy_xp_total ?? 0) > 0 && (
         <p className="text-xs text-muted">
-          Includes {g.legacy_xp_total} recorded historical XP. Only source-checked passes count
-          toward verified minutes and the current streak.
+          {(g.xp_spent ?? 0) > 0 ? 'Before Focus overrides:' : 'Includes'} {g.legacy_xp_total}{' '}
+          recorded historical XP. Only source-checked passes count toward verified minutes and the
+          current streak.
         </p>
       )}
       <div
@@ -114,10 +121,14 @@ function ProgressCard({ g }: { g: GameProgress }): React.JSX.Element {
 
 function GuardCard({
   g,
-  onToggle
+  onToggle,
+  onAckRestDay,
+  restError
 }: {
   g: GuardStatus
   onToggle: (active: boolean) => void
+  onAckRestDay: () => void
+  restError?: string | null
 }): React.JSX.Element {
   return (
     <Card className="flex flex-col items-start gap-2">
@@ -126,6 +137,28 @@ function GuardCard({
           {m}
         </p>
       ))}
+      {g.rest_day.today_is_rest_day && (
+        <p role="status">
+          Today is your rest day. No catch-up work will be added for it; rest is part of the plan.
+        </p>
+      )}
+      {g.rest_day.suggested &&
+        (g.rest_day.acknowledged ? (
+          <p role="status">
+            Rest day planned for tomorrow ({g.rest_day.suggested_for}). No catch-up work will be
+            added for it.
+          </p>
+        ) : (
+          <>
+            <p role="status">{g.rest_day.note}</p>
+            {restError && (
+              <p role="alert" className="text-sm text-danger">
+                {restError}
+              </p>
+            )}
+            <Button onClick={onAckRestDay}>Plan a rest day tomorrow</Button>
+          </>
+        ))}
       {g.bad_day.today_active ? (
         <>
           <p>Bad-day mode is on for today. {g.bad_day.note}</p>
@@ -160,6 +193,7 @@ export function TodayScreen(): React.JSX.Element {
   const [reloads, setReloads] = useState(0)
   const [resumingGate, setResumingGate] = useState(false)
   const [resumeError, setResumeError] = useState<string | null>(null)
+  const [restError, setRestError] = useState<string | null>(null)
 
   const [studyDay, setStudyDay] = useState(() => localStudyDay(new Date()))
   useEffect(() => {
@@ -250,6 +284,9 @@ export function TodayScreen(): React.JSX.Element {
         onRead={() => navigate('/study')}
       />
     </Fragment>,
+    <Fragment key="next-study">
+      <NextStudyCard />
+    </Fragment>,
     <Fragment key="topic-calendar">
       <TopicCalendar />
     </Fragment>,
@@ -268,7 +305,12 @@ export function TodayScreen(): React.JSX.Element {
     </Fragment>,
     <Fragment key="ritual">{data && waiting === null && <StartRitual />}</Fragment>,
     <Fragment key="evening">
-      {data && waiting === null && <EveningPreview onReview={() => setReviewing(true)} />}
+      {data && waiting === null && (
+        <>
+          <EveningPreview onReview={() => setReviewing(true)} />
+          <ShutdownRitual />
+        </>
+      )}
     </Fragment>,
     <Fragment key="loading">
       {data === undefined && (
@@ -408,6 +450,15 @@ export function TodayScreen(): React.JSX.Element {
       {guard && (
         <GuardCard
           g={guard}
+          restError={restError}
+          onAckRestDay={async () => {
+            try {
+              setGuard(await ackRestDay())
+              setRestError(null)
+            } catch {
+              setRestError('Your rest day was not saved. Please try again.')
+            }
+          }}
           onToggle={async (active) => {
             try {
               setGuard(await setBadDay(active))
