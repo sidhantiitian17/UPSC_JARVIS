@@ -1,3 +1,9 @@
+import { useLocale } from '../i18n/locale-context'
+import {
+  MAINS_WORKSHOP_MESSAGES,
+  type MainsWorkshopMessageKey
+} from '../i18n/screens/mains-workshop'
+import { screenText } from '../i18n/screens/types'
 import { useRef, useState } from 'react'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
@@ -37,12 +43,12 @@ const emptyReview = (): Review => ({
   tradeoffs: null,
   decision: null
 })
-const checks: { key: keyof Review; label: string }[] = [
-  { key: 'stakeholders', label: 'Did I identify affected groups and their interests?' },
-  { key: 'dilemma', label: 'Did I explain the competing ethical duties or values?' },
-  { key: 'alternatives', label: 'Did I compare feasible, distinct actions?' },
-  { key: 'tradeoffs', label: 'Did I consider benefits, harms and unintended consequences?' },
-  { key: 'decision', label: 'Did I justify my decision and explain safeguards?' }
+const checks: { key: keyof Review; label: MainsWorkshopMessageKey }[] = [
+  { key: 'stakeholders', label: 'ethicsReviewStakeholders' },
+  { key: 'dilemma', label: 'ethicsReviewDilemma' },
+  { key: 'alternatives', label: 'ethicsReviewAlt' },
+  { key: 'tradeoffs', label: 'ethicsReviewTradeoffs' },
+  { key: 'decision', label: 'ethicsReviewDecision' }
 ]
 
 function TextField({
@@ -72,6 +78,9 @@ function TextField({
 }
 
 export function EthicsCasePanel(): React.JSX.Element {
+  const { locale } = useLocale()
+  const m = (key: MainsWorkshopMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(MAINS_WORKSHOP_MESSAGES, locale, key, vars)
   const [open, setOpen] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [saved, setSaved] = useState<Draft | null>(null)
@@ -80,13 +89,13 @@ export function EthicsCasePanel(): React.JSX.Element {
   const [permission, setPermission] = useState(false)
   const [busy, setBusy] = useState(false)
   const [remove, setRemove] = useState(false)
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState<MainsWorkshopMessageKey | ''>('')
   const [rubric, setRubric] = useState<{
     criteria: { criterion: string; status: string; guidance: string }[]
     met_range: string
     next_step: string
   } | null>(null)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<MainsWorkshopMessageKey | ''>('')
   const running = useRef(false)
   const dirty =
     JSON.stringify(worksheet) !== JSON.stringify(saved?.case ?? emptyCase()) ||
@@ -108,7 +117,7 @@ export function EthicsCasePanel(): React.JSX.Element {
     try {
       await fn()
     } catch {
-      setError('The local ethics case could not be verified. Your unsaved text stays here.')
+      setError('ethicsError')
     } finally {
       running.current = false
       setBusy(false)
@@ -140,13 +149,9 @@ export function EthicsCasePanel(): React.JSX.Element {
 
   return (
     <Card>
-      <section aria-label="GS4 ethics case workshop" className="min-w-0 space-y-3">
-        <h2 className="text-xl font-semibold">GS4 ethics case workshop</h2>
-        <p className="text-sm text-muted">
-          Structure your own or privately authorized scenario. Reason through stakeholders,
-          dilemmas, alternatives, consequences and a decision. Self-checks are your own review, not
-          examiner marks, verified facts or AI grading.
-        </p>
+      <section aria-label={m('ethicsHeading')} className="min-w-0 space-y-3">
+        <h2 className="text-xl font-semibold">{m('ethicsHeading')}</h2>
+        <p className="text-sm text-muted">{m('ethicsIntro')}</p>
         {!open ? (
           <Button
             onClick={() => {
@@ -154,28 +159,28 @@ export function EthicsCasePanel(): React.JSX.Element {
               load()
             }}
           >
-            Open ethics case
+            {m('ethicsOpen')}
           </Button>
         ) : (
           <>
             {!loaded && (
               <Button disabled={busy} onClick={load}>
-                Reload ethics case
+                {m('ethicsReload')}
               </Button>
             )}
             {loaded && (
               <fieldset disabled={busy} className="min-w-0 space-y-3">
                 <TextField
-                  label="Private case scenario"
+                  label={m('ethicsScenario')}
                   value={worksheet.prompt}
                   max={2000}
                   change={(prompt) => changeCase({ ...worksheet, prompt })}
                 />
-                <h3 className="font-semibold">Stakeholder map</h3>
+                <h3 className="font-semibold">{m('ethicsStakeholderHeading')}</h3>
                 {worksheet.stakeholders.map((item, index) => (
                   <div key={index} className="space-y-2 rounded border border-line p-3">
                     <TextField
-                      label={`Stakeholder ${index + 1}`}
+                      label={m('ethicsStakeholder', { number: index + 1 })}
                       value={item.name}
                       max={120}
                       change={(name) =>
@@ -188,7 +193,7 @@ export function EthicsCasePanel(): React.JSX.Element {
                       }
                     />
                     <TextField
-                      label={`Interest or concern ${index + 1}`}
+                      label={m('ethicsInterest', { number: index + 1 })}
                       value={item.interest}
                       max={600}
                       change={(interest) =>
@@ -210,7 +215,7 @@ export function EthicsCasePanel(): React.JSX.Element {
                         })
                       }
                     >
-                      Remove stakeholder {index + 1}
+                      {m('ethicsRemoveStakeholder', { number: index + 1 })}
                     </Button>
                   </div>
                 ))}
@@ -223,21 +228,30 @@ export function EthicsCasePanel(): React.JSX.Element {
                     })
                   }
                 >
-                  Add stakeholder
+                  {m('ethicsAddStakeholder')}
                 </Button>
                 <TextField
-                  label="Ethical dilemma"
+                  label={m('ethicsDilemma')}
                   value={worksheet.dilemma}
                   max={1200}
                   change={(dilemma) => changeCase({ ...worksheet, dilemma })}
                 />
-                <h3 className="font-semibold">Compare alternative actions</h3>
+                <h3 className="font-semibold">{m('ethicsOptionsHeading')}</h3>
                 {worksheet.options.map((item, index) => (
                   <div key={index} className="space-y-2 rounded border border-line p-3">
                     {(['action', 'benefits', 'harms'] as const).map((key) => (
                       <TextField
                         key={key}
-                        label={`Option ${index + 1} ${key}`}
+                        label={m('ethicsOption', {
+                          number: index + 1,
+                          field: m(
+                            key === 'action'
+                              ? 'ethicsAction'
+                              : key === 'benefits'
+                                ? 'ethicsBenefits'
+                                : 'ethicsHarms'
+                          )
+                        })}
                         value={item[key]}
                         max={600}
                         change={(value) =>
@@ -260,7 +274,7 @@ export function EthicsCasePanel(): React.JSX.Element {
                         })
                       }
                     >
-                      Remove option {index + 1}
+                      {m('ethicsRemoveOption', { number: index + 1 })}
                     </Button>
                   </div>
                 ))}
@@ -270,30 +284,27 @@ export function EthicsCasePanel(): React.JSX.Element {
                     changeCase({ ...worksheet, options: [...worksheet.options, emptyOption()] })
                   }
                 >
-                  Add option
+                  {m('ethicsAddOption')}
                 </Button>
                 <TextField
-                  label="Trade-offs and safeguards"
+                  label={m('ethicsTradeoffs')}
                   value={worksheet.tradeoffs}
                   max={1200}
                   change={(tradeoffs) => changeCase({ ...worksheet, tradeoffs })}
                 />
                 <TextField
-                  label="Reasoned decision"
+                  label={m('ethicsDecision')}
                   value={worksheet.decision}
                   max={1200}
                   change={(decision) => changeCase({ ...worksheet, decision })}
                 />
-                <h3 className="font-semibold">Private self-check rubric</h3>
-                <p className="text-sm text-muted">
-                  Choose each answer yourself. Editing the case clears these checks so you can
-                  review the changed reasoning.
-                </p>
+                <h3 className="font-semibold">{m('ethicsSelfCheck')}</h3>
+                <p className="text-sm text-muted">{m('ethicsSelfNote')}</p>
                 {checks.map(({ key, label }) => (
                   <label key={key} className="block text-sm">
-                    {label}
+                    {m(label)}
                     <select
-                      aria-label={label}
+                      aria-label={m(label)}
                       className={field}
                       value={String(review[key])}
                       onChange={(event) => {
@@ -303,9 +314,9 @@ export function EthicsCasePanel(): React.JSX.Element {
                         setRemove(false)
                       }}
                     >
-                      <option value="null">Not reviewed</option>
-                      <option value="true">Yes, by my own review</option>
-                      <option value="false">Needs work</option>
+                      <option value="null">{m('ethicsNotReviewed')}</option>
+                      <option value="true">{m('ethicsYes')}</option>
+                      <option value="false">{m('ethicsWork')}</option>
                     </select>
                   </label>
                 ))}
@@ -315,8 +326,7 @@ export function EthicsCasePanel(): React.JSX.Element {
                     checked={permission}
                     onChange={(event) => setPermission(event.target.checked)}
                   />
-                  I confirm saving this exact case and my self-checks. This is my own or privately
-                  authorized material.
+                  {m('ethicsConsent')}
                 </label>
                 <div className="flex flex-wrap gap-2">
                   <Button
@@ -333,11 +343,11 @@ export function EthicsCasePanel(): React.JSX.Element {
                           private_use: true
                         })
                         install(draft)
-                        setStatus('Private ethics case saved.')
+                        setStatus('ethicsSaved')
                       })
                     }
                   >
-                    Save private ethics case
+                    {m('ethicsSave')}
                   </Button>
                   <Button
                     disabled={!valid}
@@ -347,24 +357,24 @@ export function EthicsCasePanel(): React.JSX.Element {
                       })
                     }
                   >
-                    Check decision rubric
+                    {m('ethicsCheck')}
                   </Button>
                   <Button disabled={!dirty} onClick={() => install(saved)}>
-                    Discard unsaved case edits
+                    {m('ethicsDiscard')}
                   </Button>
                   <Button disabled={dirty} onClick={load}>
-                    Reload saved case
+                    {m('ethicsReloadSaved')}
                   </Button>
                   {saved && (
                     <Button variant="danger" disabled={dirty} onClick={() => setRemove(true)}>
-                      Delete saved case
+                      {m('ethicsDelete')}
                     </Button>
                   )}
                 </div>
                 {rubric && (
-                  <section aria-label="Decision rubric" className="space-y-1 text-sm">
+                  <section aria-label={m('ethicsRubricRegion')} className="space-y-1 text-sm">
                     <h3 className="font-semibold">
-                      Practice decision rubric (not an official marking scheme): {rubric.met_range}
+                      {m('ethicsRubricHeading', { range: rubric.met_range })}
                     </h3>
                     <ul className="list-disc space-y-1 pl-5">
                       {rubric.criteria.map((row) => (
@@ -373,12 +383,12 @@ export function EthicsCasePanel(): React.JSX.Element {
                         </li>
                       ))}
                     </ul>
-                    <p>Next step: {rubric.next_step}</p>
+                    <p>{m('ethicsNext', { step: rubric.next_step })}</p>
                   </section>
                 )}
                 {remove && saved && (
                   <div className="flex flex-wrap gap-2">
-                    <p className="text-sm">Delete this private case and self-checks?</p>
+                    <p className="text-sm">{m('ethicsDeleteQuestion')}</p>
                     <Button
                       variant="danger"
                       onClick={() =>
@@ -389,13 +399,13 @@ export function EthicsCasePanel(): React.JSX.Element {
                             confirm: true
                           })
                           install(null)
-                          setStatus('Private case deleted.')
+                          setStatus('ethicsDeleted')
                         })
                       }
                     >
-                      Confirm delete ethics case
+                      {m('ethicsConfirmDelete')}
                     </Button>
-                    <Button onClick={() => setRemove(false)}>Cancel deletion</Button>
+                    <Button onClick={() => setRemove(false)}>{m('ethicsCancelDelete')}</Button>
                   </div>
                 )}
               </fieldset>
@@ -407,23 +417,23 @@ export function EthicsCasePanel(): React.JSX.Element {
                 setLoaded(false)
               }}
             >
-              Close ethics case
+              {m('ethicsClose')}
             </Button>
           </>
         )}
         {busy && (
           <p role="status" className="text-sm">
-            Checking local case…
+            {m('ethicsChecking')}
           </p>
         )}
         {status && (
           <p role="status" className="text-sm">
-            {status}
+            {m(status)}
           </p>
         )}
         {error && (
           <p role="alert" className="text-sm">
-            {error}
+            {m(error)}
           </p>
         )}
       </section>

@@ -1,3 +1,6 @@
+import { useLocale } from '../i18n/locale-context'
+import { MAINS_TIMED_MESSAGES, type MainsTimedMessageKey } from '../i18n/screens/mains-timed'
+import { screenText } from '../i18n/screens/types'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, api } from '../api/client'
 import { Button } from '../components/ui/button'
@@ -6,11 +9,11 @@ import { NonGsTimedPanel } from './non-gs-timed-panel'
 import { fitsEssayTemplate } from './paper-format-rules'
 
 const PAPERS = [
-  { id: 'qualifying-hindi', title: 'Qualifying Hindi' },
-  { id: 'qualifying-english', title: 'Qualifying English' },
-  { id: 'sociology-i', title: 'Sociology Paper I' },
-  { id: 'sociology-ii', title: 'Sociology Paper II' },
-  { id: 'essay', title: 'Essay (supported two-section format)' }
+  { id: 'qualifying-hindi', title: 'formatQualHindi' },
+  { id: 'qualifying-english', title: 'formatQualEnglish' },
+  { id: 'sociology-i', title: 'formatSociologyI' },
+  { id: 'sociology-ii', title: 'formatSociologyII' },
+  { id: 'essay', title: 'formatEssay' }
 ] as const
 type Paper = (typeof PAPERS)[number]['id']
 type Entry = { key: number; group: string; section: string; parts: string; selected: boolean }
@@ -101,6 +104,9 @@ function validPreview(result: Preview, input: Manifest): boolean {
 }
 
 export function PaperFormatPanel(): React.JSX.Element {
+  const { locale } = useLocale()
+  const m = (key: MainsTimedMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(MAINS_TIMED_MESSAGES, locale, key, vars)
   const [open, setOpen] = useState(false)
   const [paper, setPaper] = useState<Paper>('qualifying-hindi')
   const [year, setYear] = useState('2025')
@@ -110,7 +116,8 @@ export function PaperFormatPanel(): React.JSX.Element {
   const [confirmed, setConfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<Preview | null>(null)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<{ key: MainsTimedMessageKey } | { text: string } | null>(null)
+  const errorText = error === null ? '' : 'text' in error ? error.text : m(error.key)
   const sequence = useRef(0)
   const nextKey = useRef(2)
   const lock = useRef(false)
@@ -133,7 +140,7 @@ export function PaperFormatPanel(): React.JSX.Element {
     Array.from(source.trim()).length <= 300
   const clear = (): void => {
     setResult(null)
-    setError('')
+    setError(null)
     setConfirmed(false)
   }
   const change = (key: number, patch: Partial<Omit<Entry, 'key'>>): void => {
@@ -155,7 +162,7 @@ export function PaperFormatPanel(): React.JSX.Element {
     lock.current = true
     const ticket = ++sequence.current
     setBusy(true)
-    setError('')
+    setError(null)
     setResult(null)
     try {
       const response = await api<Preview>('POST', '/mains/paper-format/preview', body)
@@ -168,11 +175,7 @@ export function PaperFormatPanel(): React.JSX.Element {
         failure instanceof ApiError && failure.status === 422
           ? (failure.body as { detail?: unknown } | null)?.detail
           : null
-      setError(
-        typeof detail === 'string'
-          ? detail
-          : 'Could not validate this manifest. Check your entered labels, parts, marks and selection.'
-      )
+      setError(typeof detail === 'string' ? { text: detail } : { key: 'formatError' })
     } finally {
       lock.current = false
       if (ticket === sequence.current) setBusy(false)
@@ -189,7 +192,7 @@ export function PaperFormatPanel(): React.JSX.Element {
       }
     : null
   return (
-    <Card role="region" aria-label="Non-GS paper format preview" className="space-y-3">
+    <Card role="region" aria-label={m('formatHeading')} className="space-y-3">
       <Button
         type="button"
         variant="ghost"
@@ -201,20 +204,16 @@ export function PaperFormatPanel(): React.JSX.Element {
           clear()
         }}
       >
-        Non-GS paper format preview <span aria-hidden="true">{open ? '−' : '+'}</span>
+        {m('formatHeading')} <span aria-hidden="true">{open ? '−' : '+'}</span>
       </Button>
       {open && (
         <>
-          <p className="text-sm text-muted">
-            Manually transcribe only the format of your authorized edition, not question text. This
-            is a private, session-only structural manifest, not an official roster, timed paper or
-            grade. Nothing is saved.
-          </p>
+          <p className="text-sm text-muted">{m('formatIntro')}</p>
           <div className="grid gap-2 sm:grid-cols-2">
             <label className="text-sm">
-              Paper format
+              {m('formatPaper')}
               <select
-                aria-label="Paper format"
+                aria-label={m('formatPaper')}
                 className={field}
                 value={paper}
                 disabled={busy}
@@ -228,15 +227,15 @@ export function PaperFormatPanel(): React.JSX.Element {
               >
                 {PAPERS.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.title}
+                    {m(p.title)}
                   </option>
                 ))}
               </select>
             </label>
             <label className="text-sm">
-              Paper year (2016–2026)
+              {m('formatYear')}
               <input
-                aria-label="Paper year (2016–2026)"
+                aria-label={m('formatYear')}
                 className={field}
                 value={year}
                 type="number"
@@ -251,9 +250,9 @@ export function PaperFormatPanel(): React.JSX.Element {
             </label>
           </div>
           <label className="block text-sm">
-            Owner source locator label
+            {m('formatSource')}
             <input
-              aria-label="Owner source locator label"
+              aria-label={m('formatSource')}
               className={field}
               maxLength={300}
               value={source}
@@ -262,33 +261,31 @@ export function PaperFormatPanel(): React.JSX.Element {
                 setSource(event.target.value)
                 clear()
               }}
-              placeholder="e.g. My 2025 paper, instruction page"
+              placeholder={m('formatSourceExample')}
             />
           </label>
-          <p className="text-xs text-muted">
-            A label only: no file or URL is opened or verified. Review the actual edition yourself.
-          </p>
+          <p className="text-xs text-muted">{m('formatLabelNote')}</p>
           <p className="text-sm">
             {sociology
-              ? 'Supported Sociology format: enter all eight groups Q1–Q8; A is Q1–Q4, B is Q5–Q8. Each group totals 50 marks. Select Q1 and Q5 plus three other groups with at least one other group from each section.'
+              ? m('formatSociologyRule')
               : essay
-                ? 'Supported Essay template only: enter the actual candidate list from your reviewed edition, not a fixed count. Every candidate is one whole essay of 125 marks in section A or B. Select exactly one from each section (250 selected marks). If your edition differs, do not use this template.'
-                : 'Supported qualifying format: enter every required group and every required part for the chosen edition. Select all groups; marks must total 300. No optional alternatives are supported.'}
+                ? m('formatEssayRule')
+                : m('formatQualifyingRule')}
           </p>
           <p className="text-xs text-muted">
-            {essay
-              ? 'For this Essay template enter whole, 125 for every candidate. Group IDs identify the actual candidate (Q plus its exact number); no question text or official roster is supplied.'
-              : 'Enter each part on its own line as identifier, marks (for example a, 20). For a question with no subparts use whole, 50 (or the printed marks). Hindi part labels such as क are supported; group IDs use Q plus their exact number.'}
+            {essay ? m('formatEssayExample') : m('formatPartExample')}
           </p>
           <div className="space-y-2">
             {groups.map((entry, i) => (
               <fieldset className="rounded border border-line p-2 space-y-2" key={entry.key}>
-                <legend className="font-medium text-sm">Entered group {i + 1}</legend>
+                <legend className="font-medium text-sm">
+                  {m('formatEntered', { number: i + 1 })}
+                </legend>
                 <div className="grid gap-2 sm:grid-cols-2">
                   <label className="text-sm">
-                    Group ID {i + 1}
+                    {m('formatGroupID', { number: i + 1 })}
                     <input
-                      aria-label={`Group ID ${i + 1}`}
+                      aria-label={m('formatGroupID', { number: i + 1 })}
                       className={field}
                       placeholder="Q1"
                       maxLength={3}
@@ -298,11 +295,11 @@ export function PaperFormatPanel(): React.JSX.Element {
                     />
                   </label>
                   <label className="text-sm">
-                    Section {i + 1}
+                    {m('formatSection', { number: i + 1 })}
                     <input
-                      aria-label={`Section ${i + 1}`}
+                      aria-label={m('formatSection', { number: i + 1 })}
                       className={field}
-                      placeholder={sociology || essay ? 'A or B' : 'Blank if none'}
+                      placeholder={sociology || essay ? m('formatAB') : m('formatBlank')}
                       maxLength={40}
                       value={entry.section}
                       disabled={busy}
@@ -311,9 +308,9 @@ export function PaperFormatPanel(): React.JSX.Element {
                   </label>
                 </div>
                 <label className="block text-sm">
-                  Part IDs and marks {i + 1}
+                  {m('formatPartIDs', { number: i + 1 })}
                   <textarea
-                    aria-label={`Part IDs and marks ${i + 1}`}
+                    aria-label={m('formatPartIDs', { number: i + 1 })}
                     className={field}
                     rows={3}
                     maxLength={1200}
@@ -330,7 +327,7 @@ export function PaperFormatPanel(): React.JSX.Element {
                       disabled={busy}
                       onChange={(e) => change(entry.key, { selected: e.target.checked })}
                     />
-                    Select group {i + 1}
+                    {m('formatSelect', { number: i + 1 })}
                   </label>
                   <Button
                     type="button"
@@ -341,7 +338,7 @@ export function PaperFormatPanel(): React.JSX.Element {
                       clear()
                     }}
                   >
-                    Remove group {i + 1}
+                    {m('formatRemove', { number: i + 1 })}
                   </Button>
                 </div>
               </fieldset>
@@ -356,11 +353,14 @@ export function PaperFormatPanel(): React.JSX.Element {
               clear()
             }}
           >
-            Add question group
+            {m('formatAdd')}
           </Button>
           <p className="text-sm">
-            Entered parseable groups: {validGroups.length}/{groups.length}; selected entered marks:{' '}
-            {total(validGroups.filter((g) => g.selected))}. Not yet validated.
+            {m('formatEntryCount', {
+              valid: validGroups.length,
+              total: groups.length,
+              marks: total(validGroups.filter((g) => g.selected))
+            })}
           </p>
           <label className="flex items-start gap-2 text-sm">
             <input
@@ -372,14 +372,9 @@ export function PaperFormatPanel(): React.JSX.Element {
                 clear()
               }}
             />
-            My edition contains alternatives within a question group
+            {m('formatAlternatives')}
           </label>
-          {alternatives && (
-            <p role="alert">
-              This format cannot represent within-group alternatives. Do not enter an inaccurate
-              simplified manifest.
-            </p>
-          )}
+          {alternatives && <p role="alert">{m('formatAlternativesWarning')}</p>}
           <label className="flex items-start gap-2 text-sm">
             <input
               type="checkbox"
@@ -388,11 +383,10 @@ export function PaperFormatPanel(): React.JSX.Element {
               onChange={(e) => {
                 setConfirmed(e.target.checked)
                 setResult(null)
-                setError('')
+                setError(null)
               }}
             />
-            I reviewed this exact edition, checked its instructions match the supported format, and
-            entered every required group/part, using only my authorized private material.
+            {m('formatConsent')}
           </label>
           <Button
             variant="primary"
@@ -400,37 +394,34 @@ export function PaperFormatPanel(): React.JSX.Element {
             disabled={!valid || !confirmed || alternatives || busy}
             onClick={() => void preview()}
           >
-            Validate paper format preview
+            {m('formatValidate')}
           </Button>
-          {busy && <p role="status">Checking entered manifest…</p>}
-          {error && <p role="alert">{error}</p>}
+          {busy && <p role="status">{m('formatChecking')}</p>}
+          {errorText && <p role="alert">{errorText}</p>}
           {result && (
             <section
               className="rounded border border-line p-3 space-y-2"
-              aria-label="Validated owner format"
+              aria-label={m('formatValidatedAria')}
             >
-              <h3 className="font-medium">Owner manifest fits the supported format</h3>
+              <h3 className="font-medium">{m('formatValidated')}</h3>
               <p>
-                {result.selected_groups} selected group(s) · {result.selected_marks} selected marks
-                · {result.available_marks} entered available marks.
+                {m('formatResultCount', {
+                  groups: result.selected_groups,
+                  marks: result.selected_marks,
+                  available: result.available_marks
+                })}
               </p>
-              <p>
-                Nominal duration label: {result.nominal_duration_minutes} minutes. No timer has
-                started.
-              </p>
+              <p>{m('formatDuration', { minutes: result.nominal_duration_minutes })}</p>
               <ul className="text-sm">
                 {result.groups.map((g) => (
                   <li key={g.group_id}>
                     {g.group_id}
-                    {g.section ? ` · ${g.section}` : ''} · {total([g])} marks ·{' '}
-                    {g.selected ? 'selected' : 'not selected'}
+                    {g.section ? ` · ${g.section}` : ''} · {m('formatMarks', { marks: total([g]) })}{' '}
+                    · {g.selected ? m('formatSelected') : m('formatNotSelected')}
                   </li>
                 ))}
               </ul>
-              <p className="text-xs text-muted">
-                Arithmetic and selection constraints only. No source authenticity, complete official
-                roster, answer quality, grade or timed attempt is established.
-              </p>
+              <p className="text-xs text-muted">{m('formatConstraints')}</p>
             </section>
           )}
         </>

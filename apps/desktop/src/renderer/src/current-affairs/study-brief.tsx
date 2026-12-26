@@ -3,6 +3,7 @@ import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import { useStudyBriefText } from '../i18n/screens/ca-study-brief'
 import { StudyLinks } from './study-links'
 import { EditionConfirmation } from './edition-confirmation'
 
@@ -36,6 +37,7 @@ export function StudyBrief({
   revision?: number
   onLinksChanged?: () => void
 }): React.JSX.Element {
+  const t = useStudyBriefText()
   const [day, setDay] = useState(todayIst)
   const key = `${day}:${revision}`
   const [loaded, setLoaded] = useState<{ key: string; data: Brief } | null>(null)
@@ -88,15 +90,10 @@ export function StudyBrief({
     onLinksChanged?.()
   }
   return (
-    <Card role="region" aria-label="Daily microtheme study brief" className="space-y-3">
+    <Card role="region" aria-label={t('brief')} className="space-y-3">
       <div>
-        <h2 className="text-lg font-semibold">Daily microtheme study brief</h2>
-        <p className="text-sm text-muted">
-          Organize saved headlines by owner-linked stored microtheme IDs. Each link can be
-          explicitly reconfirmed against the current loaded local ontology; stored labels can
-          change. This is local triage, not topic coverage, a news summary, relevance score or
-          verified article account.
-        </p>
+        <h2 className="text-lg font-semibold">{t('brief')}</h2>
+        <p className="text-sm text-muted">{t('briefHelp')}</p>
       </div>
       <form
         className="flex flex-wrap items-end gap-2"
@@ -106,7 +103,7 @@ export function StudyBrief({
         }}
       >
         <label className="flex flex-col gap-1 text-sm">
-          Brief publication date (IST)
+          {t('date')}
           <input
             type="date"
             min="0002-01-01"
@@ -126,42 +123,32 @@ export function StudyBrief({
           />
         </label>
         <Button type="submit" disabled={busy || !day}>
-          {result ? 'Refresh study brief' : 'Load study brief'}
+          {t(result ? 'refresh' : 'load')}
         </Button>
       </form>
-      {busy && <p role="status">Reading saved headline metadata…</p>}
-      {error && <p role="alert">Could not load this study brief. Try again.</p>}
-      {editionRefresh && (
-        <p role="status">
-          Edition review changed or could not be verified. Load the study brief again before relying
-          on any confirmation.
-        </p>
-      )}
-      {loaded && !result && (
-        <p role="status">
-          Saved links or imports changed. Load the brief again to see current groups.
-        </p>
-      )}
+      {busy && <p role="status">{t('loading')}</p>}
+      {error && <p role="alert">{t('loadError')}</p>}
+      {editionRefresh && <p role="status">{t('refreshEdition')}</p>}
+      {loaded && !result && <p role="status">{t('changedLinks')}</p>}
       {result && (
         <div className="space-y-3">
           <div className="rounded-lg border border-line p-3 text-sm">
             <p className="font-medium">
-              {result.total} saved headline records for {result.day} · Page {result.page}
+              {t('count', { count: result.total, day: result.day, page: result.page })}
             </p>
             <p className="text-muted">
-              This page: {result.page_counts.single} single stored link ·{' '}
-              {result.page_counts.multiple} multiple stored links · {result.page_counts.pending} no
-              bounded stored group · {result.page_counts.blocked} blocked.
+              {t('pageCounts', {
+                single: result.page_counts.single,
+                multiple: result.page_counts.multiple,
+                pending: result.page_counts.pending,
+                blocked: result.page_counts.blocked
+              })}
             </p>
             <p className="text-muted">
-              {result.edition_verified_count} current ontology editions verified (headline records
-              on this page with every bounded stored microtheme link reconfirmed). Edition
-              reconfirmation does not establish coverage or study credit.
+              {t('editionCount', { count: result.edition_verified_count })}
             </p>
           </div>
-          {!result.groups.length && (
-            <p className="text-sm text-muted">No saved headlines on this page.</p>
-          )}
+          {!result.groups.length && <p className="text-sm text-muted">{t('empty')}</p>}
           {result.groups.map((group) => (
             <section
               key={`${group.classification}:${group.node_id ?? ''}`}
@@ -202,10 +189,7 @@ export function StudyBrief({
                         )}
                       </p>
                       {entry.classification === 'blocked' ? (
-                        <p className="text-sm text-muted">
-                          Stored source metadata did not match its authorized identity. No source
-                          link or practice offered.
-                        </p>
+                        <p className="text-sm text-muted">{t('blocked')}</p>
                       ) : (
                         <>
                           {href &&
@@ -226,28 +210,25 @@ export function StudyBrief({
                               />
                             ))}
                           {entry.classification === 'pending' && (
-                            <p className="text-sm text-muted">
-                              No bounded reviewed stored microtheme group. Review your local links;
-                              no topic was guessed.
-                            </p>
+                            <p className="text-sm text-muted">{t('pendingGroup')}</p>
                           )}
                           {!!entry.other_node_links && (
                             <p className="text-xs text-muted">
-                              {entry.other_node_links} other or unresolved syllabus links (not
-                              reviewed stored microtheme rows).
+                              {t('unresolvedNode', { count: entry.other_node_links })}
                             </p>
                           )}
                           {entry.classification === 'pending' &&
                             !!entry.reviewed_microtheme_links && (
                               <p className="text-xs text-muted">
-                                {entry.reviewed_microtheme_links} stored reviewed microtheme links
-                                exceed the bounded list. No subset was assumed.
+                                {t('beyondList', { count: entry.reviewed_microtheme_links })}
                               </p>
                             )}
 
                           <p className="text-xs text-muted">
-                            {entry.indexed_links} indexed links · {entry.unresolved_links}{' '}
-                            unresolved passage links (file not yet checked)
+                            {t('linkCounts', {
+                              indexed: entry.indexed_links ?? '',
+                              unresolved: entry.unresolved_links ?? ''
+                            })}
                           </p>
                           {href && (
                             <Button
@@ -255,7 +236,7 @@ export function StudyBrief({
                               variant="secondary"
                               onClick={() => setChosen(entry)}
                             >
-                              Review local links for {entry.title}
+                              {t('reviewLinks', { title: entry.title })}
                             </Button>
                           )}
                         </>
@@ -268,22 +249,16 @@ export function StudyBrief({
           ))}
           <div className="flex flex-wrap gap-2">
             <Button disabled={result.page <= 1} onClick={() => void load(result.page - 1)}>
-              Previous brief page
+              {t('prevPage')}
             </Button>
             <Button disabled={!result.has_more} onClick={() => void load(result.page + 1)}>
-              Next brief page
+              {t('nextPage')}
             </Button>
           </div>
           {chosen?.url && safeLink(chosen.url) && (
-            <section
-              className="rounded-lg border border-line p-3"
-              aria-label="Selected headline study links"
-            >
-              <h3 className="font-medium">Selected: {chosen.title}</h3>
-              <p className="text-xs text-muted">
-                Open the existing local link and exact passage checks. No automatic practice or
-                study credit.
-              </p>
+            <section className="rounded-lg border border-line p-3" aria-label={t('selectedRegion')}>
+              <h3 className="font-medium">{t('selected', { title: chosen.title })}</h3>
+              <p className="text-xs text-muted">{t('selectedHelp')}</p>
               <StudyLinks
                 key={chosen.entry_id}
                 sourceId={chosen.source_id}

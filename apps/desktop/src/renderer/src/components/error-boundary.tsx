@@ -1,3 +1,4 @@
+import { useGlobalTimerText } from '../i18n/screens/global-timer'
 import { Component, Fragment, type ErrorInfo, type ReactNode } from 'react'
 import type { CrashScope } from '@jarvis/shared/src/ipc-ext/crash-recovery'
 import { Button } from './ui/button'
@@ -81,20 +82,31 @@ export class ErrorBoundary extends Component<Props, State> {
     }
     const label = this.props.name.replaceAll('-', ' ')
     const isSlot = this.props.scope === 'slot'
-    return (
-      <div
-        role={isSlot ? 'status' : 'alert'}
-        className="flex flex-col items-start gap-3 rounded-xl border border-line bg-surface p-4 text-sm text-fg"
-      >
-        <p className="text-muted">
-          {isSlot
-            ? `The “${label}” panel could not load. The rest of this screen still works.`
-            : `The “${label}” screen hit an unexpected error. The rest of the app still works.`}
-        </p>
-        <Button type="button" variant="secondary" onClick={this.retry}>
-          Try again
-        </Button>
-      </div>
-    )
+    return <CrashFallback label={label} isSlot={isSlot} retry={this.retry} />
   }
+}
+
+function CrashFallback({
+  label,
+  isSlot,
+  retry
+}: {
+  label: string
+  isSlot: boolean
+  retry: () => void
+}): React.JSX.Element {
+  const copy = useGlobalTimerText()
+  return (
+    <div
+      role={isSlot ? 'status' : 'alert'}
+      className="flex flex-col items-start gap-3 rounded-xl border border-line bg-surface p-4 text-sm text-fg"
+    >
+      <p className="text-muted">
+        {isSlot ? copy('panelError', { label }) : copy('screenError', { label })}
+      </p>
+      <Button type="button" variant="secondary" onClick={retry}>
+        {copy('retry')}
+      </Button>
+    </div>
+  )
 }

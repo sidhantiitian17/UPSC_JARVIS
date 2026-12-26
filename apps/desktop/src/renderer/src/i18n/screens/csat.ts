@@ -1,9 +1,10 @@
-import type { ScreenCatalogue } from './types'
+import { useLocale } from '../locale-context'
+import { screenText, type ScreenCatalogue } from './types'
 
 const en = {
   ariaSection: 'Original CSAT practice',
   backToPyqLab: 'Back to PYQ Lab',
-  heading: 'CSAT numeracy, reasoning and reading',
+  heading: 'CSAT numeracy, reasoning, DI and reading',
   disclaimer:
     'Original exercises, not official UPSC questions or marks. This set is kept in memory for up to 45 minutes and is lost when the app restarts.',
   loading: 'Loading local practice…',
@@ -16,6 +17,14 @@ const en = {
   topicWork: 'Time and work',
   topicAverages: 'Averages',
   topicOrdering: 'Logical ordering',
+  topicSyllogisms: 'Syllogisms (logical reasoning)',
+  topicNumberSeries: 'Number series (logical reasoning)',
+  topicDi: 'Data interpretation (tables)',
+  history: 'Session practice history',
+  historyCounts: '{correct}/{answered} correct ({answered} of {total} answered)',
+  completed: 'Completed',
+  inProgress: 'In progress',
+  byTopic: 'By topic: {summary}',
   topicReading: 'Reading comprehension (fictional passages)',
   readingNote: 'Ten authored fictional passages; later sets may repeat passages.',
   questionsLabel: 'Questions',
@@ -49,7 +58,7 @@ export type CsatMessageKey = keyof typeof en
 const hi: Record<CsatMessageKey, string> = {
   ariaSection: 'मूल CSAT अभ्यास',
   backToPyqLab: 'PYQ Lab पर वापस जाएँ',
-  heading: 'CSAT गणित, तर्कशक्ति और पठन',
+  heading: 'CSAT गणित, तर्कशक्ति, आँकड़ों की व्याख्या और पठन',
   disclaimer:
     'ये मौलिक अभ्यास हैं, आधिकारिक UPSC प्रश्न या अंक नहीं। यह सेट 45 मिनट तक मेमोरी में रहता है और ऐप रीस्टार्ट होने पर हट जाता है।',
   loading: 'स्थानीय अभ्यास लोड हो रहा है…',
@@ -62,6 +71,14 @@ const hi: Record<CsatMessageKey, string> = {
   topicWork: 'समय और कार्य',
   topicAverages: 'औसत',
   topicOrdering: 'तार्किक क्रम',
+  topicSyllogisms: 'न्यायवाक्य (तार्किक तर्कशक्ति)',
+  topicNumberSeries: 'संख्या श्रृंखला (तार्किक तर्कशक्ति)',
+  topicDi: 'आँकड़ों की व्याख्या (तालिकाएँ)',
+  history: 'सत्र के अभ्यास का इतिहास',
+  historyCounts: '{correct}/{answered} सही ({total} में से {answered} उत्तर दिए)',
+  completed: 'पूरा हुआ',
+  inProgress: 'जारी है',
+  byTopic: 'विषयवार: {summary}',
   topicReading: 'पठन बोध (काल्पनिक गद्यांश)',
   readingNote: 'दस मौलिक काल्पनिक गद्यांश; आगे के सेटों में गद्यांश दोहराए जा सकते हैं।',
   questionsLabel: 'प्रश्न संख्या',
@@ -91,3 +108,11 @@ const hi: Record<CsatMessageKey, string> = {
 }
 
 export const CSAT_MESSAGES: ScreenCatalogue<CsatMessageKey> = { en, hi }
+
+export function useCsatText(): (
+  key: CsatMessageKey,
+  vars?: Record<string, string | number>
+) => string {
+  const { locale } = useLocale()
+  return (key, vars) => screenText(CSAT_MESSAGES, locale, key, vars)
+}

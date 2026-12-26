@@ -1,3 +1,6 @@
+import { useLocale } from '../i18n/locale-context'
+import { MAINS_DAILY_MESSAGES, type MainsDailyMessageKey } from '../i18n/screens/mains-daily'
+import { screenText } from '../i18n/screens/types'
 import { useEffect, useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
@@ -23,6 +26,9 @@ export function OutlinePanel({
   onAttempt?: (attempt: Attempt) => void
   practiceDisabled?: boolean
 }): React.JSX.Element {
+  const { locale } = useLocale()
+  const m = (key: MainsDailyMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(MAINS_DAILY_MESSAGES, locale, key, vars)
   const [open, setOpen] = useState(false)
   const [mode, setMode] = useState<Mode>('sociology')
   const [view, setView] = useState<View | null>(null)
@@ -30,8 +36,8 @@ export function OutlinePanel({
   const [notes, setNotes] = useState<Record<string, string>>({})
   const [permission, setPermission] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
+  const [message, setMessage] = useState<MainsDailyMessageKey | ''>('')
+  const [error, setError] = useState<MainsDailyMessageKey | ''>('')
   const [essayText, setEssayText] = useState<EssayText>({ draft: '', rewrite: '' })
   const hasEssayText = Boolean(essayText.draft || essayText.rewrite)
   const [marks, setMarks] = useState<'' | 10 | 15>('')
@@ -66,7 +72,7 @@ export function OutlinePanel({
         setNotes(value.draft?.notes ?? {})
       })
       .catch(() => {
-        if (alive) setError('Your local outline could not load. Retry to reopen it.')
+        if (alive) setError('outlineLoadError')
       })
       .finally(() => {
         if (alive) setBusy(false)
@@ -94,11 +100,9 @@ export function OutlinePanel({
       setPrompt(draft.prompt)
       setNotes(draft.notes)
       setPermission(false)
-      setMessage('Private outline saved.')
+      setMessage('outlineSaved')
     } catch {
-      setError(
-        'Outline could not be saved. Your text stays here. Reload if it was changed elsewhere.'
-      )
+      setError('outlineSaveError')
     } finally {
       setBusy(false)
     }
@@ -129,9 +133,7 @@ export function OutlinePanel({
       setMarks('')
       onAttempt(attempt)
     } catch {
-      setError(
-        'Timed practice could not start. Reload the saved outline or resume an active draft.'
-      )
+      setError('outlineStartError')
     } finally {
       starting.current = false
       setBusy(false)
@@ -154,16 +156,16 @@ export function OutlinePanel({
       setNotes({})
       setPermission(false)
       setConfirmRemove(false)
-      setMessage('Private outline removed.')
+      setMessage('outlineRemoved')
     } catch {
-      setError('Outline could not be removed. Reload and try again.')
+      setError('outlineRemoveError')
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <Card role="region" aria-label="Specialty outline workshop">
+    <Card role="region" aria-label={m('outlineHeading')}>
       <Button
         variant="ghost"
         className="w-full justify-between px-0 text-left"
@@ -174,17 +176,14 @@ export function OutlinePanel({
           setOpen(!open)
         }}
       >
-        Specialty outline workshop
+        {m('outlineHeading')}
         <span aria-hidden="true">{open ? '−' : '+'}</span>
       </Button>
       {open && (
         <div className="mt-3 space-y-4 border-t border-line pt-4">
-          <p className="text-sm text-muted">
-            Organize an argument before writing. No marks or XP; these are your own notes, not an
-            examiner’s grade.
-          </p>
+          <p className="text-sm text-muted">{m('outlineIntro')}</p>
           <label className="block text-sm font-medium">
-            Practice specialty
+            {m('outlineSpecialty')}
             <select
               className={field}
               value={mode}
@@ -201,10 +200,10 @@ export function OutlinePanel({
               ))}
             </select>
           </label>
-          {busy && !view && <p role="status">Loading local outline…</p>}
+          {busy && !view && <p role="status">{m('outlineLoading')}</p>}
           {error && (
             <div role="alert" className="text-sm text-danger">
-              <p>{error}</p>
+              <p>{m(error)}</p>
               <Button
                 onClick={() => {
                   prepareLoad()
@@ -212,7 +211,7 @@ export function OutlinePanel({
                 }}
                 disabled={busy || dirty || hasEssayText}
               >
-                Reload saved outline
+                {m('outlineReload')}
               </Button>
             </div>
           )}
@@ -225,7 +224,7 @@ export function OutlinePanel({
               }}
             >
               <label className="block text-sm font-medium">
-                Practice question
+                {m('outlinePrompt')}
                 <textarea
                   className={field}
                   rows={3}
@@ -278,7 +277,7 @@ export function OutlinePanel({
                   disabled={busy}
                   onChange={(e) => setPermission(e.target.checked)}
                 />
-                I authored this material or have permission for private use.
+                {m('outlineConsent')}
               </label>
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -286,7 +285,7 @@ export function OutlinePanel({
                   type="submit"
                   disabled={busy || !permission || !prompt.trim()}
                 >
-                  Save private outline
+                  {m('outlineSave')}
                 </Button>
                 {dirty && (
                   <Button
@@ -297,7 +296,7 @@ export function OutlinePanel({
                       setPermission(false)
                     }}
                   >
-                    Discard unsaved edits
+                    {m('outlineDiscard')}
                   </Button>
                 )}
                 {current && !dirty && (
@@ -306,24 +305,22 @@ export function OutlinePanel({
                     disabled={busy || hasEssayText}
                     onClick={() => setConfirmRemove(true)}
                   >
-                    Remove saved outline
+                    {m('outlineRemove')}
                   </Button>
                 )}
               </div>
               {confirmRemove && (
                 <div className="space-y-2 border border-line p-3">
-                  <p className="text-sm">
-                    Remove this outline and its notes? Your practice answers stay.
-                  </p>
+                  <p className="text-sm">{m('outlineRemoveQuestion')}</p>
                   <Button
                     variant="danger"
                     disabled={busy || dirty || hasEssayText}
                     onClick={() => void remove()}
                   >
-                    Confirm removal
+                    {m('outlineConfirmRemove')}
                   </Button>
                   <Button disabled={busy} onClick={() => setConfirmRemove(false)}>
-                    Keep outline
+                    {m('outlineKeep')}
                   </Button>
                 </div>
               )}
@@ -332,13 +329,11 @@ export function OutlinePanel({
           {current && onAttempt && (
             <div className="space-y-2 border-t border-line pt-4">
               <p className="text-sm text-muted">
-                The saved question starts a separate, blank answer. Your outline and notes stay
-                here.
-                {mode === 'essay' &&
-                  ' This is a short writing drill, not the UPSC Essay examination format or full paper.'}
+                {m('outlineTimedNote')}
+                {mode === 'essay' && m('outlineEssayNote')}
               </p>
               <label className="block text-sm font-medium">
-                Timed practice format
+                {m('outlineTimedFormat')}
                 <select
                   className={field}
                   value={marks}
@@ -347,22 +342,22 @@ export function OutlinePanel({
                     setMarks(e.target.value === '10' ? 10 : e.target.value === '15' ? 15 : '')
                   }
                 >
-                  <option value="">Choose a format</option>
-                  <option value="10">10 marks · 7 minutes</option>
-                  <option value="15">15 marks · 11 minutes</option>
+                  <option value="">{m('outlineChooseFormat')}</option>
+                  <option value="10">{m('outlineTen')}</option>
+                  <option value="15">{m('outlineFifteen')}</option>
                 </select>
               </label>
               <Button
                 disabled={!marks || busy || dirty || hasEssayText || practiceDisabled}
                 onClick={() => void start()}
               >
-                Start timed practice
+                {m('outlineStart')}
               </Button>
             </div>
           )}
           {message && (
             <p role="status" className="text-sm">
-              {message}
+              {m(message)}
             </p>
           )}
         </div>

@@ -1,3 +1,6 @@
+import type { Locale } from '../i18n/catalogue'
+import { PRIVACY_BACKUP_MESSAGES, type PrivacyBackupKey } from '../i18n/screens/privacy-backup'
+import { screenText } from '../i18n/screens/types'
 import type { StudyProfileApi, SwitchResult } from '@jarvis/shared/src/ipc-ext/study-profile'
 
 /** Missing in a browser and in tests that do not need it. */
@@ -11,19 +14,24 @@ export function formatSize(bytes: number): string {
   return `${(bytes / 1024 ** 3).toFixed(2)} GB`
 }
 
-export function switchMessage(result: SwitchResult): { text: string; problem: boolean } {
+export function switchMessage(
+  result: SwitchResult,
+  locale: Locale = 'en'
+): { text: string; problem: boolean } {
+  const t = (key: PrivacyBackupKey, vars?: Record<string, string | number>): string =>
+    screenText(PRIVACY_BACKUP_MESSAGES, locale, key, vars)
   switch (result.kind) {
     case 'restarting':
-      return { text: 'JARVIS is restarting with the other database…', problem: false }
+      return { text: t('switchRestart'), problem: false }
     case 'cancelled':
-      return { text: 'Not switched. The same database stays in use.', problem: false }
+      return { text: t('switchCancelled'), problem: false }
     case 'busy':
-      return { text: 'Another backup, restore or switch is still open.', problem: true }
+      return { text: t('switchBusy'), problem: true }
     case 'unavailable':
-      return { text: 'The local service is not ready. Try again in a moment.', problem: true }
+      return { text: t('switchUnavailable'), problem: true }
     default:
       return {
-        text: `Not switched. ${result.message ?? 'Choose a database that JARVIS restored.'}`,
+        text: t('switchRefused', { reason: result.message ?? t('switchChoose') }),
         problem: true
       }
   }

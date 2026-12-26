@@ -1,3 +1,6 @@
+import { useLocale } from '../i18n/locale-context'
+import { MAINS_ARCHIVE_MESSAGES, type MainsArchiveMessageKey } from '../i18n/screens/mains-archive'
+import { screenText } from '../i18n/screens/types'
 import { useEffect, useRef, useState } from 'react'
 import { api, listDocuments, type LibraryDocument } from '../api/client'
 import { Button } from '../components/ui/button'
@@ -41,6 +44,9 @@ function checked(value: Status, slot: ArchiveSlot): boolean {
   )
 }
 export function PaperAssociation({ slot }: { slot: ArchiveSlot }): React.JSX.Element {
+  const { locale } = useLocale()
+  const m = (key: MainsArchiveMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(MAINS_ARCHIVE_MESSAGES, locale, key, vars)
   const [open, setOpen] = useState(false)
   const [docs, setDocs] = useState<LibraryDocument[]>([])
   const [saved, setSaved] = useState<Status | null>(null)
@@ -51,7 +57,7 @@ export function PaperAssociation({ slot }: { slot: ArchiveSlot }): React.JSX.Ele
   const [confirm, setConfirm] = useState(false)
   const [remove, setRemove] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState<MainsArchiveMessageKey | ''>('')
   const lock = useRef(false)
   const generation = useRef(0)
   const { requestReader } = useGate()
@@ -80,9 +86,7 @@ export function PaperAssociation({ slot }: { slot: ArchiveSlot }): React.JSX.Ele
     } catch {
       if (alive()) {
         reset()
-        setMessage(
-          'Could not verify or change this association. Refresh and review the exact paper and Library edition again.'
-        )
+        setMessage('associationError')
       }
     } finally {
       lock.current = false
@@ -105,7 +109,7 @@ export function PaperAssociation({ slot }: { slot: ArchiveSlot }): React.JSX.Ele
   const canSave = preview !== null && authorized && confirm && !busy
   return (
     <section
-      aria-label="Saved Library paper association"
+      aria-label={m('associationRegion')}
       className="rounded border border-line p-3 space-y-2"
     >
       {!open ? (
@@ -117,24 +121,22 @@ export function PaperAssociation({ slot }: { slot: ArchiveSlot }): React.JSX.Ele
             void run(refresh)
           }}
         >
-          Manage saved Library association
+          {m('associationManage')}
         </Button>
       ) : (
         <>
-          <h4 className="font-medium">Saved local paper label</h4>
-          <p className="text-sm text-muted">
-            Choose an already imported, authorized Library PDF. Only this paper slot and exact local
-            file identity are saved, not a copy. Historical matching is a byte comparison, not
-            independent official-source validation.
-          </p>
+          <h4 className="font-medium">{m('associationHeading')}</h4>
+          <p className="text-sm text-muted">{m('associationIntro')}</p>
           {saved?.document_id && (
             <p className="text-sm break-words">
-              Saved Library document {saved.document_id} ·{' '}
-              {docs.find((d) => d.id === saved.document_id)?.title ?? 'Unavailable title'} · needs
-              current check
+              {m('associationSavedDocument', {
+                id: saved.document_id,
+                title:
+                  docs.find((d) => d.id === saved.document_id)?.title ?? m('associationUnavailable')
+              })}
             </p>
           )}
-          {saved?.status === 'unbound' && <p className="text-sm">No saved local association.</p>}
+          {saved?.status === 'unbound' && <p className="text-sm">{m('associationNone')}</p>}
           {saved?.document_id && (
             <>
               <Button
@@ -160,20 +162,17 @@ export function PaperAssociation({ slot }: { slot: ArchiveSlot }): React.JSX.Ele
                   })
                 }}
               >
-                Recheck saved Library PDF
+                {m('associationRecheck')}
               </Button>
               {checkedSaved?.status === 'pending-check' && (
-                <p className="text-sm">
-                  Saved file is changed, unavailable or not an exact current association. No current
-                  match.
-                </p>
+                <p className="text-sm">{m('associationChanged')}</p>
               )}
               {checkedSaved && checked(checkedSaved, slot) && (
                 <>
                   <p className="text-sm">
                     {checkedSaved.status === 'historical-match'
-                      ? 'Historical byte pin matched at this check; not authenticated as official.'
-                      : 'Owner-attested local bytes checked; historical edition unverified.'}
+                      ? m('associationRecheckedMatch')
+                      : m('associationRecheckedUnverified')}
                   </p>
                   <code className="block break-all text-xs">{checkedSaved.document_sha256}</code>
                   <Button
@@ -185,16 +184,14 @@ export function PaperAssociation({ slot }: { slot: ArchiveSlot }): React.JSX.Ele
                         requestReader({ documentId: checkedSaved.document_id, page: 1 })
                     }}
                   >
-                    Open ordinary Library reader
+                    {m('associationReader')}
                   </Button>
-                  <p className="text-xs text-muted">
-                    Ordinary Library reading is separate from the archive match observation.
-                  </p>
+                  <p className="text-xs text-muted">{m('associationReaderNote')}</p>
                 </>
               )}
               {remove ? (
                 <>
-                  <p className="text-sm">Remove the saved association only, not the PDF?</p>
+                  <p className="text-sm">{m('associationRemoveQuestion')}</p>
                   <Button
                     type="button"
                     variant="danger"
@@ -210,7 +207,7 @@ export function PaperAssociation({ slot }: { slot: ArchiveSlot }): React.JSX.Ele
                       })
                     }
                   >
-                    Confirm remove paper association
+                    {m('associationConfirmRemove')}
                   </Button>
                   <Button
                     type="button"
@@ -218,7 +215,7 @@ export function PaperAssociation({ slot }: { slot: ArchiveSlot }): React.JSX.Ele
                     disabled={busy}
                     onClick={() => setRemove(false)}
                   >
-                    Keep association
+                    {m('associationKeep')}
                   </Button>
                 </>
               ) : (
@@ -228,15 +225,15 @@ export function PaperAssociation({ slot }: { slot: ArchiveSlot }): React.JSX.Ele
                   disabled={busy}
                   onClick={() => setRemove(true)}
                 >
-                  Remove saved association
+                  {m('associationRemove')}
                 </Button>
               )}
             </>
           )}
           <label className="block text-sm">
-            Already imported Library PDF
+            {m('associationDocument')}
             <select
-              aria-label="Already imported Library PDF"
+              aria-label={m('associationDocument')}
               className="mt-1 block w-full rounded border border-line bg-surface p-2"
               value={doc}
               disabled={busy}
@@ -246,7 +243,7 @@ export function PaperAssociation({ slot }: { slot: ArchiveSlot }): React.JSX.Ele
                 setAuthorized(false)
               }}
             >
-              <option value={0}>Choose from Library</option>
+              <option value={0}>{m('associationChoose')}</option>
               {docs.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.title}
@@ -264,7 +261,7 @@ export function PaperAssociation({ slot }: { slot: ArchiveSlot }): React.JSX.Ele
                 reset()
               }}
             />
-            I may use this selected PDF privately and associate it with this exact paper.
+            {m('associationPermission')}
           </label>
           <Button
             type="button"
@@ -286,14 +283,14 @@ export function PaperAssociation({ slot }: { slot: ArchiveSlot }): React.JSX.Ele
               })
             }}
           >
-            Preview exact paper association
+            {m('associationPreview')}
           </Button>
           {preview && (
             <>
               <p className="text-sm">
                 {preview.status === 'historical-match'
-                  ? 'Selected Library bytes match historical digest; not independently authenticated.'
-                  : 'Selected local byte identity verified; no historical pin, edition unverified.'}
+                  ? m('associationPreviewMatch')
+                  : m('associationPreviewUnverified')}
               </p>
               <code className="block break-all text-xs">{preview.document_sha256}</code>
               <label className="flex gap-2 text-sm">
@@ -303,7 +300,7 @@ export function PaperAssociation({ slot }: { slot: ArchiveSlot }): React.JSX.Ele
                   checked={confirm}
                   onChange={(event) => setConfirm(event.target.checked)}
                 />
-                Save this exact paper-to-Library association.
+                {m('associationConsent')}
               </label>
               <Button
                 type="button"
@@ -331,14 +328,12 @@ export function PaperAssociation({ slot }: { slot: ArchiveSlot }): React.JSX.Ele
                       reset()
                       setDoc(0)
                       setAuthorized(false)
-                      setMessage(
-                        'Saved local paper association. Recheck before claiming a current match.'
-                      )
+                      setMessage('associationSaved')
                     }
                   })
                 }}
               >
-                Save local paper association
+                {m('associationSave')}
               </Button>
             </>
           )}
@@ -348,7 +343,7 @@ export function PaperAssociation({ slot }: { slot: ArchiveSlot }): React.JSX.Ele
             disabled={busy}
             onClick={() => void run(refresh)}
           >
-            Refresh saved association
+            {m('associationRefresh')}
           </Button>
           <Button
             type="button"
@@ -364,13 +359,13 @@ export function PaperAssociation({ slot }: { slot: ArchiveSlot }): React.JSX.Ele
               setMessage('')
             }}
           >
-            Close association panel
+            {m('associationClose')}
           </Button>
         </>
       )}
       {message && (
         <p role="status" className="text-sm">
-          {message}
+          {m(message)}
         </p>
       )}
     </section>

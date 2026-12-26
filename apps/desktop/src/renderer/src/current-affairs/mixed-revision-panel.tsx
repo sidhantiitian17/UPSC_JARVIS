@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
+import { useCaRevisionText } from '../i18n/screens/ca-revision'
 import { useGate } from '../gate/gate-host'
 
 type Ref = { source_id: string; url: string }
@@ -30,17 +31,15 @@ type Result = { status: 'checked' | 'pending'; items: Answer[] }
 type Props = { day: string; headlines: Ref[] }
 
 export function MixedRevisionPanel(props: Props): React.JSX.Element {
+  const t = useCaRevisionText()
   const { privacyRevision = 0, privacyPending = false, privacyUncertain = false } = useGate()
   if (privacyPending || privacyUncertain) {
     return (
-      <section aria-label="Mixed local daily quiz">
+      <section aria-label={t('mixedRegion')}>
         <Button type="button" disabled>
-          Build mixed quiz from selected local links
+          {t('mixedBuild')}
         </Button>
-        <p role="status">
-          Private source state unavailable until deletion is resolved. No saved quiz or answers
-          shown.
-        </p>
+        <p role="status">{t('mixedPrivate')}</p>
       </section>
     )
   }
@@ -50,6 +49,7 @@ export function MixedRevisionPanel(props: Props): React.JSX.Element {
 }
 
 function ActiveMixedRevisionPanel({ day, headlines }: Props): React.JSX.Element {
+  const t = useCaRevisionText()
   const { requestReader } = useGate()
   const [prompt, setPrompt] = useState<Prompt | null>(null)
   const [choices, setChoices] = useState<Record<number, number>>({})
@@ -137,31 +137,19 @@ function ActiveMixedRevisionPanel({ day, headlines }: Props): React.JSX.Element 
     })
   }
   return (
-    <section
-      aria-label="Mixed local daily quiz"
-      className="mt-3 rounded-card border border-line p-3"
-    >
-      <h3 className="font-semibold">Mixed daily quiz · {headlines.length} selected headlines</h3>
-      <p className="text-xs text-muted">
-        Up to 10 local cloze questions from exact linked PDF passages. This checks what your books
-        say, not headline truth; no AI, study credit or scheduled review.
-      </p>
+    <section aria-label={t('mixedRegion')} className="mt-3 rounded-card border border-line p-3">
+      <h3 className="font-semibold">{t('mixedTitle', { count: headlines.length })}</h3>
+      <p className="text-xs text-muted">{t('mixedHelp')}</p>
       <Button type="button" disabled={busy} onClick={start}>
-        Build mixed quiz from selected local links
+        {t('mixedBuild')}
       </Button>
-      {error && <p role="alert">Local mixed quiz unavailable or changed; rebuild to continue.</p>}
-      {prompt?.status === 'pending' && (
-        <p role="status">
-          0/10 verified questions. Linked sources are unavailable, changed, or not sufficient for
-          exact practice.
-        </p>
-      )}
+      {error && <p role="alert">{t('mixedError')}</p>}
+      {prompt?.status === 'pending' && <p role="status">{t('mixedPending')}</p>}
       {prompt?.status === 'ready' && (
         <>
           <p role="status">
-            {prompt.count}/10 exact questions across {prompt.distinct_passages} distinct linked
-            passages.{' '}
-            {prompt.count < 10 ? 'Shortage: no invented or repeated questions added.' : ''}
+            {t('mixedCount', { count: prompt.count, passages: prompt.distinct_passages })}{' '}
+            {prompt.count < 10 ? t('shortage') : ''}
           </p>
           {prompt.questions.map((q, i) => (
             <fieldset
@@ -191,28 +179,27 @@ function ActiveMixedRevisionPanel({ day, headlines }: Props): React.JSX.Element 
               disabled={busy || !prompt.questions.every((_, i) => choices[i] !== undefined)}
               onClick={check}
             >
-              Check all mixed source answers
+              {t('mixedCheck')}
             </Button>
           )}
         </>
       )}
-      {result?.status === 'pending' && (
-        <p role="status">Sources changed; no answer revealed. Rebuild the mixed quiz.</p>
-      )}
+      {result?.status === 'pending' && <p role="status">{t('changed')}</p>}
       {result?.status === 'checked' && (
-        <ol aria-label="Mixed source answers">
+        <ol aria-label={t('mixedAnswers')}>
           {result.items.map((item) => (
             <li
               key={`${item.document_id}:${item.page}:${item.char_start}`}
               className="mt-2 rounded border border-line p-2"
             >
-              <p>
-                {item.correct ? 'Matches source' : 'Source answer'}: {item.answer}
-              </p>
+              <p>{t(item.correct ? 'mixedMatches' : 'sourceAnswer', { answer: item.answer })}</p>
               <blockquote className="whitespace-pre-wrap break-words">{item.excerpt}</blockquote>
               <p className="text-xs text-muted">
-                {item.document_title} · page {item.page} · exact edition{' '}
-                {item.document_sha256.slice(0, 12)}…
+                {t('mixedEdition', {
+                  title: item.document_title,
+                  page: item.page,
+                  digest: item.document_sha256.slice(0, 12)
+                })}
               </p>
               <Button
                 type="button"
@@ -221,12 +208,9 @@ function ActiveMixedRevisionPanel({ day, headlines }: Props): React.JSX.Element 
                     requestReader({ documentId: item.document_id, page: item.page })
                 }}
               >
-                Open ordinary mixed source page {item.page}
+                {t('mixedOpen', { page: item.page })}
               </Button>
-              <p className="text-xs text-muted">
-                Ordinary page opening only; the Reader does not re-prove this exact passage from
-                this handoff.
-              </p>
+              <p className="text-xs text-muted">{t('ordinaryOnly')}</p>
             </li>
           ))}
         </ol>

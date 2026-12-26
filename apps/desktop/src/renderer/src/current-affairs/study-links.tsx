@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import type { components } from '@jarvis/shared'
 import { ApiError, api } from '../api/client'
 import { Button } from '../components/ui/button'
+import { useCaStudyLinksText } from '../i18n/screens/ca-study-links'
 import { useGate } from '../gate/gate-host'
 import { VerifiedPassage } from './verified-passage'
 import { RevisionPanel } from './revision-panel'
@@ -21,11 +22,12 @@ export function StudyLinks({
   url: string
   onLinksChanged?: () => void
 }): React.JSX.Element {
+  const t = useCaStudyLinksText()
   const { requestReader } = useGate()
   const [query, setQuery] = useState('')
   const [result, setResult] = useState<Related | null>(null)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<string | true | null>(null)
   const [linksRevision, setLinksRevision] = useState(0)
   const ref = { source_id: sourceId, url }
 
@@ -33,14 +35,14 @@ export function StudyLinks({
     if (busy) return
     setBusy(true)
     setLinksRevision((value) => value + 1)
-    setError('')
+    setError(null)
     try {
       setResult(await request())
       if (changed) onLinksChanged?.()
     } catch (failure) {
       const detail =
         failure instanceof ApiError ? (failure.body as { detail?: unknown } | null)?.detail : null
-      setError(typeof detail === 'string' ? detail : 'Could not load your local study links.')
+      setError(typeof detail === 'string' ? detail : true)
     } finally {
       setBusy(false)
     }
@@ -56,39 +58,35 @@ export function StudyLinks({
       <li key={`${target.kind}-${target.target_id}`} className="rounded-lg border border-line p-3">
         <p className="font-medium">
           {title}
-          {page ? ` · Page ${page}` : ''}
+          {page ? ` · ${t('page', { page })}` : ''}
         </p>
-        {saved && <p className="mt-1 text-xs text-muted">Saved by you</p>}
+        {saved && <p className="mt-1 text-xs text-muted">{t('saved')}</p>}
         {saved && target.kind === 'node' && (
           <div className="mt-2 rounded border border-line p-2 text-xs text-muted">
-            <p className="font-medium">Static study evidence</p>
+            <p className="font-medium">{t('staticEvidence')}</p>
             {target.static_evidence ? (
               <>
                 <p>
-                  {target.static_evidence.verified_pages} verified-equivalent pages ·{' '}
-                  {target.static_evidence.verified_sessions} passed source-check sessions (distinct
-                  node and descendant scope).
+                  {t('verified', {
+                    pages: target.static_evidence.verified_pages,
+                    sessions: target.static_evidence.verified_sessions
+                  })}
                 </p>
-                <p>
-                  {target.static_evidence.direct_recorded_sessions} directly tagged recorded
-                  sessions (finished or skipped; not necessarily verified).
-                </p>
+                <p>{t('direct', { count: target.static_evidence.direct_recorded_sessions })}</p>
                 <p>
                   {target.static_evidence.percent === null
                     ? target.static_evidence.target_pages === null
-                      ? 'No page target configured.'
-                      : `${target.static_evidence.target_pages} configured target pages across nodes; percentage omitted for overlapping scope allocation.`
-                    : `${target.static_evidence.percent}% of configured page targets.`}
+                      ? t('noTarget')
+                      : t('overlap', { count: target.static_evidence.target_pages })
+                    : t('targetPercent', { percent: target.static_evidence.percent })}
                 </p>
                 <p>
-                  {target.static_evidence.verified_sessions === 0
-                    ? 'No verified static evidence yet. '
-                    : ''}
-                  This is not proof of understanding or article correctness.
+                  {target.static_evidence.verified_sessions === 0 ? `${t('noVerified')} ` : ''}
+                  {t('evidenceDisclaimer')}
                 </p>
               </>
             ) : (
-              <p>Static study evidence is unavailable for this node. No inference made.</p>
+              <p>{t('unavailable')}</p>
             )}
           </div>
         )}
@@ -103,12 +101,12 @@ export function StudyLinks({
         )}
         {!saved && excerpt && (
           <blockquote className="mt-2 whitespace-pre-wrap break-words text-sm text-muted">
-            <span className="block text-xs">Indexed preview, not file-verified</span>
+            <span className="block text-xs">{t('indexed')}</span>
             {excerpt}
           </blockquote>
         )}
         {terms.length > 0 && (
-          <p className="mt-1 text-xs text-muted">Matched words: {terms.join(', ')}</p>
+          <p className="mt-1 text-xs text-muted">{t('words', { words: terms.join(', ') })}</p>
         )}
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {documentId != null && page != null && (
@@ -117,12 +115,12 @@ export function StudyLinks({
               variant="ghost"
               onClick={() => requestReader({ documentId, page })}
             >
-              Open local page {page}
+              {t('openPage', { page })}
             </Button>
           )}
           {target.kind === 'node' && (
             <Link className="text-sm underline underline-offset-4" to="/syllabus">
-              Open syllabus
+              {t('syllabus')}
             </Link>
           )}
           <Button
@@ -142,11 +140,7 @@ export function StudyLinks({
               )
             }
           >
-            {saved
-              ? 'Remove link'
-              : target.kind === 'node'
-                ? 'Link syllabus topic'
-                : 'Link local passage'}
+            {t(saved ? 'remove' : target.kind === 'node' ? 'linkNode' : 'linkPassage')}
           </Button>
         </div>
       </li>
@@ -157,28 +151,22 @@ export function StudyLinks({
     <div className="mt-3">
       {!result && (
         <Button type="button" variant="secondary" disabled={busy} onClick={() => load()}>
-          Find local study links
+          {t('find')}
         </Button>
       )}
       {busy && (
         <p className="mt-2 text-sm text-muted" role="status">
-          Checking local study material…
+          {t('checking')}
         </p>
       )}
       {error && (
         <p className="mt-2 text-sm text-danger" role="alert">
-          {error}
+          {error === true ? t('loadError') : error}
         </p>
       )}
       {result && (
-        <section
-          className="space-y-3 rounded-lg border border-line p-3"
-          aria-label="Local study links"
-        >
-          <p className="text-sm text-muted">
-            These are local keyword matches, not evidence for the article. No article text was
-            downloaded. Links are saved only when you choose them.
-          </p>
+        <section className="space-y-3 rounded-lg border border-line p-3" aria-label={t('region')}>
+          <p className="text-sm text-muted">{t('help')}</p>
           <form
             className="flex flex-wrap items-end gap-2"
             onSubmit={(event) => {
@@ -187,22 +175,22 @@ export function StudyLinks({
             }}
           >
             <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs font-medium">
-              Search your local study material
+              {t('search')}
               <input
                 className="min-h-10 rounded-lg border border-line bg-app-bg px-3 text-sm"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 maxLength={120}
-                placeholder="Or leave blank to use the headline"
+                placeholder={t('placeholder')}
               />
             </label>
             <Button type="submit" variant="secondary" disabled={busy}>
-              Search local material
+              {t('searchAction')}
             </Button>
           </form>
           {result.saved.length > 0 && (
             <div>
-              <h3 className="mb-1 text-sm font-semibold">Your saved links</h3>
+              <h3 className="mb-1 text-sm font-semibold">{t('yourLinks')}</h3>
               <ul className="space-y-2">
                 {result.saved.map((target) => drawTarget(target, true))}
               </ul>
@@ -211,18 +199,14 @@ export function StudyLinks({
           {result.suggestions.length > 0 ? (
             <div>
               <h3 className="mb-1 text-sm font-semibold">
-                {result.match_basis === 'headline'
-                  ? 'Suggested by headline words'
-                  : 'Matches for your search'}
+                {t(result.match_basis === 'headline' ? 'byHeadline' : 'bySearch')}
               </h3>
               <ul className="space-y-2">
                 {result.suggestions.map((target) => drawTarget(target, false))}
               </ul>
             </div>
           ) : (
-            <p className="text-sm text-muted">
-              No new matches. Try another local search or add study material.
-            </p>
+            <p className="text-sm text-muted">{t('noMatches')}</p>
           )}
           {!busy &&
             result.saved.some((target) => target.kind === 'node') &&

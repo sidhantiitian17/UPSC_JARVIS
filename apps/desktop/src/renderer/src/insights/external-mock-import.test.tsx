@@ -1,3 +1,4 @@
+import { LocaleProvider } from '../i18n/locale-context'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi, type Mock } from 'vitest'
 import { ExternalMockImport } from './external-mock-import'
@@ -131,4 +132,38 @@ it('clears a stale preview when the sidecar requires a fresh file selection', as
   fireEvent.click(await screen.findByRole('button', { name: 'Save reviewed results' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Preview again')
   expect(screen.queryByRole('button', { name: 'Save reviewed results' })).toBeNull()
+})
+
+it('changes locale after the private CSV preview without changing the signed preview receipt or saving automatically', async () => {
+  const api = installApi(async ({ path }) => {
+    if (path.endsWith('/preview')) return ok(preview)
+    if (path.endsWith('/save')) return ok({ inserted_count: 1, duplicate_count: 0 })
+    return ok({ results: [row] })
+  })
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <ExternalMockImport />
+    </LocaleProvider>
+  )
+  const { rerender } = render(view('en'))
+  choose()
+  expect(await screen.findByRole('table', { name: 'Results to review' })).toBeVisible()
+  rerender(view('hi'))
+  const table = screen.getByRole('table', { name: 'समीक्षा के लिए परिणाम' })
+  expect(within(table).getByText(row.title)).toBeVisible()
+  expect(within(table).getByText('65.50 / 100.00')).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(1)
+  rerender(view('en'))
+  expect(screen.getByRole('table', { name: 'Results to review' })).toBeVisible()
+  rerender(view('hi'))
+  fireEvent.click(screen.getByRole('button', { name: 'समीक्षित परिणाम सहेजें' }))
+  expect(await screen.findByText('1 परिणाम सहेजा। 0 डुप्लिकेट छोड़े।')).toBeVisible()
+  expect(api).toHaveBeenNthCalledWith(2, {
+    method: 'POST',
+    path: apiPath + '/save',
+    body: { csv, preview_token: preview.preview_token }
+  })
+  expect(await screen.findByRole('table', { name: 'सहेजे बाहरी अभ्यास परिणाम' })).toBeVisible()
+  rerender(view('en'))
+  expect(screen.getByText('Saved 1 result. Skipped 0 duplicates.')).toBeVisible()
 })

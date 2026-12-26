@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
+import { LocaleProvider } from '../i18n/locale-context'
 import { PyqExplorer } from './pyq-explorer'
 
 vi.mock('../api/client', () => ({ api: vi.fn(), ApiError: class extends Error {} }))
@@ -125,4 +126,60 @@ describe('PYQ Explorer', () => {
     await act(async () => respond({ run_id: 'already-persisted' }))
     expect(onMockStarted).not.toHaveBeenCalled()
   })
+})
+
+it('switches EN-HI-EN without refetching exact results, retaining query, facets and revision link', async () => {
+  const call = vi.mocked(api)
+  const result = {
+    total: 1,
+    items: [
+      {
+        id: 'q/7',
+        revision: 'b'.repeat(64),
+        paper: 'gs-paper-1',
+        year: 2023,
+        number: 7,
+        stem: 'Original question text.'
+      }
+    ],
+    years: [2023],
+    nodes: [{ id: 'topic', title: 'Original topic', kind: 'topic' }]
+  }
+  call.mockReset().mockResolvedValue(result)
+  const onBack = vi.fn()
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <MemoryRouter>
+        <PyqExplorer onBack={onBack} />
+      </MemoryRouter>
+    </LocaleProvider>
+  )
+  const { rerender } = render(view('en'))
+  await screen.findByText('Original question text.')
+  fireEvent.change(screen.getByLabelText('Year'), { target: { value: '2023' } })
+  await screen.findByText('Original question text.')
+  fireEvent.change(screen.getByLabelText('Syllabus'), { target: { value: 'topic' } })
+  await screen.findByText('Original question text.')
+  fireEvent.change(screen.getByLabelText('Search stems and options'), { target: { value: '100%' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+  await screen.findByText('Original question text.')
+  const n = call.mock.calls.length
+  rerender(view('hi'))
+  expect(screen.getByRole('button', { name: '1 मेल खाता प्रश्न' })).toBeVisible()
+  expect(screen.getByLabelText('वर्ष')).toHaveValue('2023')
+  expect(screen.getByLabelText('सिलेबस')).toHaveValue('topic')
+  expect(screen.getByLabelText('प्रश्न और विकल्प खोजें')).toHaveValue('100%')
+  expect(screen.getByRole('link', { name: '2023 का प्रश्न 7 खोलें' })).toHaveAttribute(
+    'href',
+    '/pyq/question/q%2F7?revision=' + 'b'.repeat(64)
+  )
+  expect(screen.getByText('Original question text.')).toBeVisible()
+  expect(call).toHaveBeenCalledTimes(n)
+  expect(call).toHaveBeenLastCalledWith(
+    'GET',
+    '/pyq/explore?paper=gs-paper-1&limit=25&offset=0&q=100%25&year=2023&node=topic'
+  )
+  rerender(view('en'))
+  expect(screen.getByRole('link', { name: 'Open 2023 question 7' })).toBeVisible()
+  expect(call).toHaveBeenCalledTimes(n)
 })

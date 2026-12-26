@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
+import { LocaleProvider } from '../i18n/locale-context'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from '../routes'
@@ -38,7 +40,8 @@ function setup({
   hasEntry = false,
   hasPassage = false,
   parentScope = false,
-  liveOn = false
+  liveOn = false,
+  switchLocale = false
 } = {}): ReturnType<typeof vi.fn> {
   let imported = hasEntry
   let fetched = false
@@ -257,11 +260,20 @@ function setup({
     api,
     status: async () => ({ ready: true })
   }
-  render(
-    <MemoryRouter initialEntries={['/ca']}>
-      <AppRoutes />
-    </MemoryRouter>
-  )
+  function Host(): React.JSX.Element {
+    const [locale, setLocale] = useState<'en' | 'hi'>('en')
+    return (
+      <LocaleProvider locale={locale}>
+        {switchLocale && (
+          <button onClick={() => setLocale(locale === 'en' ? 'hi' : 'en')}>Switch locale</button>
+        )}
+        <MemoryRouter initialEntries={['/ca']}>
+          <AppRoutes />
+        </MemoryRouter>
+      </LocaleProvider>
+    )
+  }
+  render(<Host />)
   return api
 }
 
@@ -517,4 +529,34 @@ it('verifies only the selected saved passage explicitly and labels the exact quo
     path: '/current-affairs/related/verify-passage',
     body: { source_id: ENTRY.source_id, url: ENTRY.url, target_id: '7' }
   })
+})
+
+it('switches the current affairs shelf to Hindi and back without changing source data or import authority', async () => {
+  const bridge = setup({ hasEntry: true, switchLocale: true })
+  expect(await screen.findByRole('heading', { name: 'Current Affairs', level: 1 })).toBeVisible()
+  expect(await screen.findByRole('link', { name: ENTRY.title })).toHaveAttribute('href', ENTRY.url)
+  const callsBefore = bridge.mock.calls.length
+  fireEvent.click(screen.getByRole('button', { name: 'Switch locale' }))
+  expect(screen.getByRole('heading', { name: 'समसामयिकी', level: 1 })).toBeVisible()
+  expect(screen.getByLabelText('प्रकाशन की तारीख (IST)')).toBeVisible()
+  expect(screen.getByLabelText('प्रकाशक')).toHaveValue(SOURCE.id)
+  expect(screen.getByRole('option', { name: SOURCE.name })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: ENTRY.title })).toHaveAttribute('href', ENTRY.url)
+  expect(bridge.mock.calls.length).toBe(callsBefore)
+  const xml = '<rss version="2.0"><channel /></rss>'
+  fireEvent.change(screen.getByLabelText('फ़ीड स्नैपशॉट फ़ाइल'), {
+    target: { files: [snapshot(xml)] }
+  })
+  expect(bridge.mock.calls.some(([req]) => req.method === 'POST')).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: 'स्थानीय स्नैपशॉट आयात करें' }))
+  expect(await screen.findByText('1 सहेजे गए, 0 डुप्लिकेट, 1 छोड़े गए।')).toBeVisible()
+  expect(bridge).toHaveBeenCalledWith({
+    method: 'POST',
+    path: `/current-affairs/import/${SOURCE.id}`,
+    body: { xml }
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Switch locale' }))
+  expect(screen.getByRole('heading', { name: 'Current Affairs', level: 1 })).toBeVisible()
+  expect(screen.getByText('1 saved, 0 duplicates, 1 skipped.')).toBeVisible()
+  expect(screen.getByRole('link', { name: ENTRY.title })).toHaveAttribute('href', ENTRY.url)
 })

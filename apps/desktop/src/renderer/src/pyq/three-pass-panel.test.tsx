@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { LocaleProvider } from '../i18n/locale-context'
 import { ThreePassPanel } from './three-pass-panel'
 import type { ThreePassPlan } from '../api/client'
 
@@ -164,4 +165,54 @@ describe('explicit three-pass owner actions', () => {
     await userEvent.click(reset)
     expect(mock.reset).toHaveBeenCalledWith('plan', 1)
   })
+})
+
+it('switches EN-HI-EN with chosen source, exact quote and delay intact and confirmation still required', async () => {
+  vi.resetAllMocks()
+  mock.get.mockResolvedValue(baseline)
+  mock.sources.mockResolvedValue({
+    attempt_id: 'baseline',
+    question_id: 'question',
+    saved: [],
+    suggestions: [candidate]
+  })
+  mock.confirmSource.mockResolvedValue(ready)
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <ThreePassPanel questionId="question" onBack={vi.fn()} />
+    </LocaleProvider>
+  )
+  const { rerender } = render(view('en'))
+  await userEvent.click(await screen.findByRole('button', { name: 'Find source candidates' }))
+  await userEvent.click(await screen.findByRole('radio', { name: /Synthetic book/ }))
+  await userEvent.selectOptions(screen.getByLabelText('Pass 2 delay'), '24')
+  rerender(view('hi'))
+  expect(screen.getByRole('radio', { name: /Synthetic book/ })).toBeChecked()
+  expect(screen.getByText(candidate.text)).toBeVisible()
+  expect(screen.getByLabelText('चरण 2 की देरी')).toHaveValue('24')
+  const confirm = screen.getByRole('button', { name: 'स्रोत और देरी की पुष्टि करें' })
+  expect(confirm).toBeDisabled()
+  expect(mock.get).toHaveBeenCalledTimes(1)
+  expect(mock.sources).toHaveBeenCalledTimes(1)
+  await userEvent.click(
+    screen.getByRole('checkbox', {
+      name: 'मैंने यह सुझाव देखा है और इसकी प्रासंगिकता की पुष्टि करता हूँ।'
+    })
+  )
+  await userEvent.click(confirm)
+  expect(mock.confirmSource).toHaveBeenCalledWith('plan', {
+    version: 1,
+    confirmed: true,
+    chunk_id: 3,
+    book_sha256: candidate.book_sha256,
+    quote: candidate.text,
+    page: 1,
+    char_start: 0,
+    char_end: 18,
+    delay_hours: 24
+  })
+  expect(mock.open).not.toHaveBeenCalled()
+  expect(await screen.findByRole('button', { name: 'चरण 2 खोलें' })).toBeVisible()
+  rerender(view('en'))
+  expect(screen.getByRole('button', { name: 'Open pass 2' })).toBeVisible()
 })

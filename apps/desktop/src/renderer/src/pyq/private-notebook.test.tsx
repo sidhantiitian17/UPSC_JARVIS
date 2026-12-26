@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { LocaleProvider } from '../i18n/locale-context'
 import { PrivateNotebook } from './private-notebook'
 
 const revision = 'a'.repeat(64)
@@ -71,4 +72,40 @@ it('keeps stale entries inert and deletes only after explicit confirmation', asy
     path: `/pyq/notebook/synthetic/${revision}?token=${entry.token}`,
     body: undefined
   })
+})
+
+it('switches EN-HI-EN without reopening the exact question or writing the private draft before saving', async () => {
+  const api = vi.fn(async ({ method }) => ({
+    status: 200,
+    body:
+      method === 'GET'
+        ? question
+        : { ...question, entry: { ...entry, stale: false, note: 'Mine exact' } }
+  }))
+  Object.defineProperty(window, 'jarvis', { configurable: true, value: { api } })
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <PrivateNotebook initialQuestionId="synthetic" onBack={vi.fn()} />
+    </LocaleProvider>
+  )
+  const { rerender } = render(view('en'))
+  expect(await screen.findByText(question.stem)).toBeVisible()
+  fireEvent.change(screen.getByLabelText('Private note (optional)'), {
+    target: { value: 'Mine exact' }
+  })
+  rerender(view('hi'))
+  expect(screen.getByLabelText('निजी नोट (वैकल्पिक)')).toHaveValue('Mine exact')
+  expect(screen.getByText(question.stem)).toBeVisible()
+  expect(screen.getByText(new RegExp(question.source_url))).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('button', { name: 'बुकमार्क सहेजें' }))
+  expect(await screen.findByText('आपकी निजी नोटबुक में सहेजा गया।')).toBeVisible()
+  expect(api).toHaveBeenLastCalledWith({
+    method: 'PUT',
+    path: '/pyq/notebook/synthetic',
+    body: { revision, note: 'Mine exact', token: null }
+  })
+  rerender(view('en'))
+  expect(screen.getByText('Saved to your private notebook.')).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(2)
 })

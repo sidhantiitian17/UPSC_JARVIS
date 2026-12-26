@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { LocaleProvider } from '../i18n/locale-context'
 import { DiagramTrainer } from './diagram-trainer'
 
 it('offers four accessible distinct original templates and explains their uses', () => {
@@ -342,4 +343,83 @@ it('moves a focused node with arrow keys', () => {
   expect(Number(node.querySelector('rect')?.getAttribute('x'))).toBe(before + 5)
   fireEvent.keyDown(node, { key: 'ArrowDown', shiftKey: true })
   expect(Number(node.querySelector('rect')?.getAttribute('y'))).toBeGreaterThan(0)
+})
+
+it('localizes diagram controls across EN-HI-EN without changing SVG label geometry or implicit scene writes', async () => {
+  const api = vi.fn(async (req: { method: string; path: string; body?: unknown }) => ({
+    status: 200,
+    body: {
+      template: 'flowchart',
+      revision: 1,
+      scene: (req.body as { scene: unknown }).scene,
+      updated_at: 'now'
+    }
+  }))
+  const old = Object.getOwnPropertyDescriptor(window, 'jarvis')
+  Object.defineProperty(window, 'jarvis', { configurable: true, value: { api } })
+  const mounted = render(
+    <LocaleProvider locale="en">
+      <DiagramTrainer />
+    </LocaleProvider>
+  )
+  try {
+    fireEvent.click(screen.getByRole('button', { name: 'Diagram trainer' }))
+    fireEvent.change(screen.getByLabelText('First step'), { target: { value: 'My निजी label' } })
+    const svg = screen.getByRole('group', { name: /My निजी label/ })
+    const geometry = (): unknown[] =>
+      [...svg.querySelectorAll('rect,line,polyline,text')].map((el) => ({
+        tag: el.tagName,
+        text: el.textContent,
+        attrs: [...el.attributes].map((a) => [a.name, a.value])
+      }))
+    const before = geometry()
+    mounted.rerender(
+      <LocaleProvider locale="hi">
+        <DiagramTrainer />
+      </LocaleProvider>
+    )
+    expect(screen.getByLabelText('पहला चरण')).toHaveValue('My निजी label')
+    expect(screen.getByRole('heading', { name: 'प्रवाह आरेख' })).toBeVisible()
+    expect(screen.getByRole('group', { name: /My निजी label/ })).toBe(svg)
+    expect(geometry()).toEqual(before)
+    expect(api).not.toHaveBeenCalled()
+    const moving = screen.getByRole('button', { name: 'पहला चरण नोड को तीर कुंजियों से खिसकाएँ' })
+    fireEvent.keyDown(moving, { key: 'ArrowRight' })
+    expect(moving.querySelector('text')).toHaveAttribute('x', '83')
+    fireEvent.click(screen.getByRole('button', { name: 'स्केच सहेजें' }))
+    await screen.findByText('इस टेम्पलेट का स्केच सहेजा गया।')
+    expect(api).toHaveBeenCalledExactlyOnceWith({
+      method: 'PUT',
+      path: '/mains/diagram-sketches/flowchart',
+      body: {
+        revision: null,
+        scene: {
+          nodes: [
+            { id: 't0', label: 'My निजी label', x: 83, y: 105 },
+            { id: 't1', label: 'Mechanism', x: 230, y: 105 },
+            { id: 't2', label: 'Outcome', x: 382, y: 105 }
+          ],
+          edges: [
+            { from_node: 't0', to_node: 't1' },
+            { from_node: 't1', to_node: 't2' }
+          ],
+          strokes: []
+        }
+      }
+    })
+    const savedGeometry = geometry()
+    mounted.rerender(
+      <LocaleProvider locale="en">
+        <DiagramTrainer />
+      </LocaleProvider>
+    )
+    expect(screen.getByLabelText('First step')).toHaveValue('My निजी label')
+    expect(geometry()).toEqual(savedGeometry)
+    expect(screen.getByText('Sketch saved for this template.')).toBeVisible()
+    expect(api).toHaveBeenCalledTimes(1)
+  } finally {
+    mounted.unmount()
+    if (old) Object.defineProperty(window, 'jarvis', old)
+    else Reflect.deleteProperty(window, 'jarvis')
+  }
 })

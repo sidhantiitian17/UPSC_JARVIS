@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, api } from '../../api/client'
 import { Button } from '../../components/ui/button'
+import { usePyqLabText } from '../../i18n/screens/pyq-lab'
 import { Card } from '../../components/ui/card'
 import manifest from '../booklet-manifest.json'
 import { readLocalPdfFile } from '../local-pdf-read'
@@ -30,10 +31,11 @@ export function OriginalPapers({
   hindi: boolean
   onOpen: (sheet: Sheet) => void
 }): React.JSX.Element {
+  const labText = usePyqLabText()
   const [year, setYear] = useState('2025')
   const [saved, setSaved] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ detail: string | null } | null>(null)
   const [count, setCount] = useState('100')
   const [minutes, setMinutes] = useState('120')
   const alive = useRef(true)
@@ -59,12 +61,7 @@ export function OriginalPapers({
       if (alive.current && sheet) onOpen(sheet)
     } catch (e) {
       const text = e instanceof ApiError ? (e.body as { detail?: unknown } | null)?.detail : null
-      if (alive.current)
-        setError(
-          typeof text === 'string'
-            ? text
-            : tr('Could not open this paper.', 'प्रश्नपत्र नहीं खुला।')
-        )
+      if (alive.current) setError({ detail: typeof text === 'string' ? text : null })
     } finally {
       if (alive.current) setBusy(null)
     }
@@ -168,7 +165,7 @@ export function OriginalPapers({
         {busy && <p role="status">{tr('Working on the paper…', 'प्रश्नपत्र तैयार हो रहा है…')}</p>}
         {error && (
           <p role="alert" className="text-sm text-danger">
-            {error}
+            {error.detail ?? labText('openFailed')}
           </p>
         )}
       </Card>

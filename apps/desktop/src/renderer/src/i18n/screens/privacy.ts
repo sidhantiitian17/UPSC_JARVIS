@@ -12,6 +12,11 @@ const en = {
   itemMeta: '{count} items · {where} {retention}',
   deleteButton: 'Delete',
   deleteAria: 'Delete {title}',
+  eraseDialog: 'Delete {title}?',
+  eraseQuestion: 'Delete {title}? {count} items will be removed.',
+  eraseConfirm: 'Delete permanently',
+  eraseKeep: 'Keep my data',
+  eraseBusy: 'Deleting selected data…',
   dataFolder: 'Data folder',
   inMemoryOnly: 'in memory only',
   vaultFolder: 'Vault folder',
@@ -43,6 +48,11 @@ const hi: Record<PrivacyMessageKey, string> = {
   itemMeta: '{count} आइटम · {where} {retention}',
   deleteButton: 'हटाएँ',
   deleteAria: '{title} हटाएँ',
+  eraseDialog: '{title} हटाएँ?',
+  eraseQuestion: '{title} हटाएँ? {count} आइटम हट जाएँगे।',
+  eraseConfirm: 'स्थायी रूप से हटाएँ',
+  eraseKeep: 'मेरा डेटा रखें',
+  eraseBusy: 'चुना डेटा हटाया जा रहा है…',
   dataFolder: 'डेटा फ़ोल्डर',
   inMemoryOnly: 'केवल मेमोरी में',
   vaultFolder: 'वॉल्ट फ़ोल्डर',
@@ -57,7 +67,7 @@ const hi: Record<PrivacyMessageKey, string> = {
   clearLectureList: 'स्थानीय लेक्चर सूची हटाएँ',
   lectureDeleteTitle: 'स्थानीय लेक्चर सूची',
   lectureDeleteWarning:
-    'यह केवल इस डेस्कटॉप प्रोफ़ाइल से पूरी सहेजी गई लेक्चर सूची हटा देता है। अन्य अध्ययन डेटा और बैकअप अपरिवर्तित रहते हैं।'
+    'यह केवल इस डेस्कटॉप प्रोफ़ाइल से पूरी सहेजी गई लेक्चर सूची हटा देता है। अन्य अध्ययन डेटा और बैकअप अपरिवर्तित रहते हैं, और दूसरे अध्ययन डेटाबेस के साथ सहेजी सूची उसी के साथ रहती है।'
 }
 
 export const PRIVACY_MESSAGES: ScreenCatalogue<PrivacyMessageKey> = { en, hi }

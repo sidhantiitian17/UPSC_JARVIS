@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi, type Mock } from 'vitest'
 import type { components } from '@jarvis/shared'
 import { CaMainsPromptPanel } from './mains-prompt-panel'
+import { LocaleProvider } from '../i18n/locale-context'
 
 const url = 'https://example.invalid/fixture'
 const saved: components['schemas']['RelatedTarget'][] = [
@@ -138,4 +139,71 @@ it('clears preview on selection change, handles stale save, and leaves no excerp
     expect(screen.queryByText('Synthetic static passage.')).not.toBeInTheDocument()
   )
   expect(screen.queryByText('Synthetic current passage.')).not.toBeInTheDocument()
+})
+
+it('preserves exact source choices, unmodified prompt, both quotes and private consent through EN-HI-EN', async () => {
+  const api = vi.fn(async (request: Req) =>
+    request.path.endsWith('/preview')
+      ? { status: 200, body: preview }
+      : {
+          status: 201,
+          body: {
+            id: 1,
+            prompt: preview.prompt,
+            topic: 'micro',
+            marks: 10,
+            provenance: 'manual-authored',
+            attribution: 'receipt ' + preview.review_digest
+          }
+        }
+  )
+  vi.stubGlobal('jarvis', { api })
+  const panel = <CaMainsPromptPanel sourceId="fixture" url={url} saved={saved} />
+  const { rerender } = render(<LocaleProvider locale="en">{panel}</LocaleProvider>)
+  fireEvent.click(screen.getByRole('button', { name: 'Build linked Mains practice prompt' }))
+  fireEvent.change(screen.getByLabelText('Static microtheme'), { target: { value: 'micro' } })
+  fireEvent.change(screen.getByLabelText('Current affairs passage'), { target: { value: '8' } })
+  rerender(<LocaleProvider locale="hi">{panel}</LocaleProvider>)
+  expect(screen.getByLabelText('स्थिर सूक्ष्म-विषय')).toHaveValue('micro')
+  expect(screen.getByLabelText('समसामयिकी अंश')).toHaveValue('8')
+  expect(screen.getByLabelText('अभ्यास निर्देश')).toHaveValue('Discuss')
+  expect(screen.getByLabelText('अभ्यास अंक')).toHaveValue('10')
+  expect(api).not.toHaveBeenCalled()
+  fireEvent.click(
+    screen.getByRole('button', { name: 'लिंक किए अभ्यास प्रश्न का पूर्वावलोकन करें' })
+  )
+  expect(await screen.findByText(preview.static_source.quote)).toBeVisible()
+  expect(screen.getByText(preview.ca_source.quote)).toBeVisible()
+  expect(screen.getByText(preview.prompt)).toBeVisible()
+  expect(screen.getByText('10 अंक · 150 शब्द · 7 मिनट')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'निजी Mains अभ्यास प्रश्न सहेजें' })).toBeDisabled()
+  expect(api).toHaveBeenCalledExactlyOnceWith({
+    method: 'POST',
+    path: '/current-affairs/mains-prompt/preview',
+    body: input
+  })
+  fireEvent.click(
+    screen.getByRole('checkbox', {
+      name: 'मैंने सटीक प्रश्न और दोनों स्थानीय अंशों की समीक्षा की है और इन्हें निजी उपयोग में ले सकता हूँ।'
+    })
+  )
+  rerender(<LocaleProvider locale="en">{panel}</LocaleProvider>)
+  expect(screen.getByRole('checkbox', { name: /I reviewed the exact prompt/ })).toBeChecked()
+  expect(screen.getByText(preview.prompt)).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Save private Mains practice question' }))
+  expect(
+    await screen.findByText('Saved a private manual practice question in your Mains question bank.')
+  ).toBeVisible()
+  expect(api).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: '/current-affairs/mains-prompt/save',
+    body: {
+      ...input,
+      review_digest: preview.review_digest,
+      preview_token: preview.preview_token,
+      confirmed: true,
+      allow_private_use: true
+    }
+  })
 })

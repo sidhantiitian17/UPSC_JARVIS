@@ -1,4 +1,7 @@
 import { useEffect, useLayoutEffect, useState, type RefObject } from 'react'
+import { useLocale } from '../i18n/locale-context'
+import { READER_MARKS_MESSAGES, type ReaderMarksMessageKey } from '../i18n/screens/reader-marks'
+import { screenText } from '../i18n/screens/types'
 import { Button } from '../components/ui/button'
 import type { CitationRect } from './citation-highlight'
 import { MAX_QUOTE, findMark, markRects, pickText, type PickedText } from './text-marks'
@@ -97,6 +100,13 @@ const snippet = (raw: string): string => {
   const text = raw.replace(/\ufffe\s*/g, '') // PDFium's mark for a word split at the end of a line
   return text.length > 160 ? `${text.slice(0, 160)}…` : text
 }
+function useMarksCopy(): (
+  key: ReaderMarksMessageKey,
+  vars?: Record<string, string | number>
+) => string {
+  const { locale } = useLocale()
+  return (key, vars) => screenText(READER_MARKS_MESSAGES, locale, key, vars)
+}
 const NOTE_BOX = 'min-h-10 w-full rounded-lg border border-line bg-app-bg p-2 text-sm'
 
 function HighlightItem({
@@ -106,6 +116,7 @@ function HighlightItem({
   highlight: ReaderHighlight
   api: PageMarksApi
 }): React.JSX.Element {
+  const copy = useMarksCopy()
   const [mode, setMode] = useState<'show' | 'edit' | 'delete'>('show')
   const [note, setNote] = useState(highlight.note)
   const [busy, setBusy] = useState(false)
@@ -120,7 +131,7 @@ function HighlightItem({
       <blockquote className="border-l-4 border-yellow-400 pl-2 break-words">{name}</blockquote>
       {mode === 'edit' ? (
         <textarea
-          aria-label="Note"
+          aria-label={copy('note')}
           className={`mt-2 ${NOTE_BOX}`}
           maxLength={1000}
           value={note}
@@ -135,26 +146,26 @@ function HighlightItem({
           <>
             <Button
               variant="ghost"
-              aria-label={`Edit note: ${name}`}
+              aria-label={copy('editNoteOf', { name })}
               onClick={() => {
                 setNote(highlight.note)
                 setMode('edit')
               }}
             >
-              {highlight.note ? 'Edit note' : 'Add note'}
+              {copy(highlight.note ? 'editNote' : 'addNote')}
             </Button>
             <Button
               variant="ghost"
-              aria-label={`Delete highlight: ${name}`}
+              aria-label={copy('deleteOf', { name })}
               onClick={() => setMode('delete')}
             >
-              Delete
+              {copy('delete')}
             </Button>
           </>
         )}
         {mode === 'edit' && (
           <Button disabled={busy} onClick={() => run(() => marks.editNote(highlight, note))}>
-            Save note
+            {copy('saveNote')}
           </Button>
         )}
         {mode === 'delete' && (
@@ -163,12 +174,12 @@ function HighlightItem({
             disabled={busy}
             onClick={() => run(() => marks.remove(highlight))}
           >
-            Delete this highlight and its note
+            {copy('confirmDelete')}
           </Button>
         )}
         {mode !== 'show' && (
           <Button variant="ghost" disabled={busy} onClick={() => setMode('show')}>
-            Cancel
+            {copy('cancel')}
           </Button>
         )}
       </div>
@@ -182,6 +193,7 @@ export function PageMarksBar({
   ready,
   textRef
 }: Pick<LayerRefs, 'textRef'> & { api: PageMarksApi; ready: boolean }): React.JSX.Element {
+  const copy = useMarksCopy()
   const [picked, clear] = usePickedText({ textRef }, ready)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
@@ -199,14 +211,14 @@ export function PageMarksBar({
     setBusy(false)
   }
   return (
-    <section aria-label="Highlights" className="shrink-0 text-sm">
+    <section aria-label={copy('highlights')} className="shrink-0 text-sm">
       {picked && (
         <div className="mb-2 flex flex-wrap items-end gap-2 rounded-lg border border-line bg-surface p-2">
           <p className="min-w-40 flex-1 break-words">
-            <span className="text-muted">Selected: </span>“{snippet(picked.quote)}”
+            <span className="text-muted">{copy('selected')}</span>“{snippet(picked.quote)}”
           </p>
           <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs text-muted">
-            Note (optional)
+            {copy('optionalNote')}
             <textarea
               className={`${NOTE_BOX} text-fg`}
               rows={1}
@@ -216,12 +228,12 @@ export function PageMarksBar({
             />
           </label>
           <Button variant="primary" disabled={busy || tooLong} onClick={() => void save()}>
-            Highlight
+            {copy('highlight')}
           </Button>
           <Button variant="ghost" disabled={busy} onClick={clear}>
-            Dismiss
+            {copy('dismiss')}
           </Button>
-          {tooLong && <p className="w-full text-danger">Select a shorter passage.</p>}
+          {tooLong && <p className="w-full text-danger">{copy('shorter')}</p>}
         </div>
       )}
       {marks.message && (
@@ -230,18 +242,18 @@ export function PageMarksBar({
         </p>
       )}
       <details>
-        <summary className="cursor-pointer text-muted">
-          Highlights and notes on this page ({count})
-        </summary>
+        <summary className="cursor-pointer text-muted">{copy('marksCount', { count })}</summary>
         <div className="mt-1 max-h-56 overflow-auto">
-          {count === 0 && <p className="text-muted">Select text on the page to highlight it.</p>}
+          {count === 0 && <p className="text-muted">{copy('emptyMarks')}</p>}
           <ul className="flex flex-col gap-2">
             {marks.marks?.highlights.map((h) => (
               <HighlightItem key={`${h.id}:${h.version}`} highlight={h} api={marks} />
             ))}
             {marks.marks?.paragraph_notes.map((n) => (
               <li key={n.id} className="rounded-lg border border-line p-2">
-                <p className="text-xs text-muted">Note on paragraph {n.ordinal + 1}</p>
+                <p className="text-xs text-muted">
+                  {copy('paragraphNote', { ordinal: n.ordinal + 1 })}
+                </p>
                 <blockquote className="border-l-4 border-accent pl-2 break-words">
                   {snippet(n.quote)}
                 </blockquote>
@@ -251,12 +263,11 @@ export function PageMarksBar({
           </ul>
           {!!marks.marks?.hidden_notes && (
             <p className="mt-2 text-muted">
-              {marks.marks.hidden_notes} paragraph note(s) are hidden because the PDF text can no
-              longer be verified.
+              {copy('hiddenNotes', { count: marks.marks.hidden_notes })}
             </p>
           )}
           <Button className="mt-2" onClick={() => void marks.toVault()}>
-            Save this book’s highlights to the vault
+            {copy('vaultSave')}
           </Button>
         </div>
       </details>

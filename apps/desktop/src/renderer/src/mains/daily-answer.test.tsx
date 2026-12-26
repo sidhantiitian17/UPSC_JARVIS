@@ -1,6 +1,7 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
+import { LocaleProvider } from '../i18n/locale-context'
 import { DailyAnswer } from './daily-answer'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -85,4 +86,48 @@ it.each([
   render(<DailyAnswer attemptState="none" disabled={false} onAttempt={vi.fn()} />)
   expect(await screen.findByText(text)).toBeVisible()
   expect(screen.queryByRole('button', { name: /^Start/ })).not.toBeInTheDocument()
+})
+
+it('changes daily habit chrome across EN-HI-EN without replacing the exact suggested question', async () => {
+  const attempt = { id: 81, deadline_ms: 123456789, prompt: daily.suggestion.prompt }
+  const api = vi.fn(async ({ path }: { path: string }) =>
+    path === '/mains/today' ? { status: 200, body: daily } : { status: 201, body: attempt }
+  )
+  vi.stubGlobal('jarvis', { api })
+  const onAttempt = vi.fn()
+  const mounted = render(
+    <LocaleProvider locale="en">
+      <DailyAnswer attemptState="none" disabled={false} onAttempt={onAttempt} />
+    </LocaleProvider>
+  )
+  expect(await screen.findByText(daily.suggestion.prompt)).toBeVisible()
+  mounted.rerender(
+    <LocaleProvider locale="hi">
+      <DailyAnswer attemptState="none" disabled={false} onAttempt={onAttempt} />
+    </LocaleProvider>
+  )
+  expect(screen.getByRole('heading', { name: 'आज का उत्तर' })).toBeVisible()
+  expect(screen.getByText(daily.suggestion.prompt)).toBeVisible()
+  expect(screen.getByText(daily.suggestion.reason)).toBeVisible()
+  expect(screen.getByText('लगातार 3 दिन')).toBeVisible()
+  expect(
+    within(screen.getByRole('list', { name: 'पिछले सात दिनों के उत्तर' })).getAllByRole('listitem')
+  ).toHaveLength(7)
+  expect(api).toHaveBeenCalledTimes(1)
+  expect(onAttempt).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'शुरू करें: 15 अंक, 11 मिनट, 250 शब्द' }))
+  await waitFor(() => expect(onAttempt).toHaveBeenCalledExactlyOnceWith(attempt))
+  expect(api).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: '/mains/today/start',
+    body: { token }
+  })
+  mounted.rerender(
+    <LocaleProvider locale="en">
+      <DailyAnswer attemptState="none" disabled={false} onAttempt={onAttempt} />
+    </LocaleProvider>
+  )
+  expect(screen.getByRole('heading', { name: "Today's answer" })).toBeVisible()
+  expect(screen.getByText(daily.suggestion.prompt)).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(2)
 })

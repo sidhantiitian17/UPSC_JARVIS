@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
 import { Card } from '../components/ui/card'
+import { useCaTopicText } from '../i18n/screens/ca-topic-route'
 import { Button } from '../components/ui/button'
 
 type TopicHeadlines = components['schemas']['SyllabusHeadlinesOut']
@@ -13,6 +14,7 @@ const indiaDate = new Intl.DateTimeFormat('en-IN', {
 })
 
 export function SyllabusHeadlinesScreen({ nodeId }: { nodeId: string }): React.JSX.Element {
+  const t = useCaTopicText()
   const [page, setPage] = useState(1)
   const [refresh, setRefresh] = useState(0)
   const [result, setResult] = useState<TopicHeadlines | null>(null)
@@ -45,28 +47,23 @@ export function SyllabusHeadlinesScreen({ nodeId }: { nodeId: string }): React.J
   return (
     <section className="flex max-w-3xl flex-col gap-4">
       <Link to="/syllabus" className="text-sm text-accent underline">
-        Back to syllabus
+        {t('back')}
       </Link>
-      <h1 className="text-2xl font-semibold">{result?.node_title ?? 'Linked headlines'}</h1>
-      <p className="text-sm text-muted">
-        Unverified local snapshot. Only your confirmed links to this exact syllabus node are
-        included; no inferred article facts.
-      </p>
+      <h1 className="text-2xl font-semibold">{result?.node_title ?? t('title')}</h1>
+      <p className="text-sm text-muted">{t('disclaimer')}</p>
       <Button type="button" variant="secondary" onClick={() => loadPage(page)}>
-        Reload linked headlines
+        {t('reload')}
       </Button>
       {error ? (
-        <p role="alert">The syllabus node is missing or saved headlines could not be loaded.</p>
+        <p role="alert">{t('error')}</p>
       ) : !result ? (
-        <p role="status">Loading saved linked headlines…</p>
+        <p role="status">{t('loading')}</p>
       ) : (
         <Card>
           <p className="text-sm font-medium">
-            {result.total} saved linked headlines · Page {result.page}
+            {t('count', { count: result.total, page: result.page })}
           </p>
-          {!result.items.length && (
-            <p className="mt-3 text-sm text-muted">No saved linked headlines on this page.</p>
-          )}
+          {!result.items.length && <p className="mt-3 text-sm text-muted">{t('empty')}</p>}
           <ol className="divide-y divide-line">
             {result.items.map((item) => (
               <li key={`${item.source_id}:${item.url}`} className="py-3">
@@ -90,16 +87,16 @@ export function SyllabusHeadlinesScreen({ nodeId }: { nodeId: string }): React.J
           </ol>
           <div className="flex gap-2 pt-3">
             <Button type="button" disabled={page <= 1} onClick={() => loadPage(page - 1)}>
-              Previous page
+              {t('previous')}
             </Button>
             <Button type="button" disabled={!result.has_more} onClick={() => loadPage(page + 1)}>
-              Next page
+              {t('next')}
             </Button>
           </div>
         </Card>
       )}
       <Link to="/ca" className="text-sm text-accent underline">
-        Open general saved headline digest
+        {t('digest')}
       </Link>
     </section>
   )

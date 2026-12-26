@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import { LocaleProvider } from '../i18n/locale-context'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import {
@@ -212,5 +213,43 @@ it('loads titles-only thinker templates with a practice-rubric snapshot and head
   expect(append).toHaveBeenCalledExactlyOnceWith(
     'Mead - Self and identity.\n\nConcept\nOwner definition'
   )
+  vi.unstubAllGlobals()
+})
+
+it('switches the scaffold chrome EN–HI–EN without changing or appending the exact owner preview', async () => {
+  const append = vi.fn()
+  const api = vi.fn()
+  vi.stubGlobal('jarvis', { api })
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <SociologyAnswerScaffold
+        prompt="Compare two approaches."
+        remaining={16000}
+        disabled={false}
+        onAppend={append}
+      />
+    </LocaleProvider>
+  )
+  const { rerender } = render(view('en'))
+  await userEvent.click(screen.getByText('Sociology I/II answer scaffold'))
+  await userEvent.selectOptions(screen.getByLabelText('Sociology directive'), 'Compare')
+  fireEvent.change(screen.getByLabelText('Concept'), { target: { value: 'Private own words' } })
+  const preview = 'Concept\nPrivate own words'
+  expect(screen.getByLabelText('Owner notes preview').textContent).toBe(preview)
+  rerender(view('hi'))
+  expect(screen.getByText('Sociology I/II उत्तर की रूपरेखा')).toBeInTheDocument()
+  expect(screen.getByLabelText('निर्देश शब्द')).toHaveValue('Compare')
+  expect(screen.getByLabelText('अवधारणा')).toHaveValue('Private own words')
+  expect(screen.getByLabelText('अपने नोट्स का पूर्वावलोकन').textContent).toBe(preview)
+  expect(append).not.toHaveBeenCalled()
+  expect(api).not.toHaveBeenCalled()
+  rerender(view('en'))
+  expect(screen.getByLabelText('Owner notes preview').textContent).toBe(preview)
+  expect(screen.getByRole('button', { name: 'Append scaffold to unsaved answer' })).toBeDisabled()
+  rerender(view('hi'))
+  await userEvent.click(screen.getByRole('checkbox', { name: /इस पूर्वावलोकन को/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'रूपरेखा बिना सहेजे उत्तर में जोड़ें' }))
+  expect(append).toHaveBeenCalledExactlyOnceWith(preview)
+  expect(api).not.toHaveBeenCalled()
   vi.unstubAllGlobals()
 })

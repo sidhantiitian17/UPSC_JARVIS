@@ -6,6 +6,7 @@ import {
   type PracticeSources
 } from '../api/client'
 import { Button } from '../components/ui/button'
+import { usePyqSourceText } from '../i18n/screens/pyq-sources'
 import { useGate } from '../gate/gate-host'
 
 function samePassage(a: CheckedPyqPassage, b: CheckedPyqPassage): boolean {
@@ -20,6 +21,8 @@ function samePassage(a: CheckedPyqPassage, b: CheckedPyqPassage): boolean {
   )
 }
 
+type PracticeSourceMessage = { key: 'wrongReceipt' | 'changed' | 'loadError' } | { detail: string }
+
 export function PracticeSourcePanel({
   attemptId,
   questionId
@@ -27,9 +30,10 @@ export function PracticeSourcePanel({
   attemptId: string
   questionId: string
 }): React.JSX.Element {
+  const text = usePyqSourceText()
   const [data, setData] = useState<PracticeSources | null>(null)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<PracticeSourceMessage | null>(null)
   const { requestReader } = useGate()
   const generation = useRef(0)
 
@@ -48,12 +52,12 @@ export function PracticeSourcePanel({
       const fresh = await findPracticeSources(attemptId)
       if (request !== generation.current) return
       if (fresh.attempt_id !== attemptId || fresh.question_id !== questionId) {
-        throw new Error('The source response does not match this practice receipt.')
+        setError({ key: 'wrongReceipt' })
+        return
       }
       if (open && ![...fresh.saved, ...fresh.suggestions].some((p) => samePassage(p, open))) {
-        throw new Error(
-          'The selected source candidate changed. Find local reading candidates again.'
-        )
+        setError({ key: 'changed' })
+        return
       }
       setData(fresh)
       if (open) requestReader({ documentId: open.document_id, page: open.page })
@@ -64,9 +68,13 @@ export function PracticeSourcePanel({
       setError(
         typeof detail === 'string'
           ? detail
+            ? { detail }
+            : null
           : reason instanceof Error
             ? reason.message
-            : 'Could not load reading candidates.'
+              ? { detail: reason.message }
+              : null
+            : { key: 'loadError' }
       )
     } finally {
       if (request === generation.current) setBusy(false)
@@ -81,52 +89,46 @@ export function PracticeSourcePanel({
     : []
   return (
     <section
-      aria-label="Practice source mapping"
+      aria-label={text('practice')}
       aria-busy={busy}
       className="flex flex-col gap-2 rounded-lg border border-line p-3"
     >
-      <h3 className="font-semibold">Continue to local source mapping</h3>
-      <p className="text-sm text-muted">
-        Review reading candidates for this completed local receipt. A lexical match is not proof of
-        relevance or the correct answer. This is not a completed second pass and changes no records.
-        After reading, return to this question for a fresh practice attempt and review its wording
-        cues.
-      </p>
+      <h3 className="font-semibold">{text('practiceHeading')}</h3>
+      <p className="text-sm text-muted">{text('practiceIntro')}</p>
       <div>
         <Button disabled={busy} onClick={() => void load()}>
-          Find local reading candidates
+          {text('findCandidates')}
         </Button>
       </div>
       {error && (
         <p role="alert" className="text-sm text-danger">
-          {error}
+          {'detail' in error ? error.detail : text(error.key)}
         </p>
       )}
       {data && passages.length === 0 && (
         <p role="status" className="text-sm text-muted">
-          No matching local passages.
+          {text('noCandidates')}
         </p>
       )}
       {passages.length > 0 && (
-        <ul aria-label="Receipt-bound reading candidates" className="flex flex-col gap-2">
+        <ul aria-label={text('candidates')} className="flex flex-col gap-2">
           {passages.map(({ passage: p, saved }) => (
             <li key={p.chunk_id} className="flex flex-col gap-2 rounded-lg border border-line p-3">
-              <p className="font-semibold">
-                {p.title} · Page {p.page}
-              </p>
+              <p className="font-semibold">{text('titlePage', { title: p.title, page: p.page })}</p>
               <p className="text-sm text-muted">
-                {saved ? 'Previously saved candidate' : 'Lexical candidate'} · PDF edition checked
-                at lookup
+                {text(saved ? 'previous' : 'lexical')} · {text('editionChecked')}
               </p>
               <p className="whitespace-pre-wrap">{p.text}</p>
-              <p className="text-xs text-muted">Matched words: {p.matched_terms.join(', ')}</p>
               <p className="text-xs text-muted">
-                Imported file fingerprint:{' '}
+                {text('terms', { terms: p.matched_terms.join(', ') })}
+              </p>
+              <p className="text-xs text-muted">
+                {text('fingerprint')}{' '}
                 <code title={p.book_sha256}>{p.book_sha256.slice(0, 12)}…</code>
               </p>
               <div>
                 <Button disabled={busy} onClick={() => void load(p)}>
-                  Recheck and open page {p.page}
+                  {text('recheck', { page: p.page })}
                 </Button>
               </div>
             </li>

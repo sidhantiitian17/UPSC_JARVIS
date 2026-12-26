@@ -6,6 +6,7 @@ import {
   useBackgroundProgress
 } from '../background-progress/progress-context'
 import { useEffect } from 'react'
+import { LocaleProvider } from '../i18n/locale-context'
 
 function Seed({ onCancel, done = false }: { onCancel?: () => void; done?: boolean }): null {
   const { upsertTask, registerCancel, markDone } = useBackgroundProgress()
@@ -89,4 +90,40 @@ describe('BackgroundProgressStrip', () => {
     fireEvent.click(screen.getByRole('button', { name: /Dismiss Building Focus Mod/i }))
     expect(screen.queryByText('Building Focus Mod')).not.toBeInTheDocument()
   })
+})
+
+it('localizes background chrome without restarting work, inventing a percent, or repeating an announcement', () => {
+  const cancel = vi.fn()
+  const show = (locale: 'en' | 'hi', done = false): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <BackgroundProgressProvider>
+        <Seed onCancel={cancel} done={done} />
+        <BackgroundProgressStrip />
+      </BackgroundProgressProvider>
+    </LocaleProvider>
+  )
+  const view = render(show('en'))
+  expect(screen.getByText('Step 16 · Editing layout')).toBeInTheDocument()
+  view.rerender(show('hi'))
+  expect(screen.getByRole('region', { name: 'पृष्ठभूमि के काम' })).toBeInTheDocument()
+  expect(screen.getByText('चरण 16 · Editing layout')).toBeInTheDocument()
+  expect(screen.getByText('बचा समय अभी पता नहीं')).toBeInTheDocument()
+  expect(screen.getByText(/लैपटॉप चालू और ऐप खुला रखें/)).toBeInTheDocument()
+  expect(screen.getByRole('progressbar', { name: 'Building Focus Mod' })).not.toHaveAttribute(
+    'aria-valuenow'
+  )
+  expect(screen.queryByText(/20%/)).not.toBeInTheDocument()
+  expect(cancel).not.toHaveBeenCalled()
+  expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  fireEvent.click(screen.getByRole('button', { name: 'Building Focus Mod रद्द करें' }))
+  expect(cancel).toHaveBeenCalledTimes(1)
+  view.rerender(show('hi', true))
+  expect(screen.getByText('पूरा हुआ')).toBeInTheDocument()
+  expect(screen.getByRole('status')).toHaveTextContent('Building Focus Mod: पूरा हुआ')
+  view.rerender(show('en', true))
+  expect(screen.getByText('Completed')).toBeInTheDocument()
+  expect(screen.getByRole('status')).toHaveTextContent('Building Focus Mod: पूरा हुआ')
+  expect(cancel).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss Building Focus Mod' }))
+  expect(screen.queryByText('Building Focus Mod')).not.toBeInTheDocument()
 })

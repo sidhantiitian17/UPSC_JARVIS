@@ -1,8 +1,9 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
 import { PlacesPanel } from './places-panel'
+import { LocaleProvider } from '../i18n/locale-context'
 
 vi.mock('../api/client', () => ({ api: vi.fn() }))
 afterEach(() => vi.resetAllMocks())
@@ -120,4 +121,105 @@ it('projects saved coordinates on versioned local outlines and never clamps over
   expect(screen.getByText(/DataMeet.*b3fbbde.*CC BY 4.0/)).toBeInTheDocument()
   expect(screen.getByText(/outside map/i)).toBeInTheDocument()
   expect(api).toHaveBeenCalledTimes(1)
+})
+
+it('retains the exact owner pin and explicit confirmation through EN–HI–EN', async () => {
+  const item = {
+    ...source,
+    id: 'a'.repeat(32),
+    name: 'Owner point',
+    latitude: 12.5,
+    longitude: -179,
+    classification: 'owner-entered',
+    source_current: true
+  }
+  let items: unknown[] = []
+  vi.mocked(api).mockImplementation(async (method) => {
+    if (method === 'GET') return { items } as never
+    if (method === 'POST') {
+      items = [item]
+      return item as never
+    }
+    if (method === 'DELETE') {
+      items = []
+      return null as never
+    }
+    throw new Error('unexpected API')
+  })
+  const { rerender } = render(
+    <LocaleProvider locale="en">
+      <PlacesPanel entries={[source]} />
+    </LocaleProvider>
+  )
+  expect(api).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Open places in news' }))
+  const headline = await screen.findByLabelText('Saved headline')
+  await screen.findByText('No saved place pins.')
+  fireEvent.change(headline, {
+    target: {
+      value: (
+        screen.getByRole('option', { name: /Fictional district report/ }) as HTMLOptionElement
+      ).value
+    }
+  })
+  fireEvent.change(screen.getByLabelText('Place name'), { target: { value: 'Owner point' } })
+  fireEvent.change(screen.getByLabelText(/^Latitude/), { target: { value: '12.5' } })
+  fireEvent.change(screen.getByLabelText(/^Longitude/), { target: { value: '-179' } })
+  expect(screen.getByRole('button', { name: 'Save owner pin' })).toBeDisabled()
+  const selectedIdentity = (headline as HTMLSelectElement).value
+  rerender(
+    <LocaleProvider locale="hi">
+      <PlacesPanel entries={[source]} />
+    </LocaleProvider>
+  )
+  expect(screen.getByRole('heading', { name: 'समाचार में स्थान' })).toBeVisible()
+  expect(screen.getByLabelText('स्थान का नाम')).toHaveValue('Owner point')
+  expect(screen.getByLabelText(/^अक्षांश/)).toHaveValue(12.5)
+  expect(screen.getByLabelText(/^देशांतर/)).toHaveValue(-179)
+  expect(screen.getByLabelText('सहेजी गई सुर्खी')).toHaveValue(selectedIdentity)
+  expect(api).toHaveBeenCalledTimes(1)
+  const add = screen.getByRole('button', { name: 'मालिक का पिन सहेजें' })
+  expect(add).toBeDisabled()
+  fireEvent.click(
+    screen.getByRole('checkbox', { name: 'ये मेरे चुने हुए निर्देशांक हैं, सत्यापित स्थान नहीं।' })
+  )
+  fireEvent.click(add)
+  expect(api).toHaveBeenCalledWith('POST', '/current-affairs/places', {
+    source_id: source.source_id,
+    title: source.title,
+    url: source.url,
+    published_at: source.published_at,
+    name: 'Owner point',
+    latitude: 12.5,
+    longitude: -179,
+    confirm: true
+  })
+  expect(await screen.findByText('Owner point', { exact: true })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /Fictional district report/ })).toHaveAttribute(
+    'href',
+    source.url
+  )
+  expect(
+    screen.getByRole('img', { name: 'भारत के राज्यों की रूपरेखा और क्रमांकित सहेजे गए स्थान' })
+  ).toBeVisible()
+  expect(screen.getByText(/DataMeet.*b3fbbde.*CC BY 4.0/)).toBeVisible()
+  expect(screen.getByText(/मानचित्र से बाहर/)).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Owner point हटाएँ' }))
+  expect(vi.mocked(api).mock.calls.some(([method]) => method === 'DELETE')).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: 'हटाना रद्द करें' }))
+  rerender(
+    <LocaleProvider locale="en">
+      <PlacesPanel entries={[source]} />
+    </LocaleProvider>
+  )
+  expect(api).toHaveBeenCalledTimes(2)
+  expect(screen.getByText('Owner point', { exact: true })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Remove Owner point' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm remove pin' }))
+  await waitFor(() =>
+    expect(screen.queryByText('Owner point', { exact: true })).not.toBeInTheDocument()
+  )
+  expect(api).toHaveBeenLastCalledWith('DELETE', '/current-affairs/places/' + item.id, {
+    confirm: true
+  })
 })

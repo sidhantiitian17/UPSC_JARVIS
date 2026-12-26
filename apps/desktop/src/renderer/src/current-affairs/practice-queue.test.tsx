@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { PracticeQueue } from './practice-queue'
+import { LocaleProvider } from '../i18n/locale-context'
 
 const privacy = vi.hoisted(() => ({
   privacyRevision: 0,
@@ -39,7 +40,11 @@ it('loads only on explicit date selection, then opens one existing exercise with
     }
   }))
   Object.defineProperty(window, 'jarvis', { configurable: true, value: { api } })
-  render(<PracticeQueue />)
+  const { rerender } = render(
+    <LocaleProvider locale="en">
+      <PracticeQueue />
+    </LocaleProvider>
+  )
   expect(api).not.toHaveBeenCalled()
   fireEvent.change(screen.getByLabelText('Practice publication date (IST)'), {
     target: { value: '2027-01-01' }
@@ -47,7 +52,21 @@ it('loads only on explicit date selection, then opens one existing exercise with
   fireEvent.click(screen.getByRole('button', { name: 'Load linked practice' }))
   expect(await screen.findByText('Saved test headline')).toBeInTheDocument()
   expect(screen.getByText(/1 indexed.*2 unresolved/)).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Choose Saved test headline' }))
+  rerender(
+    <LocaleProvider locale="hi">
+      <PracticeQueue />
+    </LocaleProvider>
+  )
+  expect(screen.getByRole('region', { name: 'दैनिक लिंक किए गए अंशों का अभ्यास' })).toBeVisible()
+  expect(screen.getByText('Saved test headline')).toBeVisible()
+  expect(screen.getByText(/Fixture source · 1 इंडेक्स किए लिंक, 2 अपुष्ट लिंक/)).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Saved test headline चुनें' }))
+  expect(screen.getByRole('button', { name: 'लिंक किए गए अंशों का अभ्यास करें' })).toBeVisible()
+  rerender(
+    <LocaleProvider locale="en">
+      <PracticeQueue />
+    </LocaleProvider>
+  )
   expect(screen.getByRole('button', { name: 'Practice from linked passages' })).toBeInTheDocument()
   expect(api).toHaveBeenCalledTimes(1)
   expect(api).toHaveBeenCalledWith(

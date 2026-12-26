@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { onBankChange } from './bank-meta'
 import type { ArchiveSlot } from './mains-archive-index'
+import { LocaleProvider } from '../i18n/locale-context'
 import { PaperImport } from './paper-import'
 
 const gate = { requestReader: vi.fn() }
@@ -114,4 +115,44 @@ it('asks for the official address when none is recorded', async () => {
   await owner.type(screen.getByLabelText('Official address of the PDF'), url)
   await owner.click(read)
   expect(api).toHaveBeenLastCalledWith(expect.objectContaining({ body: ref }))
+})
+
+it('switches reviewed question import to Hindi and back without changing draft or checking it implicitly', async () => {
+  const api = bridge()
+  const mounted = render(
+    <LocaleProvider locale="en">
+      <PaperImport slot={slot} />
+    </LocaleProvider>
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Import questions into my bank' }))
+  fireEvent.change(await screen.findByLabelText('PDF of this paper'), { target: { value: '7' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Read questions' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Check question 1' }))
+  fireEvent.change(screen.getByLabelText('Text of question 1'), {
+    target: { value: 'Exact corrected draft.' }
+  })
+  const count = api.mock.calls.length
+  mounted.rerender(
+    <LocaleProvider locale="hi">
+      <PaperImport slot={slot} />
+    </LocaleProvider>
+  )
+  expect(screen.getByLabelText('प्रश्न 1 का पाठ')).toHaveValue('Exact corrected draft.')
+  expect(screen.getByLabelText(/प्रश्न 1 का विषय/)).toHaveValue('Councils')
+  expect(screen.getByRole('button', { name: 'प्रश्न 1 सहेजें' })).toBeDisabled()
+  expect(api.mock.calls).toHaveLength(count)
+  fireEvent.click(screen.getByRole('button', { name: 'PDF का पृष्ठ 2 खोलें' }))
+  expect(gate.requestReader).toHaveBeenLastCalledWith({ documentId: 7, page: 2 })
+  fireEvent.click(
+    screen.getByRole('checkbox', { name: 'मैंने पाठ, अंक और शब्द सीमा की PDF से तुलना की है।' })
+  )
+  expect(screen.getByRole('button', { name: 'प्रश्न 1 सहेजें' })).toBeEnabled()
+  mounted.rerender(
+    <LocaleProvider locale="en">
+      <PaperImport slot={slot} />
+    </LocaleProvider>
+  )
+  expect(screen.getByLabelText('Text of question 1')).toHaveValue('Exact corrected draft.')
+  expect(screen.getByRole('button', { name: 'Save question 1' })).toBeEnabled()
+  expect(api.mock.calls).toHaveLength(count)
 })

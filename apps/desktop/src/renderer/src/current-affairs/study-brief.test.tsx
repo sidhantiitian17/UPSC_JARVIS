@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { StudyBrief } from './study-brief'
+import { LocaleProvider } from '../i18n/locale-context'
 import type { components } from '@jarvis/shared'
 
 vi.mock('./study-links', () => ({
@@ -245,4 +246,38 @@ it('renders multi-link status separately and never treats partial confirmation a
   ).toBeVisible()
   expect(screen.getByText(/0 current ontology editions verified/)).toBeVisible()
   expect(api).toHaveBeenCalledTimes(1)
+})
+
+it('retains selected source, date, counts, blocked metadata and local-link choice across EN–HI–EN', async () => {
+  const api = vi.fn(async () => ({ status: 200, body: fixture(1) }))
+  Object.defineProperty(window, 'jarvis', { configurable: true, value: { api } })
+  const changed = vi.fn()
+  const brief = <StudyBrief revision={0} onLinksChanged={changed} />
+  const { rerender } = render(<LocaleProvider locale="en">{brief}</LocaleProvider>)
+  fireEvent.change(screen.getByLabelText('Brief publication date (IST)'), {
+    target: { value: '2027-01-01' }
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Load study brief' }))
+  expect(await screen.findByRole('link', { name: row.title })).toBeVisible()
+  rerender(<LocaleProvider locale="hi">{brief}</LocaleProvider>)
+  expect(screen.getByRole('region', { name: 'दैनिक सूक्ष्म-विषय अध्ययन संक्षेप' })).toBeVisible()
+  expect(screen.getByLabelText('संक्षेप की प्रकाशन तारीख (IST)')).toHaveValue('2027-01-01')
+  expect(screen.getByText('2027-01-01 के 3 सहेजे गए सुर्खी रिकॉर्ड · पृष्ठ 1')).toBeVisible()
+  expect(screen.getByText(/0 वर्तमान ऑण्टोलॉजी संस्करण सत्यापित/)).toBeVisible()
+  expect(screen.getByRole('link', { name: row.title })).toHaveAttribute('href', row.url)
+  expect(
+    screen.queryByRole('link', { name: 'Stored metadata needs review' })
+  ).not.toBeInTheDocument()
+  expect(screen.getByText(/सहेजा गया स्रोत मेटाडेटा/)).toBeVisible()
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Saved fixture headline के स्थानीय लिंक की समीक्षा करें' })
+  )
+  expect(screen.getByText('Local links for fixture https://example.invalid/a')).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(1)
+  rerender(<LocaleProvider locale="en">{brief}</LocaleProvider>)
+  expect(screen.getByRole('region', { name: 'Selected headline study links' })).toBeVisible()
+  expect(screen.getByText('Local links for fixture https://example.invalid/a')).toBeVisible()
+  expect(api).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Fixture confirmed link edit' }))
+  expect(changed).toHaveBeenCalledOnce()
 })

@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
+import { useLocale } from '../i18n/locale-context'
+import { GATE_SUPPLEMENT_MESSAGES, type GateSupplementKey } from '../i18n/screens/gate-supplements'
+import { screenText } from '../i18n/screens/types'
 
 type Card = {
   card_id: number
@@ -33,11 +36,14 @@ export function DueSupplementsPanel({
   slot?: number
   slots?: number
 }): React.JSX.Element {
+  const { locale } = useLocale()
+  const t = (key: GateSupplementKey, vars?: Record<string, string | number>): string =>
+    screenText(GATE_SUPPLEMENT_MESSAGES, locale, key, vars)
   const [inventory, setInventory] = useState<Inventory | null>(null)
   const [card, setCard] = useState<Card | null>(null)
   const [reveal, setReveal] = useState<Reveal | null>(null)
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState<'dueSaved' | 'dueChanged' | null>(null)
   const nonce = useRef(0)
   useEffect(
     () => () => {
@@ -49,7 +55,7 @@ export function DueSupplementsPanel({
   async function run(fn: (request: number) => Promise<void>): Promise<void> {
     const request = ++nonce.current
     setBusy(true)
-    setMessage('')
+    setMessage(null)
     try {
       await fn(request)
     } catch {
@@ -57,7 +63,7 @@ export function DueSupplementsPanel({
         setCard(null)
         setReveal(null)
         setInventory(null)
-        setMessage('Due review or exact source changed. Reload optional reviews.')
+        setMessage('dueChanged')
       }
     } finally {
       if (request === nonce.current) setBusy(false)
@@ -144,7 +150,7 @@ export function DueSupplementsPanel({
       setCard(null)
       setReveal(null)
       setInventory(null)
-      setMessage('Ordinary FSRS review saved. Gate result and XP remain unchanged.')
+      setMessage('dueSaved')
     })
   }
   function discard(): void {
@@ -153,33 +159,28 @@ export function DueSupplementsPanel({
     setInventory(null)
     setCard(null)
     setReveal(null)
-    setMessage('')
+    setMessage(null)
   }
   return (
     <section
-      aria-label="Optional due review supplement"
+      aria-label={t('dueAria')}
       data-gate-supplement
       className="rounded-card border border-line p-3 text-sm"
     >
       <h3 className="font-semibold">
-        {slot !== undefined
-          ? `Interleaved due review · slot ${slot} of ${slots ?? slot}`
-          : 'Optional related due reviews'}
+        {slot !== undefined ? t('dueSlot', { slot, slots: slots ?? slot }) : t('dueHeading')}
       </h3>
-      <p className="text-xs text-muted">
-        Separate FSRS review from earlier, exact source-checked reading: exact syllabus tag first,
-        same-subject cards only fill a shortage. Optional and not scored — no gate score or XP.
-        Continue the gate whenever you prefer.
-      </p>
-      {!card && !busy && !inventory && <Button onClick={load}>Check related due reviews</Button>}
-      {(inventory || card || busy) && <Button onClick={discard}>Close optional review</Button>}
+      <p className="text-xs text-muted">{t('dueExplanation')}</p>
+      {!card && !busy && !inventory && <Button onClick={load}>{t('dueCheck')}</Button>}
+      {(inventory || card || busy) && <Button onClick={discard}>{t('dueClose')}</Button>}
       {inventory && (
         <p>
-          {inventory.scored_count} current-source gate questions · {inventory.cards.length} of up to{' '}
-          {inventory.requested} due reviews available.{' '}
-          {inventory.cards.length < inventory.requested
-            ? 'Shortage: only eligible current sources are shown.'
-            : ''}
+          {t('dueInventory', {
+            scored: inventory.scored_count,
+            available: inventory.cards.length,
+            requested: inventory.requested
+          })}{' '}
+          {inventory.cards.length < inventory.requested ? t('dueShortage') : ''}
         </p>
       )}
       {inventory &&
@@ -193,8 +194,7 @@ export function DueSupplementsPanel({
               setReveal(null)
             }}
           >
-            {c.tier === 2 ? 'Same-subject due card (fill)' : 'Related due card'} · source page{' '}
-            {c.page}
+            {t(c.tier === 2 ? 'dueFillCard' : 'dueRelatedCard', { page: c.page })}
           </Button>
         ))}
       {card && (
@@ -209,29 +209,30 @@ export function DueSupplementsPanel({
               ))
             ) : (
               <Button disabled={busy} onClick={() => answer(card.answered_index!, true)}>
-                Resume saved first answer
+                {t('dueResume')}
               </Button>
             ))}
           {reveal && (
             <>
               <p>
-                {reveal.correct ? 'Correct' : 'Incorrect'} · correct answer:{' '}
-                {card.options[reveal.answer_index]}
+                {t(reveal.correct ? 'dueCorrect' : 'dueIncorrect', {
+                  answer: card.options[reveal.answer_index]
+                })}
               </p>
               <p>{reveal.explanation}</p>
               {reveal.source_quote && <blockquote>{reveal.source_quote}</blockquote>}
-              <p>Choose an ordinary FSRS rating. This does not change your scored gate.</p>
+              <p>{t('dueChooseRating')}</p>
               {(reveal.correct ? [1, 2, 3, 4] : [1]).map((r) => (
                 <Button key={r} disabled={busy} onClick={() => rate(r)}>
-                  Rate {['Again', 'Hard', 'Good', 'Easy'][r - 1]} in review
+                  {t((['dueAgain', 'dueHard', 'dueGood', 'dueEasy'] as const)[r - 1])}
                 </Button>
               ))}
             </>
           )}
         </div>
       )}
-      {busy && <p role="status">Checking local review…</p>}
-      {message && <p role="status">{message}</p>}
+      {busy && <p role="status">{t('dueChecking')}</p>}
+      {message && <p role="status">{t(message)}</p>}
     </section>
   )
 }

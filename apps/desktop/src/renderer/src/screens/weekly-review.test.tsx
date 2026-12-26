@@ -1,3 +1,5 @@
+import { LocaleProvider } from '../i18n/locale-context'
+import { WeeklyRevision } from '../insights/weekly-revision'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -285,4 +287,30 @@ it('invalidates an in-flight practice check when a focus block begins', async ()
   )
   expect(await screen.findByRole('radio', { name: 'Option B1' })).not.toBeChecked()
   expect(screen.queryByText('Recorded explanation 1')).not.toBeInTheDocument()
+})
+
+it('keeps due and history counts unchanged across language switches, refreshing only on explicit press', async () => {
+  const api = vi.fn(async ({ path }: { path: string }) =>
+    path === '/review/weekly' ? { status: 200, body: WEEK } : { status: 404, body: null }
+  )
+  ;(window as unknown as { jarvis: unknown }).jarvis = { api }
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <MemoryRouter>
+      <LocaleProvider locale={locale}>
+        <WeeklyRevision />
+      </LocaleProvider>
+    </MemoryRouter>
+  )
+  const { rerender } = render(view('en'))
+  await screen.findByText(/4 recorded updates across 2 distinct cards/)
+  rerender(view('hi'))
+  const ledger = screen.getByRole('region', { name: 'साप्ताहिक पुनरावृत्ति बही' })
+  expect(within(ledger).getByText('अभी 3 कार्ड देय')).toBeVisible()
+  expect(within(ledger).getByText('2 अलग कार्डों में 4 दर्ज अपडेट')).toBeVisible()
+  expect(api.mock.calls.filter(([req]) => req.path === '/review/weekly')).toHaveLength(1)
+  rerender(view('en'))
+  expect(screen.getByText(/4 recorded updates across 2 distinct cards/)).toBeVisible()
+  rerender(view('hi'))
+  await userEvent.click(within(ledger).getByRole('button', { name: 'बही रीफ़्रेश करें' }))
+  expect(api.mock.calls.filter(([req]) => req.path === '/review/weekly')).toHaveLength(2)
 })

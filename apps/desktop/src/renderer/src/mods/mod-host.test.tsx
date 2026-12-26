@@ -3,6 +3,8 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
 import { ModSlot } from './mod-frame'
+import { LocaleProvider } from '../i18n/locale-context'
+import type { Locale } from '../i18n/catalogue'
 import { ModHostProvider } from './mod-host'
 import type { InstalledMod, ModManifest, ModsView } from './mod-packages'
 
@@ -240,4 +242,34 @@ it('leaves the app usable when the mods list cannot be read', async () => {
   )
   await waitFor(() => expect(api).toHaveBeenCalled())
   expect(screen.getByText('app')).toBeVisible()
+})
+
+it('localizes only app-owned mod frame chrome, preserves exact mod title/error and avoids reconnect on locale change', async () => {
+  current = view([mod('one')])
+  const component = (locale: Locale): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <MemoryRouter initialEntries={['/today']}>
+        <ModHostProvider>
+          <ModSlot slot="band" />
+        </ModHostProvider>
+      </MemoryRouter>
+    </LocaleProvider>
+  )
+  const ui = render(component('en'))
+  const { frame, say } = await frameOf('Band one (mod)')
+  const reads = vi.mocked(api).mock.calls.length
+  ui.rerender(component('hi'))
+  const localized = screen.getByTitle('Band one (मॉड)')
+  expect(localized).toBe(frame)
+  expect(localized).toHaveAttribute('src', `jarvis-mod://one/${DIGEST}/frame.html`)
+  expect(localized).toHaveAttribute('sandbox', 'allow-scripts')
+  expect(vi.mocked(api).mock.calls).toHaveLength(reads)
+  say({ type: 'error', message: 'Raw script error', fatal: true })
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent('Name one रुक गया। Raw script error')
+  ui.rerender(component('en'))
+  expect(alert).toHaveTextContent('Name one stopped. Raw script error')
+  expect(screen.queryByTitle('Band one (mod)')).toBeNull()
+  fireEvent.click(within(alert).getByRole('button', { name: 'Restart mod' }))
+  expect(await screen.findByTitle('Band one (mod)')).toBeVisible()
 })

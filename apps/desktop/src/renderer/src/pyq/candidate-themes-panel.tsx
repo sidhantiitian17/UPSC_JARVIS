@@ -2,25 +2,20 @@ import { useEffect, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
+import {
+  PYQ_NOTEBOOK_THEMES_MESSAGES,
+  usePyqNotebookThemesText
+} from '../i18n/screens/pyq-notebook-themes'
 import { Card } from '../components/ui/card'
 
 type Report = components['schemas']['CandidateThemesOut']
 type Question = components['schemas']['CandidateQuestionOut']
 type Ref = components['schemas']['CandidateQuestionRef']
 type Hypothesis = components['schemas']['CandidateHypothesisOut']
-const BANDS = {
-  watch: 'Watch',
-  recurring: 'Recurring',
-  strong_recurrence: 'Strong recurrence'
-} as const
-const MISTAKES = {
-  conceptual: 'Conceptual',
-  revision: 'Revision',
-  silly: 'Silly',
-  over_elimination: 'Over-elimination'
-} as const
+const MISTAKES = ['conceptual', 'revision', 'silly', 'over_elimination'] as const
 
 export function CandidateThemesPanel({ onBack }: { onBack: () => void }): React.JSX.Element {
+  const text = usePyqNotebookThemesText()
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [request, setRequest] = useState<{ query: string } | null>(null)
@@ -85,18 +80,20 @@ export function CandidateThemesPanel({ onBack }: { onBack: () => void }): React.
   if (selected) {
     return (
       <Card>
-        <section aria-label="Recorded local question" className="flex flex-col gap-4">
-          <Button onClick={() => setSelected(null)}>Back to candidate themes</Button>
+        <section aria-label={text('recorded')} className="flex flex-col gap-4">
+          <Button onClick={() => setSelected(null)}>{text('backThemes')}</Button>
           {detail === undefined ? (
-            <p role="status">Checking exact local question…</p>
+            <p role="status">{text('checkingQuestion')}</p>
           ) : detail === null ? (
-            <p role="alert">
-              Question or topic edition unavailable. Return and refresh the sample.
-            </p>
+            <p role="alert">{text('unavailable')}</p>
           ) : (
             <>
               <h2 className="text-lg font-semibold">
-                GS-I {detail.year} · Q{detail.number} · page {detail.page}
+                {text('detailHeading', {
+                  year: detail.year,
+                  number: detail.number,
+                  page: detail.page
+                })}
               </h2>
               <p className="whitespace-pre-wrap break-words">{detail.stem}</p>
               <ol className="list-[lower-alpha] space-y-2 pl-6">
@@ -106,11 +103,7 @@ export function CandidateThemesPanel({ onBack }: { onBack: () => void }): React.
                   </li>
                 ))}
               </ol>
-              <p className="text-xs text-muted">
-                Recorded local owner-keyed edition. The saved topic ID does not establish semantic
-                re-approval for this question. Answer and private notes are not shown; opening this
-                excerpt does not start or score a practice attempt.
-              </p>
+              <p className="text-xs text-muted">{text('detailIntro')}</p>
             </>
           )}
         </section>
@@ -121,18 +114,15 @@ export function CandidateThemesPanel({ onBack }: { onBack: () => void }): React.
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-wrap items-start gap-3">
-        <Button onClick={onBack}>Back to PYQ workspace</Button>
+        <Button onClick={onBack}>{text('backWorkspace')}</Button>
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold">Retrospective candidate themes</h1>
-          <p className="text-sm text-muted">
-            Recurrence of saved tag identities in your local GS-I sample, not a prediction of the
-            next paper. Treat it as a hypothesis to check.
-          </p>
+          <h1 className="text-2xl font-semibold">{text('themes')}</h1>
+          <p className="text-sm text-muted">{text('themesIntro')}</p>
         </div>
       </header>
       <Card>
         <form
-          aria-label="Calendar year range"
+          aria-label={text('range')}
           className="flex flex-wrap items-end gap-3"
           onSubmit={(event) => {
             event.preventDefault()
@@ -144,7 +134,7 @@ export function CandidateThemesPanel({ onBack }: { onBack: () => void }): React.
           }}
         >
           <label className="flex flex-col gap-1 text-sm">
-            From year (optional)
+            {text('from')}
             <input
               inputMode="numeric"
               value={from}
@@ -156,7 +146,7 @@ export function CandidateThemesPanel({ onBack }: { onBack: () => void }): React.
             />
           </label>
           <label className="flex flex-col gap-1 text-sm">
-            To year (optional)
+            {text('to')}
             <input
               inputMode="numeric"
               value={to}
@@ -168,59 +158,57 @@ export function CandidateThemesPanel({ onBack }: { onBack: () => void }): React.
             />
           </label>
           <Button type="submit" disabled={!valid || waiting}>
-            Check local recurrence
+            {text('check')}
           </Button>
         </form>
         {!valid && (
           <p role="alert" className="mt-2 text-sm text-danger">
-            Choose an ascending range of years from 1900 to 2100.
+            {text('invalidRange')}
           </p>
         )}
-        <p className="mt-2 text-xs text-muted">Blank years use the available local sample.</p>
+        <p className="mt-2 text-xs text-muted">{text('blankYears')}</p>
       </Card>
-      {waiting && <p role="status">Checking local question and topic evidence…</p>}
-      {data === null && <p role="alert">Could not load the sample. Adjust the range or refresh.</p>}
+      {waiting && <p role="status">{text('checkingSample')}</p>}
+      {data === null && <p role="alert">{text('sampleError')}</p>}
       {data && (
         <>
           {byTopic && (
             <Card>
-              <p>
-                No reviewed micro-theme exists yet, so this groups your accepted tags by topic (or
-                subject). Topic meaning is not reviewed; treat every result as a hypothesis.
-              </p>
+              <p>{text('topicFallback')}</p>
             </Card>
           )}
           <Card>
-            <section aria-label="Local sample denominators" className="flex flex-col gap-3">
+            <section aria-label={text('denominators')} className="flex flex-col gap-3">
               <div>
                 <h2 className="text-lg font-semibold">
-                  {data.tagged_questions} distinct questions with structural tag matches ·{' '}
-                  {data.tagged_years} tagged years
+                  {text('distinct', { questions: data.tagged_questions, years: data.tagged_years })}
                 </h2>
                 <p className="text-sm text-muted">
-                  {byTopic
-                    ? `${data.multi_tagged_questions} questions have accepted tags under more than one topic. Each counts once per topic, so topic counts are not additive.`
-                    : `${data.multi_tagged_questions} questions have multiple accepted stored tag IDs that still exist as reviewed microthemes in this loaded ontology. Each counts once per tag ID, so theme counts are not additive.`}
+                  {text(byTopic ? 'multipleTopic' : 'multipleMicro', {
+                    questions: data.multi_tagged_questions
+                  })}
                 </p>
               </div>
               <div className="overflow-x-auto">
                 <table
-                  aria-label="Local questions by calendar year"
+                  aria-label={text('table')}
                   className="w-full min-w-[36rem] text-sm tabular-nums"
                 >
                   <thead className="text-left text-muted">
                     <tr>
-                      {[
-                        'Year',
-                        'Local rows',
-                        'Readable',
-                        'Duplicate locator rows',
-                        'Owner-keyed eligible',
-                        'Structural tag matches',
-                        'No structural match'
-                      ].map((label) => (
-                        <th key={label} scope="col" className="p-2">
-                          {label}
+                      {(
+                        [
+                          'yearColumn',
+                          'localRows',
+                          'readable',
+                          'duplicates',
+                          'eligible',
+                          'structural',
+                          'noStructural'
+                        ] as const
+                      ).map((key) => (
+                        <th key={key} scope="col" className="p-2">
+                          {text(key)}
                         </th>
                       ))}
                     </tr>
@@ -241,71 +229,63 @@ export function CandidateThemesPanel({ onBack }: { onBack: () => void }): React.
                     ))}
                   </tbody>
                 </table>
-                {!data.years.length && <p className="p-2 text-sm">No local rows in this range.</p>}
+                {!data.years.length && <p className="p-2 text-sm">{text('noRows')}</p>}
               </div>
-              <p className="text-xs text-muted">
-                Zero local rows does not mean no official questions. Duplicate locators are excluded
-                from eligibility, and the source/key is owner-confirmed locally, not independently
-                official-key authenticated.
-              </p>
+              <p className="text-xs text-muted">{text('denominatorsIntro')}</p>
             </section>
           </Card>
           {!data.roster_available ? (
             <Card>
-              <p>
-                Loaded ontology unavailable. No stored tags can be matched to loaded microtheme IDs.
-              </p>
+              <p>{text('noRoster')}</p>
             </Card>
           ) : !data.enough_data ? (
             <Card>
-              <p>
-                Evidence too sparse: at least 10 tagged questions across 3 calendar years are
-                required. No candidate themes shown.
-              </p>
+              <p>{text('sparse')}</p>
             </Card>
           ) : !data.themes.length ? (
             <Card>
-              <p>
-                No {byTopic ? 'topic' : 'microtheme'} meets the separate recurrence threshold of 3
-                questions across 2 years.
-              </p>
+              <p>{text(byTopic ? 'noTopic' : 'noMicro')}</p>
             </Card>
           ) : (
             <Card>
               <section aria-labelledby="candidate-themes-heading" className="flex flex-col gap-3">
                 <h2 id="candidate-themes-heading" className="text-xl font-semibold">
-                  {byTopic
-                    ? 'Recurring topic tags (hypothesis)'
-                    : 'Recurring stored microtheme tag IDs'}
+                  {text(byTopic ? 'recurringTopics' : 'recurringMicro')}
                 </h2>
                 <p className="text-sm text-muted">
-                  Ordered by year spread, then recent calendar-year spread and question count.
-                  Recent means the final three calendar years of the selected range
-                  {data.year_to ? ` (ending ${data.year_to})` : ''}.
+                  {text('orderIntro')}
+                  {data.year_to ? text('ending', { year: data.year_to }) : ''}.
                 </p>
-                <ul aria-label="Retrospective themes" className="divide-y divide-line">
+                <ul aria-label={text('retrospective')} className="divide-y divide-line">
                   {data.themes.map((theme) => (
                     <li key={theme.node_id} className="flex flex-col gap-2 py-3">
                       <h3 className="font-semibold break-words">{theme.title}</h3>
                       <p className="text-sm">
                         <span className="rounded-md border border-line px-2 py-1">
-                          {BANDS[theme.band]} (qualitative band, no probability)
+                          {text('band', { band: text(theme.band) })}
                         </span>
                       </p>
                       {!!theme.distractor_terms.length && (
                         <p className="text-xs text-muted">
-                          Recurring distractor terms (wrong options only, unreviewed):{' '}
+                          {text('terms')}{' '}
                           {theme.distractor_terms
-                            .map(
-                              (row) =>
-                                `${row.term} (${row.question_count} questions, ${row.year_count} years)`
+                            .map((row) =>
+                              text('termCounts', {
+                                term: row.term,
+                                questions: row.question_count,
+                                years: row.year_count
+                              })
                             )
                             .join(' · ')}
                         </p>
                       )}
                       <p className="text-sm tabular-nums">
-                        {theme.question_count} distinct questions across {theme.year_count} years ·
-                        recent {theme.recent_question_count} across {theme.recent_year_count} years
+                        {text('spread', {
+                          questions: theme.question_count,
+                          years: theme.year_count,
+                          recentQuestions: theme.recent_question_count,
+                          recentYears: theme.recent_year_count
+                        })}
                       </p>
                       <div className="flex flex-wrap gap-2 text-xs tabular-nums">
                         {Object.entries(theme.counts_by_year).map(([year, count]) => (
@@ -315,13 +295,10 @@ export function CandidateThemesPanel({ onBack }: { onBack: () => void }): React.
                         ))}
                       </div>
                       <p className="text-xs text-muted">
-                        {theme.distractor_noted_questions} questions with owner distractor notes;
-                        owner-labelled mistake questions (nonexclusive):{' '}
-                        {Object.entries(MISTAKES)
-                          .map(
-                            ([key, label]) => `${label} ${theme.mistake_label_questions[key] ?? 0}`
-                          )
-                          .join(' · ')}
+                        {text('ownerNotes', { questions: theme.distractor_noted_questions })}{' '}
+                        {MISTAKES.map(
+                          (key) => `${text(key)} ${theme.mistake_label_questions[key] ?? 0}`
+                        ).join(' · ')}
                         .
                       </p>
                       <div>
@@ -329,26 +306,30 @@ export function CandidateThemesPanel({ onBack }: { onBack: () => void }): React.
                           onClick={() => draftHypothesis(theme.node_id)}
                           disabled={drafts[theme.node_id] === 'loading'}
                         >
-                          Draft AI hypothesis
+                          {text('draft')}
                         </Button>
                         {drafts[theme.node_id] === 'loading' && (
                           <p role="status" className="mt-2 text-sm">
-                            Drafting an unreviewed hypothesis…
+                            {text('drafting')}
                           </p>
                         )}
                         {drafts[theme.node_id] === null && (
                           <p role="alert" className="mt-2 text-sm">
-                            Could not draft a hypothesis. Refresh the sample and try again.
+                            {text('draftError')}
                           </p>
                         )}
                         {drafts[theme.node_id] && drafts[theme.node_id] !== 'loading' && (
                           <div className="mt-2 rounded-lg border border-line p-2 text-sm">
                             <p className="font-medium">
-                              {(drafts[theme.node_id] as Hypothesis).label} ·{' '}
+                              {(drafts[theme.node_id] as Hypothesis).label ===
+                              PYQ_NOTEBOOK_THEMES_MESSAGES.en.unreviewed
+                                ? text('unreviewed')
+                                : (drafts[theme.node_id] as Hypothesis).label}{' '}
+                              ·{' '}
                               {(drafts[theme.node_id] as Hypothesis).method === 'ai'
-                                ? `AI draft${(drafts[theme.node_id] as Hypothesis).model ? ` (${(drafts[theme.node_id] as Hypothesis).model})` : ''}`
-                                : 'template draft'}
-                              , not saved
+                                ? `${text('aiDraft')}${(drafts[theme.node_id] as Hypothesis).model ? ` (${(drafts[theme.node_id] as Hypothesis).model})` : ''}`
+                                : text('templateDraft')}
+                              {text('unsaved')}
                             </p>
                             <p className="mt-1">
                               {(drafts[theme.node_id] as Hypothesis).hypothesis}
@@ -363,7 +344,7 @@ export function CandidateThemesPanel({ onBack }: { onBack: () => void }): React.
                       </div>
                       <details className="rounded-lg border border-line p-2">
                         <summary className="cursor-pointer text-sm font-medium">
-                          Recorded local questions ({theme.questions.length} shown)
+                          {text('refs', { count: theme.questions.length })}
                         </summary>
                         <div className="mt-2 flex flex-wrap gap-2">
                           {theme.questions.map((ref) => (
@@ -371,13 +352,13 @@ export function CandidateThemesPanel({ onBack }: { onBack: () => void }): React.
                               key={ref.question_id}
                               onClick={() => setSelected({ node: theme.node_id, ref })}
                             >
-                              {ref.year} Q{ref.number} · p{ref.page}
+                              {text('ref', { year: ref.year, number: ref.number, page: ref.page })}
                             </Button>
                           ))}
                         </div>
                         {!!theme.omitted_questions && (
                           <p className="mt-2 text-xs text-muted">
-                            {theme.omitted_questions} further matching questions not shown.
+                            {text('omittedQuestions', { count: theme.omitted_questions })}
                           </p>
                         )}
                       </details>
@@ -386,20 +367,13 @@ export function CandidateThemesPanel({ onBack }: { onBack: () => void }): React.
                 </ul>
                 {!!data.omitted_themes && (
                   <p className="text-xs text-muted">
-                    {data.omitted_themes} further qualifying themes not shown.
+                    {text('omittedThemes', { count: data.omitted_themes })}
                   </p>
                 )}
               </section>
             </Card>
           )}
-          <p className="text-xs text-muted">
-            Historical tag decisions are only structurally matched to IDs in the checked loaded
-            ontology. Semantic re-approval after ontology or question edition changes is not
-            verified; these counts are not evidence that the question belongs to the current topic
-            meaning. Note presence and owner-labelled mistakes are private local indicators, not
-            inferred distractor semantics. This sample is not representative of the future paper,
-            and no exam probability or score is calculated.
-          </p>
+          <p className="text-xs text-muted">{text('limitations')}</p>
         </>
       )}
     </div>

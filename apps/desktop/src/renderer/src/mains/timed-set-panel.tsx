@@ -1,3 +1,6 @@
+import { useLocale } from '../i18n/locale-context'
+import { MAINS_TIMED_MESSAGES, type MainsTimedMessageKey } from '../i18n/screens/mains-timed'
+import { screenText } from '../i18n/screens/types'
 import { useEffect, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { ApiError, api } from '../api/client'
@@ -17,6 +20,9 @@ export function TimedSetPanel({
   attemptState: string
   onAttempt: (attempt: Attempt) => void
 }): React.JSX.Element {
+  const { locale } = useLocale()
+  const m = (key: MainsTimedMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(MAINS_TIMED_MESSAGES, locale, key, vars)
   const [expanded, setExpanded] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [plan, setPlan] = useState<Set | null>(null)
@@ -25,7 +31,8 @@ export function TimedSetPanel({
   const [cursor, setCursor] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<{ key: MainsTimedMessageKey } | { text: string } | null>(null)
+  const errorText = error === null ? '' : 'text' in error ? error.text : m(error.key)
 
   useEffect(() => {
     if (!expanded) return
@@ -38,7 +45,7 @@ export function TimedSetPanel({
         }
       })
       .catch(() => {
-        if (current) setError('The saved writing set could not load.')
+        if (current) setError({ key: 'setLoadError' })
       })
     return () => {
       current = false
@@ -48,13 +55,13 @@ export function TimedSetPanel({
   const act = async (action: () => Promise<void>): Promise<void> => {
     if (busy) return
     setBusy(true)
-    setError('')
+    setError(null)
     try {
       await action()
     } catch (failure) {
       const detail =
         failure instanceof ApiError ? (failure.body as { detail?: unknown } | null)?.detail : null
-      setError(typeof detail === 'string' ? detail : 'Could not update your timed set.')
+      setError(typeof detail === 'string' ? { text: detail } : { key: 'setUpdateError' })
     } finally {
       setBusy(false)
     }
@@ -121,13 +128,9 @@ export function TimedSetPanel({
   const activeId = plan?.items.find((item) => item.attempt_status === 'draft')?.attempt_id
 
   return (
-    <Card role="region" aria-label="Timed writing set">
-      <h2 className="text-xl font-semibold">Timed writing set</h2>
-      <p className="mt-1 text-sm text-muted">
-        Choose two or three private bank questions in order. Each starts only when you choose it,
-        with the existing answer timer and self-review. This is not an official paper or a new
-        score.
-      </p>
+    <Card role="region" aria-label={m('setHeading')}>
+      <h2 className="text-xl font-semibold">{m('setHeading')}</h2>
+      <p className="mt-1 text-sm text-muted">{m('setIntro')}</p>
       {!expanded && (
         <Button
           type="button"
@@ -135,12 +138,12 @@ export function TimedSetPanel({
           className="mt-3"
           onClick={() => setExpanded(true)}
         >
-          Open timed writing set
+          {m('setOpen')}
         </Button>
       )}
-      {error && (
+      {errorText && (
         <p role="alert" className="mt-2 text-sm text-danger">
-          {error}
+          {errorText}
         </p>
       )}
       {loaded && !plan && (
@@ -153,38 +156,34 @@ export function TimedSetPanel({
               disabled={busy}
               onClick={() => loadBank()}
             >
-              Choose questions for a set
+              {m('setChoose')}
             </Button>
           )}
           {bank && (
             <div className="mt-3 space-y-3">
-              <p className="text-sm font-semibold">Your order: {picked.length} of 3 selected</p>
+              <p className="text-sm font-semibold">{m('setPicked', { number: picked.length })}</p>
               {picked.length > 0 && (
                 <ol className="list-decimal space-y-1 pl-5">
                   {picked.map((item) => (
                     <li key={item.id} className="text-sm">
-                      {item.topic} · {item.marks} marks
+                      {item.topic} · {m('setMarks', { marks: item.marks })}
                       <Button
                         type="button"
                         variant="ghost"
                         onClick={() => setPicked((old) => old.filter(({ id }) => id !== item.id))}
                       >
-                        Remove from set
+                        {m('setRemove')}
                       </Button>
                     </li>
                   ))}
                 </ol>
               )}
-              {bank.length === 0 && (
-                <p className="text-sm text-muted">
-                  Save some prompts in your private question bank first.
-                </p>
-              )}
-              <ul className="space-y-2" aria-label="Saved writing prompts">
+              {bank.length === 0 && <p className="text-sm text-muted">{m('setEmpty')}</p>}
+              <ul className="space-y-2" aria-label={m('setPrompts')}>
                 {bank.map((item) => (
                   <li className="rounded-lg border border-line p-2" key={item.id}>
                     <p className="text-xs text-muted">
-                      {item.topic} · {item.marks} marks
+                      {item.topic} · {m('setMarks', { marks: item.marks })}
                     </p>
                     <p className="my-1 text-sm">{item.prompt}</p>
                     <Button
@@ -195,7 +194,7 @@ export function TimedSetPanel({
                       }
                       onClick={() => setPicked((old) => [...old, item])}
                     >
-                      Add to set
+                      {m('setAdd')}
                     </Button>
                   </li>
                 ))}
@@ -207,11 +206,11 @@ export function TimedSetPanel({
                   disabled={busy}
                   onClick={() => loadBank(cursor)}
                 >
-                  Older prompts
+                  {m('setOlder')}
                 </Button>
               )}
               <Button type="button" disabled={busy || picked.length < 2} onClick={create}>
-                Save ordered set
+                {m('setSave')}
               </Button>
             </div>
           )}
@@ -220,32 +219,43 @@ export function TimedSetPanel({
       {plan && (
         <>
           <p className="mt-3 text-sm font-medium">
-            {plan.items.filter((item) => item.attempt_status === 'submitted').length} of{' '}
-            {plan.items.length} answers submitted
+            {m('setSubmittedCount', {
+              submitted: plan.items.filter((item) => item.attempt_status === 'submitted').length,
+              total: plan.items.length
+            })}
           </p>
           <ol className="my-2 list-decimal space-y-1 pl-5">
             {plan.items.map((item) => (
               <li key={item.question_id} className="text-sm">
-                {item.topic} · {item.marks} marks · {item.attempt_status}
+                {item.topic} · {m('setMarks', { marks: item.marks })} ·{' '}
+                {m(
+                  item.attempt_status === 'draft'
+                    ? 'setDraft'
+                    : item.attempt_status === 'submitted'
+                      ? 'setSubmitted'
+                      : item.attempt_status === 'missing'
+                        ? 'setMissing'
+                        : 'setNotStarted'
+                )}
                 {!item.frozen_question_available &&
                   item.attempt_status === 'not-started' &&
-                  ' · Bank version unavailable'}
+                  m('setUnavailable')}
               </li>
             ))}
           </ol>
           {plan.blocked_reason && (
             <p className="my-2 text-sm text-muted">
               {plan.blocked_reason === 'question-changed'
-                ? 'The next bank question changed. Rebuild the set rather than substituting it.'
+                ? m('setChanged')
                 : plan.blocked_reason === 'attempt-removed'
-                  ? 'A prior set attempt was removed. Rebuild this set to continue.'
-                  : 'An unrelated draft is active. Finish it before continuing this set.'}
+                  ? m('setAttemptRemoved')
+                  : m('setDraftActive')}
             </p>
           )}
           <div className="flex flex-wrap gap-2">
             {plan.can_start_next && (
               <Button type="button" disabled={busy} onClick={start}>
-                Start next set question
+                {m('setStart')}
               </Button>
             )}
             {activeId != null && (
@@ -255,18 +265,18 @@ export function TimedSetPanel({
                 disabled={busy}
                 onClick={() => resume(activeId)}
               >
-                Resume set answer
+                {m('setResume')}
               </Button>
             )}
             <Button type="button" variant="ghost" disabled={busy} onClick={() => setConfirm(true)}>
-              Discard this set
+              {m('setDiscard')}
             </Button>
           </div>
           {confirm && (
             <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-line p-2">
-              <p className="text-sm">Your separate saved answers and bank questions will stay.</p>
+              <p className="text-sm">{m('setDiscardNote')}</p>
               <Button type="button" variant="danger" disabled={busy} onClick={discard}>
-                Discard set, keep answers
+                {m('setDiscardConfirm')}
               </Button>
               <Button
                 type="button"
@@ -274,7 +284,7 @@ export function TimedSetPanel({
                 disabled={busy}
                 onClick={() => setConfirm(false)}
               >
-                Keep set
+                {m('setKeep')}
               </Button>
             </div>
           )}

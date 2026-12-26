@@ -1,3 +1,6 @@
+import { useLocale } from '../i18n/locale-context'
+import { MAINS_NON_GS_MESSAGES, type MainsNonGsMessageKey } from '../i18n/screens/mains-non-gs'
+import { screenText } from '../i18n/screens/types'
 import { useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../api/client'
 import { Button } from '../components/ui/button'
@@ -246,6 +249,9 @@ type SetupProps = {
   starting: (body: StartBody, receipt: Preview) => void
 }
 function Setup({ manifest, busy, previewing, starting }: SetupProps): React.JSX.Element {
+  const { locale } = useLocale()
+  const m = (key: MainsNonGsMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(MAINS_NON_GS_MESSAGES, locale, key, vars)
   const roster = selected(manifest)
   const [prompts, setPrompts] = useState(() =>
     roster.map((s) => ({
@@ -283,21 +289,20 @@ function Setup({ manifest, busy, previewing, starting }: SetupProps): React.JSX.
     media_available: true
   }
   return (
-    <section className="space-y-3 min-w-0" aria-label="Selected private non-GS prompts">
-      <h3 className="font-semibold">Enter your selected private prompts</h3>
-      <p className="text-sm text-muted">
-        Only selected parts from the validated owner manifest are needed. Enter your own or
-        authorized text. A media label is an opaque reminder to use your own copy outside the app,
-        never a file path, URL fetch or attachment.
-      </p>
+    <section className="space-y-3 min-w-0" aria-label={m('nonGsSetupAria')}>
+      <h3 className="font-semibold">{m('nonGsSetupHeading')}</h3>
+      <p className="text-sm text-muted">{m('nonGsSetupIntro')}</p>
       <p className="text-sm">
-        {prompts.filter((p) => p.prompt.trim()).length}/{prompts.length} prompts entered ·{' '}
-        {roster.reduce((n, s) => n + s.marks, 0)} marks
+        {m('nonGsEnteredCount', {
+          entered: prompts.filter((p) => p.prompt.trim()).length,
+          total: prompts.length,
+          marks: roster.reduce((n, s) => n + s.marks, 0)
+        })}
       </p>
       <label className="block text-sm">
-        Selected part to prepare
+        {m('nonGsSelectedPart')}
         <select
-          aria-label="Selected part to prepare"
+          aria-label={m('nonGsSelectedPart')}
           className={field}
           value={cursor}
           disabled={busy}
@@ -305,15 +310,16 @@ function Setup({ manifest, busy, previewing, starting }: SetupProps): React.JSX.
         >
           {roster.map((s, i) => (
             <option key={i} value={i}>
-              {label(s)} · {s.marks} marks{prompts[i].prompt.trim() ? ' · entered' : ''}
+              {m('nonGsPart', { part: label(s), marks: s.marks })}
+              {prompts[i].prompt.trim() ? m('nonGsEntered') : ''}
             </option>
           ))}
         </select>
       </label>
       <label className="block text-sm">
-        Prompt {label(current)}
+        {m('nonGsPrompt', { part: label(current) })}
         <textarea
-          aria-label={'Prompt ' + label(current)}
+          aria-label={m('nonGsPrompt', { part: label(current) })}
           className={field}
           rows={5}
           maxLength={4000}
@@ -323,15 +329,15 @@ function Setup({ manifest, busy, previewing, starting }: SetupProps): React.JSX.
         />
       </label>
       <label className="block text-sm">
-        Optional media label {label(current)}
+        {m('nonGsMedia', { part: label(current) })}
         <input
-          aria-label={'Optional media label ' + label(current)}
+          aria-label={m('nonGsMedia', { part: label(current) })}
           className={field}
           maxLength={300}
           disabled={busy}
           value={current.media_locator ?? ''}
           onChange={(e) => update({ media_locator: e.target.value || null })}
-          placeholder="e.g. My printed diagram"
+          placeholder={m('nonGsMediaExample')}
         />
       </label>
       <label className="flex gap-2 text-sm">
@@ -344,8 +350,7 @@ function Setup({ manifest, busy, previewing, starting }: SetupProps): React.JSX.
             clear()
           }}
         />
-        I have the private edition and all required media available to me; I may use this material
-        privately.
+        {m('nonGsAvailableConsent')}
       </label>
       <Button
         disabled={busy || !valid || !available}
@@ -356,20 +361,20 @@ function Setup({ manifest, busy, previewing, starting }: SetupProps): React.JSX.
             .catch(() => {})
         }}
       >
-        Preview exact non-GS paper
+        {m('nonGsPreview')}
       </Button>
       {receipt && (
         <section className="rounded border border-line p-3 space-y-2 min-w-0">
-          <h4 className="font-semibold">Review the exact selected paper</h4>
+          <h4 className="font-semibold">{m('nonGsReview')}</h4>
           <p className="text-sm">
-            No timer has started. Preview digest:{' '}
-            <code className="break-all">{receipt.preview_digest}</code>
+            {m('nonGsDigestLabel')} <code className="break-all">{receipt.preview_digest}</code>
           </p>
           <ol className="max-h-72 overflow-y-auto space-y-2 text-sm">
             {receipt.slots.map((s) => (
               <li key={s.slot_index} className="border-t border-line pt-2 [overflow-wrap:anywhere]">
-                {label(s)} · {s.marks} marks<p className="whitespace-pre-wrap">{s.prompt}</p>
-                {s.media_locator && <p>Owner media label: {s.media_locator}</p>}
+                {m('nonGsPart', { part: label(s), marks: s.marks })}
+                <p className="whitespace-pre-wrap">{s.prompt}</p>
+                {s.media_locator && <p>{m('nonGsOwnerMedia', { name: s.media_locator })}</p>}
               </li>
             ))}
           </ol>
@@ -380,8 +385,7 @@ function Setup({ manifest, busy, previewing, starting }: SetupProps): React.JSX.
               disabled={busy}
               onChange={(e) => setConfirm(e.target.checked)}
             />
-            Start the continuous 180-minute paper clock now using this exact private preview; I
-            confirm private use.
+            {m('nonGsStartConsent')}
           </label>
           <Button
             variant="primary"
@@ -390,7 +394,7 @@ function Setup({ manifest, busy, previewing, starting }: SetupProps): React.JSX.
               if (confirm && validPreview(receipt, body)) starting(body, receipt)
             }}
           >
-            Start non-GS paper
+            {m('nonGsStart')}
           </Button>
         </section>
       )}
@@ -399,6 +403,9 @@ function Setup({ manifest, busy, previewing, starting }: SetupProps): React.JSX.
 }
 
 export function NonGsTimedPanel({ manifest }: { manifest: Manifest | null }): React.JSX.Element {
+  const { locale } = useLocale()
+  const m = (key: MainsNonGsMessageKey, vars?: Record<string, string | number>): string =>
+    screenText(MAINS_NON_GS_MESSAGES, locale, key, vars)
   const [open, setOpen] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [paper, setPaper] = useState<Paper | null>(null)
@@ -408,7 +415,8 @@ export function NonGsTimedPanel({ manifest }: { manifest: Manifest | null }): Re
   const [detached, setDetached] = useState<PendingNonGsEditor | null>(null)
   const [busy, setBusy] = useState(false)
   const [uncertain, setUncertain] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<{ key: MainsNonGsMessageKey } | { text: string } | null>(null)
+  const errorText = error === null ? '' : 'text' in error ? error.text : m(error.key)
   const [approval, setApproval] = useState<'finish' | 'delete' | null>(null)
   const [discard, setDiscard] = useState(false)
   const [received, setReceived] = useState(0)
@@ -445,7 +453,7 @@ export function NonGsTimedPanel({ manifest }: { manifest: Manifest | null }): Re
     const id = ++generation.current
     const alive = (): boolean => generation.current === id
     setBusy(true)
-    setError('')
+    setError(null)
     setApproval(null)
     try {
       return await fn(alive)
@@ -454,11 +462,7 @@ export function NonGsTimedPanel({ manifest }: { manifest: Manifest | null }): Re
         setUncertain(true)
         const detail =
           failure instanceof ApiError ? (failure.body as { detail?: unknown } | null)?.detail : null
-        setError(
-          typeof detail === 'string'
-            ? detail
-            : 'Could not verify the local non-GS paper. Refresh saved state; unsaved editor text is unchanged.'
-        )
+        setError(typeof detail === 'string' ? { text: detail } : { key: 'nonGsError' })
       }
       throw failure
     } finally {
@@ -645,16 +649,9 @@ export function NonGsTimedPanel({ manifest }: { manifest: Manifest | null }): Re
     }).catch(() => {})
   }
   return (
-    <section
-      className="border-t border-line pt-3 space-y-3 min-w-0"
-      aria-label="Non-GS timed practice"
-    >
-      <h2 className="font-semibold">Non-GS timed practice</h2>
-      <p className="text-sm text-muted">
-        Practice your own qualifying Hindi/English, Sociology I/II or supported two-section Essay
-        paper. No official content supplied. One server-authoritative three-hour clock. No score is
-        calculated.
-      </p>
+    <section className="border-t border-line pt-3 space-y-3 min-w-0" aria-label={m('nonGsHeading')}>
+      <h2 className="font-semibold">{m('nonGsHeading')}</h2>
+      <p className="text-sm text-muted">{m('nonGsIntro')}</p>
       {!open ? (
         <Button
           onClick={() => {
@@ -662,30 +659,27 @@ export function NonGsTimedPanel({ manifest }: { manifest: Manifest | null }): Re
             load()
           }}
         >
-          Open non-GS timed practice
+          {m('nonGsOpen')}
         </Button>
       ) : (
         <>
-          {busy && <p role="status">Checking local paper…</p>}
-          {error && (
+          {busy && <p role="status">{m('nonGsChecking')}</p>}
+          {errorText && (
             <p role="alert" className="text-sm">
-              {error}
+              {errorText}
             </p>
           )}
           {(!loaded || uncertain) && (
             <Button disabled={busy} onClick={refresh}>
-              Reload non-GS saved state
+              {m('nonGsReload')}
             </Button>
           )}
           {detached && (
             <section className="rounded border border-line p-3 space-y-2">
-              <p className="text-sm">
-                This unsaved text belongs to a different, changed or no longer timed paper. It
-                cannot overwrite retained answers; copy it privately or discard it explicitly.
-              </p>
+              <p className="text-sm">{m('nonGsOlderNote')}</p>
               <textarea
                 className={field}
-                aria-label="Older unsaved non-GS text"
+                aria-label={m('nonGsOlderDraft')}
                 value={detached.text}
                 readOnly
               />
@@ -696,7 +690,7 @@ export function NonGsTimedPanel({ manifest }: { manifest: Manifest | null }): Re
                   setDetached(null)
                 }}
               >
-                Discard older unsaved non-GS text
+                {m('nonGsDiscardOlder')}
               </Button>
             </section>
           )}
@@ -711,10 +705,7 @@ export function NonGsTimedPanel({ manifest }: { manifest: Manifest | null }): Re
                   starting={starting}
                 />
               ) : (
-                <p className="text-sm">
-                  To create a paper, first validate your own format in the workshop above. Saved
-                  papers can be reopened without entering a new manifest.
-                </p>
+                <p className="text-sm">{m('nonGsNeedFormat')}</p>
               )}
               {history
                 .filter((h) => h.status === 'finished')
@@ -732,7 +723,11 @@ export function NonGsTimedPanel({ manifest }: { manifest: Manifest | null }): Re
                       }).catch(() => {})
                     }
                   >
-                    Open saved {h.paper} {h.year} ({new Date(h.started_ms).toLocaleString()})
+                    {m('nonGsHistory', {
+                      paper: h.paper,
+                      year: h.year,
+                      date: new Date(h.started_ms).toLocaleString()
+                    })}
                   </Button>
                 ))}
             </>
@@ -742,42 +737,39 @@ export function NonGsTimedPanel({ manifest }: { manifest: Manifest | null }): Re
               <p className="font-medium">
                 {paper.paper} · {paper.year} ·{' '}
                 {paper.status === 'timed'
-                  ? 'Continuous paper clock'
+                  ? m('nonGsTimed')
                   : paper.status === 'recovered'
-                    ? 'Recovered — no timed editing'
+                    ? m('nonGsRecovered')
                     : paper.status === 'expired'
-                      ? 'Expired — retained drafts only'
-                      : `Finished — ${paper.finish_kind} artifact`}
+                      ? m('nonGsExpired')
+                      : m('nonGsFinished', {
+                          kind:
+                            paper.finish_kind === 'timed'
+                              ? m('nonGsFinishTimed')
+                              : paper.finish_kind === 'expired'
+                                ? m('nonGsFinishExpired')
+                                : paper.finish_kind === 'recovered'
+                                  ? m('nonGsFinishRecovered')
+                                  : ''
+                        })}
               </p>
               {paper.status === 'timed' && remaining !== null && !uncertain && (
                 <p
                   role="timer"
-                  aria-label="Non-GS paper time remaining"
+                  aria-label={m('nonGsTimer')}
                   className="text-xl font-semibold tabular-nums"
                 >
                   {formatClock(remaining)}
                 </p>
               )}
-              {uncertain && (
-                <p className="text-sm">
-                  Saved clock and revision are uncertain. Refresh before editing or finishing.
-                </p>
-              )}
-              {remaining === 0 && (
-                <p className="text-sm">
-                  Displayed time ended. Refresh the server clock. Unsaved text is not a retained
-                  answer.
-                </p>
-              )}
-              <p className="text-xs text-muted">
-                Time is a conservative local display estimate only. Restart cannot reconstruct a
-                timed session. No automatic submission. Save before switching parts.
-              </p>
+              {uncertain && <p className="text-sm">{m('nonGsUncertain')}</p>}
+              {remaining === 0 && <p className="text-sm">{m('nonGsEnded')}</p>}
+              <p className="text-xs text-muted">{m('nonGsClockNote')}</p>
               <label className="block text-sm">
-                Current answer part
+                {m('nonGsCurrentPart')}
                 <select
                   className={field}
-                  aria-label="Current answer part"
+                  aria-label={m('nonGsCurrentPart')}
                   disabled={busy || dirty || !!detached}
                   value={index}
                   onChange={(e) => {
@@ -789,25 +781,24 @@ export function NonGsTimedPanel({ manifest }: { manifest: Manifest | null }): Re
                 >
                   {paper.slots.map((s) => (
                     <option value={s.slot_index} key={s.slot_index}>
-                      {label(s)} · {s.marks} marks{s.skipped ? ' · revisit' : ''}
-                      {s.answer ? ' · saved' : ''}
+                      {m('nonGsPart', { part: label(s), marks: s.marks })}
+                      {s.skipped ? m('nonGsRevisit') : ''}
+                      {s.answer ? m('nonGsSavedSlot') : ''}
                     </option>
                   ))}
                 </select>
               </label>
-              <p className="text-sm">
-                {label(slot)} · {slot.marks} marks
-              </p>
+              <p className="text-sm">{m('nonGsPart', { part: label(slot), marks: slot.marks })}</p>
               <p className="whitespace-pre-wrap break-words font-medium">{slot.prompt}</p>
               {slot.media_locator && (
                 <p className="text-xs text-muted break-words">
-                  Owner media label: {slot.media_locator} (not opened or verified)
+                  {m('nonGsUnopenedMedia', { name: slot.media_locator })}
                 </p>
               )}
               <label className="block text-sm">
-                Non-GS answer draft
+                {m('nonGsDraft')}
                 <textarea
-                  aria-label="Non-GS answer draft"
+                  aria-label={m('nonGsDraft')}
                   className={field}
                   rows={8}
                   maxLength={16000}
@@ -830,16 +821,14 @@ export function NonGsTimedPanel({ manifest }: { manifest: Manifest | null }): Re
                 />
               </label>
               <p className="text-xs text-muted">
-                {dirty ? 'Unsaved answer text.' : 'Retained saved answer.'} Unsaved text remains
-                only in this app session across navigation, not in backups or after close/privacy
-                actions.
+                {dirty ? m('nonGsDirty') : m('nonGsSaved')} {m('nonGsSessionNote')}
               </p>
               {editable && (
                 <div className="flex flex-wrap gap-2">
                   <Button disabled={!dirty && !slot.skipped} onClick={() => save(false)}>
-                    Save non-GS answer draft
+                    {m('nonGsSave')}
                   </Button>
-                  <Button onClick={() => save(true)}>Save and mark non-GS part for revisit</Button>
+                  <Button onClick={() => save(true)}>{m('nonGsSaveRevisit')}</Button>
                 </div>
               )}
               {dirty &&
@@ -854,17 +843,17 @@ export function NonGsTimedPanel({ manifest }: { manifest: Manifest | null }): Re
                         setDiscard(false)
                       }}
                     >
-                      Confirm discard unsaved non-GS answer
+                      {m('nonGsDiscardConfirmation')}
                     </Button>
-                    <Button onClick={() => setDiscard(false)}>Keep unsaved text</Button>
+                    <Button onClick={() => setDiscard(false)}>{m('nonGsKeep')}</Button>
                   </div>
                 ) : (
                   <Button disabled={busy} onClick={() => setDiscard(true)}>
-                    Discard unsaved non-GS answer
+                    {m('nonGsDiscard')}
                   </Button>
                 ))}
               <Button disabled={busy} onClick={refresh}>
-                Refresh non-GS paper and clock
+                {m('nonGsRefresh')}
               </Button>
               {paper.status !== 'finished' && (
                 <>
@@ -875,14 +864,14 @@ export function NonGsTimedPanel({ manifest }: { manifest: Manifest | null }): Re
                       disabled={busy || dirty || !!detached || uncertain}
                       onChange={(e) => setApproval(e.target.checked ? 'finish' : null)}
                     />
-                    Finish with retained answers only; blank or skipped parts remain, no score.
+                    {m('nonGsFinishConsent')}
                   </label>
                   <Button
                     variant="primary"
                     disabled={busy || dirty || !!detached || uncertain || approval !== 'finish'}
                     onClick={finish}
                   >
-                    Finish non-GS paper
+                    {m('nonGsFinish')}
                   </Button>
                 </>
               )}
@@ -893,18 +882,18 @@ export function NonGsTimedPanel({ manifest }: { manifest: Manifest | null }): Re
                   disabled={busy || dirty || !!detached || uncertain}
                   onChange={(e) => setApproval(e.target.checked ? 'delete' : null)}
                 />
-                Delete this private paper and its retained answers.
+                {m('nonGsDeleteConsent')}
               </label>
               <Button
                 variant="danger"
                 disabled={busy || dirty || !!detached || uncertain || approval !== 'delete'}
                 onClick={remove}
               >
-                Delete non-GS paper
+                {m('nonGsDelete')}
               </Button>
               {paper.status === 'finished' && (
                 <Button disabled={busy || dirty || !!detached} onClick={load}>
-                  Back to paper selection
+                  {m('nonGsBack')}
                 </Button>
               )}
             </section>

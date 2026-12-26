@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi, type Mock } from 'vitest'
+import { LocaleProvider } from '../i18n/locale-context'
 import type { components } from '@jarvis/shared'
 import { EditionConfirmation, type EditionTag, type Headline } from './edition-confirmation'
 
@@ -180,4 +181,83 @@ it('optional transport receipt fields missing cannot authorize a verified editio
   ).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Review revocation/ })).not.toBeInTheDocument()
   expect(api).not.toHaveBeenCalled()
+})
+
+it('preserves the exact source/path/token and explicit confirmation across EN–HI–EN', async () => {
+  const exact = preview()
+  const api = vi.fn<FixtureApi>(async (request) => ({
+    status: 200,
+    body: request.path.endsWith('/preview') ? exact : confirmed
+  }))
+  vi.stubGlobal('jarvis', { api })
+  const onRefresh = vi.fn()
+  const panel = <EditionConfirmation headline={headline} tag={tag} onRefresh={onRefresh} />
+  const { rerender } = render(<LocaleProvider locale="en">{panel}</LocaleProvider>)
+  await openPreview()
+  rerender(<LocaleProvider locale="hi">{panel}</LocaleProvider>)
+  expect(
+    screen.getByRole('region', { name: 'Fixture microtheme का सटीक संस्करण पूर्वावलोकन' })
+  ).toBeVisible()
+  expect(screen.getByText(headline.url)).toBeVisible()
+  expect(screen.getByText('Paper (paper; gs1)')).toBeVisible()
+  expect(screen.getByText(exact.expires_at)).toBeVisible()
+  expect(screen.getByText(exact.ontology_generation)).toBeVisible()
+  expect(screen.getByText(exact.roster_sha256)).toBeVisible()
+  expect(screen.getByText(exact.lineage_sha256)).toBeVisible()
+  expect(screen.getByRole('button', { name: 'वर्तमान संस्करण की पुष्टि करें' })).toBeDisabled()
+  expect(api).toHaveBeenCalledExactlyOnceWith({
+    method: 'POST',
+    path: '/current-affairs/edition/preview',
+    body: ref
+  })
+  fireEvent.click(
+    screen.getByRole('checkbox', {
+      name: 'मैंने इस सटीक सहेजे गए स्रोत और स्थानीय ऑण्टोलॉजी पथ की समीक्षा की है।'
+    })
+  )
+  rerender(<LocaleProvider locale="en">{panel}</LocaleProvider>)
+  expect(screen.getByRole('checkbox', { name: /I reviewed this exact saved source/ })).toBeChecked()
+  expect(api).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm current edition' }))
+  await waitFor(() => expect(onRefresh).toHaveBeenCalledOnce())
+  expect(api).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: '/current-affairs/edition/confirm',
+    body: { ...ref, proposal_token: token, preview_digest: digest, confirm: true }
+  })
+})
+it('switches language during revocation without changing the loaded approval revision or requiring extra calls', async () => {
+  const api = vi.fn<FixtureApi>(async () => ({ status: 200, body: pending }))
+  vi.stubGlobal('jarvis', { api })
+  const onRefresh = vi.fn()
+  const panel = (
+    <EditionConfirmation
+      headline={headline}
+      tag={{ ...tag, edition: confirmed }}
+      onRefresh={onRefresh}
+    />
+  )
+  const { rerender } = render(<LocaleProvider locale="en">{panel}</LocaleProvider>)
+  fireEvent.click(screen.getByRole('button', { name: 'Review revocation for Fixture microtheme' }))
+  rerender(<LocaleProvider locale="hi">{panel}</LocaleProvider>)
+  const revoke = screen.getByRole('button', { name: 'संस्करण की पुष्टि रद्द करें' })
+  expect(revoke).toBeDisabled()
+  expect(api).not.toHaveBeenCalled()
+  fireEvent.click(
+    screen.getByRole('checkbox', {
+      name: 'मैं इस सहेजी गई संस्करण रसीद को रद्द करने की पुष्टि करता हूँ।'
+    })
+  )
+  fireEvent.click(revoke)
+  await waitFor(() => expect(onRefresh).toHaveBeenCalledOnce())
+  expect(api).toHaveBeenCalledExactlyOnceWith({
+    method: 'POST',
+    path: '/current-affairs/edition/revoke',
+    body: { ...ref, expected_approval_revision: confirmed.approval_revision, confirm: true }
+  })
+  rerender(<LocaleProvider locale="en">{panel}</LocaleProvider>)
+  expect(
+    screen.queryByText(/Owner reconfirmed the current loaded local edition/)
+  ).not.toBeInTheDocument()
+  expect(api).toHaveBeenCalledTimes(1)
 })

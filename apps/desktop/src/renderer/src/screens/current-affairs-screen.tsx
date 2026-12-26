@@ -20,6 +20,13 @@ import { DailyDigest } from '../current-affairs/daily-digest'
 import { LiveSources } from '../current-affairs/live-sources'
 import { BillSuggestions } from '../current-affairs/bill-observation'
 import { useGate } from '../gate/gate-host'
+import {
+  caNotice,
+  caNoticeText,
+  useCaText,
+  type CaKey,
+  type CaNotice
+} from '../i18n/screens/ca-core'
 
 const MAX_FEED_BYTES = 512 * 1024
 const indiaDate = new Intl.DateTimeFormat('en-IN', {
@@ -27,29 +34,30 @@ const indiaDate = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata'
 })
 
-function errorMessage(error: unknown, fallback: string): string {
+function errorMessage(error: unknown, fallback: CaKey): CaNotice {
   const detail =
     error instanceof ApiError ? (error.body as { detail?: unknown } | null)?.detail : null
-  return typeof detail === 'string' ? detail : fallback
+  return typeof detail === 'string' ? detail : caNotice(fallback)
 }
 
 export function CurrentAffairsScreen(): React.JSX.Element {
   const { privacyRevision } = useGate()
+  const t = useCaText()
   const [sources, setSources] = useState<CurrentAffairsSource[]>([])
   const [sourceId, setSourceId] = useState('')
-  const [sourceError, setSourceError] = useState('')
+  const [sourceError, setSourceError] = useState<CaNotice>('')
   const [file, setFile] = useState<File | null>(null)
   const picker = useRef<HTMLInputElement>(null)
   const [importing, setImporting] = useState(false)
-  const [importStatus, setImportStatus] = useState('')
-  const [importError, setImportError] = useState('')
+  const [importStatus, setImportStatus] = useState<CaNotice>('')
+  const [importError, setImportError] = useState<CaNotice>('')
   const [day, setDay] = useState('')
   const [revision, setRevision] = useState(0)
   const [trackerRevision, setTrackerRevision] = useState(0)
   const [briefRevision, setBriefRevision] = useState(0)
   const linksChanged = (): void => setBriefRevision((old) => old + 1)
   const [digest, setDigest] = useState<CurrentAffairsDigest | null>(null)
-  const [digestError, setDigestError] = useState('')
+  const [digestError, setDigestError] = useState<CaNotice>('')
   // A list page is not a feed file, and a link-only publisher's terms rule out saving its feed.
   const importable = sources.filter((item) => item.kind !== 'page' && !item.link_only)
   const source = importable.find((item) => item.id === sourceId)
@@ -68,7 +76,7 @@ export function CurrentAffairsScreen(): React.JSX.Element {
         )
       })
       .catch(() => {
-        if (active) setSourceError('Could not load sources. Restart the local app and try again.')
+        if (active) setSourceError(caNotice('sourceLoadError'))
       })
     return () => {
       active = false
@@ -82,7 +90,7 @@ export function CurrentAffairsScreen(): React.JSX.Element {
         if (active) setDigest(result)
       })
       .catch((error) => {
-        if (active) setDigestError(errorMessage(error, 'Could not load your saved headlines.'))
+        if (active) setDigestError(errorMessage(error, 'digestLoadError'))
       })
     return () => {
       active = false
@@ -102,7 +110,7 @@ export function CurrentAffairsScreen(): React.JSX.Element {
     setImportStatus('')
     setImportError('')
     if (file.size > MAX_FEED_BYTES) {
-      setImportError('Choose a snapshot no larger than 512 KiB.')
+      setImportError(caNotice('fileTooLarge'))
       return
     }
     setImporting(true)
@@ -111,20 +119,22 @@ export function CurrentAffairsScreen(): React.JSX.Element {
       try {
         xml = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
       } catch {
-        setImportError('Could not read this file as UTF-8. Choose a saved UTF-8 XML feed.')
+        setImportError(caNotice('fileEncoding'))
         return
       }
       const result = await importCurrentAffairsSnapshot(source.id, xml)
       setImportStatus(
-        `${result.inserted} saved, ${result.duplicates} duplicates, ${result.skipped} skipped.`
+        caNotice('importResult', {
+          inserted: result.inserted,
+          duplicates: result.duplicates,
+          skipped: result.skipped
+        })
       )
       setFile(null)
       if (picker.current) picker.current.value = ''
       refresh()
     } catch (error) {
-      setImportError(
-        errorMessage(error, 'Could not import this snapshot. Check the format and try again.')
-      )
+      setImportError(errorMessage(error, 'importError'))
     } finally {
       setImporting(false)
     }
@@ -138,13 +148,10 @@ export function CurrentAffairsScreen(): React.JSX.Element {
     <section className="flex flex-col gap-6" aria-labelledby="current-affairs-title">
       <header>
         <h1 id="current-affairs-title" className="text-2xl font-semibold tracking-tight">
-          Current Affairs
+          {t('title')}
         </h1>
         <p className="mt-1 text-sm text-muted">
-          Read saved headlines by publication date.{' '}
-          {live
-            ? 'Sources you turned on are checked only when you choose Check now.'
-            : 'No automatic downloads: every live source is off.'}
+          {t('intro')} {live ? t('liveIntro') : t('offlineIntro')}
         </p>
       </header>
       <LiveSources
@@ -156,14 +163,14 @@ export function CurrentAffairsScreen(): React.JSX.Element {
       <ReadingPanel day={day} hasItems={!!digest?.items.length} />
       <StudyBrief revision={briefRevision} onLinksChanged={linksChanged} />
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,23rem)]">
-        <Card role="region" aria-label="Headline digest" className="min-w-0">
+        <Card role="region" aria-label={t('headlineDigest')} className="min-w-0">
           <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
             <div>
-              <h2 className="text-lg font-semibold">Headline digest</h2>
-              <p className="mt-1 text-xs text-muted">Latest 50 saved entries, newest first.</p>
+              <h2 className="text-lg font-semibold">{t('headlineDigest')}</h2>
+              <p className="mt-1 text-xs text-muted">{t('latest50')}</p>
             </div>
             <label className="flex flex-col gap-1 text-xs font-medium">
-              Publication date (IST)
+              {t('publicationDate')}
               <input
                 className={fieldClass}
                 type="date"
@@ -179,20 +186,16 @@ export function CurrentAffairsScreen(): React.JSX.Element {
           {digestError ? (
             <div className="mt-4 flex flex-wrap gap-3">
               <p className="text-sm text-danger" role="alert">
-                {digestError}
+                {caNoticeText(t, digestError)}
               </p>
-              <Button onClick={refresh}>Retry digest</Button>
+              <Button onClick={refresh}>{t('retryDigest')}</Button>
             </div>
           ) : !digest ? (
             <p className="pt-4 text-sm text-muted" role="status">
-              Loading saved headlines…
+              {t('loadingHeadlines')}
             </p>
           ) : digest.items.length === 0 ? (
-            <p className="pt-4 text-sm text-muted">
-              {day
-                ? 'No headlines saved for this date.'
-                : 'No headlines saved yet. Turn on a live source or import a local snapshot.'}
-            </p>
+            <p className="pt-4 text-sm text-muted">{day ? t('noneForDate') : t('noneYet')}</p>
           ) : (
             <ol className="divide-y divide-line">
               {digest.items.map((entry) => (
@@ -210,11 +213,11 @@ export function CurrentAffairsScreen(): React.JSX.Element {
                     <time dateTime={entry.published_at}>
                       {indiaDate.format(new Date(entry.published_at))}
                     </time>
-                    {entry.provenance === 'publisher_feed' && ' / fetched from the publisher feed'}
+                    {entry.provenance === 'publisher_feed' && ` / ${t('fetched')}`}
                   </p>
                   {entry.summary && (
                     <p className="mt-1 break-words text-sm text-muted">
-                      Publisher summary: {entry.summary}
+                      {t('publisherSummary', { summary: entry.summary })}
                     </p>
                   )}
                   <StudyLinks
@@ -228,27 +231,24 @@ export function CurrentAffairsScreen(): React.JSX.Element {
           )}
           <p className="mt-4 border-t border-line pt-3 text-xs text-muted">
             {digest?.items.some((entry) => entry.provenance === 'publisher_feed')
-              ? 'Unverified headlines, copied as published.'
-              : 'Unverified local snapshot.'}{' '}
-            Check the source before using a headline as evidence.
+              ? t('unverifiedPublished')
+              : t('unverifiedSnapshot')}{' '}
+            {t('checkSource')}
           </p>
         </Card>
 
-        <Card role="region" aria-label="Import local snapshot">
-          <h2 className="text-lg font-semibold">Import a local snapshot</h2>
-          <p className="my-3 text-sm text-muted">
-            Save a publisher RSS or Atom feed as XML, then choose that file below. Only titles,
-            links and dates are saved on this device.
-          </p>
+        <Card role="region" aria-label={t('importRegion')}>
+          <h2 className="text-lg font-semibold">{t('importHeading')}</h2>
+          <p className="my-3 text-sm text-muted">{t('importHint')}</p>
           {sourceError && (
             <p className="text-sm text-danger" role="alert">
-              {sourceError}
+              {caNoticeText(t, sourceError)}
             </p>
           )}
           {importable.length > 0 && (
             <form className="flex flex-col gap-3" onSubmit={(event) => void importSnapshot(event)}>
               <label className="flex flex-col gap-1 text-sm">
-                Publisher
+                {t('publisher')}
                 <select
                   className={fieldClass}
                   value={sourceId}
@@ -270,7 +270,7 @@ export function CurrentAffairsScreen(): React.JSX.Element {
                     rel="noopener noreferrer"
                     className={linkClass}
                   >
-                    {source.feed_url ? 'Open official feed' : 'Open publisher site'}
+                    {source.feed_url ? t('openFeed') : t('openPublisher')}
                   </a>
                   {source.copyright_url && (
                     <a
@@ -279,13 +279,13 @@ export function CurrentAffairsScreen(): React.JSX.Element {
                       rel="noopener noreferrer"
                       className={linkClass}
                     >
-                      Publisher reuse policy
+                      {t('reusePolicy')}
                     </a>
                   )}
                 </div>
               )}
               <label className="flex min-w-0 flex-col gap-1 text-sm">
-                Feed snapshot file
+                {t('feedFile')}
                 <input
                   ref={picker}
                   className="w-full rounded-lg border border-line bg-app-bg p-2 text-xs"
@@ -300,16 +300,16 @@ export function CurrentAffairsScreen(): React.JSX.Element {
                 />
               </label>
               <Button variant="primary" type="submit" disabled={!file || !source || importing}>
-                {importing ? 'Importing…' : 'Import local snapshot'}
+                {importing ? t('importing') : t('importRegion')}
               </Button>
               {importError && (
                 <p className="text-sm text-danger" role="alert">
-                  {importError}
+                  {caNoticeText(t, importError)}
                 </p>
               )}
               {importStatus && (
                 <p className="text-sm text-muted" role="status">
-                  {importStatus}
+                  {caNoticeText(t, importStatus)}
                 </p>
               )}
             </form>

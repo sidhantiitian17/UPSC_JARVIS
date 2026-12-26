@@ -2,22 +2,18 @@ import { useCallback, useEffect, useState } from 'react'
 import { ApiError, savePyqDrillNote, syncPyqDrill, type PyqDrill } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import { usePyqPracticeText } from '../i18n/screens/pyq-practice'
 import { PracticePanel } from './practice-panel'
 
-const labels: Record<PyqDrill['stage'], string> = {
-  solve: 'Solve · up to 2 minutes',
-  analysis: 'Analysis · up to 5 minutes',
-  notes: 'Notes · up to 2 minutes',
-  done: 'Drill complete'
-}
 const order: Record<PyqDrill['stage'], number> = { solve: 0, analysis: 1, notes: 2, done: 3 }
 
-function explain(error: unknown): string {
+type DrillMessage = { key: 'drillError' } | { detail: string }
+function explain(error: unknown): DrillMessage | null {
   if (error instanceof ApiError) {
     const detail = (error.body as { detail?: unknown } | null)?.detail
-    if (typeof detail === 'string') return detail
+    if (typeof detail === 'string') return detail ? { detail } : null
   }
-  return 'Could not update the drill. Try again when the local service is running.'
+  return { key: 'drillError' }
 }
 
 export function DrillPanel({
@@ -27,11 +23,12 @@ export function DrillPanel({
   initial: PyqDrill
   onBack: () => void
 }): React.JSX.Element {
+  const text = usePyqPracticeText()
   const [view, setView] = useState(initial)
   const [now, setNow] = useState(Date.now)
   const [note, setNote] = useState(initial.note ?? '')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<DrillMessage | null>(null)
   const id = initial.drill_id
   const deadline = view.stage_until ? Date.parse(view.stage_until) : null
   const remaining = deadline === null ? null : Math.max(0, Math.ceil((deadline - now) / 1000))
@@ -82,26 +79,24 @@ export function DrillPanel({
   }
 
   return (
-    <section aria-label="9-minute PYQ drill" className="flex max-w-3xl flex-col gap-4">
+    <section aria-label={text('drill')} className="flex max-w-3xl flex-col gap-4">
       <header className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold">9-minute drill</h1>
-        <p className="text-sm font-semibold text-muted">{labels[view.stage]}</p>
+        <h1 className="text-xl font-semibold">{text('drillHeading')}</h1>
+        <p className="text-sm font-semibold text-muted">{text(view.stage)}</p>
         {remaining !== null && view.stage !== 'solve' && view.stage !== 'done' && (
-          <time aria-label="Drill phase time remaining" className="ml-auto font-mono tabular-nums">
+          <time aria-label={text('drillTimer')} className="ml-auto font-mono tabular-nums">
             {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}
           </time>
         )}
       </header>
-      <p className="text-sm text-muted">
-        One local question. The solve, analysis and notes timers keep running if you leave.
-      </p>
+      <p className="text-sm text-muted">{text('drillIntro')}</p>
       {error && (
         <div className="flex flex-wrap items-center gap-2">
           <p role="alert" className="text-sm text-danger">
-            {error}
+            {'detail' in error ? error.detail : text(error.key)}
           </p>
           <Button disabled={busy} onClick={() => void refresh()}>
-            Refresh drill
+            {text('refreshDrill')}
           </Button>
         </div>
       )}
@@ -117,21 +112,21 @@ export function DrillPanel({
       ) : (
         <div>
           <Button disabled={busy} onClick={onBack}>
-            Back to questions
+            {text('backQuestions')}
           </Button>
         </div>
       )}
       {view.stage === 'analysis' && (
         <div>
           <Button variant="primary" disabled={busy} onClick={() => void refresh(true)}>
-            Continue to notes
+            {text('continueNotes')}
           </Button>
         </div>
       )}
       {view.stage === 'notes' && (
         <Card className="flex flex-col gap-3">
           <label className="flex flex-col gap-1 text-sm font-semibold">
-            Private drill note
+            {text('drillNote')}
             <textarea
               className="min-h-24 rounded-lg border border-line bg-app-bg p-2 font-normal"
               rows={4}
@@ -139,32 +134,28 @@ export function DrillPanel({
               disabled={busy || remaining === 0}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="What will you check or revise before you try again?"
+              placeholder={text('notePlaceholder')}
             />
           </label>
-          <p className="text-sm text-muted">
-            Stored locally only when saved. This draft is optional.
-          </p>
+          <p className="text-sm text-muted">{text('notePolicy')}</p>
           <div>
             <Button
               variant="primary"
               disabled={busy || remaining === 0}
               onClick={() => void save()}
             >
-              {note.trim() ? 'Save note and finish drill' : 'Finish without a note'}
+              {text(note.trim() ? 'saveFinish' : 'finishNoNote')}
             </Button>
           </div>
         </Card>
       )}
       {view.stage === 'done' && (
         <Card className="flex flex-col gap-2">
-          <p role="status">
-            {view.note ? 'Saved on this device.' : 'Drill complete. No note was saved.'}
-          </p>
+          <p role="status">{text(view.note ? 'savedDevice' : 'completedNoNote')}</p>
           {view.note && <p className="whitespace-pre-wrap">{view.note}</p>}
           {!view.note && note.trim() && (
             <div>
-              <p className="text-sm text-muted">Unsaved draft. You can copy it before leaving.</p>
+              <p className="text-sm text-muted">{text('unsavedDraft')}</p>
               <p className="whitespace-pre-wrap">{note}</p>
             </div>
           )}
