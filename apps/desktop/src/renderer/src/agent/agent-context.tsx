@@ -13,42 +13,59 @@ export type AgentStep = Schemas['StepOut']
 export type AgentTurn = Schemas['Turn']
 export type AgentCard = Schemas['PendingOut']
 export type AgentWake = Schemas['Wake']
+export type ChatFile = Schemas['ChatFile']
+export type OpenChat = Omit<Schemas['ChatOut'], 'messages'>
 type Ui = Schemas['UiState']
 type Effect = Schemas['Effect']
 type WakeEvent = Schemas['TickIn']['event']
 
 export type ChatLine =
-  { id: number; from: 'owner'; text: string } | { id: number; from: 'agent'; turn: AgentTurn }
+  | { id: number; from: 'owner'; text: string; files?: ChatFile[] }
+  | { id: number; from: 'agent'; turn: AgentTurn }
+type NewLine =
+  { from: 'owner'; text: string; files?: ChatFile[] } | { from: 'agent'; turn: AgentTurn }
 
 const TICK_MS = 60_000
 /** Saving often comes in bursts; one check after it is enough. */
 const CHECK_MS = 300
-/** Older lines leave the window; nothing of the chat is saved anywhere. */
-const MAX_LINES = 60
+
+const MAX_FILE = 10 * 1024 * 1024
 
 const LOOK_CHANGES = new Set(['look.update', 'look.undo'])
 
 type AgentApi = {
   state: AgentState | null
+  /** The saved chat on screen, or null for a new one that has no message yet. */
+  chat: OpenChat | null
+  /** Goes up whenever the list of chats may have changed. */
+  chatsRevision: number
   lines: ChatLine[]
   wake: AgentWake | null
   busy: boolean
   error: string | null
   refresh: () => Promise<void>
-  send: (message: string) => Promise<boolean>
+  send: (message: string, carry?: boolean) => Promise<boolean>
   run: (action: string, args: Record<string, unknown>) => Promise<boolean>
   confirm: (card: AgentCard) => Promise<boolean>
   reject: (card: AgentCard) => Promise<boolean>
   undo: (logId: string) => Promise<boolean>
-  /** Owner switches that answer with the new state: preferences, consent, pause, stop, clear chat. */
+  /** Owner switches that answer with the new state: preferences, consent, pause, stop. */
   control: (method: ApiMethod, path: string, body?: unknown) => Promise<boolean>
-  clearChat: () => Promise<boolean>
+  newChat: () => void
+  openChat: (id: string) => Promise<boolean>
+  showEarlier: () => Promise<boolean>
+  renameChat: (title: string) => Promise<boolean>
+  deleteChat: (id: string) => Promise<boolean>
+  attach: (file: File) => Promise<boolean>
+  detach: (file: ChatFile) => Promise<boolean>
   dismissWake: () => void
 }
 
 const nothing = async (): Promise<boolean> => false
 const AgentContext = createContext<AgentApi>({
   state: null,
+  chat: null,
+  chatsRevision: 0,
   lines: [],
   wake: null,
   busy: false,
@@ -60,7 +77,13 @@ const AgentContext = createContext<AgentApi>({
   reject: nothing,
   undo: nothing,
   control: nothing,
-  clearChat: nothing,
+  newChat: () => undefined,
+  openChat: nothing,
+  showEarlier: nothing,
+  renameChat: nothing,
+  deleteChat: nothing,
+  attach: nothing,
+  detach: nothing,
   dismissWake: () => undefined
 })
 export const useAgent = (): AgentApi => useContext(AgentContext)
@@ -79,15 +102,35 @@ const soon = (work: () => void): (() => void) => {
   return () => window.clearTimeout(id)
 }
 
+const EMPTY: Omit<OpenChat, 'id'> = { title: '', earlier: false, waiting_files: [], switch: null }
+
+const linesOf = (messages: Schemas['ChatMessage'][]): ChatLine[] =>
+  messages.map((item) =>
+    item.from === 'agent' && item.turn
+      ? { id: item.id, from: 'agent', turn: item.turn }
+      : { id: item.id, from: 'owner', text: item.text, files: item.files }
+  )
+
+/** `readAsDataURL` works in the background, so a 10 MB file does not freeze the window. */
+const base64Of = (file: File): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '')
+    reader.onerror = () => reject(reader.error ?? new Error('unreadable'))
+    reader.readAsDataURL(file)
+  })
+
 const screenOf = (path: string): ScreenId | null =>
   SCREENS.find((id) => path === `/${id}` || path.startsWith(`/${id}/`)) ?? null
 
 export function AgentProvider({ children }: { children: React.ReactNode }): React.JSX.Element {
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const { requestReader, gateRevision } = useGate()
+  const { requestReader, gateRevision, privacyRevision } = useGate()
   const timer = useTimer()
   const [state, setState] = useState<AgentState | null>(null)
+  const [chat, setChat] = useState<OpenChat | null>(null)
+  const [chatsRevision, setChatsRevision] = useState(0)
   const [lines, setLines] = useState<ChatLine[]>([])
   const [wake, setWake] = useState<AgentWake | null>(null)
   const [busy, setBusy] = useState(false)
@@ -95,7 +138,13 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
   /** The owner request in progress, or 0. Stop drops it, so its late answer cannot hold up the next one. */
   const working = useRef(0)
   const lastRequest = useRef(0)
-  const nextId = useRef(1)
+  /** Lines of this window count down; saved messages have their own positive ids. */
+  const nextId = useRef(-1)
+  /** The chat on screen now. A late answer belongs to the chat it was asked in. */
+  const shown = useRef<string | null>(null)
+  /** Goes up on every change of chat, so a slow answer cannot bring an old one back. */
+  const visit = useRef(0)
+  const creating = useRef<Promise<string> | null>(null)
 
   const kind = timer.state.status === 'idle' ? null : timer.state.kind
   // Replies can take many seconds, so effects use the window as it is when they arrive.
@@ -141,14 +190,46 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
     }
   }, [])
 
-  const add = useCallback(
-    (line: { from: 'owner'; text: string } | { from: 'agent'; turn: AgentTurn }): number => {
-      const id = nextId.current++
-      setLines((old) => [...old, { ...line, id }].slice(-MAX_LINES))
-      return id
-    },
-    []
-  )
+  const add = useCallback((line: NewLine): number => {
+    const id = nextId.current--
+    setLines((old) => [...old, { ...line, id }])
+    return id
+  }, [])
+
+  const newChat = useCallback(() => {
+    visit.current++
+    shown.current = null
+    creating.current = null
+    setChat(null)
+    setLines([])
+  }, [])
+
+  /** The chat on screen; a new one is made with its first message or file. */
+  const ensureChat = useCallback((): Promise<string> => {
+    if (shown.current) return Promise.resolve(shown.current)
+    if (!creating.current) {
+      const now = visit.current
+      const made = api<{ id: string }>('POST', '/agent/chats').then(({ id }) => {
+        if (now === visit.current) {
+          shown.current = id
+          setChat({ id, ...EMPTY })
+        }
+        return id
+      })
+      creating.current = made
+      made
+        .catch(() => undefined)
+        .finally(() => {
+          if (creating.current === made) creating.current = null
+        })
+    }
+    return creating.current
+  }, [])
+
+  const readChat = useCallback(async (id: string, before?: number): Promise<Schemas['ChatOut']> => {
+    const from = before === undefined ? '' : `?before=${before}`
+    return api('GET', `/agent/chats/${id}${from}`)
+  }, [])
 
   /** One owner request at a time, so a double tap cannot act twice. */
   const once = useCallback(async (work: () => Promise<void>): Promise<boolean> => {
@@ -183,8 +264,14 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
   const turn = useCallback(
     async (path: string, body: object): Promise<boolean> => {
       const ok = await once(async () => {
-        const reply = await api<AgentTurn>('POST', path, { ...body, ui: ui() })
-        add({ from: 'agent', turn: reply })
+        const chat_id = shown.current
+        const reply = await api<AgentTurn>('POST', path, {
+          ...body,
+          ...(chat_id ? { chat_id } : {}),
+          ui: ui()
+        })
+        if (shown.current === chat_id) add({ from: 'agent', turn: reply })
+        setChatsRevision((n) => n + 1)
         settled(reply.steps ?? [])
         apply(reply.effects ?? [])
       })
@@ -219,17 +306,179 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
     [once, refresh]
   )
 
+  const waiting = useRef<ChatFile[]>([])
+  const linesRef = useRef<ChatLine[]>([])
+  useEffect(() => {
+    waiting.current = chat?.waiting_files ?? []
+    linesRef.current = lines
+  })
+
+  /** Which name the chat has now, and what the AI chosen now has not seen of it. */
+  const lookAgain = useCallback(async (): Promise<void> => {
+    const id = shown.current
+    if (!id) return
+    try {
+      const found = await readChat(id)
+      if (shown.current === id)
+        setChat((now) => now && { ...now, title: found.title, switch: found.switch })
+    } catch {
+      // The chat on screen stays as it is.
+    }
+  }, [readChat])
+
   const send = useCallback(
-    async (message: string): Promise<boolean> => {
+    async (message: string, carry?: boolean): Promise<boolean> => {
       if (working.current) return false
-      const line = add({ from: 'owner', text: message })
-      const ok = await turn('/agent/chat', { message })
-      // The words go back to the message box, so they must not also look sent.
-      if (!ok) setLines((old) => old.filter((item) => item.id !== line))
+      let id: string
+      try {
+        id = await ensureChat()
+      } catch (e) {
+        setError(problem(e))
+        return false
+      }
+      if (working.current || shown.current !== id) return false
+      const files = waiting.current
+      const line = add({ from: 'owner', text: message, files })
+      setChat((now) => now && { ...now, waiting_files: [] })
+      const ok = await turn('/agent/chat', {
+        message,
+        ...(files.length ? { file_ids: files.map((file) => file.id) } : {}),
+        ...(carry === undefined ? {} : { carry })
+      })
+      if (shown.current !== id) return ok
+      if (!ok) {
+        // The words go back to the message box, so they must not also look sent.
+        setLines((old) => old.filter((item) => item.id !== line))
+        setChat((now) => now && { ...now, waiting_files: files })
+      }
+      await lookAgain()
       return ok
     },
-    [add, turn]
+    [add, ensureChat, lookAgain, turn]
   )
+
+  const openChat = useCallback(
+    async (id: string): Promise<boolean> => {
+      const now = ++visit.current
+      setError(null)
+      try {
+        const { messages, ...found } = await readChat(id)
+        if (now !== visit.current) return false
+        shown.current = id
+        creating.current = null
+        setChat(found)
+        setLines(linesOf(messages))
+        return true
+      } catch (e) {
+        if (now === visit.current) setError(problem(e))
+        return false
+      }
+    },
+    [readChat]
+  )
+
+  const showEarlier = useCallback(async (): Promise<boolean> => {
+    const id = shown.current
+    const first = linesRef.current.find((line) => line.id > 0)
+    if (!id || !first) return false
+    try {
+      const { messages, earlier } = await readChat(id, first.id)
+      if (shown.current !== id) return false
+      setLines((old) => (old[0]?.id === first.id ? [...linesOf(messages), ...old] : old))
+      setChat((now) => now && { ...now, earlier })
+      return true
+    } catch (e) {
+      setError(problem(e))
+      return false
+    }
+  }, [readChat])
+
+  const renameChat = useCallback(async (title: string): Promise<boolean> => {
+    const id = shown.current
+    if (!id) return false
+    try {
+      const { chats } = await api<Schemas['ChatList']>('PUT', `/agent/chats/${id}`, { title })
+      const saved = chats.find((item) => item.id === id)?.title ?? title
+      if (shown.current === id) setChat((now) => now && { ...now, title: saved })
+      setChatsRevision((n) => n + 1)
+      return true
+    } catch (e) {
+      setError(problem(e))
+      return false
+    }
+  }, [])
+
+  const deleteChat = useCallback(
+    async (id: string): Promise<boolean> => {
+      try {
+        await api('DELETE', `/agent/chats/${id}`)
+        if (shown.current === id) newChat()
+        setChatsRevision((n) => n + 1)
+        return true
+      } catch (e) {
+        setError(problem(e))
+        return false
+      }
+    },
+    [newChat]
+  )
+
+  const attach = useCallback(
+    async (file: File): Promise<boolean> => {
+      setError(null)
+      if (file.size > MAX_FILE) {
+        setError(`${file.name} is larger than 10 MB, so it was not added.`)
+        return false
+      }
+      try {
+        const [id, base64] = await Promise.all([ensureChat(), base64Of(file)])
+        const saved = await api<ChatFile>('POST', `/agent/chats/${id}/files`, {
+          name: file.name,
+          base64
+        })
+        if (shown.current === id)
+          setChat((now) => now && { ...now, waiting_files: [...now.waiting_files, saved] })
+        return true
+      } catch (e) {
+        setError(problem(e))
+        return false
+      }
+    },
+    [ensureChat]
+  )
+
+  const detach = useCallback(async (file: ChatFile): Promise<boolean> => {
+    try {
+      await api('DELETE', `/agent/files/${file.id}`)
+      setChat(
+        (now) =>
+          now && { ...now, waiting_files: now.waiting_files.filter((item) => item.id !== file.id) }
+      )
+      return true
+    } catch (e) {
+      setError(problem(e))
+      return false
+    }
+  }, [])
+
+  // Another AI, or a new consent, changes what it could get of this chat.
+  const route = `${state?.ai_ready} ${state?.destination}`
+  useEffect(() => soon(() => void lookAgain()), [route, lookAgain])
+
+  // Deleting saved chats under Privacy or Settings empties the screen too.
+  const seenPrivacy = useRef(privacyRevision)
+  useEffect(() => {
+    if (seenPrivacy.current === privacyRevision) return
+    seenPrivacy.current = privacyRevision
+    return soon(() => {
+      setChatsRevision((n) => n + 1)
+      const id = shown.current
+      if (!id) return
+      readChat(id).catch((e) => {
+        if (e instanceof ApiError && e.status === 404 && shown.current === id) newChat()
+      })
+    })
+  }, [newChat, privacyRevision, readChat])
 
   const tick = useCallback(
     async (event: WakeEvent): Promise<void> => {
@@ -315,6 +564,8 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
   const value = useMemo<AgentApi>(
     () => ({
       state,
+      chat,
+      chatsRevision,
       lines,
       wake,
       busy,
@@ -328,14 +579,35 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
         control('POST', `/agent/pending/${card.id}/reject`, { digest: card.digest }),
       undo: (logId) => turn(`/agent/log/${logId}/undo`, {}),
       control,
-      clearChat: async () => {
-        const ok = await control('POST', '/agent/chat/reset')
-        if (ok) setLines([])
-        return ok
-      },
+      newChat,
+      openChat,
+      showEarlier,
+      renameChat,
+      deleteChat,
+      attach,
+      detach,
       dismissWake: () => setWake(null)
     }),
-    [state, lines, wake, busy, error, refresh, send, turn, control]
+    [
+      state,
+      chat,
+      chatsRevision,
+      lines,
+      wake,
+      busy,
+      error,
+      refresh,
+      send,
+      turn,
+      control,
+      newChat,
+      openChat,
+      showEarlier,
+      renameChat,
+      deleteChat,
+      attach,
+      detach
+    ]
   )
   return <AgentContext.Provider value={value}>{children}</AgentContext.Provider>
 }

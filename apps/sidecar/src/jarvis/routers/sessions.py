@@ -13,6 +13,7 @@ from jarvis.gate.scoring import awaiting_gate_session_id
 from jarvis.library import annotations, study_cards
 from jarvis.llm.client import AIUnavailable
 from jarvis.llm.json_wire import load_wire_json
+from jarvis.llm.local_setup import HOSTED_TAG
 from jarvis.routers.review_access import review_access
 from jarvis.state import AppState
 from jarvis.study import session_flashcards, session_log
@@ -268,10 +269,23 @@ def build_router(state: AppState) -> APIRouter:
             card.preview_id for card in batch.cards
         ]:
             raise HTTPException(409, "The flashcard preview changed. Preview it again.", headers=_PRIVATE)
+
+        def safe_local_task() -> bool:
+            routing = state.routing
+            options = routing.tasks.get(task)
+            # The setup form rejects hosted Ollama tags. Hand-edited routing can
+            # bypass that form, so this privacy boundary also refuses such a ladder.
+            return options is not None and not any(
+                HOSTED_TAG.search(step.model)
+                and routing.providers[step.provider].allows_local_only
+                and routing.providers[step.provider].is_enabled
+                for step in options.ladder
+            )
+
         with state.lock:
             llm = state.llm
             enabled = not state.ai_policy.blocked() and not state.ai_policy.offline()
-            configured = task in state.routing.tasks
+            configured = safe_local_task()
 
         def require_unchanged() -> None:
             if current_flashcards(session_id) != batch:
@@ -280,7 +294,12 @@ def build_router(state: AppState) -> APIRouter:
         def before_dispatch() -> None:
             require_unchanged()
             with state.lock:
-                if state.ai_policy.blocked() or state.ai_policy.offline() or state.llm is not llm:
+                if (
+                    state.ai_policy.blocked()
+                    or state.ai_policy.offline()
+                    or state.llm is not llm
+                    or not safe_local_task()
+                ):
                     raise AIUnavailable(task, "local_only")
                 if any(
                     secret in card.stem or secret in card.source_quote
@@ -294,7 +313,12 @@ def build_router(state: AppState) -> APIRouter:
             selected = session_flashcards.select_cards(llm, batch, before_dispatch)
             require_unchanged()  # Never return proof or text for an edition changed during model work.
             with state.lock:
-                if state.ai_policy.blocked() or state.ai_policy.offline() or state.llm is not llm:
+                if (
+                    state.ai_policy.blocked()
+                    or state.ai_policy.offline()
+                    or state.llm is not llm
+                    or not safe_local_task()
+                ):
                     selected = None
         return session_flashcards.SuggestedSessionFlashcards(
             **batch.model_dump(exclude={"cards"}),

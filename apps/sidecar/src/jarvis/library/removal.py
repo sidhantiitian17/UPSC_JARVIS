@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 
 from pydantic import BaseModel
 
+from jarvis.brain.agent import chats
 from jarvis.brain.agent import store as agent_store
 from jarvis.current_affairs.mixed_epoch import rotate as rotate_mixed_epoch
 from jarvis.db.migrate import transaction
@@ -23,7 +24,8 @@ from jarvis.syllabus import source_reference
 STAYS = [
     "The PDF file itself. Jarvis never deletes it.",
     "Your other books and their records, your own questions and written answers.",
-    "Notes already written to your vault, saved AI answers (Privacy, AI cache) and existing backups.",
+    "Notes already written to your vault, saved chats with the agent, saved AI answers (Privacy, AI cache) "
+    "and existing backups.",
 ]
 _CHUNKS = "(select id from chunk where document_id=:doc)"
 _SESSIONS = "(select id from study_session where document_id=:doc)"
@@ -183,6 +185,7 @@ def remove(conn: sqlite3.Connection, doc_id: int, revision: str) -> None:
             raise LibraryError(plan.blocked)
         if plan.revision != revision:
             raise RemovalChanged("Something changed since the list was made. Read the new list first.")
+        chats.forget_sharing(conn)  # saved chats may quote this book
         for keys in plan.pointer_keys.values():
             conn.executemany("delete from setting where key=?", [(key,) for key in keys])
         for key, kept in plan.citations.items():
