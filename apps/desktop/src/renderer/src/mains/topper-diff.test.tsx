@@ -156,8 +156,12 @@ it("never saves one copy's annotation onto the copy that was just read with OCR"
   expect(await screen.findByText('Differences for copy A.')).toBeTruthy()
   const read = screen.getAllByRole('button', { name: /local OCR/ })
   await user.click(read[read.length - 1])
-  expect(screen.getByLabelText(/Saved private annotation/)).toHaveValue('note about B')
+  // Copy A's diff and note box go away, so Save cannot write A's note onto B.
+  expect(await screen.findByDisplayValue('Read from B.')).toBeTruthy()
   expect(screen.queryByText('Differences for copy A.')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Save annotation' })).toBeNull()
+  await user.click(screen.getAllByRole('button', { name: /Compare paragraphs/ })[1])
+  expect(await screen.findByLabelText(/Saved private annotation/)).toHaveValue('note about B')
   await user.click(screen.getByRole('button', { name: 'Save annotation' }))
   expect(puts).toEqual([
     {
