@@ -12,7 +12,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from jarvis.state import AppState
 
@@ -51,6 +51,7 @@ class UiState(Closed):
     screen: Screen | None = None
     timer: TimerStatus = "idle"
     timer_kind: Literal["focus", "break"] | None = None
+    timer_ended_at: AwareDatetime | None = None
 
 
 class Effect(Closed):

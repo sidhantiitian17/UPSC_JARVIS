@@ -6,18 +6,18 @@ import hashlib
 import json
 import sqlite3
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 from secrets import token_hex
 from time import monotonic
 from typing import Annotated, Literal
 
 from fastapi import HTTPException
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, PrivateAttr, ValidationError
 
-from jarvis.brain.agent import chats, engine, intents, store
+from jarvis.brain.agent import chats, engine, intents, moments, store
 from jarvis.brain.agent.registry import (
     Action,
     ActionError,
@@ -28,6 +28,7 @@ from jarvis.brain.agent.registry import (
     Risk,
     UiState,
 )
+from jarvis.brain.agent.say import say
 from jarvis.coverage.service import dashboard_today
 from jarvis.guards.service import status as guard_status
 from jarvis.library.extract import ExtractError
@@ -41,11 +42,12 @@ CONFIRM_SECONDS = 300
 MAX_PENDING = 5
 MAX_ROUNDS = 4
 MAX_ACTIONS = 4
-MAX_WAKES = 6
+BREAK_FRESH = timedelta(minutes=15)  # an older block no longer needs a break
 HISTORY_CHARS = 8_000
 FILE_CHARS = 16_000
 LOCAL_CHARS = 4_000, 6_000  # history and files for a model on this PC, which reads less at once
 MAX_RESULT_CHARS = 3000
+KINDS = frozenset({"break", "gate", "plan", "review", "evening"})
 OWNER_WAIT = 3.0  # seconds an owner's request waits for a wake that is choosing its suggestion
 
 STEP_SCHEMA = {
@@ -152,14 +154,20 @@ class Suggestion(BaseModel):
     action: str
     args: dict
     label: str
+    tap: bool = Field(default=False, description="Runs only on the owner's own tap, never by itself")
 
 
 class Wake(BaseModel):
     reason: str
     text: str
+    why: str = Field(default="", description="What the owner did or set that made this appear")
+    close: str = Field(default="Not now", description="Label of the dismiss button")
+    other: str | None = Field(default=None, description="Label of the button that asks for another choice")
     ai_text: str | None = None
+    tip: bool = Field(default=False, description="An AI tip can be asked for at /agent/wake/tip")
     suggestions: list[Suggestion] = Field(default_factory=list)
     steps: list[StepOut] = Field(default_factory=list)
+    _claimed: Callable[[sqlite3.Connection], None] | None = PrivateAttr(default=None)
 
 
 @dataclass(frozen=True)
@@ -217,6 +225,8 @@ class AgentService:
         self._running = threading.Lock()  # one chat turn or wake at a time
         self._pending: dict[str, Pending] = {}
         self._chat_id: str | None = None  # for a request that names no chat
+        self._another = ("", 0)  # the suggestion on screen, and how often the owner asked for another
+        self._tip: tuple[str, store.Config, int] | None = None  # the one suggestion that may get a tip
 
     # --- owner controls -------------------------------------------------
 
@@ -849,27 +859,51 @@ class AgentService:
     def tick(self, event: str, ui: UiState) -> Wake | None:
         """Called by the open desktop window, each minute and after study events. No background job."""
         now = _now()
+        with self.state.lock:
+            privacy_revision = self.state.interview_privacy_revision
+            revision = store.load(self.state.conn).revision
         try:
-            with self._turn():
-                with self.state.lock:
-                    privacy_revision = self.state.interview_privacy_revision
-                    revision = store.load(self.state.conn).revision
-                    wake, brief = self._tick(event, ui, now)
-        except (AgentBusy, AgentStopped):
+            try:
+                with self._turn():
+                    wake, brief = self._tick(event, ui, now, act=True)
+            except AgentBusy:
+                # The owner's own request is running. Offering needs no turn; only acting does.
+                wake, brief = self._tick(event, ui, now, act=False)
+            with self.state.lock:
+                self._still_on(revision, privacy_revision)
+        except AgentStopped:
             return None
         if wake is not None and brief is not None:
-            # After the turn: a slow model must not keep the owner's own message waiting.
-            wake.ai_text = engine.daily_brief(
-                self.state, brief, now, privacy_revision=privacy_revision, dispatch_clock=_now
-            )
-            if not wake.steps and not self.wake_open(wake.reason):
-                return None  # the owner did it while the tip was being written
-        with self.state.lock:
-            try:
-                self._still_on(revision, privacy_revision)
-            except AgentStopped:
-                return None
+            wake.tip = True
+            self._tip = (wake.reason, brief, privacy_revision)
         return wake
+
+    def tip(self, reason: str) -> str | None:
+        """The AI tip of the first suggestion of the day. Asked for once, while the card is already up."""
+        with self.state.lock:
+            if self._tip is None or self._tip[0] != reason:
+                return None
+            _, config, privacy_revision = self._tip
+            self._tip = None
+        text = engine.daily_brief(
+            self.state, config, _now(), privacy_revision=privacy_revision, dispatch_clock=_now
+        )
+        return text if self.wake_open(reason) else None
+
+    def answer_wake(self, reason: str, used: bool) -> None:
+        """Three dismissals in a row silence one kind for two weeks; using it starts the count again."""
+        kind = store.kind_of(reason)
+        if kind in KINDS | moments.kinds():
+            with self.state.lock:
+                store.answer_wake(self.state.conn, _now(), kind, used)
+
+    def bring_back(self, kind: str) -> None:
+        with self.state.lock:
+            store.bring_back(self.state.conn, kind)
+
+    def silenced(self) -> dict[str, datetime]:
+        with self.state.lock:
+            return store.silenced(self.state.conn, _now())
 
     def wake_open(self, reason: str) -> bool:
         """Whether a suggestion on screen still holds. Reads only."""
@@ -889,7 +923,9 @@ class AgentService:
                 return min(today["review_eligible_today"], today["review_remaining_today"]) > 0
         return True
 
-    def _tick(self, event: str, ui: UiState, now: datetime) -> tuple[Wake | None, store.Config | None]:
+    def _tick(
+        self, event: str, ui: UiState, now: datetime, *, act: bool
+    ) -> tuple[Wake | None, store.Config | None]:
         """The suggestion, and the settings to use when today's AI tip should be asked for."""
         with self.state.lock:
             conn = self.state.conn
@@ -907,14 +943,16 @@ class AgentService:
             if wake is None:
                 return None, None
             first = not store.runtime(conn, now).wakes
-            if not store.claim_wake(conn, now, wake.reason, MAX_WAKES):
+            if not store.claim_wake(conn, now, wake.reason, config.daily_wakes):
                 return None, None
-        if config.autonomy == "act":
+            if wake._claimed is not None:
+                wake._claimed(conn)
+        if act and config.autonomy == "act":
             left = []
             for item in wake.suggestions:
                 action = self.registry.get(item.action)
                 # Never move the owner's screen or timer unasked; those stay as buttons.
-                if action and action.risk is Risk.REVERSIBLE and not action.ui_only:
+                if action and action.risk is Risk.REVERSIBLE and not action.ui_only and not item.tap:
                     step, _ = self.step(
                         item.action,
                         item.args,
@@ -932,62 +970,109 @@ class AgentService:
     def _reason(self, event: str, ui: UiState, config: store.Config, now: datetime) -> Wake | None:
         """Fixed rules, most useful first. Caller holds the lock. Reads only."""
         conn = self.state.conn
-        done = store.runtime(conn, now).wakes
+        done = {*store.runtime(conn, now).wakes, *store.silenced(conn, now)}
         clock = now.astimezone().strftime("%H:%M")
+
+        def tell(key: str, **values: object) -> str:
+            return say(key, config.language, **values)
 
         def go(screen: str, label: str) -> Suggestion:
             return Suggestion(action="app.navigate", args={"screen": screen}, label=label)
 
+        def wake(reason: str, text: str, why: str, *suggestions: Suggestion) -> Wake:
+            return Wake(reason=reason, text=text, why=why, close=tell("close"), suggestions=list(suggestions))
+
         guard = guard_status(conn, now)
         if guard["sleep"]["active"]:
             return None  # the sleep guard already speaks; the agent stays quiet at night
-        if event == "focus_finished" and f"break:{clock[:2]}" not in done:
-            return Wake(
-                reason=f"break:{clock[:2]}",
-                text="Focus block finished. Take a short break before the next one.",
-                suggestions=[
-                    Suggestion(action="timer.control", args={"op": "start_break"}, label="Start break")
-                ],
-            )
+        said = {store.kind_of(r) for r in done}
+        here = moments.Here(self.state, conn, now, event, ui, config, frozenset(done))
+        if moments.quiet(here):
+            return None  # an exam day
+
+        def moment(early: bool) -> Wake | None:
+            found = moments.first(here, early=early)
+            if found is None:
+                return None
+            return self._shown(here, *found)
+
+        block = _ended_block(event, ui, now)
+        if block and block not in done and "break" not in done:
+            start = Suggestion(action="timer.control", args={"op": "start_break"}, label=tell("break.start"))
+            return wake(block, tell("break.text"), tell("break.why"), start)
+        if found := moment(early=True):
+            return found
         today = dashboard_today(conn, now)
         if today["awaiting_gate_session_id"] and "gate" not in done:
-            return Wake(
-                reason="gate",
-                text="A recall gate is waiting. Your reading counts only after you pass it.",
-                suggestions=[go("today", "Open recall gate")],
-            )
+            return wake("gate", tell("gate.text"), tell("gate.why"), go("today", tell("gate.open")))
         available = self.state.planner_snapshot_available()
-        if available and clock >= config.plan_time and clock < config.evening_time and "plan" not in done:
+        planning = config.plan_time <= clock < config.evening_time and not said & {"plan", "comeback"}
+        if available and planning:
             if planner_status(conn, now)["committed_today"] is None:
                 hours = config.daily_hours
-                return Wake(
-                    reason="plan",
-                    text=f"Today has no plan yet. I can make one for {hours} hours.",
-                    suggestions=[
-                        Suggestion(
-                            action="plan.commit_today",
-                            args={"free_hours": hours},
-                            label=f"Plan {hours} hours",
-                        ),
-                        go("today", "Plan it myself"),
-                    ],
+                make = Suggestion(
+                    action="plan.commit_today",
+                    args={"free_hours": hours},
+                    label=tell("plan.make", hours=hours),
                 )
+                return wake(
+                    "plan",
+                    tell("plan.text", hours=hours),
+                    tell("plan.why", time=config.plan_time),
+                    make,
+                    go("today", tell("plan.self")),
+                )
+        if found := moment(early=False):
+            return found
         cards = min(today["review_eligible_today"], today["review_remaining_today"])
-        if cards and "review" not in done and clock >= config.plan_time:
-            return Wake(
-                reason="review",
-                text=f"{cards} review {'card is' if cards == 1 else 'cards are'} ready.",
-                suggestions=[go("today", "Start review")],
-            )
+        if cards and not said & {"review", "next", "comeback"} and clock >= config.plan_time:
+            text = tell("review.one" if cards == 1 else "review.text", cards=cards)
+            return wake("review", text, tell("review.why"), go("today", tell("review.start")))
         if available and clock >= config.evening_time and "evening" not in done:
             if intention.snapshot(conn, now).tomorrow is None:
-                return Wake(
-                    reason="evening",
-                    text=f"You studied {today['verified_minutes_today']} verified minutes today. "
-                    "Choose what tomorrow starts with.",
-                    suggestions=[go("today", "Set tomorrow")],
+                return wake(
+                    "evening",
+                    tell("evening.text", minutes=today["verified_minutes_today"]),
+                    tell("evening.why", time=config.evening_time),
+                    go("today", tell("evening.set")),
                 )
         return None
+
+    @staticmethod
+    def _shown(here: moments.Here, reason: str, what: moments.Found) -> Wake:
+        shown = Wake(
+            reason=reason,
+            text=what.text,
+            why=what.why,
+            close=here.tell("close"),
+            other=here.tell("next.other") if what.more else None,
+            suggestions=[Suggestion(**asdict(b)) for b in what.buttons],
+        )
+        shown._claimed = what.claimed
+        return shown
+
+    def another(self, reason: str, ui: UiState) -> Wake | None:
+        """The owner asked for a different choice. It is the same suggestion, so it is not counted again."""
+        now = _now()
+        with self.state.lock:
+            config = store.load(self.state.conn)
+            if not config.running or not config.proactive:
+                return None
+            here = moments.Here(self.state, self.state.conn, now, "schedule", ui, config, frozenset())
+            last, turn = self._another
+            self._another = (reason, turn + 1 if last == reason else 1)
+            found = moments.other(here, reason, self._another[1])
+            return self._shown(here, reason, found) if found else None
+
+
+def _ended_block(event: str, ui: UiState, now: datetime) -> str | None:
+    """The focus block that has just ended, named by its end so that each one gets its own break."""
+    if ui.timer_ended_at is None:  # a window that does not say when: only its one message counts
+        return f"break:{now.astimezone():%H}" if event == "focus_finished" else None
+    age = now - ui.timer_ended_at
+    if ui.timer != "expired" or ui.timer_kind != "focus" or not timedelta(minutes=-1) <= age <= BREAK_FRESH:
+        return None
+    return f"break:{int(ui.timer_ended_at.timestamp())}"
 
 
 def _facts(ui: UiState) -> dict:

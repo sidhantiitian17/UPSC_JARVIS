@@ -21,6 +21,10 @@ import { TextOrigin } from '../reader/text-origin'
 import { AnnotationManager } from '../reader/annotation-manager'
 import { ScannedBookOcr } from '../reader/scanned-book-ocr'
 import { BookComparison } from '../reader/book-comparison'
+import { SavedLines } from '../reader/subject-books/saved-lines'
+import { SubjectShelves } from '../reader/subject-books/subject-shelves'
+import { lineArrival } from '../reader/subject-books/use-subject-reading'
+import type { Arrival, TopicTrail } from '../reader/subject-books/topic-trail'
 import type { CheckedPassage } from '../reader/checked-source'
 import { useTimer } from '../timer/timer-context'
 import { useLocale } from '../i18n/locale-context'
@@ -92,6 +96,8 @@ export function LibraryScreen(): React.JSX.Element {
     documentId: number
     page?: number
     citation?: CheckedPassage
+    arrival?: Arrival
+    trail?: TopicTrail
     revision: number
   } | null>(null)
   const [handledRequest, setHandledRequest] = useState<typeof readerRequest>(null)
@@ -219,6 +225,17 @@ export function LibraryScreen(): React.JSX.Element {
         documentId={reader.documentId}
         initialPage={reader.page}
         initialCitation={reader.citation}
+        arrival={reader.arrival}
+        trail={reader.trail}
+        onOpenBook={(documentId, arrival, trail) =>
+          setReader({
+            documentId,
+            page: arrival?.page,
+            arrival,
+            trail,
+            revision: reader.revision + 1
+          })
+        }
         onBack={() => setReader(null)}
       />
     )
@@ -289,6 +306,21 @@ export function LibraryScreen(): React.JSX.Element {
               className="min-h-10 w-full rounded-lg border border-line bg-app-bg px-3 text-sm"
             />
           </form>
+
+          {docs.length >= 2 && !annotationLock && <SubjectShelves docs={docs} />}
+          {!annotationLock && (
+            <SavedLines
+              onOpen={(line) => {
+                const arrival = lineArrival(line)
+                setReader({
+                  documentId: line.document_id,
+                  page: line.page,
+                  arrival,
+                  revision: 0
+                })
+              }}
+            />
+          )}
 
           {docs.length >= 2 && !annotationLock && (
             <BookComparison

@@ -93,17 +93,10 @@ def of_book(conn: sqlite3.Connection, doc_id: int) -> list[dict]:
     return [dict(r) for r in conn.execute("select * from reader_highlight where document_id=?", (doc_id,))]
 
 
-def create(
-    conn: sqlite3.Connection,
-    doc_id: int,
-    *,
-    book_sha256: str,
-    page: int,
-    quote: str,
-    occurrence: int,
-    note: str,
-) -> dict:
-    _check_note(note)
+def exact_words(
+    conn: sqlite3.Connection, doc_id: int, *, book_sha256: str, page: int, quote: str, occurrence: int
+) -> tuple[int, int, str]:
+    """Where the selected words stand on that page of the imported PDF, and the words themselves there."""
     doc = _document(conn, doc_id, book_sha256)
     if doc["scanned"]:
         raise HighlightConflict("Highlights need a PDF with its own text. This book's text comes from OCR.")
@@ -116,10 +109,26 @@ def create(
     span = locate(text, quote, occurrence)
     if span is None:
         raise HighlightConflict("These words were not found in the text of this PDF page.")
-    start, end = span
-    exact = text[start:end]
+    exact = text[span[0] : span[1]]
     if len(exact) > MAX_QUOTE:
         raise HighlightConflict("Select a shorter passage.")
+    return *span, exact
+
+
+def create(
+    conn: sqlite3.Connection,
+    doc_id: int,
+    *,
+    book_sha256: str,
+    page: int,
+    quote: str,
+    occurrence: int,
+    note: str,
+) -> dict:
+    _check_note(note)
+    start, end, exact = exact_words(
+        conn, doc_id, book_sha256=book_sha256, page=page, quote=quote, occurrence=occurrence
+    )
     now = datetime.now(UTC).isoformat()
     highlight_id = uuid4().hex
     with transaction(conn):
