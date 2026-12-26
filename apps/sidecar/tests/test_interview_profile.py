@@ -13,6 +13,7 @@ from jarvis.llm.types import ProviderResult
 
 AUTH = {"Authorization": "Bearer " + "x" * 32}
 PROFILE = {
+    "name": "Asha Example",
     "state": "Imaginary Pradesh",
     "district": "Samplepur",
     "graduation": "Civil engineering",

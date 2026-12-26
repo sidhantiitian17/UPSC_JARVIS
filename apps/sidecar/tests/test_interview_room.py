@@ -13,6 +13,7 @@ from jarvis.llm import policy
 AUTH = {"Authorization": "Bearer " + "x" * 32}
 CODE = "room-code-not-real-0123456789"
 ADDRESS = "https://room.example.test"
+NAME = "Asha Example"
 SETTINGS = {
     "address": ADDRESS,
     "language": "hinglish",
@@ -67,7 +68,7 @@ def app(tmp_path, server):
     client.state.run_in_background = lambda work: None
     client.state.interview_room.transport = httpx.MockTransport(server)
     set_mode(client, mode="local")
-    client.put("/interview/profile", json={"hobbies": ["Chess"], "state": "Bihar"})
+    client.put("/interview/profile", json={"name": NAME, "hobbies": ["Chess"], "state": "Bihar"})
     return client
 
 
@@ -173,11 +174,11 @@ def test_the_setup_holds_only_what_the_interview_needs(app, server):
     interview = prepare(app)
     sent = server.setup
     assert set(sent) == {
-        "version", "interview_id", "language", "style", "minutes", "topics", "candidate", "profile", "board",
-        "rubric", "rules",
+        "version", "interview_id", "language", "style", "minutes", "topics", "candidate", "daf", "profile",
+        "board", "rubric", "rules",
     }  # fmt: skip
     assert sent["interview_id"] == interview and sent["topics"] == ["Panchayati Raj"]
-    assert sent["candidate"] == "own"
+    assert sent["candidate"] == "own" and sent["daf"] == {"name": NAME}
     assert sent["profile"] == [{"about": "state", "line": "Bihar"}, {"about": "hobbies", "line": "Chess"}]
     assert [c["id"] for c in sent["rubric"]["criteria"]] == ["facts", "balance", "ethics", "structure"]
     assert len(sent["board"]) == 5 and {b["voice"] for b in sent["board"]} == {"male", "female"}
@@ -186,13 +187,33 @@ def test_the_setup_holds_only_what_the_interview_needs(app, server):
     assert CODE not in str(request.url) and CODE not in request.content.decode()
 
 
-def test_a_trial_sends_an_invented_candidate_marked_fake(app, server):
+def test_a_trial_sends_the_name_and_an_invented_person_marked_fake(app, server):
     status = agree(app, trial=True)
-    assert "invented" in " ".join(status["notice"])
+    said = " ".join(status["notice"])
+    assert status["name"] == NAME and NAME in said and "invented" in said
     prepare(app)
     assert server.setup["candidate"] == "fake" and server.setup["profile"]
+    assert server.setup["daf"] == {"name": NAME}
+    assert "daf.name" in " ".join(server.setup["rules"])
     body = server.seen[-1].content.decode()
     assert "Bihar" not in body and "Chess" not in body
+
+
+def test_a_profile_without_a_name_sends_an_empty_one(app, server):
+    app.put("/interview/profile", json={"hobbies": ["Chess"]})
+    status = agree(app, trial=True)
+    assert "name" not in " ".join(status["notice"]).lower()
+    prepare(app)
+    assert server.setup["daf"] == {"name": ""}
+
+
+@pytest.mark.parametrize("trial", [True, False])
+def test_a_changed_name_needs_a_new_consent(app, server, trial):
+    agree(app, trial=trial, send_profile=False)
+    app.put("/interview/profile", json={"name": "Ravi Example"})
+    assert app.get("/interview/room").json()["consent"] is False
+    assert app.post("/interview/room/prepare").status_code == 409
+    assert not server.seen
 
 
 def test_a_trial_is_the_choice_until_the_owner_ends_it(app, server):

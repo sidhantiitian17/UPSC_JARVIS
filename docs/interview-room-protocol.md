@@ -26,6 +26,7 @@ entered in the app by that owner. Answers are JSON, at most 300 KB. The app foll
   "minutes": 20,
   "topics": ["Panchayati Raj"],
   "candidate": "fake | own",
+  "daf": {"name": "the owner's name, or empty"},
   "profile": [{"about": "hobbies", "line": "Chess"}],
   "board": [{"member": "chair", "plate": "Chairperson", "voice": "male"}],
   "rubric": {"scale": "0 to 100", "criteria": [{"id": "facts", "title": "Facts and examples", "looks_at": "..."}]},
@@ -35,7 +36,8 @@ entered in the app by that owner. Answers are JSON, at most 300 KB. The app foll
 
 `candidate` is always there. `"fake"` means that `profile` describes an invented person, which is what the app
 sends until the owner ends the trial in its settings. `"own"` means the owner's own interview, with their profile
-lines if they chose to send them. `topics` are always the owner's words. A trial server accepts only `"fake"`,
+lines if they chose to send them. `daf.name` is the owner's real name in both cases, because the board calls them by it; it is `""` when the owner
+wrote none. `topics` are always the owner's words. Keep both out of logs, tests and code. A trial server accepts only `"fake"`,
 answers anything else with `422` and stores nothing of it.
 
 The agent follows `rules` word for word. They also say how to speak: each member has their own voice, the change

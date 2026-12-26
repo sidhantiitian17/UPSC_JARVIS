@@ -15607,6 +15607,13 @@
             "title": "Hobbies",
             "type": "array"
           },
+          "name": {
+            "default": "",
+            "description": "For the interview server alone. Never a question line, never to an AI",
+            "maxLength": 80,
+            "title": "Name",
+            "type": "string"
+          },
           "services": {
             "description": "Service preferences, first choice first",
             "items": {
@@ -15674,6 +15681,13 @@
             "title": "Hobbies",
             "type": "array"
           },
+          "name": {
+            "default": "",
+            "description": "For the interview server alone. Never a question line, never to an AI",
+            "maxLength": 80,
+            "title": "Name",
+            "type": "string"
+          },
           "saved_at": {
             "anyOf": [
               {
@@ -15715,6 +15729,7 @@
           }
         },
         "required": [
+          "name",
           "state",
           "district",
           "graduation",
@@ -29508,7 +29523,7 @@
           },
           "trial": {
             "default": true,
-            "description": "Send an invented candidate, never the owner's profile",
+            "description": "Send only the name, and an invented person",
             "title": "Trial",
             "type": "boolean"
           }
@@ -29573,7 +29588,7 @@
           },
           "trial": {
             "default": true,
-            "description": "Send an invented candidate, never the owner's profile",
+            "description": "Send only the name, and an invented person",
             "title": "Trial",
             "type": "boolean"
           }
@@ -29631,6 +29646,11 @@
             "title": "Consent",
             "type": "boolean"
           },
+          "name": {
+            "description": "What the board calls the owner, or empty",
+            "title": "Name",
+            "type": "string"
+          },
           "notice": {
             "items": {
               "type": "string"
@@ -29661,6 +29681,7 @@
           "code_set",
           "blocked",
           "settings",
+          "name",
           "profile_lines",
           "prepared"
         ],

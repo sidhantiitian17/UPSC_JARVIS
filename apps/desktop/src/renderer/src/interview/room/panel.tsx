@@ -7,6 +7,7 @@ import { Card } from '../../components/ui/card'
 import { useGate } from '../../gate/gate-host'
 import { useDistractionFree } from '../../timer/distraction-free'
 import { field } from '../profile/styles'
+import { PROFILE_CHANGED } from '../profile/profile-panel'
 import { useRun } from '../profile/use-run'
 import { InterviewRoom, type Signal } from './room'
 import { SavedAnswers } from './saved-answers'
@@ -59,6 +60,9 @@ function Panel(): React.JSX.Element {
   )
   useEffect(() => {
     void load()
+    const reload = (): void => void load()
+    window.addEventListener(PROFILE_CHANGED, reload)
+    return () => window.removeEventListener(PROFILE_CHANGED, reload)
   }, [load])
   const open = (ask: () => Promise<Signal>, note: string): void => {
     setRoom({ ask, note })
@@ -257,6 +261,11 @@ function Connection({
             />
           </label>
         </div>
+        <p className="text-sm">
+          {status.name
+            ? `The board calls you ${status.name}. You can change the name in your interview profile below.`
+            : 'Write your name in your interview profile below, so that the board can call you by it.'}
+        </p>
         <label className="flex items-start gap-2 text-sm">
           <input
             type="checkbox"
@@ -264,7 +273,9 @@ function Connection({
             checked={settings.trial}
             onChange={(e) => set({ trial: e.target.checked })}
           />
-          <span>Trial: send an invented candidate, and nothing from my profile</span>
+          <span>
+            Trial: send my name, and an invented person instead of my other profile details
+          </span>
         </label>
         {!settings.trial && status.profile_lines.length > 0 && (
           <label className="flex items-start gap-2 text-sm">

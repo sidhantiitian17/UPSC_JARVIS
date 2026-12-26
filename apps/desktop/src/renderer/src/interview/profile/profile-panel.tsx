@@ -15,7 +15,11 @@ type Profile = Schemas['InterviewProfileOut']
 type Questions = Schemas['LikelyQuestions']
 type Key = Schemas['LineQuestions']['field']
 const PATH = '/interview/profile'
-const ONE: [Key, InterviewProfileKey][] = [
+type FormKey = Key | 'name'
+/** Tells the panel room that the name or the lines it shows are out of date. */
+export const PROFILE_CHANGED = 'jarvis:interview-profile'
+const ONE: [FormKey, InterviewProfileKey][] = [
+  ['name', 'boardName'],
   ['state', 'homeState'],
   ['district', 'homeDistrict'],
   ['graduation', 'graduation']
@@ -31,7 +35,7 @@ const LABELS = {
   services: 'servicesShort',
   cadres: 'cadresShort'
 } as Record<Key, InterviewProfileKey>
-type Form = Record<Key, string>
+type Form = Record<FormKey, string>
 const toForm = (p: Profile): Form =>
   Object.fromEntries(
     [...ONE, ...MANY].map(([key]) => {
@@ -39,7 +43,7 @@ const toForm = (p: Profile): Form =>
       return [key, Array.isArray(value) ? value.join('\n') : value]
     })
   ) as Form
-const toBody = (form: Form): Record<Key, string | string[]> =>
+const toBody = (form: Form): Record<FormKey, string | string[]> =>
   Object.fromEntries([
     ...ONE.map(([key]) => [key, form[key]]),
     ...MANY.map(([key]) => [
@@ -49,7 +53,7 @@ const toBody = (form: Form): Record<Key, string | string[]> =>
         .map((line) => line.trim())
         .filter(Boolean)
     ])
-  ]) as Record<Key, string | string[]>
+  ]) as Record<FormKey, string | string[]>
 
 async function save(form: Form): Promise<Profile> {
   try {
@@ -90,6 +94,7 @@ export function ProfilePanel({
     setMessage('')
     void run(async (alive) => {
       const profile = await work()
+      window.dispatchEvent(new Event(PROFILE_CHANGED))
       if (!alive()) return
       setForm(toForm(profile))
       setSavedAt(profile.saved_at)
@@ -99,7 +104,7 @@ export function ProfilePanel({
       if (alive()) setQuestions(found)
     })
   }
-  const input = (key: Key, value: string): void => {
+  const input = (key: FormKey, value: string): void => {
     setForm((now) => now && { ...now, [key]: value })
     setChanged(true)
     setMessage('')

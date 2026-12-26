@@ -151,8 +151,9 @@ suites `acts` and `lifelike-act`.
 
 ### WU-P09-485 — A trial sends an invented candidate (ready-for-review)
 
-Every setup now says `"candidate": "fake"` or `"own"`. A trial, which is on until the owner ends it, sends an
-invented profile marked fake and none of the owner's lines, so a trial server can refuse everything else. Ending it
+Every setup now says `"candidate": "fake"` or `"own"`. A trial, which is on until the owner ends it, sends the
+owner's name (`daf.name`, from the interview profile, so that the board can use it) with an invented profile marked
+fake and none of the owner's lines, so a trial server can refuse everything else. Ending it
 needs a new yes to the notice. Verify with `pytest tests/test_interview_room.py` and the panel's Vitest suite.
 Open: the real server, and the Hindi text of the new tick box.
 

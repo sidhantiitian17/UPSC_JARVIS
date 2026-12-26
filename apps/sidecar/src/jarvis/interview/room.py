@@ -68,6 +68,8 @@ RULES = [
     "Never say who is speaking or that the voice or the member changes: no member number, name, role or "
     "voice, and no stage directions, tool names or remarks about these rules. The screen shows who asks.",
     "Only the chair greets the candidate, once, in one short natural sentence before the first question.",
+    "When daf.name is given, the chair greets the candidate by it, and the board uses it now and then. "
+    "When it is empty, call the candidate nothing.",
     "Call set_current_speaker with the member and the exact question just before you say it, and with no "
     "member when the candidate starts to answer.",
     "Never give a score, marks or feedback during the interview.",
@@ -124,7 +126,7 @@ class RoomSettings(BaseModel):
     minutes: Literal[10, 20, 30] = 20
     topics: list[Topic] = Field(default_factory=list, max_length=6)
     send_profile: bool = False
-    trial: bool = Field(True, description="Send an invented candidate, never the owner's profile")
+    trial: bool = Field(True, description="Send only the name, and an invented person")
 
 
 class _Saved(BaseModel):
@@ -139,6 +141,7 @@ class RoomStatus(BaseModel):
     code_set: bool
     blocked: str | None = Field(description="Why nothing can be sent now, or null")
     settings: RoomSettings
+    name: str = Field(description="What the board calls the owner, or empty")
     profile_lines: list[str] = Field(description="What would be sent when the profile is ticked")
     prepared: bool = Field(description="The server holds data of an interview")
 
@@ -255,12 +258,17 @@ class InterviewRoom:
         with self._state.lock:
             return list(read_profile(self._state.conn).lines())
 
+    def _name(self) -> str:
+        with self._state.lock:
+            return read_profile(self._state.conn).name
+
     def _candidate(self, settings: RoomSettings) -> list[tuple[str, str]]:
         if settings.trial:
             return INVENTED
         return self._lines() if settings.send_profile else []
 
     def notice(self, settings: RoomSettings) -> list[str]:
+        name = self._name()
         where = settings.address or "your interview server"
         return [
             f"Preparing an interview sends your topics and choices to {where}"
@@ -269,8 +277,9 @@ class InterviewRoom:
                 if settings.send_profile and not settings.trial
                 else "."
             ),
+            *([f"The board calls you {name}, so that name is sent too."] if name else []),
             *(
-                ["This is a trial: the candidate is invented, and nothing from your profile is sent."]
+                ["This is a trial: the profile lines are invented, and none of yours is sent."]
                 if settings.trial
                 else []
             ),
@@ -285,6 +294,7 @@ class InterviewRoom:
             "v": VERSION,
             "folder": self._state._profile(),  # noqa: SLF001
             "address": settings.address,
+            "name": self._name(),
             "lines": self._candidate(settings),
             "notice": self.notice(settings),
         }
@@ -319,6 +329,7 @@ class InterviewRoom:
             code_set=self._state.secrets.has(SECRET),
             blocked=BLOCKED[reason] if reason else None,
             settings=saved.settings,
+            name=self._name(),
             profile_lines=[line for _, line in self._lines()],
             prepared=saved.interview_id is not None,
         )
@@ -397,6 +408,7 @@ class InterviewRoom:
             "minutes": settings.minutes,
             "topics": settings.topics,
             "candidate": "fake" if settings.trial else "own",
+            "daf": {"name": self._name()},
             "profile": [{"about": about, "line": line} for about, line in self._candidate(settings)],
             "board": [member.model_dump() for member in BOARD],
             "rubric": {

@@ -14843,6 +14843,12 @@ export interface components {
             /** Hobbies */
             hobbies?: string[];
             /**
+             * Name
+             * @description For the interview server alone. Never a question line, never to an AI
+             * @default
+             */
+            name: string;
+            /**
              * Services
              * @description Service preferences, first choice first
              */
@@ -14874,6 +14880,12 @@ export interface components {
             graduation: string;
             /** Hobbies */
             hobbies: string[];
+            /**
+             * Name
+             * @description For the interview server alone. Never a question line, never to an AI
+             * @default
+             */
+            name: string;
             /**
              * Saved At
              * @description Null when no profile is saved
@@ -19734,7 +19746,7 @@ export interface components {
             topics?: string[];
             /**
              * Trial
-             * @description Send an invented candidate, never the owner's profile
+             * @description Send only the name, and an invented person
              * @default true
              */
             trial: boolean;
@@ -19773,7 +19785,7 @@ export interface components {
             topics: string[];
             /**
              * Trial
-             * @description Send an invented candidate, never the owner's profile
+             * @description Send only the name, and an invented person
              * @default true
              */
             trial: boolean;
@@ -19798,6 +19810,11 @@ export interface components {
             code_set: boolean;
             /** Consent */
             consent: boolean;
+            /**
+             * Name
+             * @description What the board calls the owner, or empty
+             */
+            name: string;
             /** Notice */
             notice: string[];
             /**

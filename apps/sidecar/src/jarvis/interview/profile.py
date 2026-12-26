@@ -64,6 +64,9 @@ Line = Annotated[
 
 class InterviewProfileIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    name: Short = Field(
+        "", description="For the interview server alone. Never a question line, never to an AI"
+    )
     state: Short = ""
     district: Short = ""
     graduation: Short = ""

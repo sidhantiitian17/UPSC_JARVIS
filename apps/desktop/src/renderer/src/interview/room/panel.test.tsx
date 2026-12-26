@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { PROFILE_CHANGED } from '../profile/profile-panel'
 import { InterviewRoomPanel } from './panel'
 
 const gate = vi.hoisted(() => ({
@@ -33,6 +34,7 @@ const ready = {
   code_set: true,
   blocked: null,
   settings,
+  name: 'Asha Example',
   profile_lines: ['Chess'],
   prepared: false
 }
@@ -185,7 +187,7 @@ it('a changed choice needs the yes again before it can be prepared', async () =>
 it('sends an invented candidate during a trial and hides the own profile', async () => {
   status = { ...ready, settings: { ...settings, trial: true } }
   open()
-  const trial = await screen.findByLabelText(/invented candidate/)
+  const trial = await screen.findByLabelText(/an invented person/)
   expect(trial).toBeChecked()
   expect(screen.queryByLabelText(/my interview profile lines/)).toBeNull()
   fireEvent.click(trial)
@@ -195,6 +197,15 @@ it('sends an invented candidate during a trial and hides the own profile', async
   await waitFor(() =>
     expect(sent('/interview/room/settings')).toEqual({ settings, consent: false })
   )
+})
+
+it('asks for a name when the profile has none and shows a new one at once', async () => {
+  status = { ...ready, name: '' }
+  open()
+  expect(await screen.findByText(/Write your name in your interview profile/)).toBeInTheDocument()
+  status = { ...ready }
+  fireEvent(window, new Event(PROFILE_CHANGED))
+  expect(await screen.findByText(/The board calls you Asha Example/)).toBeInTheDocument()
 })
 
 it('prepares, then opens the room that follows the call', async () => {

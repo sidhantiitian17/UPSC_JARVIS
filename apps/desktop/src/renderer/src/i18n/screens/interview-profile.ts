@@ -119,7 +119,8 @@ const en = {
   profileRegion: 'Interview profile',
   profileHeading: 'My interview profile (DAF)',
   profilePrivacy:
-    'Saved on this PC until you delete it. Leave out your name, address, phone and application number.',
+    'Saved on this PC until you delete it. Your name goes only to your own interview server. Leave out address, phone and application number.',
+  boardName: 'Name the board calls you by',
   homeState: 'Home state',
   homeDistrict: 'Home district',
   graduation: 'Graduation subject',
@@ -271,7 +272,8 @@ const hi: Record<InterviewProfileKey, string> = {
   profileRegion: 'इंटरव्यू प्रोफ़ाइल',
   profileHeading: 'मेरी इंटरव्यू प्रोफ़ाइल (DAF)',
   profilePrivacy:
-    'इस PC पर तब तक सहेजा रहता है जब तक आप इसे हटाते नहीं। अपना नाम, पता, फ़ोन और आवेदन संख्या न भरें।',
+    'इस PC पर तब तक सहेजा रहता है जब तक आप इसे हटाते नहीं। आपका नाम केवल आपके अपने इंटरव्यू सर्वर को जाता है। पता, फ़ोन और आवेदन संख्या न भरें।',
+  boardName: 'नाम, जिससे बोर्ड आपको बुलाए',
   homeState: 'गृह राज्य',
   homeDistrict: 'गृह ज़िला',
   graduation: 'स्नातक विषय',
