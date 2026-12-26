@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTodayText } from '../i18n/screens/today'
 import { useNavigate } from 'react-router-dom'
 import type { components } from '@jarvis/shared'
 import { api } from '../api/client'
@@ -59,6 +60,7 @@ async function readDigest(): Promise<DigestSummary> {
 }
 
 export function StudyDesk(): React.JSX.Element {
+  const tx = useTodayText()
   const navigate = useNavigate()
   const draft = useLocalResult(readDraft)
   const digest = useLocalResult(readDigest)
@@ -74,101 +76,94 @@ export function StudyDesk(): React.JSX.Element {
     <section aria-labelledby="study-desk-title" className="flex flex-col gap-3">
       <div>
         <h2 id="study-desk-title" className="text-xl font-semibold">
-          Your study desk
+          {tx('deskHeading')}
         </h2>
-        <p className="text-sm text-muted">
-          Writing practice and saved readings. They do not award verified study minutes.
-        </p>
+        <p className="text-sm text-muted">{tx('deskHint')}</p>
       </div>
       <Card className="divide-y divide-line">
         <article
-          aria-label="Mains practice"
+          aria-label={tx('mainsPractice')}
           className="flex flex-wrap items-start justify-between gap-3 pb-4"
         >
           <div className="min-w-0 flex-[1_1_14rem]">
-            <h3 className="font-semibold">Mains practice</h3>
+            <h3 className="font-semibold">{tx('mainsPractice')}</h3>
             {draft.value.kind === 'loading' && (
               <p role="status" className="mt-1 text-sm text-muted">
-                Checking for a saved draft…
+                {tx('draftChecking')}
               </p>
             )}
             {draft.value.kind === 'error' && (
               <p role="alert" className="mt-1 text-sm text-muted">
-                Could not check your saved draft.
+                {tx('draftReadError')}
               </p>
             )}
             {draft.value.kind === 'ready' &&
               (savedDraft ? (
                 <p className="mt-1 text-sm">
-                  {savedDraft.marks}-mark format.{' '}
+                  {tx('draftMarks', { marks: savedDraft.marks })}{' '}
                   <span className="text-muted">
-                    {savedDraft.words} of {savedDraft.target} words saved.
+                    {tx('draftWords', { words: savedDraft.words, target: savedDraft.target })}
                   </span>
                 </p>
               ) : (
-                <p className="mt-1 text-sm text-muted">
-                  No saved draft. Start an answer when you are ready.
-                </p>
+                <p className="mt-1 text-sm text-muted">{tx('noDraft')}</p>
               ))}
           </div>
           {draft.value.kind === 'error' ? (
             <Button className="shrink-0" onClick={draft.retry}>
-              Retry draft lookup
+              {tx('retryDraft')}
             </Button>
           ) : (
             <Button className="shrink-0" onClick={() => navigate('/mains')}>
-              {savedDraft ? 'Resume draft' : 'Open Mains Studio'}
+              {tx(savedDraft ? 'resumeDraft' : 'openMains')}
             </Button>
           )}
         </article>
         <article
-          aria-label="Current Affairs snapshots"
+          aria-label={tx('caSnapshots')}
           className="flex flex-wrap items-start justify-between gap-3 pt-4"
         >
           <div className="min-w-0 flex-[1_1_14rem]">
-            <h3 className="font-semibold">Current Affairs</h3>
-            <p className="mt-1 text-sm text-muted">
-              Owner-imported headlines, not live or verified news.
-            </p>
+            <h3 className="font-semibold">{tx('caLabel')}</h3>
+            <p className="mt-1 text-sm text-muted">{tx('caHint')}</p>
             {digest.value.kind === 'loading' && (
               <p role="status" className="mt-1 text-sm text-muted">
-                Loading saved headlines…
+                {tx('caLoading')}
               </p>
             )}
             {digest.value.kind === 'error' && (
               <p role="alert" className="mt-1 text-sm text-muted">
-                Could not load saved headlines.
+                {tx('caError')}
               </p>
             )}
             {savedDigest &&
               (savedDigest.count ? (
                 <div className="mt-1 text-sm">
                   <p>
-                    {savedDigest.count} {savedDigest.count === 1 ? 'headline' : 'headlines'} in the
-                    saved digest.
+                    {tx(savedDigest.count === 1 ? 'oneHeadline' : 'headlinesCount', {
+                      count: savedDigest.count
+                    })}
                   </p>
                   <p className="text-muted">
-                    Newest saved publication (IST):{' '}
+                    {tx('latestPub')}{' '}
                     {formatted ? (
                       <time dateTime={publication ?? undefined}>{formatted}</time>
                     ) : (
-                      'Date unavailable'
+                      tx('dateUnknown')
                     )}
                   </p>
                 </div>
               ) : (
-                <p className="mt-1 text-sm text-muted">
-                  No headlines saved. Import a local snapshot to begin.
-                </p>
+                <p className="mt-1 text-sm text-muted">{tx('caEmpty')}</p>
               ))}
           </div>
           {digest.value.kind === 'error' ? (
             <Button className="shrink-0" onClick={digest.retry}>
-              Retry saved headlines
+              {tx('caRetry')}
             </Button>
           ) : (
             <Button className="shrink-0" onClick={() => navigate('/ca')}>
-              Open Current Affairs
+              {tx('openCA')}
             </Button>
           )}
         </article>

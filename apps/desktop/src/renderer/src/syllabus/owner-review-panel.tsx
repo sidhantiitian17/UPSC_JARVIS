@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { ownerErrorCopy, useSyllabusText, type OwnerErrorCopy } from '../i18n/screens/syllabus'
 import {
   getOwnerBranch,
-  ownerError,
   setReviewed,
   setTargetPages,
   type OwnerBranch
@@ -10,7 +10,10 @@ import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 
 const MAX_PAGES = 5000
-const items = (n: number): string => `${n} ${n === 1 ? 'item' : 'items'}`
+type DoneMessage = {
+  key: 'markDone' | 'undoDone' | 'targetSaved' | 'targetRemoved'
+  count?: number
+}
 
 /** The owner reads the exact wording here, then decides. Nothing is preselected beyond the one item. */
 export function OwnerReviewPanel({
@@ -22,13 +25,15 @@ export function OwnerReviewPanel({
   onChanged: () => Promise<void>
   onClose: () => void
 }): React.JSX.Element {
+  const tx = useSyllabusText()
+  const items = (n: number): string => tx(n === 1 ? 'oneItem' : 'multipleItems', { count: n })
   const heading = useRef<HTMLHeadingElement>(null)
   const [branch, setBranch] = useState<OwnerBranch | null>(null)
   const [whole, setWhole] = useState(false)
   const [pages, setPages] = useState('')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [done, setDone] = useState('')
+  const [error, setError] = useState<OwnerErrorCopy | null>(null)
+  const [done, setDone] = useState<DoneMessage | null>(null)
   const alive = useRef(true)
 
   function show(next: OwnerBranch): void {
@@ -41,22 +46,25 @@ export function OwnerReviewPanel({
     heading.current?.focus()
     getOwnerBranch(nodeId)
       .then((next) => alive.current && show(next))
-      .catch((e) => alive.current && setError(ownerError(e)))
+      .catch((e) => alive.current && setError(ownerErrorCopy(e)))
     return () => {
       alive.current = false
     }
   }, [nodeId])
 
-  async function run(action: (roster: string) => Promise<unknown>, message: string): Promise<void> {
+  async function run(
+    action: (roster: string) => Promise<unknown>,
+    message: DoneMessage
+  ): Promise<void> {
     if (!branch || busy) return
     setBusy(true)
-    setError('')
-    setDone('')
+    setError(null)
+    setDone(null)
     try {
       await action(branch.roster_sha256)
       if (alive.current) setDone(message)
     } catch (e) {
-      if (alive.current) setError(ownerError(e))
+      if (alive.current) setError(ownerErrorCopy(e))
     }
     // Success or not, show what is stored now; a stale list must never stay confirmable.
     try {
@@ -66,7 +74,7 @@ export function OwnerReviewPanel({
     } catch {
       if (alive.current) {
         setBranch(null)
-        setError('Could not read the current state. Close this and open it again.')
+        setError({ key: 'currentReadError' })
       }
     } finally {
       if (alive.current) setBusy(false)
@@ -82,27 +90,24 @@ export function OwnerReviewPanel({
 
   return (
     <Card>
-      <section aria-label="Review syllabus item" className="space-y-4">
+      <section aria-label={tx('reviewItem')} className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <h2 ref={heading} tabIndex={-1} className="break-words text-lg font-semibold">
-            Review: {node?.title ?? 'loading'}
+            {tx('reviewTitle', { title: node?.title ?? tx('loadingTitle') })}
           </h2>
-          <Button onClick={onClose}>Back to syllabus tree</Button>
+          <Button onClick={onClose}>{tx('mapBack')}</Button>
         </div>
         {error && (
           <p role="alert" className="text-sm text-danger">
-            {error}
+            {'raw' in error ? error.raw : tx(error.key)}
           </p>
         )}
         <p role="status" className="text-sm">
-          {done}
+          {done && tx(done.key, { items: items(done.count ?? 0) })}
         </p>
         {branch && node && (
           <>
-            <p className="text-sm text-muted">
-              Compare the wording with the official UPSC syllabus first. Reviewed means you checked
-              it. The app never marks anything by itself.
-            </p>
+            <p className="text-sm text-muted">{tx('reviewRule')}</p>
             {branch.nodes.length > 1 && (
               <label className="flex items-center gap-2 text-sm">
                 <input
@@ -111,27 +116,29 @@ export function OwnerReviewPanel({
                   disabled={busy}
                   onChange={(e) => setWhole(e.target.checked)}
                 />
-                Include everything under it ({items(branch.nodes.length)} in total)
+                {tx('includeAll', { items: items(branch.nodes.length) })}
               </label>
             )}
             <ul
-              aria-label="Items this applies to"
+              aria-label={tx('reviewScope')}
               className="max-h-72 space-y-1 overflow-y-auto rounded border border-line p-3 text-sm"
             >
               {scope.map((n) => (
                 <li key={n.id} className="break-words">
                   {n.title}{' '}
                   <span className="text-xs text-muted">
-                    {n.kind} · {n.reviewed ? 'reviewed' : 'not reviewed'} · source: {n.source}
+                    {n.kind} · {tx(n.reviewed ? 'shortReviewed' : 'shortNotReviewed')} ·{' '}
+                    {tx('kindSource', { source: n.source })}
                   </span>
                 </li>
               ))}
             </ul>
             <p className="text-xs text-muted">
-              Any change here asks you to confirm these saved records again:{' '}
-              {branch.impact.current_affairs_approvals} news approvals,{' '}
-              {branch.impact.source_references} source references and{' '}
-              {branch.impact.topic_schedules} topic schedules.
+              {tx('impact', {
+                news: branch.impact.current_affairs_approvals,
+                refs: branch.impact.source_references,
+                schedules: branch.impact.topic_schedules
+              })}
             </p>
             <div className="flex flex-wrap gap-2">
               <Button
@@ -145,11 +152,11 @@ export function OwnerReviewPanel({
                         true,
                         roster
                       ),
-                    `${items(toMark.length)} marked as reviewed.`
+                    { key: 'markDone', count: toMark.length }
                   )
                 }
               >
-                Mark {items(toMark.length)} as reviewed
+                {tx('markButton', { items: items(toMark.length) })}
               </Button>
               {toUndo.length > 0 && (
                 <Button
@@ -162,11 +169,11 @@ export function OwnerReviewPanel({
                           false,
                           roster
                         ),
-                      `Review undone for ${items(toUndo.length)}.`
+                      { key: 'undoDone', count: toUndo.length }
                     )
                   }
                 >
-                  Undo review of {items(toUndo.length)}
+                  {tx('undoButton', { items: items(toUndo.length) })}
                 </Button>
               )}
             </div>
@@ -175,11 +182,13 @@ export function OwnerReviewPanel({
               onSubmit={(e) => {
                 e.preventDefault()
                 if (validPages)
-                  void run((roster) => setTargetPages(nodeId, number, roster), 'Page target saved.')
+                  void run((roster) => setTargetPages(nodeId, number, roster), {
+                    key: 'targetSaved'
+                  })
               }}
             >
               <label className="text-sm">
-                Target pages for this item
+                {tx('itemTarget')}
                 <input
                   type="number"
                   min={1}
@@ -192,26 +201,22 @@ export function OwnerReviewPanel({
                 />
               </label>
               <Button type="submit" disabled={busy || !validPages || number === node.target_pages}>
-                Save target
+                {tx('saveTarget')}
               </Button>
               {node.target_pages !== null && (
                 <Button
                   variant="ghost"
                   disabled={busy}
                   onClick={() =>
-                    void run(
-                      (roster) => setTargetPages(nodeId, null, roster),
-                      'Page target removed.'
-                    )
+                    void run((roster) => setTargetPages(nodeId, null, roster), {
+                      key: 'targetRemoved'
+                    })
                   }
                 >
-                  Remove target
+                  {tx('removeTarget')}
                 </Button>
               )}
-              <p className="w-full text-xs text-muted">
-                A target covers this item and everything under it that has no target of its own. 1
-                to {MAX_PAGES} pages.
-              </p>
+              <p className="w-full text-xs text-muted">{tx('targetHint', { max: MAX_PAGES })}</p>
             </form>
           </>
         )}

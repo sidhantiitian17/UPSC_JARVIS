@@ -2703,6 +2703,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/library/ingest/ocr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Watched Ocr Status */
+        get: operations["watched_ocr_status_library_ingest_ocr_get"];
+        /** Choose Watched Ocr */
+        put: operations["choose_watched_ocr_library_ingest_ocr_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/library/missing-files": {
         parameters: {
             query?: never;
@@ -7410,6 +7428,23 @@ export interface paths {
         put?: never;
         /** Save Flashcard */
         post: operations["save_flashcard_sessions__session_id__flashcards_save_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{session_id}/flashcards/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suggest Flashcards */
+        post: operations["suggest_flashcards_sessions__session_id__flashcards_suggest_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -20427,6 +20462,26 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** SuggestedSessionFlashcards */
+        SuggestedSessionFlashcards: {
+            /** Cards */
+            cards: components["schemas"]["SessionFlashcard"][];
+            /** Document Id */
+            document_id: number;
+            /** First Page */
+            first_page: number;
+            /** Last Page */
+            last_page: number;
+            /** Range Digest */
+            range_digest: string;
+            /**
+             * Selection
+             * @enum {string}
+             */
+            selection: "local_ai" | "deterministic";
+            /** Session Id */
+            session_id: number;
+        };
         /** SuggestionDecision */
         SuggestionDecision: {
             /**
@@ -21752,6 +21807,39 @@ export interface components {
              * @description false once what the suggestion asks for is done
              */
             open: boolean;
+        };
+        /** WatchedOcrChoice */
+        WatchedOcrChoice: {
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled: boolean;
+            /**
+             * Languages
+             * @default eng
+             * @enum {string}
+             */
+            languages: "eng" | "hin" | "eng+hin";
+            /** Revision */
+            revision: string;
+        };
+        /** WatchedOcrSwitch */
+        WatchedOcrSwitch: {
+            /** Confirmed */
+            confirmed: boolean;
+            /** Enabled */
+            enabled: boolean;
+            /** Folder */
+            folder: string;
+            /**
+             * Languages
+             * @default eng
+             * @enum {string}
+             */
+            languages: "eng" | "hin" | "eng+hin";
+            /** Revision */
+            revision: string;
         };
         /** WeakTopic */
         WeakTopic: {
@@ -28725,6 +28813,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IngestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    watched_ocr_status_library_ingest_ocr_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchedOcrChoice"];
+                };
+            };
+        };
+    };
+    choose_watched_ocr_library_ingest_ocr_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchedOcrSwitch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchedOcrChoice"];
                 };
             };
             /** @description Validation Error */
@@ -38895,6 +39036,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedStudyCard"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggest_flashcards_sessions__session_id__flashcards_suggest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Confirmed */
+                    confirmed: boolean;
+                    /** Preview Ids */
+                    preview_ids: string[];
+                    /** Range Digest */
+                    range_digest: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestedSessionFlashcards"];
                 };
             };
             /** @description Validation Error */

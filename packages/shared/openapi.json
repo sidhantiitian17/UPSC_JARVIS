@@ -33047,6 +33047,56 @@
         "title": "SubjectTrend",
         "type": "object"
       },
+      "SuggestedSessionFlashcards": {
+        "properties": {
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/SessionFlashcard"
+            },
+            "title": "Cards",
+            "type": "array"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "first_page": {
+            "title": "First Page",
+            "type": "integer"
+          },
+          "last_page": {
+            "title": "Last Page",
+            "type": "integer"
+          },
+          "range_digest": {
+            "title": "Range Digest",
+            "type": "string"
+          },
+          "selection": {
+            "enum": [
+              "local_ai",
+              "deterministic"
+            ],
+            "title": "Selection",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "session_id",
+          "document_id",
+          "range_digest",
+          "first_page",
+          "last_page",
+          "cards",
+          "selection"
+        ],
+        "title": "SuggestedSessionFlashcards",
+        "type": "object"
+      },
       "SuggestionDecision": {
         "additionalProperties": false,
         "properties": {
@@ -36912,6 +36962,78 @@
           "open"
         ],
         "title": "WakeCheckOut",
+        "type": "object"
+      },
+      "WatchedOcrChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "languages": {
+            "default": "eng",
+            "enum": [
+              "eng",
+              "hin",
+              "eng+hin"
+            ],
+            "title": "Languages",
+            "type": "string"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "title": "WatchedOcrChoice",
+        "type": "object"
+      },
+      "WatchedOcrSwitch": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "folder": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Folder",
+            "type": "string"
+          },
+          "languages": {
+            "default": "eng",
+            "enum": [
+              "eng",
+              "hin",
+              "eng+hin"
+            ],
+            "title": "Languages",
+            "type": "string"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "folder",
+          "revision",
+          "enabled",
+          "confirmed"
+        ],
+        "title": "WatchedOcrSwitch",
         "type": "object"
       },
       "WeakTopic": {
@@ -48580,6 +48702,66 @@
           }
         },
         "summary": "Ingest Check",
+        "tags": [
+          "library"
+        ]
+      }
+    },
+    "/library/ingest/ocr": {
+      "get": {
+        "operationId": "watched_ocr_status_library_ingest_ocr_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchedOcrChoice"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Watched Ocr Status",
+        "tags": [
+          "library"
+        ]
+      },
+      "put": {
+        "operationId": "choose_watched_ocr_library_ingest_ocr_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchedOcrSwitch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchedOcrChoice"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose Watched Ocr",
         "tags": [
           "library"
         ]
@@ -64241,6 +64423,86 @@
           }
         },
         "summary": "Save Flashcard",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/sessions/{session_id}/flashcards/suggest": {
+      "post": {
+        "operationId": "suggest_flashcards_sessions__session_id__flashcards_suggest_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirmed": {
+                    "title": "Confirmed",
+                    "type": "boolean"
+                  },
+                  "preview_ids": {
+                    "items": {
+                      "pattern": "^[a-f0-9]{64}$",
+                      "type": "string"
+                    },
+                    "maxItems": 10,
+                    "minItems": 1,
+                    "title": "Preview Ids",
+                    "type": "array"
+                  },
+                  "range_digest": {
+                    "pattern": "^[a-f0-9]{64}$",
+                    "title": "Range Digest",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "range_digest",
+                  "preview_ids",
+                  "confirmed"
+                ],
+                "title": "SuggestSessionFlashcards",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestedSessionFlashcards"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Suggest Flashcards",
         "tags": [
           "sessions"
         ]

@@ -6,6 +6,7 @@ import { ApiError, api } from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { useGate } from '../gate/gate-host'
+import { useAskBooksText } from '../i18n/screens/ask-books'
 import type { CheckedPassage } from '../reader/checked-source'
 import { TextOrigin } from '../reader/text-origin'
 import { useTimer } from '../timer/timer-context'
@@ -15,9 +16,6 @@ type Turn = Schemas['AskTurn']
 type Passage = Schemas['AskPassage']
 type Chats = Schemas['AskChats']
 type Open = (passage: CheckedPassage, selectedQuote: string | null) => void
-
-const pdfSourceUnavailable =
-  'Exact PDF source is unavailable for this passage. Ask again for a current native-text source.'
 
 function openingCandidate(passage: Passage): CheckedPassage | null {
   const source = passage.citation
@@ -74,14 +72,12 @@ function sentenceQuote(raw: string, source: string): string | null {
     : null
 }
 
-function problem(error: unknown): string {
-  const detail = error instanceof ApiError ? (error.body as { detail?: unknown } | null)?.detail : 0
-  return typeof detail === 'string'
-    ? detail
-    : 'That did not work. Check that the local service is running, then try again.'
-}
+type PanelError = { message: 'failed' | 'typeQuestion' } | { detail: string }
 
-const place = (p: Passage): string => `${p.title}, page ${p.page}, paragraph ${p.paragraph}`
+function problem(error: unknown): PanelError | null {
+  const detail = error instanceof ApiError ? (error.body as { detail?: unknown } | null)?.detail : 0
+  return typeof detail === 'string' ? (detail ? { detail } : null) : { message: 'failed' }
+}
 
 /** The passage as stored, with the exact words an answer rests on marked. */
 function Text({ text, quotes }: { text: string; quotes: string[] }): React.JSX.Element {
@@ -101,6 +97,9 @@ function Text({ text, quotes }: { text: string; quotes: string[] }): React.JSX.E
 }
 
 function Answer({ turn, open }: { turn: Turn; open: Open }): React.JSX.Element {
+  const text = useAskBooksText()
+  const place = (p: Passage): string =>
+    text('place', { title: p.title, page: p.page, paragraph: p.paragraph })
   const cited = new Set(turn.sentences.map((s) => s.source))
   const candidates = new Map(
     turn.passages.map((p) => [
@@ -110,16 +109,12 @@ function Answer({ turn, open }: { turn: Turn; open: Open }): React.JSX.Element {
   )
   const shown =
     turn.status === 'answered' ? turn.passages.filter((p) => cited.has(p.id)) : turn.passages
-  const heading = {
-    answered: 'Where this comes from',
-    passages: 'Best passages in your books',
-    not_in_books: 'Closest passages, which may not answer this'
-  }[turn.status]
+  const heading = text(turn.status)
   return (
     <li>
       <article aria-label={turn.question} className="flex flex-col gap-3 border-t border-line pt-4">
         <h3 className="font-semibold wrap-anywhere">{turn.question}</h3>
-        {turn.status === 'not_in_books' && <p>This is not in your books.</p>}
+        {turn.status === 'not_in_books' && <p>{text('notFound')}</p>}
         {turn.sentences.length > 0 && (
           <>
             <p className="leading-relaxed wrap-anywhere">
@@ -133,20 +128,17 @@ function Answer({ turn, open }: { turn: Turn; open: Open }): React.JSX.Element {
                       <button
                         type="button"
                         className="rounded px-1 text-sm text-accent underline"
-                        aria-label={`Open ${place(passage)}`}
+                        aria-label={text('openPlace', { place: place(passage) })}
                         onClick={() => open(candidate, sentenceQuote(s.quote, candidate.quote))}
                       >
-                        p. {passage.page}
+                        {text('shortPage', { page: passage.page })}
                       </button>
                     )}{' '}
                   </span>
                 )
               })}
             </p>
-            <p className="text-sm text-muted">
-              Written by AI ({turn.model}). The app checked that the quoted words are in your book,
-              not that the meaning is right. Read the passage before you rely on it.
-            </p>
+            <p className="text-sm text-muted">{text('aiCaveat', { model: turn.model ?? '' })}</p>
           </>
         )}
         {turn.id > 0 && turn.status === 'answered' && (
@@ -154,16 +146,11 @@ function Answer({ turn, open }: { turn: Turn; open: Open }): React.JSX.Element {
         )}
         {turn.dropped > 0 && turn.status === 'answered' && (
           <p className="text-sm text-muted">
-            {turn.dropped === 1 ? '1 sentence was' : `${turn.dropped} sentences were`} left out
-            because your books did not back {turn.dropped === 1 ? 'it' : 'them'}.
+            {turn.dropped === 1 ? text('droppedOne') : text('droppedMany', { n: turn.dropped })}
           </p>
         )}
         {turn.notice && <p className="text-sm text-muted">{turn.notice}</p>}
-        {turn.gone > 0 && (
-          <p className="text-sm text-muted">
-            Some text this used has changed or was removed from your library, so it is not shown.
-          </p>
-        )}
+        {turn.gone > 0 && <p className="text-sm text-muted">{text('gone')}</p>}
         {shown.length > 0 && (
           <section aria-label={heading} className="flex flex-col gap-2">
             <h4 className="text-sm font-semibold">{heading}</h4>
@@ -183,7 +170,7 @@ function Answer({ turn, open }: { turn: Turn; open: Open }): React.JSX.Element {
                     ) : (
                       <>
                         <span className="text-sm wrap-anywhere">{place(p)}</span>
-                        <p className="text-sm text-muted">{pdfSourceUnavailable}</p>
+                        <p className="text-sm text-muted">{text('sourceUnavailable')}</p>
                       </>
                     )}
                     <TextOrigin chunk={p} />
@@ -200,8 +187,8 @@ function Answer({ turn, open }: { turn: Turn; open: Open }): React.JSX.Element {
           </section>
         )}
         {turn.related.length > 0 && (
-          <section aria-label="Related" className="text-sm">
-            <h4 className="font-semibold">Related, not used for the answer</h4>
+          <section aria-label={text('related')} className="text-sm">
+            <h4 className="font-semibold">{text('relatedTitle')}</h4>
             <ul className="mt-1 flex flex-col gap-1">
               {turn.related.map((r) => (
                 <li key={`${r.kind}:${r.title}`} className="wrap-anywhere">
@@ -213,7 +200,7 @@ function Answer({ turn, open }: { turn: Turn; open: Open }): React.JSX.Element {
                   </Link>{' '}
                   <span className="text-muted">
                     {r.detail}
-                    {r.kind === 'headline' && ' · not checked'}
+                    {r.kind === 'headline' && ` · ${text('notChecked')}`}
                   </span>
                 </li>
               ))}
@@ -227,24 +214,26 @@ function Answer({ turn, open }: { turn: Turn; open: Open }): React.JSX.Element {
 
 /** Locked during recall, so that answers cannot be looked up; a fresh mount clears them from view. */
 export function AskPanel(): React.JSX.Element {
+  const text = useAskBooksText()
   const { annotationsLocked, privacyRevision, privacyPending, privacyUncertain } = useGate()
   const { state: timer } = useTimer()
   if (privacyPending || privacyUncertain)
     return (
       <p role="status" className="text-sm text-muted">
-        Book questions are hidden while the privacy state is unresolved.
+        {text('privacy')}
       </p>
     )
   if (annotationsLocked || (timer.status === 'expired' && timer.kind === 'focus'))
     return (
       <p role="status" className="text-sm text-muted">
-        Questions to your books open again after the recall gate.
+        {text('recall')}
       </p>
     )
   return <Ask key={privacyRevision} />
 }
 
 function Ask(): React.JSX.Element {
+  const text = useAskBooksText()
   const { requestReader, privacyRevision } = useGate()
   const input = useId()
   const [folded, setFolded] = useState(false)
@@ -253,7 +242,7 @@ function Ask(): React.JSX.Element {
   const [chats, setChats] = useState<Chats['chats']>([])
   const [busy, setBusy] = useState(false)
   const [sure, setSure] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<PanelError | null>(null)
   const alive = useRef(true)
   const chatId = turns.at(-1)?.chat_id ?? null
 
@@ -290,10 +279,10 @@ function Ask(): React.JSX.Element {
 
   const ask = (event: React.FormEvent): void => {
     event.preventDefault()
-    const text = question.trim()
-    if (text.length < 2) return setError('Type a question first.')
+    const asked = question.trim()
+    if (asked.length < 2) return setError({ message: 'typeQuestion' })
     void run(async () => {
-      const turn = await api<Turn>('POST', '/ask', { question: text, chat_id: chatId })
+      const turn = await api<Turn>('POST', '/ask', { question: asked, chat_id: chatId })
       if (!alive.current) return
       setTurns((old) => [...old, turn])
       setQuestion('')
@@ -328,16 +317,16 @@ function Ask(): React.JSX.Element {
     return (
       <div>
         <Button onClick={() => setFolded(false)}>
-          {turns.length > 0 ? 'Back to your answer' : 'Ask your books'}
+          {text(turns.length > 0 ? 'back' : 'title')}
         </Button>
       </div>
     )
   return (
     <Card className="flex max-w-3xl flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">Ask your books</h2>
+        <h2 className="text-lg font-semibold">{text('title')}</h2>
         <Button variant="ghost" onClick={() => setFolded(true)}>
-          Hide
+          {text('closer')}
         </Button>
       </div>
       {turns.length > 0 && (
@@ -350,7 +339,7 @@ function Ask(): React.JSX.Element {
       <form onSubmit={ask} className="flex flex-wrap items-end gap-2">
         <div className="min-w-60 flex-1">
           <label htmlFor={input} className="text-sm font-semibold">
-            {chatId ? 'Ask a follow-up' : 'Your question'}
+            {text(chatId ? 'followUp' : 'question')}
           </label>
           <input
             id={input}
@@ -361,32 +350,29 @@ function Ask(): React.JSX.Element {
           />
         </div>
         <Button type="submit" variant="primary" disabled={busy}>
-          Ask
+          {text('ask')}
         </Button>
         {chatId && (
           <Button disabled={busy} onClick={() => setTurns([])}>
-            New question
+            {text('newQuestion')}
           </Button>
         )}
       </form>
-      <p className="text-sm text-muted">
-        Searches the text of every book in your library. If you turned on study AI in Settings, the
-        question and the passages found are sent to that AI to word an answer.
-      </p>
+      <p className="text-sm text-muted">{text('intro')}</p>
       {busy && (
         <p role="status" className="text-sm">
-          Looking in your books. With AI on this can take a minute.
+          {text('busy')}
         </p>
       )}
       {error && (
         <p role="alert" className="text-sm text-danger">
-          {error}
+          {'detail' in error ? error.detail : text(error.message)}
         </p>
       )}
       {chats.length > 0 && (
         <details>
           <summary className="cursor-pointer text-sm font-semibold">
-            Earlier questions ({chats.length})
+            {text('earlier', { n: chats.length })}
           </summary>
           <ul className="mt-2 flex flex-col gap-1">
             {chats.map((chat) => (
@@ -402,25 +388,25 @@ function Ask(): React.JSX.Element {
                 <Button
                   variant="ghost"
                   disabled={busy}
-                  aria-label={`Delete “${chat.title}”`}
+                  aria-label={text('deleteTitle', { title: chat.title })}
                   onClick={() => void remove(chat.chat_id)}
                 >
-                  Delete
+                  {text('delete')}
                 </Button>
               </li>
             ))}
           </ul>
           {sure ? (
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <span className="text-sm">Delete every question and answer?</span>
+              <span className="text-sm">{text('deleteConfirm')}</span>
               <Button variant="danger" disabled={busy} onClick={() => void remove()}>
-                Yes, delete all
+                {text('yesDeleteAll')}
               </Button>
-              <Button onClick={() => setSure(false)}>Keep</Button>
+              <Button onClick={() => setSure(false)}>{text('keep')}</Button>
             </div>
           ) : (
             <Button className="mt-2" variant="ghost" disabled={busy} onClick={() => setSure(true)}>
-              Delete all
+              {text('deleteAll')}
             </Button>
           )}
         </details>
