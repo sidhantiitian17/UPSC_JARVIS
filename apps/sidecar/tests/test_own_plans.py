@@ -108,12 +108,13 @@ def test_taking_the_switch_file_away_stops_a_connected_plan(app, tmp_path):
 def test_connecting_asks_only_for_version_and_sign_in(app, program, monkeypatch):
     monkeypatch.setenv("PATH", str(program.home))
     shown = app.plan(program.plan)
-    assert shown["found"] == str(program.path) and shown["path"] is None and program.started == []
+    # Windows gives the found file the ending from PATHEXT (.CMD), so only the letter case may differ.
+    assert os.path.normcase(shown["found"]) == os.path.normcase(program.path)
+    assert shown["path"] is None and program.started == []
     app.connect(program)
     now = app.plan(program.plan)
-    assert (now["path"], now["version"], now["login"], now["problem"]) == (
-        str(program.path), "9.8.7", "plan", None,
-    )  # fmt: skip
+    assert os.path.normcase(now["path"]) == os.path.normcase(program.path)
+    assert (now["version"], now["login"], now["problem"]) == ("9.8.7", "plan", None)
     plan = plans.PLANS[program.plan]
     assert [s["args"] for s in program.started] == [list(plan.version_args), list(plan.status_args)]
     assert "owner@example.test" not in app.setting(plans.SETTING)
