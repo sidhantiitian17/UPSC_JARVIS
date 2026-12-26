@@ -191,11 +191,7 @@ function StudyWeb(): React.JSX.Element {
         )}
       </FullPageBar>
       <div className="flex flex-wrap items-center gap-3">
-        <Button
-          disabled={active}
-          title={t('adTitle')}
-          onClick={() => setPauseAds(!pauseAds)}
-        >
+        <Button disabled={active} title={t('adTitle')} onClick={() => setPauseAds(!pauseAds)}>
           {pauseAds ? t('adsAllowed') : t('adsBlocked')}
         </Button>
         {time &&
@@ -204,16 +200,16 @@ function StudyWeb(): React.JSX.Element {
               {t('endBreak', { time: clock(time.remaining) })}
             </Button>
           ) : time.cooldown > 0 ? (
-            <span className="text-sm text-muted">{t('cooldown', { time: clock(time.cooldown) })}</span>
+            <span className="text-sm text-muted">
+              {t('cooldown', { time: clock(time.cooldown) })}
+            </span>
           ) : (
             <Button disabled={active} onClick={() => void syncBreak('start')}>
               {t('break')}
             </Button>
           ))}
         <span className="text-sm text-muted">
-          {time?.remaining
-            ? t('freeBrowsing')
-            : t('breakCost')}
+          {time?.remaining ? t('freeBrowsing') : t('breakCost')}
         </span>
       </div>
       <p role="status" className="text-sm text-muted">
@@ -232,9 +228,7 @@ function StudyWeb(): React.JSX.Element {
         {!active && (
           <div data-testid="empty-state" className="p-6 text-center">
             <h2 className="font-semibold">{t('noPage')}</h2>
-            <p className="mt-2 text-sm text-muted">
-              {t('emptyPage')}
-            </p>
+            <p className="mt-2 text-sm text-muted">{t('emptyPage')}</p>
           </div>
         )}
       </div>
@@ -249,7 +243,16 @@ function PlayerTab({ source }: { source: PlayerSource }): React.JSX.Element {
   const pane = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<PlayerResult[]>([])
-  const [message, setMessage] = useState<'' | 'playerDisplay' | 'playerOpening' | 'playerSearching' | 'playerUnavailable' | 'playerLocked' | 'playerEmpty' | 'playerFailed'>('')
+  const [message, setMessage] = useState<
+    | ''
+    | 'playerDisplay'
+    | 'playerOpening'
+    | 'playerSearching'
+    | 'playerUnavailable'
+    | 'playerLocked'
+    | 'playerEmpty'
+    | 'playerFailed'
+  >('')
   const [busy, setBusy] = useState(false)
   const [opened, setOpened] = useState(false)
   const full = useFullPage(opened, api?.onEscape, api?.onFullscreenToggle)
@@ -282,9 +285,7 @@ function PlayerTab({ source }: { source: PlayerSource }): React.JSX.Element {
       if (item) {
         const state = await api.open(source, item.videoId)
         setOpened(!!state)
-        setMessage(
-          !state ? 'playerUnavailable' : state.locked ? 'playerLocked' : ''
-        )
+        setMessage(!state ? 'playerUnavailable' : state.locked ? 'playerLocked' : '')
       } else {
         const items = await api.search(source, query)
         setResults(items)
@@ -348,11 +349,7 @@ function PlayerTab({ source }: { source: PlayerSource }): React.JSX.Element {
               : 'grid h-[calc(100vh-320px)] min-h-48 place-items-center break-words [overflow-wrap:anywhere] rounded-lg border border-line bg-surface-2 text-sm text-muted'
           }
         >
-          {full.active
-            ? t('fullLoading')
-            : lecture
-              ? t('chooseLecture')
-              : t('chooseSong')}
+          {full.active ? t('fullLoading') : lecture ? t('chooseLecture') : t('chooseSong')}
         </div>
         {lecture && <LecturePanel />}
       </div>

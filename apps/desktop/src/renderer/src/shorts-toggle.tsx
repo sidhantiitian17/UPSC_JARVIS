@@ -46,7 +46,9 @@ export function ShortsToggle({
         />
         YouTube Shorts
       </label>
-      <span className="text-muted">{failed ? t('shortsUnavailable') : enabled ? t('shortsOn') : t('shortsOff')}</span>
+      <span className="text-muted">
+        {failed ? t('shortsUnavailable') : enabled ? t('shortsOn') : t('shortsOff')}
+      </span>
     </div>
   )
 }

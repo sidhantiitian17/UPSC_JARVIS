@@ -6,14 +6,22 @@ import { LocaleProvider } from '../i18n/locale-context'
 const flags = vi.hoisted(() => ({ gateLocked: false, timerExpired: false }))
 vi.mock('../gate/gate-host', async (load) => {
   const actual = await load<typeof import('../gate/gate-host')>()
-  return { ...actual, useGate: () => ({ ...actual.useGate(), annotationsLocked: flags.gateLocked }) }
+  return {
+    ...actual,
+    useGate: () => ({ ...actual.useGate(), annotationsLocked: flags.gateLocked })
+  }
 })
 vi.mock('../timer/timer-context', async (load) => {
   const actual = await load<typeof import('../timer/timer-context')>()
-  return { ...actual, useTimer: () => {
-    const timer = actual.useTimer()
-    return flags.timerExpired ? { ...timer, state: { status: 'expired', kind: 'break', totalMs: 1000, focusedMs: 0 } } : timer
-  } }
+  return {
+    ...actual,
+    useTimer: () => {
+      const timer = actual.useTimer()
+      return flags.timerExpired
+        ? { ...timer, state: { status: 'expired', kind: 'break', totalMs: 1000, focusedMs: 0 } }
+        : timer
+    }
+  }
 })
 
 afterEach(() => {
@@ -40,8 +48,12 @@ async function openPage(): Promise<{
 }> {
   const resize = vi.fn().mockResolvedValue(undefined)
   const open = vi.fn().mockResolvedValue({ kind: 'opened' })
-  const close = vi.fn().mockResolvedValue(undefined)
-  const page = { escape: (): void => undefined, shorts: (): void => undefined, f11: (): void => undefined }
+  const close = vi.fn()
+  const page = {
+    escape: (): void => undefined,
+    shorts: (): void => undefined,
+    f11: (): void => undefined
+  }
   const onShorts = (tell: () => void): (() => void) => {
     page.shorts = tell
     return () => undefined
@@ -59,7 +71,19 @@ async function openPage(): Promise<{
     cooldown: 0
   })
   vi.stubGlobal('jarvis', {
-    ext: { 'focus-browser': { open, resize, close, onShorts, onEscape, onFullscreenToggle, breakTime } }
+    ext: {
+      'focus-browser': {
+        open,
+        resize,
+        close: async (): Promise<void> => {
+          close()
+        },
+        onShorts,
+        onEscape,
+        onFullscreenToggle,
+        breakTime
+      }
+    }
   })
   vi.stubGlobal('innerWidth', 1000)
   vi.stubGlobal('innerHeight', 800)
@@ -70,7 +94,9 @@ async function openPage(): Promise<{
     value: (x: number, y: number) => hit(x, y)
   })
   const pageView = (locale: 'en' | 'hi'): React.JSX.Element => (
-    <LocaleProvider locale={locale}><BrowserScreen /></LocaleProvider>
+    <LocaleProvider locale={locale}>
+      <BrowserScreen />
+    </LocaleProvider>
   )
   const { unmount, rerender } = render(pageView('en'))
   fireEvent.change(screen.getByLabelText('Study URL'), { target: { value: 'https://upsc.gov.in' } })
@@ -79,7 +105,15 @@ async function openPage(): Promise<{
   await waitFor(() =>
     expect(resize).toHaveBeenLastCalledWith({ x: 100, y: 200, width: 800, height: 500 })
   )
-  return { open, resize, page, close, unmount, refresh: (locale = 'en') => rerender(pageView(locale)), cover: (at) => (hit = at) }
+  return {
+    open,
+    resize,
+    page,
+    close,
+    unmount,
+    refresh: (locale = 'en') => rerender(pageView(locale)),
+    cover: (at) => (hit = at)
+  }
 }
 
 it('hides the page while a gate or dialog covers it and shows it again after', async () => {
@@ -180,7 +214,6 @@ it('shows an open lecture in full screen', async () => {
   expect(wayBack()).toBeInTheDocument()
 })
 
-
 it('toggles only the open pane on app or guest F11 and ignores held-key repeats', async () => {
   const { open, page } = await openPage()
   const pane = screen.getByTestId('page-pane')
@@ -222,7 +255,6 @@ it('exits and refuses fullscreen when a gate locks the background or a break exp
   expect(open).toHaveBeenCalledTimes(1)
 })
 
-
 it('keeps the full pane and URL across EN–HI–EN without reopening or closing', async () => {
   const { open, close, refresh } = await openPage()
   const pane = screen.getByTestId('page-pane')
@@ -230,7 +262,9 @@ it('keeps the full pane and URL across EN–HI–EN without reopening or closing
   expect(pane).toHaveClass('fixed')
   const closes = close.mock.calls.length
   refresh('hi')
-  expect(screen.getByRole('region', { name: 'पूर्ण स्क्रीन' })).toHaveTextContent('https://upsc.gov.in')
+  expect(screen.getByRole('region', { name: 'पूर्ण स्क्रीन' })).toHaveTextContent(
+    'https://upsc.gov.in'
+  )
   expect(screen.getByRole('button', { name: 'पूर्ण स्क्रीन से बाहर (Esc)' })).toBeVisible()
   expect(screen.getByLabelText('अध्ययन URL')).toHaveValue('https://upsc.gov.in')
   expect(screen.getByTestId('page-pane')).toBe(pane)
