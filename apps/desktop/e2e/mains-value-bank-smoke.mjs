@@ -63,7 +63,12 @@ export async function mainsValueBankSmoke(win, document, check, studyReceipts) {
   await bank.getByRole('button', { name: 'Close value-addition bank' }).click()
   await bank.getByRole('button', { name: 'Open value-addition bank' }).click()
   const entryRow = bank.locator(`[data-value-entry-id="${entry.id}"]`)
-  const reviewButton = entryRow.getByRole('button', { name: 'Review source', exact: true })
+  // The contextual accessible names deliberately identify the specific saved row.
+  const entryLabel = `1: ${entry.document_title} page ${entry.page}`
+  const reviewButton = entryRow.getByRole('button', {
+    name: `Review source for entry ${entryLabel}`,
+    exact: true
+  })
   await reviewButton.waitFor()
   check(
     'native value-bank reopened list does not reveal text or private note',
@@ -98,7 +103,7 @@ export async function mainsValueBankSmoke(win, document, check, studyReceipts) {
   )
   // Preserve original smoke's subsequent draft and backup assertions.
   await answer.fill(originalDraft)
-  await entryRow.getByRole('button', { name: 'Delete entry', exact: true }).click()
+  await entryRow.getByRole('button', { name: `Delete entry ${entryLabel}`, exact: true }).click()
   const beforeDelete = await get(bankPath)
   check(
     'native value-bank deletion requires separate confirmation',
