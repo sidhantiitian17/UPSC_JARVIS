@@ -262,6 +262,11 @@ def why_not(plan: Plan, saved: Saved | None) -> str | None:
 # --- Finding and asking the program ---------------------------------------------------------------
 
 
+def _on_network(text: str) -> bool:
+    """A Windows path to another computer or device; even a look at one signs in there."""
+    return text.replace("/", "\\").startswith("\\\\")
+
+
 def find(plan: Plan) -> Path | None:
     """PATH first, then the usual install folders; an app started from the desktop may lack them."""
     home = Path.home()
@@ -272,6 +277,8 @@ def find(plan: Plan) -> Path | None:
         extra += [Path("/usr/local/bin"), Path("/opt/homebrew/bin")]
     listed = [p for p in os.environ.get("PATH", "").split(os.pathsep) if p and Path(p).is_absolute()]
     for folder in [*listed, *map(str, extra)]:
+        if _on_network(folder):
+            continue
         found = shutil.which(plan.names[0], path=folder)
         # Windows may look in the current folder first; only the folder asked about counts.
         if found and Path(found).parent == Path(folder) and Path(found).name.lower() in plan.names:
@@ -280,6 +287,8 @@ def find(plan: Plan) -> Path | None:
 
 
 def checked_path(plan: Plan, text: str) -> Path:
+    if _on_network(text):
+        raise PlanError(f"{plan.program} must be on this computer, not in a network folder.")
     path = Path(text)
     if not path.is_absolute() or path.name.lower() not in plan.names or not path.is_file():
         raise PlanError(f"That is not {plan.program}. Choose the program named {plan.names[0]}.")
@@ -457,6 +466,9 @@ CODEX_OFF = (
     "tool_suggest",
     "view_image",
 )
+# Asked off as well, but not relied on: Codex 0.180.0 lists it as on whatever it is told. It offers no
+# command once shell_tool is off, which must read as off above.
+CODEX_ALSO_OFF = ("unified_exec",)
 
 
 def _features(argv: list[str], room: Path) -> dict[str, bool]:
@@ -481,7 +493,7 @@ def _prepare(plan: Plan, path: Path, room: Path, system: str, talk: str, model: 
         ], talk  # fmt: skip
     (room / "rules.txt").write_text(system, encoding="utf-8")
     known = _features([exe, "features", "list"], room)
-    off = [word for name in CODEX_OFF if name in known for word in ("--disable", name)]
+    off = [word for name in (*CODEX_OFF, *CODEX_ALSO_OFF) if name in known for word in ("--disable", name)]
     now = _features([exe, *off, "features", "list"], room)
     if any(now.get(name, name in CODEX_MUST_KNOW) for name in CODEX_OFF):
         raise _unsafe("this version keeps tools on")

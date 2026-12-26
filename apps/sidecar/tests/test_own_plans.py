@@ -250,6 +250,16 @@ def test_codex_is_not_asked_when_a_tool_cannot_be_switched_off(app, tmp_path, mo
     assert "tools of its own" in app.chat("hello")["notice"] and codex.asked == []
 
 
+def test_codex_is_told_to_leave_its_command_sessions_off(app, tmp_path):
+    codex = Program(tmp_path, "chatgpt")
+    codex.set(say("ok"))
+    app.use(codex)
+    assert app.chat("hello")["source"] == "ai"  # it lists them as on, but shell_tool is off
+    args = codex.asked[0]["args"]
+    off = {args[i + 1] for i, word in enumerate(args) if word == "--disable"}
+    assert {"shell_tool", "unified_exec"} <= off
+
+
 def test_a_reply_in_a_code_fence_is_read_and_a_wrong_one_gets_one_more_try(app, program):
     program.set("Sure! Here it is", f"```json\n{say('second')}\n```")
     app.use(program)
@@ -352,6 +362,35 @@ def test_a_program_that_is_gone_or_silent_is_no_answer(app, program):
     app.use(program)
     os.remove(program.path)
     assert "did not answer" in app.chat("hello")["notice"]
+
+
+# --- Never from another computer ------------------------------------------------------------------
+
+NETWORK = [
+    r"\\server\share\claude.exe",
+    "//server/share/claude",
+    r"\\?\UNC\server\share\claude.exe",
+    r"\/server\share\claude",
+]
+
+
+@pytest.mark.parametrize("path", NETWORK)
+def test_a_program_in_a_network_folder_is_refused_without_a_look_at_it(app, monkeypatch, path):
+    looked = []
+    monkeypatch.setattr(Path, "is_file", lambda self: looked.append(self) or True)
+    with pytest.raises(plans.PlanError, match="on this computer"):
+        plans.checked_path(plans.PLANS["claude"], path)
+    assert looked == []  # looking would already sign Windows in to that server
+
+
+def test_a_network_folder_is_never_searched_for_the_program(app, monkeypatch):
+    asked = []
+    monkeypatch.setattr(plans.shutil, "which", lambda name, path: asked.append(path))
+    local = "C:\\tools" if plans.WINDOWS else "/tools"
+    monkeypatch.setenv("PATH", os.pathsep.join(["//server/share", local]))
+    monkeypatch.setenv("APPDATA", r"\\server\profiles\me")
+    assert plans.find(plans.PLANS["claude"]) is None
+    assert local in asked and not [p for p in asked if p.startswith(("//", "\\\\"))]
 
 
 # --- Only when asked ------------------------------------------------------------------------------
