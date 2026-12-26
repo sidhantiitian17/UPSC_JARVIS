@@ -9056,6 +9056,265 @@
         "title": "DoomscrollOut",
         "type": "object"
       },
+      "DoubtAnswer": {
+        "properties": {
+          "hinglish": {
+            "description": "One for each sentence of the turn; null keeps the original",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Hinglish",
+            "type": "array"
+          },
+          "hinglish_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hinglish Model"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why some or all sentences stay as they are",
+            "title": "Notice"
+          },
+          "terms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Terms",
+            "type": "array"
+          },
+          "turn": {
+            "$ref": "#/components/schemas/AskTurn"
+          }
+        },
+        "required": [
+          "turn",
+          "hinglish",
+          "hinglish_model",
+          "terms",
+          "notice"
+        ],
+        "title": "DoubtAnswer",
+        "type": "object"
+      },
+      "DoubtAnswerIn": {
+        "additionalProperties": false,
+        "properties": {
+          "chat_id": {
+            "title": "Chat Id",
+            "type": "null"
+          },
+          "question": {
+            "maxLength": 500,
+            "minLength": 2,
+            "title": "Question",
+            "type": "string"
+          },
+          "terms": {
+            "anyOf": [
+              {
+                "items": {
+                  "pattern": "^[A-Za-z][A-Za-z0-9 '-]{1,39}$",
+                  "type": "string"
+                },
+                "maxItems": 6,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The English words of the hint. Leave out when no hint was asked for.",
+            "title": "Terms"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "DoubtAnswerIn",
+        "type": "object"
+      },
+      "DoubtHint": {
+        "properties": {
+          "kind": {
+            "description": "book: made by code from the passage",
+            "enum": [
+              "ai",
+              "book",
+              "none"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why there is no AI hint or no search in English",
+            "title": "Notice"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DoubtPlace"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "found",
+              "weak",
+              "none"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "terms": {
+            "description": "English words the books were searched for as well",
+            "items": {
+              "type": "string"
+            },
+            "title": "Terms",
+            "type": "array"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The AI hint, or a line of the book with its new words left blank",
+            "title": "Text"
+          }
+        },
+        "required": [
+          "status",
+          "kind",
+          "text",
+          "place",
+          "terms",
+          "notice",
+          "model"
+        ],
+        "title": "DoubtHint",
+        "type": "object"
+      },
+      "DoubtIn": {
+        "additionalProperties": false,
+        "properties": {
+          "chat_id": {
+            "title": "Chat Id",
+            "type": "null"
+          },
+          "question": {
+            "maxLength": 500,
+            "minLength": 2,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "DoubtIn",
+        "type": "object"
+      },
+      "DoubtPlace": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "paragraph": {
+            "title": "Paragraph",
+            "type": "integer"
+          },
+          "text_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ocr",
+                  "owner"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Source"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "title",
+          "page",
+          "paragraph"
+        ],
+        "title": "DoubtPlace",
+        "type": "object"
+      },
       "DraftDay": {
         "properties": {
           "capacity_minutes": {
@@ -45565,6 +45824,88 @@
         "summary": "Today",
         "tags": [
           "coverage"
+        ]
+      }
+    },
+    "/doubt/answer": {
+      "post": {
+        "operationId": "doubt_answer_doubt_answer_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DoubtAnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoubtAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Doubt Answer",
+        "tags": [
+          "doubt"
+        ]
+      }
+    },
+    "/doubt/hint": {
+      "post": {
+        "operationId": "doubt_hint_doubt_hint_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DoubtIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoubtHint"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Doubt Hint",
+        "tags": [
+          "doubt"
         ]
       }
     },
