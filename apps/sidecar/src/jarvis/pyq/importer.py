@@ -25,17 +25,31 @@ _LETTERS = ("a", "b", "c", "d")
 
 def parse_paper(text: str) -> tuple[dict, list[dict]]:
     """Frontmatter dict and the list of question dicts of one paper file."""
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
     if not text.startswith("---\n"):
         raise PyqError("Not a PYQ dataset file (no frontmatter).")
-    end = text.index("\n---\n", 4)
-    meta = yaml.safe_load(text[4:end]) or {}
+    try:
+        end = text.index("\n---\n", 4)
+    except ValueError:
+        raise PyqError("Not a PYQ dataset file (frontmatter is not closed).") from None
+    try:
+        meta = yaml.safe_load(text[4:end]) or {}
+    except yaml.YAMLError:
+        raise PyqError("Not a PYQ dataset file (frontmatter is not readable).") from None
+    if not isinstance(meta, dict):
+        raise PyqError("Not a PYQ dataset file (frontmatter must be a mapping).")
     body = text[end + 5 :]
     questions: list[dict] = []
     for block in _Q_SPLIT.split(body)[1:]:
         ym = _YAML_BLOCK.search(block)
         if not ym:
             continue
-        q = yaml.safe_load(ym.group(1)) or {}
+        try:
+            q = yaml.safe_load(ym.group(1)) or {}
+        except yaml.YAMLError:
+            raise PyqError("A question block is not readable.") from None
+        if not isinstance(q, dict):
+            raise PyqError("A question block must be a mapping.")
         rest = block[ym.end() :]
         raw = _RAW_BLOCK.search(rest)
         head = rest[: raw.start()] if raw else rest
@@ -47,6 +61,10 @@ def parse_paper(text: str) -> tuple[dict, list[dict]]:
         for line in text_part.splitlines():
             om = _OPTION.match(line)
             if om:
+                # Options are stored by position, so a repeated or out-of-order
+                # label would silently remap them against the answer letter.
+                if len(options) >= 4 or om.group(1) != _LETTERS[len(options)]:
+                    raise PyqError("Question options must be labelled (a), (b), (c), (d) in order.")
                 in_options = True
                 options.append(om.group(2).strip())
             elif in_options:

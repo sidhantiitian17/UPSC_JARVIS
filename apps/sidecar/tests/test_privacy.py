@@ -238,3 +238,19 @@ def test_review_authority_settings_follow_deletion(client, category):
         ).fetchone()[0]
         == 0
     )
+
+
+def test_wrong_question_report_is_counted_and_cleared_with_platform_reports(client):
+    conn = conn_of(client)
+    seed_everything(conn)
+    qid = conn.execute("select id from question").fetchone()[0]
+    conn.execute("update question set status='reported' where id=?", (qid,))
+    conn.execute(
+        "insert into question_report(question_id,reason,created_at) values (?,?,?)",
+        (qid, "private reason marker", "2026-12-25"),
+    )
+    cats = {c["id"]: c for c in summary(conn, "/d", None, None)["categories"]}
+    assert cats["platform_reports"]["count"] == 1
+    delete_category(conn, "platform_reports")
+    assert counts(conn, "question_report")["question_report"] == 0
+    assert conn.execute("select status from question where id=?", (qid,)).fetchone()[0] == "active"

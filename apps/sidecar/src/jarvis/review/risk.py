@@ -11,7 +11,7 @@ from datetime import datetime
 from fsrs import Card, Scheduler
 
 from jarvis.pyq.review_binding import bound_source
-from jarvis.review.fsrs_service import REVIEW_EVIDENCE, _manual_source_valid, _utc
+from jarvis.review.fsrs_service import REVIEW_EVIDENCE, _instant, _manual_source_valid, _utc
 from jarvis.review.personal import scheduler
 
 
@@ -52,7 +52,8 @@ def risk_snapshot(conn: sqlite3.Connection, now: datetime | None = None) -> dict
         if row["source"] == "pyq" and bound_source(conn, row["question_id"]) is None:
             continue
         node_id = row["subject_id"] if row["subject_id"] in nodes else None
-        groups[node_id].append((_estimate(curve, row["state_json"], at), row["due"] <= at.isoformat()))
+        due_at = _instant(row["due"])
+        groups[node_id].append((_estimate(curve, row["state_json"], at), due_at is not None and due_at <= at))
     target = curve.desired_retention
     result = []
     for node_id, cards in groups.items():

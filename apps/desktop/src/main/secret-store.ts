@@ -33,7 +33,11 @@ export function createSecretStore({
     try {
       if (!existsSync(file)) return {}
       const raw = JSON.parse(readFileSync(file, 'utf-8'))
-      return raw && typeof raw.items === 'object' && raw.items ? (raw.items as Items) : {}
+      if (!raw || typeof raw.items !== 'object' || !raw.items || Array.isArray(raw.items))
+        return {}
+      return Object.fromEntries(
+        Object.entries(raw.items).filter(([, value]) => typeof value === 'string')
+      ) as Items
     } catch {
       return {}
     }

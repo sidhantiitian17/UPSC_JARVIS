@@ -182,6 +182,9 @@ def start_draft(state: AppState, body: OpinionDraftIn) -> OpinionDraft:
             note = error.message
     with state.lock:
         with transaction(state.conn):
+            # The model call above is slow; another draft may have filled the cap meanwhile.
+            if state.conn.execute("select count(*) from interview_opinion_draft").fetchone()[0] >= MAX_DRAFTS:
+                raise DraftConflict(f"You have {MAX_DRAFTS} drafts. Delete one first.")
             draft_id = state.conn.execute(
                 "insert into interview_opinion_draft(headlines_json,draft_json,model,created_at) "
                 "values (?,?,?,?)",

@@ -51,10 +51,46 @@ type Method = {
   run: (services: ModServices, params: Record<string, unknown>) => unknown
 }
 
+/** A lone surrogate cannot be sent to the sidecar as UTF-8 JSON. */
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
+
 function text(value: unknown, max: number, label: string): string {
-  if (typeof value !== 'string' || !value.trim() || value.length > max)
+  if (
+    typeof value !== 'string' ||
+    !value.trim() ||
+    value.length > max ||
+    LONE_SURROGATE.test(value)
+  )
     throw new Refused('invalid', `${label} must be text of 1 to ${max} characters.`)
   return value
+}
+
+const MAX_DEPTH = 100
+
+/**
+ * Whether a value can be saved and served back: no lone surrogates, no
+ * NaN/Infinity (JSON would turn them into null and delete the key), and
+ * nesting the sidecar reply can hold. Iterative, so deep values are safe.
+ */
+function servable(value: unknown): boolean {
+  const stack: [unknown, number][] = [[value, 0]]
+  while (stack.length) {
+    const [item, depth] = stack.pop()!
+    if (depth > MAX_DEPTH) return false
+    if (typeof item === 'string') {
+      if (LONE_SURROGATE.test(item)) return false
+    } else if (typeof item === 'number') {
+      if (!Number.isFinite(item)) return false
+    } else if (Array.isArray(item)) {
+      for (const child of item) stack.push([child, depth + 1])
+    } else if (item && typeof item === 'object') {
+      for (const [key, child] of Object.entries(item)) {
+        if (LONE_SURROGATE.test(key)) return false
+        stack.push([child, depth + 1])
+      }
+    }
+  }
+  return true
 }
 
 const METHODS: Record<string, Method> = {
@@ -95,7 +131,7 @@ const METHODS: Record<string, Method> = {
       } catch {
         /* cyclic or otherwise not JSON */
       }
-      if (json === undefined || json.length > MAX_VALUE)
+      if (json === undefined || json.length > MAX_VALUE || !servable(value))
         throw new Refused('invalid', 'The value must be plain JSON of at most 64 KB.')
       await s.storageSet(name, JSON.parse(json))
       return null
@@ -183,7 +219,14 @@ export class ModBridge {
       case 'error': {
         const reason =
           typeof message.message === 'string' && message.message
-            ? message.message.slice(0, 500)
+            ? // Slicing can split a surrogate pair; a lone surrogate cannot be
+              // reported to the sidecar as UTF-8 JSON.
+              message.message
+                .slice(0, 500)
+                .replace(
+                  /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g,
+                  '�'
+                )
             : 'The mod reported an unknown error.'
         // A mod that fails before it is ready has nothing useful on screen.
         if (message.fatal === true || !this.started) this.fatal(reason)

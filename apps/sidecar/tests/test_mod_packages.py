@@ -345,3 +345,54 @@ def test_data_saved_before_versions_had_their_own_file_is_kept(client, tmp_path)
     drop(tmp_path, code="jarvis.start(() => 2)", version="1.1.0")
     enable(client, install(client), ["storage"])
     assert client.get(url).json()["values"] == {"notes": ["kept"], "more": 1}
+def test_null_byte_in_mod_id_or_folder_path_is_refused_not_a_crash(tmp_path):
+    store = packages.ModStore(tmp_path)
+    with pytest.raises(packages.ModError) as refused:
+        store.install("drop", "a\x00b")
+    assert refused.value.status == 422
+    with pytest.raises(packages.ModError) as refused:
+        store.install_folder("/tmp/a\x00b")
+    assert refused.value.status == 422
+
+
+def test_drop_folder_with_a_non_utf8_name_is_listed_not_a_crash(tmp_path):
+    drop_dir = tmp_path / "mods" / "drop"
+    drop_dir.mkdir(parents=True)
+    try:
+        os.mkdir(os.path.join(os.fsencode(drop_dir), b"bad\xffname"))
+    except OSError:
+        pytest.skip("non-UTF-8 folder names unavailable")
+    view = packages.ModStore(tmp_path).view()
+    draft = next(d for d in view.drafts if d.source == "drop")
+    assert draft.status == "invalid" and draft.error
+    # The whole list must still be sendable as UTF-8 JSON.
+    view.model_dump_json().encode("utf-8")
+
+
+def test_storage_that_cannot_be_served_is_refused_or_read_as_empty(tmp_path):
+    drop(tmp_path)
+    store = packages.ModStore(tmp_path)
+    store.install("drop", "focus-band")
+    store.enable("focus-band", store.view().mods[0].digest, ["storage"])
+    assert store.store("focus-band", "a", 1) == {"a": 1}
+    # A value with a lone surrogate (a JS string can hold one) cannot be sent back as
+    # UTF-8 JSON, so saving it must be refused and leave the old values alone.
+    with pytest.raises(packages.ModError) as refused:
+        store.store("focus-band", "b", "bad\ud800")
+    assert refused.value.status == 422
+    assert store.storage("focus-band") == {"a": 1}
+    deep = 1
+    for _ in range(150):
+        deep = [deep]
+    with pytest.raises(packages.ModError):
+        store.store("focus-band", "b", deep)
+    # A saved file that already holds such values (edited, or from another writer)
+    # reads as empty like other unreadable storage, instead of breaking every read.
+    # Storage is versioned per digest on this base; corrupt the file actually read.
+    data_files = list((tmp_path / "mods" / "data").glob("focus-band*.json"))
+    assert data_files
+    for raw in (r'{"k":"bad\ud800"}', r'{"bad\ud800":1}', '{"k":' + "[" * 500 + "1" + "]" * 500 + "}"):
+        for data in data_files:
+            data.write_text(raw, encoding="utf-8")
+        assert store.storage("focus-band") == {}
+    assert store.store("focus-band", "a", 2) == {"a": 2}

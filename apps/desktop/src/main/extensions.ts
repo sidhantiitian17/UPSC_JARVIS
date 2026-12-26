@@ -66,7 +66,15 @@ export function startMainExtensions(
         api: deps.api
       })
     } catch (error) {
-      undo.forEach((step) => step())
+      // One undo step failing must not leave the rest registered, skip the
+      // report, or stop the extensions after this one from starting.
+      for (const step of undo) {
+        try {
+          step()
+        } catch {
+          /* keep undoing the rest */
+        }
+      }
       deps.onError(path, error)
     }
   }

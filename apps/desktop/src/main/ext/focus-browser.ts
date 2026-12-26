@@ -51,8 +51,16 @@ const start: MainExtension = ({ handle, send }) => {
   function finish(): void {
     if (!owner) return
     clearInterval(timer)
-    close(owner)
+    const window = owner
+    close(window)
     owner = undefined
+    // Tell the renderer at once: polling for remaining to reach zero would
+    // also reset a page the user reopened just after the break ended.
+    try {
+      send(window, 'break-ended')
+    } catch {
+      // The window may no longer show the app page; the break is still over.
+    }
     if (Date.now() < deadline) {
       // Early return shortens the reservation. A failed write keeps the full cost.
       try {

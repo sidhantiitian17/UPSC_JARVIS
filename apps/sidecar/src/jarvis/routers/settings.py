@@ -90,6 +90,21 @@ class SettingsIn(BaseModel):
     sleep_start: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     sleep_end: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
 
+    @field_validator("exam_target")
+    @classmethod
+    def _trimmed_target(cls, v: str | None) -> str | None:
+        if v is not None:
+            v = v.strip()
+            if not v:
+                raise ValueError("exam target must not be blank")
+        return v
+
+    @field_validator("exam_date", mode="before")
+    @classmethod
+    def _blank_date_clears(cls, v: object) -> object:
+        # The settings date input sends "" when cleared; that means "no date", not an error.
+        return None if v == "" else v
+
     @field_validator("exam_date")
     @classmethod
     def _real_date(cls, v: str | None) -> str | None:
@@ -195,19 +210,30 @@ def build_router(state: AppState) -> APIRouter:
     @router.put("/settings", response_model=SettingsOut)
     def put_settings(body: SettingsIn) -> SettingsOut:
         with state.lock:
+            # Validate every folder before writing any: the connection autocommits, so
+            # writing the first folder and then rejecting the second would persist half
+            # of a rejected update.
+            folders: dict[str, str] = {}
             for key in FOLDER_KEYS:
                 if key not in body.model_fields_set:
                     continue
                 value = getattr(body, key)
                 if value is None:
                     continue
+                if not value.strip():
+                    # Path("") is ".", so a blank value would silently save the working directory.
+                    raise HTTPException(status_code=422, detail=f"{key}: folder does not exist")
                 folder = Path(value).expanduser()
                 if not folder.is_dir():
                     raise HTTPException(status_code=422, detail=f"{key}: folder does not exist")
-                chosen = str(folder.resolve())
-                if key == "library_path" and chosen != watched_folder(state.conn):
+                folders[key] = str(folder.resolve())
+            for key, resolved in folders.items():
+                if key == "library_path" and resolved != watched_folder(state.conn):
                     clear_watched_ocr(state.conn)
-                _put(state, key, chosen)
+                _put(state, key, resolved)
+            if "exam_date" in body.model_fields_set and body.exam_date is None:
+                # Explicit null/"" clears a previously saved date; omitting it keeps it.
+                state.conn.execute("delete from setting where key = 'exam_date'")
             for key in (
                 "focus_minutes",
                 "break_minutes",

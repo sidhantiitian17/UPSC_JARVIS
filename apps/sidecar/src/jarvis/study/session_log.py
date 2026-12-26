@@ -44,7 +44,12 @@ class LogFilter:
 
 def _day_start(day: date) -> str:
     """Midnight on this computer's clock, as the UTC text that sessions are stored with."""
-    return datetime.combine(day, time()).astimezone().astimezone(UTC).isoformat()
+    try:
+        return datetime.combine(day, time()).astimezone().astimezone(UTC).isoformat()
+    except (OverflowError, ValueError):
+        # Year 1 / year 9999 in a timezone ahead of/behind UTC has no UTC text;
+        # clamp to a bound no real session crosses.
+        return "0001-01-01T00:00:00+00:00" if day.year < 100 else "9999-12-31T23:59:59+00:00"
 
 
 def _where(f: LogFilter) -> tuple[str, list]:
@@ -134,7 +139,11 @@ _COLUMNS = (
 
 def _text(value: str) -> str:
     """A spreadsheet runs a cell that starts like a formula, so such text gets a leading apostrophe."""
-    return f"'{value}" if value.lstrip().startswith(("=", "+", "-", "@")) or value[:1] in "\t\r\n" else value
+    return (
+        f"'{value}"
+        if value.lstrip().startswith(("=", "+", "-", "@")) or value[:1] in ("\t", "\r", "\n")
+        else value
+    )
 
 
 def _minutes(seconds: int) -> str:

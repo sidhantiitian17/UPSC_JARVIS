@@ -24,6 +24,7 @@ Feature: Read one study page inside Focus Browser
     Then I can open Shorts but not local addresses
     And the page closes after five minutes
     And I cannot spend another break for 25 minutes even if I quit and reopen the app
+    And a study page I open just after the break ends stays open
 
   Scenario: Find and control a study video or song
     When I search YouTube or YouTube Music and open a result by video ID
@@ -43,6 +44,7 @@ Feature: Read one study page inside Focus Browser
     Then the same switch above the player is on and search can return Shorts
     And turning it off there hides Shorts in Settings and search again
     And opening a Short still requires lecture approval
+    And Shorts stay off if the saved setting cannot be read
 
   Scenario: Stop at the end of a lecture
     When a YouTube lecture ends
