@@ -1,3 +1,4 @@
+import { LocaleProvider } from '../../i18n/locale-context'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
@@ -93,7 +94,11 @@ beforeEach(() => {
 
 it('saves the profile, lists its questions and takes one over for an answer', async () => {
   const user = userEvent.setup()
-  render(<InterviewPreparation />)
+  const view = render(
+    <LocaleProvider locale="en">
+      <InterviewPreparation />
+    </LocaleProvider>
+  )
   await user.type(await screen.findByLabelText('Hobbies (one per line)'), 'Kites\n\n Chess ')
   await user.type(screen.getByLabelText('Home state'), 'Imaginary Pradesh')
   routes['PUT /interview/profile'] = { ...empty, hobbies: ['Kites', 'Chess'], saved_at: 'now' }
@@ -110,6 +115,26 @@ it('saves the profile, lists its questions and takes one over for an answer', as
   await user.click(screen.getByRole('button', { name: `Practise: ${QUESTION}` }))
   expect(screen.getByLabelText('Question to answer')).toHaveValue(QUESTION)
   expect(screen.getByLabelText('Answer to review')).toHaveFocus()
+  const count = bridge.mock.calls.length
+  view.rerender(
+    <LocaleProvider locale="hi">
+      <InterviewPreparation />
+    </LocaleProvider>
+  )
+  expect(screen.getByRole('heading', { name: 'मेरी इंटरव्यू प्रोफ़ाइल (DAF)' })).toBeInTheDocument()
+  expect(screen.getByLabelText('शौक (प्रति पंक्ति एक)')).toHaveValue('Kites\nChess')
+  expect(screen.getByLabelText('उत्तर के लिए प्रश्न')).toHaveValue(QUESTION)
+  expect(screen.getByText('शौक: Kites')).toBeInTheDocument()
+  expect(screen.getByText(/practice questions, not predictions/)).toBeInTheDocument()
+  expect(screen.getByText('प्रोफ़ाइल सहेजी गई।')).toBeInTheDocument()
+  expect(bridge).toHaveBeenCalledTimes(count)
+  view.rerender(
+    <LocaleProvider locale="en">
+      <InterviewPreparation />
+    </LocaleProvider>
+  )
+  expect(screen.getByLabelText('Question to answer')).toHaveValue(QUESTION)
+  expect(screen.getByText('Profile saved.')).toBeInTheDocument()
 })
 
 it('says why no AI question was added and deletes only after a second press', async () => {
@@ -117,11 +142,31 @@ it('says why no AI question was added and deletes only after a second press', as
   routes['GET /interview/profile'] = { ...empty, hobbies: ['Kites'], saved_at: 'now' }
   routes['GET /interview/profile/questions'] = questions
   routes['POST /interview/profile/questions'] = { ...questions, note: 'Study AI is off.' }
-  render(<InterviewPreparation />)
+  const view = render(
+    <LocaleProvider locale="en">
+      <InterviewPreparation />
+    </LocaleProvider>
+  )
   await user.click(await screen.findByRole('button', { name: 'Add AI questions' }))
   expect(await screen.findByText('Study AI is off.')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Delete profile' }))
   expect(sent('DELETE', '/interview/profile')).toBeUndefined()
+  const count = bridge.mock.calls.length
+  view.rerender(
+    <LocaleProvider locale="hi">
+      <InterviewPreparation />
+    </LocaleProvider>
+  )
+  expect(screen.getByRole('button', { name: 'हाँ, प्रोफ़ाइल और उसके प्रश्न हटाएँ' })).toBeEnabled()
+  expect(screen.getByText('Study AI is off.')).toBeInTheDocument()
+  expect(bridge).toHaveBeenCalledTimes(count)
+  view.rerender(
+    <LocaleProvider locale="en">
+      <InterviewPreparation />
+    </LocaleProvider>
+  )
+  expect(sent('DELETE', '/interview/profile')).toBeUndefined()
+
   routes['DELETE /interview/profile'] = null
   routes['GET /interview/profile'] = empty
   routes['GET /interview/profile/questions'] = { ...questions, lines: [] }
@@ -132,12 +177,31 @@ it('says why no AI question was added and deletes only after a second press', as
 
 it('explains refused contact details', async () => {
   const user = userEvent.setup()
-  render(<InterviewPreparation />)
+  const view = render(
+    <LocaleProvider locale="en">
+      <InterviewPreparation />
+    </LocaleProvider>
+  )
   await user.type(await screen.findByLabelText('Home state'), 'me@example.com')
   bridge.mockResolvedValueOnce({ status: 422, body: { detail: [{ msg: 'x' }] } })
   await user.click(screen.getByRole('button', { name: 'Save profile' }))
   expect(await screen.findByRole('alert')).toHaveTextContent(/leave out web and email addresses/i)
   expect(screen.getByLabelText('Home state')).toHaveValue('me@example.com')
+  const count = bridge.mock.calls.length
+  view.rerender(
+    <LocaleProvider locale="hi">
+      <InterviewPreparation />
+    </LocaleProvider>
+  )
+  expect(screen.getByRole('alert')).toHaveTextContent(/सहेजा नहीं गया/)
+  expect(screen.getByLabelText('गृह राज्य')).toHaveValue('me@example.com')
+  expect(bridge).toHaveBeenCalledTimes(count)
+  view.rerender(
+    <LocaleProvider locale="en">
+      <InterviewPreparation />
+    </LocaleProvider>
+  )
+  expect(screen.getByRole('alert')).toHaveTextContent(/leave out web and email addresses/i)
 })
 
 it('attaches the current draft review to coaching only after separate save and AI actions', async () => {
@@ -173,7 +237,11 @@ it('shows code checks first, then the labelled range with quotes', async () => {
   const user = userEvent.setup()
   routes['POST /interview/answers'] = answer()
   routes['POST /interview/answers/4/review'] = done
-  render(<InterviewPreparation />)
+  const view = render(
+    <LocaleProvider locale="en">
+      <InterviewPreparation />
+    </LocaleProvider>
+  )
   await user.type(screen.getByLabelText('Question to answer'), 'Why?')
   await user.type(screen.getByLabelText('Answer to review'), ANSWER)
   await user.click(screen.getByRole('button', { name: 'Save and check answer' }))
@@ -189,6 +257,28 @@ it('shows code checks first, then the labelled range with quotes', async () => {
   expect(within(score).getAllByText(/no exact words/i)).toHaveLength(3)
   expect(screen.getByText('Only 2 of 3 readings finished.')).toBeInTheDocument()
   expect(screen.getByText('the vendors')).toBeInTheDocument()
+  const count = bridge.mock.calls.length
+  view.rerender(
+    <LocaleProvider locale="hi">
+      <InterviewPreparation />
+    </LocaleProvider>
+  )
+  const localized = screen.getByRole('region', { name: 'उत्तर का अभ्यास स्कोर' })
+  expect(localized).toHaveTextContent('50 से 75')
+  expect(localized).toHaveTextContent('यह UPSC का अंक नहीं है')
+  expect(localized).toHaveTextContent('practice score')
+  expect(localized).toHaveTextContent('Clear order.')
+  expect(screen.getByText('Only 2 of 3 readings finished.')).toBeInTheDocument()
+  expect(screen.getByText('the vendors')).toBeInTheDocument()
+  expect(bridge).toHaveBeenCalledTimes(count)
+  view.rerender(
+    <LocaleProvider locale="en">
+      <InterviewPreparation />
+    </LocaleProvider>
+  )
+  expect(screen.getByRole('region', { name: 'Content practice score' })).toHaveTextContent(
+    '50 to 75'
+  )
 })
 
 it('a home-state fact cannot be ticked before it has a source', async () => {
@@ -203,10 +293,33 @@ it('a home-state fact cannot be ticked before it has a source', async () => {
   }
   const facts = { look_up: ['Main crops, from the state economic survey'], facts: [fact] }
   routes = { 'GET /interview/home-facts': facts, 'PUT /interview/home-facts/1': fact }
-  render(<HomeFactsPanel />)
+  const view = render(
+    <LocaleProvider locale="en">
+      <HomeFactsPanel />
+    </LocaleProvider>
+  )
   const tick = await screen.findByRole('checkbox')
   expect(tick).toBeDisabled()
   expect(screen.getByText(/needs a source/i)).toBeInTheDocument()
+  const count = bridge.mock.calls.length
+  view.rerender(
+    <LocaleProvider locale="hi">
+      <HomeFactsPanel />
+    </LocaleProvider>
+  )
+  expect(screen.getByRole('heading', { name: 'मेरे गृह राज्य के तथ्य' })).toBeInTheDocument()
+  expect(
+    screen.getByRole('checkbox', { name: 'मैंने इसे स्रोत में पढ़ा: Two hospitals.' })
+  ).toBeDisabled()
+  expect(screen.getByText('Two hospitals.')).toBeInTheDocument()
+  expect(bridge).toHaveBeenCalledTimes(count)
+  view.rerender(
+    <LocaleProvider locale="en">
+      <HomeFactsPanel />
+    </LocaleProvider>
+  )
+  expect(screen.getByRole('checkbox')).toBeDisabled()
+
   await user.click(screen.getByRole('button', { name: /^Change fact/ }))
   await user.type(screen.getByLabelText(/^Source: report/), 'Handbook')
   await user.type(screen.getByLabelText(/^Place in the source/), 'page 2')
@@ -222,4 +335,41 @@ it('a home-state fact cannot be ticked before it has a source', async () => {
   routes['PUT /interview/home-facts/1/tick'] = fact
   await user.click(screen.getByRole('checkbox'))
   expect(sent('PUT', '/interview/home-facts/1/tick')?.body).toEqual({ checked: true })
+})
+
+it('preserves server refusal details verbatim as language changes', async () => {
+  routes = { 'GET /interview/home-facts': { look_up: [], facts: [] } }
+  const user = userEvent.setup()
+  const view = render(
+    <LocaleProvider locale="en">
+      <HomeFactsPanel />
+    </LocaleProvider>
+  )
+  await waitFor(() =>
+    expect(bridge).toHaveBeenCalledWith(expect.objectContaining({ path: '/interview/home-facts' }))
+  )
+  await user.type(screen.getByLabelText('Fact'), 'Original owner statement')
+  bridge.mockResolvedValueOnce({
+    status: 409,
+    body: { detail: 'Original server refusal, do not paraphrase.' }
+  })
+  await user.click(screen.getByRole('button', { name: 'Add fact' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Original server refusal, do not paraphrase.'
+  )
+  const count = bridge.mock.calls.length
+  view.rerender(
+    <LocaleProvider locale="hi">
+      <HomeFactsPanel />
+    </LocaleProvider>
+  )
+  expect(screen.getByRole('alert')).toHaveTextContent('Original server refusal, do not paraphrase.')
+  expect(screen.getByLabelText('तथ्य')).toHaveValue('Original owner statement')
+  expect(bridge).toHaveBeenCalledTimes(count)
+  view.rerender(
+    <LocaleProvider locale="en">
+      <HomeFactsPanel />
+    </LocaleProvider>
+  )
+  expect(screen.getByRole('alert')).toHaveTextContent('Original server refusal, do not paraphrase.')
 })

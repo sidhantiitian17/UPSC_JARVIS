@@ -1,3 +1,7 @@
+import {
+  useInterviewProfileText,
+  type InterviewProfileKey
+} from '../../i18n/screens/interview-profile'
 import { useEffect, useId, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { api } from '../../api/client'
@@ -14,13 +18,17 @@ type Check = Schemas['ContentCheck']
 const PATH = '/interview/answers'
 const POLL_MS = 2000
 const MAX_ANSWER = 6000
-const CRITERIA: [Check['criterion'], string][] = [
-  ['facts', 'Facts to check'],
-  ['balance', 'Balance'],
-  ['ethics', 'Ethics and fairness'],
-  ['structure', 'Structure']
+const CRITERIA: [Check['criterion'], InterviewProfileKey][] = [
+  ['facts', 'factsCheck'],
+  ['balance', 'balance'],
+  ['ethics', 'ethics'],
+  ['structure', 'structure']
 ]
-const STATUS: Record<Check['status'], string> = { ok: 'Found', look: 'Look again', info: 'Note' }
+const STATUS: Record<Check['status'], InterviewProfileKey> = {
+  ok: 'found',
+  look: 'look',
+  info: 'note'
+}
 
 function Quote({ text }: { text: string }): React.JSX.Element {
   return (
@@ -32,8 +40,9 @@ function Quote({ text }: { text: string }): React.JSX.Element {
 
 /** Shows one saved answer: code checks first, then the AI readings when there are any. */
 export function AnswerReviewView({ value }: { value: Answer }): React.JSX.Element {
+  const txt = useInterviewProfileText()
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere]">
       {value.result?.score && <ContentScoreView score={value.result.score} />}
       {value.result?.notes.map((note) => (
         <p key={note} className="text-sm">
@@ -41,13 +50,13 @@ export function AnswerReviewView({ value }: { value: Answer }): React.JSX.Elemen
         </p>
       ))}
       {CRITERIA.map(([id, title]) => (
-        <section key={id} aria-label={title} className="border-t border-line pt-3 text-sm">
-          <h4 className="font-semibold">{title}</h4>
+        <section key={id} aria-label={txt(title)} className="border-t border-line pt-3 text-sm">
+          <h4 className="font-semibold">{txt(title)}</h4>
           <ul className="mt-1 flex flex-col gap-2">
             {id === 'facts' &&
               value.result?.facts_to_check.map((quote) => (
                 <li key={quote}>
-                  AI is not sure about this. Check it in a reliable source.
+                  {txt('aiUnsure')}
                   <Quote text={quote} />
                 </li>
               ))}
@@ -55,17 +64,14 @@ export function AnswerReviewView({ value }: { value: Answer }): React.JSX.Elemen
               .filter((c) => c.criterion === id)
               .map((c, i) => (
                 <li key={i}>
-                  <span className="font-semibold">{STATUS[c.status]}.</span> {c.text}
+                  <span className="font-semibold">{txt(STATUS[c.status])}.</span> {c.text}
                   {c.quote && <Quote text={c.quote} />}
                 </li>
               ))}
           </ul>
         </section>
       ))}
-      <p className="text-sm text-muted">
-        “Found”, “Look again” and “Note” come from matching words on this PC, not from judging your
-        points.
-      </p>
+      <p className="text-sm text-muted">{txt('wordCheckNote')}</p>
     </div>
   )
 }
@@ -76,13 +82,14 @@ type ReviewProps = { question: string } & (
 )
 
 export function AnswerReview({ question, onQuestion, practice }: ReviewProps): React.JSX.Element {
+  const txt = useInterviewProfileText()
   const ids = useId()
   const [answer, setAnswer] = useState('')
   const [open, setOpen] = useState<Answer | null>(null)
   const [items, setItems] = useState<Item[]>([])
   const [sure, setSure] = useState(false)
   const [tries, setTries] = useState(0)
-  const { busy, error, run } = useRun()
+  const { busy, localizedError: error, run } = useRun()
   const running = open?.state === 'running'
   const openId = open?.id
 
@@ -121,15 +128,12 @@ export function AnswerReview({ question, onQuestion, practice }: ReviewProps): R
   return (
     <Card
       role="region"
-      aria-label={practice ? 'Practice content review' : 'Answer review'}
-      className="flex flex-col gap-4"
+      aria-label={practice ? txt('practiceReview') : txt('answerReview')}
+      className="flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere]"
     >
       {practice ? (
         <div className="flex flex-wrap gap-2">
-          <p className="w-full text-sm text-muted">
-            Save the question and selected text on this PC until deleted. No audio or video is
-            saved. AI review is optional.
-          </p>
+          <p className="w-full text-sm text-muted">{txt('practiceSaveNote')}</p>
           {!open && practice.draft.trim() && (
             <Button
               disabled={busy}
@@ -137,7 +141,7 @@ export function AnswerReview({ question, onQuestion, practice }: ReviewProps): R
                 show('POST', PATH, { question, answer: practice.draft, source: 'typed' })
               }
             >
-              Save and check draft
+              {txt('saveDraft')}
             </Button>
           )}
           {!open && practice.transcript?.trim() && (
@@ -147,23 +151,22 @@ export function AnswerReview({ question, onQuestion, practice }: ReviewProps): R
                 show('POST', PATH, { question, answer: practice.transcript, source: 'spoken' })
               }
             >
-              Save and check transcript
+              {txt('saveTranscript')}
             </Button>
           )}
           {open && (
             <p>
-              Reviewing {open.source === 'typed' ? 'saved draft' : 'saved transcript'}. Saved
-              answers remain in Answer review after practice.
+              {txt('reviewing')}{' '}
+              {open.source === 'typed' ? txt('savedDraft') : txt('savedTranscript')}
+              {txt('savedRemain')}
             </p>
           )}
         </div>
       ) : (
         <>
           <div>
-            <h2 className="text-xl font-semibold">Review one answer</h2>
-            <p className="mt-1 text-sm text-muted">
-              The answer is saved on this PC until you delete it. The checks need no AI.
-            </p>
+            <h2 className="text-xl font-semibold">{txt('oneAnswer')}</h2>
+            <p className="mt-1 text-sm text-muted">{txt('answerSaveNote')}</p>
           </div>
           <form
             className="flex flex-col gap-3"
@@ -174,7 +177,7 @@ export function AnswerReview({ question, onQuestion, practice }: ReviewProps): R
             }}
           >
             <label htmlFor={`${ids}-q`} className="text-sm font-semibold">
-              Question to answer
+              {txt('questionToAnswer')}
               <input
                 id={`${ids}-q`}
                 className={field}
@@ -184,7 +187,7 @@ export function AnswerReview({ question, onQuestion, practice }: ReviewProps): R
               />
             </label>
             <label htmlFor={`${ids}-a`} className="text-sm font-semibold">
-              Answer to review
+              {txt('answerToReview')}
               <textarea
                 id={`${ids}-a`}
                 className={field}
@@ -200,7 +203,7 @@ export function AnswerReview({ question, onQuestion, practice }: ReviewProps): R
                 variant="primary"
                 disabled={busy || !question.trim() || !answer.trim()}
               >
-                Save and check answer
+                {txt('saveAnswer')}
               </Button>
             </div>
           </form>
@@ -208,23 +211,20 @@ export function AnswerReview({ question, onQuestion, practice }: ReviewProps): R
       )}
       {error && (
         <p role="alert" className="text-sm text-danger">
-          {error}
+          {'raw' in error ? error.raw : txt(error.key)}
         </p>
       )}
       {open && (
-        <section aria-label="Checked answer" className="flex flex-col gap-3">
+        <section aria-label={txt('checkedAnswer')} className="flex flex-col gap-3">
           <h3 className="font-semibold wrap-anywhere">{open.question}</h3>
           <p className="text-sm whitespace-pre-line wrap-anywhere">{open.answer}</p>
-          <p className="text-sm text-muted">
-            AI review sends only this question and answer to the AI you allowed in Settings. With
-            study AI set to local, they stay on this PC.
-          </p>
+          <p className="text-sm text-muted">{txt('aiReviewConsent')}</p>
           <div className="flex flex-wrap gap-2">
             <Button
               disabled={busy || running}
               onClick={() => show('POST', `${PATH}/${open.id}/review`)}
             >
-              {open.state === 'done' ? 'Get AI review again' : 'Get AI review'}
+              {open.state === 'done' ? txt('aiReviewAgain') : txt('aiReview')}
             </Button>
             {sure ? (
               <>
@@ -238,32 +238,32 @@ export function AnswerReview({ question, onQuestion, practice }: ReviewProps): R
                     })
                   }
                 >
-                  Yes, delete this answer
+                  {txt('deleteYes')}
                 </Button>
-                <Button onClick={() => setSure(false)}>Keep answer</Button>
+                <Button onClick={() => setSure(false)}>{txt('keepAnswer')}</Button>
               </>
             ) : (
               <Button variant="ghost" disabled={busy} onClick={() => setSure(true)}>
-                Delete this answer
+                {txt('deleteAnswer')}
               </Button>
             )}
           </div>
           {running && (
             <p role="status" className="text-sm">
-              AI is reading: step {Math.min(open.steps_done + 1, open.steps_total)} of{' '}
-              {open.steps_total}. You can leave this page; the result is saved.
+              {txt('aiReading', {
+                current: Math.min(open.steps_done + 1, open.steps_total),
+                total: open.steps_total
+              })}
             </p>
           )}
-          {open.state === 'stopped' && (
-            <p className="text-sm">The last AI review did not finish. You can start it again.</p>
-          )}
+          {open.state === 'stopped' && <p className="text-sm">{txt('aiStopped')}</p>}
           <AnswerReviewView value={open} />
         </section>
       )}
       {items.length > 0 && (
         <details>
           <summary className="cursor-pointer text-sm font-semibold">
-            Reviewed answers ({items.length})
+            {txt('reviewedAnswers', { count: items.length })}
           </summary>
           <ul className="mt-2 flex flex-col gap-1">
             {items.map((item) => (
@@ -278,8 +278,8 @@ export function AnswerReview({ question, onQuestion, practice }: ReviewProps): R
                 </button>{' '}
                 <span className="text-sm text-muted">
                   {new Date(item.created_at).toLocaleDateString()}
-                  {item.source === 'spoken' && ' · spoken'}
-                  {item.median !== null && ` · practice score ${item.median}`}
+                  {item.source === 'spoken' && txt('spokenSuffix')}
+                  {item.median !== null && txt('practiceScoreSuffix', { value: item.median })}
                 </span>
               </li>
             ))}

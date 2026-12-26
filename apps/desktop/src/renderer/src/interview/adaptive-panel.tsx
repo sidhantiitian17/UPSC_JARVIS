@@ -1,3 +1,6 @@
+import { useLocale } from '../i18n/locale-context'
+import { INTERVIEW_CORE_MESSAGES, type InterviewCoreKey } from '../i18n/screens/interview-core'
+import { screenText } from '../i18n/screens/types'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
@@ -17,17 +20,9 @@ import {
   validContext,
   type Context,
   type Question,
-  type Session,
-  type SignalKind
+  type Session
 } from './adaptive-panel-model'
-const labels: Record<SignalKind, string> = {
-  checked_study: 'Checked study',
-  pyq_mistakes: 'PYQ mistakes',
-  due_reviews: 'Due review cards (current queue)',
-  mains_submissions: 'Mains submissions',
-  reviewed_ca:
-    'Owner-marked reviewed CA headlines (retained reading window; not quiz/article accuracy)'
-}
+
 const roles = ['chair', 'policy', 'ethics', 'subject', 'experience'] as const
 type Role = (typeof roles)[number]
 type ModelAngle = 'general' | 'policy' | 'judgment' | 'ethics' | 'experience'
@@ -145,16 +140,22 @@ function acceptReceipt(receipt: Receipt, body: Send, session: Session): Question
   }
 }
 export function AdaptiveInterviewPanel(): React.JSX.Element {
+  const { locale } = useLocale()
+  const msg = (key: InterviewCoreKey, vars?: Record<string, string | number>): string =>
+    screenText(INTERVIEW_CORE_MESSAGES, locale, key, vars)
   const { privacyPending, privacyUncertain, privacyRevision } = useGate()
   if (privacyPending || privacyUncertain)
     return (
-      <p className="text-sm text-muted">
-        Private interview panel cleared pending privacy verification.
+      <p lang={locale} className="text-sm text-muted">
+        {msg('privacyCleared')}
       </p>
     )
   return <AdaptiveCurrent key={privacyRevision} />
 }
 function AdaptiveCurrent(): React.JSX.Element {
+  const { locale } = useLocale()
+  const msg = (key: InterviewCoreKey, vars?: Record<string, string | number>): string =>
+    screenText(INTERVIEW_CORE_MESSAGES, locale, key, vars)
   const [context, setContext] = useState<Context | null>(null)
   const [selected, setSelected] = useState<string[]>([])
   const [general, setGeneral] = useState(false)
@@ -166,7 +167,7 @@ function AdaptiveCurrent(): React.JSX.Element {
   const [pending, setPending] = useState(false)
   const [requestKind, setRequestKind] = useState<'context' | 'route' | 'model' | null>(null)
   const [cancelled, setCancelled] = useState(false)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState<InterviewCoreKey | null>(null)
   const seq = useRef(0),
     lock = useRef(false),
     live = useRef(true)
@@ -196,17 +197,13 @@ function AdaptiveCurrent(): React.JSX.Element {
     setPending(true)
     setRequestKind(kind)
     setCancelled(false)
-    setMessage('')
+    setMessage(null)
     try {
       await action(alive)
     } catch {
       if (alive()) {
         setConsent(false)
-        setMessage(
-          kind === 'model'
-            ? 'Model answer unavailable or refused. Your answer is still a draft. Retry explicitly, or choose the scripted panel.'
-            : 'Could not check this local configuration. You can still choose general scripted practice.'
-        )
+        setMessage(kind === 'model' ? 'modelRefused' : 'configFailed')
       }
     } finally {
       lock.current = false
@@ -227,7 +224,7 @@ function AdaptiveCurrent(): React.JSX.Element {
     setGeneral(false)
     setContext(null)
     setRoute(null)
-    setMessage('')
+    setMessage(null)
     if (lock.current) setCancelled(true)
   }
   const valid = validAnswer(answer)
@@ -243,14 +240,14 @@ function AdaptiveCurrent(): React.JSX.Element {
     if (!session || !canAnswer) return
     const next = advanceSession(session, answer, session.revision, localNext)
     if (!next) {
-      setMessage('Could not advance this session. No answer submitted.')
+      setMessage('noAdvance')
       return
     }
     setSession(next)
     setAnswer('')
     setConsent(false)
     setSendPreview(false)
-    setMessage('')
+    setMessage(null)
   }
   function sendModel(): void {
     if (
@@ -289,18 +286,19 @@ function AdaptiveCurrent(): React.JSX.Element {
       if (!updated) throw Error('Invalid model receipt')
       setSession(updated)
       setAnswer('')
-      setMessage('')
+      setMessage(null)
     })
   }
   return (
-    <Card role="region" aria-label="Adaptive interview panel" className="space-y-4 min-w-0">
+    <Card
+      role="region"
+      aria-label={msg('adaptiveAria')}
+      lang={locale}
+      className="space-y-4 min-w-0 [&_button]:min-w-0 [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:break-words"
+    >
       <div>
-        <h2 className="text-lg font-semibold">Adaptive two-way interview panel</h2>
-        <p className="text-sm text-muted">
-          Up to ten question-and-answer turns. Scripted follow-ups respond to answer phrasing
-          (examples, evidence and counterarguments), not semantic accuracy. Original practice, not
-          an actual UPSC panel or a score. Drafts and transcript are not saved.
-        </p>
+        <h2 className="text-lg font-semibold">{msg('adaptiveHeading')}</h2>
+        <p className="text-sm text-muted">{msg('adaptiveIntro')}</p>
       </div>
       {!session && (
         <>
@@ -320,21 +318,12 @@ function AdaptiveCurrent(): React.JSX.Element {
               })
             }
           >
-            Load recent study signals
+            {msg('loadSignals')}
           </Button>
           {context && (
             <div className="space-y-2 border border-line rounded p-3">
-              <p className="text-xs text-muted">
-                Local candidate records: recent 28-day study, mistakes and submissions; due reviews
-                use the current queue. CA candidates are owner-marked reviews from the retained
-                reading window; only exact current-edition link/receipt matches within 28 days map
-                to topics. They are not article truth or quiz accuracy. Signals count distinct
-                source identities, can overlap across topics, and are not proof of mastery or
-                correctness.
-              </p>
-              {!context.roster_available && (
-                <p>Current reviewed roster is unavailable. Use general practice only.</p>
-              )}
+              <p className="text-xs text-muted">{msg('signalExplanation')}</p>
+              {!context.roster_available && <p>{msg('rosterUnavailable')}</p>}
               {context.topics.map((t) => (
                 <label key={t.id} className="flex gap-2 items-start text-sm">
                   <input
@@ -352,26 +341,29 @@ function AdaptiveCurrent(): React.JSX.Element {
                   <span>
                     <strong>{t.title}</strong>
                     <br />
-                    {t.signals.map((s) => `${labels[s.kind]}: ${s.count}`).join(' · ')}
+                    {t.signals.map((s) => `${msg(s.kind)}: ${s.count}`).join(' · ')}
                   </span>
                 </label>
               ))}
               {context.omitted_topics > 0 && (
                 <p className="text-xs text-muted">
-                  {context.omitted_topics} additional topics omitted from the bounded list.
+                  {msg('omitted', { count: context.omitted_topics })}
                 </p>
               )}
-              {context.topics.length === 0 && (
-                <p>No mapped study signals available for this snapshot.</p>
-              )}
+              {context.topics.length === 0 && <p>{msg('noSignals')}</p>}
               <details>
-                <summary className="text-xs">Evidence mapping denominators</summary>
+                <summary className="text-xs">{msg('denominators')}</summary>
                 <ul className="text-xs">
                   {SIGNALS.map((kind) => {
                     const e = context.evidence.find((x) => x.kind === kind)!
                     return (
                       <li key={kind}>
-                        {labels[kind]}: {e.mapped}/{e.observed} mapped, {e.unmapped} unmapped
+                        {msg('mapped', {
+                          label: msg(kind),
+                          mapped: e.mapped,
+                          observed: e.observed,
+                          unmapped: e.unmapped
+                        })}
                       </li>
                     )
                   })}
@@ -389,12 +381,9 @@ function AdaptiveCurrent(): React.JSX.Element {
                 if (e.target.checked) setSelected([])
               }}
             />{' '}
-            General local practice, without tracked topic personalization
+            {msg('generalLocal')}
           </label>
-          <p className="text-xs text-muted">
-            Choose up to three recorded topics, rotated every three questions, or explicitly select
-            general practice.
-          </p>
+          <p className="text-xs text-muted">{msg('chooseGeneral')}</p>
           <Button
             variant="primary"
             disabled={pending || (!general && selected.length === 0)}
@@ -402,55 +391,51 @@ function AdaptiveCurrent(): React.JSX.Element {
               const created = startSession(id(), context, general ? [] : selected)
               if (created) {
                 setSession(created)
-                setMessage('')
-              } else setMessage('Choose a valid current study topic or general practice.')
+                setMessage(null)
+              } else setMessage('chooseValid')
             }}
           >
-            Start adaptive panel
+            {msg('startAdaptive')}
           </Button>
         </>
       )}
       {session && (
         <>
           <p className="text-xs text-muted">
-            {session.topics.length
-              ? 'Owner-selected topic practice'
-              : 'General practice, no tracked personalization'}{' '}
-            · {session.turns.length}/{MAX_TURNS} submitted answers
+            {session.topics.length ? msg('ownerSelected') : msg('generalMode')}{' '}
+            {msg('submittedCount', { done: session.turns.length, total: MAX_TURNS })}
           </p>
           {session.turns.length > 0 && (
-            <ol aria-label="Private interview transcript" className="space-y-2">
+            <ol aria-label={msg('transcriptAria')} className="space-y-2">
               {session.turns.map((turn, i) => (
                 <li key={i} className="rounded border border-line p-3 text-sm">
                   <p className="font-medium">
                     {i + 1}.{' '}
                     {turn.question.origin === 'scripted'
-                      ? 'Scripted panel'
-                      : 'Model panel: ' + turn.question.role}{' '}
+                      ? msg('scripted')
+                      : msg('modelPanel', { role: String(turn.question.role) })}{' '}
                     {turn.question.topic ? ' · ' + turn.question.topic.title : ''}
                   </p>
                   <p className="mt-1 whitespace-pre-wrap break-words">{turn.question.text}</p>
-                  <p className="mt-2 text-muted">Your submitted answer</p>
+                  <p className="mt-2 text-muted">{msg('submittedAnswer')}</p>
                   <p className="whitespace-pre-wrap break-words">{turn.answer}</p>
                 </li>
               ))}
             </ol>
           )}
           {session.finished ? (
-            <p role="status">
-              Practice complete. Review your private transcript; no grade or credit assigned.
-            </p>
+            <p role="status">{msg('complete')}</p>
           ) : (
             session.current && (
               <>
                 <section className="border-l-4 border-accent pl-3 space-y-2">
                   <h3 ref={questionRef} tabIndex={-1} className="font-semibold">
-                    Question {session.turns.length + 1} of {MAX_TURNS}
+                    {msg('questionNumber', { current: session.turns.length + 1, total: MAX_TURNS })}
                   </h3>
                   <p className="text-xs text-muted">
                     {session.current.origin === 'scripted'
-                      ? 'Offline scripted panel'
-                      : 'Configured model panel (role: ' + session.current.role + ')'}
+                      ? msg('offlineScript')
+                      : msg('configuredPanel', { role: String(session.current.role) })}
                     {session.current.topic ? ' · ' + session.current.topic.title : ''}
                   </p>
                   <p className="font-serif text-xl whitespace-pre-wrap break-words">
@@ -463,7 +448,7 @@ function AdaptiveCurrent(): React.JSX.Element {
                     />
                   )}
                   <label className="block text-sm">
-                    Your private panel answer
+                    {msg('privatePanelDraft')}
                     <textarea
                       rows={5}
                       className={field}
@@ -475,22 +460,18 @@ function AdaptiveCurrent(): React.JSX.Element {
                       onChange={(e) => {
                         setAnswer(e.target.value)
                         setConsent(false)
-                        setMessage('')
+                        setMessage(null)
                       }}
                     />
                   </label>
-                  <p className="text-xs text-muted">
-                    Typed answer only. Omit personal contact details, URLs and identifier numbers;
-                    this cannot detect every kind of private information. Optional question speech
-                    uses a separately approved configured route; microphone input is not connected.
-                  </p>
+                  <p className="text-xs text-muted">{msg('typedOnly')}</p>
                   <Button variant="primary" disabled={!canAnswer} onClick={submitOffline}>
-                    {ending ? 'Submit final answer (local)' : 'Submit & continue scripted panel'}
+                    {ending ? msg('submitFinal') : msg('submitScript')}
                   </Button>
                 </section>
                 {!ending && (
                   <section className="rounded border border-line p-3 space-y-2">
-                    <h3 className="font-semibold text-sm">Optional model-generated follow-up</h3>
+                    <h3 className="font-semibold text-sm">{msg('optionalModel')}</h3>
                     <Button
                       disabled={pending}
                       onClick={() =>
@@ -508,26 +489,18 @@ function AdaptiveCurrent(): React.JSX.Element {
                         })
                       }
                     >
-                      Check configured panel model
+                      {msg('checkModel')}
                     </Button>
                     {route?.status === 'not_connected' && (
-                      <p className="text-sm text-muted">
-                        Not connected. No model request will be sent; choose scripted practice
-                        explicitly.
-                      </p>
+                      <p className="text-sm text-muted">{msg('notConnected')}</p>
                     )}
                     {readyRoute(route) && (
                       <>
                         <p className="text-xs break-all">
-                          Configured model: {route.model} · endpoint: {route.endpoint}.
-                          Configuration does not prove the model is reachable. A local router may
-                          forward externally.
+                          {msg('modelRoute', { model: route.model, endpoint: route.endpoint })}
                         </p>
                         {!session.contextRevision && (
-                          <p className="text-xs text-muted">
-                            No current context receipt. Restart and load the local study context
-                            before using this provider, even for general practice.
-                          </p>
+                          <p className="text-xs text-muted">{msg('noContext')}</p>
                         )}
                         <Button
                           disabled={pending || !canModel}
@@ -537,32 +510,27 @@ function AdaptiveCurrent(): React.JSX.Element {
                             setConsent(false)
                           }}
                         >
-                          Review exact next model request
+                          {msg('reviewExact')}
                         </Button>
                         {sendPreview && (
                           <>
                             <p className="text-xs">
-                              The model receives the selected topic label, ID and signal counts (or
-                              null for general practice), follow-up angle, current question and
-                              answer, and {history.length} most recent submitted Q&A pairs. Route
-                              and context revisions authorize the local request but are not sent to
-                              the model. The configured local provider may forward this material
-                              elsewhere. No raw PDFs or notes are retrieved. Owner-entered topic
-                              labels and answers may contain sensitive information; review all
-                              disclosed fields before sending.
+                              {msg('disclosure', { history: history.length })}
                             </p>
                             <section
-                              aria-label="Exact next model topic and angle"
+                              aria-label={msg('metadataAria')}
                               className="rounded border border-line p-2 text-xs space-y-1"
                             >
                               <p>
-                                <strong>Topic ID:</strong> {nextTopic?.id ?? 'null (general)'}
+                                <strong>{msg('topicId')}</strong>{' '}
+                                {nextTopic?.id ?? msg('nullGeneral')}
                               </p>
                               <p>
-                                <strong>Topic label:</strong> {nextTopic?.title ?? 'null (general)'}
+                                <strong>{msg('topicLabel')}</strong>{' '}
+                                {nextTopic?.title ?? msg('nullGeneral')}
                               </p>
                               {nextTopic ? (
-                                <ul aria-label="Exact topic signal counts">
+                                <ul aria-label={msg('signalCounts')}>
                                   {nextTopic.signals.map((signal) => (
                                     <li key={signal.kind}>
                                       {signal.kind}: {signal.count}
@@ -570,14 +538,14 @@ function AdaptiveCurrent(): React.JSX.Element {
                                   ))}
                                 </ul>
                               ) : (
-                                <p>Topic signals: none (general).</p>
+                                <p>{msg('noTopicSignals')}</p>
                               )}
                               <p>
-                                <strong>Follow-up angle:</strong> {roleAngle(localNext)}
+                                <strong>{msg('angle')}</strong> {roleAngle(localNext)}
                               </p>
                             </section>
                             <details open>
-                              <summary>Current question and answers to send</summary>
+                              <summary>{msg('currentAndHistory')}</summary>
                               <p className="text-xs whitespace-pre-wrap break-words">
                                 {session.current.text}
                               </p>
@@ -599,12 +567,10 @@ function AdaptiveCurrent(): React.JSX.Element {
                                 disabled={!canModel}
                                 onChange={(e) => setConsent(e.target.checked)}
                               />{' '}
-                              I approve sending exactly this turn, shown history, topic label and
-                              signal counts, and follow-up angle to the configured model. This does
-                              not authorize future turns.
+                              {msg('approveTurn')}
                             </label>
                             <Button disabled={!canModel || !consent} onClick={sendModel}>
-                              Send approved panel turn
+                              {msg('sendTurn')}
                             </Button>
                           </>
                         )}
@@ -618,12 +584,10 @@ function AdaptiveCurrent(): React.JSX.Element {
                           seq.current++
                           setCancelled(true)
                           setConsent(false)
-                          setMessage(
-                            'Response cancelled locally; the approved provider request may still finish. Wait before sending another turn.'
-                          )
+                          setMessage('cancelledNotice')
                         }}
                       >
-                        Cancel pending response
+                        {msg('cancelResponse')}
                       </Button>
                     )}
                   </section>
@@ -632,20 +596,14 @@ function AdaptiveCurrent(): React.JSX.Element {
             )
           )}
           <Button variant="secondary" onClick={clear}>
-            Finish and clear private transcript
+            {msg('clearTranscript')}
           </Button>
         </>
       )}
-      {pending && (
-        <p role="status">
-          {cancelled
-            ? 'Waiting for cancelled request to settle…'
-            : 'Working on the explicit request…'}
-        </p>
-      )}
+      {pending && <p role="status">{cancelled ? msg('waitingCancelled') : msg('working')}</p>}
       {message && (
         <p role="status" className="text-sm">
-          {message}
+          {msg(message)}
         </p>
       )}
     </Card>

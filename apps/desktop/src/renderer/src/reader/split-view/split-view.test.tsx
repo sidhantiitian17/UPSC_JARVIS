@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
+import { LocaleProvider } from '../../i18n/locale-context'
 import { digestLoadedEdition } from '../checked-source'
 import type { PdfEngine } from '../pdf-engine'
 import { SplitView, type SplitPane } from './split-view'
@@ -147,4 +148,34 @@ it('refuses duplicate document locators before opening any file', async () => {
   )
   expect(screen.getByRole('alert')).toHaveTextContent(/distinct books/i)
   expect(api).not.toHaveBeenCalled()
+})
+
+it('switches loaded comparison panes to Hindi and back without opening files again', async () => {
+  const api = stubFiles()
+  const fake = engine()
+  const source = await panes()
+  const onClose = vi.fn()
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <SplitView
+        panes={source}
+        engine={fake.engine}
+        question={{ year: 2023, stem: 'Which list is it?', tags: ['Federalism'] }}
+        onClose={onClose}
+      />
+    </LocaleProvider>
+  )
+  const { rerender } = render(view('en'))
+  await screen.findByText('State list')
+  rerender(view('hi'))
+  expect(screen.getByRole('region', { name: 'साथ-साथ पृष्ठ' })).toBeInTheDocument()
+  expect(
+    within(screen.getByRole('region', { name: 'Book One, पृष्ठ 2' })).getByText('Union list')
+  ).toBeInTheDocument()
+  expect(screen.getByText('Which list is it?')).toBeInTheDocument()
+  expect(screen.getByText('PYQ 2023 · Federalism')).toBeInTheDocument()
+  expect(api).toHaveBeenCalledTimes(2)
+  rerender(view('en'))
+  expect(screen.getByRole('button', { name: 'Close side-by-side view' })).toBeInTheDocument()
+  expect(api).toHaveBeenCalledTimes(2)
 })

@@ -207,8 +207,12 @@ def test_write_atomic_retries_a_transient_permission_error(tmp_path, monkeypatch
 
     real_replace = writer.os.replace
     calls = {"n": 0}
+    target = tmp_path / "Dashboard data.md"
 
     def flaky(src, dst):
+        # writer.os is the os module itself: count this write only, not another thread's.
+        if str(dst) != str(target):
+            return real_replace(src, dst)
         calls["n"] += 1
         if calls["n"] < 3:
             raise PermissionError(13, "held by another process")
@@ -216,7 +220,6 @@ def test_write_atomic_retries_a_transient_permission_error(tmp_path, monkeypatch
 
     monkeypatch.setattr(writer.os, "replace", flaky)
     monkeypatch.setattr(writer.time, "sleep", lambda _s: None)
-    target = tmp_path / "Dashboard data.md"
     write_atomic(target, "fresh")
     assert target.read_text(encoding="utf-8") == "fresh"
     assert calls["n"] == 3
@@ -225,16 +228,20 @@ def test_write_atomic_retries_a_transient_permission_error(tmp_path, monkeypatch
 def test_write_atomic_gives_up_bounded_and_leaves_no_temp(tmp_path, monkeypatch):
     import jarvis.vault.writer as writer
 
+    real_replace = writer.os.replace
     calls = {"n": 0}
+    target = tmp_path / "Dashboard data.md"
 
     def locked(src, dst):
+        if str(dst) != str(target):
+            return real_replace(src, dst)
         calls["n"] += 1
         raise PermissionError(13, "held by another process")
 
     monkeypatch.setattr(writer.os, "replace", locked)
     monkeypatch.setattr(writer.time, "sleep", lambda _s: None)
     with pytest.raises(PermissionError):
-        write_atomic(tmp_path / "Dashboard data.md", "fresh")
+        write_atomic(target, "fresh")
     assert 1 < calls["n"] <= 6
     assert list(tmp_path.iterdir()) == []
 

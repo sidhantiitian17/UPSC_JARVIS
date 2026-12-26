@@ -12,6 +12,7 @@ Feature: The agent answers through the owner's own AI plan
     When the owner opens the plans in Settings
     Then the app shows which program it found, and starts it only after the owner chooses it
     And a program with another file name is refused
+    And a program or a search folder on another computer is refused without looking at it
     And the app asks that program for its version and whether it is signed in, and nothing else
 
   Scenario: Signing in

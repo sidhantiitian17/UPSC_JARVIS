@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useTodayText } from '../i18n/screens/today'
 import { Link } from 'react-router-dom'
 import {
   getReviewQueue,
@@ -15,7 +16,7 @@ import { TomorrowIntention } from './intention-handoff'
 const MAX_CARDS = 5
 type QueueSnapshot =
   | { kind: 'loading' }
-  | { kind: 'error'; message: string }
+  | { kind: 'error'; message: 'eveningQueueError' | 'eveningChanged' | 'eveningRecheckError' }
   | { kind: 'ready'; cards: ReviewCard[]; count: number }
 
 export function EveningPreview({ onReview }: { onReview: () => void }): React.JSX.Element | null {
@@ -24,16 +25,17 @@ export function EveningPreview({ onReview }: { onReview: () => void }): React.JS
 }
 
 function PreviewCard({ onReview }: { onReview: () => void }): React.JSX.Element {
+  const tx = useTodayText()
   const [open, setOpen] = useState(false)
   return (
-    <Card role="region" aria-label="Evening review preview">
+    <Card role="region" aria-label={tx('eveningHeading')}>
       <Button
         variant="ghost"
         className="w-full justify-between px-0 text-left"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        Evening review preview
+        {tx('eveningHeading')}
         <span aria-hidden="true">{open ? '−' : '+'}</span>
       </Button>
       {open && <PreviewBody onReview={onReview} />}
@@ -42,6 +44,7 @@ function PreviewCard({ onReview }: { onReview: () => void }): React.JSX.Element 
 }
 
 function PreviewBody({ onReview }: { onReview: () => void }): React.JSX.Element {
+  const tx = useTodayText()
   const [snapshot, setSnapshot] = useState<QueueSnapshot>({ kind: 'loading' })
   const [retry, setRetry] = useState(0)
   const [index, setIndex] = useState(0)
@@ -57,7 +60,7 @@ function PreviewBody({ onReview }: { onReview: () => void }): React.JSX.Element 
           setSnapshot({ kind: 'ready', cards: queue.slice(0, MAX_CARDS), count: queue.length })
       })
       .catch(() => {
-        if (alive) setSnapshot({ kind: 'error', message: 'Could not load the local review queue.' })
+        if (alive) setSnapshot({ kind: 'error', message: 'eveningQueueError' })
       })
     return () => {
       alive = false
@@ -81,7 +84,7 @@ function PreviewBody({ onReview }: { onReview: () => void }): React.JSX.Element 
         setRevealed(null)
         setSnapshot({
           kind: 'error',
-          message: 'This card changed or is no longer eligible. Retry the queue before revealing.'
+          message: 'eveningChanged'
         })
         return
       }
@@ -93,7 +96,7 @@ function PreviewBody({ onReview }: { onReview: () => void }): React.JSX.Element 
         setRevealed(null)
         setSnapshot({
           kind: 'error',
-          message: 'Could not recheck the current review queue. Retry before revealing.'
+          message: 'eveningRecheckError'
         })
       }
     } finally {
@@ -105,16 +108,12 @@ function PreviewBody({ onReview }: { onReview: () => void }): React.JSX.Element 
   }
   return (
     <div className="mt-3 space-y-4 border-t border-line pt-4">
-      <p className="text-sm text-muted">
-        End the day with up to five cards from the eligible review queue at opening. Recall
-        mentally, then reveal what was recorded after checking the current queue. Served reveals mark
-        exposure only; this earns no learning credit, rating, study session or XP.
-      </p>
-      {snapshot.kind === 'loading' && <p role="status">Loading eligible cards…</p>}
+      <p className="text-sm text-muted">{tx('eveningHint')}</p>
+      {snapshot.kind === 'loading' && <p role="status">{tx('eveningLoading')}</p>}
       {snapshot.kind === 'error' && (
         <div className="space-y-2">
           <p role="alert" className="text-sm text-danger">
-            {snapshot.message}
+            {tx(snapshot.message)}
           </p>
           <Button
             onClick={() => {
@@ -124,21 +123,19 @@ function PreviewBody({ onReview }: { onReview: () => void }): React.JSX.Element 
               setRetry((n) => n + 1)
             }}
           >
-            Retry queue
+            {tx('eveningRetry')}
           </Button>
         </div>
       )}
-      {snapshot.kind === 'ready' && snapshot.cards.length === 0 && (
-        <p>No eligible cards in the current review queue.</p>
-      )}
+      {snapshot.kind === 'ready' && snapshot.cards.length === 0 && <p>{tx('eveningEmpty')}</p>}
       {snapshot.kind === 'ready' && snapshot.cards.length > 0 && (
         <p className="text-sm text-muted">
-          {snapshot.cards.length} of {snapshot.count} eligible cards in this preview.
+          {tx('eveningCount', { preview: snapshot.cards.length, count: snapshot.count })}
         </p>
       )}
       {card && (
         <div className="space-y-3 rounded-lg border border-line p-3">
-          <p className="text-sm text-muted">Card {index + 1}</p>
+          <p className="text-sm text-muted">{tx('eveningCard', { index: index + 1 })}</p>
           <p className="font-medium">{card.stem}</p>
           <ul className="space-y-1 text-sm">
             {card.options.map((option, i) => (
@@ -147,20 +144,20 @@ function PreviewBody({ onReview }: { onReview: () => void }): React.JSX.Element 
           </ul>
           {checking && (
             <p role="status" className="text-sm text-muted">
-              Rechecking current queue…
+              {tx('eveningRecheck')}
             </p>
           )}
           {!revealed ? (
             <Button disabled={checking} onClick={() => void reveal()}>
-              Reveal recorded answer
+              {tx('eveningReveal')}
             </Button>
           ) : (
             <>
               <div className="space-y-1 border-t border-line pt-3">
                 <p className="font-medium">
                   {recordedAnswer === undefined
-                    ? 'Recorded answer unavailable.'
-                    : `Recorded answer: ${recordedAnswer}`}
+                    ? tx('recordedUnavailable')
+                    : tx('recordedAnswer', { answer: recordedAnswer })}
                 </p>
                 {revealed.explanation && <p className="text-sm">{revealed.explanation}</p>}
                 {revealed.source_quote && (
@@ -170,13 +167,17 @@ function PreviewBody({ onReview }: { onReview: () => void }): React.JSX.Element 
                 )}
                 {card.pyq_source && (
                   <p className="text-sm">
-                    Recorded paper: {card.pyq_source.year} {card.pyq_source.paper}, question{' '}
-                    {card.pyq_source.number}, page {card.pyq_source.page}.{' '}
+                    {tx('eveningPaper', {
+                      year: card.pyq_source.year,
+                      paper: card.pyq_source.paper,
+                      number: card.pyq_source.number,
+                      page: card.pyq_source.page
+                    })}{' '}
                     <Link
                       className="text-info underline underline-offset-2"
                       to={`/pyq/question/${encodeURIComponent(card.pyq_source.question_id)}?revision=${encodeURIComponent(card.pyq_source.revision)}`}
                     >
-                      Open original PYQ
+                      {tx('eveningOriginal')}
                     </Link>
                   </p>
                 )}
@@ -188,19 +189,17 @@ function PreviewBody({ onReview }: { onReview: () => void }): React.JSX.Element 
                 }}
               >
                 {snapshot.kind === 'ready' && index + 1 >= snapshot.cards.length
-                  ? 'Finish preview'
-                  : 'Next card'}
+                  ? tx('finishPreview')
+                  : tx('nextPreview')}
               </Button>
             </>
           )}
         </div>
       )}
       {snapshot.kind === 'ready' && snapshot.cards.length > 0 && !card && (
-        <p role="status">
-          Preview ended. No review rating recorded; the normal review queue is unchanged by this preview.
-        </p>
+        <p role="status">{tx('eveningEnded')}</p>
       )}
-      <Button onClick={onReview}>Open normal Review</Button>
+      <Button onClick={onReview}>{tx('eveningReview')}</Button>
       <TomorrowIntention />
     </div>
   )

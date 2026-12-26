@@ -46,9 +46,10 @@ if name == "codex" and args == ["login", "status"]:
 if args[-2:] == ["features", "list"]:
     off = {args[i + 1] for i, word in enumerate(args[:-2]) if word == "--disable"}
     known = ["shell_tool", "unified_exec", "code_mode_host", "apps", "plugins", "hooks", "multi_agent"]
-    stuck = plan.get("stuck_on")
+    # Codex 0.180.0 lists unified_exec as on whatever it is told; shell_tool is what offers it.
+    stuck = {"unified_exec", plan.get("stuck_on")}
     for feature in [f for f in known if f != plan.get("unknown")] + ["steer"]:
-        print(f"{feature}   under development   {str(feature not in off or feature == stuck).lower()}")
+        print(f"{feature}   under development   {str(feature not in off or feature in stuck).lower()}")
     sys.exit(0)
 
 asked = sys.stdin.buffer.read().decode("utf-8")

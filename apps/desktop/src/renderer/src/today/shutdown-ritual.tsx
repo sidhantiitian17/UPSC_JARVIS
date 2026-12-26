@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTodayText } from '../i18n/screens/today'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { useGate } from '../gate/gate-host'
@@ -20,16 +21,14 @@ export function ShutdownRitual(): React.JSX.Element | null {
 }
 
 function Ritual(): React.JSX.Element {
+  const tx = useTodayText()
   const [step, setStep] = useState<'closed' | 'recall' | 'tomorrow'>('closed')
   return (
-    <Card role="region" aria-label="Shutdown ritual">
+    <Card role="region" aria-label={tx('shutdownAria')}>
       {step === 'closed' && (
         <>
-          <p className="text-sm text-muted">
-            Answer up to five fresh review cards per opening, then optionally save tomorrow’s
-            intention. Submitted answers or ratings stay recorded if you close.
-          </p>
-          <Button onClick={() => setStep('recall')}>Start shutdown recall</Button>
+          <p className="text-sm text-muted">{tx('shutdownHint')}</p>
+          <Button onClick={() => setStep('recall')}>{tx('shutdownStart')}</Button>
         </>
       )}
       {step === 'recall' && (
@@ -42,7 +41,7 @@ function Ritual(): React.JSX.Element {
       {step === 'tomorrow' && (
         <>
           <TomorrowIntention />
-          <Button onClick={() => setStep('closed')}>Close shutdown ritual</Button>
+          <Button onClick={() => setStep('closed')}>{tx('shutdownClose')}</Button>
         </>
       )}
     </Card>

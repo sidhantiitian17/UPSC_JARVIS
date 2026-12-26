@@ -1,3 +1,7 @@
+import {
+  useInterviewProfileText,
+  type InterviewProfileKey
+} from '../../i18n/screens/interview-profile'
 import { useEffect, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { api } from '../../api/client'
@@ -12,17 +16,18 @@ type Fact = Schemas['HomeFact']
 type Form = Pick<Fact, 'statement' | 'source_title' | 'source_place'>
 const PATH = '/interview/home-facts'
 const EMPTY: Form = { statement: '', source_title: '', source_place: '' }
-const STATUS: Record<Fact['status'], string> = {
-  needs_source: 'Needs a source. Do not use it yet.',
-  not_checked: 'Not checked yet. Open the source, then tick it.',
-  checked_by_you: 'You checked this in its source.'
+const STATUS: Record<Fact['status'], InterviewProfileKey> = {
+  needs_source: 'needsSource',
+  not_checked: 'notChecked',
+  checked_by_you: 'checkedByYou'
 }
 
 export function HomeFactsPanel(): React.JSX.Element {
+  const txt = useInterviewProfileText()
   const [data, setData] = useState<Facts | null>(null)
   const [form, setForm] = useState<Form>(EMPTY)
   const [editing, setEditing] = useState<number | null>(null)
-  const { busy, error, run } = useRun()
+  const { busy, localizedError: error, run } = useRun()
 
   useEffect(() => {
     void run(async (alive) => {
@@ -52,17 +57,18 @@ export function HomeFactsPanel(): React.JSX.Element {
     </label>
   )
   return (
-    <Card role="region" aria-label="Home-state facts" className="flex max-w-4xl flex-col gap-4">
+    <Card
+      role="region"
+      aria-label={txt('homeFacts')}
+      className="flex max-w-4xl min-w-0 flex-col gap-4 [overflow-wrap:anywhere]"
+    >
       <div>
-        <h2 className="text-xl font-semibold">Facts about my home state</h2>
-        <p className="mt-1 text-sm text-muted">
-          The app does not supply facts. Write each one yourself, name its source, and tick it only
-          after you have read it there.
-        </p>
+        <h2 className="text-xl font-semibold">{txt('homeFactsHeading')}</h2>
+        <p className="mt-1 text-sm text-muted">{txt('homeFactsNote')}</p>
       </div>
       {data && (
         <details>
-          <summary className="cursor-pointer text-sm font-semibold">What to look up</summary>
+          <summary className="cursor-pointer text-sm font-semibold">{txt('whatLookUp')}</summary>
           <ul className="mt-2 list-disc pl-5 text-sm">
             {data.look_up.map((text) => (
               <li key={text}>{text}</li>
@@ -82,12 +88,12 @@ export function HomeFactsPanel(): React.JSX.Element {
           )
         }}
       >
-        {input('statement', 'Fact', 400)}
-        {input('source_title', 'Source: report, book or official site', 200)}
-        {input('source_place', 'Place in the source: page, table or web address', 500)}
+        {input('statement', txt('fact'), 400)}
+        {input('source_title', txt('sourceTitle'), 200)}
+        {input('source_place', txt('sourcePlace'), 500)}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" variant="primary" disabled={busy || !form.statement.trim()}>
-            {editing === null ? 'Add fact' : 'Save changed fact'}
+            {editing === null ? txt('addFact') : txt('saveFact')}
           </Button>
           {editing !== null && (
             <Button
@@ -96,32 +102,33 @@ export function HomeFactsPanel(): React.JSX.Element {
                 setEditing(null)
               }}
             >
-              Cancel change
+              {txt('cancelChange')}
             </Button>
           )}
         </div>
       </form>
       {error && (
         <p role="alert" className="text-sm text-danger">
-          {error}
+          {'raw' in error ? error.raw : txt(error.key)}
         </p>
       )}
       {data && data.facts.length > 0 && (
-        <ul aria-label="Saved facts" className="flex flex-col gap-3 text-sm">
+        <ul aria-label={txt('savedFacts')} className="flex flex-col gap-3 text-sm">
           {data.facts.map((fact) => (
             <li key={fact.id} className="border-t border-line pt-3">
               <p className="font-semibold wrap-anywhere">{fact.statement}</p>
               {(fact.source_title || fact.source_place) && (
                 <p className="text-muted wrap-anywhere">
-                  Source: {[fact.source_title, fact.source_place].filter(Boolean).join(', ')}
+                  {txt('sourcePrefix')}{' '}
+                  {[fact.source_title, fact.source_place].filter(Boolean).join(', ')}
                 </p>
               )}
-              <p>{STATUS[fact.status]}</p>
+              <p>{txt(STATUS[fact.status])}</p>
               <div className="mt-1 flex flex-wrap items-center gap-3">
                 <label className="flex min-h-10 items-center gap-2">
                   <input
                     type="checkbox"
-                    aria-label={`I read this in the source: ${fact.statement}`}
+                    aria-label={txt('readSourceAria', { statement: fact.statement })}
                     disabled={busy || fact.status === 'needs_source'}
                     checked={fact.status === 'checked_by_you'}
                     onChange={(e) =>
@@ -130,11 +137,11 @@ export function HomeFactsPanel(): React.JSX.Element {
                       )
                     }
                   />
-                  I read this in the source
+                  {txt('readSource')}
                 </label>
                 <Button
                   variant="ghost"
-                  aria-label={`Change fact: ${fact.statement}`}
+                  aria-label={txt('changeFact', { statement: fact.statement })}
                   onClick={() => {
                     setEditing(fact.id)
                     setForm({
@@ -144,17 +151,17 @@ export function HomeFactsPanel(): React.JSX.Element {
                     })
                   }}
                 >
-                  Change
+                  {txt('change')}
                 </Button>
                 <Button
                   variant="ghost"
-                  aria-label={`Delete fact: ${fact.statement}`}
+                  aria-label={txt('deleteFact', { statement: fact.statement })}
                   disabled={busy}
                   onClick={() =>
                     change(() => api('DELETE', `${PATH}/${fact.id}`), editing === fact.id)
                   }
                 >
-                  Delete
+                  {txt('delete')}
                 </Button>
               </div>
             </li>

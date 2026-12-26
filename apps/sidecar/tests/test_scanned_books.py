@@ -543,9 +543,7 @@ def test_auto_ocr_is_off_by_default_and_opt_in_starts_on_import(tmp_path, reader
     assert reader.calls == []
     refused = client.put("/library/ocr/auto", json={"enabled": True, "confirmed": False})
     assert refused.status_code == 422
-    on = client.put(
-        "/library/ocr/auto", json={"enabled": True, "languages": "eng+hin", "confirmed": True}
-    )
+    on = client.put("/library/ocr/auto", json={"enabled": True, "languages": "eng+hin", "confirmed": True})
     assert on.json() == {"enabled": True, "languages": "eng+hin"}
     other = tmp_path / "scan2.pdf"
     other.write_bytes(make_pdf(["", ""]))
@@ -683,9 +681,7 @@ def test_searchable_pdf_strips_active_content_and_metadata():
 
     with pikepdf.open(io.BytesIO(make_pdf([""]))) as pdf:
         pdf.docinfo["/Title"] = "Secret title"
-        pdf.Root.OpenAction = pikepdf.Dictionary(
-            S=pikepdf.Name("/JavaScript"), JS="app.alert(1)"
-        )
+        pdf.Root.OpenAction = pikepdf.Dictionary(S=pikepdf.Name("/JavaScript"), JS="app.alert(1)")
         pdf.Root.AA = pikepdf.Dictionary(O=pikepdf.Dictionary(S=pikepdf.Name("/JavaScript"), JS="x()"))
         pdf.Root.Names = pikepdf.Dictionary(
             EmbeddedFiles=pikepdf.Dictionary(Names=pikepdf.Array([])),
@@ -765,3 +761,238 @@ def test_restored_running_job_without_its_book_is_paused(tmp_path):
     open_app(tmp_path)
     job = ocr_book.get_job(conn, sha)
     assert job is not None and job.status == "paused" and job.message
+
+
+def watched_folder(client, folder):
+    folder.mkdir()
+    picked = client.put("/settings", json={"library_path": str(folder)})
+    assert picked.status_code == 200, picked.text
+    return picked.json()["library_path"]
+
+
+def watch_choice(client, folder, enabled=True, confirmed=True):
+    return client.put(
+        "/library/ingest/ocr",
+        json={
+            "folder": folder,
+            "enabled": enabled,
+            "confirmed": confirmed,
+            "revision": client.get("/library/ingest/ocr").json()["revision"],
+        },
+    )
+
+
+def look_for_scans(client):
+    from jarvis.library import ingest
+
+    ingest.folder_ingest(client.app.state.jarvis).look(settle=0)
+    return {row["title"]: row for row in client.get("/library/documents").json()}
+
+
+def test_watched_ocr_requires_its_own_owner_choice_and_never_retries_existing(tmp_path, reader):
+    client = TestClient(open_app(tmp_path), headers=AUTH)
+    folder = tmp_path / "books"
+    selected = watched_folder(client, folder)
+    existing = folder / "earlier.pdf"
+    existing.write_bytes(make_pdf([""]))
+    # Earlier approval was for manual imports, not for this asynchronous source.
+    assert client.put("/library/ocr/auto", json={"enabled": True, "confirmed": True}).status_code == 200
+    off = client.get("/library/ingest/ocr")
+    assert off.headers["cache-control"] == "no-store"
+    assert (off.json()["enabled"], off.json()["languages"]) == (False, "eng")
+    first = look_for_scans(client)["earlier"]["id"]
+    assert wait(client, first, "none")["pages_done"] == 0
+    assert watch_choice(client, selected, confirmed=False).status_code == 422
+    assert watch_choice(client, str(tmp_path)).status_code == 409
+    on = watch_choice(client, selected).json()
+    assert (on["enabled"], on["languages"]) == (True, "eng") and on["revision"] != off.json()["revision"]
+
+    image = folder / "later.pdf"
+    image_pdf(PAGES[:2], image)
+    before = image.read_bytes()
+    telegram = folder / "Telegram" / "saved.pdf"
+    telegram.parent.mkdir()
+    telegram.write_bytes(make_pdf(["", "", ""]))
+    (folder / "native.pdf").write_bytes(make_pdf(PAGES))
+    rows = look_for_scans(client)
+    ready = wait(client, rows["later"]["id"], "done")
+    assert ready["pages_done"] == 2
+    hit = client.get("/library/search", params={"q": "Finance Commission"}).json()
+    assert any(item["document_id"] == rows["later"]["id"] and item["text_source"] == "ocr" for item in hit)
+    receipts = {row["name"]: row for row in client.get("/library/ingest").json()["files"]}
+    assert "scheduled" in receipts["later.pdf"]["message"]
+    assert wait(client, rows["saved"]["id"], "none")["pages_done"] == 0
+    assert wait(client, rows["native"]["id"], "none")["pages_done"] == 0
+    assert wait(client, first, "none")["pages_done"] == 0
+    (folder / "copy.pdf").write_bytes(before)
+    look_for_scans(client)
+    assert reader.calls == [1, 2]
+    assert image.read_bytes() == before
+
+
+def test_watched_ocr_revocation_discards_an_in_flight_page(tmp_path, reader, monkeypatch):
+    client = TestClient(open_app(tmp_path), headers=AUTH)
+    folder = tmp_path / "books"
+    selected = watched_folder(client, folder)
+    assert watch_choice(client, selected).status_code == 200
+    pdf = folder / "scan.pdf"
+    pdf.write_bytes(make_pdf(["", ""]))
+    blocked, release = threading.Event(), threading.Event()
+
+    def ignoring_stop(source, *, page, languages, stop):
+        blocked.set()
+        assert release.wait(5)
+        return reader(source, page=page, languages=languages, stop=stop)
+
+    monkeypatch.setattr(ocr, "recognise", ignoring_stop)
+    doc = look_for_scans(client)["scan"]["id"]
+    try:
+        assert blocked.wait(5)
+        assert watch_choice(client, selected, enabled=False).status_code == 200
+    finally:
+        release.set()
+    stopped = wait(client, doc, "paused")
+    assert stopped["pages_done"] == 0
+    assert "automatic" in stopped["message"].lower()
+    assert client.get("/library/search", params={"q": "equality"}).json() == []
+    assert watch_choice(client, selected).status_code == 200
+    (folder / "copy.pdf").write_bytes(pdf.read_bytes())
+    look_for_scans(client)
+    assert wait(client, doc, "paused")["pages_done"] == 0
+    assert reader.calls == [1]
+
+
+def test_watched_ocr_folder_change_and_privacy_retire_the_choice(tmp_path, reader):
+    client = TestClient(open_app(tmp_path), headers=AUTH)
+    folder = tmp_path / "books"
+    old = watched_folder(client, folder)
+    assert watch_choice(client, old).status_code == 200
+    new = watched_folder(client, tmp_path / "another")
+    assert watch_choice(client, old).status_code == 409
+    assert client.get("/library/ingest/ocr").json()["enabled"] is False
+    assert client.put("/settings", json={"library_path": old}).status_code == 200
+    assert client.get("/library/ingest/ocr").json()["enabled"] is False
+    assert watch_choice(client, old).status_code == 200
+    assert client.delete("/privacy/library", params={"confirm": "yes"}).status_code == 200
+    assert client.get("/library/ingest/ocr").json()["enabled"] is False
+    assert client.get("/library/ingest").json()["state"] == "paused"
+    assert new != old
+    assert reader.calls == []
+
+
+@real_engine
+def test_real_english_ocr_from_watched_folder_is_searchable(tmp_path):
+    client = TestClient(open_app(tmp_path), headers=AUTH)
+    selected = watched_folder(client, tmp_path / "books")
+    picked = client.put("/library/ocr/engine", json={"path": TESSERACT, "confirmed": True})
+    assert picked.status_code == 200, picked.text
+    if "eng" not in picked.json()["languages"]:
+        pytest.skip("Tesseract has no English language data")
+    assert watch_choice(client, selected).status_code == 200
+    pdf = Path(selected) / "local-english.pdf"
+    image_pdf([PAGES[1].replace(". ", ".\n")], pdf)
+    original = pdf.read_bytes()
+    doc = look_for_scans(client)["local-english"]["id"]
+    assert wait(client, doc, "done", seconds=90)["pages_done"] == 1
+    [hit] = client.get("/library/search", params={"q": "Finance Commission"}).json()
+    assert (hit["document_id"], hit["page"], hit["text_source"]) == (doc, 1, "ocr")
+    assert pdf.read_bytes() == original
+
+
+def test_pausing_import_retires_watched_ocr_consent(tmp_path, reader):
+    client = TestClient(open_app(tmp_path), headers=AUTH)
+    selected = watched_folder(client, tmp_path / "books")
+    assert watch_choice(client, selected).status_code == 200
+    assert client.put("/library/ingest", json={"enabled": False}).status_code == 200
+    assert client.get("/library/ingest/ocr").json()["enabled"] is False
+    assert client.put("/library/ingest", json={"enabled": True}).status_code == 200
+    assert client.get("/library/ingest/ocr").json()["enabled"] is False
+
+
+def test_watched_ocr_missing_engine_keeps_honest_import_receipt(tmp_path, reader, monkeypatch):
+    client = TestClient(open_app(tmp_path), headers=AUTH)
+    folder = tmp_path / "books"
+    selected = watched_folder(client, folder)
+    assert watch_choice(client, selected).status_code == 200
+    monkeypatch.setattr(ocr_engine, "find_engine", lambda **_: None)
+    pdf = folder / "scan.pdf"
+    pdf.write_bytes(make_pdf([""]))
+    doc = look_for_scans(client)["scan"]["id"]
+    stopped = wait(client, doc, "paused")
+    assert stopped["pages_done"] == 0 and "Tesseract" in stopped["message"]
+    [receipt] = client.get("/library/ingest").json()["files"]
+    assert receipt["status"] == "added" and "could not start" in receipt["message"]
+    (folder / "copy.pdf").write_bytes(pdf.read_bytes())
+    look_for_scans(client)
+    assert wait(client, doc, "paused") == stopped and reader.calls == []
+
+
+def test_watched_ocr_consent_and_folder_do_not_travel_in_backup(tmp_path, reader):
+    import sqlite3
+    from contextlib import closing
+
+    from jarvis.study_backup import create_backup, restore_backup
+
+    client = TestClient(open_app(tmp_path), headers=AUTH)
+    selected = watched_folder(client, tmp_path / "books")
+    assert watch_choice(client, selected).status_code == 200
+    archive, restored = tmp_path / "b.zip", tmp_path / "r.db"
+    create_backup(client.app.state.jarvis.data_dir / "jarvis.db", archive)
+    restore_backup(archive, restored)
+    with closing(sqlite3.connect(restored)) as db:
+        keys = {row[0] for row in db.execute("select key from setting")}
+    assert not {"library_ingest_ocr_v1", "library_path"} & keys
+
+
+def test_watched_ocr_privacy_erasure_while_reading_cannot_restore_text(tmp_path, reader, monkeypatch):
+    client = TestClient(open_app(tmp_path), headers=AUTH)
+    folder = tmp_path / "books"
+    selected = watched_folder(client, folder)
+    assert watch_choice(client, selected).status_code == 200
+    pdf = folder / "scan.pdf"
+    pdf.write_bytes(make_pdf([""]))
+    original = pdf.read_bytes()
+    reading, release = threading.Event(), threading.Event()
+
+    def late_result(source, *, page, languages, stop):
+        reading.set()
+        assert release.wait(5)
+        return reader(source, page=page, languages=languages, stop=stop)
+
+    monkeypatch.setattr(ocr, "recognise", late_result)
+    doc = look_for_scans(client)["scan"]["id"]
+    try:
+        assert reading.wait(5)
+        deleted = client.delete("/privacy/library", params={"confirm": "yes"})
+        assert deleted.status_code == 200, deleted.text
+    finally:
+        release.set()
+    ocr_jobs.runner(client.app.state.jarvis).join(5)
+    assert client.get(f"/library/documents/{doc}/ocr").status_code == 404
+    assert client.get("/library/search", params={"q": "equality"}).json() == []
+    assert look_for_scans(client) == {}
+    assert not client.get("/library/ingest/ocr").json()["enabled"]
+    assert pdf.read_bytes() == original
+
+
+def test_watched_ocr_rejects_old_consent_after_pause_erase_or_folder_round_trip(tmp_path):
+    client = TestClient(open_app(tmp_path), headers=AUTH)
+    folder = watched_folder(client, tmp_path / "books")
+    before = client.get("/library/ingest/ocr").json()
+    stale = {"folder": folder, "enabled": True, "confirmed": True, "revision": before["revision"]}
+    assert client.put("/library/ingest", json={"enabled": False}).status_code == 200
+    assert client.put("/library/ingest/ocr", json=stale).status_code == 409
+    assert not client.get("/library/ingest/ocr").json()["enabled"]
+
+    stale["revision"] = client.get("/library/ingest/ocr").json()["revision"]
+    assert client.delete("/privacy/library", params={"confirm": "yes"}).status_code == 200
+    assert client.put("/library/ingest/ocr", json=stale).status_code == 409
+
+    stale["revision"] = client.get("/library/ingest/ocr").json()["revision"]
+    watched_folder(client, tmp_path / "different")
+    assert client.put("/settings", json={"library_path": folder}).status_code == 200
+    assert client.put("/library/ingest/ocr", json=stale).status_code == 409
+    stale["revision"] = client.get("/library/ingest/ocr").json()["revision"]
+    saved = client.put("/library/ingest/ocr", json=stale)
+    assert saved.status_code == 200 and saved.json()["enabled"]
+    assert client.put("/library/ingest/ocr", json=stale).status_code == 409

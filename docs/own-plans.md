@@ -27,7 +27,7 @@ Section 6 of [Google's Antigravity terms](https://antigravity.google/terms/) for
 | Program | How its tools are kept off | Checked with |
 | --- | --- | --- |
 | Claude Code | `--tools ""`, no MCP servers, none of the owner's settings, hooks or CLAUDE.md. Its first line lists its tools; anything but none is refused. | 2.1.358, stub model, Linux |
-| Codex | Every feature that acts is disabled and read back as off, read-only sandbox, no approvals. Any tool step in its output is refused. | 0.180.0, stub model, Linux |
+| Codex | Every feature that acts is disabled and read back as off (`unified_exec` is disabled too, but 0.180.0 lists it as on regardless; with `shell_tool` off it offers no command), read-only sandbox, no approvals. Any tool step in its output is refused. | 0.180.0, stub model, Linux |
 
 This is the program's own enforcement, not an operating system sandbox. A plan is never used for briefs or suggestions.
 

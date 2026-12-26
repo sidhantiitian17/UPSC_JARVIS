@@ -1,4 +1,5 @@
 import { useEffect, useState, type KeyboardEvent } from 'react'
+import { useSyllabusText } from '../i18n/screens/syllabus'
 import { api, type NodeCoverage, type SyllabusNode } from '../api/client'
 import { Card } from '../components/ui/card'
 import { heatStatus, type HeatStatus } from './heat-status'
@@ -20,6 +21,7 @@ export function CheckedSyllabusHeatmap({
 }
 
 function CheckedHeatmap({ tree }: { tree: SyllabusNode[] }): React.JSX.Element {
+  const tx = useSyllabusText()
   const [rows, setRows] = useState<NodeCoverage[] | null>(null)
   useEffect(() => {
     let current = true
@@ -34,8 +36,8 @@ function CheckedHeatmap({ tree }: { tree: SyllabusNode[] }): React.JSX.Element {
       current = false
     }
   }, [])
-  if (rows === null) return <p role="status">Loading checked coverage…</p>
-  if (!rows.length) return <p role="status">Checked coverage is unavailable.</p>
+  if (rows === null) return <p role="status">{tx('coverageLoading')}</p>
+  if (!rows.length) return <p role="status">{tx('coverageUnavailable')}</p>
   const coverage = new Map(rows.map((row) => [row.id, row]))
   const matching = (nodes: SyllabusNode[]): SyllabusNode[] =>
     nodes.flatMap((node) => {
@@ -48,33 +50,33 @@ function CheckedHeatmap({ tree }: { tree: SyllabusNode[] }): React.JSX.Element {
   return currentTree.length ? (
     <SyllabusHeatmap tree={currentTree} coverage={coverage} />
   ) : (
-    <p role="status">Checked coverage is unavailable.</p>
+    <p role="status">{tx('coverageUnavailable')}</p>
   )
 }
 
 const STATUS = {
   green: {
     letter: 'G',
-    name: 'Green',
-    meaning: '75% or more verified',
+    name: 'green',
+    meaning: 'greenMeaning',
     box: 'border-success bg-success/25'
   },
   amber: {
     letter: 'A',
-    name: 'Amber',
-    meaning: '40% to 74% verified',
+    name: 'amber',
+    meaning: 'amberMeaning',
     box: 'border-warning bg-warning/25'
   },
   red: {
     letter: 'R',
-    name: 'Red',
-    meaning: 'below 40% verified',
+    name: 'red',
+    meaning: 'redMeaning',
     box: 'border-danger bg-danger/25'
   },
   grey: {
     letter: '–',
-    name: 'Grey',
-    meaning: 'no page target, so not measured',
+    name: 'grey',
+    meaning: 'greyMeaning',
     box: 'border-line bg-surface-2'
   }
 } as const satisfies Record<HeatStatus, object>
@@ -100,6 +102,7 @@ function Paper({
   chosen: string | null
   onChoose: (node: SyllabusNode) => void
 }): React.JSX.Element {
+  const tx = useSyllabusText()
   const nodes = flatten(paper)
   const [stop, setStop] = useState(paper.id)
   const current = nodes.some((n) => n.id === stop) ? stop : paper.id
@@ -115,7 +118,11 @@ function Paper({
   return (
     <div className="mt-4">
       <h3 className="text-sm font-medium">{paper.title}</h3>
-      <div role="group" aria-label={`${paper.title} heatmap`} className="mt-1 flex flex-wrap gap-1">
+      <div
+        role="group"
+        aria-label={tx('paperHeatmap', { title: paper.title })}
+        className="mt-1 flex flex-wrap gap-1"
+      >
         {nodes.map((node, at) => {
           const percent = coverage.get(node.id)?.percent
           const s = STATUS[heatStatus(percent)]
@@ -126,7 +133,7 @@ function Paper({
               title={node.title}
               tabIndex={node.id === current ? 0 : -1}
               aria-pressed={node.id === chosen}
-              aria-label={`${node.title}: ${s.name}, ${typeof percent === 'number' ? `${percent}% verified` : 'no page target'}`}
+              aria-label={`${node.title}: ${tx(s.name)}, ${typeof percent === 'number' ? tx('percentVerified', { percent }) : tx('noPageTarget')}`}
               onFocus={() => setStop(node.id)}
               onKeyDown={(event) => move(event, at)}
               onClick={() => onChoose(node)}
@@ -148,23 +155,18 @@ export function SyllabusHeatmap({
   tree: SyllabusNode[]
   coverage: Map<string, NodeCoverage>
 }): React.JSX.Element {
+  const tx = useSyllabusText()
   const [chosenId, setChosenId] = useState<string | null>(null)
   const chosen = chosenId ? tree.flatMap(flatten).find((n) => n.id === chosenId) : undefined
   const c = chosen && coverage.get(chosen.id)
   const status = STATUS[heatStatus(c?.percent)]
   return (
     <Card>
-      <section aria-label="Syllabus heatmap">
-        <h2 className="text-lg font-semibold">Coverage heatmap</h2>
-        <p className="mt-1 text-sm text-muted">
-          Historical source-checked reading compared with your saved page targets. This is not
-          mastery.
-        </p>
-        <p className="mt-1 text-sm text-muted">
-          A parent counts each book page once across its descendants. Only its own target sets the
-          percentage. Historical tags are not revalidated when the wording of a topic changes.
-        </p>
-        <ul aria-label="Heatmap legend" className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+      <section aria-label={tx('heatmapAria')}>
+        <h2 className="text-lg font-semibold">{tx('coverageHeading')}</h2>
+        <p className="mt-1 text-sm text-muted">{tx('coverageMeaning')}</p>
+        <p className="mt-1 text-sm text-muted">{tx('coverageParent')}</p>
+        <ul aria-label={tx('legend')} className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
           {Object.values(STATUS).map((s) => (
             <li key={s.name} className="flex items-center gap-2">
               <span
@@ -173,7 +175,7 @@ export function SyllabusHeatmap({
               >
                 {s.letter}
               </span>
-              {s.name}: {s.meaning}
+              {tx(s.name)}: {tx(s.meaning)}
             </li>
           ))}
         </ul>
@@ -182,13 +184,15 @@ export function SyllabusHeatmap({
             <>
               <p className="break-words font-medium">{chosen.title}</p>
               <p className="text-muted">
-                {status.name} · {c?.verified_pages ?? 0} pages verified ·{' '}
-                {typeof c?.percent === 'number' ? `${c.percent}% of the target` : 'no target set'}
-                {c?.target_pages ? ` · checked target ${c.target_pages} pages` : ''}
+                {tx(status.name)} · {tx('pagesVerified', { pages: c?.verified_pages ?? 0 })} ·{' '}
+                {typeof c?.percent === 'number'
+                  ? tx('targetPercent', { percent: c.percent })
+                  : tx('noTarget')}
+                {c?.target_pages ? tx('checkedTarget', { pages: c.target_pages }) : ''}
               </p>
             </>
           ) : (
-            <p className="text-muted">Choose a square to see the item it stands for.</p>
+            <p className="text-muted">{tx('chooseSquare')}</p>
           )}
         </div>
         {tree.map((paper) => (

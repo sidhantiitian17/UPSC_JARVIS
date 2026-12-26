@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useSyllabusText } from '../i18n/screens/syllabus'
 import { CustomOptionalPreview } from '../syllabus/custom-optional-preview'
 import { Link } from 'react-router-dom'
 import {
@@ -18,7 +19,6 @@ import {
 import { EmptyState } from '../components/empty-state'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
-import { SCREEN_META } from '../screens'
 import { OptionalVersions } from '../syllabus/optional-versions'
 import { OwnerReviewPanel } from '../syllabus/owner-review-panel'
 import { OwnerStatusCard } from '../syllabus/owner-status-card'
@@ -36,21 +36,16 @@ function findSyllabusBranch(tree: SyllabusNode[], id: string): SyllabusNode[] | 
   return null
 }
 
-const KIND_LABEL: Record<string, string> = {
-  paper: 'Paper',
-  subject: 'Subject',
-  topic: 'Topic',
-  microtheme: 'Micro-theme',
-  thinker: 'Thinker',
-  concept: 'Concept'
-}
+const KIND_LABEL = ['paper', 'subject', 'topic', 'microtheme', 'thinker', 'concept'] as const
 
-function reloadError(e: unknown): string {
+type SyllabusError = { key: 'loadError' | 'reloadError' } | { key: 'ontologyError'; detail: string }
+
+function reloadError(e: unknown): SyllabusError {
   if (e instanceof ApiError && e.status === 422) {
     const detail = (e.body as { detail?: string } | null)?.detail
-    return `The syllabus files have a problem: ${detail ?? 'invalid ontology'}`
+    return { key: 'ontologyError', detail: detail ?? '' }
   }
-  return 'Could not reload the syllabus files.'
+  return { key: 'reloadError' }
 }
 
 type CoverageMap = Map<string, NodeCoverage>
@@ -62,15 +57,16 @@ function Verified({
   c: NodeCoverage | undefined
   title: string
 }): React.JSX.Element | null {
+  const tx = useSyllabusText()
   if (!c || (c.verified_pages === 0 && c.percent === null)) return null
   return (
     <span className="ml-auto flex items-center gap-2 text-xs text-muted">
-      <span>{c.verified_pages} pages verified</span>
+      <span>{tx('pagesVerified', { pages: c.verified_pages })}</span>
       {c.percent !== null && (
         <>
           <span
             role="progressbar"
-            aria-label={`${title} verified`}
+            aria-label={tx('ariaVerified', { title })}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={c.percent}
@@ -78,7 +74,7 @@ function Verified({
           >
             <span className="block h-full bg-accent" style={{ width: `${c.percent}%` }} />
           </span>
-          <span>{c.percent}% verified</span>
+          <span>{tx('percentVerified', { percent: c.percent })}</span>
         </>
       )}
     </span>
@@ -98,6 +94,7 @@ function TreeNode({
   onMap: (id: string, trigger: HTMLButtonElement) => void
   onReview: (id: string, trigger: HTMLButtonElement) => void
 }): React.JSX.Element {
+  const tx = useSyllabusText()
   const [open, setOpen] = useState(depth === 0)
   const hasChildren = node.children.length > 0
   return (
@@ -107,7 +104,7 @@ function TreeNode({
           <button
             type="button"
             aria-expanded={open}
-            aria-label={`${open ? 'Collapse' : 'Expand'} ${node.title}`}
+            aria-label={tx(open ? 'collapse' : 'expand', { title: node.title })}
             onClick={() => setOpen(!open)}
             className="inline-flex h-8 w-8 items-center justify-center rounded text-muted hover:bg-surface-2"
           >
@@ -117,42 +114,43 @@ function TreeNode({
           <span className="inline-block h-8 w-8" aria-hidden />
         )}
         <span className="font-medium">{node.title}</span>
-        <span className="text-xs text-muted">{KIND_LABEL[node.kind] ?? node.kind}</span>
+        <span className="text-xs text-muted">
+          {KIND_LABEL.map((kind) => (kind === node.kind ? tx(kind) : null)).find(Boolean) ??
+            node.kind}
+        </span>
         <span
           className="rounded border border-line px-1.5 text-xs text-muted"
-          title={
-            node.reviewed
-              ? 'Reviewed by the owner'
-              : 'Draft: not yet reviewed against the official syllabus'
-          }
+          title={node.reviewed ? tx('ownerReviewed') : tx('ownerDraft')}
         >
-          {node.reviewed ? 'Reviewed' : 'Draft'}
+          {tx(node.reviewed ? 'reviewed' : 'draft')}
         </span>
         <Link
           to={`/ca/topic/${encodeURIComponent(node.id)}`}
           className="text-xs text-accent underline underline-offset-4"
-          aria-label={`Linked headlines for ${node.title}`}
+          aria-label={tx('headlinesAria', { title: node.title })}
         >
-          Linked headlines
+          {tx('headlines')}
         </Link>
         <button
           type="button"
           className="min-h-8 text-xs text-accent underline underline-offset-4"
-          aria-label={`Mind map for ${node.title}`}
+          aria-label={tx('mindMapAria', { title: node.title })}
           onClick={(event) => onMap(node.id, event.currentTarget)}
         >
-          Mind map
+          {tx('mindMap')}
         </button>
         <button
           type="button"
           className="min-h-8 text-xs text-accent underline underline-offset-4"
-          aria-label={`Review ${node.title}`}
+          aria-label={tx('reviewAria', { title: node.title })}
           onClick={(event) => onReview(node.id, event.currentTarget)}
         >
-          Review
+          {tx('review')}{' '}
         </button>
         {node.target_pages ? (
-          <span className="text-xs text-muted">Target {node.target_pages} pages</span>
+          <span className="text-xs text-muted">
+            {tx('targetPages', { pages: node.target_pages })}
+          </span>
         ) : null}
         <Verified c={coverage.get(node.id)} title={node.title} />
       </div>
@@ -175,9 +173,9 @@ function TreeNode({
 }
 
 export function SyllabusScreen(): React.JSX.Element {
-  const m = SCREEN_META.syllabus
+  const tx = useSyllabusText()
   const [tree, setTree] = useState<SyllabusNode[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<SyllabusError | null>(null)
   const [reloading, setReloading] = useState(false)
   const [coverage, setCoverage] = useState<CoverageMap>(new Map())
   const [mappedId, setMappedId] = useState<string | null>(null)
@@ -230,7 +228,7 @@ export function SyllabusScreen(): React.JSX.Element {
     let alive = true
     getSyllabusTree()
       .then((t) => alive && setTree(t))
-      .catch(() => alive && setError('Could not load the syllabus. Is the local service running?'))
+      .catch(() => alive && setError({ key: 'loadError' }))
     getCoverage()
       .then((c) => alive && setCoverage(new Map(c.map((x) => [x.id, x]))))
       .catch(() => undefined) // the tree is still useful without progress numbers
@@ -263,17 +261,17 @@ export function SyllabusScreen(): React.JSX.Element {
       <header className="flex items-start justify-between gap-4">
         <div>
           <h1 ref={screenHeading} tabIndex={-1} className="text-3xl font-semibold tracking-tight">
-            {m.label}
+            {tx('heading')}
           </h1>
-          <p className="mt-1 text-muted">{m.description}</p>
+          <p className="mt-1 text-muted">{tx('description')}</p>
         </div>
         {tree && tree.length > 0 && (
           <div className="flex flex-wrap gap-2">
             <Button aria-pressed={heatmap} onClick={() => setHeatmap(!heatmap)}>
-              Heatmap
+              {tx('heatmap')}
             </Button>
-            <Button onClick={reload} disabled={reloading} aria-label="Reload syllabus files">
-              Reload
+            <Button onClick={reload} disabled={reloading} aria-label={tx('reloadAria')}>
+              {tx('reload')}
             </Button>
           </div>
         )}
@@ -290,22 +288,24 @@ export function SyllabusScreen(): React.JSX.Element {
       )}
       {error && (
         <div role="alert" className="rounded-lg border border-danger p-3 text-sm text-danger">
-          {error}
+          {error.key === 'ontologyError'
+            ? tx(error.key, { detail: error.detail || tx('invalidOntology') })
+            : tx(error.key)}
         </div>
       )}
 
       {tree && tree.length === 0 && (
         <EmptyState
-          title={m.emptyTitle}
-          body={m.emptyBody}
+          title={tx('emptyTitle')}
+          body={tx('emptyBody')}
           action={
             <Button
               variant="primary"
               onClick={reload}
               disabled={reloading}
-              aria-label="Reload syllabus files"
+              aria-label={tx('reloadAria')}
             >
-              {m.primaryAction}
+              {tx('primaryAction')}
             </Button>
           }
         />
@@ -325,7 +325,7 @@ export function SyllabusScreen(): React.JSX.Element {
 
       {tree && tree.length > 0 && (
         <Card hidden={Boolean(mappedNode || reviewId)}>
-          <ul role="tree" aria-label="Syllabus">
+          <ul role="tree" aria-label={tx('heading')}>
             {tree.map((n) => (
               <TreeNode
                 key={n.id}
@@ -337,10 +337,7 @@ export function SyllabusScreen(): React.JSX.Element {
               />
             ))}
           </ul>
-          <p className="mt-3 text-xs text-muted">
-            Draft means the node is not yet verified against the official syllabus. Progress is
-            never counted on unreviewed structure alone.
-          </p>
+          <p className="mt-3 text-xs text-muted">{tx('draftMeaning')}</p>
         </Card>
       )}
       {tree && tree.length > 0 && <SyllabusSourcePanel tree={tree} />}

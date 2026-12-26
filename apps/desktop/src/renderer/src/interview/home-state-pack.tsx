@@ -1,3 +1,7 @@
+import {
+  useInterviewProfileText,
+  type InterviewProfileKey
+} from '../i18n/screens/interview-profile'
 import { useEffect, useRef, useState } from 'react'
 import { api, listChunks, listDocuments, type ChunkInfo } from '../api/client'
 import { Card } from '../components/ui/card'
@@ -11,7 +15,7 @@ import {
   type HomePack
 } from './home-state-pack-model'
 
-const field = 'mt-1 w-full rounded border border-line bg-surface p-2 text-sm'
+const field = 'mt-1 w-full min-w-0 max-w-full rounded border border-line bg-surface p-2 text-sm'
 const empty: HomeInput = { area: '', theme: '', claim: '' }
 type Doc = { id: number; title: string; page_count: number }
 type Evidence = { title: string; passage: CheckedPassage }
@@ -19,17 +23,15 @@ type Result = { pack: HomePack; source: Evidence | null }
 const docIdValid = (n: number): boolean => Number.isSafeInteger(n) && n > 0
 
 export function HomeStateInterviewPack(): React.JSX.Element {
+  const txt = useInterviewProfileText()
   const { privacyPending, privacyUncertain, privacyRevision } = useGate()
   if (privacyPending || privacyUncertain)
-    return (
-      <p className="text-sm text-muted">
-        Home-state practice cleared pending privacy verification.
-      </p>
-    )
+    return <p className="text-sm text-muted">{txt('privacyCleared')}</p>
   return <HomeStateCurrent key={privacyRevision} />
 }
 
 function HomeStateCurrent(): React.JSX.Element {
+  const txt = useInterviewProfileText()
   const { requestReader } = useGate()
   const [open, setOpen] = useState(false)
   const [input, setInput] = useState<HomeInput>(empty)
@@ -41,7 +43,7 @@ function HomeStateCurrent(): React.JSX.Element {
   const [approved, setApproved] = useState(false)
   const [result, setResult] = useState<Result | null>(null)
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState<InterviewProfileKey | ''>('')
   const seq = useRef(0),
     lock = useRef(false)
   useEffect(
@@ -79,9 +81,7 @@ function HomeStateCurrent(): React.JSX.Element {
     } catch {
       if (alive()) {
         clearSource()
-        setMessage(
-          'Exact local source unavailable or changed. No source text shown. You may build a prompt-only pack.'
-        )
+        setMessage('homeSourceError')
       }
     } finally {
       if (alive()) {
@@ -120,13 +120,17 @@ function HomeStateCurrent(): React.JSX.Element {
       } catch {
         if (alive()) {
           setResult({ pack, source: null })
-          setMessage('Selected passage changed; prompt-only pack. No source text shown.')
+          setMessage('homeChanged')
         }
       }
     })
   }
   return (
-    <Card role="region" aria-label="Home-state interview pack" className="space-y-3">
+    <Card
+      role="region"
+      aria-label={txt('homePack')}
+      className="space-y-3 min-w-0 [overflow-wrap:anywhere]"
+    >
       <Button
         aria-expanded={open}
         onClick={() => {
@@ -134,18 +138,14 @@ function HomeStateCurrent(): React.JSX.Element {
           setOpen(!open)
         }}
       >
-        {open ? 'Close and clear home-state practice' : 'Open home-state interview pack'}
+        {open ? txt('homeClose') : txt('homeOpen')}
       </Button>
       {open && (
         <>
-          <h2 className="font-semibold">Home-state and district rehearsal</h2>
-          <p className="text-sm text-muted">
-            Use a public state or district and a short issue theme, never your personal address,
-            contact or application details. Claim and answers stay in this screen only; no model,
-            recording, saving or scoring.
-          </p>
-          <label className="block text-sm">
-            Public state or district
+          <h2 className="font-semibold">{txt('homeHeading')}</h2>
+          <p className="text-sm text-muted">{txt('homeIntro')}</p>
+          <label className="block min-w-0 text-sm [overflow-wrap:anywhere]">
+            {txt('publicArea')}
             <input
               autoComplete="off"
               spellCheck={false}
@@ -156,8 +156,8 @@ function HomeStateCurrent(): React.JSX.Element {
               onChange={(e) => update('area', e.target.value)}
             />
           </label>
-          <label className="block text-sm">
-            Local issue or theme
+          <label className="block min-w-0 text-sm [overflow-wrap:anywhere]">
+            {txt('issueTheme')}
             <input
               autoComplete="off"
               spellCheck={false}
@@ -168,8 +168,8 @@ function HomeStateCurrent(): React.JSX.Element {
               onChange={(e) => update('theme', e.target.value)}
             />
           </label>
-          <label className="block text-sm">
-            My short claim (optional, not fact-checked)
+          <label className="block min-w-0 text-sm [overflow-wrap:anywhere]">
+            {txt('myClaim')}
             <textarea
               autoComplete="off"
               spellCheck={false}
@@ -181,17 +181,9 @@ function HomeStateCurrent(): React.JSX.Element {
               onChange={(e) => update('claim', e.target.value)}
             />
           </label>
-          {!possible && (
-            <p className="text-xs text-muted">
-              Enter a readable area and issue. Keep fields short and omit contact details, URLs and
-              long identifier numbers.
-            </p>
-          )}
+          {!possible && <p className="text-xs text-muted">{txt('homeInvalid')}</p>}
           <div className="space-y-2 border border-line rounded p-2">
-            <p className="text-sm">
-              Optional local source: choose one authorized PDF paragraph and explicitly recheck it.
-              Local text does not establish your claim as true.
-            </p>
+            <p className="text-sm">{txt('homeSource')}</p>
             {docs === null ? (
               <Button
                 disabled={busy}
@@ -219,15 +211,13 @@ function HomeStateCurrent(): React.JSX.Element {
                   })
                 }
               >
-                Choose an optional local source
+                {txt('chooseLocal')}
               </Button>
             ) : (
               <>
-                <p className="text-xs text-muted">
-                  Up to 500 local indexed PDFs shown; no external search.
-                </p>
-                <label className="block text-sm">
-                  Local document
+                <p className="text-xs text-muted">{txt('localLimit')}</p>
+                <label className="block min-w-0 text-sm [overflow-wrap:anywhere]">
+                  {txt('localDocument')}
                   <select
                     className={field}
                     value={doc}
@@ -239,7 +229,7 @@ function HomeStateCurrent(): React.JSX.Element {
                       clearSource()
                     }}
                   >
-                    <option value={0}>Select a document</option>
+                    <option value={0}>{txt('selectDocument')}</option>
                     {docs.map((d) => (
                       <option key={d.id} value={d.id}>
                         {d.title}
@@ -247,15 +237,11 @@ function HomeStateCurrent(): React.JSX.Element {
                     ))}
                   </select>
                 </label>
-                {docs.length === 0 && (
-                  <p className="text-sm text-muted">
-                    No local indexed text PDFs. Prompt-only practice remains available.
-                  </p>
-                )}
+                {docs.length === 0 && <p className="text-sm text-muted">{txt('noLocalText')}</p>}
                 {!!selected && (
                   <>
-                    <label className="block text-sm">
-                      PDF page
+                    <label className="block min-w-0 text-sm [overflow-wrap:anywhere]">
+                      {txt('pdfPage')}
                       <input
                         className={field}
                         type="number"
@@ -287,12 +273,10 @@ function HomeStateCurrent(): React.JSX.Element {
                         })
                       }
                     >
-                      Load paragraph locators
+                      {txt('loadLocators')}
                     </Button>
                     {chunks.length > 0 && (
-                      <p className="text-xs text-muted">
-                        Up to 80 paragraph locators. Preview one to see verified local text.
-                      </p>
+                      <p className="text-xs text-muted">{txt('locatorLimit')}</p>
                     )}
                     <div className="flex flex-wrap gap-2">
                       {chunks.map((c) => (
@@ -312,7 +296,7 @@ function HomeStateCurrent(): React.JSX.Element {
                             })
                           }
                         >
-                          Preview paragraph {c.ordinal + 1}
+                          {txt('previewParagraph')} {c.ordinal + 1}
                         </Button>
                       ))}
                     </div>
@@ -328,15 +312,14 @@ function HomeStateCurrent(): React.JSX.Element {
                     clearSource()
                   }}
                 >
-                  Remove local source selection
+                  {txt('removeLocal')}
                 </Button>
               </>
             )}
             {!busy && candidate && (
               <div className="space-y-2">
                 <p className="text-xs text-muted">
-                  Exact local excerpt preview, not factual validation · {candidate.title} · page{' '}
-                  {candidate.passage.page}
+                  {txt('exactPreview')} {candidate.title} {txt('pageDot')} {candidate.passage.page}
                 </p>
                 <blockquote className="whitespace-pre-wrap break-words text-sm">
                   {candidate.passage.quote}
@@ -350,45 +333,45 @@ function HomeStateCurrent(): React.JSX.Element {
                       setResult(null)
                     }}
                   />{' '}
-                  Use this exact local excerpt for my private rehearsal (rechecked before use)
+                  {txt('useExcerpt')}
                 </label>
               </div>
             )}
           </div>
           <Button variant="primary" disabled={!possible || busy} onClick={() => void build()}>
-            {candidate && approved
-              ? 'Build with rechecked local excerpt'
-              : 'Build prompt-only practice pack'}
+            {candidate && approved ? txt('homeBuildSource') : txt('homeBuildPrompt')}
           </Button>
           {message && (
             <p role="status" className="text-sm">
-              {message}
+              {txt(message)}
             </p>
           )}
           {result && (
-            <section aria-label="Home-state practice questions" className="space-y-3">
+            <section
+              aria-label={txt('homeQuestions')}
+              className="space-y-3 min-w-0 [overflow-wrap:anywhere]"
+            >
               <h3 className="font-semibold">
                 {result.pack.area} · {result.pack.theme}
               </h3>
-              <p className="text-xs text-muted">
-                Original deterministic rehearsal prompts, not predicted interview questions.
-              </p>
+              <p className="text-xs text-muted">{txt('homeDeterministic')}</p>
               {result.pack.claim && (
                 <p className="break-words text-sm">
-                  <strong>My claim (owner-authored, not verified):</strong> {result.pack.claim}
+                  <strong>{txt('ownerClaim')}</strong> {result.pack.claim}
                 </p>
               )}
               {!busy && result.source ? (
                 <div className="space-y-2 border border-line rounded p-2">
                   <p className="text-xs text-muted">
-                    Rechecked exact local excerpt · {result.source.title}, page{' '}
-                    {result.source.passage.page}. It does not establish the claim as true.
+                    {txt('recheckedExcerpt')} {result.source.title}
+                    {txt('commaPage')} {result.source.passage.page}
+                    {txt('claimUnproven')}
                   </p>
                   <blockquote className="whitespace-pre-wrap break-words text-sm">
                     {result.source.passage.quote}
                   </blockquote>
                   <p className="text-xs break-all text-muted">
-                    Passage digest {result.source.passage.source_digest}
+                    {txt('passageDigest')} {result.source.passage.source_digest}
                   </p>
                   <Button
                     disabled={busy}
@@ -409,26 +392,23 @@ function HomeStateCurrent(): React.JSX.Element {
                             })
                           }
                         } catch {
-                          if (alive())
-                            setMessage(
-                              'Reader source changed or is unavailable; prompt-only pack. No source text shown.'
-                            )
+                          if (alive()) setMessage('homeReaderChanged')
                         }
                       })
                     }
                   >
-                    Recheck and open in Reader
+                    {txt('recheckReader')}
                   </Button>
                 </div>
               ) : (
-                <p className="text-xs text-muted">Prompt only: no current source evidence shown.</p>
+                <p className="text-xs text-muted">{txt('promptOnly')}</p>
               )}
               <ol className="space-y-3 list-decimal pl-5">
                 {result.pack.questions.map((q, i) => (
                   <li key={q}>
                     {q}
                     <label className="block text-sm mt-1">
-                      Private home-state draft {i + 1}
+                      {txt('privateDraft')} {i + 1}
                       <textarea
                         key={q}
                         className={field}
@@ -442,7 +422,7 @@ function HomeStateCurrent(): React.JSX.Element {
                 ))}
               </ol>
               <Button disabled={busy} onClick={() => clear()}>
-                Clear home-state pack and drafts
+                {txt('clearHome')}
               </Button>
             </section>
           )}

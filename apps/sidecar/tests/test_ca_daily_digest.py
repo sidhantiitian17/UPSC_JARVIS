@@ -326,6 +326,31 @@ def test_model_refines_and_every_line_has_a_quote(app):
     assert len(app.script.calls) == 1
 
 
+def test_digest_evidence_keeps_the_quoted_member_when_a_newer_publisher_merges(app):
+    app.local_model()
+    original = "The cyclone plan covers 13 coastal states. Local radio will issue warnings."
+    alternate = "The cyclone plan covers 14 coastal states. Mobile alerts will issue warnings."
+    cited = app.news(DISASTER, original, source=DTE, hour=6)
+    sentence = "The cyclone plan covers 13 coastal states."
+    wrong = "The cyclone plan covers 14 coastal states."
+    app.script.replies = [
+        {"stories": [view(lines=[(sentence, sentence), (wrong, wrong)])]},
+    ]
+    improve(app)
+    newer = app.news(DISASTER, alternate, source=PIB, hour=8)
+
+    (story,) = app.daily()["stories"]
+    assert [(source["source_id"], source["url"]) for source in story["sources"]] == [
+        (cited["source_id"], cited["url"]),
+        (newer["source_id"], newer["url"]),
+    ]
+    assert story["url"] == cited["url"] and story["source_id"] == cited["source_id"]
+    assert story["publisher_summary"] == original
+    assert story["snapshot"]["lines"] == [{"text": sentence, "quote": sentence}]
+    assert story["snapshot"]["lines_by"] == "ai"
+    assert len(app.script.calls) == 1
+
+
 def test_headline_alone_gets_no_summary_and_owner_link_wins(app):
     app.local_model()
     ref = app.news(DISASTER)

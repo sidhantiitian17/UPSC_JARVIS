@@ -279,6 +279,63 @@ describe('diagram editor with explicit save (M7.18 remainder)', () => {
     }
   })
 
+  it('sends zero PUTs while typing labels and editing, then exactly one PUT on Save sketch', async () => {
+    const calls: [string, string, unknown][] = []
+    const { restore } = mockBridge((method, path, body) => {
+      calls.push([method, path, body])
+      return {
+        template: 'flowchart',
+        revision: 0,
+        scene: (body as { scene: unknown }).scene,
+        updated_at: 'now'
+      }
+    })
+    const puts = (): [string, string, unknown][] => calls.filter(([method]) => method === 'PUT')
+    try {
+      render(<DiagramTrainer />)
+      fireEvent.click(screen.getByRole('button', { name: 'Diagram trainer' }))
+      // Typing labels keystroke by keystroke is local-only: no autosave.
+      for (const value of ['R', 'Ra', 'Rain', 'Rainfall']) {
+        fireEvent.change(screen.getByLabelText('First step'), { target: { value } })
+        expect(puts()).toHaveLength(0)
+      }
+      fireEvent.change(screen.getByLabelText('Second step'), { target: { value: 'Reservoirs' } })
+      fireEvent.change(screen.getByLabelText('Third step'), { target: { value: 'Irrigation' } })
+      // Scene edits that only suggest/structure the sketch are local too.
+      fireEvent.click(screen.getByRole('button', { name: 'Add node' }))
+      fireEvent.change(screen.getByLabelText('Extra node 1'), { target: { value: 'Evidence' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Add connection' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Draw strokes' }))
+      const svg = screen.getByRole('group', { name: /flowchart/i })
+      fireEvent.pointerDown(svg, { clientX: 10, clientY: 12 })
+      fireEvent.pointerMove(svg, { clientX: 40, clientY: 30 })
+      fireEvent.pointerUp(svg)
+      expect(puts()).toHaveLength(0)
+      expect(calls).toHaveLength(0)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save sketch' }))
+      expect(await screen.findByText(/sketch saved for this template/i)).toBeVisible()
+      expect(puts()).toHaveLength(1)
+      expect(calls).toHaveLength(1)
+      const [, path, body] = puts()[0] as [
+        string,
+        string,
+        { scene: { nodes: { label: string }[] } }
+      ]
+      expect(path).toBe('/mains/diagram-sketches/flowchart')
+      expect(body.scene.nodes.map((n) => n.label)).toEqual(
+        expect.arrayContaining(['Rainfall', 'Reservoirs', 'Irrigation', 'Evidence'])
+      )
+
+      // Editing after a save does not autosave either; the count stays at one.
+      fireEvent.change(screen.getByLabelText('First step'), { target: { value: 'Monsoon' } })
+      expect(puts()).toHaveLength(1)
+      expect(calls).toHaveLength(1)
+    } finally {
+      restore()
+    }
+  })
+
   it('loads and deletes a saved sketch only on explicit clicks', async () => {
     const saved = {
       template: 'flowchart',

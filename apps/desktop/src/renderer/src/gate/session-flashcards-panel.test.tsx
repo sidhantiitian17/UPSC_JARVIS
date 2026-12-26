@@ -97,3 +97,67 @@ it('accepts a one-card batch', async () => {
   expect(within(cards).getAllByRole('listitem')).toHaveLength(1)
   expect(screen.getByRole('button', { name: 'Save flashcard 1' })).toBeInTheDocument()
 })
+
+it('requests only on explicit local AI selection and still requires individual confirmation', async () => {
+  const bridge = vi.fn(async ({ method, path }: { method: string; path: string }) =>
+    method === 'GET'
+      ? { status: 200, body: example }
+      : path.endsWith('/suggest')
+        ? { status: 200, body: { ...example, selection: 'local_ai', cards: [example.cards[1]] } }
+        : { status: 200, body: { card_id: 99, question_id: 42 } }
+  )
+  ;(window as unknown as { jarvis: unknown }).jarvis = { api: bridge }
+  render(<SessionFlashcardsPanel sessionId={3} />)
+  expect(screen.queryByRole('button', { name: /use local AI/i })).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: /preview session flashcards/i }))
+  await screen.findByRole('list', { name: /source-proven flashcard proposals/i })
+  expect(bridge).toHaveBeenCalledTimes(1)
+  expect(screen.getByText(/only the checked source clozes/i)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: /use local AI/i }))
+  expect(await screen.findByText(/selected by local AI/i)).toBeInTheDocument()
+  expect(screen.getByText(example.cards[1].source_quote)).toBeInTheDocument()
+  expect(screen.queryByText(example.cards[0].source_quote)).not.toBeInTheDocument()
+  expect(bridge).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: '/sessions/3/flashcards/suggest',
+    body: {
+      range_digest: example.range_digest,
+      preview_ids: example.cards.map((card) => card.preview_id),
+      confirmed: true
+    }
+  })
+  expect(screen.getByRole('button', { name: 'Save flashcard 1' })).toBeDisabled()
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Confirm flashcard 1' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save flashcard 1' }))
+  expect(await screen.findByText(/in review · card 99/i)).toBeInTheDocument()
+  expect(bridge).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: '/sessions/3/flashcards/save',
+    body: {
+      range_digest: example.range_digest,
+      preview_id: example.cards[1].preview_id,
+      confirmed: true
+    }
+  })
+})
+
+it('rejects a suggestion that changes a checked source field', async () => {
+  const bridge = vi.fn(async ({ method }: { method: string }) => ({
+    status: 200,
+    body:
+      method === 'GET'
+        ? example
+        : {
+            ...example,
+            selection: 'local_ai',
+            cards: [{ ...example.cards[0], source_quote: 'Invented text' }]
+          }
+  }))
+  ;(window as unknown as { jarvis: unknown }).jarvis = { api: bridge }
+  render(<SessionFlashcardsPanel sessionId={3} />)
+  await userEvent.click(screen.getByRole('button', { name: /preview session flashcards/i }))
+  await userEvent.click(await screen.findByRole('button', { name: /use local AI/i }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(/invalid.*suggestion/i)
+  expect(screen.queryByText('Invented text')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Save flashcard 1' })).not.toBeInTheDocument()
+})

@@ -2,6 +2,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from './routes'
+import { InterviewScreen } from './screens/interview-screen'
+import { LocaleProvider } from './i18n/locale-context'
 
 function openInterview(): void {
   render(
@@ -96,4 +98,29 @@ describe('Interview Room route', () => {
       writes.mockRestore()
     }
   })
+})
+
+it('changes authored interview controls with locale without translating or losing DAF themes, questions or draft', () => {
+  const draw = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <InterviewScreen />
+    </LocaleProvider>
+  )
+  const view = render(draw('en'))
+  fill('Hobby or interest', 'Tent folding')
+  fireEvent.change(screen.getByLabelText('Panel style'), { target: { value: 'stern' } })
+  view.rerender(draw('hi'))
+  expect(screen.getByLabelText('शौक या रुचि')).toHaveValue('Tent folding')
+  expect(screen.getByLabelText('पैनल शैली')).toHaveValue('stern')
+  click('पाठ्य अभ्यास शुरू करें')
+  expect(screen.getByRole('heading', { name: 'प्रश्न 1 / 3' })).toBeInTheDocument()
+  expect(screen.getByText('Tent folding')).toBeInTheDocument()
+  const original = 'Convince us that this is a real interest and not a line written for the form.'
+  expect(screen.getByText(original)).toBeInTheDocument()
+  fill('निजी उत्तर का मसौदा', 'Private exact draft')
+  view.rerender(draw('en'))
+  expect(screen.getByText(original)).toBeInTheDocument()
+  expect(screen.getByLabelText('Private answer draft')).toHaveValue('Private exact draft')
+  click('Finish and clear')
+  expect(screen.getByLabelText('Hobby or interest')).toHaveValue('')
 })

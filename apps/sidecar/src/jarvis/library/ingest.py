@@ -20,7 +20,7 @@ import pypdfium2 as pdfium
 from pydantic import BaseModel
 
 from jarvis.db.migrate import transaction
-from jarvis.library import topics
+from jarvis.library import ocr_book, ocr_jobs, topics
 from jarvis.library.extract import _page_text
 from jarvis.library.service import LibraryError, known_pdf, read_pdf, store_pdf
 
@@ -77,6 +77,8 @@ def enabled(conn: sqlite3.Connection) -> bool:
 
 
 def set_enabled(conn: sqlite3.Connection, on: bool) -> None:
+    if not on:
+        ocr_book.clear_watched_ocr(conn)
     conn.execute(
         "insert into setting(key,value_json) values (?,?) on conflict(key) do update "
         "set value_json=excluded.value_json",
@@ -136,6 +138,7 @@ def privacy_count(conn: sqlite3.Connection) -> int:
 
 
 def privacy_clear(conn: sqlite3.Connection) -> None:
+    ocr_book.clear_watched_ocr(conn)
     conn.execute("delete from library_ingest_file")
     conn.execute("delete from document_topic_suggestion")
     conn.execute("delete from link where src_type='document' and dst_type='node' and kind='tag'")
@@ -258,6 +261,10 @@ class FolderIngest:
         """False when the owner paused import or chose another folder meanwhile."""
         state, conn = self._state, self._state.conn
         self._current = os.path.relpath(path, folder)
+        with state.lock:
+            if _folder(conn) != folder:
+                return False
+            granted = ocr_book.watched_ocr(conn)
 
         def finish(status: FileStatus, when: tuple[int, int] = stamp, **more: object) -> bool:
             with state.lock:
@@ -295,12 +302,21 @@ class FolderIngest:
             if self._settled(path, stamp, digest):  # added or removed by the owner meanwhile
                 return True
             doc = store_pdf(conn, Path(path), digest, pages)
+            message = ""
+            if doc["scanned"]:
+                message = "Scanned: it can be read, but not searched yet."
+                if granted is not None and doc["page_count"] and ocr_book.watched_pdf_allowed(granted, path):
+                    ocr_status = ocr_jobs.runner(state).auto_start(doc["id"], watched_grant=granted.token)
+                    if ocr_status == "scheduled":
+                        message = "Scanned: automatic local OCR was scheduled. See the book for progress."
+                    elif ocr_status == "paused":
+                        message = "Scanned: automatic local OCR could not start. See the book for details."
             _record(
                 conn,
                 path,
                 stamp,
                 "added",
-                message="Scanned: it can be read, but not searched yet." if doc["scanned"] else "",
+                message=message,
                 sha256=digest,
                 document_id=doc["id"],
             )
