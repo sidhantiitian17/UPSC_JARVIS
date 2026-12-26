@@ -243,6 +243,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agent/wake/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer */
+        post: operations["answer_agent_wake_answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/wake/bring-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bring Back */
+        post: operations["bring_back_agent_wake_bring_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/wake/tip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tip */
+        post: operations["tip_agent_wake_tip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/antigravity/pair": {
         parameters: {
             query?: never;
@@ -8813,6 +8864,11 @@ export interface components {
              */
             daily_hours: number;
             /**
+             * Daily Wakes
+             * @default 3
+             */
+            daily_wakes: number;
+            /**
              * Engine
              * @default off
              * @enum {string}
@@ -8825,6 +8881,12 @@ export interface components {
             evening_time: string;
             /** Expected Revision */
             expected_revision: string;
+            /**
+             * Language
+             * @default hinglish
+             * @enum {string}
+             */
+            language: "hinglish" | "en";
             /**
              * Plan Time
              * @default 07:00
@@ -8866,6 +8928,11 @@ export interface components {
             revision: string;
             /** Running */
             running: boolean;
+            /**
+             * Silenced
+             * @description Kinds of suggestion dismissed three times in a row
+             */
+            silenced: components["schemas"]["SilencedOut"][];
         };
         /** AiTestOut */
         AiTestOut: {
@@ -16884,6 +16951,11 @@ export interface components {
              */
             daily_hours: number;
             /**
+             * Daily Wakes
+             * @default 3
+             */
+            daily_wakes: number;
+            /**
              * Engine
              * @default off
              * @enum {string}
@@ -16894,6 +16966,12 @@ export interface components {
              * @default 20:30
              */
             evening_time: string;
+            /**
+             * Language
+             * @default hinglish
+             * @enum {string}
+             */
+            language: "hinglish" | "en";
             /**
              * Plan Time
              * @default 07:00
@@ -19541,6 +19619,16 @@ export interface components {
             /** Note */
             note: string;
         };
+        /** SilencedOut */
+        SilencedOut: {
+            /** Kind */
+            kind: string;
+            /**
+             * Until
+             * Format: date-time
+             */
+            until: string;
+        };
         /** SkipIn */
         SkipIn: {
             /**
@@ -21239,6 +21327,8 @@ export interface components {
              * @enum {string}
              */
             timer: "idle" | "running" | "paused" | "expired";
+            /** Timer Ended At */
+            timer_ended_at?: string | null;
             /** Timer Kind */
             timer_kind?: ("focus" | "break") | null;
         };
@@ -21402,6 +21492,12 @@ export interface components {
         Wake: {
             /** Ai Text */
             ai_text?: string | null;
+            /**
+             * Close
+             * @description Label of the dismiss button
+             * @default Not now
+             */
+            close: string;
             /** Reason */
             reason: string;
             /** Steps */
@@ -21410,6 +21506,28 @@ export interface components {
             suggestions?: components["schemas"]["jarvis__brain__agent__service__Suggestion"][];
             /** Text */
             text: string;
+            /**
+             * Tip
+             * @description An AI tip can be asked for at /agent/wake/tip
+             * @default false
+             */
+            tip: boolean;
+            /**
+             * Why
+             * @description What the owner did or set that made this appear
+             * @default
+             */
+            why: string;
+        };
+        /** WakeAnswerIn */
+        WakeAnswerIn: {
+            /** Reason */
+            reason: string;
+            /**
+             * Used
+             * @description true when a button of the suggestion was used, false when dismissed
+             */
+            used: boolean;
         };
         /** WakeCheckOut */
         WakeCheckOut: {
@@ -21418,6 +21536,16 @@ export interface components {
              * @description false once what the suggestion asks for is done
              */
             open: boolean;
+        };
+        /** WakeKindIn */
+        WakeKindIn: {
+            /** Kind */
+            kind: string;
+        };
+        /** WakeTipOut */
+        WakeTipOut: {
+            /** Text */
+            text: string | null;
         };
         /** WatchedOcrChoice */
         WatchedOcrChoice: {
@@ -23075,6 +23203,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WakeCheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_agent_wake_answer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WakeAnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentStateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bring_back_agent_wake_bring_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WakeKindIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentStateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tip_agent_wake_tip_post: {
+        parameters: {
+            query: {
+                reason: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WakeTipOut"];
                 };
             };
             /** @description Validation Error */

@@ -364,6 +364,13 @@
             "title": "Daily Hours",
             "type": "integer"
           },
+          "daily_wakes": {
+            "default": 3,
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Daily Wakes",
+            "type": "integer"
+          },
           "engine": {
             "default": "off",
             "enum": [
@@ -385,6 +392,15 @@
           "expected_revision": {
             "pattern": "^[a-f0-9]{32}$",
             "title": "Expected Revision",
+            "type": "string"
+          },
+          "language": {
+            "default": "hinglish",
+            "enum": [
+              "hinglish",
+              "en"
+            ],
+            "title": "Language",
             "type": "string"
           },
           "plan_time": {
@@ -489,6 +505,14 @@
           "running": {
             "title": "Running",
             "type": "boolean"
+          },
+          "silenced": {
+            "description": "Kinds of suggestion dismissed three times in a row",
+            "items": {
+              "$ref": "#/components/schemas/SilencedOut"
+            },
+            "title": "Silenced",
+            "type": "array"
           }
         },
         "required": [
@@ -501,6 +525,7 @@
           "destination",
           "consent",
           "calls_today",
+          "silenced",
           "pending",
           "log"
         ],
@@ -23176,6 +23201,13 @@
             "title": "Daily Hours",
             "type": "integer"
           },
+          "daily_wakes": {
+            "default": 3,
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Daily Wakes",
+            "type": "integer"
+          },
           "engine": {
             "default": "off",
             "enum": [
@@ -23192,6 +23224,15 @@
             "default": "20:30",
             "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
             "title": "Evening Time",
+            "type": "string"
+          },
+          "language": {
+            "default": "hinglish",
+            "enum": [
+              "hinglish",
+              "en"
+            ],
+            "title": "Language",
             "type": "string"
           },
           "plan_time": {
@@ -30736,6 +30777,25 @@
         "title": "Signal",
         "type": "object"
       },
+      "SilencedOut": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "until": {
+            "format": "date-time",
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "until"
+        ],
+        "title": "SilencedOut",
+        "type": "object"
+      },
       "SkipIn": {
         "properties": {
           "penalty": {
@@ -35817,6 +35877,18 @@
             "title": "Timer",
             "type": "string"
           },
+          "timer_ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timer Ended At"
+          },
           "timer_kind": {
             "anyOf": [
               {
@@ -36304,6 +36376,12 @@
             ],
             "title": "Ai Text"
           },
+          "close": {
+            "default": "Not now",
+            "description": "Label of the dismiss button",
+            "title": "Close",
+            "type": "string"
+          },
           "reason": {
             "title": "Reason",
             "type": "string"
@@ -36325,6 +36403,18 @@
           "text": {
             "title": "Text",
             "type": "string"
+          },
+          "tip": {
+            "default": false,
+            "description": "An AI tip can be asked for at /agent/wake/tip",
+            "title": "Tip",
+            "type": "boolean"
+          },
+          "why": {
+            "default": "",
+            "description": "What the owner did or set that made this appear",
+            "title": "Why",
+            "type": "string"
           }
         },
         "required": [
@@ -36332,6 +36422,28 @@
           "text"
         ],
         "title": "Wake",
+        "type": "object"
+      },
+      "WakeAnswerIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "used": {
+            "description": "true when a button of the suggestion was used, false when dismissed",
+            "title": "Used",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reason",
+          "used"
+        ],
+        "title": "WakeAnswerIn",
         "type": "object"
       },
       "WakeCheckOut": {
@@ -36346,6 +36458,42 @@
           "open"
         ],
         "title": "WakeCheckOut",
+        "type": "object"
+      },
+      "WakeKindIn": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "WakeKindIn",
+        "type": "object"
+      },
+      "WakeTipOut": {
+        "properties": {
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "WakeTipOut",
         "type": "object"
       },
       "WatchedOcrChoice": {
@@ -40361,6 +40509,131 @@
           }
         },
         "summary": "Check Wake",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/wake/answer": {
+      "post": {
+        "operationId": "answer_agent_wake_answer_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WakeAnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentStateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/wake/bring-back": {
+      "post": {
+        "operationId": "bring_back_agent_wake_bring_back_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WakeKindIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentStateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Bring Back",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/wake/tip": {
+      "post": {
+        "operationId": "tip_agent_wake_tip_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "reason",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "title": "Reason",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WakeTipOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tip",
         "tags": [
           "agent"
         ]

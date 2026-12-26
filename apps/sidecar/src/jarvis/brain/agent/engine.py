@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 
 from jarvis.brain import proactive_provider
 from jarvis.brain.agent import store
+from jarvis.brain.agent.say import TIP_LANGUAGE
 from jarvis.brain.agent.store import Config, EngineName
 from jarvis.llm.client import AllProvidersFailed, LLMClient
 from jarvis.llm.config import ProviderSpec, RoutingConfig, Step, TaskSpec
@@ -288,7 +289,7 @@ def daily_brief(
 
             facts = daily_context(state.conn, now.astimezone().date()).facts
     messages = [
-        Message("system", proactive_provider.FIXED_PROMPT),
+        Message("system", proactive_provider.FIXED_PROMPT + TIP_LANGUAGE[config.language]),
         Message("user", facts.model_dump_json()),
     ]
 
