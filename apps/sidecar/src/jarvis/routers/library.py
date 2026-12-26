@@ -597,7 +597,9 @@ def build_router(state: AppState) -> APIRouter:
                 preview = source_answers.selection(state.conn, doc_id, chunk_id, state.local_model)
                 source_answers.authorize(preview, body)
                 target = state.local_model
-            result = source_answers.request_excerpt(preview, target, body.question, lambda: state.local_model)
+            result = source_answers.request_excerpt(
+                preview, target, body.question, lambda: state.local_model, policy=state.ai_policy
+            )
             with state.lock:
                 current = source_answers.selection(state.conn, doc_id, chunk_id, state.local_model)
                 source_answers.authorize(current, body)

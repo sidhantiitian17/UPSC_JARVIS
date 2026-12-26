@@ -878,7 +878,9 @@ def build_router(state: AppState, *, fixture_feedback_client: LLMClient | None =
                         status_code=409, detail="Answer or destination changed. Reload before sending."
                     )
 
-            result = local_feedback.request_local_feedback(routing, target, attempt)
+            result = local_feedback.request_local_feedback(
+                routing, target, attempt, policy=state.ai_policy
+            )
 
             with state.lock:
                 current = run_practice(lambda: practice.get_attempt(state.conn, attempt_id))

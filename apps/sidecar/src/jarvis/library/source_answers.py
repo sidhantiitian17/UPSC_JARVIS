@@ -17,6 +17,7 @@ from jarvis.library.source_proof import verify_exact_chunks
 from jarvis.llm.client import AllProvidersFailed, LLMClient
 from jarvis.llm.config import RoutingConfig
 from jarvis.llm.local_setup import LocalSetupOut
+from jarvis.llm.policy import GatewayPolicy
 from jarvis.llm.providers import OpenAICompatProvider
 from jarvis.llm.source_qa import SCHEMA
 from jarvis.llm.types import Message
@@ -135,6 +136,8 @@ def request_excerpt(
     setup: LocalSetupOut,
     question: str,
     current_target: Callable[[], LocalSetupOut],
+    *,
+    policy: GatewayPolicy | None = None,
 ) -> LocalSourceResult:
     require_current_target(preview, setup)
     narrow = RoutingConfig.model_validate(
@@ -158,7 +161,7 @@ def request_excerpt(
         provider = OpenAICompatProvider(
             PROVIDER, setup.endpoint, "local", client=transport, max_response_bytes=MAX_RESPONSE_BYTES
         )
-        llm = LLMClient(conn, narrow, {PROVIDER: provider})
+        llm = LLMClient(conn, narrow, {PROVIDER: provider}, policy=policy)
         # Admission is rechecked after preparation. Do not hold settings locked during HTTP.
         require_current_target(preview, current_target())
         try:
