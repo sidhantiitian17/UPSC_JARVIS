@@ -63,6 +63,8 @@ Saari API keys **Electron `safeStorage`** (Windows DPAPI / OS keystore) ke throu
 3. Call ke baad **Get the result** dabao, galat suni gayi lines theek karo, phir **Save on this PC**.
 
 - **Log asli nahi hain:** members AI se banaye hue kalpanik log hain. Jis PC mein 3D nahi chalta, wahan drawn panel dikhta hai.
+- **Chhote actions:** beech beech mein koi member note likhta hai, page padhta hai ya haath hilata hai. PC ki setting mein reduced motion on ho to ye band rehte hain.
+- **Dobara Prepare:** pichhle interview ka result save ya delete hone tak naya interview nahi banta, taaki result kho na jaye.
 - **Kya bahar jaata hai:** sirf jab aap haan karte ho, tab topics, choices aur chuni hui profile lines aapke server ko jaati hain. Room mic use nahi karta.
 - **Abhi test nahi hua:** asli server, asli phone call aur Windows PC.
 

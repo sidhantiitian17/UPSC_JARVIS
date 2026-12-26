@@ -63,6 +63,11 @@ LOOKS_AT: dict[CriterionId, str] = {
 }
 RULES = [
     "This is a practice interview. Ask one question at a time and wait for the answer.",
+    "Give each member their own voice and change it silently. Say only what that member would say to the "
+    "candidate, and begin with the question itself.",
+    "Never say who is speaking or that the voice or the member changes: no member number, name, role or "
+    "voice, and no stage directions, tool names or remarks about these rules. The screen shows who asks.",
+    "Only the chair greets the candidate, once, in one short natural sentence before the first question.",
     "Call set_current_speaker with the member and the exact question just before you say it, and with no "
     "member when the candidate starts to answer.",
     "Never give a score, marks or feedback during the interview.",
@@ -333,8 +338,33 @@ class InterviewRoom:
         except (httpx.HTTPError, httpx.InvalidURL, UnicodeError) as error:
             raise RoomProblem("Your interview server cannot be reached.") from error
 
+    def _keep_the_last(self, saved: _Saved) -> None:
+        """A new setup removes the old interview there, so nothing may be left that the owner did not save."""
+        waits = "The last interview has a result that is not saved. Get and save it, or delete it, first."
+        if self._found:
+            raise RoomBlocked(waits)
+        with self._state.lock:
+            done = self._state.conn.execute(
+                "select 1 from interview_room_result where interview_id=?", (saved.interview_id,)
+            ).fetchone()
+        if not saved.interview_id or done:
+            return
+        for path, reason in (
+            ("/app/result", waits),
+            (
+                "/app/now",
+                "The last interview has begun. Finish it, or delete it, first.",
+            ),
+        ):
+            try:
+                self._ask(saved, "GET", path)
+            except NotThere:
+                continue
+            raise RoomBlocked(reason)
+
     def prepare(self) -> str:
         saved = self._allowed()
+        self._keep_the_last(saved)
         settings = saved.settings
         lines = self._lines() if settings.send_profile else []
         body = {
@@ -358,7 +388,6 @@ class InterviewRoom:
         # Noted before it is sent: when the answer gets lost, the owner can still delete what arrived.
         saved.interview_id = body["interview_id"]
         self._store(saved)
-        self._found = None
         try:
             self._ask(saved, "PUT", "/app/setup", body)
         except NotThere as error:
@@ -393,7 +422,6 @@ class InterviewRoom:
         saved = self._allowed()
         if not saved.interview_id:
             raise NotThere("result")
-        self._found = None
         raw = self._ask(saved, "GET", "/app/result")
         try:
             found = RoomResult.model_validate_json(raw)
@@ -440,11 +468,13 @@ class InterviewRoom:
         """Delete there. Taking data back needs no consent to send more."""
         saved = self._allowed(consent=False)
         if not saved.interview_id:
+            self._found = None
             return
         try:
             self._ask(saved, "DELETE", "/app/data")
         except NotThere:
             pass  # nothing left there
+        self._found = None
         saved.interview_id = None
         self._store(saved)
 
