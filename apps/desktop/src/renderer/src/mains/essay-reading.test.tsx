@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { ESSAY_READING_SITES, EssayReading } from './essay-reading'
+import { EssayReading } from './essay-reading'
+import { ESSAY_READING_SITES } from './essay-reading-sites'
 import EssayReadingSlot from '../slots/mains.bottom.20.essay-reading'
 
 describe('EssayReading', () => {
