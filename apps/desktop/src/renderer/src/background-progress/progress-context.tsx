@@ -95,6 +95,7 @@ export function BackgroundProgressProvider({
   const cancelHandlers = useRef<Map<string, () => void>>(new Map())
   const dismissedRef = useRef<Set<string>>(new Set())
   const startedAtRef = useRef<Map<string, number>>(new Map())
+  const doneAtStartRef = useRef<Map<string, number>>(new Map())
   const tasksRef = useRef<BackgroundTask[]>([])
   const ocrKnownIdleRef = useRef<Set<number>>(new Set())
   const ocrFullScanRef = useRef<boolean>(true)
@@ -122,7 +123,8 @@ export function BackgroundProgressProvider({
 
   const recordDuration = useCallback((task: BackgroundTask, endedAt: number): void => {
     const duration = Math.max(0, endedAt - task.startedAt)
-    if (duration <= 0) return
+    // A run the app joined part way through is not a whole run.
+    if (duration <= 0 || (task.doneAtStart ?? 0) > 0) return
     setHistoryMs((prev) => {
       const existing = prev[task.kind]
       const next = existing ? Math.round((existing + duration) / 2) : duration
@@ -213,13 +215,26 @@ export function BackgroundProgressProvider({
       timer = setTimeout(() => void poll(), delayMs)
     }
 
-    const rememberStart = (id: string, createdIso?: string): number => {
+    // Times count from when the app first saw the task running. A request's or a message's
+    // own date includes the waiting before any work began.
+    const rememberStart = (id: string): number => {
       const existing = startedAtRef.current.get(id)
       if (existing !== undefined) return existing
-      const parsed = createdIso ? Date.parse(createdIso) : NaN
-      const start = Number.isFinite(parsed) ? parsed : Date.now()
+      const start = Date.now()
       startedAtRef.current.set(id, start)
       return start
+    }
+
+    const rememberDone = (id: string, done: number): number => {
+      const existing = doneAtStartRef.current.get(id)
+      if (existing !== undefined) return existing
+      doneAtStartRef.current.set(id, done)
+      return done
+    }
+
+    const forgetStart = (id: string): void => {
+      startedAtRef.current.delete(id)
+      doneAtStartRef.current.delete(id)
     }
 
     const syncUpgrades = async (): Promise<boolean> => {
@@ -236,13 +251,13 @@ export function BackgroundProgressProvider({
                 .then(() => markCanceled(id))
                 .catch(() => undefined)
             })
-            applyTask(jobToTask(job, rememberStart(id, job.created_at)))
+            applyTask(jobToTask(job, rememberStart(id)))
           } else {
             const existing = tasksRef.current.find((t) => t.id === id)
             if (existing?.state === 'running') {
-              applyTask(jobToTask(job, rememberStart(id, job.created_at)))
-              startedAtRef.current.delete(id)
+              applyTask(jobToTask(job, existing.startedAt))
             }
+            forgetStart(id)
           }
         }
         return active
@@ -289,6 +304,7 @@ export function BackgroundProgressProvider({
                 startedAt: rememberStart(id),
                 updatedAt: Date.now(),
                 current: status.pages_done,
+                doneAtStart: rememberDone(id, status.pages_done),
                 total: status.page_count > 0 ? status.page_count : null,
                 unit: 'pages',
                 closeBehavior: 'resumes',
@@ -305,15 +321,15 @@ export function BackgroundProgressProvider({
                   kind: 'ocr',
                   title: `OCR: ${doc.title}`,
                   state: status.status === 'done' ? 'completed' : 'canceled',
-                  startedAt: rememberStart(id),
+                  startedAt: existing.startedAt,
                   updatedAt: Date.now(),
                   current: status.pages_done,
                   total: status.page_count > 0 ? status.page_count : null,
                   unit: 'pages',
                   closeBehavior: 'resumes'
                 })
-                startedAtRef.current.delete(id)
               }
+              forgetStart(id)
             }
           } catch {
             // Skip one book if its OCR status endpoint is temporarily unavailable.
@@ -344,7 +360,7 @@ export function BackgroundProgressProvider({
             kind: 'telegram-download',
             title: `Telegram: ${item.title}`,
             state: 'running',
-            startedAt: rememberStart(id, item.posted_at),
+            startedAt: rememberStart(id),
             updatedAt: Date.now(),
             current: 0,
             total: null,
@@ -355,13 +371,14 @@ export function BackgroundProgressProvider({
         }
         for (const item of failed) {
           const id = `telegram:${item.id}`
+          forgetStart(id)
           if (dismissedRef.current.has(id)) continue
           applyTask({
             id,
             kind: 'telegram-download',
             title: `Telegram: ${item.title}`,
             state: 'failed',
-            startedAt: rememberStart(id, item.posted_at),
+            startedAt: Date.now(),
             updatedAt: Date.now(),
             current: 0,
             total: null,
@@ -375,7 +392,7 @@ export function BackgroundProgressProvider({
           if (t.kind !== 'telegram-download' || t.state !== 'running') continue
           if (savedIds.has(t.id) || (!queuedIds.has(t.id) && !failedIds.has(t.id))) {
             markDone(t.id)
-            startedAtRef.current.delete(t.id)
+            forgetStart(t.id)
           }
         }
         return queued.length > 0

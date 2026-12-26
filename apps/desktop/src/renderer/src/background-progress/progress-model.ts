@@ -15,6 +15,8 @@ export type BackgroundTask = {
   startedAt: number
   updatedAt: number
   current: number
+  /** Units already done before the app first saw the task, such as pages read in an earlier run. */
+  doneAtStart?: number
   /** Null when the true total is unknown (e.g. OpenCode mod builds). Never pass a safety cap here. */
   total: number | null
   /** Optional safety limit shown only for context, never used as a 100% denominator. */
@@ -64,12 +66,16 @@ export function estimateEta(
   const elapsed = Math.max(0, now - task.startedAt)
 
   let remainingMs: number | null = null
-  if (task.total !== null && task.total > 0 && task.current > 0) {
-    const msPerUnit = elapsed / task.current
+  const earlier = task.doneAtStart ?? 0
+  const doneNow = task.current - earlier
+  if (task.total !== null && task.total > 0 && doneNow > 0) {
+    const msPerUnit = elapsed / doneNow
     const unitsLeft = task.total - task.current
     if (unitsLeft < 0) return { kind: 'longer' }
     remainingMs = msPerUnit * unitsLeft
   } else if (
+    // A past whole run says nothing about how long the rest of a part-done one takes.
+    earlier === 0 &&
     typeof historicalDurationMs === 'number' &&
     Number.isFinite(historicalDurationMs) &&
     historicalDurationMs > 0

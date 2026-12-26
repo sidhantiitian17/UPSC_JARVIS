@@ -211,3 +211,128 @@ describe('BackgroundProgressProvider central poller', () => {
     expect(screen.getByText('3 of 12 pages (25%)')).toBeInTheDocument()
   })
 })
+
+describe('BackgroundProgressProvider never invents a time', () => {
+  let now = 0
+
+  function withClock(): void {
+    now = Date.parse('2026-12-26T09:00:00Z')
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  function mockWithHistory(handler: (req: MockRequest) => unknown): ReturnType<typeof vi.fn> {
+    const saveDuration = vi.fn(async () => ({}))
+    vi.stubGlobal('jarvis', {
+      api: vi.fn(async (req: MockRequest) => ({ status: 200, body: handler(req) })),
+      ext: {
+        'background-progress': {
+          loadHistory: async () => ({}),
+          saveDuration,
+          watchClose: async () => undefined
+        }
+      }
+    })
+    return saveDuration
+  }
+
+  const view = (): void => {
+    render(
+      <BackgroundProgressProvider>
+        <BackgroundProgressStrip />
+      </BackgroundProgressProvider>
+    )
+  }
+
+  const refresh = (): void => {
+    act(() => {
+      requestBackgroundRefresh()
+    })
+  }
+
+  it('times a Telegram download from when the app saw it, not from when it was posted', async () => {
+    withClock()
+    let state: 'queued' | 'saved' = 'queued'
+    const item = { id: 3, title: 'Old Notes.pdf', posted_at: '2026-11-26T09:00:00Z' }
+    const saveDuration = mockWithHistory((req) => {
+      if (req.path === '/upgrades') return { jobs: [] }
+      if (req.path.includes(`status=${state}`)) return [{ ...item, status: state }]
+      return []
+    })
+    view()
+    expect(await screen.findByText('Telegram: Old Notes.pdf')).toBeInTheDocument()
+
+    now += 20_000
+    state = 'saved'
+    refresh()
+
+    await waitFor(() => expect(saveDuration).toHaveBeenCalled())
+    expect(saveDuration).toHaveBeenCalledWith('telegram-download', 20_000)
+  })
+
+  it('estimates a resumed book from the pages read now, not the pages read earlier', async () => {
+    withClock()
+    let done = 200
+    let status: 'running' | 'done' = 'running'
+    const saveDuration = mockWithHistory((req) => {
+      if (req.path === '/upgrades') return { jobs: [] }
+      if (req.path === '/library/documents') return [{ id: 1, title: 'Big Book', scanned: true }]
+      if (req.path === '/library/documents/1/ocr') {
+        return { document_id: 1, status, pages_done: done, page_count: 400, pages_failed: 0 }
+      }
+      return []
+    })
+    view()
+    expect(await screen.findByText('OCR: Big Book')).toBeInTheDocument()
+    expect(screen.getByText('Time left not known yet')).toBeInTheDocument()
+
+    // Two more pages in ten seconds: 198 pages left is about 17 minutes.
+    now += 10_000
+    done = 202
+    refresh()
+    expect(await screen.findByText('About 17 min left')).toBeInTheDocument()
+
+    // A part of a book says nothing about how long a whole one takes.
+    done = 400
+    status = 'done'
+    refresh()
+    await waitFor(() => expect(screen.getByText('Completed')).toBeInTheDocument())
+    expect(saveDuration).not.toHaveBeenCalled()
+  })
+
+  it('does not count the wait before a mod build ran as build time', async () => {
+    withClock()
+    let state: 'running' | 'ready' = 'running'
+    const saveDuration = mockWithHistory((req) => {
+      if (req.path === '/upgrades') {
+        return {
+          jobs: [
+            {
+              id: 'job-2',
+              requirement: 'Add a pet',
+              state,
+              steps: 4,
+              max_steps: 80,
+              message: '',
+              created_at: '2026-12-26T08:00:00Z'
+            }
+          ]
+        }
+      }
+      return []
+    })
+    view()
+    expect(await screen.findByText('Add a pet')).toBeInTheDocument()
+
+    now += 30_000
+    state = 'ready'
+    refresh()
+
+    await waitFor(() => expect(saveDuration).toHaveBeenCalled())
+    expect(saveDuration).toHaveBeenCalledWith('mod-build', 30_000)
+  })
+})
