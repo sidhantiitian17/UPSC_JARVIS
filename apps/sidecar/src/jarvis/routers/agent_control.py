@@ -8,7 +8,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
-from jarvis.brain.agent import chats, engine, store
+from jarvis.brain.agent import chats, engine, plans, store
 from jarvis.brain.agent.registry import ActionInfo, UiState, build_registry
 from jarvis.brain.agent.service import (
     AgentBusy,
@@ -137,6 +137,7 @@ class AgentStateOut(BaseModel):
     silenced: list[SilencedOut] = Field(description="Kinds of suggestion dismissed three times in a row")
     pending: list[PendingOut]
     log: list[AgentLogOut] = Field(description="Newest first")
+    own_plans: bool = Field(description="Whether this computer may use the owner's own AI plans")
 
 
 def build_router(state: AppState) -> APIRouter:
@@ -186,6 +187,7 @@ def build_router(state: AppState) -> APIRouter:
                     AgentLogOut(**e.model_dump(exclude={"undo"}), undoable=e.undo is not None)
                     for e in reversed(store.log(state.conn)[-60:])
                 ],
+                own_plans=plans.switched_on(state.data_dir),
             )
 
     @router.get("/state", response_model=AgentStateOut)
