@@ -930,6 +930,30 @@
         "title": "AnnotationUpdate",
         "type": "object"
       },
+      "AnswerAt": {
+        "properties": {
+          "copy": {
+            "$ref": "#/components/schemas/PublishedCopy"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          }
+        },
+        "required": [
+          "page",
+          "copy"
+        ],
+        "title": "AnswerAt",
+        "type": "object"
+      },
       "AnswerCheck": {
         "properties": {
           "dimension": {
@@ -11282,6 +11306,24 @@
         "title": "ExternalMockSaveOut",
         "type": "object"
       },
+      "Facet": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "count"
+        ],
+        "title": "Facet",
+        "type": "object"
+      },
       "FactFlag": {
         "properties": {
           "kind": {
@@ -15345,6 +15387,26 @@
           "questions"
         ],
         "title": "LineQuestions",
+        "type": "object"
+      },
+      "LinkAnswer": {
+        "properties": {
+          "answer": {
+            "enum": [
+              "opens",
+              "not_served",
+              "needs_permission",
+              "not_a_pdf",
+              "no_answer"
+            ],
+            "title": "Answer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer"
+        ],
+        "title": "LinkAnswer",
         "type": "object"
       },
       "LinkEdit": {
@@ -21773,6 +21835,22 @@
         "title": "PauseLog",
         "type": "object"
       },
+      "PdfIn": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "PdfIn",
+        "type": "object"
+      },
       "PendingIntention": {
         "additionalProperties": false,
         "properties": {
@@ -23684,6 +23762,104 @@
         "title": "ProviderInfo",
         "type": "object"
       },
+      "PublishedCopy": {
+        "properties": {
+          "checked": {
+            "anyOf": [
+              {
+                "enum": [
+                  "opens",
+                  "not_served",
+                  "needs_permission",
+                  "not_a_pdf",
+                  "no_answer"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "document_pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Pages"
+          },
+          "host": {
+            "title": "Host",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "link": {
+            "enum": [
+              "served",
+              "not_served",
+              "not_checked"
+            ],
+            "title": "Link",
+            "type": "string"
+          },
+          "paper": {
+            "title": "Paper",
+            "type": "string"
+          },
+          "questions": {
+            "title": "Questions",
+            "type": "integer"
+          },
+          "saved": {
+            "default": false,
+            "title": "Saved",
+            "type": "boolean"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "url",
+          "host",
+          "paper",
+          "source",
+          "questions",
+          "link"
+        ],
+        "title": "PublishedCopy",
+        "type": "object"
+      },
       "PyqCompareOut": {
         "properties": {
           "passages": {
@@ -24138,6 +24314,73 @@
         "title": "Quality",
         "type": "object"
       },
+      "QuestionIn": {
+        "additionalProperties": false,
+        "properties": {
+          "question": {
+            "maxLength": 6000,
+            "minLength": 3,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "QuestionIn",
+        "type": "object"
+      },
+      "QuestionMatch": {
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerAt"
+            },
+            "title": "Answers",
+            "type": "array"
+          },
+          "match": {
+            "enum": [
+              "same",
+              "similar"
+            ],
+            "title": "Match",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "text",
+          "match",
+          "total",
+          "answers"
+        ],
+        "title": "QuestionMatch",
+        "type": "object"
+      },
+      "QuestionMatches": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionMatch"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "QuestionMatches",
+        "type": "object"
+      },
       "QueueItem": {
         "properties": {
           "created_at": {
@@ -24580,6 +24823,54 @@
           "questions"
         ],
         "title": "RangeTopic",
+        "type": "object"
+      },
+      "RankNote": {
+        "properties": {
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "official_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Official Name"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "state": {
+            "enum": [
+              "matched",
+              "differs",
+              "not_matched",
+              "no_list"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "note",
+          "official_name",
+          "source_url"
+        ],
+        "title": "RankNote",
         "type": "object"
       },
       "RateIn": {
@@ -28794,6 +29085,22 @@
           "digest"
         ],
         "title": "SavedCompilation",
+        "type": "object"
+      },
+      "SavedCopies": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PublishedCopy"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SavedCopies",
         "type": "object"
       },
       "SavedPlan": {
@@ -35126,6 +35433,265 @@
         "title": "TopperAnnotationOut",
         "type": "object"
       },
+      "TopperDetail": {
+        "properties": {
+          "check": {
+            "$ref": "#/components/schemas/RankNote"
+          },
+          "copies": {
+            "title": "Copies",
+            "type": "integer"
+          },
+          "exam": {
+            "title": "Exam",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PublishedCopy"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "not_served": {
+            "title": "Not Served",
+            "type": "integer"
+          },
+          "papers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Papers",
+            "type": "array"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "rank",
+          "year",
+          "exam",
+          "check",
+          "papers",
+          "copies",
+          "not_served",
+          "items"
+        ],
+        "title": "TopperDetail",
+        "type": "object"
+      },
+      "TopperPage": {
+        "properties": {
+          "copies": {
+            "title": "Copies",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TopperSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "copies",
+          "items"
+        ],
+        "title": "TopperPage",
+        "type": "object"
+      },
+      "TopperStatus": {
+        "properties": {
+          "copies": {
+            "title": "Copies",
+            "type": "integer"
+          },
+          "generated": {
+            "title": "Generated",
+            "type": "string"
+          },
+          "links_checked": {
+            "title": "Links Checked",
+            "type": "string"
+          },
+          "matched": {
+            "title": "Matched",
+            "type": "integer"
+          },
+          "not_served": {
+            "title": "Not Served",
+            "type": "integer"
+          },
+          "official_years": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Official Years",
+            "type": "array"
+          },
+          "papers": {
+            "items": {
+              "$ref": "#/components/schemas/Facet"
+            },
+            "title": "Papers",
+            "type": "array"
+          },
+          "question_search": {
+            "title": "Question Search",
+            "type": "boolean"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Facet"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "subjects": {
+            "items": {
+              "$ref": "#/components/schemas/Facet"
+            },
+            "title": "Subjects",
+            "type": "array"
+          },
+          "toppers": {
+            "title": "Toppers",
+            "type": "integer"
+          },
+          "update": {
+            "$ref": "#/components/schemas/UpdateState"
+          },
+          "years": {
+            "items": {
+              "$ref": "#/components/schemas/Facet"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "generated",
+          "links_checked",
+          "toppers",
+          "copies",
+          "not_served",
+          "matched",
+          "official_years",
+          "question_search",
+          "update",
+          "years",
+          "papers",
+          "subjects",
+          "sources"
+        ],
+        "title": "TopperStatus",
+        "type": "object"
+      },
+      "TopperSummary": {
+        "properties": {
+          "check": {
+            "$ref": "#/components/schemas/RankNote"
+          },
+          "copies": {
+            "title": "Copies",
+            "type": "integer"
+          },
+          "exam": {
+            "title": "Exam",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "not_served": {
+            "title": "Not Served",
+            "type": "integer"
+          },
+          "papers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Papers",
+            "type": "array"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "rank",
+          "year",
+          "exam",
+          "check",
+          "papers",
+          "copies",
+          "not_served"
+        ],
+        "title": "TopperSummary",
+        "type": "object"
+      },
       "TotalsOut": {
         "properties": {
           "distraction_minutes": {
@@ -35831,6 +36397,56 @@
           }
         },
         "title": "UndoIn",
+        "type": "object"
+      },
+      "UpdateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "questions": {
+            "default": false,
+            "title": "Questions",
+            "type": "boolean"
+          }
+        },
+        "title": "UpdateIn",
+        "type": "object"
+      },
+      "UpdateState": {
+        "properties": {
+          "message": {
+            "default": "",
+            "title": "Message",
+            "type": "string"
+          },
+          "received": {
+            "default": 0,
+            "title": "Received",
+            "type": "integer"
+          },
+          "status": {
+            "default": "idle",
+            "enum": [
+              "idle",
+              "running",
+              "done",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "default": "",
+            "title": "Step",
+            "type": "string"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "title": "UpdateState",
         "type": "object"
       },
       "UpgradeDiffOut": {
@@ -66238,6 +66854,541 @@
         "summary": "Get Status",
         "tags": [
           "telegram"
+        ]
+      }
+    },
+    "/topper-answers/copies/{key}/check": {
+      "post": {
+        "operationId": "check_link_topper_answers_copies__key__check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Link",
+        "tags": [
+          "topper-answers"
+        ]
+      }
+    },
+    "/topper-answers/questions/find": {
+      "post": {
+        "operationId": "find_questions_topper_answers_questions_find_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionMatches"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Find Questions",
+        "tags": [
+          "topper-answers"
+        ]
+      }
+    },
+    "/topper-answers/saved": {
+      "get": {
+        "operationId": "saved_copies_topper_answers_saved_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedCopies"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Saved Copies",
+        "tags": [
+          "topper-answers"
+        ]
+      }
+    },
+    "/topper-answers/saved/{key}": {
+      "delete": {
+        "operationId": "forget_copy_topper_answers_saved__key__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Forget Copy",
+        "tags": [
+          "topper-answers"
+        ]
+      },
+      "put": {
+        "operationId": "save_copy_topper_answers_saved__key__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishedCopy"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Copy",
+        "tags": [
+          "topper-answers"
+        ]
+      }
+    },
+    "/topper-answers/saved/{key}/pdf": {
+      "post": {
+        "operationId": "add_copy_pdf_topper_answers_saved__key__pdf_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PdfIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishedCopy"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Copy Pdf",
+        "tags": [
+          "topper-answers"
+        ]
+      }
+    },
+    "/topper-answers/status": {
+      "get": {
+        "operationId": "status_topper_answers_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopperStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Status",
+        "tags": [
+          "topper-answers"
+        ]
+      }
+    },
+    "/topper-answers/toppers": {
+      "get": {
+        "operationId": "toppers_topper_answers_toppers_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 2000,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year"
+            }
+          },
+          {
+            "in": "query",
+            "name": "paper",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "GS1",
+                    "GS2",
+                    "GS3",
+                    "GS4",
+                    "Essay",
+                    "Optional",
+                    "Other"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Paper"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subject",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subject"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rank_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1500,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rank From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rank_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1500,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rank To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "open_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Open Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopperPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Toppers",
+        "tags": [
+          "topper-answers"
+        ]
+      }
+    },
+    "/topper-answers/toppers/{entry_id}": {
+      "get": {
+        "operationId": "topper_topper_answers_toppers__entry_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopperDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Topper",
+        "tags": [
+          "topper-answers"
+        ]
+      }
+    },
+    "/topper-answers/update": {
+      "post": {
+        "operationId": "update_topper_answers_update_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update",
+        "tags": [
+          "topper-answers"
+        ]
+      }
+    },
+    "/topper-answers/update/cancel": {
+      "post": {
+        "operationId": "cancel_update_topper_answers_update_cancel_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Cancel Update",
+        "tags": [
+          "topper-answers"
         ]
       }
     },

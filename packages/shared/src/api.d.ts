@@ -8382,6 +8382,177 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/topper-answers/copies/{key}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Link */
+        post: operations["check_link_topper_answers_copies__key__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/topper-answers/questions/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Find Questions */
+        post: operations["find_questions_topper_answers_questions_find_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/topper-answers/saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saved Copies */
+        get: operations["saved_copies_topper_answers_saved_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/topper-answers/saved/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Copy */
+        put: operations["save_copy_topper_answers_saved__key__put"];
+        post?: never;
+        /** Forget Copy */
+        delete: operations["forget_copy_topper_answers_saved__key__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/topper-answers/saved/{key}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Copy Pdf */
+        post: operations["add_copy_pdf_topper_answers_saved__key__pdf_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/topper-answers/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status */
+        get: operations["status_topper_answers_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/topper-answers/toppers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Toppers */
+        get: operations["toppers_topper_answers_toppers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/topper-answers/toppers/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Topper */
+        get: operations["topper_topper_answers_toppers__entry_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/topper-answers/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Update */
+        post: operations["update_topper_answers_update_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/topper-answers/update/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Update */
+        post: operations["cancel_update_topper_answers_update_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/upgrades": {
         parameters: {
             query?: never;
@@ -8972,6 +9143,12 @@ export interface components {
             note: string;
             /** Version */
             version: number;
+        };
+        /** AnswerAt */
+        AnswerAt: {
+            copy: components["schemas"]["PublishedCopy"];
+            /** Page */
+            page: number | null;
         };
         /** AnswerCheck */
         AnswerCheck: {
@@ -12735,6 +12912,13 @@ export interface components {
             /** Inserted Count */
             inserted_count: number;
         };
+        /** Facet */
+        Facet: {
+            /** Count */
+            count: number;
+            /** Value */
+            value: string;
+        };
         /** FactFlag */
         FactFlag: {
             /**
@@ -14155,6 +14339,14 @@ export interface components {
             line: string;
             /** Questions */
             questions: components["schemas"]["LikelyQuestion"][];
+        };
+        /** LinkAnswer */
+        LinkAnswer: {
+            /**
+             * Answer
+             * @enum {string}
+             */
+            answer: "opens" | "not_served" | "needs_permission" | "not_a_pdf" | "no_answer";
         };
         /** LinkEdit */
         LinkEdit: {
@@ -16355,6 +16547,11 @@ export interface components {
             /** User Seconds */
             user_seconds: number;
         };
+        /** PdfIn */
+        PdfIn: {
+            /** Path */
+            path: string;
+        };
         /** PendingIntention */
         PendingIntention: {
             action: components["schemas"]["SaveIntention"];
@@ -17056,6 +17253,39 @@ export interface components {
             /** Secret Name */
             secret_name?: string | null;
         };
+        /** PublishedCopy */
+        PublishedCopy: {
+            /** Checked */
+            checked?: ("opens" | "not_served" | "needs_permission" | "not_a_pdf" | "no_answer") | null;
+            /** Document Id */
+            document_id?: number | null;
+            /** Document Pages */
+            document_pages?: number | null;
+            /** Host */
+            host: string;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Link
+             * @enum {string}
+             */
+            link: "served" | "not_served" | "not_checked";
+            /** Paper */
+            paper: string;
+            /** Questions */
+            questions: number;
+            /**
+             * Saved
+             * @default false
+             */
+            saved: boolean;
+            /** Source */
+            source: string;
+            /** Url */
+            url: string;
+        };
         /** PyqCompareOut */
         PyqCompareOut: {
             /** Passages */
@@ -17197,6 +17427,30 @@ export interface components {
             status: "scored" | "too_short" | "not_recorded";
             /** Untimed Seconds */
             untimed_seconds?: number | null;
+        };
+        /** QuestionIn */
+        QuestionIn: {
+            /** Question */
+            question: string;
+        };
+        /** QuestionMatch */
+        QuestionMatch: {
+            /** Answers */
+            answers: components["schemas"]["AnswerAt"][];
+            /**
+             * Match
+             * @enum {string}
+             */
+            match: "same" | "similar";
+            /** Text */
+            text: string;
+            /** Total */
+            total: number;
+        };
+        /** QuestionMatches */
+        QuestionMatches: {
+            /** Items */
+            items: components["schemas"]["QuestionMatch"][];
         };
         /** QueueItem */
         QueueItem: {
@@ -17373,6 +17627,20 @@ export interface components {
             questions: number;
             /** Title */
             title: string;
+        };
+        /** RankNote */
+        RankNote: {
+            /** Note */
+            note: string;
+            /** Official Name */
+            official_name: string | null;
+            /** Source Url */
+            source_url: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "matched" | "differs" | "not_matched" | "no_list";
         };
         /** RateIn */
         RateIn: {
@@ -18891,6 +19159,11 @@ export interface components {
             digest: string;
             /** Filename */
             filename: string;
+        };
+        /** SavedCopies */
+        SavedCopies: {
+            /** Items */
+            items: components["schemas"]["PublishedCopy"][];
         };
         /** SavedPlan */
         SavedPlan: {
@@ -20982,6 +21255,85 @@ export interface components {
             /** Updated At */
             updated_at: string;
         };
+        /** TopperDetail */
+        TopperDetail: {
+            check: components["schemas"]["RankNote"];
+            /** Copies */
+            copies: number;
+            /** Exam */
+            exam: string;
+            /** Id */
+            id: string;
+            /** Items */
+            items: components["schemas"]["PublishedCopy"][];
+            /** Name */
+            name: string;
+            /** Not Served */
+            not_served: number;
+            /** Papers */
+            papers: string[];
+            /** Rank */
+            rank: number | null;
+            /** Year */
+            year: number | null;
+        };
+        /** TopperPage */
+        TopperPage: {
+            /** Copies */
+            copies: number;
+            /** Items */
+            items: components["schemas"]["TopperSummary"][];
+            /** Total */
+            total: number;
+        };
+        /** TopperStatus */
+        TopperStatus: {
+            /** Copies */
+            copies: number;
+            /** Generated */
+            generated: string;
+            /** Links Checked */
+            links_checked: string;
+            /** Matched */
+            matched: number;
+            /** Not Served */
+            not_served: number;
+            /** Official Years */
+            official_years: number[];
+            /** Papers */
+            papers: components["schemas"]["Facet"][];
+            /** Question Search */
+            question_search: boolean;
+            /** Sources */
+            sources: components["schemas"]["Facet"][];
+            /** Subjects */
+            subjects: components["schemas"]["Facet"][];
+            /** Toppers */
+            toppers: number;
+            update: components["schemas"]["UpdateState"];
+            /** Years */
+            years: components["schemas"]["Facet"][];
+        };
+        /** TopperSummary */
+        TopperSummary: {
+            check: components["schemas"]["RankNote"];
+            /** Copies */
+            copies: number;
+            /** Exam */
+            exam: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Not Served */
+            not_served: number;
+            /** Papers */
+            papers: string[];
+            /** Rank */
+            rank: number | null;
+            /** Year */
+            year: number | null;
+        };
         /** TotalsOut */
         TotalsOut: {
             /** Distraction Minutes */
@@ -21202,6 +21554,43 @@ export interface components {
         /** UndoIn */
         UndoIn: {
             ui?: components["schemas"]["UiState"];
+        };
+        /** UpdateIn */
+        UpdateIn: {
+            /**
+             * Questions
+             * @default false
+             */
+            questions: boolean;
+        };
+        /** UpdateState */
+        UpdateState: {
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /**
+             * Received
+             * @default 0
+             */
+            received: number;
+            /**
+             * Status
+             * @default idle
+             * @enum {string}
+             */
+            status: "idle" | "running" | "done" | "failed" | "cancelled";
+            /**
+             * Step
+             * @default
+             */
+            step: string;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
         };
         /** UpgradeDiffOut */
         UpgradeDiffOut: {
@@ -40487,6 +40876,328 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TelegramStatus"];
+                };
+            };
+        };
+    };
+    check_link_topper_answers_copies__key__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    find_questions_topper_answers_questions_find_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionMatches"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saved_copies_topper_answers_saved_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedCopies"];
+                };
+            };
+        };
+    };
+    save_copy_topper_answers_saved__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishedCopy"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forget_copy_topper_answers_saved__key__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_copy_pdf_topper_answers_saved__key__pdf_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PdfIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishedCopy"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    status_topper_answers_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopperStatus"];
+                };
+            };
+        };
+    };
+    toppers_topper_answers_toppers_get: {
+        parameters: {
+            query?: {
+                name?: string;
+                year?: number | null;
+                paper?: ("GS1" | "GS2" | "GS3" | "GS4" | "Essay" | "Optional" | "Other") | null;
+                subject?: string | null;
+                source?: string | null;
+                rank_from?: number | null;
+                rank_to?: number | null;
+                open_only?: boolean;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopperPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    topper_topper_answers_toppers__entry_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopperDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_topper_answers_update_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_update_topper_answers_update_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateState"];
                 };
             };
         };
