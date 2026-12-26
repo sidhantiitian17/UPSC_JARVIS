@@ -8,6 +8,7 @@ import { PLANNER_MESSAGES } from './planner'
 import { BACKWARD_PLANNER_MESSAGES } from './planner-backward'
 import { PLANNER_EXTRA_MESSAGES } from './planner-extra'
 import { PRIVACY_MESSAGES } from './privacy'
+import { REVIEW_EXTRA_MESSAGES } from './review-extra'
 import { SETTINGS_MESSAGES } from './settings'
 import { STUDY_LOG_MESSAGES } from './study-log'
 
@@ -22,6 +23,7 @@ export const SCREEN_CATALOGUES: Record<string, ScreenCatalogue> = {
   'planner-backward': BACKWARD_PLANNER_MESSAGES,
   'planner-extra': PLANNER_EXTRA_MESSAGES,
   privacy: PRIVACY_MESSAGES,
+  'review-extra': REVIEW_EXTRA_MESSAGES,
   settings: SETTINGS_MESSAGES,
   'study-log': STUDY_LOG_MESSAGES
 }

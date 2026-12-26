@@ -1,3 +1,4 @@
+import { useReviewText, type ReviewTextKey } from '../i18n/screens/review-extra'
 import { ReportWrong } from '../screens/platform-status'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -31,13 +32,14 @@ export function ReviewSession({
   onShutdownDone?: () => void
 }): React.JSX.Element {
   const { locale, t } = useLocale()
+  const copy = useReviewText()
   const [phase, setPhase] = useState<Phase>('loading')
   const [cards, setCards] = useState<ReviewCard[]>([])
   const [index, setIndex] = useState(0)
   const [reveal, setReveal] = useState<ReviewAnswer | null>(null)
   const [chosen, setChosen] = useState<number | null>(null)
   const [reviewed, setReviewed] = useState(0)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ key: ReviewTextKey } | { raw: string } | null>(null)
   const [saving, setSaving] = useState(false)
   const [reloads, setReloads] = useState(0)
   const region = useRef<HTMLElement>(null)
@@ -62,7 +64,7 @@ export function ReviewSession({
       })
       .catch(() => {
         if (!alive) return
-        setError('Could not load your review cards. Is the local service running?')
+        setError({ key: 'loadError' })
         setPhase('error')
       })
     return () => {
@@ -101,11 +103,7 @@ export function ReviewSession({
     } catch {
       setChosen(null)
       setReveal(null)
-      setError(
-        shutdown
-          ? 'Could not confirm this fresh answer. No replacement cards will be added.'
-          : 'Could not confirm the answer. Reload the queue to resume its recorded choice.'
-      )
+      setError(shutdown ? { key: 'freshError' } : { key: 'answerError' })
       setPhase('error')
     } finally {
       pending.current = false
@@ -132,13 +130,11 @@ export function ReviewSession({
       } catch (e) {
         if (e instanceof ApiError && e.status === 409) {
           const detail = (e.body as { detail?: unknown } | null)?.detail
-          setError(
-            typeof detail === 'string' ? detail : 'This card has changed. Reload the review queue.'
-          )
+          setError(typeof detail === 'string' ? { raw: detail } : { key: 'changedError' })
           setPhase('error')
           return
         }
-        setError('Could not save that rating. Try again.')
+        setError({ key: 'ratingError' })
         return
       } finally {
         pending.current = false
@@ -210,18 +206,18 @@ export function ReviewSession({
       aria-labelledby="review-session-title"
       className="mx-auto flex max-w-3xl flex-col gap-6"
     >
-      <header className="flex items-center justify-between">
+      <header className="flex flex-wrap items-center justify-between">
         <h2 lang={locale} id="review-session-title" className="text-2xl font-semibold">
-          {shutdown ? 'Shutdown recall' : t('review')}
+          {shutdown ? copy('shutdown') : t('review')}
         </h2>
         {(phase === 'question' || phase === 'rate') && (
           <span className="text-sm text-muted">
-            Card {index + 1} of {cards.length}
+            {copy('progress', { index: index + 1, total: cards.length })}
           </span>
         )}
       </header>
 
-      {shutdown && <Button onClick={onClose}>Close shutdown recall</Button>}
+      {shutdown && <Button onClick={onClose}>{copy('closeShutdown')}</Button>}
       {phase === 'loading' && (
         <p lang={locale} role="status">
           {t('cardsLoading')}
@@ -229,7 +225,7 @@ export function ReviewSession({
       )}
       {error && (
         <div role="alert" className="rounded-lg border border-danger p-3 text-sm text-danger">
-          {error}
+          {'raw' in error ? error.raw : copy(error.key)}
         </div>
       )}
       {(phase === 'error' || phase === 'empty') && (
@@ -254,7 +250,7 @@ export function ReviewSession({
             </Button>
           )}
           <Button lang={locale} onClick={shutdown ? onShutdownDone : onClose}>
-            {shutdown ? 'Continue to tomorrow’s intention' : t('back')}
+            {shutdown ? copy('continueTomorrow') : t('back')}
           </Button>
         </div>
       )}
@@ -276,7 +272,7 @@ export function ReviewSession({
               setReloads((n) => n + 1)
             }}
           />
-          <div role="radiogroup" aria-label="Options" className="flex flex-col gap-2">
+          <div role="radiogroup" aria-label={copy('options')} className="flex flex-col gap-2">
             {card.options.map((opt, i) => (
               <label
                 key={i}
@@ -318,14 +314,19 @@ export function ReviewSession({
             <div className="flex flex-col gap-3 rounded-lg border border-line p-4">
               <p data-testid="verdict" className="font-semibold">
                 {reveal.correct
-                  ? '✓ Correct'
-                  : `✕ Incorrect. Correct answer: ${card.options[reveal.answer_index]}`}
+                  ? copy('correct')
+                  : copy('incorrect', { answer: card.options[reveal.answer_index] })}
               </p>
               {reveal.explanation && <p>{reveal.explanation}</p>}
               {card.pyq_source && (
                 <div className="flex flex-col gap-1 text-sm">
                   <p className="text-muted">
-                    {`Recorded paper: ${card.pyq_source.year} ${card.pyq_source.paper}, question ${card.pyq_source.number}, page ${card.pyq_source.page}.`}
+                    {copy('paper', {
+                      year: card.pyq_source.year,
+                      paper: card.pyq_source.paper,
+                      number: card.pyq_source.number,
+                      page: card.pyq_source.page
+                    })}
                   </p>
                   <Link
                     lang={locale}
@@ -379,10 +380,10 @@ export function ReviewSession({
       {phase === 'done' && (
         <div className="flex flex-col items-start gap-3">
           <p className="text-xl">
-            {reviewed} {reviewed === 1 ? 'card' : 'cards'} reviewed. Nice work.
+            {copy(reviewed === 1 ? 'oneReviewed' : 'manyReviewed', { count: reviewed })}
           </p>
           <Button lang={locale} variant="primary" onClick={shutdown ? onShutdownDone : onClose}>
-            {shutdown ? 'Continue to tomorrow’s intention' : t('done')}
+            {shutdown ? copy('continueTomorrow') : t('done')}
           </Button>
         </div>
       )}
