@@ -85,3 +85,4 @@ Per WU: spec-derived failing test first, then code. Phase closeout: full `pnpm v
 | WU-P02-730 | Every UPSC line has its microthemes | Syllabus data and a check against UPSC's 2026 notice; old ids unchanged, drafts stay drafts | sidecar + data | P02 syllabus | RED 7 of 11 on the old syllabus → GREEN | ready-for-review | this commit |
 | WU-P02-731 | Coverage per microtheme and quick review | One read-only endpoint and one panel on Syllabus; review uses the existing owner review call | sidecar/renderer/types | WU-P02-730 | endpoint, panel and screen tests | ready-for-review | this commit |
 | WU-P02-732 | Built-app smoke for the coverage panel | Sample records only, no AI, no network | e2e | WU-P02-731 | four checks on Linux | ready-for-review | this commit |
+| WU-P02-733 | Shipped Sociology counts | Test only | sidecar tests | WU-P02-730 | owner review tests green | ready-for-review | this commit |

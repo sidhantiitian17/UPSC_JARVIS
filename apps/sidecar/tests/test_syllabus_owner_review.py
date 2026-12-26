@@ -558,4 +558,4 @@ def test_shipped_sociology_progress_counts_without_reviewing_anything(tmp_path):
     assert papers["SOC1"]["next_subject"]["id"] == "soc1.s1"
     assert papers["SOC1"]["next_subject"]["total_nodes"] == 15
     assert papers["SOC2"]["next_subject"]["id"] == "soc2.a"
-    assert papers["SOC2"]["next_subject"]["total_nodes"] == 19
+    assert papers["SOC2"]["next_subject"]["total_nodes"] == 31
