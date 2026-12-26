@@ -17,7 +17,8 @@ jobs:
   verify:
     name: verify (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    # Windows runs take 40 to 45 minutes, so it gets more room than Linux.
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 75 || 45 }}
     strategy:
       fail-fast: false
       matrix:
