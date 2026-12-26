@@ -1662,6 +1662,7 @@ try {
     privacy.status === 200 &&
       // Features may declare more categories in jarvis/privacy/ext.
       [
+        'agent_chats',
         'ai_cache',
         'ask_history',
         'current_affairs',

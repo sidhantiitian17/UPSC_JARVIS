@@ -118,17 +118,16 @@ describe('Library source budget', () => {
     expect(await screen.findByRole('complementary', { name: 'Source budget' })).toHaveTextContent(
       TOPIC
     )
-    // The folder import card polls on its own timer, whatever the locale does.
-    const reads = (): Request[] =>
-      api.mock.calls.map(([r]) => r as Request).filter((r) => r.path !== '/library/ingest')
-    const oldReads = reads()
+    // The folder-import card asks for its status only after the books arrive.
+    await waitFor(() => expect(api.mock.calls.map(([r]) => r.path)).toContain('/library/ingest'))
+    const oldCalls = api.mock.calls.length
     view.rerender(page('hi'))
     expect(screen.getByRole('complementary', { name: 'स्रोत बजट' })).toHaveTextContent(
       `“${TOPIC}” के लिए 4 स्रोत स्वीकार किए गए हैं`
     )
     view.rerender(page('en'))
     expect(screen.getByRole('complementary', { name: 'Source budget' })).toBeVisible()
-    expect(reads()).toEqual(oldReads)
+    expect(api.mock.calls).toHaveLength(oldCalls)
     gate.privacyPending = true
     view.rerender(page('en'))
     expect(screen.queryByRole('complementary', { name: 'Source budget' })).not.toBeInTheDocument()
