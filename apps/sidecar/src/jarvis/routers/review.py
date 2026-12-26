@@ -451,7 +451,7 @@ def build_router(state: AppState) -> APIRouter:
     @router.post("/decisions")
     def decisions(body: DecisionInput, response: Response) -> dict[str, StudyDecision]:
         response.headers["Cache-Control"] = "no-store"
-        return DecisionClient(state).decide(body)
+        return DecisionClient().decide(body)
 
     @router.get("/personal")
     def schedule(response: Response) -> personal.PersonalSchedule:

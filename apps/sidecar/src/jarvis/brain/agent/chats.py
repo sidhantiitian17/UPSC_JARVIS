@@ -199,6 +199,9 @@ def save(
                     "update agent_chat set destination=?, shared_from=? where id=?",
                     (destination, 0 if carried else last, chat_id),
                 )
+            elif destination is None and file_ids:
+                # No AI got these files, so the one that has the rest of the chat must not get them unasked.
+                conn.execute("update agent_chat set destination=null where id=?", (chat_id,))
         conn.execute(
             "insert into agent_message(chat_id,role,text,at,reply_to,turn_json,outside_text) "
             "values (?,'agent',?,?,?,?,?)",

@@ -1,6 +1,7 @@
 """WU-P01-801: saved chats and their files (specs/saved-chats.feature). Every model is a script."""
 
 import base64
+import json
 import sqlite3
 from contextlib import closing
 
@@ -8,6 +9,7 @@ import pytest
 
 from jarvis.brain.agent import chats, engine
 from jarvis.llm import policy
+from jarvis.llm.types import ProviderError
 from jarvis.study_backup import create_backup, restore_backup
 from tests.pdfgen import make_pdf
 from tests.test_agent_control import KEY, App, H, Script, say
@@ -274,6 +276,45 @@ def test_without_ai_the_file_is_saved_and_not_read(app, why):
 
 
 # --- Another AI ---------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("why", ["off", "failed"])
+def test_a_file_no_ai_got_is_not_sent_later_without_asking(app, why):
+    """The AI is the same one as before, so nothing else would make the app ask."""
+    app.online()
+    chat = new(app)
+    app.script.replies = [say("hello")]
+    send(app, chat, "first question")
+    file = attach(app, chat)["id"]
+    if why == "off":
+        app.prefer(engine="off")
+    else:
+        app.script.replies = [ProviderError("unavailable")]
+    assert send(app, chat, "read this", file_ids=[file])["source"] == "local"
+    app.prefer(engine="router")
+
+    calls = len(app.script.calls)
+    asked = opened(app, chat)["switch"]
+    assert (asked["messages"], asked["files"]) == (2, 1)
+    app.script.replies = [say("ok"), say("ok")]
+    send(app, chat, "second question")
+    assert "Article 21" not in json.dumps(app.script.calls[calls])
+    send(app, chat, "third question")
+    assert "Article 21" not in json.dumps(app.script.calls[calls + 1])
+
+
+def test_a_file_no_ai_got_is_sent_on_the_owners_yes(app):
+    app.online()
+    chat = new(app)
+    app.script.replies = [say("hello"), say("read it")]
+    send(app, chat, "first question")
+    app.prefer(engine="off")
+    send(app, chat, "read this", file_ids=[attach(app, chat)["id"]])
+    app.prefer(engine="router")
+    send(app, chat, "second question", carry=True)
+    assert "Article 21" in json.dumps(app.script.calls[-1])
+    assert opened(app, chat)["switch"] is None
+
 
 
 @pytest.mark.parametrize("carry", [None, False, True])

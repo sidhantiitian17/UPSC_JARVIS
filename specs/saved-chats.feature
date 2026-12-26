@@ -32,7 +32,13 @@ Feature: Chats with the agent stay in the app
     When the owner chooses an AI at another address
     Then the app says how many earlier messages and files the new one would get, and asks once
     And only the new message goes when the owner says no or was not asked
+    And a yes counts only for the chat and the AI it was given for
     And a model on this computer gets the chat without a question, because nothing leaves
+
+  Scenario: A file that no AI got
+    Given a chat that an online AI has answered
+    When a file is sent while the AI is off or does not answer
+    Then the app asks before that file or the earlier part goes to any online AI, the same one included
 
   Scenario: Taking something back
     When the owner stops the agent, withdraws the consent, shares less or deletes private data or a book
