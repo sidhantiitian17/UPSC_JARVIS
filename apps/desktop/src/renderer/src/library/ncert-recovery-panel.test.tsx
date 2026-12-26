@@ -6,26 +6,57 @@ import { LocaleProvider } from '../i18n/locale-context'
 import { NcertRecoveryPanel } from './ncert-recovery-panel'
 
 const gate = vi.hoisted(() => ({
-  annotationsLocked: false, privacyPending: false, privacyUncertain: false,
-  gateRevision: 0, privacyRevision: 0, requestReader: vi.fn()
+  annotationsLocked: false,
+  privacyPending: false,
+  privacyUncertain: false,
+  gateRevision: 0,
+  privacyRevision: 0,
+  requestReader: vi.fn()
 }))
 vi.mock('../gate/gate-host', () => ({ useGate: () => gate }))
 vi.mock('../api/client', () => ({
-  api: vi.fn(), listDocuments: vi.fn(), getPyqPapers: vi.fn()
+  api: vi.fn(),
+  listDocuments: vi.fn(),
+  getPyqPapers: vi.fn()
 }))
 const row = {
-  question_id: 'fictional-q', year: 2024, paper: 'gs-paper-1', number: 1,
-  status: 'suggested', page: 2, chunk_id: 7, ordinal: 0, source_digest: 'a'.repeat(64)
+  question_id: 'fictional-q',
+  year: 2024,
+  paper: 'gs-paper-1',
+  number: 1,
+  status: 'suggested',
+  page: 2,
+  chunk_id: 7,
+  ordinal: 0,
+  source_digest: 'a'.repeat(64)
 }
-const preview = { digest: 'b'.repeat(64), document_id: 5, book_sha256: 'c'.repeat(64),
-  rows: [row], method: 'same-language-lexical', coverage: 'native text only' }
-const passage = { document_id: 5, page: 2, chunk_id: 7, ordinal: 0,
-  source_digest: row.source_digest, book_sha256: preview.book_sha256, char_start: 0,
-  char_end: 18, quote: 'Fictional passage.' }
+const preview = {
+  digest: 'b'.repeat(64),
+  document_id: 5,
+  book_sha256: 'c'.repeat(64),
+  rows: [row],
+  method: 'same-language-lexical',
+  coverage: 'native text only'
+}
+const passage = {
+  document_id: 5,
+  page: 2,
+  chunk_id: 7,
+  ordinal: 0,
+  source_digest: row.source_digest,
+  book_sha256: preview.book_sha256,
+  char_start: 0,
+  char_end: 18,
+  quote: 'Fictional passage.'
+}
 
 it('requires explicit preview and save, rechecks exact passage and preserves locale selection', async () => {
-  vi.mocked(listDocuments).mockResolvedValue([{ id: 5, title: 'Fictional PDF', scanned: false, chunks: 2, page_count: 2 } as never])
-  vi.mocked(getPyqPapers).mockResolvedValue([{ phase: 'prelims', year: 2024, paper: 'gs-paper-1' } as never])
+  vi.mocked(listDocuments).mockResolvedValue([
+    { id: 5, title: 'Fictional PDF', scanned: false, chunks: 2, page_count: 2 } as never
+  ])
+  vi.mocked(getPyqPapers).mockResolvedValue([
+    { phase: 'prelims', year: 2024, paper: 'gs-paper-1' } as never
+  ])
   vi.mocked(api).mockImplementation(async (_method, url) => {
     if (url.startsWith('/ncert-tags/roster')) return { rows: [row] } as never
     if (url === '/ncert-tags/preview' || url === '/ncert-tags/install') return preview as never
@@ -34,7 +65,11 @@ it('requires explicit preview and save, rechecks exact passage and preserves loc
     throw new Error('Unexpected request')
   })
   const user = userEvent.setup()
-  const view = render(<LocaleProvider locale="en"><NcertRecoveryPanel /></LocaleProvider>)
+  const view = render(
+    <LocaleProvider locale="en">
+      <NcertRecoveryPanel />
+    </LocaleProvider>
+  )
   await screen.findByRole('option', { name: 'Fictional PDF' })
   expect(api).not.toHaveBeenCalled()
   await user.selectOptions(screen.getByLabelText('Local PDF'), '5')
@@ -44,14 +79,25 @@ it('requires explicit preview and save, rechecks exact passage and preserves loc
   await user.click(screen.getByRole('button', { name: 'Preview paragraph suggestions' }))
   const save = await screen.findByRole('button', { name: 'Save these suggestions' })
   expect(save).toBeDisabled()
-  view.rerender(<LocaleProvider locale="hi"><NcertRecoveryPanel /></LocaleProvider>)
+  view.rerender(
+    <LocaleProvider locale="hi">
+      <NcertRecoveryPanel />
+    </LocaleProvider>
+  )
   expect(screen.getByRole('button', { name: 'ये सुझाव सहेजें' })).toBeDisabled()
   expect(api).toHaveBeenCalledTimes(2)
-  view.rerender(<LocaleProvider locale="en"><NcertRecoveryPanel /></LocaleProvider>)
+  view.rerender(
+    <LocaleProvider locale="en">
+      <NcertRecoveryPanel />
+    </LocaleProvider>
+  )
   await user.click(screen.getByLabelText(/I am authorized/))
   await user.click(screen.getByRole('button', { name: 'Save these suggestions' }))
   expect(api).toHaveBeenCalledWith('POST', '/ncert-tags/install', {
-    document_id: 5, question_ids: ['fictional-q'], digest: preview.digest, confirmed: true
+    document_id: 5,
+    question_ids: ['fictional-q'],
+    digest: preview.digest,
+    confirmed: true
   })
   await user.click(await screen.findByRole('button', { name: 'Recheck exact paragraph' }))
   expect(await screen.findByText('Fictional passage.')).toBeInTheDocument()
@@ -59,7 +105,11 @@ it('requires explicit preview and save, rechecks exact passage and preserves loc
   await user.click(screen.getByRole('button', { name: 'Open exact paragraph in Reader' }))
   expect(gate.requestReader).toHaveBeenCalledWith({ documentId: 5, page: 2, citation: passage })
   gate.annotationsLocked = true
-  view.rerender(<LocaleProvider locale="en"><NcertRecoveryPanel /></LocaleProvider>)
+  view.rerender(
+    <LocaleProvider locale="en">
+      <NcertRecoveryPanel />
+    </LocaleProvider>
+  )
   expect(screen.queryByText('Fictional passage.')).not.toBeInTheDocument()
   gate.annotationsLocked = false
 })

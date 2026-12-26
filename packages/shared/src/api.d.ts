@@ -4995,6 +4995,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ncert-tags/document/{document_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listing */
+        get: operations["listing_ncert_tags_document__document_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ncert-tags/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Install */
+        post: operations["install_ncert_tags_install_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ncert-tags/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open Tag */
+        post: operations["open_tag_ncert_tags_open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ncert-tags/page-overlays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Page Overlays */
+        get: operations["page_overlays_ncert_tags_page_overlays_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ncert-tags/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["preview_ncert_tags_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ncert-tags/roster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Roster */
+        get: operations["roster_ncert_tags_roster_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/opinions": {
         parameters: {
             query?: never;
@@ -16333,6 +16435,131 @@ export interface components {
              * @description Steps missed equally often
              */
             steps: number[];
+        };
+        /** NcertRecoveryInstallIn */
+        NcertRecoveryInstallIn: {
+            /** Confirmed */
+            confirmed: boolean;
+            /** Digest */
+            digest: string;
+            /** Document Id */
+            document_id: number;
+            /** Question Ids */
+            question_ids: string[];
+        };
+        /** NcertRecoveryOpenIn */
+        NcertRecoveryOpenIn: {
+            /** Document Id */
+            document_id: number;
+            /** Question Id */
+            question_id: string;
+        };
+        /** NcertRecoveryOpenOut */
+        NcertRecoveryOpenOut: {
+            passage: components["schemas"]["ComparedPassage"];
+            question: components["schemas"]["NcertRecoveryQuestion"] | null;
+            /** Quote */
+            quote: string;
+            row: components["schemas"]["NcertRecoveryRow"];
+        };
+        /** NcertRecoveryPageItem */
+        NcertRecoveryPageItem: {
+            passage: components["schemas"]["ComparedPassage"];
+            row: components["schemas"]["NcertRecoveryRow"];
+        };
+        /** NcertRecoveryPageOut */
+        NcertRecoveryPageOut: {
+            /** Items */
+            items: components["schemas"]["NcertRecoveryPageItem"][];
+            /** Truncated */
+            truncated: boolean;
+        };
+        /** NcertRecoveryPreviewIn */
+        NcertRecoveryPreviewIn: {
+            /** Document Id */
+            document_id: number;
+            /** Question Ids */
+            question_ids: string[];
+        };
+        /** NcertRecoveryPreviewOut */
+        NcertRecoveryPreviewOut: {
+            /** Book Sha256 */
+            book_sha256: string | null;
+            /** Coverage */
+            coverage: string;
+            /** Digest */
+            digest: string;
+            /** Document Id */
+            document_id: number;
+            /** Method */
+            method: string;
+            /** Rows */
+            rows: components["schemas"]["NcertRecoveryRow"][];
+        };
+        /** NcertRecoveryQuestion */
+        NcertRecoveryQuestion: {
+            /** Options */
+            options: {
+                [key: string]: string;
+            };
+            /** Page */
+            page: number;
+            /** Paper Sha256 */
+            paper_sha256: string;
+            /**
+             * Proof
+             * @enum {string}
+             */
+            proof: "exact-local-transcription" | "owner-compared-local";
+            /** Stem */
+            stem: string;
+        };
+        /** NcertRecoveryRosterItem */
+        NcertRecoveryRosterItem: {
+            /** Number */
+            number: number;
+            /** Paper */
+            paper: string;
+            /** Question Id */
+            question_id: string;
+            /** Year */
+            year: number;
+        };
+        /** NcertRecoveryRosterOut */
+        NcertRecoveryRosterOut: {
+            /** Rows */
+            rows: components["schemas"]["NcertRecoveryRosterItem"][];
+        };
+        /** NcertRecoveryRow */
+        NcertRecoveryRow: {
+            /** Chunk Id */
+            chunk_id: number | null;
+            /** Number */
+            number: number | null;
+            /** Ordinal */
+            ordinal: number | null;
+            /** Page */
+            page: number | null;
+            /** Paper */
+            paper: string | null;
+            /** Question Id */
+            question_id: string;
+            /** Source Digest */
+            source_digest: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "suggested" | "uncertain" | "unprocessed";
+            /** Year */
+            year: number | null;
+        };
+        /** NcertRecoverySaved */
+        NcertRecoverySaved: {
+            /** Rows */
+            rows: components["schemas"]["NcertRecoveryRow"][];
+            /** Stale */
+            stale: number;
         };
         /** NextBlock */
         NextBlock: {
@@ -35361,6 +35588,201 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["jarvis__brain__ui_mods__View"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listing_ncert_tags_document__document_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NcertRecoverySaved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    install_ncert_tags_install_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NcertRecoveryInstallIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NcertRecoveryPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_tag_ncert_tags_open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NcertRecoveryOpenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NcertRecoveryOpenOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    page_overlays_ncert_tags_page_overlays_get: {
+        parameters: {
+            query: {
+                document_id: number;
+                page: number;
+                book_sha256: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NcertRecoveryPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_ncert_tags_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NcertRecoveryPreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NcertRecoveryPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    roster_ncert_tags_roster_get: {
+        parameters: {
+            query: {
+                year: number;
+                paper: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NcertRecoveryRosterOut"];
                 };
             };
             /** @description Validation Error */

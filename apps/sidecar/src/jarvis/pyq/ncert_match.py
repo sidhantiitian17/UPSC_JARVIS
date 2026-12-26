@@ -1,26 +1,32 @@
 """Conservative native-script lexical tokenization only; no semantic claim."""
+
 import unicodedata as ud
 
-STOP = set('the and for are was were with which what when where from that this have has been into about following question correct statements तथा और या का की के में से है हैं कौन क्या लिए द्वारा'.split())
+STOP = set(
+    "the and for are was were with which what when where from that this have has been into about "
+    "following question correct statements तथा और या का की के में से है हैं कौन क्या लिए द्वारा".split()
+)
+
 
 def terms(text: str) -> tuple[str, set[str]]:
     tokens = []
-    current = ''
+    current = ""
     scripts = set()
-    for ch in ud.normalize('NFKC', text).casefold():
+    for ch in ud.normalize("NFKC", text).casefold():
         if ch.isalpha():
-            name = ud.name(ch, '')
-            scripts.add('hi' if 'DEVANAGARI' in name else 'en' if 'LATIN' in name else 'other')
-        if ch.isalpha() or ud.category(ch).startswith('M'):
+            name = ud.name(ch, "")
+            scripts.add("hi" if "DEVANAGARI" in name else "en" if "LATIN" in name else "other")
+        if ch.isalpha() or ud.category(ch).startswith("M"):
             current += ch
         elif current:
             tokens.append(current)
-            current = ''
+            current = ""
     if current:
         tokens.append(current)
-    terms = {t for t in tokens if len(t)>=2 and t not in STOP}
-    lang = next(iter(scripts)) if len(scripts)==1 else 'unsupported'
+    terms = {t for t in tokens if len(t) >= 2 and t not in STOP}
+    lang = next(iter(scripts)) if len(scripts) == 1 else "unsupported"
     return lang, terms
+
 
 def choose(stem: str, chunks: list[dict]) -> tuple[str, dict | None]:
     """Select one strong, unique native-script lexical candidate or abstain."""

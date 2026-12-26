@@ -20014,6 +20014,418 @@
         "title": "MostMissed",
         "type": "object"
       },
+      "NcertRecoveryInstallIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "document_id": {
+            "minimum": 1.0,
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "question_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Question Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "document_id",
+          "question_ids",
+          "digest",
+          "confirmed"
+        ],
+        "title": "NcertRecoveryInstallIn",
+        "type": "object"
+      },
+      "NcertRecoveryOpenIn": {
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "minimum": 1.0,
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "question_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Question Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "question_id"
+        ],
+        "title": "NcertRecoveryOpenIn",
+        "type": "object"
+      },
+      "NcertRecoveryOpenOut": {
+        "properties": {
+          "passage": {
+            "$ref": "#/components/schemas/ComparedPassage"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NcertRecoveryQuestion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "row": {
+            "$ref": "#/components/schemas/NcertRecoveryRow"
+          }
+        },
+        "required": [
+          "row",
+          "passage",
+          "quote",
+          "question"
+        ],
+        "title": "NcertRecoveryOpenOut",
+        "type": "object"
+      },
+      "NcertRecoveryPageItem": {
+        "properties": {
+          "passage": {
+            "$ref": "#/components/schemas/ComparedPassage"
+          },
+          "row": {
+            "$ref": "#/components/schemas/NcertRecoveryRow"
+          }
+        },
+        "required": [
+          "row",
+          "passage"
+        ],
+        "title": "NcertRecoveryPageItem",
+        "type": "object"
+      },
+      "NcertRecoveryPageOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NcertRecoveryPageItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "truncated"
+        ],
+        "title": "NcertRecoveryPageOut",
+        "type": "object"
+      },
+      "NcertRecoveryPreviewIn": {
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "minimum": 1.0,
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "question_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Question Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "document_id",
+          "question_ids"
+        ],
+        "title": "NcertRecoveryPreviewIn",
+        "type": "object"
+      },
+      "NcertRecoveryPreviewOut": {
+        "properties": {
+          "book_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Book Sha256"
+          },
+          "coverage": {
+            "title": "Coverage",
+            "type": "string"
+          },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/NcertRecoveryRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "digest",
+          "document_id",
+          "book_sha256",
+          "rows",
+          "method",
+          "coverage"
+        ],
+        "title": "NcertRecoveryPreviewOut",
+        "type": "object"
+      },
+      "NcertRecoveryQuestion": {
+        "properties": {
+          "options": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "object"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "paper_sha256": {
+            "title": "Paper Sha256",
+            "type": "string"
+          },
+          "proof": {
+            "enum": [
+              "exact-local-transcription",
+              "owner-compared-local"
+            ],
+            "title": "Proof",
+            "type": "string"
+          },
+          "stem": {
+            "title": "Stem",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stem",
+          "options",
+          "proof",
+          "paper_sha256",
+          "page"
+        ],
+        "title": "NcertRecoveryQuestion",
+        "type": "object"
+      },
+      "NcertRecoveryRosterItem": {
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "paper": {
+            "title": "Paper",
+            "type": "string"
+          },
+          "question_id": {
+            "title": "Question Id",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "question_id",
+          "year",
+          "paper",
+          "number"
+        ],
+        "title": "NcertRecoveryRosterItem",
+        "type": "object"
+      },
+      "NcertRecoveryRosterOut": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/NcertRecoveryRosterItem"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "title": "NcertRecoveryRosterOut",
+        "type": "object"
+      },
+      "NcertRecoveryRow": {
+        "properties": {
+          "chunk_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chunk Id"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "ordinal": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ordinal"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "paper": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paper"
+          },
+          "question_id": {
+            "title": "Question Id",
+            "type": "string"
+          },
+          "source_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Digest"
+          },
+          "status": {
+            "enum": [
+              "suggested",
+              "uncertain",
+              "unprocessed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "question_id",
+          "year",
+          "paper",
+          "number",
+          "status",
+          "page",
+          "chunk_id",
+          "ordinal",
+          "source_digest"
+        ],
+        "title": "NcertRecoveryRow",
+        "type": "object"
+      },
+      "NcertRecoverySaved": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/NcertRecoveryRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rows",
+          "stale"
+        ],
+        "title": "NcertRecoverySaved",
+        "type": "object"
+      },
       "NextBlock": {
         "properties": {
           "document_id": {
@@ -59121,6 +59533,286 @@
         "summary": "Reject",
         "tags": [
           "mods"
+        ]
+      }
+    },
+    "/ncert-tags/document/{document_id}": {
+      "get": {
+        "operationId": "listing_ncert_tags_document__document_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NcertRecoverySaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Listing",
+        "tags": [
+          "ncert-tags"
+        ]
+      }
+    },
+    "/ncert-tags/install": {
+      "post": {
+        "operationId": "install_ncert_tags_install_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NcertRecoveryInstallIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NcertRecoveryPreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Install",
+        "tags": [
+          "ncert-tags"
+        ]
+      }
+    },
+    "/ncert-tags/open": {
+      "post": {
+        "operationId": "open_tag_ncert_tags_open_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NcertRecoveryOpenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NcertRecoveryOpenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Tag",
+        "tags": [
+          "ncert-tags"
+        ]
+      }
+    },
+    "/ncert-tags/page-overlays": {
+      "get": {
+        "operationId": "page_overlays_ncert_tags_page_overlays_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Document Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "book_sha256",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{64}$",
+              "title": "Book Sha256",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NcertRecoveryPageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Page Overlays",
+        "tags": [
+          "ncert-tags"
+        ]
+      }
+    },
+    "/ncert-tags/preview": {
+      "post": {
+        "operationId": "preview_ncert_tags_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NcertRecoveryPreviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NcertRecoveryPreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview",
+        "tags": [
+          "ncert-tags"
+        ]
+      }
+    },
+    "/ncert-tags/roster": {
+      "get": {
+        "operationId": "roster_ncert_tags_roster_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "paper",
+            "required": true,
+            "schema": {
+              "title": "Paper",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NcertRecoveryRosterOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Roster",
+        "tags": [
+          "ncert-tags"
         ]
       }
     },

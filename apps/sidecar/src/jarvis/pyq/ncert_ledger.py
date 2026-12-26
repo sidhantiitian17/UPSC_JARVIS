@@ -1,4 +1,5 @@
 """Strict metadata-only validation; the ledger is not proof of current source bytes."""
+
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field

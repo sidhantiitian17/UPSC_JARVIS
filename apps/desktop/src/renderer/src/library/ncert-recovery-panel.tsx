@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, getPyqPapers, listDocuments, type LibraryDocument, type PyqPaper } from '../api/client'
+import {
+  api,
+  getPyqPapers,
+  listDocuments,
+  type LibraryDocument,
+  type PyqPaper
+} from '../api/client'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { useGate } from '../gate/gate-host'
@@ -9,49 +15,102 @@ import type { CheckedPassage } from '../reader/checked-source'
 
 const en = {
   title: 'NCERT • PYQ paragraph suggestions',
-  notice: 'Private local pilot: select an authorized imported PDF and a local Prelims paper. Suggestions are same-language word matches, not proven sources or a complete corpus.',
-  book: 'Local PDF', paper: 'Local Prelims paper', choose: 'Choose…', roster: 'Load question numbers',
-  selectAll: 'Select all', selected: 'Selected: {count}', preview: 'Preview paragraph suggestions',
+  notice:
+    'Private local pilot: select an authorized imported PDF and a local Prelims paper. Suggestions are same-language word matches, not proven sources or a complete corpus.',
+  book: 'Local PDF',
+  paper: 'Local Prelims paper',
+  choose: 'Choose…',
+  roster: 'Load question numbers',
+  selectAll: 'Select all',
+  selected: 'Selected: {count}',
+  preview: 'Preview paragraph suggestions',
   confirm: 'I am authorized to use these local materials and want to save tentative tags.',
-  save: 'Save these suggestions', refresh: 'Check saved tags', results: 'Preview', saved: 'Saved tags',
-  suggested: 'Suggested', uncertain: 'Uncertain', unprocessed: 'Not processed',
-  page: 'Page {page}', open: 'Recheck exact paragraph', reader: 'Open exact paragraph in Reader',
-  questionUnavailable: 'Full question text is unavailable until its local paper source has been independently checked.',
+  save: 'Save these suggestions',
+  refresh: 'Check saved tags',
+  results: 'Preview',
+  saved: 'Saved tags',
+  suggested: 'Suggested',
+  uncertain: 'Uncertain',
+  unprocessed: 'Not processed',
+  page: 'Page {page}',
+  open: 'Recheck exact paragraph',
+  reader: 'Open exact paragraph in Reader',
+  exactQuestion: 'Exact local transcription; answer is not verified here.',
+  ownerQuestion: 'Owner-compared local transcription; topic link is tentative.',
+  questionUnavailable:
+    'Full question text is unavailable until its local paper source has been independently checked.',
   error: 'The local selection changed or could not be checked. Refresh and try again.',
-  stale: '{count} saved tags no longer have current proof.', busy: 'Checking local material…',
+  stale: '{count} saved tags no longer have current proof.',
+  busy: 'Checking local material…',
   noRows: 'No current results. This does not establish that a topic is absent.',
-  scope: 'Native text only, one selected edition, at most 100 local questions. Mains, scanned books, bulk acquisition and semantic accuracy are not included in this recovery pilot.'
+  scope:
+    'Native text only, one selected edition, at most 100 local questions. Mains, scanned books, bulk acquisition and semantic accuracy are not included in this recovery pilot.'
 }
 const copy: ScreenCatalogue<keyof typeof en> = {
   en,
   hi: {
     title: 'NCERT • PYQ अनुच्छेद सुझाव',
-    notice: 'निजी स्थानीय जाँच: अनुमति वाली आयातित PDF और स्थानीय Prelims पेपर चुनें। सुझाव समान भाषा के शब्दों पर आधारित हैं, प्रमाणित स्रोत या पूरा संग्रह नहीं।',
-    book: 'स्थानीय PDF', paper: 'स्थानीय Prelims पेपर', choose: 'चुनें…', roster: 'सवाल नंबर लोड करें',
-    selectAll: 'सभी चुनें', selected: 'चुने गए: {count}', preview: 'अनुच्छेद सुझाव देखें',
-    confirm: 'मुझे इन स्थानीय सामग्रियों के उपयोग की अनुमति है और मैं अस्थायी टैग सहेजना चाहता हूँ।',
-    save: 'ये सुझाव सहेजें', refresh: 'सहेजे टैग जाँचें', results: 'पूर्वावलोकन', saved: 'सहेजे टैग',
-    suggested: 'सुझाव', uncertain: 'अनिश्चित', unprocessed: 'जाँच बाकी',
-    page: 'पृष्ठ {page}', open: 'सटीक अनुच्छेद फिर जाँचें', reader: 'Reader में सटीक अनुच्छेद खोलें',
+    notice:
+      'निजी स्थानीय जाँच: अनुमति वाली आयातित PDF और स्थानीय Prelims पेपर चुनें। सुझाव समान भाषा के शब्दों पर आधारित हैं, प्रमाणित स्रोत या पूरा संग्रह नहीं।',
+    book: 'स्थानीय PDF',
+    paper: 'स्थानीय Prelims पेपर',
+    choose: 'चुनें…',
+    roster: 'सवाल नंबर लोड करें',
+    selectAll: 'सभी चुनें',
+    selected: 'चुने गए: {count}',
+    preview: 'अनुच्छेद सुझाव देखें',
+    confirm:
+      'मुझे इन स्थानीय सामग्रियों के उपयोग की अनुमति है और मैं अस्थायी टैग सहेजना चाहता हूँ।',
+    save: 'ये सुझाव सहेजें',
+    refresh: 'सहेजे टैग जाँचें',
+    results: 'पूर्वावलोकन',
+    saved: 'सहेजे टैग',
+    suggested: 'सुझाव',
+    uncertain: 'अनिश्चित',
+    unprocessed: 'जाँच बाकी',
+    page: 'पृष्ठ {page}',
+    open: 'सटीक अनुच्छेद फिर जाँचें',
+    reader: 'Reader में सटीक अनुच्छेद खोलें',
+    exactQuestion: 'स्थानीय सटीक टेक्स्ट; उत्तर यहाँ सत्यापित नहीं है।',
+    ownerQuestion: 'मालिक द्वारा तुलना किया गया स्थानीय टेक्स्ट; विषय संबंध अस्थायी है।',
     questionUnavailable: 'स्थानीय पेपर का स्वतंत्र स्रोत-जाँच होने तक पूरा सवाल उपलब्ध नहीं है।',
     error: 'स्थानीय चयन बदल गया या उसकी जाँच नहीं हो सकी। फिर लोड करके प्रयास करें।',
-    stale: '{count} सहेजे गए टैग का मौजूदा प्रमाण नहीं है।', busy: 'स्थानीय सामग्री जाँची जा रही है…',
+    stale: '{count} सहेजे गए टैग का मौजूदा प्रमाण नहीं है।',
+    busy: 'स्थानीय सामग्री जाँची जा रही है…',
     noRows: 'मौजूदा नतीजे नहीं हैं। इसका अर्थ यह नहीं कि विषय मौजूद नहीं है।',
-    scope: 'केवल मूल टेक्स्ट, एक चुना संस्करण, अधिकतम 100 स्थानीय सवाल। इस रिकवरी जाँच में Mains, स्कैन की गई किताबें, एक साथ डाउनलोड और अर्थ-आधारित सटीकता शामिल नहीं हैं।'
+    scope:
+      'केवल मूल टेक्स्ट, एक चुना संस्करण, अधिकतम 100 स्थानीय सवाल। इस रिकवरी जाँच में Mains, स्कैन की गई किताबें, एक साथ डाउनलोड और अर्थ-आधारित सटीकता शामिल नहीं हैं।'
   }
 }
 
 type Roster = { question_id: string; year: number; paper: string; number: number }
 type Row = {
-  question_id: string; year: number | null; paper: string | null; number: number | null
-  status: 'suggested' | 'uncertain' | 'unprocessed'; page: number | null
-  chunk_id: number | null; ordinal: number | null; source_digest: string | null
+  question_id: string
+  year: number | null
+  paper: string | null
+  number: number | null
+  status: 'suggested' | 'uncertain' | 'unprocessed'
+  page: number | null
+  chunk_id: number | null
+  ordinal: number | null
+  source_digest: string | null
 }
 type Preview = {
-  digest: string; document_id: number; book_sha256: string; rows: Row[]
-  method: string; coverage: string
+  digest: string
+  document_id: number
+  book_sha256: string
+  rows: Row[]
+  method: string
+  coverage: string
 }
 type Saved = { rows: Row[]; stale: number }
+type LocalQuestion = {
+  stem: string
+  options: Record<string, string>
+  proof: 'exact-local-transcription' | 'owner-compared-local'
+  paper_sha256: string
+  page: number
+}
 const id = /^[a-f0-9]{64}$/
 
 export function NcertRecoveryPanel(): React.JSX.Element | null {
@@ -74,7 +133,10 @@ function ActivePanel(): React.JSX.Element {
   const [preview, setPreview] = useState<Preview | null>(null)
   const [saved, setSaved] = useState<Saved | null>(null)
   const [confirmed, setConfirmed] = useState(false)
-  const [opened, setOpened] = useState<CheckedPassage | null>(null)
+  const [opened, setOpened] = useState<{
+    passage: CheckedPassage
+    question: LocalQuestion | null
+  } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
   const epoch = useRef(0)
@@ -82,28 +144,48 @@ function ActivePanel(): React.JSX.Element {
 
   useEffect(() => {
     const token = ++epoch.current
-    void Promise.all([listDocuments(), getPyqPapers()]).then(([documents, allPapers]) => {
-      if (token !== epoch.current) return
-      setDocs(documents.filter(d => !d.scanned && d.chunks > 0 && (d.page_count ?? 0) > 0))
-      setPapers(allPapers.filter(p => p.phase === 'prelims'))
-    }).catch(() => { if (token === epoch.current) setError(true) })
-    return () => { epoch.current++ }
+    void Promise.all([listDocuments(), getPyqPapers()])
+      .then(([documents, allPapers]) => {
+        if (token !== epoch.current) return
+        setDocs(documents.filter((d) => !d.scanned && d.chunks > 0 && (d.page_count ?? 0) > 0))
+        setPapers(allPapers.filter((p) => p.phase === 'prelims'))
+      })
+      .catch(() => {
+        if (token === epoch.current) setError(true)
+      })
+    return () => {
+      epoch.current++
+    }
   }, [])
 
   function invalidate(): void {
     epoch.current++
     inflight.current = false
-    setBusy(false); setPreview(null); setConfirmed(false); setOpened(null); setError(false)
+    setBusy(false)
+    setPreview(null)
+    setConfirmed(false)
+    setOpened(null)
+    setError(false)
   }
 
   async function run(work: (live: () => boolean) => Promise<void>): Promise<void> {
     if (inflight.current) return
     inflight.current = true
-    setBusy(true); setError(false); setOpened(null)
+    setBusy(true)
+    setError(false)
+    setOpened(null)
     const token = ++epoch.current
     const live = (): boolean => token === epoch.current
-    try { await work(live) } catch { if (live()) setError(true) }
-    finally { if (live()) { inflight.current = false; setBusy(false) } }
+    try {
+      await work(live)
+    } catch {
+      if (live()) setError(true)
+    } finally {
+      if (live()) {
+        inflight.current = false
+        setBusy(false)
+      }
+    }
   }
 
   const paper = papers[paperIndex]
@@ -111,9 +193,15 @@ function ActivePanel(): React.JSX.Element {
 
   function loadRoster(): void {
     if (!paper) return
-    setRoster([]); setSelected([]); setPreview(null); setConfirmed(false)
-    void run(async live => {
-      const result = await api<{ rows: Roster[] }>('GET', `/ncert-tags/roster?year=${paper.year}&paper=${encodeURIComponent(paper.paper)}`)
+    setRoster([])
+    setSelected([])
+    setPreview(null)
+    setConfirmed(false)
+    void run(async (live) => {
+      const result = await api<{ rows: Roster[] }>(
+        'GET',
+        `/ncert-tags/roster?year=${paper.year}&paper=${encodeURIComponent(paper.paper)}`
+      )
       if (!Array.isArray(result.rows) || result.rows.length > 100) throw new Error('Roster changed')
       if (live()) setRoster(result.rows)
     })
@@ -121,10 +209,12 @@ function ActivePanel(): React.JSX.Element {
 
   function generate(): void {
     if (!doc || !selected.length) return
-    setPreview(null); setConfirmed(false)
-    void run(async live => {
+    setPreview(null)
+    setConfirmed(false)
+    void run(async (live) => {
       const result = await api<Preview>('POST', '/ncert-tags/preview', request)
-      if (result.document_id !== doc || !id.test(result.digest) || !id.test(result.book_sha256)) throw new Error('Selection changed')
+      if (result.document_id !== doc || !id.test(result.digest) || !id.test(result.book_sha256))
+        throw new Error('Selection changed')
       if (live()) setPreview(result)
     })
   }
@@ -133,9 +223,14 @@ function ActivePanel(): React.JSX.Element {
     if (!preview || !confirmed) return
     const accepted = preview
     setConfirmed(false)
-    void run(async live => {
-      const result = await api<Preview>('POST', '/ncert-tags/install', { ...request, digest: accepted.digest, confirmed: true })
-      if (result.document_id !== doc || result.book_sha256 !== accepted.book_sha256) throw new Error('Edition changed')
+    void run(async (live) => {
+      const result = await api<Preview>('POST', '/ncert-tags/install', {
+        ...request,
+        digest: accepted.digest,
+        confirmed: true
+      })
+      if (result.document_id !== doc || result.book_sha256 !== accepted.book_sha256)
+        throw new Error('Edition changed')
       if (!live()) return
       setPreview(null)
       const current = await api<Saved>('GET', `/ncert-tags/document/${doc}`)
@@ -146,7 +241,7 @@ function ActivePanel(): React.JSX.Element {
   function refresh(): void {
     if (!doc) return
     setSaved(null)
-    void run(async live => {
+    void run(async (live) => {
       const result = await api<Saved>('GET', `/ncert-tags/document/${doc}`)
       if (live()) setSaved(result)
     })
@@ -154,59 +249,220 @@ function ActivePanel(): React.JSX.Element {
 
   function open(row: Row): void {
     if (row.status !== 'suggested' || !row.page || !row.source_digest) return
-    void run(async live => {
-      const result = await api<{ row: Row; passage: CheckedPassage }>('POST', '/ncert-tags/open', { document_id: doc, question_id: row.question_id })
+    void run(async (live) => {
+      const result = await api<{
+        row: Row
+        passage: CheckedPassage
+        question: LocalQuestion | null
+      }>('POST', '/ncert-tags/open', { document_id: doc, question_id: row.question_id })
       const p = result.passage
-      if (result.row.question_id !== row.question_id || p.document_id !== doc ||
-          p.page !== row.page || p.chunk_id !== row.chunk_id || p.ordinal !== row.ordinal ||
-          p.source_digest !== row.source_digest || !id.test(p.book_sha256) || !p.quote.trim()) throw new Error('Passage changed')
-      if (live()) setOpened(p)
+      if (
+        result.row.question_id !== row.question_id ||
+        p.document_id !== doc ||
+        p.page !== row.page ||
+        p.chunk_id !== row.chunk_id ||
+        p.ordinal !== row.ordinal ||
+        p.source_digest !== row.source_digest ||
+        !id.test(p.book_sha256) ||
+        !p.quote.trim()
+      )
+        throw new Error('Passage changed')
+      const q = result.question
+      if (
+        q &&
+        (!['exact-local-transcription', 'owner-compared-local'].includes(q.proof) ||
+          !id.test(q.paper_sha256) ||
+          typeof q.stem !== 'string' ||
+          !q.stem.trim() ||
+          !q.options ||
+          !['a', 'b', 'c', 'd'].every(
+            (k) => typeof q.options[k] === 'string' && q.options[k].trim()
+          ))
+      )
+        throw new Error('Question proof changed')
+      if (live()) setOpened({ passage: p, question: q ?? null })
     })
   }
 
   function rows(items: Row[], allowOpen: boolean): React.JSX.Element {
-    return items.length === 0 ? <p>{t('noRows')}</p> : <ul className="space-y-1">
-      {items.map(row => <li key={row.question_id} className="break-words border-b border-line py-1">
-        {row.year ?? '?'} · {row.paper ?? '?'} · Q{row.number ?? '?'} · {t(row.status)}
-        {row.page !== null && <> · {t('page', { page: row.page })}</>}
-        {allowOpen && row.status === 'suggested' && row.page !== null &&
-          <Button className="ml-2" disabled={busy} onClick={() => open(row)}>{t('open')}</Button>}
-      </li>)}
-    </ul>
+    return items.length === 0 ? (
+      <p>{t('noRows')}</p>
+    ) : (
+      <ul className="space-y-1">
+        {items.map((row) => (
+          <li key={row.question_id} className="break-words border-b border-line py-1">
+            {row.year ?? '?'} · {row.paper ?? '?'} · Q{row.number ?? '?'} · {t(row.status)}
+            {row.page !== null && <> · {t('page', { page: row.page })}</>}
+            {allowOpen && row.status === 'suggested' && row.page !== null && (
+              <Button className="ml-2" disabled={busy} onClick={() => open(row)}>
+                {t('open')}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+    )
   }
 
-  return <Card className="space-y-3 text-sm p-4">
-    <h2 className="font-semibold text-xl">{t('title')}</h2>
-    <p>{t('notice')}</p><p className="text-muted">{t('scope')}</p>
-    <label className="block">{t('book')}<select className="block w-full" disabled={busy} value={doc}
-      onChange={e => { invalidate(); setDoc(Number(e.target.value)); setSaved(null) }}>
-      <option value={0}>{t('choose')}</option>
-      {docs.map(d => <option key={d.id} value={d.id}>{d.title}</option>)}
-    </select></label>
-    <label className="block">{t('paper')}<select className="block w-full" disabled={busy} value={paperIndex}
-      onChange={e => { invalidate(); setPaperIndex(Number(e.target.value)); setRoster([]); setSelected([]) }}>
-      <option value={-1}>{t('choose')}</option>
-      {papers.map((p, i) => <option key={p.year + ':' + p.paper} value={i}>{p.year} · {p.paper}</option>)}
-    </select></label>
-    <Button disabled={busy || !paper} onClick={loadRoster}>{t('roster')}</Button>
-    {roster.length > 0 && <>
-      <Button disabled={busy} onClick={() => { invalidate(); setSelected(roster.map(q => q.question_id)) }}>{t('selectAll')}</Button>
-      <p>{t('selected', { count: selected.length })}</p>
-      <div className="max-h-44 overflow-auto space-y-1">{roster.map(q =>
-        <label key={q.question_id} className="block"><input type="checkbox" disabled={busy}
-          checked={selected.includes(q.question_id)}
-          onChange={e => { invalidate(); setSelected(prev => e.target.checked ? [...prev, q.question_id] : prev.filter(v => v !== q.question_id)) }} /> Q{q.number}</label>)}</div>
-    </>}
-    <Button disabled={busy || !doc || !selected.length} onClick={generate}>{t('preview')}</Button>
-    {preview && <section className="space-y-2"><h3 className="font-medium">{t('results')}</h3>{rows(preview.rows, false)}
-      <p className="text-xs break-all">SHA-256: {preview.book_sha256}</p>
-      <label><input type="checkbox" disabled={busy} checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /> {t('confirm')}</label>
-      <Button disabled={busy || !confirmed || !preview.rows.some(row => row.status === 'suggested')} onClick={install}>{t('save')}</Button></section>}
-    <Button disabled={busy || !doc} onClick={refresh}>{t('refresh')}</Button>
-    {saved && <section className="space-y-2"><h3 className="font-medium">{t('saved')}</h3>
-      {saved.stale > 0 && <p>{t('stale', { count: saved.stale })}</p>}{rows(saved.rows, true)}</section>}
-    {opened && <section className="space-y-2"><blockquote className="border-l-2 border-line p-2 break-words">{opened.quote}</blockquote>
-      <p>{t('questionUnavailable')}</p><Button onClick={() => requestReader({ documentId: opened.document_id, page: opened.page, citation: opened })}>{t('reader')}</Button></section>}
-    {busy && <p role="status">{t('busy')}</p>}{error && <p role="alert">{t('error')}</p>}
-  </Card>
+  return (
+    <Card className="space-y-3 text-sm p-4">
+      <h2 className="font-semibold text-xl">{t('title')}</h2>
+      <p>{t('notice')}</p>
+      <p className="text-muted">{t('scope')}</p>
+      <label className="block">
+        {t('book')}
+        <select
+          className="block w-full"
+          disabled={busy}
+          value={doc}
+          onChange={(e) => {
+            invalidate()
+            setDoc(Number(e.target.value))
+            setSaved(null)
+          }}
+        >
+          <option value={0}>{t('choose')}</option>
+          {docs.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.title}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block">
+        {t('paper')}
+        <select
+          className="block w-full"
+          disabled={busy}
+          value={paperIndex}
+          onChange={(e) => {
+            invalidate()
+            setPaperIndex(Number(e.target.value))
+            setRoster([])
+            setSelected([])
+          }}
+        >
+          <option value={-1}>{t('choose')}</option>
+          {papers.map((p, i) => (
+            <option key={p.year + ':' + p.paper} value={i}>
+              {p.year} · {p.paper}
+            </option>
+          ))}
+        </select>
+      </label>
+      <Button disabled={busy || !paper} onClick={loadRoster}>
+        {t('roster')}
+      </Button>
+      {roster.length > 0 && (
+        <>
+          <Button
+            disabled={busy}
+            onClick={() => {
+              invalidate()
+              setSelected(roster.map((q) => q.question_id))
+            }}
+          >
+            {t('selectAll')}
+          </Button>
+          <p>{t('selected', { count: selected.length })}</p>
+          <div className="max-h-44 overflow-auto space-y-1">
+            {roster.map((q) => (
+              <label key={q.question_id} className="block">
+                <input
+                  type="checkbox"
+                  disabled={busy}
+                  checked={selected.includes(q.question_id)}
+                  onChange={(e) => {
+                    invalidate()
+                    setSelected((prev) =>
+                      e.target.checked
+                        ? [...prev, q.question_id]
+                        : prev.filter((v) => v !== q.question_id)
+                    )
+                  }}
+                />{' '}
+                Q{q.number}
+              </label>
+            ))}
+          </div>
+        </>
+      )}
+      <Button disabled={busy || !doc || !selected.length} onClick={generate}>
+        {t('preview')}
+      </Button>
+      {preview && (
+        <section className="space-y-2">
+          <h3 className="font-medium">{t('results')}</h3>
+          {rows(preview.rows, false)}
+          <p className="text-xs break-all">SHA-256: {preview.book_sha256}</p>
+          <label>
+            <input
+              type="checkbox"
+              disabled={busy}
+              checked={confirmed}
+              onChange={(e) => setConfirmed(e.target.checked)}
+            />{' '}
+            {t('confirm')}
+          </label>
+          <Button
+            disabled={busy || !confirmed || !preview.rows.some((row) => row.status === 'suggested')}
+            onClick={install}
+          >
+            {t('save')}
+          </Button>
+        </section>
+      )}
+      <Button disabled={busy || !doc} onClick={refresh}>
+        {t('refresh')}
+      </Button>
+      {saved && (
+        <section className="space-y-2">
+          <h3 className="font-medium">{t('saved')}</h3>
+          {saved.stale > 0 && <p>{t('stale', { count: saved.stale })}</p>}
+          {rows(saved.rows, true)}
+        </section>
+      )}
+      {opened && (
+        <section className="space-y-2">
+          <blockquote className="border-l-2 border-line p-2 break-words">
+            {opened.passage.quote}
+          </blockquote>
+          {opened.question ? (
+            <div className="space-y-1">
+              <p>
+                {t(
+                  opened.question.proof === 'exact-local-transcription'
+                    ? 'exactQuestion'
+                    : 'ownerQuestion'
+                )}
+              </p>
+              <p>{opened.question.stem}</p>
+              <ol>
+                {['a', 'b', 'c', 'd'].map((k) => (
+                  <li key={k}>
+                    {k}. {opened.question?.options[k]}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ) : (
+            <p>{t('questionUnavailable')}</p>
+          )}
+          <Button
+            onClick={() =>
+              requestReader({
+                documentId: opened.passage.document_id,
+                page: opened.passage.page,
+                citation: opened.passage
+              })
+            }
+          >
+            {t('reader')}
+          </Button>
+        </section>
+      )}
+      {busy && <p role="status">{t('busy')}</p>}
+      {error && <p role="alert">{t('error')}</p>}
+    </Card>
+  )
 }

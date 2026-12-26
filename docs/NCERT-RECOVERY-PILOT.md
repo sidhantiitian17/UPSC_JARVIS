@@ -12,12 +12,15 @@ Unprocessed/uncertain rows must not be treated as absent from NCERT.
 
 This checkpoint is deliberately bounded to unique GS-I matches, at most 512 indexed
 chunks in one local edition; ambiguous, missing, unsupported, scanned, reported or stale
-material is not a confirmed source. Full question display, actual official corpus imports,
-Mains, multi-book batch scheduling, ordinary Reader margin overlay, semantic ranking,
+material is not a confirmed source. Full question display is conditional on a matching pinned local official booklet page and
+an exact native question/choices boundary or an existing owner comparison receipt. It
+shows prompt and choices only, never an answer. A bounded page-overlay proof endpoint
+is available; the ordinary Reader margin mount is a separate integration. Actual official corpus imports,
+Mains, multi-book batch scheduling, ordinary Reader margin mount, semantic ranking,
 manifest acquisition, native Windows/Electron and real relevance accuracy are not restored
 by this pilot. Original PDFs are untouched and tags are private to the current profile.
 
-The recovery environment no longer has the prior locked dependency caches. Synthetic
-native-proof and matcher tests run with available packages; the full app/contract and
-renderer verification require its standard locked dependencies. Do not mark release-ready
-from this checkpoint.
+The standard frozen cloud development dependencies have been restored without changing
+lockfiles. Native-proof, matcher, service and privacy regressions passed on the first
+recovered checkpoint; the expanded source-proof and renderer gates remain separate.
+Do not mark release-ready from this checkpoint.
