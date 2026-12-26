@@ -10,7 +10,7 @@ import { useAgent, type AgentPreferences, type ChatFile } from './agent-context'
 import { AgentSteps } from './agent-steps'
 import { ConfirmCards } from './confirm-cards'
 import { ConsentBox } from './consent-box'
-import { AI_AND_CHATS, ENGINES } from './engines'
+import { AI_AND_CHATS, enginesFor } from './engines'
 
 type Schemas = components['schemas']
 const meta = SCREEN_META.agent
@@ -209,7 +209,7 @@ function ModelPicker(): React.JSX.Element | null {
       }
       className="min-h-10 rounded-lg border border-line bg-app-bg px-3 text-sm"
     >
-      {ENGINES.map(([id, label]) => (
+      {enginesFor(state).map(([id, label]) => (
         <option key={id} value={id}>
           {label}
         </option>

@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '../components/ui/button'
 
 import { LecturePanel } from '../lecture/lecture-panel'
+import { FullPageBar, FullScreenButton } from './full-page'
+import { FULL_PANE, useFullPage } from './use-full-page'
 
 const messages = {
   shorts: 'Shorts blocked. Choose a lecture instead.',
@@ -34,6 +36,10 @@ function measure(pane: HTMLElement): Parameters<FocusBrowserApi['resize']>[0] {
   if (corner) bottom = Math.min(bottom, Math.floor(corner.getBoundingClientRect().top))
   return { x, y, width: right - x, height: bottom - y }
 }
+
+// Behind the page, so it is read only while the page itself is hidden.
+const NOTHING_SHOWN =
+  'The page is loading, or a lecture waits for your check. Leave full screen to check it.'
 
 function clock(ms: number): string {
   const seconds = Math.ceil(ms / 1000)
@@ -97,6 +103,7 @@ function StudyWeb(): React.JSX.Element {
     }
   }, [syncBreak])
   const active = state === 'opened' || state === 'loading'
+  const full = useFullPage(active, api?.onEscape)
   useEffect(
     () =>
       api?.onShorts(() => {
@@ -182,7 +189,15 @@ function StudyWeb(): React.JSX.Element {
         >
           Close page
         </Button>
+        {active && <FullScreenButton full={full} />}
       </form>
+      <FullPageBar label={url} full={full}>
+        {time && time.remaining > 0 && (
+          <Button variant="danger" onClick={() => void syncBreak('end')}>
+            End break · {clock(time.remaining)}
+          </Button>
+        )}
+      </FullPageBar>
       <div className="flex flex-wrap items-center gap-3">
         <Button
           disabled={active}
@@ -215,8 +230,13 @@ function StudyWeb(): React.JSX.Element {
       <div
         ref={pane}
         data-testid="page-pane"
-        className="grid h-[calc(100vh-280px)] min-h-48 place-items-center rounded-lg border border-line bg-surface-2"
+        className={
+          full.active
+            ? FULL_PANE
+            : 'grid h-[calc(100vh-280px)] min-h-48 place-items-center rounded-lg border border-line bg-surface-2'
+        }
       >
+        {full.active && NOTHING_SHOWN}
         {!active && (
           <div data-testid="empty-state" className="p-6 text-center">
             <h2 className="font-semibold">No page open</h2>
@@ -238,6 +258,8 @@ function PlayerTab({ source }: { source: PlayerSource }): React.JSX.Element {
   const [results, setResults] = useState<PlayerResult[]>([])
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
+  const [opened, setOpened] = useState(false)
+  const full = useFullPage(opened, api?.onEscape)
   useEffect(() => {
     if (!api) return
     let previous = ''
@@ -266,6 +288,7 @@ function PlayerTab({ source }: { source: PlayerSource }): React.JSX.Element {
     try {
       if (item) {
         const state = await api.open(source, item.videoId)
+        setOpened(!!state)
         setMessage(
           !state ? 'Player unavailable' : state.locked ? 'Check relevance in the lecture desk.' : ''
         )
@@ -284,6 +307,7 @@ function PlayerTab({ source }: { source: PlayerSource }): React.JSX.Element {
   return (
     <section className="grid gap-3">
       <h1 className="text-2xl font-semibold">{lecture ? 'YouTube' : 'YouTube Music'}</h1>
+      <FullPageBar label={lecture ? 'YouTube' : 'YouTube Music'} full={full} />
       <ShortsToggle onChange={() => setResults([])} disabled={busy} />
       <form
         className="flex gap-2"
@@ -304,6 +328,7 @@ function PlayerTab({ source }: { source: PlayerSource }): React.JSX.Element {
         <Button type="submit" variant="primary" disabled={!api || busy || !query.trim()}>
           Search
         </Button>
+        {opened && <FullScreenButton full={full} />}
       </form>
       {message && <p role="status">{message}</p>}
       {lecture && <YouTubeHome />}
@@ -323,11 +348,18 @@ function PlayerTab({ source }: { source: PlayerSource }): React.JSX.Element {
       <div className={lecture ? 'grid grid-cols-[minmax(0,1fr)_minmax(16rem,30%)] gap-3' : ''}>
         <div
           ref={pane}
-          className="grid h-[calc(100vh-320px)] min-h-48 place-items-center rounded-lg border border-line bg-surface-2 text-sm text-muted"
+          data-testid="player-pane"
+          className={
+            full.active
+              ? FULL_PANE
+              : 'grid h-[calc(100vh-320px)] min-h-48 place-items-center rounded-lg border border-line bg-surface-2 text-sm text-muted'
+          }
         >
-          {lecture
-            ? 'Choose a lecture and approve it before playing.'
-            : 'Choose a song. Music continues on other screens.'}
+          {full.active
+            ? NOTHING_SHOWN
+            : lecture
+              ? 'Choose a lecture and approve it before playing.'
+              : 'Choose a song. Music continues on other screens.'}
         </div>
         {lecture && <LecturePanel />}
       </div>

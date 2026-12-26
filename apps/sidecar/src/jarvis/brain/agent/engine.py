@@ -5,13 +5,13 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Literal
 from urllib.parse import urlsplit
 
 from jarvis.brain import proactive_provider
-from jarvis.brain.agent import store
+from jarvis.brain.agent import plans, store
 from jarvis.brain.agent.say import TIP_LANGUAGE
 from jarvis.brain.agent.store import Config, EngineName
 from jarvis.llm.client import AllProvidersFailed, LLMClient
@@ -36,7 +36,9 @@ TEXT_DATA = (
     "book titles and passages, review questions, previous-year questions, saved headlines and mock titles"
 )
 
-Failure = Literal["unavailable", "invalid", "cap", "secret", "stopped"]
+Failure = Literal["unavailable", "invalid", "cap", "secret", "stopped", "limit", "signed_out", "unsafe"]
+# What an own plan reports, where the owner can do something about it.
+PLAN_FAILURES: dict[str, Failure] = {"rate_limit": "limit", "auth": "signed_out", "unsafe": "unsafe"}
 
 
 @dataclass(frozen=True)
@@ -45,6 +47,8 @@ class Route:
     provider: str
     spec: ProviderSpec
     model: str
+    account: str = ""  # the owner's name for the second account of a company
+    folder: str = ""  # which second account it is, also after one of the same name was removed
 
     @property
     def online(self) -> bool:
@@ -54,6 +58,8 @@ class Route:
     def destination(self) -> str:
         if self.engine == "local":
             return f"the local model {self.model} on this PC"
+        if self.engine in plans.ACCOUNTS:
+            return plans.destination(self.engine, self.account)
         if self.engine == "gemini":
             return f"Google Gemini ({self.model})"
         host = urlsplit(self.spec.base_url or "").netloc
@@ -64,15 +70,25 @@ class Route:
         """Short name for the answer it gave."""
         if self.engine == "local":
             return f"{self.model} on this PC"
+        if self.engine in plans.ACCOUNTS:
+            name = f"{plans.plan_of(self.engine).title}, your plan"
+            name += f" “{self.account}”" if self.account else ""
+            return f"{name} ({self.model})" if self.model else name
         return f"Google Gemini ({self.model})" if self.engine == "gemini" else f"AI router ({self.model})"
 
     def digest(self, share_text: bool) -> str:
-        fields = [CONSENT_VERSION, self.engine, self.spec.type, self.spec.base_url, self.model, share_text]
+        # Every model of one plan is the same company and the same program.
+        model = "" if self.engine in plans.ACCOUNTS else self.model
+        fields = [CONSENT_VERSION, self.engine, self.spec.type, self.spec.base_url, model, share_text]
+        if self.folder:
+            fields.append(self.folder)
         return hashlib.sha256(json.dumps(fields).encode()).hexdigest()
 
     def consent_text(self, share_text: bool) -> str:
         kept = "" if share_text else f" It does not receive {TEXT_DATA}."
         sent = f"{BASE_DATA}, and {TEXT_DATA}" if share_text else BASE_DATA
+        if self.engine in plans.ACCOUNTS:
+            kept += f" {plans.plan_of(self.engine).adds} It counts towards your plan's limits."
         return (
             f"Each time you message the agent, this is sent to {self.destination}: {sent}.{kept} "
             "Saved keys, other chats and other files are never sent. You can withdraw this at any time."
@@ -108,6 +124,15 @@ def find_route(state: AppState, engine: EngineName) -> Route | str:
             return "Add the router key in Today, AI study chat first."
         spec = ProviderSpec(kind="recurring_free", base_url=setup.base_url, api_key_secret=setup.secret_name)
         return Route(engine, "agent-router", spec, setup.model)
+    if engine in plans.ACCOUNTS:
+        if not plans.switched_on(state.data_dir):
+            return "Using your own AI plan is not switched on for this computer."
+        saved = plans.load(state.conn).get(engine)
+        if reason := plans.why_not(engine, saved):
+            return reason
+        assert saved is not None
+        spec = ProviderSpec(type="own_plan", kind="own_plan")
+        return Route(engine, engine, spec, saved.model or "", saved.name or "", saved.folder or "")
     routing = state.routing
     spec = routing.providers.get(engine)
     ladder = routing.tasks["ping"].ladder if "ping" in routing.tasks else []
@@ -179,7 +204,7 @@ def ask(
         assert selected is not None
         # ProviderSpec is mutable; freeze the selected route so an in-place
         # edit cannot also mutate the comparison baseline for later attempts.
-        route = Route(selected.engine, selected.provider, selected.spec.model_copy(deep=True), selected.model)
+        route = replace(selected, spec=selected.spec.model_copy(deep=True))
         payload = "\n".join(m.content for m in messages)
         if any(secret in payload for secret in state.secrets.values()):
             raise AskFailed("secret")
@@ -193,7 +218,22 @@ def ask(
             providers={route.provider: route.spec},
             tasks={TASK: TaskSpec(ladder=[Step(provider=route.provider, model=route.model)])},
         )
-        providers = state.providers_for(routing, scoped)
+        own = plans.load(state.conn).get(route.engine) if route.engine in plans.ACCOUNTS else None
+        providers = {} if own is not None else state.providers_for(routing, scoped)
+
+    def stopped() -> bool:
+        """Asked while a program is answering, so that Stop ends it instead of waiting for it."""
+        with state.lock:
+            latest = store.load(state.conn)
+            return (
+                not latest.running
+                or latest.revision != config.revision
+                or not resolve(state, latest).ready
+                or state.interview_privacy_revision != privacy_revision
+            )
+
+    if own is not None:
+        providers = {route.provider: plans.PlanProvider(route.engine, own, stopped)}
 
     def admit():
         # This callback runs immediately before every actual provider attempt,
@@ -231,12 +271,21 @@ def ask(
             messages,
             json_schema=schema,
             local_only=not route.online,
-            timeout=TIMEOUT,
+            timeout=TIMEOUT if own is None else plans.TIMEOUT,
             repair_schema=False,  # a retry is a second request and must be counted by the caller
             cache_enabled=False,
             before_dispatch=admit,
         )
     except AllProvidersFailed as error:
+        if own is not None and error.attempts:
+            kind = error.attempts[-1].rpartition(":")[2]
+            if kind == "stopped":
+                raise AskFailed("stopped") from None
+            if kind == "auth":
+                with state.lock:
+                    plans.signed_out(state.conn, route.engine, own)
+            if kind in PLAN_FAILURES:
+                raise AskFailed(PLAN_FAILURES[kind]) from None
         bad = any(a.endswith("schema_invalid") for a in error.attempts)
         raise AskFailed("invalid" if bad else "unavailable") from None
     with state.lock:
