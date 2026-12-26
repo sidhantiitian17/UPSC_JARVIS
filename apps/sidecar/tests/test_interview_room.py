@@ -184,6 +184,19 @@ def test_the_setup_holds_only_what_the_interview_needs(app, server):
     assert CODE not in str(request.url) and CODE not in request.content.decode()
 
 
+def test_the_agent_is_told_to_change_voice_without_saying_so(app, server):
+    agree(app)
+    prepare(app)
+    said = " ".join(server.setup["rules"])
+    for part in (
+        "change it silently",
+        "begin with the question",
+        "Never say who is speaking",
+        "Only the chair greets",
+    ):
+        assert part in said
+
+
 def test_the_profile_stays_here_when_it_is_not_ticked(app, server):
     agree(app, send_profile=False)
     prepare(app)

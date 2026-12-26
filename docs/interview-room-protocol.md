@@ -32,6 +32,10 @@ entered in the app by that owner. Answers are JSON, at most 300 KB. The app foll
 }
 ```
 
+The agent follows `rules` word for word. They also say how to speak: each member has their own voice, the change
+is silent, a turn begins with the question itself, and nobody says a member number, a name, a role, a voice or a
+stage direction aloud. The screen shows who is asking, from `set_current_speaker` alone.
+
 Answer: any `2xx`. A new setup replaces the old one and removes the old speaker and result. Without an id,
 `get_interview_setup` returns the newest setup that waits for the same owner, so the agent needs no id by voice.
 

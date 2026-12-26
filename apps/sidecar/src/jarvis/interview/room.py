@@ -63,6 +63,11 @@ LOOKS_AT: dict[CriterionId, str] = {
 }
 RULES = [
     "This is a practice interview. Ask one question at a time and wait for the answer.",
+    "Give each member their own voice and change it silently. Say only what that member would say to the "
+    "candidate, and begin with the question itself.",
+    "Never say who is speaking or that the voice or the member changes: no member number, name, role or "
+    "voice, and no stage directions, tool names or remarks about these rules. The screen shows who asks.",
+    "Only the chair greets the candidate, once, in one short natural sentence before the first question.",
     "Call set_current_speaker with the member and the exact question just before you say it, and with no "
     "member when the candidate starts to answer.",
     "Never give a score, marks or feedback during the interview.",
