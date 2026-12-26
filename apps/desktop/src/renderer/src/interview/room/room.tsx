@@ -3,11 +3,24 @@ import type { components } from '@jarvis/shared'
 import { Button } from '../../components/ui/button'
 import { MEMBERS } from './members'
 import { speech } from './speech'
-import { createStage, type Stage } from './stage'
+import type { Stage } from './stage'
 
 export type Signal = components['schemas']['RoomNow']
 const POLL_MS = 1000
 const plate = (id: string): string => MEMBERS.find((m) => m.id === id)?.plate ?? ''
+
+/** The photo-like people in 3D, or the drawn ones where the PC has no 3D. Each comes in its own file. */
+type Look = 'lifelike' | 'drawn'
+async function stageFor(
+  look: Look,
+  canvas: HTMLCanvasElement,
+  calm: boolean,
+  onLost: () => void
+): Promise<Stage> {
+  if (look === 'drawn') return (await import('./stage')).createStage(canvas, MEMBERS, calm)
+  const { createLifelikeStage } = await import('./lifelike-stage')
+  return createLifelikeStage(canvas, MEMBERS, calm, onLost)
+}
 
 type Shown = { asking: string | null; question: string; over: boolean; problem: string | null }
 const START: Shown = { asking: null, question: '', over: false, problem: null }
@@ -28,6 +41,7 @@ export function InterviewRoom({
   const [captions, setCaptions] = useState(true)
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [look, setLook] = useState<Look>('lifelike')
 
   useEffect(() => {
     let open = true
@@ -72,7 +86,12 @@ export function InterviewRoom({
     }
     const resize = (): void => stage?.resize()
     const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-    createStage(canvas.current!, MEMBERS, calm).then(
+    const draw = (): void => {
+      if (!open) return
+      setReady(false)
+      setLook('drawn')
+    }
+    stageFor(look, canvas.current!, calm, draw).then(
       (made) => {
         if (!open) return made.destroy()
         stage = made
@@ -81,6 +100,7 @@ export function InterviewRoom({
       },
       () => {
         if (!open) return
+        if (look === 'lifelike') return draw()
         // The words are worth having even where the picture cannot be drawn.
         setFailed(true)
         void next()
@@ -94,7 +114,7 @@ export function InterviewRoom({
       window.removeEventListener('resize', resize)
       stage?.destroy()
     }
-  }, [ask])
+  }, [ask, look])
 
   // Nothing behind the room may take the keyboard while it is open.
   useEffect(() => {
@@ -123,6 +143,7 @@ export function InterviewRoom({
       className="fixed inset-0 z-50 overflow-hidden bg-[#24120a] text-[#fff6e4]"
     >
       <canvas
+        key={look} // a canvas that has held 3D can hold nothing else
         ref={canvas}
         role="img"
         aria-label="Five panel members sitting behind a long wooden table"
@@ -156,7 +177,10 @@ export function InterviewRoom({
           <Button onClick={() => setCaptions(!captions)}>
             {captions ? 'Hide captions' : 'Show captions'}
           </Button>
-          <span>This room does not use your microphone.</span>
+          <span>
+            {look === 'lifelike' && 'These people are invented and made by AI. '}
+            This room does not use your microphone.
+          </span>
         </div>
       </div>
     </div>

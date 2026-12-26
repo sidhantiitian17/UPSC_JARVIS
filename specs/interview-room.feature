@@ -24,6 +24,14 @@ Feature: Interview panel room
     Given the PC asks for reduced motion
     Then only lips and eyelids move
 
+  Scenario: Lifelike people
+    When the room opens on a PC that can show 3D
+    Then five photo-like people sit there, and the screen says that they are invented and made by AI
+
+  Scenario: No 3D
+    When the PC has no 3D, or its graphics driver takes 3D away
+    Then the drawn panel sits there and follows the same call
+
   # The connection
   Scenario: Nothing is sent before consent
     Given a server address and its code are saved

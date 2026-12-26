@@ -9,8 +9,8 @@ const gate = vi.hoisted(() => ({
   privacyUncertain: false
 }))
 vi.mock('../../gate/gate-host', () => ({ useGate: () => gate }))
-vi.mock('./stage', () => ({
-  createStage: vi.fn(async () => ({
+vi.mock('./lifelike-stage', () => ({
+  createLifelikeStage: vi.fn(async () => ({
     say: vi.fn(),
     listen: vi.fn(),
     resize: vi.fn(),

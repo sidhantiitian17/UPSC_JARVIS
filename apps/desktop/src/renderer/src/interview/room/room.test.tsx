@@ -10,7 +10,9 @@ const stage = vi.hoisted(() => ({
   resize: vi.fn(),
   destroy: vi.fn()
 }))
-vi.mock('./stage', () => ({ createStage: vi.fn(async () => stage) }))
+const looks = vi.hoisted(() => ({ lifelike: vi.fn(), drawn: vi.fn() }))
+vi.mock('./lifelike-stage', () => ({ createLifelikeStage: looks.lifelike }))
+vi.mock('./stage', () => ({ createStage: looks.drawn }))
 
 const quiet: Signal = { seq: 0, member: null, question: '', age_ms: 0, over: false, problem: null }
 const asks = (changed: Partial<Signal>): Signal => ({
@@ -22,6 +24,8 @@ const asks = (changed: Partial<Signal>): Signal => ({
 })
 beforeEach(() => {
   vi.clearAllMocks()
+  looks.lifelike.mockResolvedValue(stage)
+  looks.drawn.mockResolvedValue(stage)
   vi.useFakeTimers()
 })
 afterEach(() => {
@@ -125,4 +129,32 @@ it('can hide the words, says that the microphone is not used, and leaves', async
   expect(screen.getByText(/does not use your microphone/i)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /Leave/ }))
   expect(leave).toHaveBeenCalled()
+})
+
+it('says that the lifelike people are made by AI', async () => {
+  await open([quiet])
+  expect(looks.lifelike).toHaveBeenCalledOnce()
+  expect(looks.drawn).not.toHaveBeenCalled()
+  expect(screen.getByText(/invented and made by AI/)).toBeInTheDocument()
+})
+
+it('draws the panel where the PC has no 3D, and still follows the call', async () => {
+  looks.lifelike.mockRejectedValue(new Error('no 3D'))
+  const { tick } = await open([asks({})])
+  await tick(0)
+  expect(looks.drawn).toHaveBeenCalledOnce()
+  expect(stage.say).toHaveBeenCalledOnce()
+  expect(screen.getByText('Member 1 is asking')).toBeInTheDocument()
+  expect(screen.queryByText(/made by AI/)).toBeNull()
+})
+
+it('changes to the drawn panel when the graphics driver takes 3D away', async () => {
+  const { tick, ask } = await open([asks({})])
+  const lost = looks.lifelike.mock.calls[0][3] as () => void
+  await act(async () => lost())
+  await tick(0)
+  expect(stage.destroy).toHaveBeenCalledOnce()
+  expect(looks.drawn).toHaveBeenCalledOnce()
+  expect(ask).toHaveBeenCalledTimes(2)
+  expect(stage.say).toHaveBeenCalledTimes(2)
 })

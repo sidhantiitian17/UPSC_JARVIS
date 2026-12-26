@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type -- plain Node script */
 // Run from apps/desktop after building, with the sidecar's python first in PATH. No call leaves this computer.
+// ROOM_3D=1 lets a computer without a graphics card draw the lifelike people; without it such a computer
+// must fall back to the drawn panel.
 import { _electron as electron } from 'playwright-core'
 import { createRequire } from 'node:module'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -7,13 +9,17 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
 
+const inside3d = process.env.ROOM_3D === '1'
 const profile = mkdtempSync(join(tmpdir(), 'jarvis-room-'))
 const app = await electron.launch({
   executablePath: createRequire(import.meta.url)('electron'),
   args: [
     process.cwd(),
     '--user-data-dir=' + profile,
-    ...(process.platform === 'linux' ? ['--no-sandbox'] : [])
+    ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
+    ...(inside3d
+      ? ['--ignore-gpu-blocklist', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+      : [])
   ],
   env: { ...process.env, JARVIS_SIDECAR_BIN: resolve('e2e', 'interview_room_fixture.py') }
 })
@@ -28,15 +34,13 @@ try {
     if (process.env.ROOM_EVIDENCE)
       await page.screenshot({ path: join(process.env.ROOM_EVIDENCE, name + '.png') })
   }
-  // The mouth of the member who asks changes from frame to frame; the picture must really move.
-  const moves = () =>
-    page.evaluate(async () => {
-      const canvas = document.querySelector('[role=dialog] canvas')
-      const take = () => canvas.toDataURL('image/jpeg', 0.5)
-      const first = take()
-      await new Promise((done) => setTimeout(done, 400))
-      return first !== take()
-    })
+  // The members and the mouth of the one who asks must really move.
+  const moves = async () => {
+    const top = { clip: { x: 0, y: 120, width: 1200, height: 380 } }
+    const before = await page.screenshot(top)
+    await page.waitForTimeout(600)
+    return !before.equals(await page.screenshot(top))
+  }
   await page.getByRole('link', { name: 'Interview', exact: true }).first().click()
   const panel = page.getByRole('region', { name: 'Interview room' })
   await panel.waitFor()
@@ -46,6 +50,7 @@ try {
   const room = page.getByRole('dialog', { name: 'Interview room' })
   await room.getByText('Chairperson is asking').waitFor()
   assert(await moves(), 'the picture stands still')
+  assert.equal(await room.getByText(/made by AI/).count(), inside3d ? 1 : 0, 'the wrong look')
   await shot('1-sample')
   await page.keyboard.press('Escape')
   await room.waitFor({ state: 'detached' })
@@ -77,7 +82,7 @@ try {
   assert.equal(seen().deleted, 1)
   assert.deepEqual(seen().setup.topics, ['Water', 'Panchayati Raj'])
   assert.deepEqual(problems, [])
-  console.log('PASS panel room with a fake server')
+  console.log(`PASS panel room with a fake server, ${inside3d ? 'lifelike' : 'drawn'}`)
 } catch (error) {
   const page = await app.firstWindow()
   console.error((await page.locator('body').innerText()).slice(0, 2500))
