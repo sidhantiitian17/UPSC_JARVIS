@@ -250,6 +250,10 @@ describe('timed Mains practice', () => {
     await owner.click(screen.getByRole('button', { name: 'Start practice' }))
     expect(await screen.findByRole('timer', { name: 'Time remaining' })).toBeInTheDocument()
     expect(screen.getByText('Manual prompt')).toBeInTheDocument()
+    // The saved methods load by themselves after the page; count only once that read is done.
+    await waitFor(() =>
+      expect(api.mock.calls.some(([request]) => request.path === '/mains/methods')).toBe(true)
+    )
     const requestsBeforeCoach = api.mock.calls.length
     await owner.click(screen.getByText('Directive coach'))
     expect(screen.getByText('Suggested starting point: Explain')).toBeVisible()
