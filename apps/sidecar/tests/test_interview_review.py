@@ -221,3 +221,19 @@ def test_empty_long_or_unreadable_answers_are_refused(tmp_path):
     for answer in ("  ", "x" * (review.MAX_ANSWER + 1), "bad\x00text"):
         body = {"question": QUESTION, "answer": answer}
         assert client.post("/interview/answers", json=body).status_code == 422
+
+
+def test_a_spoken_answer_is_read_as_heard_and_a_typed_one_is_not(tmp_path):
+    """WU-P09-470: a mishearing is no wrong fact, and the reader is told not to mark it down."""
+    model = Model(reply(misheard=["phased limit", "never said"], doubtful_facts=[QUOTES["facts"]]))
+    client = make(tmp_path, model)
+    spoken = add(client, source="spoken")
+    done = client.post(f"/interview/answers/{spoken['id']}/review").json()
+    result = client.get(f"/interview/answers/{done['id']}").json()["result"]
+    assert result["notes"] == ["Probably heard wrongly, so not held against you: “phased limit”."]
+    assert result["facts_to_check"] == [QUOTES["facts"]]
+    assert "misheard" in model.calls[0][0].content and "Never lower a rating" in model.calls[0][0].content
+    model.calls.clear()
+    typed = add(client)
+    client.post(f"/interview/answers/{typed['id']}/review")
+    assert "misheard" not in model.calls[0][0].content

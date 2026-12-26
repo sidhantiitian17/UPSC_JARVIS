@@ -14779,6 +14779,34 @@
         "type": "object"
       },
       "JsonValue": {},
+      "KeptResult": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "overall": {
+            "description": "Mean of the four criteria: the agent's practice score",
+            "title": "Overall",
+            "type": "integer"
+          },
+          "scorecard": {
+            "$ref": "#/components/schemas/Scorecard"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "overall",
+          "scorecard"
+        ],
+        "title": "KeptResult",
+        "type": "object"
+      },
       "Keyword": {
         "properties": {
           "kind": {
@@ -27525,6 +27553,466 @@
         "title": "RollbackIn",
         "type": "object"
       },
+      "RoomAnswerIn": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "maxLength": 6000,
+            "minLength": 1,
+            "title": "Answer",
+            "type": "string"
+          },
+          "question": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "answer"
+        ],
+        "title": "RoomAnswerIn",
+        "type": "object"
+      },
+      "RoomCriterion": {
+        "additionalProperties": false,
+        "properties": {
+          "comment": {
+            "maxLength": 600,
+            "title": "Comment",
+            "type": "string"
+          },
+          "id": {
+            "enum": [
+              "facts",
+              "balance",
+              "ethics",
+              "structure"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "score": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Score",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "score",
+          "comment"
+        ],
+        "title": "RoomCriterion",
+        "type": "object"
+      },
+      "RoomNow": {
+        "description": "`member` is null while the candidate answers and whenever the signal cannot be used.",
+        "properties": {
+          "age_ms": {
+            "default": 0,
+            "title": "Age Ms",
+            "type": "integer"
+          },
+          "member": {
+            "anyOf": [
+              {
+                "enum": [
+                  "chair",
+                  "w1",
+                  "m2",
+                  "w2",
+                  "m3"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member"
+          },
+          "over": {
+            "default": false,
+            "title": "Over",
+            "type": "boolean"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why there is no usable signal, or null",
+            "title": "Problem"
+          },
+          "question": {
+            "default": "",
+            "title": "Question",
+            "type": "string"
+          },
+          "seq": {
+            "default": 0,
+            "title": "Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seq",
+          "member",
+          "question",
+          "age_ms",
+          "over",
+          "problem"
+        ],
+        "title": "RoomNow",
+        "type": "object"
+      },
+      "RoomPrepared": {
+        "properties": {
+          "interview_id": {
+            "title": "Interview Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "interview_id"
+        ],
+        "title": "RoomPrepared",
+        "type": "object"
+      },
+      "RoomResult": {
+        "additionalProperties": false,
+        "properties": {
+          "interview_id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Interview Id",
+            "type": "string"
+          },
+          "scorecard": {
+            "$ref": "#/components/schemas/Scorecard"
+          },
+          "transcript": {
+            "items": {
+              "$ref": "#/components/schemas/RoomTurn"
+            },
+            "maxItems": 60,
+            "title": "Transcript",
+            "type": "array"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "interview_id",
+          "transcript",
+          "scorecard"
+        ],
+        "title": "RoomResult",
+        "type": "object"
+      },
+      "RoomSaveIn": {
+        "additionalProperties": false,
+        "properties": {
+          "delete_there": {
+            "default": true,
+            "title": "Delete There",
+            "type": "boolean"
+          },
+          "score": {
+            "description": "Also ask the app's own AI for practice scores",
+            "title": "Score",
+            "type": "boolean"
+          },
+          "turns": {
+            "description": "As the owner corrected them",
+            "items": {
+              "$ref": "#/components/schemas/RoomAnswerIn"
+            },
+            "maxItems": 60,
+            "title": "Turns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "turns",
+          "score"
+        ],
+        "title": "RoomSaveIn",
+        "type": "object"
+      },
+      "RoomSaved": {
+        "properties": {
+          "answer_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Answer Ids",
+            "type": "array"
+          },
+          "deleted_there": {
+            "title": "Deleted There",
+            "type": "boolean"
+          },
+          "result": {
+            "$ref": "#/components/schemas/KeptResult"
+          }
+        },
+        "required": [
+          "answer_ids",
+          "result",
+          "deleted_there"
+        ],
+        "title": "RoomSaved",
+        "type": "object"
+      },
+      "RoomSettings-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Address",
+            "type": "string"
+          },
+          "language": {
+            "default": "follow",
+            "enum": [
+              "follow",
+              "english",
+              "hindi",
+              "hinglish"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "minutes": {
+            "default": 20,
+            "enum": [
+              10,
+              20,
+              30
+            ],
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "send_profile": {
+            "default": false,
+            "title": "Send Profile",
+            "type": "boolean"
+          },
+          "style": {
+            "default": "board",
+            "enum": [
+              "board",
+              "friendly",
+              "stern"
+            ],
+            "title": "Style",
+            "type": "string"
+          },
+          "topics": {
+            "items": {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 6,
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "title": "RoomSettings",
+        "type": "object"
+      },
+      "RoomSettings-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Address",
+            "type": "string"
+          },
+          "language": {
+            "default": "follow",
+            "enum": [
+              "follow",
+              "english",
+              "hindi",
+              "hinglish"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "minutes": {
+            "default": 20,
+            "enum": [
+              10,
+              20,
+              30
+            ],
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "send_profile": {
+            "default": false,
+            "title": "Send Profile",
+            "type": "boolean"
+          },
+          "style": {
+            "default": "board",
+            "enum": [
+              "board",
+              "friendly",
+              "stern"
+            ],
+            "title": "Style",
+            "type": "string"
+          },
+          "topics": {
+            "items": {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 6,
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "address",
+          "language",
+          "style",
+          "minutes",
+          "topics",
+          "send_profile"
+        ],
+        "title": "RoomSettings",
+        "type": "object"
+      },
+      "RoomSettingsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "consent": {
+            "description": "The owner accepts the notice for this address and these lines",
+            "title": "Consent",
+            "type": "boolean"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/RoomSettings-Input"
+          }
+        },
+        "required": [
+          "settings",
+          "consent"
+        ],
+        "title": "RoomSettingsIn",
+        "type": "object"
+      },
+      "RoomStatus": {
+        "properties": {
+          "blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why nothing can be sent now, or null",
+            "title": "Blocked"
+          },
+          "code_set": {
+            "title": "Code Set",
+            "type": "boolean"
+          },
+          "consent": {
+            "title": "Consent",
+            "type": "boolean"
+          },
+          "notice": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notice",
+            "type": "array"
+          },
+          "prepared": {
+            "description": "The server holds data of an interview",
+            "title": "Prepared",
+            "type": "boolean"
+          },
+          "profile_lines": {
+            "description": "What would be sent when the profile is ticked",
+            "items": {
+              "type": "string"
+            },
+            "title": "Profile Lines",
+            "type": "array"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/RoomSettings-Output"
+          }
+        },
+        "required": [
+          "notice",
+          "consent",
+          "code_set",
+          "blocked",
+          "settings",
+          "profile_lines",
+          "prepared"
+        ],
+        "title": "RoomStatus",
+        "type": "object"
+      },
+      "RoomTurn": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "maxLength": 6000,
+            "title": "Answer",
+            "type": "string"
+          },
+          "member": {
+            "enum": [
+              "chair",
+              "w1",
+              "m2",
+              "w2",
+              "m3"
+            ],
+            "title": "Member",
+            "type": "string"
+          },
+          "question": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "member",
+          "question",
+          "answer"
+        ],
+        "title": "RoomTurn",
+        "type": "object"
+      },
       "Route": {
         "properties": {
           "endpoint": {
@@ -28658,6 +29146,31 @@
           "chunk_id"
         ],
         "title": "ScheduleRequest",
+        "type": "object"
+      },
+      "Scorecard": {
+        "additionalProperties": false,
+        "properties": {
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/RoomCriterion"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "title": "Criteria",
+            "type": "array"
+          },
+          "summary": {
+            "maxLength": 1500,
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "criteria",
+          "summary"
+        ],
+        "title": "Scorecard",
         "type": "object"
       },
       "SearchHit": {
@@ -45122,6 +45635,248 @@
           }
         },
         "summary": "Ai Questions",
+        "tags": [
+          "interview"
+        ]
+      }
+    },
+    "/interview/room": {
+      "get": {
+        "operationId": "status_interview_room_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Status",
+        "tags": [
+          "interview"
+        ]
+      }
+    },
+    "/interview/room/data": {
+      "delete": {
+        "operationId": "wipe_interview_room_data_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Wipe",
+        "tags": [
+          "interview"
+        ]
+      }
+    },
+    "/interview/room/now": {
+      "get": {
+        "description": "Who is asking. The room asks once a second while it is open; nothing else does.",
+        "operationId": "now_interview_room_now_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomNow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Now",
+        "tags": [
+          "interview"
+        ]
+      }
+    },
+    "/interview/room/prepare": {
+      "post": {
+        "description": "Send the setup of a new interview to the owner's server.",
+        "operationId": "prepare_interview_room_prepare_post",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomPrepared"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Prepare",
+        "tags": [
+          "interview"
+        ]
+      }
+    },
+    "/interview/room/result": {
+      "get": {
+        "operationId": "result_interview_room_result_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Result",
+        "tags": [
+          "interview"
+        ]
+      }
+    },
+    "/interview/room/results": {
+      "get": {
+        "operationId": "results_interview_room_results_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/KeptResult"
+                  },
+                  "title": "Response Results Interview Room Results Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Results",
+        "tags": [
+          "interview"
+        ]
+      }
+    },
+    "/interview/room/results/{result_id}": {
+      "delete": {
+        "operationId": "drop_interview_room_results__result_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "result_id",
+            "required": true,
+            "schema": {
+              "title": "Result Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Drop",
+        "tags": [
+          "interview"
+        ]
+      }
+    },
+    "/interview/room/save": {
+      "post": {
+        "operationId": "save_interview_room_save_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomSaveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save",
+        "tags": [
+          "interview"
+        ]
+      }
+    },
+    "/interview/room/settings": {
+      "put": {
+        "operationId": "settings_interview_room_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Settings",
         "tags": [
           "interview"
         ]
