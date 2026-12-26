@@ -52,8 +52,16 @@ describe('small acts', () => {
   })
 
   it('leave out members the camera does not show', () => {
-    expect(run(() => null, (member) => member === 'w2')).toEqual([])
-    const seen = run(() => null, (member) => member !== 'm3')
+    expect(
+      run(
+        () => null,
+        (member) => member === 'w2'
+      )
+    ).toEqual([])
+    const seen = run(
+      () => null,
+      (member) => member !== 'm3'
+    )
     expect(seen.some(({ act }) => act.member === 'm3')).toBe(false)
   })
 })
