@@ -142,7 +142,9 @@ def test_drafts_only_add_nodes_and_are_never_reviewed(roots):
     for node_id, n in official.items():
         assert (shipped[node_id].title, shipped[node_id].kind) == (n["title"], n["kind"])
     added = [n for i, n in shipped.items() if i not in official]
-    assert added and all(n.source == "draft" and not n.reviewed and n.target_pages is None for n in added)
+    assert added and all(not n.reviewed and n.target_pages is None for n in added)
+    # Only the headings of Prelims, CSAT and Essay are UPSC's own words (tests/test_syllabus_official.py).
+    assert all(n.source == "draft" for n in added if n.kind != "subject")
     assert not any(n.reviewed for n in shipped.values())
 
 

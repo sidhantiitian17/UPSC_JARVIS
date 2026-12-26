@@ -30,28 +30,129 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p1.underpinnings.colonial
+          title: Constitutional development under British rule
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p1.underpinnings.assembly
+          title: Constituent Assembly - composition, debates and criticism
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p1.underpinnings.sources
+          title: Sources of the Constitution
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p1.preamble
         title: Preamble, philosophy and salient features
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p1.preamble.preamble
+          title: Preamble - ideals, status and case law
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p1.preamble.features
+          title: Salient features of the Constitution
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p1.preamble.citizenship
+          title: Union, its territory and citizenship
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p1.rights
         title: Fundamental Rights
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p1.rights.equality
+          title: Right to equality and reservation, Articles 14 to 18
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p1.rights.freedoms
+          title: Freedoms and reasonable restrictions, Article 19
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p1.rights.life-liberty
+          title: Life, liberty, privacy and preventive detention, Articles 20 to 22
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p1.rights.exploitation-religion
+          title: Rights against exploitation, of religion and of minorities, Articles 23 to 30
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p1.rights.remedies
+          title: Constitutional remedies and writs, Article 32
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p1.directive-duties
         title: Directive Principles and Fundamental Duties
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p1.directive-duties.directive
+          title: Directive Principles - types, use and conflict with rights
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p1.directive-duties.duties
+          title: Fundamental Duties
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p1.directive-duties.civil-code
+          title: Uniform civil code debate
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p1.amendments
         title: Amendment procedure and significant amendments
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p1.amendments.procedure
+          title: Article 368 and kinds of majority
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p1.amendments.major
+          title: Major amendments - 42nd, 44th, 73rd, 74th, 101st, 103rd, 106th
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p1.basic-structure
         title: Basic structure doctrine and landmark judgments
+        kind: microtheme
+        source: draft
+        reviewed: false
+        children:
+        - id: gs2.polity.p1.basic-structure.doctrine
+          title: Basic structure doctrine from Golaknath to Kesavananda and Minerva Mills
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p1.basic-structure.later
+          title: Later use of the basic structure doctrine
+          kind: microtheme
+          source: draft
+          reviewed: false
+      - id: gs2.polity.p1.evolution
+        title: Evolution of the Constitution as a living document and its interpretation
         kind: microtheme
         source: draft
         reviewed: false
@@ -67,28 +168,134 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p2.federal.nature
+          title: Nature of Indian federalism and its phases
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p2.federal.legislative
+          title: Legislative relations and residuary powers
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p2.federal.administrative
+          title: Administrative relations and all-India services
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p2.federal.commissions
+          title: Sarkaria and Punchhi commissions on Centre-State relations
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p2.fiscal
         title: Fiscal federalism - Finance Commission, GST Council and grants
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p2.fiscal.finance-commission
+          title: Finance Commission, tax devolution and grants
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p2.fiscal.gst-council
+          title: GST Council and cooperative fiscal federalism
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p2.fiscal.state-borrowing
+          title: State borrowing, cesses and fiscal friction
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p2.disputes
         title: Inter-State disputes, councils and the office of Governor
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p2.disputes.water
+          title: Inter-State river water disputes
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p2.disputes.council
+          title: Inter-State Council and zonal councils
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p2.disputes.governor
+          title: Office of the Governor - powers and controversies
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p2.special
         title: Fifth and Sixth Schedules, special provisions and Union Territories
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p2.special.schedules
+          title: Fifth and Sixth Schedule areas and PESA
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p2.special.special-provisions
+          title: Special provisions for some States, Article 371 series
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p2.special.union-territories
+          title: Union Territories, Delhi and Jammu and Kashmir
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p2.panchayats
         title: Panchayati Raj - devolution of funds, functions and functionaries
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p2.panchayats.amendment
+          title: Seventy-third Amendment and structure of Panchayats
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p2.panchayats.devolution
+          title: Devolution of funds, functions and functionaries to Panchayats
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p2.panchayats.challenges
+          title: Gram Sabha, women representatives and problems of Panchayats
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p2.urban-local
         title: Urban local bodies and municipal finance
+        kind: microtheme
+        source: draft
+        reviewed: false
+        children:
+        - id: gs2.polity.p2.urban-local.amendment
+          title: Seventy-fourth Amendment and types of urban bodies
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p2.urban-local.finance
+          title: Municipal finance, mayors and metropolitan governance
+          kind: microtheme
+          source: draft
+          reviewed: false
+      - id: gs2.polity.p2.functions
+        title: Functions and responsibilities of the Union and the States - Seventh Schedule
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: gs2.polity.p2.emergency
+        title: Emergency provisions and their effect on federalism
         kind: microtheme
         source: draft
         reviewed: false
@@ -103,21 +310,65 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p3.separation.theory
+          title: Separation of powers in the Constitution
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p3.separation.conflict
+          title: Conflict between organs and checks and balances
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p3.review
         title: Judicial review, judicial activism and overreach
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p3.review.judicial-review
+          title: Judicial review - basis and scope
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p3.review.activism
+          title: Judicial activism, overreach and public interest litigation
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p3.adr
         title: Alternative dispute resolution - arbitration, mediation and Lok Adalats
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p3.adr.arbitration-mediation
+          title: Arbitration, conciliation and mediation
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p3.adr.lok-adalat
+          title: Lok Adalats, legal aid, Gram Nyayalayas and online dispute resolution
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p3.tribunals
         title: Tribunals and dispute redressal institutions
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p3.tribunals.administrative
+          title: Administrative tribunals, Articles 323A and 323B
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p3.tribunals.issues
+          title: Independence, vacancies and reform of tribunals
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: gs2.polity.p4
       title: Comparison of the Indian constitutional scheme with that of other countries.
       kind: topic
@@ -129,11 +380,38 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p4.us-uk.us
+          title: Comparison with the Constitution of the United States
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p4.us-uk.uk
+          title: Comparison with the British constitution
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p4.others
         title: Comparison with France, Canada, Australia, Ireland, South Africa and others
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p4.others.federal
+          title: Federal schemes compared - Canada, Australia, Germany and Switzerland
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p4.others.rights
+          title: Rights, directives and amendment compared - Ireland, South Africa and Japan
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p4.others.france
+          title: French semi-presidential system and secularism compared
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: gs2.polity.p5
       title: Parliament and State legislatures—structure, functioning, conduct of business, powers & privileges
         and issues arising out of these.
@@ -146,26 +424,106 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p5.structure.houses
+          title: Lok Sabha and Rajya Sabha - composition and election
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p5.structure.state-houses
+          title: State legislatures and Legislative Councils
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p5.structure.officers
+          title: Speaker, Chairman and other presiding officers
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p5.business
         title: Conduct of business - bills, budget, motions and question hour
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p5.business.bills
+          title: Ordinary, money and financial bills and joint sitting
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p5.business.devices
+          title: Question hour, zero hour and motions
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p5.business.budget
+          title: Passage of the budget and parliamentary control over money
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p5.business.sessions
+          title: Sessions, quorum, prorogation and dissolution
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p5.committees
         title: Parliamentary committees and scrutiny of the executive
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p5.committees.financial
+          title: Public Accounts, Estimates and Public Undertakings committees
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p5.committees.departmental
+          title: Departmental standing and other committees
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p5.privileges
         title: Powers, privileges and immunities of legislators
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p5.privileges.privileges
+          title: Privileges of the Houses and their members
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p5.privileges.codification
+          title: Codification of privileges and case law
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p5.issues
         title: Disruption, anti-defection, role of the Speaker and declining sittings
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p5.issues.anti-defection
+          title: Tenth Schedule and anti-defection law
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p5.issues.productivity
+          title: Declining sittings, disruption and quality of debate
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p5.issues.rajya-sabha
+          title: Relevance of the second chamber
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p5.issues.ordinances
+          title: Ordinance route and delegated legislation
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: gs2.polity.p6
       title: Structure, organization and functioning of the Executive and the Judiciary—Ministries and Departments
         of the Government; pressure groups and formal/informal associations and their role in the Polity.
@@ -178,26 +536,96 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p6.executive.president
+          title: President and Vice-President - election and powers
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p6.executive.prime-minister
+          title: Prime Minister, Cabinet and collective responsibility
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p6.executive.state
+          title: Governor, Chief Minister and State Council of Ministers
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p6.ministries
         title: Ministries, departments and the Cabinet Secretariat
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p6.ministries.ministries
+          title: Ministries, departments and allocation of business
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p6.ministries.secretariat
+          title: Cabinet Secretariat, Prime Minister's Office and field agencies
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p6.judiciary
         title: Supreme Court, High Courts and subordinate judiciary
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p6.judiciary.supreme-court
+          title: Supreme Court - composition and jurisdiction
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p6.judiciary.high-courts
+          title: High Courts and their powers
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p6.judiciary.subordinate
+          title: Subordinate courts and the proposed judicial service
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p6.judicial-reform
         title: Appointment of judges, pendency and judicial reforms
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p6.judicial-reform.appointments
+          title: Appointment, transfer and removal of judges
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p6.judicial-reform.pendency
+          title: Pendency, vacancies and court reform
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p6.judicial-reform.accountability
+          title: Judicial accountability and transparency
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p6.pressure-groups
         title: Pressure groups and formal and informal associations
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p6.pressure-groups.types
+          title: Pressure groups - types and methods
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p6.pressure-groups.role
+          title: Farmers', business, caste and other associations in policy making
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: gs2.polity.p7
       title: Salient features of the Representation of People’s Act.
       kind: topic
@@ -209,16 +637,59 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p7.rpa-1950.rolls
+          title: Electoral rolls and their revision
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p7.rpa-1950.delimitation
+          title: Delimitation and allocation of seats
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p7.rpa-1951
         title: Representation of the People Act 1951 - qualifications, disqualification and corrupt practices
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p7.rpa-1951.qualification
+          title: Qualification and disqualification of candidates
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p7.rpa-1951.conduct
+          title: Conduct of elections, corrupt practices and election petitions
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p7.rpa-1951.parties
+          title: Registration of political parties
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p7.reforms
         title: Electoral reforms, funding and the model code of conduct
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p7.reforms.funding
+          title: Election funding and expenditure
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p7.reforms.criminalisation
+          title: Criminalisation of politics
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p7.reforms.simultaneous
+          title: Simultaneous elections, voting machines and model code
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: gs2.polity.p8
       title: Appointment to various Constitutional posts, powers, functions and responsibilities of various Constitutional
         Bodies.
@@ -231,16 +702,49 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p8.eci.powers
+          title: Election Commission - composition, powers and functions
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p8.eci.independence
+          title: Independence and appointment of Election Commissioners
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p8.cag
         title: Comptroller and Auditor General
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p8.cag.role
+          title: Comptroller and Auditor General - duties and reports
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p8.cag.issues
+          title: Audit, accountability and limits of the office
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p8.upsc-fc
         title: Union and State Public Service Commissions and the Finance Commission
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p8.upsc-fc.service-commissions
+          title: Union and State Public Service Commissions
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p8.upsc-fc.finance-commission
+          title: Finance Commission as a constitutional body
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p8.group-commissions
         title: National Commissions for Scheduled Castes, Scheduled Tribes and Backward Classes
         kind: microtheme
@@ -248,6 +752,16 @@ nodes:
         reviewed: false
       - id: gs2.polity.p8.law-officers
         title: Attorney General, Advocate General and other constitutional posts
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: gs2.polity.p8.appointments
+        title: Appointment, tenure and removal in constitutional posts
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: gs2.polity.p8.language-gst
+        title: Special officer for linguistic minorities and other constitutional bodies
         kind: microtheme
         source: draft
         reviewed: false
@@ -262,13 +776,55 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p9.statutory.human-rights
+          title: National and State Human Rights Commissions
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p9.statutory.information
+          title: Central and State Information Commissions
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p9.statutory.vigilance
+          title: Central Vigilance Commission, Lokpal and investigation bodies
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p9.statutory.women
+          title: National Commission for Women
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p9.regulatory
         title: Regulatory bodies - markets, telecom, competition, food and electricity
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.polity.p9.regulatory.financial
+          title: Financial regulators - markets, insurance and pension
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p9.regulatory.sector
+          title: Sector regulators - telecom, electricity, food, aviation and competition
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.polity.p9.regulatory.design
+          title: Independence and accountability of regulators
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.polity.p9.quasi-judicial
         title: Quasi-judicial bodies and their independence and accountability
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: gs2.polity.p9.tribunal-like
+        title: Statutory commissions for children, disability and minorities
         kind: microtheme
         source: draft
         reviewed: false
@@ -290,13 +846,56 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.governance.p1.design.cycle
+          title: Stages of policy making
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.governance.p1.design.targeting
+          title: Targeting, evidence and pilot projects
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.governance.p1.implementation
         title: Implementation gaps, convergence and last-mile delivery
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.governance.p1.implementation.gaps
+          title: Implementation gaps and their causes
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.governance.p1.implementation.convergence
+          title: Convergence, last-mile delivery and aspirational districts
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.governance.p1.schemes
         title: Flagship schemes, direct benefit transfer and social audit
+        kind: microtheme
+        source: draft
+        reviewed: false
+        children:
+        - id: gs2.governance.p1.schemes.flagship
+          title: Central sector and centrally sponsored schemes
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.governance.p1.schemes.dbt
+          title: Direct benefit transfer
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.governance.p1.schemes.social-audit
+          title: Social audit and beneficiary feedback
+          kind: microtheme
+          source: draft
+          reviewed: false
+      - id: gs2.governance.p1.sectors
+        title: Government policy in key sectors and its evaluation
         kind: microtheme
         source: draft
         reviewed: false
@@ -312,18 +911,56 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.governance.p2.ngos.role
+          title: Role and limits of non-governmental organisations
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.governance.p2.ngos.regulation
+          title: Regulation of foreign contribution and NGO accountability
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.governance.p2.shgs
         title: Self-help groups and microfinance
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.governance.p2.shgs.model
+          title: Self-help group movement and bank linkage
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.governance.p2.shgs.impact
+          title: Women's empowerment and problems of self-help groups
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.governance.p2.stakeholders
         title: Donors, charities, corporate social responsibility and other stakeholders
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.governance.p2.stakeholders.donors
+          title: Donors, charities and philanthropy
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.governance.p2.stakeholders.csr
+          title: Corporate social responsibility
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.governance.p2.associations
         title: Cooperatives, trusts, societies and civil society groups
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: gs2.governance.p2.development-industry
+        title: Development processes and the development industry
         kind: microtheme
         source: draft
         reviewed: false
@@ -340,18 +977,77 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.governance.p3.rti.act
+          title: Right to Information Act - provisions and exemptions
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.governance.p3.rti.issues
+          title: Performance, pendency and challenges of the RTI
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.governance.p3.accountability
         title: Accountability - Lokpal, vigilance, audit and grievance redress
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.governance.p3.accountability.lokpal
+          title: Lokpal, Lokayukta and vigilance
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.governance.p3.accountability.grievance
+          title: Grievance redress and whistle-blower protection
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.governance.p3.e-governance
         title: E-governance models, digital public infrastructure and limitations
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.governance.p3.e-governance.models
+          title: Models and applications of e-governance
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.governance.p3.e-governance.digital-infrastructure
+          title: Digital public infrastructure - Aadhaar, UPI, DigiLocker
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.governance.p3.e-governance.limits
+          title: Digital divide, privacy and limitations of e-governance
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.governance.p3.charters
         title: Citizen's charters and service delivery
+        kind: microtheme
+        source: draft
+        reviewed: false
+        children:
+        - id: gs2.governance.p3.charters.charters
+          title: Citizen's charters - features and shortcomings
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.governance.p3.charters.service-laws
+          title: Right to public services laws
+          kind: microtheme
+          source: draft
+          reviewed: false
+      - id: gs2.governance.p3.aspects
+        title: Important aspects of governance and good governance
+        kind: microtheme
+        source: draft
+        reviewed: false
+      - id: gs2.governance.p3.institutional
+        title: Institutional and other measures for accountability
         kind: microtheme
         source: draft
         reviewed: false
@@ -366,11 +1062,38 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.governance.p4.role.democracy
+          title: Civil services in policy, delivery and continuity
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.governance.p4.role.neutrality
+          title: Neutrality, anonymity and relations with ministers
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.governance.p4.reforms
         title: Civil service reforms - recruitment, training, lateral entry and performance
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.governance.p4.reforms.recruitment
+          title: Recruitment, lateral entry and specialisation
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.governance.p4.reforms.capacity
+          title: Training and capacity building - Mission Karmayogi
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.governance.p4.reforms.performance
+          title: Performance, transfers and tenure
+          kind: microtheme
+          source: draft
+          reviewed: false
   - id: gs2.socialjustice
     title: Social Justice
     kind: subject
@@ -390,26 +1113,101 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.socialjustice.p1.sc-st.laws
+          title: Laws against untouchability and atrocities
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.socialjustice.p1.sc-st.schemes
+          title: Welfare schemes for Scheduled Castes and Scheduled Tribes
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.socialjustice.p1.sc-st.forest-rights
+          title: Forest Rights Act and tribal welfare
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.socialjustice.p1.sc-st.manual-scavenging
+          title: Manual scavenging and its abolition
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.socialjustice.p1.women-children
         title: Schemes and laws for women and children
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.socialjustice.p1.women-children.women-laws
+          title: Laws protecting women
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.socialjustice.p1.women-children.women-schemes
+          title: Schemes for women
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.socialjustice.p1.women-children.children
+          title: Child labour, child protection and child schemes
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.socialjustice.p1.elderly-disabled
         title: Protection of the elderly, persons with disabilities and transgender persons
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.socialjustice.p1.elderly-disabled.elderly
+          title: Welfare of senior citizens
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.socialjustice.p1.elderly-disabled.disabled
+          title: Rights of persons with disabilities
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.socialjustice.p1.elderly-disabled.transgender
+          title: Rights of transgender persons
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.socialjustice.p1.minorities-workers
         title: Welfare of minorities, unorganised workers and migrants
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.socialjustice.p1.minorities-workers.minorities
+          title: Welfare of minorities
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.socialjustice.p1.minorities-workers.workers
+          title: Unorganised, gig and migrant workers
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.socialjustice.p1.performance
         title: Performance of welfare schemes and institutional mechanisms
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.socialjustice.p1.performance.performance
+          title: Performance of welfare schemes and reasons for gaps
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.socialjustice.p1.performance.bodies
+          title: Institutions and bodies for vulnerable sections
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: gs2.socialjustice.p2
       title: Issues relating to development and management of Social Sector/Services relating to Health, Education,
         Human Resources.
@@ -422,13 +1220,61 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.socialjustice.p2.health.system
+          title: Public health system and primary care
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.socialjustice.p2.health.finance
+          title: Health insurance and health expenditure
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.socialjustice.p2.health.issues
+          title: Mental health, disease burden and health workforce
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.socialjustice.p2.education
         title: School and higher education, learning outcomes and education policy
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.socialjustice.p2.education.school
+          title: School education, learning outcomes and Right to Education
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.socialjustice.p2.education.higher
+          title: Higher education and research
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.socialjustice.p2.education.policy
+          title: National Education Policy
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.socialjustice.p2.human-resources
         title: Skill development, employability and human resources
+        kind: microtheme
+        source: draft
+        reviewed: false
+        children:
+        - id: gs2.socialjustice.p2.human-resources.skills
+          title: Skill development and vocational training
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.socialjustice.p2.human-resources.employability
+          title: Employability and use of human resources
+          kind: microtheme
+          source: draft
+          reviewed: false
+      - id: gs2.socialjustice.p2.management
+        title: Management of social sector services - public, private and community roles
         kind: microtheme
         source: draft
         reviewed: false
@@ -443,11 +1289,38 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.socialjustice.p3.poverty.estimation
+          title: Poverty lines and poverty estimation
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.socialjustice.p3.poverty.multidimensional
+          title: Multidimensional poverty
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.socialjustice.p3.poverty.programmes
+          title: Poverty alleviation programmes
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.socialjustice.p3.hunger
         title: Hunger, malnutrition and food security programmes
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.socialjustice.p3.hunger.malnutrition
+          title: Hunger and malnutrition - extent and causes
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.socialjustice.p3.hunger.programmes
+          title: Food security law and nutrition programmes
+          kind: microtheme
+          source: draft
+          reviewed: false
   - id: gs2.ir
     title: International Relations
     kind: subject
@@ -465,28 +1338,99 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.ir.p1.pakistan-afghanistan.pakistan
+          title: India-Pakistan relations - terrorism, Kashmir, Indus waters
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.ir.p1.pakistan-afghanistan.afghanistan
+          title: India-Afghanistan relations
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.ir.p1.china
         title: India-China relations and the boundary question
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.ir.p1.china.boundary
+          title: India-China boundary question
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.ir.p1.china.economic
+          title: India-China trade, water and regional competition
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.ir.p1.nepal-bhutan
         title: India's relations with Nepal and Bhutan
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.ir.p1.nepal-bhutan.nepal
+          title: India-Nepal relations
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.ir.p1.nepal-bhutan.bhutan
+          title: India-Bhutan relations
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.ir.p1.bangladesh-myanmar
         title: India's relations with Bangladesh and Myanmar
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.ir.p1.bangladesh-myanmar.bangladesh
+          title: India-Bangladesh relations
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.ir.p1.bangladesh-myanmar.myanmar
+          title: India-Myanmar relations
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.ir.p1.island-neighbours
         title: India's relations with Sri Lanka and Maldives
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.ir.p1.island-neighbours.sri-lanka
+          title: India-Sri Lanka relations
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.ir.p1.island-neighbours.maldives
+          title: India-Maldives relations
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.ir.p1.policy
         title: Neighbourhood policy and connectivity
+        kind: microtheme
+        source: draft
+        reviewed: false
+        children:
+        - id: gs2.ir.p1.policy.neighbourhood-first
+          title: Neighbourhood First and Act East policies
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.ir.p1.policy.connectivity
+          title: Connectivity projects with neighbours
+          kind: microtheme
+          source: draft
+          reviewed: false
+      - id: gs2.ir.p1.indian-ocean
+        title: India and the Indian Ocean neighbourhood
         kind: microtheme
         source: draft
         reviewed: false
@@ -501,21 +1445,95 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.ir.p2.bilateral.united-states
+          title: India-United States relations
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.ir.p2.bilateral.russia
+          title: India-Russia relations
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.ir.p2.bilateral.europe
+          title: India's relations with the European Union, France and the United Kingdom
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.ir.p2.bilateral.japan-australia
+          title: India's relations with Japan and Australia
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.ir.p2.regional
         title: Regional groupings - SAARC, BIMSTEC, ASEAN and SCO
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.ir.p2.regional.saarc-bimstec
+          title: SAARC and BIMSTEC
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.ir.p2.regional.asean
+          title: ASEAN and East Asia Summit
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.ir.p2.regional.sco
+          title: Shanghai Cooperation Organisation
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.ir.p2.global
         title: Global groupings - G20, BRICS and Quad
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.ir.p2.global.g20
+          title: G20
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.ir.p2.global.brics
+          title: BRICS
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.ir.p2.global.quad
+          title: Quad and the Indo-Pacific
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.ir.p2.global.nam-g77
+          title: Non-Aligned Movement and the Global South
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.ir.p2.agreements
         title: Trade, climate, nuclear and defence agreements
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.ir.p2.agreements.trade
+          title: Free trade agreements
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.ir.p2.agreements.nuclear
+          title: Nuclear agreements and export control regimes
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.ir.p2.agreements.climate-defence
+          title: Climate, defence and logistics agreements
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: gs2.ir.p3
       title: Effect of policies and politics of developed and developing countries on India’s interests, Indian
         diaspora.
@@ -528,16 +1546,54 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.ir.p3.developed.trade-visa
+          title: Tariffs, trade measures and visa policy of developed countries
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.ir.p3.developed.sanctions
+          title: Sanctions and technology controls
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.ir.p3.developing
         title: Politics of West Asia, Africa, Central Asia and Latin America
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.ir.p3.developing.west-asia
+          title: Politics of West Asia and India's energy and security interests
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.ir.p3.developing.africa
+          title: India and Africa
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.ir.p3.developing.central-asia-latin
+          title: India's interests in Central Asia and Latin America
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.ir.p3.diaspora
         title: Indian diaspora - role, welfare and policy
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.ir.p3.diaspora.role
+          title: Indian diaspora - spread, role and remittances
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.ir.p3.diaspora.welfare
+          title: Welfare and protection of Indians abroad
+          kind: microtheme
+          source: draft
+          reviewed: false
     - id: gs2.ir.p4
       title: Important International institutions, agencies and fora- their structure, mandate.
       kind: topic
@@ -549,18 +1605,72 @@ nodes:
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.ir.p4.un.organs
+          title: United Nations - organs and mandate
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.ir.p4.un.reform
+          title: Security Council reform and India's claim
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.ir.p4.un.peacekeeping
+          title: Peacekeeping and International Court of Justice
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.ir.p4.finance
         title: International Monetary Fund, World Bank and development banks
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.ir.p4.finance.imf-bank
+          title: International Monetary Fund and World Bank
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.ir.p4.finance.regional-banks
+          title: Asian, New Development and other banks
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.ir.p4.trade
         title: World Trade Organization and trade disputes
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.ir.p4.trade.structure
+          title: World Trade Organization - structure and agreements
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.ir.p4.trade.disputes
+          title: Agriculture, dispute settlement and reform of the WTO
+          kind: microtheme
+          source: draft
+          reviewed: false
       - id: gs2.ir.p4.agencies
         title: Specialised agencies - health, labour, nuclear and environment
         kind: microtheme
         source: draft
         reviewed: false
+        children:
+        - id: gs2.ir.p4.agencies.health-labour
+          title: World Health Organization, International Labour Organization and UNESCO
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.ir.p4.agencies.nuclear-climate
+          title: International Atomic Energy Agency and environment bodies
+          kind: microtheme
+          source: draft
+          reviewed: false
+        - id: gs2.ir.p4.agencies.others
+          title: International Criminal Court, FATF and other fora
+          kind: microtheme
+          source: draft
+          reviewed: false

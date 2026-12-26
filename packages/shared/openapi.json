@@ -7130,6 +7130,166 @@
         "title": "CopyOut",
         "type": "object"
       },
+      "CoverNode": {
+        "properties": {
+          "covered": {
+            "title": "Covered",
+            "type": "integer"
+          },
+          "covered_without_pyq": {
+            "description": "Covered units that no past question is tagged to",
+            "title": "Covered Without Pyq",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "line": {
+            "description": "One line of UPSC's syllabus",
+            "title": "Line",
+            "type": "boolean"
+          },
+          "own_records": {
+            "description": "Records on a heading itself, which count for no microtheme",
+            "title": "Own Records",
+            "type": "integer"
+          },
+          "pages": {
+            "description": "Different book pages read, each once",
+            "title": "Pages",
+            "type": "integer"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "pyq_tagged": {
+            "description": "Different past questions tagged here and below",
+            "title": "Pyq Tagged",
+            "type": "integer"
+          },
+          "read": {
+            "description": "Units read here and below; 0 or 1 for a unit",
+            "title": "Read",
+            "type": "integer"
+          },
+          "recalled": {
+            "title": "Recalled",
+            "type": "integer"
+          },
+          "reviewed": {
+            "title": "Reviewed",
+            "type": "boolean"
+          },
+          "revised": {
+            "title": "Revised",
+            "type": "integer"
+          },
+          "started": {
+            "title": "Started",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "untouched",
+              "started",
+              "covered"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tried": {
+            "title": "Tried",
+            "type": "integer"
+          },
+          "unit": {
+            "description": "A microtheme with nothing smaller under it",
+            "title": "Unit",
+            "type": "boolean"
+          },
+          "units": {
+            "title": "Units",
+            "type": "integer"
+          },
+          "untouched": {
+            "title": "Untouched",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "parent_id",
+          "title",
+          "kind",
+          "reviewed",
+          "line",
+          "unit",
+          "status",
+          "read",
+          "recalled",
+          "tried",
+          "revised",
+          "units",
+          "covered",
+          "started",
+          "untouched",
+          "covered_without_pyq",
+          "pages",
+          "pyq_tagged",
+          "own_records"
+        ],
+        "title": "CoverNode",
+        "type": "object"
+      },
+      "CoverOut": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/CoverNode"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "roster_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roster Sha256"
+          }
+        },
+        "required": [
+          "available",
+          "roster_sha256",
+          "nodes"
+        ],
+        "title": "CoverOut",
+        "type": "object"
+      },
       "CriterionRange": {
         "properties": {
           "high": {
@@ -45435,6 +45595,27 @@
           }
         },
         "summary": "Heatmap",
+        "tags": [
+          "coverage"
+        ]
+      }
+    },
+    "/coverage/microthemes": {
+      "get": {
+        "operationId": "syllabus_cover_coverage_microthemes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Syllabus Cover",
         "tags": [
           "coverage"
         ]
