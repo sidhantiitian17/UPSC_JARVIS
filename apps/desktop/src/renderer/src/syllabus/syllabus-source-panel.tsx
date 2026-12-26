@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useSyllabusText } from '../i18n/screens/syllabus'
 import {
   api,
   listChunks,
@@ -29,6 +30,7 @@ function flatten(nodes: SyllabusNode[]): SyllabusNode[] {
 }
 
 function Mapping({ node }: { node: SyllabusNode }): React.JSX.Element {
+  const tx = useSyllabusText()
   const endpoint = '/syllabus/source-reference/' + encodeURIComponent(node.id)
   const { requestReader } = useGate()
   const [result, setResult] = useState<Result | null>(null)
@@ -84,11 +86,11 @@ function Mapping({ node }: { node: SyllabusNode }): React.JSX.Element {
     <div className="space-y-3">
       <p className="font-medium">{node.title}</p>
       <p className="text-sm text-muted">
-        {result?.status === 'owner-mapped' ? 'Owner-mapped local source' : 'Page not verified'}
+        {result?.status === 'owner-mapped' ? tx('sourceMapped') : tx('pageNotVerified')}
       </p>
       {result?.source && (
         <div className="rounded border border-line p-3 space-y-2">
-          <p className="text-xs text-muted">Exact local edition · page {result.source.page}</p>
+          <p className="text-xs text-muted">{tx('editionPage', { page: result.source.page })}</p>
           <blockquote className="whitespace-pre-wrap break-words">{result.source.quote}</blockquote>
           <Button
             disabled={busy}
@@ -123,7 +125,7 @@ function Mapping({ node }: { node: SyllabusNode }): React.JSX.Element {
               })
             }
           >
-            Open verified local page
+            {tx('openLocalPage')}
           </Button>
           <Button
             disabled={busy}
@@ -137,7 +139,7 @@ function Mapping({ node }: { node: SyllabusNode }): React.JSX.Element {
               })
             }
           >
-            Remove source mapping
+            {tx('removeMapping')}
           </Button>
         </div>
       )}
@@ -147,9 +149,7 @@ function Mapping({ node }: { node: SyllabusNode }): React.JSX.Element {
         result.mapping_revision && (
           <div className="rounded border border-line p-3 space-y-2">
             <p className="text-sm">
-              {result.invalid_mapping
-                ? 'The saved mapping is invalid. No passage is verified or shown.'
-                : 'The saved mapping needs reconfirmation against the current ontology and PDF edition. No passage is verified or shown.'}
+              {result.invalid_mapping ? tx('invalidMapping') : tx('reconfirmMapping')}
             </p>
             <label className="flex items-center gap-2">
               <input
@@ -160,9 +160,7 @@ function Mapping({ node }: { node: SyllabusNode }): React.JSX.Element {
                   setClearRevision(e.target.checked ? result.mapping_revision : null)
                 }
               />
-              {result.invalid_mapping
-                ? 'I confirm removal of only this invalid syllabus mapping.'
-                : 'I confirm removal of only this historical syllabus mapping.'}
+              {result.invalid_mapping ? tx('invalidConfirm') : tx('historicalConfirm')}
             </label>
             <Button
               disabled={busy || clearRevision !== result.mapping_revision}
@@ -181,12 +179,12 @@ function Mapping({ node }: { node: SyllabusNode }): React.JSX.Element {
                 })
               }
             >
-              {result.invalid_mapping ? 'Clear invalid mapping' : 'Clear historical mapping'}
+              {result.invalid_mapping ? tx('clearInvalid') : tx('clearHistorical')}
             </Button>
           </div>
         )}
       <label className="block">
-        Imported PDF edition
+        {tx('pdfEdition')}
         <select
           value={doc}
           disabled={busy}
@@ -195,7 +193,7 @@ function Mapping({ node }: { node: SyllabusNode }): React.JSX.Element {
             setDoc(e.target.value)
           }}
         >
-          <option value="">Choose a locally imported edition</option>
+          <option value="">{tx('chooseEdition')}</option>
           {docs.map((d) => (
             <option key={d.id} value={d.id}>
               {d.title}
@@ -204,7 +202,7 @@ function Mapping({ node }: { node: SyllabusNode }): React.JSX.Element {
         </select>
       </label>
       <label className="block">
-        PDF page number
+        {tx('pdfPage')}
         <input
           type="number"
           min={1}
@@ -229,7 +227,7 @@ function Mapping({ node }: { node: SyllabusNode }): React.JSX.Element {
           })
         }
       >
-        Load local paragraphs
+        {tx('loadParagraphs')}
       </Button>
       {chunks.map((chunk) => (
         <Button
@@ -257,12 +255,12 @@ function Mapping({ node }: { node: SyllabusNode }): React.JSX.Element {
             })
           }
         >
-          Preview paragraph {chunk.ordinal + 1}
+          {tx('paragraphPreview', { paragraph: chunk.ordinal + 1 })}
         </Button>
       ))}
       {preview && (
         <div className="space-y-2">
-          <p className="font-medium">Page {preview.page} · exact local passage</p>
+          <p className="font-medium">{tx('pagePassage', { page: preview.page })}</p>
           <blockquote className="whitespace-pre-wrap">{preview.quote}</blockquote>
           <label className="flex items-center gap-2">
             <input
@@ -270,7 +268,7 @@ function Mapping({ node }: { node: SyllabusNode }): React.JSX.Element {
               checked={confirmed}
               onChange={(e) => setConfirmed(e.target.checked)}
             />
-            I checked this imported official syllabus edition and passage against this node.
+            {tx('mappingConfirm')}
           </label>
           <Button
             disabled={!confirmed || busy}
@@ -292,40 +290,37 @@ function Mapping({ node }: { node: SyllabusNode }): React.JSX.Element {
               })
             }
           >
-            Save owner-reviewed mapping
+            {tx('saveMapping')}
           </Button>
         </div>
       )}
-      {error && <p role="alert">Source unavailable or changed; recheck the imported edition.</p>}
+      {error && <p role="alert">{tx('sourceChanged')}</p>}
     </div>
   )
 }
 
 export function SyllabusSourcePanel({ tree }: { tree: SyllabusNode[] }): React.JSX.Element {
+  const tx = useSyllabusText()
   const [open, setOpen] = useState(false)
   const [selected, setSelected] = useState('')
   const nodes = flatten(tree)
   const node = nodes.find((entry) => entry.id === selected)
   return (
     <Card className="space-y-3">
-      <h2 className="font-semibold">Official syllabus source evidence</h2>
+      <h2 className="font-semibold">{tx('sourceHeading')}</h2>
       <a href={NOTICE} target="_blank" rel="noreferrer" className="underline">
-        UPSC CSE 2026 notice (Section III)
+        {tx('officialNotice')}
       </a>
-      <p className="text-sm text-muted">
-        Historical 2026 edition, not a prediction of the 2028 notification. Micro-themes are study
-        breakdowns, not automatically official syllabus headings. Local passage mappings are owner
-        attestations, not proof of PDF origin or syllabus coverage. No mapping creates study credit.
-      </p>
+      <p className="text-sm text-muted">{tx('sourceMeaning')}</p>
       <Button onClick={() => setOpen(!open)}>
-        {open ? 'Close source evidence' : 'Map exact syllabus passage'}
+        {open ? tx('closeEvidence') : tx('mapPassage')}
       </Button>
       {open && (
         <>
           <label className="block">
-            Syllabus node
+            {tx('sourceNode')}
             <select value={selected} onChange={(e) => setSelected(e.target.value)}>
-              <option value="">Choose node</option>
+              <option value="">{tx('chooseNode')}</option>
               {nodes.map((entry) => (
                 <option key={entry.id} value={entry.id}>
                   {entry.title} ({entry.id})

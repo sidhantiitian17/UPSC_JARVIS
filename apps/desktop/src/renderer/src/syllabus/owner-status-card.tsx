@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { forgetLapsedChoice, ownerError, type OwnerStatus } from '../api/syllabus-owner'
+import { ownerErrorCopy, useSyllabusText, type OwnerErrorCopy } from '../i18n/screens/syllabus'
+import { forgetLapsedChoice, type OwnerStatus } from '../api/syllabus-owner'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { Progress } from '../components/ui/progress'
@@ -14,16 +15,17 @@ export function OwnerStatusCard({
   onStatus: (next: OwnerStatus) => void
   onReview?: (nodeId: string, trigger: HTMLButtonElement) => void
 }): React.JSX.Element {
+  const tx = useSyllabusText()
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<OwnerErrorCopy | null>(null)
 
   async function forget(id: string): Promise<void> {
     setBusy(true)
-    setError('')
+    setError(null)
     try {
       onStatus(await forgetLapsedChoice(id))
     } catch (e) {
-      setError(ownerError(e))
+      setError(ownerErrorCopy(e))
     } finally {
       setBusy(false)
     }
@@ -32,50 +34,53 @@ export function OwnerStatusCard({
   return (
     <Card>
       <p className="text-sm">
-        You have reviewed {status.reviewed_nodes} of {status.total_nodes} items.{' '}
-        <span className="text-muted">
-          Use “Review” beside an item to check it or set its pages.
-        </span>
+        {tx('ownerReviewedCount', { done: status.reviewed_nodes, total: status.total_nodes })}{' '}
+        <span className="text-muted">{tx('reviewBeside')}</span>
       </p>
 
       {status.sociology_papers.length > 0 && (
-        <section aria-label="Sociology review progress" className="mt-4">
-          <h2 className="text-sm font-semibold">Sociology review progress</h2>
-          <p className="mt-1 text-xs text-muted">
-            Counted from items you marked reviewed yourself; nothing is marked for you. Review one
-            subject at a time: a chunk is that subject and everything under it.
-          </p>
+        <section aria-label={tx('sociologyReview')} className="mt-4">
+          <h2 className="text-sm font-semibold">{tx('sociologyReview')}</h2>
+          <p className="mt-1 text-xs text-muted">{tx('sociologyHint')}</p>
           <ul className="mt-2 space-y-3 text-sm">
             {status.sociology_papers.map((paper) => (
               <li key={paper.paper} className="space-y-1 rounded border border-line p-3">
                 <p className="break-words font-medium">{paper.title}</p>
                 <Progress
                   value={paper.percent_reviewed}
-                  label={`${paper.reviewed_nodes} of ${paper.total_nodes} reviewed`}
+                  label={tx('paperProgress', {
+                    done: paper.reviewed_nodes,
+                    total: paper.total_nodes
+                  })}
                 />
                 <p className="text-xs text-muted">
-                  {paper.subjects_fully_reviewed} of {paper.subjects_total} subjects fully reviewed
+                  {tx('subjectsReviewed', {
+                    done: paper.subjects_fully_reviewed,
+                    total: paper.subjects_total
+                  })}
                 </p>
                 {paper.next_subject ? (
                   <>
                     <p className="text-xs text-muted">
-                      Next subject: {paper.next_subject.title} —{' '}
-                      {paper.next_subject.unreviewed_nodes} of {paper.next_subject.total_nodes}{' '}
-                      items still to review.
+                      {tx('nextSubject', {
+                        title: paper.next_subject.title,
+                        remaining: paper.next_subject.unreviewed_nodes,
+                        total: paper.next_subject.total_nodes
+                      })}
                     </p>
                     {onReview && (
                       <Button
-                        aria-label={`Review next subject: ${paper.next_subject.title}`}
+                        aria-label={tx('nextSubjectAria', { title: paper.next_subject.title })}
                         onClick={(e) =>
                           paper.next_subject && onReview(paper.next_subject.id, e.currentTarget)
                         }
                       >
-                        Review next subject
+                        {tx('nextSubjectButton')}
                       </Button>
                     )}
                   </>
                 ) : (
-                  <p className="text-xs text-muted">No subject chunk left in this paper.</p>
+                  <p className="text-xs text-muted">{tx('noneLeft')}</p>
                 )}
               </li>
             ))}
@@ -84,40 +89,39 @@ export function OwnerStatusCard({
       )}
       {status.damaged > 0 && (
         <p className="mt-2 text-sm text-danger">
-          {status.damaged} saved {status.damaged === 1 ? 'choice' : 'choices'} could not be read and{' '}
-          {status.damaged === 1 ? 'is' : 'are'} not used.
+          {tx(status.damaged === 1 ? 'damagedOne' : 'damagedMany', { count: status.damaged })}
         </p>
       )}
       {error && (
         <p role="alert" className="mt-2 text-sm text-danger">
-          {error}
+          {'raw' in error ? error.raw : tx(error.key)}
         </p>
       )}
       {status.lapsed.length > 0 && (
-        <section aria-label="Choices that no longer apply" className="mt-3">
-          <h2 className="text-sm font-semibold">Choices that no longer apply</h2>
-          <p className="text-xs text-muted">The wording changed, so please review these again.</p>
+        <section aria-label={tx('lapsedHeading')} className="mt-3">
+          <h2 className="text-sm font-semibold">{tx('lapsedHeading')}</h2>
+          <p className="text-xs text-muted">{tx('lapsedHint')}</p>
           <ul className="mt-2 space-y-3 text-sm">
             {status.lapsed.map((c) => (
               <li key={c.id} className="space-y-1 rounded border border-line p-3">
-                <p className="break-words">Before: {c.saved_title}</p>
+                <p className="break-words">{tx('oldTitle', { title: c.saved_title })}</p>
                 <p className="break-words">
-                  Now: {c.current_title ?? 'no longer in the active syllabus'}
+                  {tx('newTitle', { title: c.current_title ?? tx('oldGone') })}
                 </p>
                 <p className="text-xs text-muted">
                   {[
-                    c.was_reviewed ? 'was reviewed' : null,
-                    c.target_pages !== null ? `target was ${c.target_pages} pages` : null
+                    c.was_reviewed ? tx('wasReviewed') : null,
+                    c.target_pages !== null ? tx('oldTarget', { pages: c.target_pages }) : null
                   ]
                     .filter(Boolean)
                     .join(' · ')}
                 </p>
                 <Button
                   disabled={busy}
-                  aria-label={`Remove the old choice for ${c.saved_title}`}
+                  aria-label={tx('removeOldAria', { title: c.saved_title })}
                   onClick={() => void forget(c.id)}
                 >
-                  Remove old choice
+                  {tx('removeOld')}
                 </Button>
               </li>
             ))}
