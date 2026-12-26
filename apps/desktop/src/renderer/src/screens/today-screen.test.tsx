@@ -1,8 +1,9 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TodayScreen } from './today-screen'
+import { LocaleProvider } from '../i18n/locale-context'
 
 const heat = (last = 0): object[] =>
   Array.from({ length: 84 }, (_, i) => ({
@@ -488,4 +489,37 @@ it('refreshes approved card priority without remounting or losing the owner plan
     'data-variant',
     'primary'
   )
+})
+
+it('switches Today chrome in place without changing the next source or warm-up', async () => {
+  const title = 'Original मूल PDF'
+  const api = setup(
+    dash({ next_block: { title, document_id: 7, page: 2 }, verified_minutes_today: 15 }),
+    [],
+    prog(),
+    guardOf()
+  )
+  const app = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <MemoryRouter>
+      <LocaleProvider locale={locale}>
+        <TodayScreen />
+      </LocaleProvider>
+    </MemoryRouter>
+  )
+  const view = render(app('en'))
+  await screen.findByText('15 min verified today')
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Start 2-minute warm-up' }))
+  })
+  expect(screen.getByRole('timer', { name: 'Warm-up time remaining' })).toBeVisible()
+  const before = api.mock.calls.length
+  view.rerender(app('hi'))
+  expect(screen.getByText('आज 15 मिनट सत्यापित')).toBeVisible()
+  expect(screen.getByText(/Original मूल PDF/)).toBeVisible()
+  expect(screen.getByRole('timer', { name: 'वार्म-अप का शेष समय' })).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'स्तर 2' })).toBeVisible()
+  view.rerender(app('en'))
+  expect(screen.getByRole('timer', { name: 'Warm-up time remaining' })).toBeVisible()
+  expect(screen.getByText('15 min verified today')).toBeVisible()
+  expect(api.mock.calls).toHaveLength(before)
 })
