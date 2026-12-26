@@ -11,11 +11,6 @@ from brain.bakeoff import ReceiptError, compare_runs, parse_receipt, score_run
 from brain.gold_manifest import ManifestError, load_gold_manifest, project_inputs, read_local_json
 
 
-class _DenyStudyAI:
-    def study_llm(self, *_args, **_kwargs):
-        raise RuntimeError("study AI is unavailable during offline evaluation")
-
-
 def _rules_receipt(gold):
     try:
         from jarvis.brain.decisions import DecisionClient, DecisionInput
@@ -23,7 +18,7 @@ def _rules_receipt(gold):
         raise ReceiptError(
             "sidecar imports unavailable; use its environment and PYTHONPATH or --no-rules"
         ) from None
-    client = DecisionClient(_DenyStudyAI())
+    client = DecisionClient()
     predictions = []
     for item in gold.test_items:
         fields = project_inputs(item.head, item.inputs)
