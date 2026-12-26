@@ -106,6 +106,12 @@ def update(conn: sqlite3.Connection, expected_revision: str, preferences: Prefer
         return _save(conn, config, **preferences.model_dump())
 
 
+def invalidate_turns(conn: sqlite3.Connection) -> Config:
+    """Retire in-flight replies and pending cards without changing preferences."""
+    with transaction(conn):
+        return _save(conn, load(conn))
+
+
 def set_consent(conn: sqlite3.Connection, digest: str | None) -> Config:
     with transaction(conn):
         return _save(conn, load(conn), consent_digest=digest)

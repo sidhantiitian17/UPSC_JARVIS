@@ -356,3 +356,144 @@ def _finish_locked(conn: sqlite3.Connection, rid: str) -> dict:
         (now.isoformat(), json.dumps(receipt), rid),
     )
     return _view(_row(conn, rid))
+
+
+def _totals() -> dict:
+    return {
+        "runs": 0,
+        "scored_runs": 0,
+        "invalidated_runs": 0,
+        "questions": 0,
+        "attempted": 0,
+        "correct": 0,
+        "incorrect": 0,
+        "skipped": 0,
+        "total_seconds": 0.0,
+    }
+
+
+def _finish_totals(totals: dict) -> dict:
+    attempted, questions = totals["attempted"], totals["questions"]
+    return {
+        **totals,
+        "accuracy_pct": round(100 * totals["correct"] / attempted) if attempted else None,
+        "total_seconds": round(totals["total_seconds"], 1),
+        "avg_seconds_per_question": round(totals["total_seconds"] / questions, 1) if questions else None,
+    }
+
+
+def _receipt(row: sqlite3.Row) -> dict:
+    try:
+        receipt = json.loads(row["receipt_json"]) if row["receipt_json"] else {}
+    except json.JSONDecodeError:
+        return {}
+    return receipt if isinstance(receipt, dict) else {}
+
+
+def _scored_result(receipt: dict, size: int) -> dict | None:
+    """The stored grade, only when its counts are whole and fit the run size."""
+    result = receipt.get("result")
+    if not isinstance(result, dict):
+        return None
+    counts = [result.get(name) for name in ("correct", "incorrect", "skipped")]
+    # Counts must account for every question: a short sum would inflate accuracy.
+    if (
+        size <= 0
+        or any(not isinstance(n, int) or isinstance(n, bool) or n < 0 for n in counts)
+        or sum(counts) != size
+    ):
+        return None
+    points = [result.get(name) for name in ("points_thirds", "max_points_thirds")]
+    if any(not isinstance(n, int) or isinstance(n, bool) for n in points):
+        return None
+    names = ("points_thirds", "max_points_thirds", "correct", "incorrect", "skipped")
+    return {name: result[name] for name in names}
+
+
+def _aware(value: object) -> datetime | None:
+    """Parse a stored timestamp as aware; legacy naive values were written in UTC."""
+    try:
+        parsed = datetime.fromisoformat(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
+
+
+def _duration_seconds(row: sqlite3.Row) -> float:
+    """Time inside the deadline; finishing late after a timeout adds nothing."""
+    started = _aware(row["started_at"])
+    finished, expires = _aware(row["finished_at"]), _aware(row["expires_at"])
+    if started is None or finished is None or expires is None:
+        return 0.0
+    return max(0.0, (min(finished, expires) - started).total_seconds())
+
+
+def aggregate(conn: sqlite3.Connection, limit: int = 50) -> dict:
+    """M15.4 read-only history: per-topic and combined accuracy, time per question.
+
+    Accuracy is correct over attempted (correct + incorrect), matching practice
+    insights; skipped stays visible in its own count. Invalidated runs appear in
+    history and run counts but never in accuracy or time totals. The active run
+    is excluded. ``limit`` caps only the history list, never the totals.
+    """
+    combined = _totals()
+    topics: dict[str, dict] = {}
+    history = []
+    rows = conn.execute(
+        "select id,topic_id,topic_title,item_count,rubric,started_at,expires_at,finished_at,receipt_json "
+        "from pyq_sectional where finished_at is not null"
+    ).fetchall()
+    # Order by the finished instant, not its string form: offsets make those differ.
+    rows.sort(
+        key=lambda row: ((_aware(row["finished_at"]) or datetime.min.replace(tzinfo=UTC)), row["id"]),
+        reverse=True,
+    )
+    for row in rows:
+        raw_size = row["item_count"]
+        size = raw_size if isinstance(raw_size, int) and not isinstance(raw_size, bool) else 0
+        receipt = _receipt(row)
+        result = _scored_result(receipt, size)
+        status = receipt.get("status")
+        known = status in ("finished", "timed_out", "invalidated")
+        if not known or (status == "invalidated") != (result is None):
+            status, result = "invalidated", None
+        duration = _duration_seconds(row)
+        topic = topics.setdefault(
+            row["topic_id"],
+            {"topic_id": row["topic_id"], "topic_title": row["topic_title"], **_totals()},
+        )
+        for totals in (combined, topic):
+            totals["runs"] += 1
+            if result is None:
+                totals["invalidated_runs"] += 1
+            else:
+                totals["scored_runs"] += 1
+                totals["questions"] += size
+                totals["attempted"] += result["correct"] + result["incorrect"]
+                for name in ("correct", "incorrect", "skipped"):
+                    totals[name] += result[name]
+                totals["total_seconds"] += duration
+        if len(history) < limit:
+            attempted = result["correct"] + result["incorrect"] if result else 0
+            history.append(
+                {
+                    "run_id": row["id"],
+                    "topic_id": row["topic_id"],
+                    "topic_title": row["topic_title"],
+                    "size": size,
+                    "rubric": row["rubric"],
+                    "status": status,
+                    "started_at": row["started_at"],
+                    "finished_at": row["finished_at"],
+                    "duration_seconds": round(duration, 1),
+                    "seconds_per_question": round(duration / size, 1) if size > 0 else None,
+                    "accuracy_pct": round(100 * result["correct"] / attempted) if attempted else None,
+                    "result": result,
+                }
+            )
+    ordered = sorted(topics.values(), key=lambda t: (t["topic_title"].casefold(), t["topic_id"]))
+    return {
+        "combined": _finish_totals(combined),
+        "topics": [_finish_totals(topic) for topic in ordered],
+        "history": history,
+    }

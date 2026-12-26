@@ -168,6 +168,20 @@ def test_daily_limit_skips_the_provider(state, net):
     assert refused(state, cache_enabled=False).reason == "daily_limit"
 
 
+def test_nothing_is_retried_after_the_owner_switches_ai_off(state, net, monkeypatch):
+    monkeypatch.setattr("jarvis.llm.client.RETRY_PAUSE", 0)
+    keys(state, "gemini_key")
+    go_online(state)
+
+    def fail(_name):
+        policy.save(state.conn, policy.load(state.conn).model_copy(update={"mode": "off"}))
+        raise ProviderError("unavailable", "HTTP 500", status=500)
+
+    net.on_call = fail
+    refused(state)
+    assert net.names == ["gemini"]
+
+
 # --- images ---
 
 
@@ -399,7 +413,9 @@ def test_local_ollama_answers_study_tasks_without_going_online(tmp_path, free_ro
             assert refused(state).reason in {"no_provider", "local_only"} and free_router.seen == []
     assert state.study_llm("ask", ASK).provider == "owner-local"
     client.put("/study-ai", headers=H, json={"offline": True})
-    assert refused(state).reason == "offline" and len(free_router.seen) == 1
+    # Offline is local-only, not a kill switch: the model on this PC still answers.
+    assert state.study_llm("ask", ASK, cache_enabled=False).provider == "owner-local"
+    assert len(free_router.seen) == 2
 
 
 def test_offline_stops_the_coach_and_speech_routes(tmp_path):
@@ -412,3 +428,35 @@ def test_offline_stops_the_coach_and_speech_routes(tmp_path):
     for path, body in calls.items():
         reply = client.post(path, headers=H, json=body)
         assert (reply.status_code, reply.json()["detail"]) == (503, policy.REASONS["offline"]), path
+
+
+@pytest.mark.parametrize("boundary", ["retry", "schema_repair"])
+@pytest.mark.parametrize("revocation", ["offline", "consent"])
+def test_ordinary_provider_checks_policy_again_before_every_dispatch(
+    state, net, monkeypatch, boundary, revocation
+):
+    monkeypatch.setattr("jarvis.llm.client.RETRY_PAUSE", 0)
+    keys(state, "gemini_key")
+    go_online(state)
+
+    def revoke(_name):
+        if len(net.calls) == 1:
+            change = {"offline": True} if revocation == "offline" else {"consent": "revoked"}
+            policy.save(state.conn, policy.load(state.conn).model_copy(update=change))
+            if boundary == "retry":
+                raise ProviderError("unavailable", status=500)
+
+    net.on_call = revoke
+    schema = {"type": "object"} if boundary == "schema_repair" else None
+    error = refused(state, json_schema=schema, cache_enabled=False)
+    assert error.reason == ("offline" if revocation == "offline" else "consent_required")
+    assert net.names == ["gemini"]
+    assert policy.calls_today(state.conn) == {"gemini": 1}
+
+
+def test_one_actual_invalid_response_exhausts_daily_budget_before_repair(state, net):
+    keys(state, "gemini_key")
+    go_online(state, daily_limits={"gemini": 1})
+    assert refused(state, json_schema={"type": "object"}, cache_enabled=False).reason == "daily_limit"
+    assert net.names == ["gemini"]
+    assert policy.calls_today(state.conn) == {"gemini": 1}

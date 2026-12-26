@@ -45,10 +45,14 @@ def test_local_ocr_printed_fixture_no_persistence(tmp_path):
     before = app.state.jarvis.conn.total_changes
     result = c.post("/mains/ocr/preview", json={"pdf_base64": base64.b64encode(raw).decode()})
     assert result.status_code == 200, result.text
+    assert result.headers["cache-control"] == "no-store"
     data = result.json()
     assert data["status"] == "machine-suggestion"
     assert data["source_sha256"] == hashlib.sha256(raw).hexdigest()
     assert data["pages"][0]["page"] == 1
+    assert data["pages"][0]["width"] == 1530
+    assert data["pages"][0]["height"] == 1980
+    assert isinstance(data["pages"][0]["unclear"], list)
     assert "LOCAL STUDY PREVIEW" in data["text"].upper()
     # Same-width MediaBox substitution keeps the PDF xref valid, but the
     # rendered dimensions now exceed the configured pixel budget.
@@ -125,6 +129,7 @@ def test_worker_deadline_kills_group_and_cleans_temp(monkeypatch, platform):
         return Fake()
 
     monkeypatch.setattr(ocr, "engine_available", lambda: True)
+    monkeypatch.setattr(ocr, "_engine_args", lambda: [])
     monkeypatch.setattr(ocr.subprocess, "Popen", popen)
     monkeypatch.setattr(ocr.os, "killpg", lambda pid, sig: calls.append((pid, sig)), raising=False)
     monkeypatch.setattr(ocr.signal, "SIGKILL", 9, raising=False)
@@ -166,6 +171,7 @@ def test_output_cap_and_cleanup(monkeypatch):
         return Fake()
 
     monkeypatch.setattr(ocr, "engine_available", lambda: True)
+    monkeypatch.setattr(ocr, "_engine_args", lambda: [])
     monkeypatch.setattr(ocr.subprocess, "Popen", popen)
     with pytest.raises(ValueError, match="bounds"):
         ocr.preview(_pdf())

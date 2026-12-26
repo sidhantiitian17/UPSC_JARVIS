@@ -12,6 +12,7 @@ const fixture = {
   month,
   timezone: 'Asia/Kolkata',
   total: 101,
+  urls_withheld: 0,
   markdown,
   digest,
   filename,
@@ -85,4 +86,20 @@ it('without a vault permits local preview but no save capability', async () => {
     screen.queryByRole('button', { name: 'Confirm save complete month' })
   ).not.toBeInTheDocument()
   expect(api).toHaveBeenCalledTimes(1)
+})
+
+it('shows how many source URLs were withheld without dropping headlines', async () => {
+  setup({ urls_withheld: 2 })
+  await userEvent.click(screen.getByRole('button', { name: 'Preview complete month' }))
+  expect(await screen.findByText(/2 source URL\(s\) withheld/)).toBeVisible()
+  expect(screen.getByLabelText('Complete month Markdown preview')).toHaveValue(markdown)
+})
+
+it('rejects an impossible urls_withheld count', async () => {
+  setup({ urls_withheld: 102 })
+  await userEvent.click(screen.getByRole('button', { name: 'Preview complete month' }))
+  await screen.findByRole('alert')
+  expect(
+    screen.queryByRole('button', { name: 'Confirm save complete month' })
+  ).not.toBeInTheDocument()
 })

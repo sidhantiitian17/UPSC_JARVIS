@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi, type Mock } from 'vitest'
 import { PlanCard } from './plan-card'
-import { localStudyDay } from '../today/daily-coach'
 
 const LAST_60 = {
   exam_date: null,
@@ -156,10 +155,16 @@ it('says that the last 60 days are revision only and lets the owner override tod
   expect(await screen.findByText(/revision and tests only/)).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: 'Use a normal plan today' }))
   await waitFor(() => expect(screen.getByText(/You chose a normal plan for today/)).toBeVisible())
+  const istToday = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(new Date())
   expect(api).toHaveBeenLastCalledWith({
     method: 'PUT',
     path: '/planner/last-60',
-    body: { day: localStudyDay(new Date()), normal_plan: true }
+    body: { day: istToday, normal_plan: true }
   })
 })
 

@@ -122,7 +122,7 @@ def find(conn: sqlite3.Connection, question: str, earlier_terms: list[str]) -> F
         return sum(weights[t] for t in inside) / whole, not own or any(t in inside for t in own)
 
     rows = conn.execute(
-        "select c.id, c.document_id, c.page, c.ordinal, c.text, d.title from chunk_fts f "
+        "select c.*, d.title, d.sha256, d.kind, d.scanned from chunk_fts f "
         "join chunk c on c.id=f.rowid join document d on d.id=c.document_id "
         "where chunk_fts match ? order by bm25(chunk_fts) limit ?",
         (" OR ".join(_match(t) for t in terms), CANDIDATES),
@@ -158,7 +158,7 @@ def read_passages(conn: sqlite3.Connection, ids: list[int]) -> dict[int, dict]:
         return {}
     marks = ",".join("?" * len(ids))
     rows = conn.execute(
-        "select c.id, c.document_id, c.page, c.ordinal, c.text, d.title from chunk c "
+        "select c.*, d.title, d.sha256, d.kind, d.scanned from chunk c "
         f"join document d on d.id=c.document_id where c.id in ({marks})",
         ids,
     ).fetchall()

@@ -17,10 +17,10 @@ from typing import TYPE_CHECKING
 
 from jarvis.db.migrate import transaction
 from jarvis.gate.evidence import frozen_membership
-from jarvis.gate.fallback import cloze_questions
 from jarvis.gate.generate import range_chunks, target_count
 from jarvis.gate.mix import application_target
 from jarvis.gate.questions import exact_quote, validate_batch
+from jarvis.gate.recall import recall_questions
 from jarvis.llm.client import AIUnavailable
 from jarvis.llm.types import Message
 from jarvis.study.sessions import SessionConflict
@@ -108,8 +108,8 @@ def write_questions(state: AppState, chunks: list[dict], want: int, seed: int) -
     shown = [chunks[int(i * step)] for i in range(min(MAX_PASSAGES, len(chunks)))]
     passages = "\n\n".join(f"Passage {n}:\n{c['text'][:PASSAGE_CHARS]}" for n, c in enumerate(shown, 1))
     ask = f"Write {want + 1} application questions.\n\n{passages}"
-    # The study profile is left out: these requests carry book text only.
-    data = _ask(state, _WRITE, ask, _WRITE_SCHEMA)
+    # M1.1: the writer gets the context pack; the blind checker below stays profile-free.
+    data = _ask(state, _WRITE, ask, _WRITE_SCHEMA, context_pack=True)
     kept, _ = validate_batch(data["questions"], shown)
     found = []
     for item in kept:
@@ -138,19 +138,19 @@ def write_questions(state: AppState, chunks: list[dict], want: int, seed: int) -
         for n, q in enumerate(found, 1)
     )
     answers: dict[int, list[int]] = {}
-    for row in _ask(state, _CHECK, sheet, _CHECK_SCHEMA)["answers"]:
+    for row in _ask(state, _CHECK, sheet, _CHECK_SCHEMA, context_pack=False)["answers"]:
         answers.setdefault(row["number"], []).append(row["answer_index"])
     return [q for n, q in enumerate(found, 1) if answers.get(n) == [q["answer_index"]]]
 
 
-def _ask(state: AppState, system: str, user: str, schema: dict) -> dict:
+def _ask(state: AppState, system: str, user: str, schema: dict, *, context_pack: bool) -> dict:
     return state.study_llm(
         TASK,
         [Message("system", system), Message("user", user)],
         json_schema=schema,
         prompt_version=PROMPT_VERSION,
         timeout=TIMEOUT,
-        context_pack=False,
+        context_pack=context_pack,
     ).data
 
 
@@ -198,7 +198,8 @@ class ApplicationPart:
         self._state = state
         self._working: set[int] = set()
         self._complete: set[int] = set()
-        self._tried: set[tuple[int, str]] = set()
+        # Keyed by phase too: a failed write while reading is retried once at the gate.
+        self._tried: set[tuple[int, str, bool]] = set()
         self._notes: dict[int, str] = {}
 
     def ensure(self, session_id: int) -> dict:
@@ -208,7 +209,10 @@ class ApplicationPart:
             start = (
                 plan.open
                 and session_id not in self._working | self._complete
-                and (not plan.reading or (plan.need > 0 and (session_id, plan.digest) not in self._tried))
+                and (
+                    not plan.reading
+                    or (plan.need > 0 and (session_id, plan.digest, True) not in self._tried)
+                )
             )
             if start:
                 self._working.add(session_id)
@@ -223,8 +227,8 @@ class ApplicationPart:
             with state.lock:
                 plan = _Plan(state.conn, session_id)
             written: list[dict] = []
-            if plan.need and (session_id, plan.digest) not in self._tried:
-                self._tried.add((session_id, plan.digest))
+            if plan.need and (session_id, plan.digest, plan.reading) not in self._tried:
+                self._tried.add((session_id, plan.digest, plan.reading))
                 self._notes.pop(session_id, None)
                 try:
                     written = write_questions(state, plan.chunks, plan.need, session_id)
@@ -256,9 +260,7 @@ class ApplicationPart:
         ][: plan.need]
         if not plan.reading:
             conn.executemany("delete from gate_application where id=?", [(i,) for i in plan.stale])
-            blanks = cloze_questions(
-                plan.chunks, plan.need - len(fresh), plan.seen, seed=session_id, spread=True
-            )
+            blanks = recall_questions(plan.chunks, plan.need - len(fresh), plan.seen, seed=session_id)
             fresh += [
                 {**q, "kind": "blank", "chunk_sha256": _sha(text[q["source_chunk_id"]])} for q in blanks
             ]

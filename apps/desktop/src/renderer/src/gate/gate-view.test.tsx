@@ -23,7 +23,7 @@ const gate = (over: object = {}): object => ({
   short_range: false,
   ...over
 })
-const KEY: Record<number, number> = { 1: 1, 2: 2 } // correct option index per question
+const KEY: Record<number, number> = { 1: 1, 2: 2, 3: 1, 4: 1 } // correct option index per question
 
 const APPLICATION = {
   session_id: 3,
@@ -63,6 +63,7 @@ function setup(opts: {
   failFinish?: boolean
   skipResult?: object
   application?: object
+  supplements?: object
   reportEffect?: string
 }): ReturnType<typeof vi.fn> {
   const api = vi.fn(
@@ -138,6 +139,8 @@ function setup(opts: {
             gate_effect: opts.reportEffect ?? 'practice_only'
           }
         }
+      if (req.path === '/sessions/3/gate/supplements' && opts.supplements)
+        return { status: 200, body: opts.supplements }
       if (req.path === '/sessions/3/gate/application' && opts.application)
         return { status: 200, body: opts.application }
       return { status: 404, body: null }
@@ -374,7 +377,9 @@ describe('GateView', () => {
     await screen.findByText('First question?')
     const mix = screen.getByRole('list', { name: /how this check counts/i })
     expect(mix).toHaveTextContent(/2 questions from the pages you just read: scored/i)
-    expect(mix).toHaveTextContent(/up to 3 related due cards: optional/i)
+    expect(mix).toHaveTextContent(
+      /up to 3 due cards interleaved between scored questions: optional/i
+    )
     expect(mix).toHaveTextContent(/1 application question at the end: practice, not scored/i)
     await userEvent.keyboard('2g')
     await userEvent.click(await screen.findByRole('button', { name: /next question/i }))
@@ -691,11 +696,17 @@ it('wraps Shift+Tab from the selected radio, the first native Tab stop', async (
 })
 
 it('optional due review controls do not trigger scored-gate keyboard shortcuts', async () => {
-  const api = setup({ gate: gate({ composition_version: 'current-source-v2' }) })
+  const api = setup({
+    gate: gate({
+      composition_version: 'current-source-v2',
+      mix: { scored: 2, due_target: 2, application_target: 0 }
+    }),
+    supplements: { scored_count: 2, requested: 2, cards: [] }
+  })
   open()
   await screen.findByText('First question?')
   await userEvent.keyboard('2g')
-  const supplemental = await screen.findByRole('button', { name: 'Check related due reviews' })
+  const supplemental = await screen.findByRole('button', { name: 'Close optional review' })
   supplemental.focus()
   fireEvent.keyDown(supplemental, { key: 'Enter' })
   expect(screen.getByText('First question?')).toBeInTheDocument()
@@ -727,4 +738,84 @@ it('says so when the vault note could not be saved after an emergency skip', asy
   const confirm = await screen.findByRole('alertdialog')
   await userEvent.click(within(confirm).getByRole('button', { name: /skip anyway/i }))
   expect(await screen.findByText(/vault note was not saved/i)).toBeInTheDocument()
+})
+
+it('interleaves due-review slots between scored questions, presentation only', async () => {
+  const api = setup({
+    gate: gate({
+      composition_version: 'current-source-v2',
+      mix: { scored: 2, due_target: 1, application_target: 0 }
+    }),
+    supplements: { scored_count: 2, requested: 1, cards: [] }
+  })
+  open()
+  await screen.findByText('First question?')
+  await userEvent.keyboard('2g')
+  await screen.findByRole('button', { name: /next question/i })
+  expect(screen.queryByText(/interleaved due review/i)).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: /next question/i }))
+  await userEvent.keyboard('3g')
+  expect(await screen.findByText(/interleaved due review · slot 1 of 1/i)).toBeInTheDocument()
+  expect(api.mock.calls.filter(([r]) => r.path === '/sessions/3/gate/supplements')).toHaveLength(1)
+  await userEvent.click(screen.getByRole('button', { name: /see result/i }))
+  expect(await screen.findByText('100%')).toBeInTheDocument()
+})
+
+it('offers two distributed slots only after submitted answers, and never writes an optional review automatically', async () => {
+  const api = setup({
+    gate: gate({
+      composition_version: 'current-source-v2',
+      mix: { scored: 4, due_target: 2, application_target: 0 },
+      questions: [
+        Q(1, 'First question?'),
+        Q(2, 'Second question?'),
+        Q(3, 'Third question?'),
+        Q(4, 'Fourth question?')
+      ]
+    }),
+    supplements: { scored_count: 4, requested: 2, cards: [] }
+  })
+  open()
+  const requests = (): unknown[] => api.mock.calls.filter(([r]) => r.path.includes('/supplements'))
+  await screen.findByText('First question?')
+  expect(requests()).toHaveLength(0)
+  await userEvent.keyboard('2g')
+  await screen.findByRole('button', { name: /next question/i })
+  expect(requests()).toHaveLength(0)
+  await userEvent.click(screen.getByRole('button', { name: /next question/i }))
+  await userEvent.keyboard('3g')
+  await screen.findByText(/interleaved due review · slot 1 of 2/i)
+  await userEvent.click(await screen.findByRole('button', { name: 'Close optional review' }))
+  await userEvent.click(screen.getByRole('button', { name: /next question/i }))
+  await userEvent.keyboard('2g')
+  await screen.findByRole('button', { name: /next question/i })
+  expect(requests()).toHaveLength(1)
+  await userEvent.click(screen.getByRole('button', { name: /next question/i }))
+  await userEvent.keyboard('2g')
+  await screen.findByText(/interleaved due review · slot 2 of 2/i)
+  expect(requests()).toHaveLength(2)
+  expect(
+    api.mock.calls
+      .filter(([r]) => r.path.includes('/supplements'))
+      .every(([r]) => r.method === 'GET')
+  ).toBe(true)
+  await userEvent.click(screen.getByRole('button', { name: /see result/i }))
+  expect(await screen.findByText('100%')).toBeInTheDocument()
+})
+
+it('does not fetch optional slots when the due target is zero', async () => {
+  const api = setup({
+    gate: gate({
+      composition_version: 'current-source-v2',
+      mix: { scored: 2, due_target: 0, application_target: 0 }
+    })
+  })
+  open()
+  await screen.findByText('First question?')
+  await userEvent.keyboard('2g')
+  await userEvent.click(await screen.findByRole('button', { name: /next question/i }))
+  await userEvent.keyboard('3g')
+  await userEvent.click(await screen.findByRole('button', { name: /see result/i }))
+  expect(await screen.findByText('100%')).toBeInTheDocument()
+  expect(api.mock.calls.filter(([r]) => r.path.includes('/supplements'))).toHaveLength(0)
 })

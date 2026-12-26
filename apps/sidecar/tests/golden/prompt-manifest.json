@@ -1,0 +1,14 @@
+{
+  "essay_eval": {
+    "prompt_version": "mains-eval-v2-remarks",
+    "sha256": "58b8011e3ea072b8a19db2a1939eee1e482944bd9a6cab341a6c88bd3cb48ba2"
+  },
+  "gate_mcq": {
+    "prompt_version": "v1",
+    "sha256": "de467cedc8c277246cc3b3e6bc4780566958c27459c4fd846c8a80d65664d200"
+  },
+  "mains_eval": {
+    "prompt_version": "mains-eval-v2-remarks",
+    "sha256": "e835aa9b34e6ffe5df1506d3dfee53a834b3104c555971337071d2a0fdfd7e43"
+  }
+}

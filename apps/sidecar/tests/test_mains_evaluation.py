@@ -179,7 +179,7 @@ def test_odd_text_never_breaks_the_checks(text):
 # --- no AI ---------------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("policy", [{"mode": "off"}, {"mode": "local", "offline": True}])
+@pytest.mark.parametrize("policy", [{"mode": "off"}])  # offline+local: test_offline_switch.py
 def test_nothing_is_sent_when_ai_is_off(tmp_path, policy):
     model = Model()
     client = make(tmp_path, model)
@@ -318,10 +318,10 @@ def test_a_doubted_fact_is_flagged_and_never_declared_wrong(tmp_path):
     client = make(tmp_path, Model(remarks=reply))
     result = feedback(client, submitted(client))["feedback"]
     assert result["remarks"] == []
-    assert [f["text"] for f in result["facts"]] == [
-        "Check this statement against a reliable source.",
-        "Check this figure against a reliable source.",
-    ]
+    # Both doubts are in one sentence, so the owner is asked once, with the whole sentence.
+    assert [f["text"] for f in result["facts"]] == ["Check this figure against a reliable source."]
+    assert "in 2019 under a state scheme" in result["facts"][0]["quote"]
+    assert result["facts"][0]["quote"].endswith(".") and result["facts"][0]["quote"] in ANSWER
     assert "61%" not in json.dumps(result) and "incorrect" not in json.dumps(result)
 
 
@@ -466,3 +466,24 @@ def test_an_unreadable_saved_result_is_not_shown(tmp_path):
 def test_an_empty_result_is_valid_feedback():
     assert Feedback().score is None
     assert checked_remarks({"remarks": [], "doubtful_facts": []}, "x", "x") == ([], [], 0)
+
+
+def test_remarks_and_facts_locate_their_quote_in_the_whole_answer():
+    # M1.6: paragraph + character span, slicing back to exactly the quote,
+    # even when the quote sits in a later part of a split answer.
+    remarks, facts, dropped = checked_remarks(GOOD, ANSWER, ANSWER)
+    assert dropped == 0
+    assert [r.paragraph for r in remarks] == [1, 3]
+    for item in [*remarks, *facts]:
+        assert ANSWER[item.span_start : item.span_end] == item.quote
+    assert facts[0].paragraph == 2
+    part = ANSWER[len(INTRO) + 2 :]
+    remarks, facts, _ = checked_remarks(GOOD, part, ANSWER, offset=len(INTRO) + 2)
+    assert [r.paragraph for r in remarks] == [3]  # the intro quote is not in this part
+    assert ANSWER[remarks[0].span_start : remarks[0].span_end] == remarks[0].quote
+    assert facts[0].paragraph == 2
+    # A saved result from before locators existed still reads, without inventing one.
+    old = Feedback.model_validate(
+        {"remarks": [{"dimension": "body", "kind": "improve", "quote": "q", "comment": "c"}]}
+    )
+    assert old.remarks[0].paragraph is None and old.remarks[0].span_start is None

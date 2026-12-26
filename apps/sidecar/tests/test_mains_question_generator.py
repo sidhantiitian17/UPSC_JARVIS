@@ -124,7 +124,7 @@ def test_studied_topics_latest_first_without_a_syllabus_review(app):
     assert app.conn.execute("select max(reviewed) from syllabus_node").fetchone()[0] == 0
 
 
-@pytest.mark.parametrize("off", [{"mode": "off"}, {"offline": True}])
+@pytest.mark.parametrize("off", [{"mode": "off"}])  # offline+local: test_offline_switch.py
 def test_ai_off_gives_a_template_and_sends_nothing(app, off):
     app.local_model()
     app.session("made.councils", 1)
@@ -137,7 +137,7 @@ def test_ai_off_gives_a_template_and_sends_nothing(app, off):
     assert app.script.calls == []
 
 
-def test_ai_question_gets_topic_and_headline_only(app):
+def test_ai_question_gets_topic_headline_and_context_pack(app):
     app.local_model()
     app.session("made.councils", 1)
     app.headline()
@@ -147,7 +147,7 @@ def test_ai_question_gets_topic_and_headline_only(app):
     assert (out["prompt"], out["method"], out["notice"]) == (good, "ai", None)
     sent = "\n".join(m.content for m in app.script.calls[0])
     assert TITLE in sent and HEADLINE in sent and "150 words" in sent
-    assert NEWS["url"] not in sent and "Student profile" not in sent
+    assert NEWS["url"] not in sent and "Student profile" in sent and "STUDENT:" in sent
     assert app.call("POST", "/draft", {**ASK, "use_ai": False})["method"] == "template"
     assert len(app.script.calls) == 1
 

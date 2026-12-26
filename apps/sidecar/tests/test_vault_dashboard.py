@@ -7,10 +7,16 @@ from pathlib import Path
 
 import pytest
 
+from jarvis.vault import library_notes
 from tests.test_gate import H
 from tests.test_vault import play, vault_setup
 
 PATH = "/vault/dashboard"
+
+
+@pytest.fixture(autouse=True)
+def notes_at_once(monkeypatch):
+    monkeypatch.setattr(library_notes, "run_later", lambda work: work())
 
 
 def test_preview_is_read_only_and_explicit_save_uses_exact_bytes(tmp_path):
@@ -213,3 +219,139 @@ def test_path_based_cleanup_never_unlinks_namesake_in_replacement_vault(tmp_path
     assert (previous / saved_name).read_text(encoding="utf-8") == ticket["markdown"]
     assert not (vault / ticket["filename"]).exists()
     assert not (previous / ticket["filename"]).exists()
+
+
+LIVE = "/vault/dashboard/live"
+
+
+def _enable_live(c):
+    ticket = c.get(LIVE, headers=H).json()
+    receipt = c.post(LIVE, headers=H, json={"revision": ticket["revision"]})
+    assert receipt.status_code == 200
+    return ticket, receipt.json()
+
+
+def test_live_preview_is_read_only_and_enable_writes_exact_managed_pair(tmp_path):
+    c, vault = vault_setup(tmp_path)
+    assert c.get(LIVE).status_code == 401
+    assert c.post(LIVE, json={"revision": "0" * 64}).status_code == 401
+    play(c, tmp_path, 8)
+    before = {p: p.read_bytes() for p in vault.rglob("*.md")}
+    preview = c.get(LIVE, headers=H)
+    assert preview.status_code == 200
+    ticket = preview.json()
+    assert str(vault) not in preview.text
+    assert "polity" not in preview.text.casefold()
+    dashboard = ticket["dashboard_markdown"]
+    data = ticket["data_markdown"]
+    assert "```dataview" in dashboard
+    assert "TABLE" in dashboard and "due_cards" in dashboard
+    assert "study_streak_days" in dashboard
+    assert "syllabus_nodes_with_verified_pages" in dashboard
+    today = c.get("/dashboard/today", headers=H).json()
+    assert f"verified_minutes_today: {today['verified_minutes_today']}" in data
+    assert f"due_cards: {today['due_cards']}" in data
+    assert "jarvis_managed:" in dashboard and "jarvis_managed:" in data
+    assert {p: p.read_bytes() for p in vault.rglob("*.md")} == before
+
+    receipt = c.post(LIVE, headers=H, json={"revision": ticket["revision"]})
+    assert receipt.status_code == 200
+    assert receipt.json() == {
+        "dashboard_filename": ticket["dashboard_filename"],
+        "data_filename": ticket["data_filename"],
+    }
+    dashboard_path = vault / ticket["dashboard_filename"]
+    data_path = vault / ticket["data_filename"]
+    assert dashboard_path.read_bytes() == dashboard.encode("utf-8")
+    assert data_path.read_bytes() == data.encode("utf-8")
+    assert {p: p.read_bytes() for p in before} == before
+
+    # A fresh preview may refresh the same managed pair in place.
+    again, _ = _enable_live(c)
+    assert dashboard_path.read_bytes() == again["dashboard_markdown"].encode("utf-8")
+    assert data_path.read_bytes() == again["data_markdown"].encode("utf-8")
+
+
+def test_live_stale_revision_and_owner_files_refuse_without_partial_write(tmp_path):
+    c, vault = vault_setup(tmp_path)
+    ticket = c.get(LIVE, headers=H).json()
+    play(c, tmp_path, 8)
+    assert c.post(LIVE, headers=H, json={"revision": ticket["revision"]}).status_code == 409
+    assert not (vault / ticket["dashboard_filename"]).exists()
+    assert not (vault / ticket["data_filename"]).exists()
+
+    current = c.get(LIVE, headers=H).json()
+    blocked = vault / current["dashboard_filename"]
+    blocked.parent.mkdir(parents=True, exist_ok=True)
+    blocked.write_text("Owner Markdown", encoding="utf-8")
+    assert c.post(LIVE, headers=H, json={"revision": current["revision"]}).status_code == 409
+    assert blocked.read_text(encoding="utf-8") == "Owner Markdown"
+    assert not (vault / current["data_filename"]).exists()
+
+    blocked.unlink()
+    data_blocked = vault / current["data_filename"]
+    data_blocked.write_text("Owner data", encoding="utf-8")
+    assert c.post(LIVE, headers=H, json={"revision": current["revision"]}).status_code == 409
+    assert data_blocked.read_text(encoding="utf-8") == "Owner data"
+    assert not blocked.exists()
+
+
+def test_live_data_note_auto_refreshes_after_checked_gate(tmp_path):
+    c, vault = vault_setup(tmp_path)
+    play(c, tmp_path, 8)
+    ticket, _ = _enable_live(c)
+    dashboard_path = vault / ticket["dashboard_filename"]
+    data_path = vault / ticket["data_filename"]
+    dashboard_before = dashboard_path.read_bytes()
+
+    sid, _g, result = play(c, tmp_path, 8)
+    assert result["passed"] is True
+    fresh = c.get(LIVE, headers=H).json()
+    assert data_path.read_bytes() == fresh["data_markdown"].encode("utf-8")
+    assert dashboard_path.read_bytes() == dashboard_before
+
+
+def test_owner_edit_stops_live_refresh_but_not_studying(tmp_path):
+    c, vault = vault_setup(tmp_path)
+    play(c, tmp_path, 8)
+    ticket, _ = _enable_live(c)
+    data_path = vault / ticket["data_filename"]
+    edited = data_path.read_text(encoding="utf-8") + "\nMy own note.\n"
+    data_path.write_text(edited, encoding="utf-8")
+
+    fresh = c.get(LIVE, headers=H).json()
+    assert c.post(LIVE, headers=H, json={"revision": fresh["revision"]}).status_code == 409
+    assert data_path.read_text(encoding="utf-8") == edited
+
+    _sid, _g, result = play(c, tmp_path, 8)
+    assert result["passed"] is True
+    assert data_path.read_text(encoding="utf-8") == edited
+    assert "live dashboard" in (result.get("vault_warning") or "").casefold()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="test-only symlinks require Windows privileges")
+def test_live_symlink_destination_is_refused_and_never_replaced(tmp_path):
+    c, vault = vault_setup(tmp_path)
+    ticket = c.get(LIVE, headers=H).json()
+    unrelated = tmp_path / "notes.md"
+    unrelated.write_text("Owner Markdown", encoding="utf-8")
+    target = vault / ticket["data_filename"]
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.symlink_to(unrelated)
+    assert c.post(LIVE, headers=H, json={"revision": ticket["revision"]}).status_code == 409
+    assert target.is_symlink()
+    assert unrelated.read_text(encoding="utf-8") == "Owner Markdown"
+    assert not (vault / ticket["dashboard_filename"]).exists()
+
+
+def test_corrupt_vault_path_is_a_refusal_not_a_500(tmp_path):
+    c, _vault = vault_setup(tmp_path)
+    conn = c.app.state.jarvis.conn
+    for corrupt in ("not json", "42", '["x"]'):
+        conn.execute(
+            "insert into setting(key,value_json) values ('vault_path',?) "
+            "on conflict(key) do update set value_json=excluded.value_json",
+            (corrupt,),
+        )
+        assert c.get("/vault/dashboard/live", headers=H).status_code == 409, corrupt
+        assert c.get(PATH, headers=H).status_code == 409, corrupt

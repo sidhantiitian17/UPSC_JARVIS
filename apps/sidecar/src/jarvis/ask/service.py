@@ -9,9 +9,11 @@ import uuid
 from datetime import UTC, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from jarvis.ask import check, search
+from jarvis.library import annotations
+from jarvis.library.compare import ComparedPassage
 from jarvis.llm.client import AIUnavailable
 from jarvis.llm.policy import REASONS
 from jarvis.state import AppState
@@ -40,6 +42,10 @@ class AskPassage(BaseModel):
     text: str
     text_source: Literal["ocr", "owner"] | None = None
     confidence: float | None = None
+    citation: ComparedPassage | None = Field(
+        default=None,
+        description="Indexed source binding; exact local PDF bytes must be rechecked on opening.",
+    )
 
 
 class AskSentence(BaseModel):
@@ -118,6 +124,33 @@ def _related(conn: sqlite3.Connection, result: dict) -> list[AskRelated]:
     return out
 
 
+def _indexed_citation(row: dict) -> ComparedPassage | None:
+    """Build an inexpensive opening candidate, never a proof of current on-disk bytes."""
+    text = row["text"]
+    if (
+        row["kind"] != "pdf"
+        or row["scanned"]
+        or row["page"] < 1
+        or row["ordinal"] < 0
+        or row["char_start"] < 0
+        or row["char_end"] - row["char_start"] != len(text)
+        or not 0 < len(text) <= annotations.MAX_PASSAGE
+        or not text.strip()
+    ):
+        return None
+    try:
+        return ComparedPassage.model_validate(annotations.indexed_identity(row))
+    except (UnicodeError, ValidationError):
+        return None
+
+
+def _saved_passage(row: dict) -> dict:
+    pin = {"chunk_id": row["id"], "digest": _digest(row["text"])}
+    if (citation := _indexed_citation(row)) is not None:
+        pin["source_digest"] = citation.source_digest
+    return pin
+
+
 def _view(conn: sqlite3.Connection, turn: dict, result: dict) -> AskTurn:
     """Read every cited passage again; what no longer matches its stored digest is left out."""
     now = search.read_passages(conn, [p["chunk_id"] for p in result["passages"]])
@@ -126,6 +159,11 @@ def _view(conn: sqlite3.Connection, turn: dict, result: dict) -> AskTurn:
         row = now.get(ref["chunk_id"])
         if row is None or _digest(row["text"]) != ref["digest"]:
             continue
+        citation = None
+        if "source_digest" in ref:
+            citation = _indexed_citation(row)
+            if citation is None or citation.source_digest != ref["source_digest"]:
+                continue
         passages[place] = AskPassage(
             id=f"S{place + 1}",
             document_id=row["document_id"],
@@ -135,6 +173,7 @@ def _view(conn: sqlite3.Connection, turn: dict, result: dict) -> AskTurn:
             text=row["text"],
             text_source=row.get("text_source"),
             confidence=row.get("confidence"),
+            citation=citation,
         )
     sentences = [
         AskSentence(
@@ -187,7 +226,7 @@ def _start(conn: sqlite3.Connection, question: str, chat_id: str | None) -> tupl
     result = {
         "status": "passages" if found.strength >= search.STRONG else "not_in_books",
         "terms": found.terms,
-        "passages": [{"chunk_id": p["id"], "digest": _digest(p["text"])} for p in found.passages],
+        "passages": [_saved_passage(p) for p in found.passages],
         "sentences": [],
         "syllabus": found.syllabus,
         "headlines": found.headlines,
@@ -211,7 +250,7 @@ def _word_answer(state: AppState, question: str, earlier: list[dict], texts: lis
             check.build_messages(question, earlier, texts),
             json_schema=check.SCHEMA,
             prompt_version=check.PROMPT_VERSION,
-            context_pack=False,  # a question about a book does not need the study profile
+            context_pack=True,  # M1.1: wording fits the student's exam, plan and weak nodes
         )
     except AIUnavailable as error:
         result["notice"] = error.message

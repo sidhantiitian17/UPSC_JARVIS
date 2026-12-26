@@ -32,7 +32,8 @@ def _check_status(resp: httpx.Response, direct: bool) -> None:
     if direct and 300 <= resp.status_code < 400:
         raise ProviderError("bad_response", "bounded or local provider returned a redirect")
     if resp.status_code >= 400:
-        raise ProviderError(_status_to_kind(resp.status_code), f"HTTP {resp.status_code}")
+        status = resp.status_code
+        raise ProviderError(_status_to_kind(status), f"HTTP {status}", status=status)
 
 
 def _bounded_body(

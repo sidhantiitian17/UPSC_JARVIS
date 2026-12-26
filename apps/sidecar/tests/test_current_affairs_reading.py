@@ -9,7 +9,7 @@ from tests.test_current_affairs import AUTH, BASE, IMPORT, LINK, SOURCE, XML, it
 READING = f"{BASE}/reading"
 START_TIME = int(datetime(2027, 1, 1, 18, 30, 30, tzinfo=UTC).timestamp() * 1000)
 SCOPE = {"day": "2027-01-01"}
-TITLE = "Fictional governance policy bulletin"
+TITLE = "Fictional Supreme Court governance policy bulletin"
 NOTE = "Private reflection: needs cross-checking"
 REF = {"source_id": SOURCE, "url": LINK}
 
@@ -140,9 +140,10 @@ def test_finish_does_not_imply_review_and_replace_must_match_prior_session(tmp_p
             ).status_code
             == 409
         )
-        reviewed = review(client, ended, note="", reviewed=True).json()
-        assert reviewed["reviewed_count"] == 1
-        # A replacement is also revision-bound; don't discard a newly written note/review.
+        # Hard stop: an ended newspaper window is frozen, no further review marks.
+        assert review(client, ended, note="", reviewed=True).status_code == 409
+        reviewed = ended
+        # A replacement is revision-bound: a stale revision cannot discard the frozen window.
         assert (
             client.post(
                 READING,
@@ -150,7 +151,7 @@ def test_finish_does_not_imply_review_and_replace_must_match_prior_session(tmp_p
                 json={
                     **SCOPE,
                     "replace_session_id": old["id"],
-                    "replace_revision": ended["revision"],
+                    "replace_revision": ended["revision"] + 1,
                 },
             ).status_code
             == 409

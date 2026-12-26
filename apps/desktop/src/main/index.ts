@@ -61,8 +61,8 @@ import {
   PHONE_EXPORT_SAVE,
   writeNewRevisionFile
 } from './phone-revision-export'
-import { readPickedMainsOcrPdf } from './mains-ocr-pdf'
-import { createFocusGuard } from './focus/focus-guard'
+import { readPickedMainsOcrFiles } from './mains-ocr-pdf'
+import { createFocusGuard, type DoomscrollConfig } from './focus/focus-guard'
 import { readActiveWindow } from './focus/active-window'
 import { createPetService } from './pet/pet-service'
 import { createOpenPetsTransport } from './pet/openpets-transport'
@@ -96,6 +96,8 @@ let reminder: ReturnType<typeof createCoachReminder> | null = null
 let sidecar: RunningSidecar | null = null
 let supervisor: ReturnType<typeof superviseSidecar> | null = null
 let proxy: ReturnType<typeof createApiProxy> | null = null
+// For extensions only: it may call what the page may not. `api:request` must never use it.
+let mainProxy: ReturnType<typeof createApiProxy> | null = null
 let restoreClient: ReturnType<typeof createRestoreClient> | null = null
 let fullCopy: FullCopyClient | null = null
 // Set once the app is ready and owns the single instance lock.
@@ -180,16 +182,40 @@ async function pushSecretsToSidecar(): Promise<void> {
   }
 }
 
-/** Focus Guard is opt-in: it only turns on if the saved setting says so. */
+/** Focus Guard and the doomscroll detector are separate opt-ins: each only turns
+ * on if its saved setting says so. The sidecar reports the planned window and the
+ * owner's app rules; the renderer never supplies them. */
 async function syncFocusGuardSetting(): Promise<void> {
   if (!proxy || !focusGuardRef) return
   try {
     const res = await proxy({ method: 'GET', path: '/settings' })
     const body = res.body as { focus_guard_enabled?: boolean } | null
     focusGuardRef.setEnabled(res.status === 200 && body?.focus_guard_enabled === true)
+    const doom = await proxy({ method: 'GET', path: '/focus/doomscroll' })
+    const config = doom.body as {
+      enabled?: boolean
+      app_rules?: DoomscrollConfig['appRules']
+      planned_window?: DoomscrollConfig['plannedWindow']
+    } | null
+    focusGuardRef.setDoomscroll(
+      doom.status === 200 && config
+        ? {
+            enabled: config.enabled === true,
+            appRules: Array.isArray(config.app_rules) ? config.app_rules : [],
+            plannedWindow: config.planned_window ?? null
+          }
+        : { enabled: false, appRules: [], plannedWindow: null }
+    )
   } catch {
     /* keep it off */
   }
+}
+
+let focusSyncTimer: ReturnType<typeof setInterval> | null = null
+/** The planned window changes with the day's plan, so re-sync it about once a minute. */
+function startFocusSync(): void {
+  if (focusSyncTimer) return
+  focusSyncTimer = setInterval(() => void syncFocusGuardSetting(), 60_000)
 }
 
 async function launchSidecar(backupToken: string, dataDir: string): Promise<RunningSidecar> {
@@ -234,7 +260,9 @@ function bootSidecar(): void {
     ...(trial ? { maxRestarts: 1 } : {}),
     onReady: async (running) => {
       sidecar = running
-      proxy = createApiProxy({ baseUrl: running.baseUrl, token: running.token, fetchImpl: fetch })
+      const proxyOptions = { baseUrl: running.baseUrl, token: running.token, fetchImpl: fetch }
+      proxy = createApiProxy(proxyOptions)
+      mainProxy = createApiProxy({ ...proxyOptions, mainProcess: true })
       const backupOptions = {
         baseUrl: running.baseUrl,
         token: running.token,
@@ -252,6 +280,7 @@ function bootSidecar(): void {
       }
       await pushSecretsToSidecar()
       await syncFocusGuardSetting()
+      startFocusSync()
       sidecarState = { ready: true }
       for (const window of BrowserWindow.getAllWindows())
         if (!window.webContents.isLoading()) void studySwitch?.applyLectures(window.webContents)
@@ -259,6 +288,7 @@ function bootSidecar(): void {
     onDown: (error) => {
       sidecar = null
       proxy = null
+      mainProxy = null
       backupWriter = null
       restoreClient = null
       fullCopy = null
@@ -885,6 +915,10 @@ app.whenReady().then(() => {
     assertTrusted(event.senderFrame?.url)
     focus.setSessionActive(on === true)
   })
+  ipcMain.handle('focus:sync', async (event) => {
+    assertTrusted(event.senderFrame?.url)
+    await syncFocusGuardSetting()
+  })
   ipcMain.handle('system:idleSeconds', (event) => {
     assertTrusted(event.senderFrame?.url)
     return powerMonitor.getSystemIdleTime()
@@ -910,13 +944,12 @@ app.whenReady().then(() => {
     mainsOcrPickerBusy = true
     try {
       const result = await dialog.showOpenDialog(win, {
-        title: 'Choose your scanned answer PDF for local OCR',
-        properties: ['openFile'],
-        filters: [{ name: 'PDF documents', extensions: ['pdf'] }]
+        title: 'Choose answer photos or one PDF for local OCR',
+        properties: ['openFile', 'multiSelections'],
+        filters: [{ name: 'Answer photos or PDF', extensions: ['jpg', 'jpeg', 'png', 'pdf'] }]
       })
-      if (result.canceled || result.filePaths.length !== 1 || !ownerStillActive())
-        return { kind: 'cancelled' }
-      const chosen = await readPickedMainsOcrPdf(result.filePaths[0])
+      if (result.canceled || !ownerStillActive()) return { kind: 'cancelled' }
+      const chosen = await readPickedMainsOcrFiles(result.filePaths)
       return ownerStillActive() ? chosen : { kind: 'cancelled' }
     } catch {
       return { kind: 'unavailable' }
@@ -954,8 +987,8 @@ app.whenReady().then(() => {
       isOwn: (window) => !window.isDestroyed() && ownWindow(window.webContents) === window,
       grants: permissionGrants,
       api: async (request) =>
-        proxy && sidecarState.ready
-          ? proxy(request)
+        mainProxy && sidecarState.ready
+          ? mainProxy(request)
           : { status: 503, body: { error: 'sidecar-not-ready' } },
       onError: (path, error) => console.error(`Extension ${path} was not started:`, error)
     }

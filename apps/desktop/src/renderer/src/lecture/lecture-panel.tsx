@@ -5,6 +5,9 @@ import type { LectureApi, LecturePage } from '@jarvis/shared'
 import { api } from '../api/client'
 import { Button } from '../components/ui/button'
 
+const SOURCES_UNAVAILABLE = 'Sources unavailable'
+const SOURCES_RETRY_MS = 1000
+
 export function LecturePanel(): React.JSX.Element {
   const browser = window.jarvis?.ext?.lecture
   return browser ? <Panel browser={browser} /> : <aside />
@@ -42,9 +45,28 @@ function Gate({ page, browser }: { page: LecturePage; browser: LectureApi }): Re
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
   useEffect(() => {
-    void api<string[]>('GET', '/lectures/sources').then(setSources, () =>
-      setStatus('Sources unavailable')
-    )
+    // The sidecar can answer 503 while it is still starting; keep asking until the list arrives.
+    let alive = true
+    let retry: ReturnType<typeof setTimeout> | undefined
+    const load = (): void => {
+      api<string[]>('GET', '/lectures/sources').then(
+        (list) => {
+          if (!alive) return
+          setSources(list)
+          setStatus((current) => (current === SOURCES_UNAVAILABLE ? '' : current))
+        },
+        () => {
+          if (!alive) return
+          setStatus(SOURCES_UNAVAILABLE)
+          retry = setTimeout(load, SOURCES_RETRY_MS)
+        }
+      )
+    }
+    load()
+    return () => {
+      alive = false
+      clearTimeout(retry)
+    }
   }, [])
   async function update(next?: string[]): Promise<void> {
     setBusy(true)

@@ -10,6 +10,12 @@ from pydantic import BaseModel, Field, model_validator
 
 Kind = Literal["recurring_free", "one_time_credit", "local"]
 
+# M1.3 tiered routing (docs/03-FREE-AI-STRATEGY.md): T0 code (no LLM), then the
+# local model, then free cloud, then vision/heavy. A task's `tier` is its floor:
+# the cheapest tier allowed to answer it. T4 Web Assist is a separate feature.
+Tier = Literal["code", "local", "cloud", "heavy"]
+TIER_RANK: dict[str, int] = {"code": 0, "local": 1, "cloud": 2, "heavy": 3}
+
 # Accept only canonical literal loopback addresses; no DNS, userinfo, encoded
 # authorities, query strings or fragment parsing differences.
 _LOCAL_ENDPOINT = re.compile(
@@ -50,10 +56,36 @@ class Step(BaseModel):
     provider: str
     model: str
     vision: bool | None = None  # None => only Gemini's own API is known to read images
+    tier: Tier | None = None  # None => derived from the provider kind in tier_for()
+
+    def tier_for(self, spec: ProviderSpec) -> Tier:
+        """The tier this step answers at; set `tier: heavy` for a vision/heavy step."""
+        if self.tier is not None:
+            return self.tier
+        return "local" if spec.kind == "local" else "cloud"
 
 
 class TaskSpec(BaseModel):
     ladder: list[Step] = Field(min_length=1)
+    # Floor tier: steps below it are skipped, and only a "code" floor may run a
+    # deterministic code_first handler before any model. Default keeps old ladders.
+    tier: Tier = "local"
+
+
+def classify(spec: TaskSpec, *, has_images: bool = False, local_only: bool = False) -> Tier:
+    """The effective tier floor for one request.
+
+    Code cannot read an image, so an image raises a code floor to local (the
+    vision capability check still decides which steps may answer). A local-only
+    request degrades a cloud/heavy floor to local instead of refusing outright:
+    the local model answers, and no cloud provider is touched.
+    """
+    floor = spec.tier
+    if has_images and TIER_RANK[floor] < TIER_RANK["local"]:
+        floor = "local"
+    if local_only and TIER_RANK[floor] > TIER_RANK["local"]:
+        floor = "local"
+    return floor
 
 
 class RoutingConfig(BaseModel):

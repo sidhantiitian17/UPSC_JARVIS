@@ -41,3 +41,10 @@ Feature: Local timed Mains answer practice
     When the owner types and a few seconds pass
     Then the draft is saved on this PC
     And leaving the screen saves the latest text
+
+  Scenario: Reviewed local answer photo transcription
+    Given the learner selects up to three JPG or PNG pages
+    When the learner puts the pages in order and requests local OCR
+    Then only bounded rasterized pages reach the local OCR worker
+    And the learner can discard the preview or review and correct the unsaved answer
+    And the app neither uploads the original photos nor automatically submits the draft

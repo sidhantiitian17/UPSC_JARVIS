@@ -114,7 +114,7 @@ def test_broken_legacy_options_do_not_hide_valid_matches_or_inflate_count(tmp_pa
     for qid, year, options in [
         ("bad-json", 2020, "{unknown}"),
         ("non-array", 2021, '{"a": "legacy"}'),
-        ("non-text", 2019, '[null, 2]'),
+        ("non-text", 2019, "[null, 2]"),
     ]:
         conn.execute(
             "insert into pyq(id,phase,paper,year,number,stem,options_json,updated_at) "
@@ -135,3 +135,48 @@ def test_broken_legacy_options_do_not_hide_valid_matches_or_inflate_count(tmp_pa
     assert body["years"] == [2023, 2022]
     assert [row["id"] for row in body["items"]] == ["gs-a", "gs-b"]
     assert "explore.suggested" not in [node["id"] for node in body["nodes"]]
+
+
+def test_unverified_result_opens_and_an_older_revision_is_refused(tmp_path):
+    c, conn = setup(tmp_path)
+    found = c.get(URL, headers=H, params={"paper": "gs-paper-1"}).json()["items"]
+    assert found
+    for row in found:
+        opened = c.get(f"/pyq/questions/{row['id']}", headers=H, params={"review_revision": row["revision"]})
+        assert opened.status_code == 200, opened.text
+        assert opened.json()["stem"] == row["stem"] and opened.json()["status"] == "parsed"
+    conn.execute("update pyq set stem='Changed stem' where id=?", (found[0]["id"],))
+    old = c.get(
+        f"/pyq/questions/{found[0]['id']}", headers=H, params={"review_revision": found[0]["revision"]}
+    )
+    assert old.status_code == 409
+
+
+def test_search_matches_words_in_any_order_and_not_inside_other_words(tmp_path):
+    c, conn = setup(tmp_path)
+    for n, (stem, options) in enumerate(
+        [
+            ("Consider the following rivers\nof the Deccan plateau:", '["Godavari", "Krishna"]'),
+            ("The driver of growth is investment.", '["Policy", "Trade"]'),
+            ("Which river basin has black soil?", '["Godavari", "Ganga"]'),
+        ],
+        start=10,
+    ):
+        conn.execute(
+            "insert into pyq(id,phase,paper,year,number,stem,options_json,status,updated_at) "
+            "values(?,'prelims','gs-paper-1',2020,?,?,?,'parsed','now')",
+            (f"w{n}", n, stem, options),
+        )
+
+    def ids(q):
+        body = c.get(URL, headers=H, params={"paper": "gs-paper-1", "q": q}).json()
+        assert body["total"] == len(body["items"])
+        return [row["id"] for row in body["items"]]
+
+    assert ids("river") == ids("Rivers") == ["w10", "w12"]
+    assert ids("plateau deccan") == ids("rivers of the deccan plateau") == ["w10"]
+    assert ids("basin godavari") == ["w12"]  # one word in the stem, one in an option
+    assert ids("policies") == ["w11"]
+    assert ids("river xylophone") == []
+    assert ids("of the") == ["w10"]  # nothing but connecting words: they are searched as written
+    assert ids("?") == ["w12"]

@@ -89,3 +89,11 @@ it('refuses a malformed or foreign preview with no enrollment controls', async (
   expect(screen.queryByRole('button', { name: 'Save flashcard 1' })).not.toBeInTheDocument()
   expect(bridge).toHaveBeenCalledTimes(1)
 })
+
+it('accepts a one-card batch', async () => {
+  setup(200, { ...example, cards: example.cards.slice(0, 1) })
+  await userEvent.click(screen.getByRole('button', { name: /preview session flashcards/i }))
+  const cards = await screen.findByRole('list', { name: /source-proven flashcard proposals/i })
+  expect(within(cards).getAllByRole('listitem')).toHaveLength(1)
+  expect(screen.getByRole('button', { name: 'Save flashcard 1' })).toBeInTheDocument()
+})

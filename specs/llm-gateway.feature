@@ -22,6 +22,16 @@ Feature: Unified LLM access with caching, fallback and quota ledger
     Then a smaller local-model quiz is offered
     And the user is told that the quiz is in offline mode
 
+  Scenario: The first request already states the reply format
+    Given a study feature asks for JSON
+    Then the first request holds the JSON schema with the required keys
+
+  Scenario: A server error is retried once
+    Given the provider answers HTTP 500, 502 or 503
+    When time is left and AI is still switched on
+    Then the same request is sent once more and both tries are recorded
+    And limits, refusals and timeouts are not retried
+
   Scenario: Structured output is validated
     Given the provider returns invalid JSON for a schema
     When the client validates the response
@@ -75,3 +85,23 @@ Feature: Unified LLM access with caching, fallback and quota ledger
     Then the provider is unavailable, not silently routed directly
     And a call records unavailable and follows only the normal configured ladder
     And an unrelated ImportError is not hidden
+
+  Scenario: Tiered routing tries code before any model (M1.3)
+    Given a task whose tier floor is "code" and a deterministic code handler
+    When the handler answers confidently
+    Then no provider is called and the ledger records the code tier
+    And when the handler cannot answer, the request escalates to the local model first
+    And a task whose floor is above code never runs the code handler
+
+  Scenario: A tier floor is a quality floor, and local-only degrades to local (M1.3)
+    Given a task whose tier floor is "cloud" with a local step before a cloud step
+    When the task runs normally
+    Then the local step is skipped and the cloud step answers
+    But when the same task runs local-only
+    Then the floor degrades to "local", the local step answers and no cloud provider is touched
+
+  Scenario: Tagging is keyword-first (M1.3)
+    Given a passage that clearly matches one syllabus node by keywords
+    When the passage is tagged
+    Then the keyword result is used and no model is called
+    And an unclear passage still goes to the local model, with keywords as the fallback

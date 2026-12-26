@@ -19,25 +19,30 @@ import stat
 import sys
 import tempfile
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from datetime import UTC, datetime
+from itertools import islice
 from pathlib import Path
 from secrets import token_hex
 from time import monotonic
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from jarvis.brain.agent import engine
 from jarvis.brain.agent.store import EngineName
 from jarvis.brain.upgrades import opencode, source
 from jarvis.brain.upgrades.opencode import Progress, RunError, Stopped
 from jarvis.brain.upgrades.source import SourceError
+from jarvis.llm.coach_router import load_saved_route
+from jarvis.llm.config import is_literal_loopback_url
 from jarvis.llm.policy import REASONS
-from jarvis.mods.packages import EXAMPLES, MANIFEST_NAME, ModError, ModId, ModStore, load_package
+from jarvis.mods.packages import EXAMPLES, MANIFEST_NAME, ModError, ModId, ModStore, Package, load_package
 from jarvis.state import AppState
 
-PLAN_VERSION = 1
+PLAN_VERSION = 5
+LOCAL_START_TTL = 300
 MAX_JOBS = 20
 MOD_SECONDS = 15 * 60
 SOURCE_SECONDS = 45 * 60
@@ -93,6 +98,8 @@ class Config(BaseModel):
     model_config = ConfigDict(extra="forbid")
     engine: EngineName = "off"
     developer_mode: bool = False
+    allow_local_mods: StrictBool = False
+    allow_router_mods: StrictBool = False
 
 
 class CheckResult(BaseModel):
@@ -142,6 +149,7 @@ class JobView(BaseModel):
     created_at: str
     destination: str | None
     steps: int
+    max_steps: int = Field(description="The most steps one run may take, so the owner can see progress")
     refused: int
     result_mod: str | None
     files: list[str]
@@ -177,6 +185,7 @@ class UpgradeService:
         self._cancel: str | None = None
         self._process = None
         self._worker: threading.Thread | None = None
+        self._start_tickets: dict[str, tuple[str, str, float]] = {}
         self._saved = self._load()
         atexit.register(self.close)
 
@@ -245,17 +254,86 @@ class UpgradeService:
         chosen = self._saved.config.engine
         if chosen == "off":
             return "Choose which AI OpenCode may use, under App upgrades on the Agent screen."
-        if reason := self.state.ai_policy.blocked():
+        # OpenCode runs as a subprocess; its network use cannot be bounded to this PC,
+        # so the offline switch stops upgrades even on a local engine.
+        if reason := self.state.ai_policy.blocked() or self.state.ai_policy.network_blocked():
             return REASONS[reason]
         return engine.find_route(self.state, chosen)
 
     def _source_problem(self) -> str | None:
         return source.why_not(self.live_root)
 
-    def plan(self, kind: Kind, requirement: str, mod_id: str | None) -> Plan:
+    def _router_binding(self, route: engine.Route) -> tuple[str, int] | None:
+        saved = load_saved_route(self.state.conn, self.state.secrets.values())
+        if (
+            saved is None
+            or route.engine != "router"
+            or route.spec.kind != "recurring_free"
+            or route.spec.type != "openai_compat"
+        ):
+            return None
+        if (route.spec.base_url, route.model, route.spec.api_key_secret) != (
+            saved.route.base_url,
+            saved.route.model,
+            saved.secret_name,
+        ):
+            return None
+        value = self.state.secrets.get(saved.secret_name)
+        if not value or not re.fullmatch(r"[!-~]{1,512}", value):
+            return None
+        return saved.revision, self.state.secrets.generation(saved.secret_name)
+
+    def _local_mod_problem(self, route: engine.Route | str) -> str | None:
+        if isinstance(route, str):
+            return route
+        if route.engine == "local":
+            if (
+                not self._saved.config.allow_local_mods
+                or not route.spec.allows_local_only
+                or not is_literal_loopback_url(route.spec.base_url)
+                or route.spec.api_key_secret
+            ):
+                return "Mod generation requires your explicitly selected local loopback model."
+        elif route.engine == "router":
+            if not self._saved.config.allow_router_mods or self._router_binding(route) is None:
+                return (
+                    "Mod generation requires your explicitly approved configured router and its current key."
+                )
+        else:
+            return "Only the configured local model or owner router is supported for mod generation."
+        mods = self._mods().view()
+        if mods.state_unreadable or not mods.available:
+            return "Local Mods state is unavailable; repair it before generating a mod."
+        if mods.safe_mode:
+            return "Mod generation is disabled in Mods safe mode."
+        return None
+
+    def _local_mod_mode(self, kind: Kind) -> bool:
+        config = self._saved.config
+        return (
+            kind == "mod"
+            and opencode.isolation_problem() is not None
+            and (
+                (config.engine == "local" and config.allow_local_mods)
+                or (config.engine == "router" and config.allow_router_mods)
+            )
+        )
+
+    def plan(
+        self,
+        kind: Kind,
+        requirement: str,
+        mod_id: str | None,
+        *,
+        approved_old: Package | None = None,
+        bound: tuple[engine.Route | str, Path | None] | None = None,
+    ) -> Plan:
         """The exact effect of a start. `digest` changes when anything in it does."""
         with self.state.lock, self._lock:
-            route, exe = self._route(), opencode.find()
+            route, exe = bound if bound is not None else (self._route(), opencode.find())
+            local_mod = self._local_mod_mode(kind)
+            identity = None
+            old_digest = None
             problem = None
             if self._folder is None:
                 problem = "App upgrades need an app data folder."
@@ -267,6 +345,17 @@ class UpgradeService:
                 problem = INSTALL_HINT
             elif isinstance(route, str):
                 problem = route
+            elif local_mod:
+                problem = self._local_mod_problem(route)
+                if problem is None:
+                    try:
+                        identity = opencode.executable_identity(exe)
+                        if mod_id:
+                            old_digest = (approved_old or self._mods().files_of(mod_id)).digest
+                    except (RunError, ModError):
+                        problem = "Local mod input or executable could not be verified."
+            elif why := opencode.isolation_problem():
+                problem = why
             where = "the AI you choose" if isinstance(route, str) else route.destination
             if kind == "source":
                 does = "change a copy of the app's committed source code"
@@ -284,16 +373,67 @@ class UpgradeService:
                 f"Start OpenCode on this PC to {does}: “{requirement}”. It sends {sent} to {where}, in many "
                 f"requests that this app's daily limits do not count. No study data is sent. {then}"
             )
+            if local_mod and problem is None:
+                router_notice = (
+                    f" Exact router endpoint {route.spec.base_url}, model {route.model}. "
+                    "The router may pass requests to other providers that may retain or train on them. "
+                    "Only the selected router credential is provided to the actual OpenCode run. "
+                    if route.engine == "router"
+                    else ""
+                )
+                text = (
+                    f"Start the installed OpenCode on this PC to {does}: “{requirement}”. "
+                    f"Only {sent} and the bundled example are provided to {where}; "
+                    "nothing from your study library is added. "
+                    f"{router_notice}"
+                    "The installed OpenCode's file-tool policy must pass its self-check first. "
+                    "This is not an operating-system sandbox: trust your installed CLI and selected model; "
+                    "it runs with your PC rights. The app cannot enforce its network behavior or count "
+                    "its internal model requests. No source, shell tool or checks are authorized. "
+                    "The result waits unexecuted in Mods; install and separately Allow it yourself."
+                )
+            elif blocked := opencode.isolation_problem():
+                text = f"Draft only: {requirement}. {problem or blocked}"
             spec = "" if isinstance(route, str) else route.spec.model_dump_json() + route.model
             fields = [PLAN_VERSION, kind, requirement, mod_id, text, spec, str(exe), problem]
+            if local_mod:
+                fields.extend(
+                    [
+                        identity,
+                        old_digest,
+                        self.state.local_model.revision
+                        if not isinstance(route, str) and route.engine == "local"
+                        else self._router_binding(route)
+                        if not isinstance(route, str) and route.engine == "router"
+                        else None,
+                        self.state.interview_privacy_revision,
+                        self._saved.config.allow_local_mods,
+                        self._saved.config.allow_router_mods,
+                    ]
+                )
             digest = hashlib.sha256(json.dumps(fields).encode()).hexdigest()
             return Plan(text=text, digest=digest, problem=problem)
 
+    def _ticket_plan(self, job: Job, plan: Plan) -> Plan:
+        """The owner-facing local start ticket is ephemeral, per-job and single use."""
+        if not self._local_mod_mode(job.kind) or job.state not in STARTABLE or plan.problem:
+            self._start_tickets.pop(job.id, None)
+            return plan
+        now = monotonic()
+        ticket = self._start_tickets.get(job.id)
+        if ticket is None or ticket[0] != plan.digest or now >= ticket[2]:
+            digest = hashlib.sha256(json.dumps([plan.digest, job.id, token_hex(32)]).encode()).hexdigest()
+            ticket = (plan.digest, digest, now + LOCAL_START_TTL)
+            self._start_tickets[job.id] = ticket
+        return plan.model_copy(update={"digest": ticket[1]})
+
     def _view(self, job: Job) -> JobView:
+        plan = self._ticket_plan(job, self.plan(job.kind, job.requirement, job.mod_id))
         return JobView(
             **job.model_dump(exclude={"workspace"}),
-            startable=job.state in STARTABLE,
-            plan=self.plan(job.kind, job.requirement, job.mod_id),
+            max_steps=opencode.MAX_STEPS,
+            startable=job.state in STARTABLE and plan.problem is None,
+            plan=plan,
         )
 
     def view(self) -> UpgradesView:
@@ -306,9 +446,15 @@ class UpgradeService:
                 program=str(exe) if exe else None,
                 install_hint=INSTALL_HINT,
                 config=self._saved.config,
-                engine_problem=None if ready else route,
+                engine_problem=(
+                    self._local_mod_problem(route)
+                    if self._local_mod_mode("mod")
+                    else opencode.isolation_problem()
+                )
+                if ready
+                else route,
                 destination=route.destination if ready else None,
-                source_problem=self._source_problem(),
+                source_problem=opencode.isolation_problem() or self._source_problem(),
                 busy=self._busy(),
                 jobs=[self._view(j) for j in reversed(self._saved.jobs)],
             )
@@ -329,6 +475,7 @@ class UpgradeService:
             if config.developer_mode and (why := self._source_problem()):
                 raise UpgradeError(why)
             self._saved.config = config
+            self._start_tickets.clear()
             self._save()
 
     def draft(self, kind: Kind, requirement: str, mod_id: str | None = None) -> JobView:
@@ -368,16 +515,39 @@ class UpgradeService:
     def start(self, job_id: str, digest: str) -> None:
         with self.state.lock, self._lock:
             job = self._job(job_id)
-            plan = self.plan(job.kind, job.requirement, job.mod_id)
+            local_mod = self._local_mod_mode(job.kind)
+            approved_old = None
+            if local_mod and job.mod_id:
+                try:
+                    # The same state lock serializes owner package mutations; capture exact bytes now.
+                    approved_old = self._mods().files_of(job.mod_id)
+                except ModError:
+                    raise UpgradeError("The prior mod changed; review it again.") from None
+            route, exe = self._route(), opencode.find()
+            plan = self.plan(
+                job.kind, job.requirement, job.mod_id, approved_old=approved_old, bound=(route, exe)
+            )
             if self._busy():
                 raise UpgradeError("OpenCode is already working on a request.")
             if job.state not in STARTABLE:
                 raise UpgradeError("This request cannot be started now.")
             if plan.problem:
                 raise UpgradeError(plan.problem)
-            if plan.digest != digest:
+            if local_mod:
+                ticket = self._start_tickets.get(job.id)
+                if (
+                    ticket is None
+                    or ticket[0] != plan.digest
+                    or ticket[1] != digest
+                    or monotonic() >= ticket[2]
+                ):
+                    raise UpgradeError(
+                        "The local mod approval expired or changed. Read the fresh plan again."
+                    )
+                # Consume before file preparation, debug, or any process launch. Never persisted/revived.
+                del self._start_tickets[job.id]
+            elif plan.digest != digest:
                 raise UpgradeError("The plan changed since you saw it. Read it again.")
-            route, exe = self._route(), opencode.find()
             assert isinstance(route, engine.Route) and exe is not None
             key = self.state.secrets.get(route.spec.api_key_secret) if route.spec.api_key_secret else None
             self._drop_workspace(job)
@@ -387,7 +557,13 @@ class UpgradeService:
             job.state, job.message = "running", "OpenCode is working."
             job.destination, job.steps, job.refused = route.destination, 0, 0
             job.result_mod, job.files, job.diff_digest, job.checks = None, [], None, []
-            self._begin(job, lambda: self._build(job, workspace, exe, route, key))
+            if local_mod:
+                self._begin(
+                    job,
+                    lambda: self._build_local_mod(job, workspace, exe, route, plan.digest, approved_old, key),
+                )
+            else:
+                self._begin(job, lambda: self._build(job, workspace, exe, route, key))
 
     def _begin(self, job: Job, work: Callable[[], None]) -> None:
         self._cancel = None
@@ -425,6 +601,8 @@ class UpgradeService:
                 raise UpgradeError("Another request is still running.")
             if job.state not in ("review", "checked", "checks_failed"):
                 raise UpgradeError("There is nothing to check for this request.")
+            if why := opencode.isolation_problem():
+                raise UpgradeError(why)
             self._patch(job, digest)
             workspace = Path(job.workspace) if job.workspace else None
             if workspace is None or not (workspace / "source").is_dir():
@@ -451,6 +629,8 @@ class UpgradeService:
                 raise UpgradeError("Run the checks first. A change is applied only after they all pass.")
             if not undo and not self._saved.config.developer_mode:
                 raise UpgradeError("Turn on developer mode first.")
+            if not undo and (why := opencode.isolation_problem()):
+                raise UpgradeError(why)
             if why := self._source_problem():
                 raise UpgradeError(why)
             patch = self._patch(job, digest)
@@ -475,6 +655,7 @@ class UpgradeService:
             self._save()
 
     def _forget(self, job: Job) -> None:
+        self._start_tickets.pop(job.id, None)
         self._drop_workspace(job)
         self._patch_file(job).unlink(missing_ok=True)
         self._saved.jobs.remove(job)
@@ -489,7 +670,7 @@ class UpgradeService:
                 return self._cancel
             if uses_ai and monotonic() - checked[0] > 1:
                 checked[0] = monotonic()
-                if reason := self.state.ai_policy.blocked():
+                if reason := self.state.ai_policy.blocked() or self.state.ai_policy.network_blocked():
                     return REASONS[reason]
             return None
 
@@ -536,7 +717,18 @@ class UpgradeService:
                 self._drop_workspace(job)
             self._save()
 
-    def _run(self, job: Job, exe: Path, prompt: str, cwd: Path, env: dict, limit: float) -> None:
+    def _run(
+        self,
+        job: Job,
+        exe: Path,
+        prompt: str,
+        cwd: Path,
+        env: dict,
+        limit: float,
+        *,
+        mod_launch: opencode.LocalModLaunch | None = None,
+        stop: Callable[[], str | None] | None = None,
+    ) -> None:
         before = job.steps, job.refused
 
         def note(progress: Progress) -> None:
@@ -548,13 +740,15 @@ class UpgradeService:
             prompt,
             cwd,
             env,
-            stop=self._stopper(uses_ai=True),
+            stop=stop or self._stopper(uses_ai=True),
             timeout=limit,
             on_progress=note,
             started=self._started,
+            mod_launch=mod_launch,
         )
 
     def _build(self, job: Job, workspace: Path, exe: Path, route: engine.Route, key: str | None) -> None:
+        opencode.require_isolation()
         env = opencode.child_env(workspace / "home", route.spec, route.model, key)
         if job.kind == "source":
             tree = source.copy(self.live_root, workspace)
@@ -593,14 +787,177 @@ class UpgradeService:
             f"{manifest.name} {manifest.version} is waiting in Mods. Install it there to use it.",
         )
 
-    def _furnish(self, job: Job, room: Path) -> None:
+    @staticmethod
+    def _ordinary(path: Path, *, directory: bool = False) -> None:
+        info = path.lstat()
+        if (
+            not (stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode))
+            or getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
+            or (not directory and info.st_nlink != 1)
+        ):
+            raise ModError("Local mod output contained a linked or unexpected file.", 422)
+
+    def _room_snapshot(self, room: Path) -> dict[str, str]:
+        self._ordinary(room, directory=True)
+        if set(p.name for p in islice(room.iterdir(), 4)) != {"GUIDE.md", "example", "mod"}:
+            raise ModError("Local mod output changed unexpected files.", 422)
+        self._ordinary(room / "example", directory=True)
+        self._ordinary(room / "mod", directory=True)
+        files = [room / "GUIDE.md", *sorted(islice((room / "example").iterdir(), 11))]
+        if len(files) > 10:
+            raise ModError("Local mod output changed unexpected files.", 422)
+        result = {}
+        for file in files:
+            self._ordinary(file)
+            if file.stat().st_size > 512_000:
+                raise ModError("Local mod output changed unexpected files.", 422)
+            result[file.relative_to(room).as_posix()] = hashlib.sha256(file.read_bytes()).hexdigest()
+        return result
+
+    def _mod_input_snapshot(self, folder: Path) -> dict[str, str]:
+        self._ordinary(folder, directory=True)
+        files = list(islice(folder.iterdir(), 4))
+        if len(files) > 3:
+            raise ModError("Local mod self-check changed the input files.", 422)
+        result = {}
+        for file in files:
+            self._ordinary(file)
+            if file.stat().st_size > 256 * 1024:
+                raise ModError("Local mod input files exceeded the bound.", 422)
+            result[file.name] = hashlib.sha256(file.read_bytes()).hexdigest()
+        return result
+
+    def _build_local_mod(
+        self,
+        job: Job,
+        workspace: Path,
+        exe: Path,
+        route: engine.Route,
+        fingerprint: str,
+        approved_old: Package | None,
+        selected_key: str | None,
+    ) -> None:
+        if job.kind != "mod":
+            raise RunError("Only local mod generation is permitted.")
+        room = workspace / "room"
+
+        def admit() -> None:
+            with self.state.lock, self._lock:
+                if self._cancel:
+                    raise Stopped(self._cancel)
+                plan = self.plan(job.kind, job.requirement, job.mod_id)
+                if not self._local_mod_mode(job.kind) or plan.problem or plan.digest != fingerprint:
+                    raise Stopped("Local mod approval, model or privacy settings changed.")
+                self._refuse_keys(job.requirement)
+                if job.mod_id:
+                    old = self._mods().files_of(job.mod_id)
+                    if approved_old is None or old.digest != approved_old.digest:
+                        raise Stopped("The previous mod changed after approval.")
+                    self._refuse_keys(
+                        approved_old.manifest.model_dump_json() + approved_old.script + approved_old.style
+                    )
+
+        def stop() -> str | None:
+            try:
+                admit()
+            except (Stopped, RunError, ModError):
+                return "Local mod approval, model or privacy settings changed."
+            return None
+
+        with self.state.lock, self._lock:
+            admit()
+            self._furnish(job, room, approved_old=approved_old, captured=True)
+        untouched = self._room_snapshot(room)
+        mod_input = self._mod_input_snapshot(room / "mod")
+
+        @contextmanager
+        def dispatch_guard() -> Iterator[None]:
+            # Owner-controlled model, key, privacy and settings mutations cannot interleave
+            # with authorization and subprocess dispatch. Internal CLI calls are not brokered.
+            with self.state.lock, self._lock:
+                yield
+
+        def check_environment(env: Mapping[str, str], actual_run: bool) -> None:
+            # Called under the same dispatch locks at both admission points. Read
+            # the current key set, not the values observed before the debug run.
+            current = set(self.state.secrets.values())
+            for secret_name in self.state.secrets.names():
+                secret = self.state.secrets.get(secret_name)
+                if not secret or secret not in current:
+                    continue
+                for name, value in env.items():
+                    if secret in value and not (
+                        actual_run
+                        and name == opencode.KEY_ENV
+                        and route.engine == "router"
+                        and secret_name == route.spec.api_key_secret
+                        and secret == selected_key == value
+                    ):
+                        raise RunError("The generated process environment contains an unrelated saved key.")
+
+        launch = opencode.LocalModLaunch(
+            exe,
+            room,
+            route.spec,
+            route.model,
+            admit,
+            selected_key=selected_key,
+            dispatch_guard=dispatch_guard,
+            check_environment=check_environment,
+        )
+        with self.state.lock, self._lock:
+            admit()
+            check_environment(launch.env, True)
+            check_environment(launch.debug_env, False)
+        try:
+            opencode.mod_self_check(launch, stop, self._started)
+        finally:
+            self._process = None
+        if self._room_snapshot(room) != untouched or self._mod_input_snapshot(room / "mod") != mod_input:
+            raise ModError("Local mod self-check changed the room.", 422)
+        self._run(
+            job,
+            exe,
+            _mod_prompt(job.requirement, job.mod_id),
+            room,
+            launch.env,
+            MOD_SECONDS,
+            mod_launch=launch,
+            stop=stop,
+        )
+        with self.state.lock, self._lock:
+            admit()
+            if self._room_snapshot(room) != untouched:
+                raise ModError("Local mod output changed the guide or example.", 422)
+            folder = room / "mod"
+            files = list(islice(folder.iterdir(), 4))
+            names = {file.name for file in files}
+            if len(names) > 3 or MANIFEST_NAME not in names:
+                raise ModError("Local mod output included unexpected files.", 422)
+            for file in files:
+                self._ordinary(file)
+            package = self._check_mod(job, folder)
+            if names != {
+                name for name in (MANIFEST_NAME, package.manifest.entry, package.manifest.style) if name
+            }:
+                raise ModError("Local mod output included unexpected files.", 422)
+            result = self._mods()._propose(package, job.mod_id)
+            job.result_mod = result.manifest.id
+            self._settle(job, "ready", "A local mod draft is waiting in Mods. It was not installed or run.")
+
+    def _furnish(
+        self, job: Job, room: Path, *, approved_old: Package | None = None, captured: bool = False
+    ) -> None:
         room.mkdir()
         shutil.copyfile(GUIDE, room / "GUIDE.md")
         shutil.copytree(EXAMPLE, room / "example", ignore=shutil.ignore_patterns("__pycache__"))
         (room / "mod").mkdir()
         if job.mod_id is None:
             return
-        old = self._mods().files_of(job.mod_id)
+        if captured and approved_old is None:
+            raise ModError("The captured prior mod is unavailable.", 422)
+        old = approved_old if captured else self._mods().files_of(job.mod_id)
+        assert old is not None
         manifest = old.manifest
         (room / "mod" / MANIFEST_NAME).write_text(
             manifest.model_dump_json(indent=1, exclude_none=True), encoding="utf-8"
@@ -609,17 +966,19 @@ class UpgradeService:
             if name:
                 (room / "mod" / name).write_text(text, encoding="utf-8", newline="")
 
-    def _check_mod(self, job: Job, folder: Path) -> None:
+    def _check_mod(self, job: Job, folder: Path) -> Package:
         package = load_package(folder)
         if job.mod_id and package.manifest.id != job.mod_id:
             raise ModError(f'mod.json: id must stay "{job.mod_id}"', 422)
         self._refuse_keys(package.manifest.model_dump_json() + package.script + package.style)
+        return package
 
     def _refuse_keys(self, text: str) -> None:
         if any(secret in text for secret in self.state.secrets.values()):
             raise RunError("The result contained one of your saved keys, so it was thrown away.")
 
     def _check(self, job: Job, workspace: Path, plan: list[source.Check]) -> None:
+        opencode.require_isolation()
         env = source.check_env(workspace)
         for check in plan:
             lines: list[bytes] = []

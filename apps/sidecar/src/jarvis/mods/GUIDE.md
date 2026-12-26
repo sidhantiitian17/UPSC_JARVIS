@@ -20,6 +20,10 @@ To change a mod, edit the drop folder, raise `version` and press **Update**. The
 off until it is allowed. **Go back to …** returns to the previous version and its permissions in one
 step.
 
+Each version has its own saved data. An update starts with a copy of what the version before it saved,
+so it must be able to read that older form. What it saves later stays with it: after **Go back to …**
+the earlier version sees the data as it left it, and the newer data returns with the newer version.
+
 ## Smallest complete mod
 
 `drop/hello/mod.json`
