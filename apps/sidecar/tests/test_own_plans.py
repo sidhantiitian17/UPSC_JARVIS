@@ -2,13 +2,16 @@
 
 import json
 import os
+import sqlite3
 import sys
 import threading
 import time
 from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 
+from jarvis import study_backup
 from jarvis.brain.agent import engine, plans, store
 from jarvis.llm import policy
 from tests.test_agent_control import App, Script, say
@@ -175,6 +178,20 @@ def test_two_plans_at_once_and_one_can_be_removed(app, tmp_path):
     assert all(app.plan(name)["login"] == "plan" for name in NAMES)
     app.call("DELETE", "/agent/plans/chatgpt")
     assert [app.plan(name)["path"] is None for name in NAMES] == [False, True]
+
+
+def test_a_connected_plan_never_travels_in_a_backup(app, program, tmp_path):
+    app.use(program)
+    archive, fresh = tmp_path / "study.zip", tmp_path / "other-pc"
+    study_backup.create_backup(tmp_path / "data" / "jarvis.db", archive)
+    with ZipFile(archive) as z:
+        payload = z.read("jarvis.db")
+    assert plans.SETTING.encode() not in payload and str(program.path).encode() not in payload
+    fresh.mkdir()
+    study_backup.restore_backup(archive, fresh / "jarvis.db")
+    with sqlite3.connect(fresh / "jarvis.db") as conn:
+        assert plans.load(conn) == {}
+    assert app.plan(program.plan)["login"] == "plan"  # this computer keeps it
 
 
 # --- One message ----------------------------------------------------------------------------------
