@@ -38849,6 +38849,18 @@
             "title": "Close",
             "type": "string"
           },
+          "other": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Label of the button that asks for another choice",
+            "title": "Other"
+          },
           "reason": {
             "title": "Reason",
             "type": "string"
@@ -38941,6 +38953,25 @@
           "kind"
         ],
         "title": "WakeKindIn",
+        "type": "object"
+      },
+      "WakeOtherIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "ui": {
+            "$ref": "#/components/schemas/UiState"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "WakeOtherIn",
         "type": "object"
       },
       "WakeTipOut": {
@@ -43591,6 +43622,55 @@
           }
         },
         "summary": "Bring Back",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/wake/other": {
+      "post": {
+        "operationId": "other_agent_wake_other_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WakeOtherIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Wake"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Other Agent Wake Other Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Other",
         "tags": [
           "agent"
         ]

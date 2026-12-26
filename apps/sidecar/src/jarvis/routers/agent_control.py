@@ -94,6 +94,11 @@ class WakeAnswerIn(In):
     used: bool = Field(description="true when a button of the suggestion was used, false when dismissed")
 
 
+class WakeOtherIn(In):
+    reason: str = Field(min_length=1, max_length=40)
+    ui: UiState = Field(default_factory=UiState)
+
+
 class WakeKindIn(In):
     kind: str = Field(min_length=1, max_length=40)
 
@@ -227,6 +232,10 @@ def build_router(state: AppState) -> APIRouter:
     def answer(body: WakeAnswerIn) -> AgentStateOut:
         agent.answer_wake(body.reason, body.used)
         return view()
+
+    @router.post("/wake/other", response_model=Wake | None)
+    def other(body: WakeOtherIn) -> Wake | None:
+        return agent.another(body.reason, body.ui)
 
     @router.post("/wake/bring-back", response_model=AgentStateOut)
     def bring_back(body: WakeKindIn) -> AgentStateOut:

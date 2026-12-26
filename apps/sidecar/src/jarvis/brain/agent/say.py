@@ -58,6 +58,44 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "It is past {time} and tomorrow's first task is not chosen.",
     },
     "evening.set": {"hinglish": "Kal ka kaam chunein", "en": "Set tomorrow"},
+    "comeback.text": {
+        "hinglish": "Wapas aa gaye, achha laga. Pichhla hisaab chhodiye. Aaj bas ek chhota block kaafi hai.",
+        "en": "Good to have you back. Leave the past days. One short block is enough for today.",
+    },
+    "comeback.why": {
+        "hinglish": "Aap kuch din baad padhne aaye hain.",
+        "en": "You are back to study after some days.",
+    },
+    "comeback.start": {"hinglish": "{minutes} minute shuru karein", "en": "Start {minutes} minutes"},
+    "comeback.light": {"hinglish": "Aaj halka din rakhein", "en": "Keep today light"},
+    "next.study": {
+        "hinglish": "Abhi ka ek kaam: {topic}, {minutes} minute.",
+        "en": "One thing now: {topic}, {minutes} minutes.",
+    },
+    "next.topic": {"hinglish": "Abhi ka ek kaam: {topic}.", "en": "One thing now: {topic}."},
+    "next.review": {
+        "hinglish": "Abhi ka ek kaam: {cards} revision card.",
+        "en": "One thing now: {cards} review cards.",
+    },
+    "next.why_plan": {
+        "hinglish": "Aapke aaj ke plan mein ye agla hai.",
+        "en": "It is next in your plan for today.",
+    },
+    "next.why_risk": {
+        "hinglish": "Iske {count} card bhoolne ke kareeb hain.",
+        "en": "{count} of its cards are close to being forgotten.",
+    },
+    "next.why_time": {
+        "hinglish": "PYQ mein iska hissa zyada hai, aur is mahine isko samay kam mila.",
+        "en": "It has a larger share in past papers and got little time this month.",
+    },
+    "next.why_news": {
+        "hinglish": "Ye news mein hai, par iski basic padhai abhi kam hui hai.",
+        "en": "It is in the news, but its basic reading is still thin.",
+    },
+    "next.book": {"hinglish": "Kitab kholein, page {page}", "en": "Open the book, page {page}"},
+    "next.focus": {"hinglish": "Focus shuru karein", "en": "Start focus"},
+    "next.other": {"hinglish": "Doosra kaam do", "en": "Give me another"},
     "exam.confirm": {
         "hinglish": "UPSC {year} ka form {date} se khulega. Tareekhein ek baar dekh kar confirm kar lijiye, "
         "phir yaad samay par milegi.",

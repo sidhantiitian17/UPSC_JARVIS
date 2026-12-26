@@ -62,6 +62,8 @@ type AgentApi = {
   detach: (file: ChatFile) => Promise<boolean>
   /** Takes the suggestion down, and tells the assistant whether it was of use. */
   dismissWake: (used?: boolean) => void
+  /** Another choice for the same suggestion. */
+  otherWake: () => Promise<void>
 }
 
 const nothing = async (): Promise<boolean> => false
@@ -87,7 +89,8 @@ const AgentContext = createContext<AgentApi>({
   deleteChat: nothing,
   attach: nothing,
   detach: nothing,
-  dismissWake: () => undefined
+  dismissWake: () => undefined,
+  otherWake: async () => undefined
 })
 export const useAgent = (): AgentApi => useContext(AgentContext)
 
@@ -631,6 +634,16 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
         void api<AgentState>('POST', '/agent/wake/answer', { reason: wake.reason, used })
           .then(setState)
           .catch(() => undefined) // not counting one answer is harmless
+      },
+      otherWake: async () => {
+        if (!wake) return
+        try {
+          const body = { reason: wake.reason, ui: ui() }
+          const found = await api<AgentWake | null>('POST', '/agent/wake/other', body)
+          if (found) setWake((now) => (now === wake ? found : now))
+        } catch {
+          // The first choice stays.
+        }
       }
     }),
     [
@@ -651,7 +664,8 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
       renameChat,
       deleteChat,
       attach,
-      detach
+      detach,
+      ui
     ]
   )
   return <AgentContext.Provider value={value}>{children}</AgentContext.Provider>
