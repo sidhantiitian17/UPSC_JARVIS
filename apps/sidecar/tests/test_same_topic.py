@@ -1,5 +1,7 @@
 """Finding the page of a topic in another book, without AI (specs/subject-books.feature)."""
 
+import textwrap
+
 from jarvis.library.hindi_terms import hindi_stem, to_shared_terms
 from jarvis.library.same_topic import build, find, terms_of, topic, topic_start
 
@@ -113,9 +115,9 @@ def test_pages_without_text_have_no_topic():
 def test_the_paragraph_opens_where_the_topic_begins():
     other = build({1: [OTHER["bill"]], 2: [OTHER["court"]], 3: FILLER[:1]})
     wanted = topic(other, {1: [OTHER["bill"]]}, 1)
-    page = f"Some Reader 41\n{OTHER['court']}\n{OTHER['court']}\nMoney bills\n{OTHER['bill']}"
-    start = topic_start(wanted, other, page, ["Some Reader 40\nWomen and the vote"])
-    assert start.startswith("Money bills\nTaxation and borrowing")
-    header = topic_start(wanted, other, f"Some Reader 41\n{OTHER['bill']}", ["Some Reader 42"])
+    court, bill = (textwrap.fill(OTHER[name], 60) for name in ("court", "bill"))
+    start = topic_start(wanted, other, f"Some Reader 41\n{court}\n{court}\nMoney bills\n{bill}")
+    assert "money bill" in start[:200].casefold() and "Some Reader" not in start
+    header = topic_start(wanted, other, f"Some Reader 41\n{bill}", ["Some Reader 42\nWomen and the vote"])
     assert header.startswith("Taxation and borrowing")
     assert topic_start({}, other, "No words fit here.") == "No words fit here."

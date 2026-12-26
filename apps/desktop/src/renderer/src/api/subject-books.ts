@@ -26,6 +26,10 @@ export const askBooks = (
   body: OpenTopic & { line: string; question: string; book_ids: number[] }
 ): Promise<SubjectAnswer> => api('POST', `${root}/ask`, body)
 
+/** A nudge before the answer: a question back, or a line of a book with its new words left blank. */
+export const lineHint = (question: string): Promise<Schemas['DoubtHint']> =>
+  api('POST', '/doubt/hint', { question: question.slice(0, 500) })
+
 export const getLines = (): Promise<ReaderLine[]> => api('GET', `${root}/lines`)
 export const addLine = (body: {
   document_id: number

@@ -2,6 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LibraryScreen } from '../../screens/library-screen'
+import { TimerContext, type TimerApi } from '../../timer/timer-context'
 
 const PAGES: Record<number, Record<number, string[]>> = {
   1: { 4: ['A money bill starts in the lower house.', 'The Speaker certifies it.'], 9: ['Rivers'] },
@@ -72,6 +73,7 @@ type Req = { method: string; path: string; body?: Record<string, unknown> }
 let shelves: Record<string, unknown>[]
 let lines: Record<string, unknown>[]
 let answer: Record<string, unknown>
+let hint: string | null
 let user: ReturnType<typeof userEvent.setup>
 let api: ReturnType<typeof vi.fn<(req: Req) => Promise<{ status: number; body: unknown }>>>
 const calls = (part: string): Req[] =>
@@ -82,6 +84,7 @@ beforeEach(() => {
   paint.mockClear()
   shelves = [shelf(1, 2, 3, 4)]
   lines = []
+  hint = null
   answer = { points: [], passages: [], missing: [], notice: null, dropped: 0, model: null }
   const ok = (body: unknown): { status: number; body: unknown } => ({ status: 200, body })
   api = vi.fn(async ({ method, path, body }: Req) => {
@@ -108,6 +111,7 @@ beforeEach(() => {
       return ok({ document_id: body!.book_id, status: 'found', places })
     }
     if (path === '/subject-books/ask') return ok(answer)
+    if (path === '/doubt/hint') return ok({ text: hint })
     if (path === '/subject-books/lines') {
       if (method === 'POST')
         lines = [
@@ -264,6 +268,37 @@ describe('other books of the subject', () => {
   })
 })
 
+describe('when reading is locked', () => {
+  it('shows no other book and no saved line once the focus time is over', async () => {
+    lines = [
+      {
+        id: 'x',
+        document_id: 1,
+        page: 4,
+        quote: 'The Speaker',
+        occurrence: 0,
+        kind: 'doubt',
+        answer: []
+      }
+    ]
+    const timer = {
+      state: { status: 'expired', kind: 'focus', totalMs: 1, focusedMs: 1 },
+      focusedSeconds: () => 0
+    } as unknown as TimerApi
+    render(
+      <TimerContext.Provider value={timer}>
+        <LibraryScreen />
+      </TimerContext.Provider>
+    )
+    await user.click(await screen.findByRole('button', { name: 'Open Polity One' }))
+    await screen.findByRole('heading', { name: 'Polity One', level: 1 })
+    expect(await screen.findByRole('button', { name: 'Other books' })).toBeDisabled()
+    expect(screen.queryByText(/Bookmarks and doubts/)).toBeNull()
+    expect(screen.queryByTestId('line-doubt')).toBeNull()
+    expect(calls('/subject-books/places')).toEqual([])
+  })
+})
+
 describe('asking all books', () => {
   it('asks only on request and keeps the answer while a source is opened', async () => {
     answer = {
@@ -354,6 +389,22 @@ describe('one line', () => {
     expect(calls('/subject-books/ask')[0].body).toMatchObject({ line: 'The Speaker', page: 4 })
     await waitFor(() => expect(lines).toHaveLength(1))
     expect(lines[0]).toMatchObject({ kind: 'doubt', page: 4, answer: answer.points })
+  })
+
+  it('gives a hint first when a question was written, and the answer on request', async () => {
+    hint = 'Kaun decide karta hai, House ya ek vyakti?'
+    answer = { ...answer, notice: 'AI is off.' }
+    await openBook('Polity One')
+    await select('The Speaker')
+    await user.type(screen.getByLabelText('Note (optional)'), 'Kaun?')
+    await user.click(screen.getByRole('button', { name: 'Ask' }))
+    expect(await screen.findByText(/^Think first: Kaun decide/)).toBeInTheDocument()
+    expect(calls('/doubt/hint')[0].body).toEqual({ question: 'Kaun? The Speaker' })
+    expect(calls('/subject-books/ask')).toEqual([])
+    await user.click(screen.getByRole('button', { name: 'Show the answer' }))
+    expect(await screen.findByText('AI is off.')).toBeInTheDocument()
+    expect(screen.queryByText(/^Think first/)).toBeNull()
+    expect(calls('/subject-books/ask')[0].body).toMatchObject({ question: 'Kaun?' })
   })
 
   it('opens a saved line from the library at its page', async () => {

@@ -1,113 +1,22 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect } from 'react'
 import { Button } from '../components/ui/button'
-import { Card } from '../components/ui/card'
 import { SCREEN_META } from '../screens'
 import { useAgent } from './agent-context'
-import { AgentSettings } from './agent-settings'
-import { AgentSteps } from './agent-steps'
-import { ConfirmCards } from './confirm-cards'
+import { ChatList } from './chat-list'
+import { ChatView } from './chat-view'
 import { STATUS_WORDS } from './status-words'
 
 const ORIGIN = { owner: 'You', agent: 'Agent, for you', proactive: 'Agent, by itself' } as const
 const time = (iso: string): string =>
   new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
 
-function Chat(): React.JSX.Element {
-  const { state, lines, busy, send, clearChat } = useAgent()
-  const [draft, setDraft] = useState('')
-  const end = useRef<HTMLDivElement>(null)
-  const meta = SCREEN_META.agent
-  const stopped = state?.running === false
-
-  useEffect(() => {
-    end.current?.scrollIntoView?.({ block: 'nearest' })
-  }, [lines, busy])
-
-  const submit = async (event: React.FormEvent): Promise<void> => {
-    event.preventDefault()
-    const message = draft.trim()
-    if (!message) return
-    setDraft('')
-    if (!(await send(message))) setDraft((now) => now || message)
-  }
-
-  return (
-    <Card className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold">Chat</h2>
-        {lines.length > 0 && (
-          <Button variant="ghost" disabled={busy} onClick={() => void clearChat()}>
-            Clear chat
-          </Button>
-        )}
-      </div>
-      <div
-        role="log"
-        aria-label="Chat with the agent"
-        tabIndex={0}
-        className="flex max-h-[28rem] flex-col gap-3 overflow-auto"
-      >
-        {lines.length === 0 && (
-          <div>
-            <p className="font-semibold">{meta.emptyTitle}</p>
-            <p className="text-sm text-muted">{meta.emptyBody}</p>
-          </div>
-        )}
-        {lines.map((line) =>
-          line.from === 'owner' ? (
-            <p key={line.id} className="self-end rounded-lg bg-surface-2 p-3 whitespace-pre-wrap">
-              <span className="sr-only">You: </span>
-              {line.text}
-            </p>
-          ) : (
-            <div key={line.id} className="flex flex-col gap-2">
-              {line.turn.notice && <p className="text-sm text-muted">{line.turn.notice}</p>}
-              <p className="whitespace-pre-wrap">
-                <span className="sr-only">Agent: </span>
-                {line.turn.reply}
-              </p>
-              <AgentSteps steps={line.turn.steps ?? []} />
-              <p className="text-xs text-muted">
-                {line.turn.source === 'ai' ? 'Answered with AI' : 'Answered without AI'}
-              </p>
-            </div>
-          )
-        )}
-        {busy && (
-          <p role="status" className="text-sm text-muted">
-            Working…
-          </p>
-        )}
-        <div ref={end} />
-      </div>
-      <ConfirmCards />
-      <form onSubmit={(event) => void submit(event)} className="flex flex-wrap items-end gap-2">
-        <label className="flex min-w-60 flex-1 flex-col gap-1 text-sm">
-          Message to the agent
-          <input
-            value={draft}
-            maxLength={2000}
-            autoComplete="off"
-            disabled={stopped}
-            onChange={(event) => setDraft(event.target.value)}
-            className="min-h-10 rounded-lg border border-line bg-app-bg px-3"
-          />
-        </label>
-        <Button type="submit" variant="primary" disabled={busy || stopped || !draft.trim()}>
-          {meta.primaryAction}
-        </Button>
-      </form>
-    </Card>
-  )
-}
-
 function ActivityLog(): React.JSX.Element {
   const { state, busy, undo } = useAgent()
   const log = state?.log ?? []
   return (
-    <Card className="flex flex-col gap-3">
-      <h2 className="text-xl font-semibold">Activity log</h2>
-      <p className="text-sm text-muted">
+    <details className="rounded-lg border border-line bg-surface p-3">
+      <summary className="min-h-8 cursor-pointer font-semibold">Activity log</summary>
+      <p className="my-2 text-sm text-muted">
         Every step on this PC, newest first. Delete it in Settings with “AI cache and usage log”.
       </p>
       {log.length === 0 ? (
@@ -143,7 +52,7 @@ function ActivityLog(): React.JSX.Element {
           ))}
         </ul>
       )}
-    </Card>
+    </details>
   )
 }
 
@@ -166,12 +75,11 @@ export function AgentScreen(): React.JSX.Element {
           : `Ready with fixed rules, no AI.${state.ai_problem ? ` ${state.ai_problem}` : ''}`
 
   return (
-    <section className="flex max-w-3xl flex-col gap-6">
+    <section className="flex flex-col gap-4">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">{meta.label}</h1>
-          <p className="mt-1 text-muted">{meta.description}</p>
-          <p role="status" className="mt-2 text-sm">
+          <p role="status" className="mt-1 text-sm text-muted">
             {status}
           </p>
         </div>
@@ -192,9 +100,11 @@ export function AgentScreen(): React.JSX.Element {
           {error}
         </p>
       )}
-      <Chat />
+      <div className="flex h-[calc(100vh-10rem)] min-h-[28rem] gap-6 max-[1100px]:h-auto max-[1100px]:flex-col">
+        <ChatList />
+        <ChatView />
+      </div>
       <ActivityLog />
-      {state && <AgentSettings key={state.revision} state={state} />}
     </section>
   )
 }

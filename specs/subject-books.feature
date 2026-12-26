@@ -80,5 +80,6 @@ Feature: Read the same topic in another book of the subject with one click
   Scenario: Ask about one line
     Given a line is selected
     When the owner asks about it
-    Then the line's own paragraph comes first and the other books after it
+    Then a question written beside it gets a hint first, if there is one, and the answer on request
+    And the line's own paragraph comes first and the other books after it
     And the answer can be kept with the doubt

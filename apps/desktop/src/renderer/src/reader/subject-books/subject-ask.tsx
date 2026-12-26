@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { askBooks, reasonOr, type OpenTopic } from '../../api/subject-books'
+import { askBooks, lineHint, reasonOr, type OpenTopic } from '../../api/subject-books'
 import { Button } from '../../components/ui/button'
 import { useSubjectText } from '../../i18n/screens/subject-books'
 import type { AskedBooks } from './topic-trail'
@@ -30,12 +30,14 @@ export function SubjectAsk({
   const [question, setQuestion] = useState(kept?.question ?? request.question)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(!kept)
+  const [hint, setHint] = useState<string | null>(null)
   const turn = useRef(0)
 
   const ask = async (words: string): Promise<void> => {
     const mine = ++turn.current
     setBusy(true)
     setError('')
+    setHint(null)
     setAsked(null)
     try {
       const answer = await askBooks({
@@ -52,11 +54,21 @@ export function SubjectAsk({
     }
   }
 
+  /** A doubt gets a hint first, when there is one that does not give the answer away. */
+  const hintFirst = async (): Promise<void> => {
+    const mine = ++turn.current
+    const found = await lineHint(`${request.question} ${request.line}`.trim()).catch(() => null)
+    if (mine !== turn.current) return
+    if (!found?.text) return ask(request.question)
+    setHint(found.text)
+    setBusy(false)
+  }
+
   useEffect(() => {
     const turns = turn
     // The press that opened this panel is the question; an answer brought along is not asked again.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (!kept) void ask(request.question)
+    if (!kept) void (request.line && request.question ? hintFirst() : ask(request.question))
     return () => void turns.current++
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opened panel
   }, [])
@@ -110,6 +122,14 @@ export function SubjectAsk({
         </Button>
       </form>
       {busy && <p role="status">{txt('asking')}</p>}
+      {hint && (
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="min-w-0 flex-1 break-words">{txt('hint', { hint })}</p>
+          <Button variant="primary" onClick={() => void ask(question)}>
+            {txt('showAnswer')}
+          </Button>
+        </div>
+      )}
       {error && (
         <p role="alert" className="text-danger">
           {error}
