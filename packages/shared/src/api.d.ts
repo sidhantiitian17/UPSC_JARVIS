@@ -1490,6 +1490,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/foundations/gate/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Behind A Recall Check */
+        get: operations["behind_a_recall_check_foundations_gate__session_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/foundations/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Links */
+        get: operations["read_links_foundations_links_get"];
+        put?: never;
+        /** Decide Link */
+        post: operations["decide_link_foundations_links_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/foundations/node/{node_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Before A Topic */
+        get: operations["before_a_topic_foundations_node__node_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/foundations/pyq/{question_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Behind A Pyq */
+        get: operations["behind_a_pyq_foundations_pyq__question_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/foundations/review/{question_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Behind A Review */
+        get: operations["behind_a_review_foundations_review__question_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/gamification/progress": {
         parameters: {
             query?: never;
@@ -12486,6 +12572,34 @@ export interface components {
              */
             source: "generated" | "fallback" | "pyq";
         };
+        /** EarlierTopic */
+        EarlierTopic: {
+            /** @description Set when only the wider topic around it has answers */
+            counted_in: components["schemas"]["FoundationTopic"] | null;
+            /** Id */
+            id: string;
+            /** Last Answer */
+            last_answer: string | null;
+            needed_by: components["schemas"]["FoundationTopic"];
+            /** Right */
+            right: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "suggested" | "confirmed" | "own" | "rejected";
+            /** Title */
+            title: string;
+            /** Total */
+            total: number;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "shaky" | "untested" | "steady";
+            /** Why */
+            why: string | null;
+        };
         /** EditIn */
         EditIn: {
             /** Answer */
@@ -13214,6 +13328,62 @@ export interface components {
             target_retention_pct: number;
             /** Total Cards */
             total_cards: number;
+        };
+        /** FoundationPassage */
+        FoundationPassage: {
+            /** Confidence */
+            confidence?: number | null;
+            /** Document Id */
+            document_id: number;
+            /**
+             * Excerpt
+             * @description Left out in a review, where later cards may come from this page
+             */
+            excerpt: string | null;
+            /** Page */
+            page: number;
+            /** Paragraph */
+            paragraph: number;
+            /** Text Source */
+            text_source?: ("ocr" | "owner") | null;
+            /** Title */
+            title: string;
+        };
+        /** FoundationReading */
+        FoundationReading: {
+            passage: components["schemas"]["FoundationPassage"] | null;
+            topic: components["schemas"]["FoundationTopic"];
+        };
+        /** FoundationTopic */
+        FoundationTopic: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+        };
+        /** FoundationView */
+        FoundationView: {
+            /**
+             * Earlier
+             * @default []
+             */
+            earlier: components["schemas"]["EarlierTopic"][];
+            /** Note */
+            note?: string | null;
+            /**
+             * Read First
+             * @default []
+             */
+            read_first: components["schemas"]["FoundationReading"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "no_topic" | "no_links" | "shaky" | "untested" | "steady";
+            /** Summary */
+            summary: string;
+            /** Topics */
+            topics: components["schemas"]["FoundationTopic"][];
         };
         /** Frame */
         Frame: {
@@ -21203,6 +21373,41 @@ export interface components {
             /** Topic Id */
             topic_id: string;
         };
+        /** TopicLink */
+        TopicLink: {
+            needs: components["schemas"]["FoundationTopic"];
+            paper: components["schemas"]["FoundationTopic"];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "suggested" | "confirmed" | "own" | "rejected";
+            topic: components["schemas"]["FoundationTopic"];
+            /** Why */
+            why: string | null;
+        };
+        /** TopicLinkIn */
+        TopicLinkIn: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "confirm" | "reject" | "undo" | "add";
+            /**
+             * Node
+             * @description The earlier topic
+             */
+            node: string;
+            /** Topic */
+            topic: string;
+        };
+        /** TopicLinks */
+        TopicLinks: {
+            /** Links */
+            links: components["schemas"]["TopicLink"][];
+            /** Undecided */
+            undecided: number;
+        };
         /** TopicRecoveryCommitted */
         TopicRecoveryCommitted: {
             /** Added Dates */
@@ -26217,6 +26422,183 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FocusSummaryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    behind_a_recall_check_foundations_gate__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundationView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_links_foundations_links_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicLinks"];
+                };
+            };
+        };
+    };
+    decide_link_foundations_links_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TopicLinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicLinks"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    before_a_topic_foundations_node__node_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                node_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundationView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    behind_a_pyq_foundations_pyq__question_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundationView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    behind_a_review_foundations_review__question_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundationView"];
                 };
             };
             /** @description Validation Error */

@@ -1,0 +1,952 @@
+# Which earlier topic a topic rests on. Drafted by the assistant, NOT from UPSC and not reviewed by a teacher.
+# Every link is only a suggestion until the owner confirms it in the app (specs/weak-foundations.feature).
+# `needs` lists at most three topics, the most fundamental for this topic first. Topics without a real
+# prerequisite are left out on purpose. Ids are those of config/syllabus.
+version: 1
+links:
+# --- Prelims GS Paper I ---------------------------------------------------------------------------
+- topic: pre.current.international
+  needs:
+  - {node: pre.geography.world, why: "News about countries is hard to follow without knowing where they are."}
+- topic: pre.current.places
+  needs:
+  - {node: pre.geography.world, why: "A place in the news is remembered by its region, seas and neighbours."}
+- topic: pre.history.art-culture
+  needs:
+  - {node: pre.history.ancient, why: "Early styles and movements are placed by the period they belong to."}
+  - {node: pre.history.medieval, why: "Later styles and movements are placed by the kingdoms they grew in."}
+- topic: pre.history.modern
+  needs:
+  - {node: pre.history.medieval, why: "British expansion begins with the Mughal decline and the regional kingdoms."}
+- topic: pre.history.reform
+  needs:
+  - {node: pre.history.modern, why: "Reformers responded to the society and administration of British rule."}
+- topic: pre.history.national-movement
+  needs:
+  - {node: pre.history.modern, why: "The movement answers the policies and economic effects of British rule."}
+  - {node: pre.history.reform, why: "Reform movements prepared many of its ideas and leaders."}
+- topic: pre.geography.india-physical
+  needs:
+  - {node: pre.geography.physical, why: "India's relief, rivers and monsoon apply general rules of physical geography."}
+- topic: pre.geography.world
+  needs:
+  - {node: pre.geography.physical, why: "World regions are explained by landforms, climate and oceans."}
+- topic: pre.geography.india-economic
+  needs:
+  - {node: pre.geography.india-physical, why: "Crops, minerals and industry follow relief, soil, water and climate."}
+- topic: pre.geography.social
+  needs:
+  - {node: pre.geography.india-physical, why: "Where people live and move depends on land, water and climate."}
+- topic: pre.polity.rights-duties
+  needs:
+  - {node: pre.polity.constitution, why: "Rights, principles and duties carry out the aims set in the Preamble."}
+- topic: pre.polity.union-state
+  needs:
+  - {node: pre.polity.constitution, why: "Parliament, the executive and the States take their form from the Constitution's basic features."}
+- topic: pre.polity.judiciary
+  needs:
+  - {node: pre.polity.rights-duties, why: "Judicial review often tests a law against Fundamental Rights."}
+  - {node: pre.polity.union-state, why: "Courts review what legislatures and the executive do."}
+- topic: pre.polity.local
+  needs:
+  - {node: pre.polity.union-state, why: "Local bodies receive their powers through State legislatures."}
+- topic: pre.polity.bodies
+  needs:
+  - {node: pre.polity.constitution, why: "You need the Constitution to tell a constitutional body from a statutory one."}
+  - {node: pre.polity.union-state, why: "These bodies are defined by how the executive and Parliament deal with them."}
+- topic: pre.polity.policy-rights
+  needs:
+  - {node: pre.polity.rights-duties, why: "Rights issues start from Fundamental Rights and Directive Principles."}
+  - {node: pre.polity.union-state, why: "Policy is made and carried out by the Union and State governments."}
+- topic: pre.economy.money-banking
+  needs:
+  - {node: pre.economy.national-income, why: "Monetary policy works on inflation and growth, so those come first."}
+- topic: pre.economy.fiscal
+  needs:
+  - {node: pre.economy.national-income, why: "Taxes, spending and deficits are judged against national income."}
+- topic: pre.economy.external
+  needs:
+  - {node: pre.economy.national-income, why: "Trade and capital flows are part of the national accounts."}
+  - {node: pre.economy.money-banking, why: "Exchange rates and reserves build on money and the central bank."}
+- topic: pre.economy.agriculture-industry
+  needs:
+  - {node: pre.economy.national-income, why: "Sectors are compared by their share in output and growth."}
+- topic: pre.economy.social
+  needs:
+  - {node: pre.economy.national-income, why: "Poverty and inclusion are discussed against income and growth."}
+- topic: pre.economy.sustainable
+  needs:
+  - {node: pre.economy.national-income, why: "Sustainable development questions what growth alone measures."}
+  - {node: pre.environment.ecology, why: "Its limits come from how natural systems work."}
+- topic: pre.environment.biodiversity
+  needs:
+  - {node: pre.environment.ecology, why: "Species matter through their place in an ecosystem."}
+- topic: pre.environment.protected
+  needs:
+  - {node: pre.environment.biodiversity, why: "Areas and programmes exist to protect particular species and habitats."}
+- topic: pre.environment.climate
+  needs:
+  - {node: pre.geography.physical, why: "Climate change is a change in the normal working of climate."}
+  - {node: pre.environment.ecology, why: "Causes and effects run through the carbon and other nutrient cycles."}
+- topic: pre.environment.pollution
+  needs:
+  - {node: pre.environment.ecology, why: "Pollutants do harm by moving through food chains and cycles."}
+- topic: pre.science.space-defence
+  needs:
+  - {node: pre.science.physics, why: "Orbits, launches and sensors rest on basic physics."}
+- topic: pre.science.biotech
+  needs:
+  - {node: pre.science.biology, why: "Biotechnology works on cells, genes and microbes."}
+
+# --- CSAT -----------------------------------------------------------------------------------------
+- topic: csat.comprehension.inference
+  needs:
+  - {node: csat.comprehension.detail, why: "An inference must rest on what the passage actually says."}
+- topic: csat.numeracy.ratio-percent
+  needs:
+  - {node: csat.numeracy.numbers, why: "Ratios and percentages use factors, fractions and divisibility."}
+- topic: csat.numeracy.time-work
+  needs:
+  - {node: csat.numeracy.ratio-percent, why: "Work and speed sums are solved with ratios."}
+- topic: csat.numeracy.counting
+  needs:
+  - {node: csat.numeracy.ratio-percent, why: "A probability is a ratio of counted cases."}
+- topic: csat.numeracy.geometry
+  needs:
+  - {node: csat.numeracy.ratio-percent, why: "Many area and volume questions compare sizes by ratio."}
+- topic: csat.data.charts
+  needs:
+  - {node: csat.numeracy.ratio-percent, why: "Reading a chart usually ends in a percentage or a ratio."}
+- topic: csat.data.sufficiency
+  needs:
+  - {node: csat.numeracy.numbers, why: "Judging whether data is enough needs firm basics about numbers."}
+
+# --- GS Paper I: art and culture ------------------------------------------------------------------
+- topic: gs1.culture.p1.temples
+  needs:
+  - {node: gs1.culture.p1.buddhist-jain, why: "Rock-cut halls and shrines help to explain the forms of later temples."}
+- topic: gs1.culture.p1.indo-islamic
+  needs:
+  - {node: gs1.culture.p1.temples, why: "The new style is described by what it added to earlier building traditions."}
+- topic: gs1.culture.p1.colonial
+  needs:
+  - {node: gs1.culture.p1.indo-islamic, why: "Some colonial buildings borrowed older Indian forms, which you must first recognise."}
+- topic: gs1.culture.p1.sculpture
+  needs:
+  - {node: gs1.culture.p1.buddhist-jain, why: "Much early sculpture belongs to Buddhist and Jain monuments."}
+- topic: gs1.culture.p1.painting
+  needs:
+  - {node: gs1.culture.p1.buddhist-jain, why: "Early murals are part of Buddhist cave monuments."}
+- topic: gs1.culture.p1.literature
+  needs:
+  - {node: gs1.culture.p1.philosophy, why: "Devotional literature makes sense with Bhakti and Sufi ideas."}
+- topic: gs1.culture.p1.heritage
+  needs:
+  - {node: gs1.culture.p1.temples, why: "Protected monuments are identified by their style."}
+  - {node: gs1.culture.p1.buddhist-jain, why: "Many heritage sites are Buddhist or Jain monuments."}
+
+# --- GS Paper I: history --------------------------------------------------------------------------
+- topic: gs1.history.p1.expansion
+  needs:
+  - {node: gs1.history.p1.decline, why: "The Company expanded against the regional states that followed Mughal decline."}
+- topic: gs1.history.p1.economic-impact
+  needs:
+  - {node: gs1.history.p1.expansion, why: "Land and trade policies followed the territory the British controlled."}
+- topic: gs1.history.p1.administration
+  needs:
+  - {node: gs1.history.p1.expansion, why: "Administration changed as a trading company became a ruler."}
+- topic: gs1.history.p1.reform
+  needs:
+  - {node: gs1.history.p1.administration, why: "Reformers engaged with colonial education, law and the press."}
+- topic: gs1.history.p1.revolts
+  needs:
+  - {node: gs1.history.p1.economic-impact, why: "Many uprisings came from land revenue and economic distress."}
+  - {node: gs1.history.p1.expansion, why: "Annexations and lost power were part of the grievances."}
+- topic: gs1.history.p2
+  needs:
+  - {node: gs1.history.p1, why: "The freedom struggle is a response to how British rule worked."}
+- topic: gs1.history.p2.early-congress
+  needs:
+  - {node: gs1.history.p1.economic-impact, why: "The economic critique of British rule was central to early nationalism."}
+  - {node: gs1.history.p1.administration, why: "Early demands were about councils, services and the press."}
+  - {node: gs1.history.p1.reform, why: "Reform movements shaped the educated public behind early nationalism."}
+- topic: gs1.history.p2.swadeshi
+  needs:
+  - {node: gs1.history.p2.early-congress, why: "Swadeshi sharpened the difference between moderates and extremists."}
+- topic: gs1.history.p2.gandhian
+  needs:
+  - {node: gs1.history.p2.early-congress, why: "Mass movements are understood against the earlier politics of petitions."}
+  - {node: gs1.history.p2.swadeshi, why: "Boycott and swadeshi were tried before the Gandhian movements."}
+- topic: gs1.history.p2.revolutionary
+  needs:
+  - {node: gs1.history.p2.swadeshi, why: "Early revolutionary groups grew in the years of the Swadeshi movement."}
+- topic: gs1.history.p2.left-labour
+  needs:
+  - {node: gs1.history.p2.gandhian, why: "Left groups are defined by how they agreed and differed with the Congress."}
+  - {node: gs1.history.p4.russian, why: "Socialist ideas spread with the Russian revolution."}
+- topic: gs1.history.p2.women-regions
+  needs:
+  - {node: gs1.history.p2.gandhian, why: "Regional and women's participation is placed within the mass movements."}
+- topic: gs1.history.p2.communal-partition
+  needs:
+  - {node: gs1.history.p1.administration, why: "Negotiations turned on the constitutional acts and representation."}
+  - {node: gs1.history.p2.gandhian, why: "The talks ran alongside the mass movements."}
+- topic: gs1.history.p2.ideas
+  needs:
+  - {node: gs1.history.p2.gandhian, why: "The leaders' ideas are best read against the movements they debated."}
+- topic: gs1.history.p3
+  needs:
+  - {node: gs1.history.p2.communal-partition, why: "Consolidation starts from the conditions left by Partition."}
+- topic: gs1.history.p3.states
+  needs:
+  - {node: gs1.history.p3.integration, why: "Reorganisation redrew the units that integration had produced."}
+- topic: gs1.history.p3.tribal-language
+  needs:
+  - {node: gs1.history.p3.states, why: "Language and regional demands are tied to how States were drawn."}
+- topic: gs1.history.p4.nationalism
+  needs:
+  - {node: gs1.history.p4.revolutions, why: "Ideas of nation and citizenship spread from the revolutions."}
+- topic: gs1.history.p4.colonial
+  needs:
+  - {node: gs1.history.p4.industrial, why: "Industry created the demand for raw materials and markets."}
+- topic: gs1.history.p4.world-wars
+  needs:
+  - {node: gs1.history.p4.nationalism, why: "Rival nation states are the background of the wars."}
+  - {node: gs1.history.p4.colonial, why: "Competition for colonies added to that rivalry."}
+- topic: gs1.history.p4.russian
+  needs:
+  - {node: gs1.history.p4.industrial, why: "Socialism is a response to industrial society."}
+  - {node: gs1.history.p4.world-wars, why: "The revolution came out of the strain of the First World War."}
+- topic: gs1.history.p4.fascism
+  needs:
+  - {node: gs1.history.p4.world-wars, why: "Fascism and Nazism grew in the crisis between the wars."}
+- topic: gs1.history.p4.cold-war
+  needs:
+  - {node: gs1.history.p4.world-wars, why: "The Cold War begins with the settlement after the Second World War."}
+  - {node: gs1.history.p4.russian, why: "It was also a contest between capitalism and communism."}
+
+# --- GS Paper I: society --------------------------------------------------------------------------
+- topic: gs1.society.p1.unity
+  needs:
+  - {node: gs1.society.p1.diversity, why: "Unity in diversity needs the kinds of diversity first."}
+- topic: gs1.society.p2.women
+  needs:
+  - {node: gs1.society.p1.family, why: "Roles and care work are shaped inside family and marriage."}
+- topic: gs1.society.p2.womens-orgs
+  needs:
+  - {node: gs1.society.p2.women, why: "Movements answer particular problems in the status of women."}
+- topic: gs1.society.p2.poverty
+  needs:
+  - {node: gs1.society.p1.caste, why: "Deprivation often follows social groups."}
+- topic: gs1.society.p2.urbanisation
+  needs:
+  - {node: gs1.society.p2.migration, why: "Cities grow partly through migration."}
+  - {node: gs1.society.p2.population, why: "Housing and services are questions of population growth."}
+- topic: gs1.society.p3.culture
+  needs:
+  - {node: gs1.society.p1, why: "To judge what globalisation changes, know the features of Indian society first."}
+- topic: gs1.society.p3.work
+  needs:
+  - {node: gs1.society.p2.migration, why: "Changes in work show up as movement of workers."}
+- topic: gs1.society.p3.groups
+  needs:
+  - {node: gs1.society.p3.work, why: "Effects on groups come largely through changes in work."}
+  - {node: gs1.society.p2.women, why: "Effects on women build on their existing roles and work."}
+- topic: gs1.society.p4.empowerment
+  needs:
+  - {node: gs1.society.p1.caste, why: "Empowerment addresses disadvantages that come from caste."}
+  - {node: gs1.society.p1.tribes, why: "Tribal communities face different problems, which come first."}
+- topic: gs1.society.p4.communalism
+  needs:
+  - {node: gs1.society.p1.diversity, why: "Communalism is a political use of religious difference."}
+  - {node: gs1.history.p2.communal-partition, why: "Its modern history runs through communal politics before Partition."}
+- topic: gs1.society.p4.regionalism
+  needs:
+  - {node: gs1.society.p1.diversity, why: "Regional identity rests on language, ethnicity and culture."}
+  - {node: gs1.history.p3.states, why: "Regional demands are linked to how States were formed."}
+- topic: gs1.society.p4.secularism
+  needs:
+  - {node: gs1.society.p1.diversity, why: "Indian secularism is a way of handling religious diversity."}
+
+# --- GS Paper I: geography ------------------------------------------------------------------------
+- topic: gs1.geography.p1.oceanography
+  needs:
+  - {node: gs1.geography.p1.climatology, why: "Winds and heating help to drive currents, temperature and salinity."}
+- topic: gs1.geography.p1.monsoon
+  needs:
+  - {node: gs1.geography.p1.climatology, why: "The monsoon is explained with pressure belts, winds and jet streams."}
+  - {node: gs1.geography.p1.oceanography, why: "El Nino and the Indian Ocean Dipole are changes in ocean temperature."}
+- topic: gs1.geography.p1.soils-vegetation
+  needs:
+  - {node: gs1.geography.p1.climatology, why: "Soil and vegetation belts follow temperature and rainfall."}
+  - {node: gs1.geography.p1.geomorphology, why: "Soils begin with the weathering of rock."}
+- topic: gs1.geography.p2
+  needs:
+  - {node: gs1.geography.p1, why: "Resources are spread according to rocks, relief and climate."}
+- topic: gs1.geography.p2.energy
+  needs:
+  - {node: gs1.geography.p1.geomorphology, why: "Fuels are found in particular kinds of rock and basins."}
+- topic: gs1.geography.p2.minerals
+  needs:
+  - {node: gs1.geography.p1.geomorphology, why: "Ores are tied to rock types and earth history."}
+- topic: gs1.geography.p2.water-land
+  needs:
+  - {node: gs1.geography.p1.climatology, why: "Water and forest resources follow rainfall."}
+- topic: gs1.geography.p2.primary
+  needs:
+  - {node: gs1.geography.p1.soils-vegetation, why: "Farming depends on soil and climatic regions."}
+  - {node: gs1.geography.p2.water-land, why: "Farming, fishing and mining use land and water resources."}
+- topic: gs1.geography.p2.secondary
+  needs:
+  - {node: gs1.geography.p2.minerals, why: "Heavy industry is often located by its raw materials."}
+  - {node: gs1.geography.p2.energy, why: "Power and fuel are classic location factors."}
+- topic: gs1.geography.p3
+  needs:
+  - {node: gs1.geography.p1, why: "Each phenomenon applies the basics of physical geography."}
+- topic: gs1.geography.p3.earthquakes
+  needs:
+  - {node: gs1.geography.p1.geomorphology, why: "Earthquakes and tsunami are explained by plate movements."}
+- topic: gs1.geography.p3.volcanoes
+  needs:
+  - {node: gs1.geography.p1.geomorphology, why: "Volcanoes are spread along plate boundaries and hotspots."}
+- topic: gs1.geography.p3.cyclones
+  needs:
+  - {node: gs1.geography.p1.climatology, why: "Cyclones are pressure and wind systems."}
+  - {node: gs1.geography.p1.oceanography, why: "Tropical cyclones draw their energy from warm seas."}
+- topic: gs1.geography.p3.ice-water
+  needs:
+  - {node: gs1.geography.p1.geomorphology, why: "Ice, rivers and coasts are agents that shape land."}
+  - {node: gs1.geography.p1.climatology, why: "Glaciers and lakes respond to temperature and precipitation."}
+- topic: gs1.geography.p3.flora-fauna
+  needs:
+  - {node: gs1.geography.p1.soils-vegetation, why: "Changes are measured against the natural vegetation of a region."}
+
+# --- GS Paper II: polity --------------------------------------------------------------------------
+- topic: gs2.polity.p1.preamble
+  needs:
+  - {node: gs2.polity.p1.underpinnings, why: "The features make sense with the history of how the Constitution was made."}
+- topic: gs2.polity.p1.rights
+  needs:
+  - {node: gs2.polity.p1.preamble, why: "Fundamental Rights carry out the ideals of the Preamble."}
+- topic: gs2.polity.p1.directive-duties
+  needs:
+  - {node: gs2.polity.p1.rights, why: "Directive Principles are usually compared with Fundamental Rights."}
+  - {node: gs2.polity.p1.preamble, why: "They spell out the social and economic aims of the Preamble."}
+- topic: gs2.polity.p1.amendments
+  needs:
+  - {node: gs2.polity.p1.preamble, why: "To see what an amendment changed, know the original features first."}
+- topic: gs2.polity.p1.basic-structure
+  needs:
+  - {node: gs2.polity.p1.amendments, why: "The doctrine is a limit on the power to amend."}
+  - {node: gs2.polity.p1.rights, why: "The landmark cases grew out of conflicts over Fundamental Rights."}
+- topic: gs2.polity.p2
+  needs:
+  - {node: gs2.polity.p1.preamble, why: "Federalism is one of the main features of the Constitution."}
+- topic: gs2.polity.p2.fiscal
+  needs:
+  - {node: gs2.polity.p2.federal, why: "Sharing money follows the sharing of powers."}
+- topic: gs2.polity.p2.disputes
+  needs:
+  - {node: gs2.polity.p2.federal, why: "Disputes arise over how powers are divided."}
+- topic: gs2.polity.p2.special
+  needs:
+  - {node: gs2.polity.p2.federal, why: "Special provisions are exceptions to the general Centre-State scheme."}
+- topic: gs2.polity.p2.panchayats
+  needs:
+  - {node: gs2.polity.p2.federal, why: "Devolution carries the sharing of powers below the State."}
+- topic: gs2.polity.p2.urban-local
+  needs:
+  - {node: gs2.polity.p2.panchayats, why: "Urban bodies use the same idea of devolution as Panchayats."}
+- topic: gs2.polity.p3.separation
+  needs:
+  - {node: gs2.polity.p5.structure, why: "To separate powers, first know the legislature."}
+  - {node: gs2.polity.p6.executive, why: "Checks and balances depend on how the executive is formed."}
+  - {node: gs2.polity.p6.judiciary, why: "The courts are the third organ in the scheme."}
+- topic: gs2.polity.p3.review
+  needs:
+  - {node: gs2.polity.p6.judiciary, why: "Review is a power of the higher courts."}
+  - {node: gs2.polity.p1.rights, why: "Laws are often tested against Fundamental Rights."}
+  - {node: gs2.polity.p3.separation, why: "Activism and overreach are judged by the separation of powers."}
+- topic: gs2.polity.p3.adr
+  needs:
+  - {node: gs2.polity.p6.judiciary, why: "Alternative methods exist beside the ordinary courts."}
+- topic: gs2.polity.p3.tribunals
+  needs:
+  - {node: gs2.polity.p6.judiciary, why: "Tribunals are explained by how they differ from courts."}
+- topic: gs2.polity.p4
+  needs:
+  - {node: gs2.polity.p1.preamble, why: "A comparison needs the Indian features first."}
+- topic: gs2.polity.p4.us-uk
+  needs:
+  - {node: gs2.polity.p1.preamble, why: "A comparison needs the Indian features first."}
+  - {node: gs2.polity.p3.separation, why: "The main contrast is between presidential and parliamentary systems."}
+- topic: gs2.polity.p4.others
+  needs:
+  - {node: gs2.polity.p1.preamble, why: "A comparison needs the Indian features first."}
+  - {node: gs2.polity.p2.federal, why: "Federal arrangements are a common point of comparison."}
+- topic: gs2.polity.p5
+  needs:
+  - {node: gs2.polity.p1.preamble, why: "Parliamentary government is one of the main features of the Constitution."}
+- topic: gs2.polity.p5.structure
+  needs:
+  - {node: gs2.polity.p1.preamble, why: "Parliamentary government is one of the main features of the Constitution."}
+- topic: gs2.polity.p5.business
+  needs:
+  - {node: gs2.polity.p5.structure, why: "How a bill or motion moves depends on what each House is and can do."}
+  - {node: gs2.polity.p6.executive, why: "Ministers bring most government business and answer for it."}
+- topic: gs2.polity.p5.committees
+  needs:
+  - {node: gs2.polity.p5.structure, why: "Committees are formed from the members of the Houses."}
+  - {node: gs2.polity.p5.business, why: "Committees examine bills, the budget and spending."}
+- topic: gs2.polity.p5.privileges
+  needs:
+  - {node: gs2.polity.p5.structure, why: "Privileges belong to the Houses, their members and committees."}
+- topic: gs2.polity.p5.issues
+  needs:
+  - {node: gs2.polity.p5.structure, why: "The Speaker and the members are the main actors in these issues."}
+  - {node: gs2.polity.p5.business, why: "Disruption matters because of the business it holds up."}
+- topic: gs2.polity.p6.executive
+  needs:
+  - {node: gs2.polity.p5.structure, why: "The Council of Ministers is answerable to the elected House."}
+- topic: gs2.polity.p6.ministries
+  needs:
+  - {node: gs2.polity.p6.executive, why: "Ministries work under the Council of Ministers."}
+- topic: gs2.polity.p6.judiciary
+  needs:
+  - {node: gs2.polity.p1.preamble, why: "An independent judiciary is one of the main features of the Constitution."}
+- topic: gs2.polity.p6.judicial-reform
+  needs:
+  - {node: gs2.polity.p6.judiciary, why: "Reform proposals assume you know the present court structure."}
+- topic: gs2.polity.p6.pressure-groups
+  needs:
+  - {node: gs2.polity.p6.executive, why: "Pressure groups try to influence those who make policy."}
+- topic: gs2.polity.p7
+  needs:
+  - {node: gs2.polity.p5.structure, why: "Election law decides who sits in the Houses."}
+- topic: gs2.polity.p7.rpa-1951
+  needs:
+  - {node: gs2.polity.p7.rpa-1950, why: "Seats and rolls come before the rules for conducting elections."}
+  - {node: gs2.polity.p5.structure, why: "Qualification and disqualification concern membership of the Houses."}
+- topic: gs2.polity.p7.reforms
+  needs:
+  - {node: gs2.polity.p7.rpa-1951, why: "Reforms propose changes to the present election law."}
+  - {node: gs2.polity.p8.eci, why: "The Election Commission applies the model code and suggests reforms."}
+- topic: gs2.polity.p8
+  needs:
+  - {node: gs2.polity.p6.executive, why: "Appointments and independence are seen in relation to the executive."}
+- topic: gs2.polity.p8.eci
+  needs:
+  - {node: gs2.polity.p5.structure, why: "The Commission runs elections to Parliament and State legislatures."}
+- topic: gs2.polity.p8.cag
+  needs:
+  - {node: gs2.polity.p5.committees, why: "Audit reports are examined through parliamentary committees."}
+- topic: gs2.polity.p8.upsc-fc
+  needs:
+  - {node: gs2.polity.p2.federal, why: "The Finance Commission is part of Centre-State relations."}
+- topic: gs2.polity.p8.group-commissions
+  needs:
+  - {node: gs2.polity.p1.rights, why: "These commissions watch over constitutional safeguards."}
+- topic: gs2.polity.p9
+  needs:
+  - {node: gs2.polity.p8, why: "Statutory bodies are understood by how they differ from constitutional ones."}
+- topic: gs2.polity.p9.regulatory
+  needs:
+  - {node: gs2.polity.p9.statutory, why: "Most regulators are statutory bodies with special powers."}
+- topic: gs2.polity.p9.quasi-judicial
+  needs:
+  - {node: gs2.polity.p6.judiciary, why: "Quasi-judicial means acting partly like a court."}
+  - {node: gs2.polity.p3.tribunals, why: "Tribunals are the clearest example of such bodies."}
+
+# --- GS Paper II: governance, social justice, international relations -----------------------------
+- topic: gs2.governance.p1.implementation
+  needs:
+  - {node: gs2.governance.p1.design, why: "A gap in delivery is measured against what was designed."}
+- topic: gs2.governance.p1.schemes
+  needs:
+  - {node: gs2.governance.p1.design, why: "Schemes are examples of targeting and design choices."}
+  - {node: gs2.governance.p1.implementation, why: "Transfers and social audits answer delivery problems."}
+- topic: gs2.governance.p2.stakeholders
+  needs:
+  - {node: gs2.governance.p2.ngos, why: "Donors and companies often work through voluntary organisations."}
+- topic: gs2.governance.p3.rti
+  needs:
+  - {node: gs2.polity.p1.rights, why: "The right to information is tied to the freedom of speech and expression."}
+- topic: gs2.governance.p3.accountability
+  needs:
+  - {node: gs2.governance.p3.rti, why: "Officials can be held to account only when information is open."}
+  - {node: gs2.polity.p8.cag, why: "Public audit is a main tool of financial accountability."}
+- topic: gs2.governance.p3.e-governance
+  needs:
+  - {node: gs2.governance.p1.implementation, why: "Digital tools are judged by the delivery gaps they close."}
+- topic: gs2.governance.p3.charters
+  needs:
+  - {node: gs2.governance.p3.accountability, why: "A charter is one way to make service providers answerable."}
+- topic: gs2.governance.p4.role
+  needs:
+  - {node: gs2.polity.p6.executive, why: "Civil servants work under the political executive."}
+- topic: gs2.governance.p4.reforms
+  needs:
+  - {node: gs2.governance.p4.role, why: "Reforms are argued from what the services are meant to do."}
+- topic: gs2.socialjustice.p1.sc-st
+  needs:
+  - {node: gs2.polity.p1.rights, why: "These laws build on constitutional safeguards and equality."}
+  - {node: gs1.society.p1.caste, why: "The schemes answer problems that come from caste."}
+- topic: gs2.socialjustice.p1.women-children
+  needs:
+  - {node: gs2.polity.p1.rights, why: "Special provisions rest on equality and related rights."}
+- topic: gs2.socialjustice.p1.elderly-disabled
+  needs:
+  - {node: gs2.polity.p1.directive-duties, why: "State support for these groups follows the Directive Principles."}
+- topic: gs2.socialjustice.p1.minorities-workers
+  needs:
+  - {node: gs2.polity.p1.rights, why: "Minority protection starts from Fundamental Rights."}
+  - {node: gs2.polity.p1.directive-duties, why: "Workers' welfare is an aim of the Directive Principles."}
+- topic: gs2.socialjustice.p1.performance
+  needs:
+  - {node: gs2.governance.p1.implementation, why: "Performance is judged by delivery and its gaps."}
+- topic: gs2.socialjustice.p2.health
+  needs:
+  - {node: gs2.polity.p2.federal, why: "Responsibility for health is shared between the Centre and the States."}
+- topic: gs2.socialjustice.p2.education
+  needs:
+  - {node: gs2.polity.p1.rights, why: "School education is also a question of rights."}
+  - {node: gs2.polity.p2.federal, why: "Responsibility for education is shared between the Centre and the States."}
+- topic: gs2.socialjustice.p2.human-resources
+  needs:
+  - {node: gs2.socialjustice.p2.education, why: "Skills build on schooling and learning outcomes."}
+- topic: gs2.socialjustice.p3.hunger
+  needs:
+  - {node: gs2.socialjustice.p3.poverty, why: "Hunger is closely linked to poverty and how it is measured."}
+- topic: gs2.ir.p1.pakistan-afghanistan
+  needs:
+  - {node: gs2.ir.p1.policy, why: "Each relationship sits inside the wider neighbourhood policy."}
+  - {node: gs1.history.p2.communal-partition, why: "Relations with Pakistan begin with Partition."}
+- topic: gs2.ir.p1.china
+  needs:
+  - {node: gs2.ir.p1.policy, why: "Each relationship sits inside the wider neighbourhood policy."}
+- topic: gs2.ir.p1.nepal-bhutan
+  needs:
+  - {node: gs2.ir.p1.policy, why: "Each relationship sits inside the wider neighbourhood policy."}
+- topic: gs2.ir.p1.bangladesh-myanmar
+  needs:
+  - {node: gs2.ir.p1.policy, why: "Each relationship sits inside the wider neighbourhood policy."}
+- topic: gs2.ir.p1.island-neighbours
+  needs:
+  - {node: gs2.ir.p1.policy, why: "Each relationship sits inside the wider neighbourhood policy."}
+- topic: gs2.ir.p2.regional
+  needs:
+  - {node: gs2.ir.p1.policy, why: "Regional groupings are one arm of neighbourhood policy."}
+- topic: gs2.ir.p2.global
+  needs:
+  - {node: gs2.ir.p2.bilateral, why: "Positions in a grouping reflect ties with its main members."}
+- topic: gs2.ir.p2.agreements
+  needs:
+  - {node: gs2.ir.p2.bilateral, why: "Agreements grow out of the wider relationship."}
+  - {node: gs2.ir.p4.trade, why: "Trade agreements are read against the world trade rules."}
+- topic: gs2.ir.p3.developed
+  needs:
+  - {node: gs2.ir.p2.bilateral, why: "The effect on India depends on the relationship with that country."}
+- topic: gs2.ir.p4.finance
+  needs:
+  - {node: gs3.economy.p1.external, why: "Their lending and mandate concern balance of payments and development finance."}
+- topic: gs2.ir.p4.trade
+  needs:
+  - {node: gs3.economy.p1.external, why: "Trade rules make sense once foreign trade basics are clear."}
+- topic: gs2.ir.p4.agencies
+  needs:
+  - {node: gs2.ir.p4.un, why: "Many specialised agencies belong to the United Nations system."}
+
+# --- GS Paper III: economy ------------------------------------------------------------------------
+- topic: gs3.economy.p1.planning
+  needs:
+  - {node: gs3.economy.p1.national-income, why: "Plans set targets for growth and development."}
+- topic: gs3.economy.p1.resources
+  needs:
+  - {node: gs3.economy.p1.national-income, why: "Savings, investment and taxes are measured against income."}
+- topic: gs3.economy.p1.money-banking
+  needs:
+  - {node: gs3.economy.p1.national-income, why: "Monetary policy tries to steer growth and inflation."}
+- topic: gs3.economy.p1.employment
+  needs:
+  - {node: gs3.economy.p1.national-income, why: "Jobless growth and similar debates start from what growth measures."}
+- topic: gs3.economy.p1.external
+  needs:
+  - {node: gs3.economy.p1.national-income, why: "Trade is part of the national accounts."}
+  - {node: gs3.economy.p1.money-banking, why: "Exchange rates and reserves build on money and the central bank."}
+- topic: gs3.economy.p2
+  needs:
+  - {node: gs3.economy.p1.national-income, why: "Inclusive growth asks how income growth is shared."}
+- topic: gs3.economy.p2.inclusion
+  needs:
+  - {node: gs3.economy.p2.inequality, why: "Inclusion is measured by the gaps that remain."}
+  - {node: gs3.economy.p1.national-income, why: "Inclusive growth asks how income growth is shared."}
+- topic: gs3.economy.p2.financial-inclusion
+  needs:
+  - {node: gs3.economy.p1.money-banking, why: "Access to credit depends on how banks work."}
+- topic: gs3.economy.p3.process
+  needs:
+  - {node: gs2.polity.p5.business, why: "The budget goes through Parliament in fixed stages."}
+- topic: gs3.economy.p3.deficits
+  needs:
+  - {node: gs3.economy.p1.national-income, why: "Deficits and debt are judged against national income."}
+- topic: gs3.economy.p3.fiscal-policy
+  needs:
+  - {node: gs3.economy.p3.deficits, why: "Fiscal rules set limits on deficits and debt."}
+  - {node: gs3.economy.p3.process, why: "Subsidies and tax changes are made through the budget."}
+- topic: gs3.economy.p4.industrial-policy
+  needs:
+  - {node: gs3.economy.p1.planning, why: "Early industrial policy was part of planning."}
+- topic: gs3.economy.p4.reforms
+  needs:
+  - {node: gs3.economy.p1.external, why: "The reforms of 1991 followed a balance of payments crisis."}
+  - {node: gs3.economy.p4.industrial-policy, why: "Liberalisation is defined by the controls it removed."}
+- topic: gs3.economy.p4.manufacturing
+  needs:
+  - {node: gs3.economy.p4.industrial-policy, why: "Growth of industry is explained by the policies around it."}
+  - {node: gs3.economy.p4.reforms, why: "The reforms changed the competition that firms face."}
+- topic: gs3.economy.p6
+  needs:
+  - {node: gs3.economy.p1.resources, why: "Investment models are ways to raise and share investment."}
+- topic: gs3.economy.p6.financing
+  needs:
+  - {node: gs3.economy.p6.ppp, why: "Financing depends on who carries which risk in a project."}
+  - {node: gs3.economy.p1.resources, why: "Trusts and monetisation draw on savings and capital markets."}
+
+# --- GS Paper III: agriculture --------------------------------------------------------------------
+- topic: gs3.agriculture.p1.cropping
+  needs:
+  - {node: gs1.geography.p1.soils-vegetation, why: "What grows where follows soil and climate."}
+  - {node: gs1.geography.p1.monsoon, why: "Crop seasons in India are tied to the monsoon."}
+- topic: gs3.agriculture.p1.irrigation
+  needs:
+  - {node: gs3.agriculture.p1.cropping, why: "Water needs depend on the crop and its season."}
+- topic: gs3.agriculture.p1.marketing
+  needs:
+  - {node: gs3.agriculture.p1.storage, why: "A farmer's choice of when and where to sell depends on storage and transport."}
+- topic: gs3.agriculture.p1.e-technology
+  needs:
+  - {node: gs3.agriculture.p1.marketing, why: "Many digital tools are about prices and markets."}
+- topic: gs3.agriculture.p2.subsidies
+  needs:
+  - {node: gs3.economy.p3.deficits, why: "Subsidies are part of government expenditure."}
+- topic: gs3.agriculture.p2.msp
+  needs:
+  - {node: gs3.agriculture.p1.marketing, why: "A support price matters because of how farm markets work."}
+- topic: gs3.agriculture.p2.pds
+  needs:
+  - {node: gs3.agriculture.p2.msp, why: "Grain for public distribution comes from procurement."}
+- topic: gs3.agriculture.p2.buffer
+  needs:
+  - {node: gs3.agriculture.p2.msp, why: "Buffer stocks are filled through procurement."}
+  - {node: gs3.agriculture.p2.pds, why: "Stocks are released largely through public distribution."}
+- topic: gs3.agriculture.p3.scope
+  needs:
+  - {node: gs3.agriculture.p1.marketing, why: "Processing begins with how produce is collected and sold."}
+- topic: gs3.agriculture.p3.supply-chain
+  needs:
+  - {node: gs3.agriculture.p1.storage, why: "Storage and transport are the core of the chain."}
+  - {node: gs3.agriculture.p3.scope, why: "Know what the industry does before its upstream and downstream links."}
+- topic: gs3.agriculture.p4.phases
+  needs:
+  - {node: gs1.history.p1.economic-impact, why: "Land reform dealt with tenures left by colonial land settlements."}
+- topic: gs3.agriculture.p4.records
+  needs:
+  - {node: gs3.agriculture.p4.phases, why: "Records and leasing are the later part of the land reform story."}
+
+# --- GS Paper III: science, environment, disaster, security ---------------------------------------
+- topic: gs3.scitech.p2.indigenisation
+  needs:
+  - {node: gs3.scitech.p2.policy, why: "Building technology at home depends on research policy and funding."}
+- topic: gs3.scitech.p3.robotics-nano
+  needs:
+  - {node: gs3.scitech.p3.it-ai, why: "Robots and drones depend on computing and artificial intelligence."}
+- topic: gs3.scitech.p3.biotech
+  needs:
+  - {node: gs3.scitech.p1.health-tech, why: "Its main uses build on basics of disease, vaccines and medicine."}
+- topic: gs3.scitech.p3.ipr
+  needs:
+  - {node: gs3.scitech.p2.policy, why: "Intellectual property is one tool of innovation policy."}
+- topic: gs3.environment.p1.degradation
+  needs:
+  - {node: gs3.environment.p1.conservation, why: "Loss of forests and wetlands matters for the life they support."}
+- topic: gs3.environment.p1.eia
+  needs:
+  - {node: gs3.environment.p1.pollution, why: "An assessment looks for pollution a project may cause."}
+  - {node: gs3.environment.p1.degradation, why: "It also looks at damage to land, forest and water."}
+- topic: gs3.environment.p1.climate
+  needs:
+  - {node: gs1.geography.p1.climatology, why: "Climate change is a change in the normal working of the atmosphere."}
+  - {node: gs3.environment.p1.pollution, why: "Emissions are the link between pollution and warming."}
+- topic: gs3.environment.p1.laws
+  needs:
+  - {node: gs3.environment.p1.conservation, why: "One group of laws protects species and forests."}
+  - {node: gs3.environment.p1.pollution, why: "Another group controls pollution."}
+- topic: gs3.disaster.p1.types
+  needs:
+  - {node: gs1.geography.p3, why: "Natural hazards are explained in physical geography."}
+- topic: gs3.disaster.p1.cycle
+  needs:
+  - {node: gs3.disaster.p1.types, why: "Preparedness and response differ by hazard and vulnerability."}
+- topic: gs3.disaster.p1.institutions
+  needs:
+  - {node: gs3.disaster.p1.cycle, why: "Each authority has a role in a stage of the cycle."}
+- topic: gs3.security.p1.left-wing
+  needs:
+  - {node: gs3.security.p1.radicalisation, why: "Alienation and development deficits are the common background."}
+- topic: gs3.security.p1.northeast
+  needs:
+  - {node: gs1.history.p3.tribal-language, why: "Insurgencies have roots in tribal and regional consolidation."}
+  - {node: gs3.security.p1.radicalisation, why: "Alienation and development deficits are the common background."}
+- topic: gs3.security.p2.non-state
+  needs:
+  - {node: gs3.security.p2.state-actors, why: "Some non-state groups are part of proxy war."}
+- topic: gs3.security.p3.networks
+  needs:
+  - {node: gs3.security.p3.cyber, why: "Network threats need the basics of cyber security."}
+- topic: gs3.security.p3.media
+  needs:
+  - {node: gs3.security.p3.networks, why: "Disinformation travels through communication networks."}
+- topic: gs3.security.p3.money-laundering
+  needs:
+  - {node: gs3.security.p4.organised-crime, why: "Laundering hides the proceeds of crime."}
+  - {node: gs3.security.p2.non-state, why: "Terror finance concerns how these groups are funded."}
+- topic: gs3.security.p4.borders
+  needs:
+  - {node: gs3.security.p2.state-actors, why: "Border management answers threats from across the border."}
+- topic: gs3.security.p4.organised-crime
+  needs:
+  - {node: gs3.security.p4.borders, why: "Trafficking routes depend on how borders are managed."}
+- topic: gs3.security.p5.legal
+  needs:
+  - {node: gs3.security.p5.armed-police, why: "Coordination needs the mandate of each force first."}
+  - {node: gs3.security.p5.agencies, why: "Coordination also involves intelligence and investigation agencies."}
+
+# --- GS Paper IV ----------------------------------------------------------------------------------
+- topic: gs4.ethics.p2.dimensions
+  needs:
+  - {node: gs4.ethics.p2.essence, why: "The branches of ethics divide up the basic idea."}
+- topic: gs4.ethics.p2.relationships
+  needs:
+  - {node: gs4.ethics.p2.essence, why: "Private and public ethics apply the same basic idea."}
+- topic: gs4.ethics.p2.values
+  needs:
+  - {node: gs4.ethics.p2.essence, why: "Know what values and ethics are before how they are learned."}
+- topic: gs4.ethics.p3.behaviour
+  needs:
+  - {node: gs4.ethics.p3.structure, why: "The link with behaviour uses the parts of an attitude."}
+- topic: gs4.ethics.p3.moral-political
+  needs:
+  - {node: gs4.ethics.p3.structure, why: "Moral and political attitudes are special cases of attitude."}
+- topic: gs4.ethics.p3.persuasion
+  needs:
+  - {node: gs4.ethics.p3.structure, why: "Persuasion means changing an attitude."}
+- topic: gs4.ethics.p4.objectivity
+  needs:
+  - {node: gs4.ethics.p4.integrity, why: "Objectivity rests on impartiality."}
+- topic: gs4.ethics.p5.application
+  needs:
+  - {node: gs4.ethics.p5.concepts, why: "An application needs the components first."}
+- topic: gs4.ethics.p6.theories
+  needs:
+  - {node: gs4.ethics.p2.dimensions, why: "These approaches belong to normative ethics."}
+- topic: gs4.ethics.p6.western
+  needs:
+  - {node: gs4.ethics.p6.theories, why: "Thinkers are easier to place once you know the approaches."}
+- topic: gs4.ethics.p7.status
+  needs:
+  - {node: gs4.ethics.p4.integrity, why: "Public service values start from integrity and impartiality."}
+- topic: gs4.ethics.p7.dilemmas
+  needs:
+  - {node: gs4.ethics.p7.sources, why: "A dilemma often sets rules against conscience."}
+  - {node: gs4.ethics.p6.theories, why: "The approaches give reasons for choosing."}
+- topic: gs4.ethics.p7.accountability
+  needs:
+  - {node: gs4.ethics.p7.status, why: "Accountability is asked for against public service values."}
+- topic: gs4.ethics.p7.corporate
+  needs:
+  - {node: gs4.ethics.p7.accountability, why: "Corporate governance applies accountability to companies."}
+- topic: gs4.ethics.p7.international
+  needs:
+  - {node: gs4.ethics.p6.theories, why: "Arguments about aid and duties between states use these approaches."}
+- topic: gs4.ethics.p8.public-service
+  needs:
+  - {node: gs4.ethics.p4.integrity, why: "Probity is integrity in public office."}
+- topic: gs4.ethics.p8.transparency
+  needs:
+  - {node: gs4.ethics.p7.accountability, why: "Openness serves accountability."}
+- topic: gs4.ethics.p8.codes
+  needs:
+  - {node: gs4.ethics.p8.public-service, why: "Codes put the idea of public service into rules."}
+- topic: gs4.ethics.p8.funds
+  needs:
+  - {node: gs4.ethics.p7.accountability, why: "Use of public money is a test of accountability."}
+- topic: gs4.ethics.p8.corruption
+  needs:
+  - {node: gs4.ethics.p8.public-service, why: "Corruption is a failure of probity."}
+  - {node: gs4.ethics.p8.codes, why: "Codes are one of the answers to corruption."}
+- topic: gs4.ethics.p9
+  needs:
+  - {node: gs4.ethics.p7.dilemmas, why: "Most cases are built around a dilemma."}
+- topic: gs4.ethics.p9.method
+  needs:
+  - {node: gs4.ethics.p7.dilemmas, why: "Most cases are built around a dilemma."}
+  - {node: gs4.ethics.p6.theories, why: "Options are justified with ethical approaches."}
+- topic: gs4.ethics.p9.administrative
+  needs:
+  - {node: gs4.ethics.p9.method, why: "Every case uses the same steps."}
+  - {node: gs4.ethics.p4.integrity, why: "Administrative cases test civil service values."}
+- topic: gs4.ethics.p9.personal-corporate
+  needs:
+  - {node: gs4.ethics.p9.method, why: "Every case uses the same steps."}
+
+# --- Sociology optional (light) -------------------------------------------------------------------
+- topic: soc1.s1.a.early-thinkers
+  needs:
+  - {node: soc1.s1.a.enlightenment, why: "Early sociology responded to these changes in Europe."}
+- topic: soc1.s2.c.positivism
+  needs:
+  - {node: soc1.s2.a.method, why: "Positivism takes the scientific method as its model."}
+  - {node: soc1.s1.a.early-thinkers, why: "The idea begins with the early thinkers."}
+- topic: soc1.s2.c.critique
+  needs:
+  - {node: soc1.s2.c.positivism, why: "A critique needs the position it answers."}
+- topic: soc1.s2.e
+  needs:
+  - {node: soc1.s2.c.critique, why: "Non-positivist methods start from the critique of positivism."}
+- topic: soc1.s2.e.verstehen
+  needs:
+  - {node: soc1.s2.e.interpretive, why: "Verstehen is the method of interpretive sociology."}
+- topic: soc1.s2.d.value-relevance
+  needs:
+  - {node: soc1.s2.d.value-neutrality, why: "The two ideas are defined against each other."}
+- topic: soc1.s3.a.mixed
+  needs:
+  - {node: soc1.s3.a.quantitative, why: "Mixed methods combine this kind of method with the other."}
+  - {node: soc1.s3.a.qualitative, why: "Mixed methods combine this kind of method with the other."}
+- topic: soc1.s3.c.hypothesis
+  needs:
+  - {node: soc1.s3.c.variables, why: "A hypothesis states a relation between variables."}
+- topic: soc1.s4.a.mode-of-production
+  needs:
+  - {node: soc1.s4.a.historical-materialism, why: "It is the main unit in Marx's view of history."}
+- topic: soc1.s4.a.class-struggle
+  needs:
+  - {node: soc1.s4.a.mode-of-production, why: "Classes are defined by their place in production."}
+- topic: soc1.s4.a.alienation
+  needs:
+  - {node: soc1.s4.a.mode-of-production, why: "Alienation describes work under a particular mode of production."}
+- topic: soc1.s4.a.base-superstructure
+  needs:
+  - {node: soc1.s4.a.historical-materialism, why: "The pair expresses how material life shapes ideas."}
+- topic: soc1.s4.b.collective-conscience
+  needs:
+  - {node: soc1.s4.b.social-fact, why: "It is one of Durkheim's main social facts."}
+- topic: soc1.s4.b.solidarity
+  needs:
+  - {node: soc1.s4.b.division-of-labour, why: "The two solidarities follow from the division of labour."}
+  - {node: soc1.s4.b.collective-conscience, why: "They differ in the strength of the collective conscience."}
+- topic: soc1.s4.b.suicide
+  needs:
+  - {node: soc1.s4.b.social-fact, why: "The study shows how to explain by social facts."}
+- topic: soc1.s4.c.authority
+  needs:
+  - {node: soc1.s4.c.ideal-type, why: "The three types of authority are ideal types."}
+- topic: soc1.s4.c.bureaucracy
+  needs:
+  - {node: soc1.s4.c.authority, why: "Bureaucracy is the form of legal-rational authority."}
+  - {node: soc1.s4.c.ideal-type, why: "Weber's bureaucracy is an ideal type."}
+- topic: soc1.s4.c.protestant-ethic
+  needs:
+  - {node: soc1.s4.c.social-action, why: "The argument links belief to the meaning of action."}
+- topic: soc1.s4.c.rationalisation
+  needs:
+  - {node: soc1.s4.c.social-action, why: "It is the spread of one type of social action."}
+- topic: soc1.s4.d.social-system
+  needs:
+  - {node: soc1.s2.b.functionalism, why: "Parsons builds on the functionalist tradition."}
+- topic: soc1.s4.d.agil
+  needs:
+  - {node: soc1.s4.d.social-system, why: "The prerequisites are those of a social system."}
+- topic: soc1.s4.d.pattern-variables
+  needs:
+  - {node: soc1.s4.d.social-system, why: "They describe choices of action within a social system."}
+- topic: soc1.s4.e.functions
+  needs:
+  - {node: soc1.s2.b.functionalism, why: "Merton refines functional analysis."}
+- topic: soc1.s4.e.strain
+  needs:
+  - {node: soc1.s4.b.suicide, why: "Merton takes up Durkheim's idea of anomie."}
+- topic: soc1.s5.b.functionalist
+  needs:
+  - {node: soc1.s2.b.functionalism, why: "It applies functionalism to inequality."}
+- topic: soc1.s5.b.marxist
+  needs:
+  - {node: soc1.s4.a.class-struggle, why: "It applies Marx's idea of class."}
+- topic: soc1.s5.b.davis-moore
+  needs:
+  - {node: soc1.s5.b.functionalist, why: "Their argument is a functionalist theory of stratification."}
+- topic: soc1.s5.c.class-status
+  needs:
+  - {node: soc1.s5.b.weberian, why: "The difference between class and status comes from Weber."}
+- topic: soc1.s5.d.types
+  needs:
+  - {node: soc1.s5.d.systems, why: "How much people can move depends on how open the system is."}
+- topic: soc1.s6.a.industrial
+  needs:
+  - {node: soc1.s4.a.alienation, why: "Work under capitalism is often discussed through alienation."}
+- topic: soc1.s7.a.hegemony
+  needs:
+  - {node: soc1.s4.a.base-superstructure, why: "Hegemony develops the Marxist view of ideas and power."}
+- topic: soc1.s7.a.power-authority
+  needs:
+  - {node: soc1.s4.c.authority, why: "The distinction draws on Weber's types of authority."}
+- topic: soc1.s7.b.power-elite
+  needs:
+  - {node: soc1.s7.a.theories, why: "The power elite is one answer among the theories of power."}
+- topic: soc1.s8.a.durkheim
+  needs:
+  - {node: soc1.s4.b.sacred-profane, why: "Durkheim defines religion by this distinction."}
+- topic: soc1.s8.a.marx
+  needs:
+  - {node: soc1.s4.a.base-superstructure, why: "Marx treats religion as part of the superstructure."}
+- topic: soc1.s8.a.weber
+  needs:
+  - {node: soc1.s4.c.protestant-ethic, why: "This is Weber's main case of religion and social change."}
+- topic: soc1.s8.c.secularisation
+  needs:
+  - {node: soc1.s4.c.rationalisation, why: "Secularisation is often explained by rationalisation."}
+- topic: soc1.s8.c.fundamentalism
+  needs:
+  - {node: soc1.s8.c.secularisation, why: "It is often read as a reaction to secular, modern life."}
+- topic: soc1.s9.c.alliance
+  needs:
+  - {node: soc1.s9.c.descent, why: "Alliance theory is set against descent theory."}
+- topic: soc1.s10.a.functional-conflict
+  needs:
+  - {node: soc1.s2.b.functionalism, why: "One side of the debate is functionalist."}
+  - {node: soc1.s2.b.conflict, why: "The other side is the conflict tradition."}
+- topic: soc1.s10.b.dependency
+  needs:
+  - {node: soc1.s10.b.modernisation, why: "Dependency theory is a critique of modernisation theory."}
+- topic: soc1.s10.b.world-system
+  needs:
+  - {node: soc1.s10.b.dependency, why: "World-system theory extends the dependency argument."}
+- topic: soc2.a.i.b
+  needs:
+  - {node: soc1.s2.b.functionalism, why: "Srinivas works within structural functionalism."}
+- topic: soc2.a.i.c
+  needs:
+  - {node: soc1.s4.a.historical-materialism, why: "Desai applies a Marxist reading of history."}
+- topic: soc2.b.iv.a
+  needs:
+  - {node: soc2.b.i.b, why: "Agrarian classes follow from land tenure."}
+- topic: soc2.c.ii.c
+  needs:
+  - {node: soc1.s4.a.mode-of-production, why: "The debate uses this Marxist concept."}
+  - {node: soc2.b.i.b, why: "It is about changes in the agrarian structure."}
+- topic: soc2.c.iv.d
+  needs:
+  - {node: soc1.s8.c.secularisation, why: "The Indian debate starts from the general idea."}
+- topic: soc2.c.v.c
+  needs:
+  - {node: soc2.b.ii, why: "These movements challenge the caste system."}

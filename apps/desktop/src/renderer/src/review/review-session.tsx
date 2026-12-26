@@ -12,6 +12,7 @@ import {
   type ReviewAnswer
 } from '../api/client'
 import { Button } from '../components/ui/button'
+import { WeakFoundation } from '../foundations/weak-foundation'
 import { useLocale } from '../i18n/locale-context'
 
 type Phase = 'loading' | 'error' | 'empty' | 'question' | 'rate' | 'done'
@@ -342,6 +343,7 @@ export function ReviewSession({
                   “{reveal.source_quote}”
                 </blockquote>
               )}
+              {!reveal.correct && <WeakFoundation source="review" id={card.question_id} />}
               {saving && (
                 <p lang={locale} role="status">
                   {t('savingRating')}
