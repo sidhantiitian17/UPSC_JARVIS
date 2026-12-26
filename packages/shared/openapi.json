@@ -270,6 +270,48 @@
         "title": "AddedNode",
         "type": "object"
       },
+      "AfterMockOut": {
+        "additionalProperties": false,
+        "properties": {
+          "finished_at": {
+            "format": "date-time",
+            "title": "Finished At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "mini",
+              "full"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/TopicOut"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "finished_at",
+          "topics"
+        ],
+        "title": "AfterMockOut",
+        "type": "object"
+      },
       "AgentLogOut": {
         "properties": {
           "action": {
@@ -364,6 +406,13 @@
             "title": "Daily Hours",
             "type": "integer"
           },
+          "daily_wakes": {
+            "default": 3,
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Daily Wakes",
+            "type": "integer"
+          },
           "engine": {
             "default": "off",
             "enum": [
@@ -385,6 +434,15 @@
           "expected_revision": {
             "pattern": "^[a-f0-9]{32}$",
             "title": "Expected Revision",
+            "type": "string"
+          },
+          "language": {
+            "default": "hinglish",
+            "enum": [
+              "hinglish",
+              "en"
+            ],
+            "title": "Language",
             "type": "string"
           },
           "plan_time": {
@@ -489,6 +547,14 @@
           "running": {
             "title": "Running",
             "type": "boolean"
+          },
+          "silenced": {
+            "description": "Kinds of suggestion dismissed three times in a row",
+            "items": {
+              "$ref": "#/components/schemas/SilencedOut"
+            },
+            "title": "Silenced",
+            "type": "array"
           }
         },
         "required": [
@@ -501,6 +567,7 @@
           "destination",
           "consent",
           "calls_today",
+          "silenced",
           "pending",
           "log"
         ],
@@ -12097,6 +12164,50 @@
         "title": "EvidenceSelection",
         "type": "object"
       },
+      "ExamCalendarOut": {
+        "properties": {
+          "exam_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The date the planner uses, from Settings",
+            "title": "Exam Date"
+          },
+          "official": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Official"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "saved": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Saved"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "official",
+          "saved",
+          "exam_date"
+        ],
+        "title": "ExamCalendarOut",
+        "type": "object"
+      },
       "ExclusionCounts": {
         "properties": {
           "interval_mismatch": {
@@ -12919,6 +13030,20 @@
           "at_risk_nodes"
         ],
         "title": "ForgettingRiskSummary",
+        "type": "object"
+      },
+      "FormIn": {
+        "additionalProperties": false,
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "done"
+        ],
+        "title": "FormIn",
         "type": "object"
       },
       "FoundationPassage": {
@@ -21495,6 +21620,89 @@
         "title": "OcrStatus",
         "type": "object"
       },
+      "OcrSuggestionOut": {
+        "properties": {
+          "copy_id": {
+            "title": "Copy Id",
+            "type": "integer"
+          },
+          "limitations": {
+            "const": "Local OCR machine suggestion, correct before saving. Nothing is saved until you press Save corrected text.",
+            "default": "Local OCR machine suggestion, correct before saving. Nothing is saved until you press Save corrected text.",
+            "title": "Limitations",
+            "type": "string"
+          },
+          "status": {
+            "const": "machine-suggestion",
+            "default": "machine-suggestion",
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 16000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "copy_id",
+          "text"
+        ],
+        "title": "OcrSuggestionOut",
+        "type": "object"
+      },
+      "Official": {
+        "additionalProperties": false,
+        "properties": {
+          "as_on": {
+            "format": "date",
+            "title": "As On",
+            "type": "string"
+          },
+          "form_closes": {
+            "format": "date",
+            "title": "Form Closes",
+            "type": "string"
+          },
+          "form_opens": {
+            "format": "date",
+            "title": "Form Opens",
+            "type": "string"
+          },
+          "mains": {
+            "format": "date",
+            "title": "Mains",
+            "type": "string"
+          },
+          "prelims": {
+            "format": "date",
+            "title": "Prelims",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "year": {
+            "maximum": 2100.0,
+            "minimum": 2026.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "form_opens",
+          "form_closes",
+          "prelims",
+          "mains",
+          "source",
+          "as_on"
+        ],
+        "title": "Official",
+        "type": "object"
+      },
       "OfficialDownloadIn": {
         "additionalProperties": false,
         "properties": {
@@ -23705,6 +23913,30 @@
         "title": "PlaceAdd",
         "type": "object"
       },
+      "PlaceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "page",
+          "title"
+        ],
+        "title": "PlaceOut",
+        "type": "object"
+      },
       "PlaceRemove": {
         "additionalProperties": false,
         "properties": {
@@ -24878,6 +25110,13 @@
             "title": "Daily Hours",
             "type": "integer"
           },
+          "daily_wakes": {
+            "default": 3,
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Daily Wakes",
+            "type": "integer"
+          },
           "engine": {
             "default": "off",
             "enum": [
@@ -24894,6 +25133,15 @@
             "default": "20:30",
             "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
             "title": "Evening Time",
+            "type": "string"
+          },
+          "language": {
+            "default": "hinglish",
+            "enum": [
+              "hinglish",
+              "en"
+            ],
+            "title": "Language",
             "type": "string"
           },
           "plan_time": {
@@ -26003,6 +26251,30 @@
           "items"
         ],
         "title": "QuestionMatches",
+        "type": "object"
+      },
+      "QuestionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "stem": {
+            "title": "Stem",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "stem",
+          "year"
+        ],
+        "title": "QuestionOut",
         "type": "object"
       },
       "QueueItem": {
@@ -27483,6 +27755,28 @@
           "digest"
         ],
         "title": "Ref",
+        "type": "object"
+      },
+      "ReferenceTextIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "const": true,
+            "title": "Confirm",
+            "type": "boolean"
+          },
+          "reference_text": {
+            "maxLength": 16000,
+            "minLength": 1,
+            "title": "Reference Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference_text",
+          "confirm"
+        ],
+        "title": "ReferenceTextIn",
         "type": "object"
       },
       "RejectIn": {
@@ -30537,61 +30831,6 @@
         "title": "SaveDashboardOut",
         "type": "object"
       },
-      "SaveIn": {
-        "additionalProperties": false,
-        "properties": {
-          "confirmed": {
-            "title": "Confirmed",
-            "type": "boolean"
-          },
-          "headline": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/HeadlineRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "marks": {
-            "enum": [
-              10,
-              15
-            ],
-            "title": "Marks",
-            "type": "integer"
-          },
-          "method": {
-            "enum": [
-              "template",
-              "ai"
-            ],
-            "title": "Method",
-            "type": "string"
-          },
-          "node_id": {
-            "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
-            "title": "Node Id",
-            "type": "string"
-          },
-          "prompt": {
-            "maxLength": 2000,
-            "minLength": 1,
-            "title": "Prompt",
-            "type": "string"
-          }
-        },
-        "required": [
-          "node_id",
-          "marks",
-          "method",
-          "prompt",
-          "confirmed"
-        ],
-        "title": "SaveIn",
-        "type": "object"
-      },
       "SaveIntention": {
         "additionalProperties": false,
         "properties": {
@@ -30785,6 +31024,62 @@
           "allow_private_use"
         ],
         "title": "SaveTemplate",
+        "type": "object"
+      },
+      "Saved": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed_at": {
+            "format": "date-time",
+            "title": "Confirmed At",
+            "type": "string"
+          },
+          "form_closes": {
+            "format": "date",
+            "title": "Form Closes",
+            "type": "string"
+          },
+          "form_done": {
+            "default": false,
+            "title": "Form Done",
+            "type": "boolean"
+          },
+          "form_opens": {
+            "format": "date",
+            "title": "Form Opens",
+            "type": "string"
+          },
+          "mains": {
+            "format": "date",
+            "title": "Mains",
+            "type": "string"
+          },
+          "prelims": {
+            "format": "date",
+            "title": "Prelims",
+            "type": "string"
+          },
+          "reminders": {
+            "default": true,
+            "title": "Reminders",
+            "type": "boolean"
+          },
+          "year": {
+            "maximum": 2100.0,
+            "minimum": 2026.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "form_opens",
+          "form_closes",
+          "prelims",
+          "mains",
+          "confirmed_at"
+        ],
+        "title": "Saved",
         "type": "object"
       },
       "SavedCompilation": {
@@ -32846,6 +33141,25 @@
           "note"
         ],
         "title": "Signal",
+        "type": "object"
+      },
+      "SilencedOut": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "until": {
+            "format": "date-time",
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "until"
+        ],
+        "title": "SilencedOut",
         "type": "object"
       },
       "SkipIn": {
@@ -35096,6 +35410,36 @@
           "quote"
         ],
         "title": "SummaryLine",
+        "type": "object"
+      },
+      "SureMistakeOut": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "stem": {
+            "title": "Stem",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "stem",
+          "year",
+          "day"
+        ],
+        "title": "SureMistakeOut",
         "type": "object"
       },
       "SwitchIn": {
@@ -37387,6 +37731,58 @@
         "title": "TopicLinks",
         "type": "object"
       },
+      "TopicOut": {
+        "additionalProperties": false,
+        "properties": {
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Id"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionOut"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "node_id",
+          "title",
+          "questions",
+          "place"
+        ],
+        "title": "TopicOut",
+        "type": "object"
+      },
       "TopicPlace": {
         "properties": {
           "page": {
@@ -38630,6 +39026,18 @@
             "title": "Timer",
             "type": "string"
           },
+          "timer_ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timer Ended At"
+          },
           "timer_kind": {
             "anyOf": [
               {
@@ -39179,6 +39587,24 @@
             ],
             "title": "Ai Text"
           },
+          "close": {
+            "default": "Not now",
+            "description": "Label of the dismiss button",
+            "title": "Close",
+            "type": "string"
+          },
+          "other": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Label of the button that asks for another choice",
+            "title": "Other"
+          },
           "reason": {
             "title": "Reason",
             "type": "string"
@@ -39200,6 +39626,18 @@
           "text": {
             "title": "Text",
             "type": "string"
+          },
+          "tip": {
+            "default": false,
+            "description": "An AI tip can be asked for at /agent/wake/tip",
+            "title": "Tip",
+            "type": "boolean"
+          },
+          "why": {
+            "default": "",
+            "description": "What the owner did or set that made this appear",
+            "title": "Why",
+            "type": "string"
           }
         },
         "required": [
@@ -39207,6 +39645,28 @@
           "text"
         ],
         "title": "Wake",
+        "type": "object"
+      },
+      "WakeAnswerIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "used": {
+            "description": "true when a button of the suggestion was used, false when dismissed",
+            "title": "Used",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reason",
+          "used"
+        ],
+        "title": "WakeAnswerIn",
         "type": "object"
       },
       "WakeCheckOut": {
@@ -39221,6 +39681,61 @@
           "open"
         ],
         "title": "WakeCheckOut",
+        "type": "object"
+      },
+      "WakeKindIn": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "WakeKindIn",
+        "type": "object"
+      },
+      "WakeOtherIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "ui": {
+            "$ref": "#/components/schemas/UiState"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "WakeOtherIn",
+        "type": "object"
+      },
+      "WakeTipOut": {
+        "properties": {
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "WakeTipOut",
         "type": "object"
       },
       "WatchedOcrChoice": {
@@ -40337,6 +40852,12 @@
           "label": {
             "title": "Label",
             "type": "string"
+          },
+          "tap": {
+            "default": false,
+            "description": "Runs only on the owner's own tap, never by itself",
+            "title": "Tap",
+            "type": "boolean"
           }
         },
         "required": [
@@ -41325,6 +41846,61 @@
         "title": "Select",
         "type": "object"
       },
+      "jarvis__mains__question_generator__SaveIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HeadlineRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "marks": {
+            "enum": [
+              10,
+              15
+            ],
+            "title": "Marks",
+            "type": "integer"
+          },
+          "method": {
+            "enum": [
+              "template",
+              "ai"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "node_id": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+            "title": "Node Id",
+            "type": "string"
+          },
+          "prompt": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "marks",
+          "method",
+          "prompt",
+          "confirmed"
+        ],
+        "title": "SaveIn",
+        "type": "object"
+      },
       "jarvis__mains__sociology_grounded__PreviewOut": {
         "additionalProperties": false,
         "properties": {
@@ -41567,6 +42143,62 @@
           "chunk_id"
         ],
         "title": "Select",
+        "type": "object"
+      },
+      "jarvis__planner__exam_calendar__SaveIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "const": true,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "form_closes": {
+            "format": "date",
+            "title": "Form Closes",
+            "type": "string"
+          },
+          "form_opens": {
+            "format": "date",
+            "title": "Form Opens",
+            "type": "string"
+          },
+          "mains": {
+            "format": "date",
+            "title": "Mains",
+            "type": "string"
+          },
+          "prelims": {
+            "format": "date",
+            "title": "Prelims",
+            "type": "string"
+          },
+          "reminders": {
+            "title": "Reminders",
+            "type": "boolean"
+          },
+          "use_as_exam_date": {
+            "default": false,
+            "title": "Use As Exam Date",
+            "type": "boolean"
+          },
+          "year": {
+            "maximum": 2100.0,
+            "minimum": 2026.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "form_opens",
+          "form_closes",
+          "prelims",
+          "mains",
+          "reminders",
+          "confirmed"
+        ],
+        "title": "SaveIn",
         "type": "object"
       },
       "jarvis__planner__long_range__Day": {
@@ -43652,6 +44284,180 @@
           }
         },
         "summary": "Check Wake",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/wake/answer": {
+      "post": {
+        "operationId": "answer_agent_wake_answer_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WakeAnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentStateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/wake/bring-back": {
+      "post": {
+        "operationId": "bring_back_agent_wake_bring_back_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WakeKindIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentStateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Bring Back",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/wake/other": {
+      "post": {
+        "operationId": "other_agent_wake_other_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WakeOtherIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Wake"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Other Agent Wake Other Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Other",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/wake/tip": {
+      "post": {
+        "operationId": "tip_agent_wake_tip_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "reason",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "title": "Reason",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WakeTipOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tip",
         "tags": [
           "agent"
         ]
@@ -47529,6 +48335,126 @@
         "summary": "Doubt Hint",
         "tags": [
           "doubt"
+        ]
+      }
+    },
+    "/exam-calendar": {
+      "delete": {
+        "operationId": "forget_exam_calendar_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamCalendarOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Forget",
+        "tags": [
+          "exam-calendar"
+        ]
+      },
+      "get": {
+        "operationId": "get_calendar_exam_calendar_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamCalendarOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Calendar",
+        "tags": [
+          "exam-calendar"
+        ]
+      },
+      "put": {
+        "operationId": "save_calendar_exam_calendar_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/jarvis__planner__exam_calendar__SaveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamCalendarOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Calendar",
+        "tags": [
+          "exam-calendar"
+        ]
+      }
+    },
+    "/exam-calendar/form": {
+      "put": {
+        "operationId": "form_exam_calendar_form_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamCalendarOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Form",
+        "tags": [
+          "exam-calendar"
         ]
       }
     },
@@ -56718,7 +57644,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SaveIn"
+                "$ref": "#/components/schemas/jarvis__mains__question_generator__SaveIn"
               }
             }
           },
@@ -58170,6 +59096,104 @@
           }
         },
         "summary": "Topper Copy File",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/topper-copies/{copy_id}/ocr-preview": {
+      "post": {
+        "operationId": "topper_copy_ocr_preview_mains_topper_copies__copy_id__ocr_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "copy_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Copy Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OcrSuggestionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Topper Copy Ocr Preview",
+        "tags": [
+          "mains"
+        ]
+      }
+    },
+    "/mains/topper-copies/{copy_id}/reference-text": {
+      "put": {
+        "operationId": "topper_copy_reference_text_mains_topper_copies__copy_id__reference_text_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "copy_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Copy Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReferenceTextIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Topper Copy Reference Text",
         "tags": [
           "mains"
         ]
@@ -65034,6 +66058,60 @@
           }
         },
         "summary": "Reread Booklet",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/second-look/after-mock": {
+      "get": {
+        "operationId": "after_mock_pyq_second_look_after_mock_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AfterMockOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response After Mock Pyq Second Look After Mock Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "After Mock",
+        "tags": [
+          "pyq"
+        ]
+      }
+    },
+    "/pyq/second-look/sure-mistakes": {
+      "get": {
+        "operationId": "sure_pyq_second_look_sure_mistakes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SureMistakeOut"
+                  },
+                  "title": "Response Sure Pyq Second Look Sure Mistakes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sure",
         "tags": [
           "pyq"
         ]
