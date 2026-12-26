@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from jarvis.citations import paragraph_number
 from jarvis.db.migrate import transaction
 from jarvis.gate.questions import exact_quote
 from jarvis.llm.client import AIUnavailable
@@ -134,12 +135,19 @@ class Remark(BaseModel):
     kind: Literal["strength", "improve"]
     quote: str
     comment: str
+    # Locator in the whole answer (M1.6); None only in results saved before locators.
+    paragraph: int | None = None
+    span_start: int | None = None
+    span_end: int | None = None
 
 
 class FactFlag(BaseModel):
     kind: FactKind
     quote: str
     text: str
+    paragraph: int | None = None
+    span_start: int | None = None
+    span_end: int | None = None
 
 
 class CriterionScore(BaseModel):
@@ -282,17 +290,55 @@ def _whole_sentence(quote: str, part: str) -> str:
     return next((s for s in sentences(part) if quote in s), quote)
 
 
-def checked_remarks(data: dict, part: str, text: str) -> tuple[list[Remark], list[FactFlag], int]:
-    """What survives: exact quotes only, no marks, and no verdict on a fact. Also counts what was dropped."""
+def checked_remarks(
+    data: dict, part: str, text: str, offset: int = 0
+) -> tuple[list[Remark], list[FactFlag], int]:
+    """What survives: exact quotes only, no marks, and no verdict on a fact. Also counts what was dropped.
+
+    Model output shape is untrusted: malformed items are dropped and counted,
+    never raised (a bad shape must not turn the coach ask into a 500).
+    """
     remarks, facts, dropped = [], [], 0
-    for item in data["remarks"]:
+    if not isinstance(data, dict):
+        return remarks, facts, 1
+    raw_remarks = data.get("remarks")
+    raw_facts = data.get("doubtful_facts")
+    if not isinstance(raw_remarks, list):
+        dropped += 1
+        raw_remarks = []
+    if not isinstance(raw_facts, list):
+        dropped += 1
+        raw_facts = []
+    def locator(quote: str) -> dict:
+        start = offset + part.find(quote)
+        return {
+            "paragraph": paragraph_number(text, start),
+            "span_start": start,
+            "span_end": start + len(quote),
+        }
+
+    for item in raw_remarks:
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("quote"), str)
+            or not isinstance(item.get("comment"), str)
+            or not isinstance(item.get("dimension"), str)
+            or item.get("dimension") not in _REMARK_DIMENSIONS
+            or not isinstance(item.get("kind"), str)
+            or item.get("kind") not in ("strength", "improve")
+        ):
+            dropped += 1
+            continue
         quote, comment = exact_quote(item["quote"], part), " ".join(item["comment"].split())
         if quote is None or _STATES_MARKS.search(comment):
             dropped += 1
             continue
         quote = _whole_words(quote, part)
         if _CALLS_IT_WRONG.search(comment):
-            facts.append(FactFlag(kind="claim", quote=_whole_sentence(quote, part), text=_FACT_TEXT["claim"]))
+            whole = _whole_sentence(quote, part)
+            facts.append(
+                FactFlag(kind="claim", quote=whole, text=_FACT_TEXT["claim"], **locator(whole))
+            )
         else:
             remarks.append(
                 Remark(
@@ -300,15 +346,29 @@ def checked_remarks(data: dict, part: str, text: str) -> tuple[list[Remark], lis
                     kind=item["kind"],
                     quote=quote,
                     comment=comment,
+                    **locator(quote),
                 )
             )
-    for item in data["doubtful_facts"]:
+    for item in raw_facts:
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("quote"), str)
+            # Type-check before dict membership: unhashable kind ([]/{}) would TypeError.
+            or not isinstance(item.get("kind"), str)
+            or item.get("kind") not in _FACT_TEXT
+        ):
+            dropped += 1
+            continue
         quote = exact_quote(item["quote"], part)
         if quote is None:
             dropped += 1
         else:
             whole = _whole_sentence(_whole_words(quote, part), part)
-            facts.append(FactFlag(kind=item["kind"], quote=whole, text=_FACT_TEXT[item["kind"]]))
+            facts.append(
+                FactFlag(
+                    kind=item["kind"], quote=whole, text=_FACT_TEXT[item["kind"]], **locator(whole)
+                )
+            )
     return remarks, facts, dropped
 
 
@@ -414,6 +474,7 @@ def evaluate(
         return error.reason != "failed" or failures >= 2
 
     stopped = False
+    offsets = [sum(len(p) for p in parts[:i]) for i in range(len(parts))]
     for index, part in enumerate(parts):
         try:
             data = ask(remark_messages(kind, prompt, parts, index), REMARKS_SCHEMA, "remarks")
@@ -424,7 +485,7 @@ def evaluate(
                 break
             continue
         failures = 0
-        found, doubted, lost = checked_remarks(data, part, text)
+        found, doubted, lost = checked_remarks(data, part, text, offset=offsets[index])
         remarks += found
         facts += doubted
         dropped += lost
@@ -468,6 +529,8 @@ class _Item:
 
     def __init__(self, conn: sqlite3.Connection, row: sqlite3.Row | None, attempt_id: int | None) -> None:
         self.row, self.attempt_id, self.deduction = row, attempt_id, 0.0
+        if row is not None and (row["kind"] == "answer") != (attempt_id is not None):
+            raise KeyError(attempt_id)
         if attempt_id is not None:
             attempt = get_attempt(conn, attempt_id)
             if attempt.status != "submitted":
@@ -478,6 +541,10 @@ class _Item:
             if attempt.late:
                 self.deduction = float(attempt.rubric.late_penalty_pct)
         else:
+            if row is None or row["kind"] != "essay":
+                # No readable essay row: report not-found (the router maps
+                # KeyError to 404) instead of crashing on row["prompt"].
+                raise KeyError(attempt_id)
             self.kind, self.target = "essay", 0
             self.prompt, self.answer = row["prompt"], row["answer"]
             self.rubric = MainsRubricOut.model_validate_json(row["rubric_json"])

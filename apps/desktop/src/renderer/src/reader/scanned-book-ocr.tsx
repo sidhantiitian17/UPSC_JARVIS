@@ -6,10 +6,13 @@ import { requestBackgroundRefresh } from '../background-progress/progress-contex
 import { Button } from '../components/ui/button'
 
 type BookOcr = components['schemas']['BookOcr']
+type BadPages = components['schemas']['BadPages']
 type Engine = components['schemas']['OcrEngineOut']
 type Languages = 'eng' | 'hin' | 'eng+hin'
+type AutoOcr = components['schemas']['AutoOcr']
 
 const POLL_MS = 1500
+const BAD_PAGE_SIZE = 20
 const LANGUAGES: [Languages, string][] = [
   ['eng', 'English'],
   ['hin', 'Hindi'],
@@ -23,14 +26,14 @@ function reason(e: unknown): string {
 
 /** "Make searchable" for one scanned book: start, progress, pause, resume and remove. */
 export function ScannedBookOcr({
-  document,
+  document: book,
   onChanged
 }: {
   document: Pick<LibraryDocument, 'id' | 'title'>
   /** the book's paragraphs changed, so its counts should be loaded again */
   onChanged: () => void
 }): React.JSX.Element | null {
-  const { id, title } = document
+  const { id, title } = book
   const [state, setState] = useState<BookOcr | null>(null)
   const [engine, setEngine] = useState<Engine | null>(null)
   const [setup, setSetup] = useState(false)
@@ -39,6 +42,9 @@ export function ScannedBookOcr({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [polls, setPolls] = useState(0)
+  const [bad, setBad] = useState<BadPages | null>(null)
+
+  const [auto, setAuto] = useState<AutoOcr | null>(null)
   const changed = useRef(onChanged)
   useEffect(() => {
     changed.current = onChanged
@@ -66,6 +72,40 @@ export function ScannedBookOcr({
     }
   }, [id, running, polls])
 
+  const progress = state ? `${state.status}:${state.pages_done}:${state.pages_failed}` : ''
+  useEffect(() => {
+    if (!state || state.status === 'none') return
+    let alive = true
+    api<BadPages>('GET', `/library/documents/${id}/ocr/bad-pages?offset=0&limit=${BAD_PAGE_SIZE}`)
+      .then((next) => alive && setBad(next))
+      .catch(() => undefined) // the list is a help, not the progress itself
+    return () => {
+      alive = false
+    }
+    // progress is the trigger: reload the first slice whenever pages finish or fail
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, progress])
+
+  const moreBad = (): void =>
+    void run(async () => {
+      if (!bad) return
+      const next = await api<BadPages>(
+        'GET',
+        `/library/documents/${id}/ocr/bad-pages?offset=${bad.pages.length}&limit=${BAD_PAGE_SIZE}`
+      )
+      setBad({ ...next, pages: [...bad.pages, ...next.pages] })
+    })
+
+  useEffect(() => {
+    let alive = true
+    api<AutoOcr>('GET', '/library/ocr/auto')
+      .then((next) => alive && setAuto(next))
+      .catch(() => undefined)
+    return () => {
+      alive = false
+    }
+  }, [])
+
   async function run(work: () => Promise<void>): Promise<void> {
     setBusy(true)
     setError(null)
@@ -91,6 +131,38 @@ export function ScannedBookOcr({
       setRemoving(false)
       requestBackgroundRefresh()
       if (action === 'pause' || action === 'cancel') onChanged()
+    })
+
+  const toggleAuto = (enabled: boolean): void =>
+    void run(async () => {
+      setAuto(
+        await api<AutoOcr>('PUT', '/library/ocr/auto', {
+          enabled,
+          languages: auto?.languages ?? 'eng',
+          confirmed: true
+        })
+      )
+    })
+
+  const exportSearchable = (): void =>
+    void run(async () => {
+      const { base64 } = await api<{ base64: string }>(
+        'GET',
+        `/library/documents/${id}/ocr/searchable-pdf`
+      )
+      const binary = atob(base64)
+      const bytes = new Uint8Array(binary.length)
+      for (let at = 0; at < binary.length; at += 32768) {
+        const end = Math.min(at + 32768, binary.length)
+        for (let i = at; i < end; i += 1) bytes[i] = binary.charCodeAt(i)
+      }
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }))
+      const link = document.createElement('a')
+      link.href = url
+      // Bounded stem so a long title stays under Windows' 255-char filename limit.
+      link.download = `${title.slice(0, 80).replace(/[. ]+$/, '') || 'book'}-searchable.pdf`
+      link.click()
+      URL.revokeObjectURL(url)
     })
 
   const check = (): void =>
@@ -150,6 +222,51 @@ export function ScannedBookOcr({
         <p role="alert" className="text-danger">
           {error}
         </p>
+      )}
+
+      {state.status !== 'none' && bad && bad.total > 0 && (
+        <div className="flex flex-col gap-1">
+          <p className="font-medium">
+            Pages to check ({bad.total}): failed pages and pages read with low confidence (below{' '}
+            {Math.round(bad.threshold)}%). Check them against the page image.
+          </p>
+          <ul className="list-inside list-disc">
+            {bad.pages.map((page) => (
+              <li key={page.page}>
+                Page {page.page} —{' '}
+                {page.reason === 'failed'
+                  ? 'could not be read'
+                  : `low confidence ${Math.round(page.confidence ?? 0)}%`}
+              </li>
+            ))}
+          </ul>
+          {bad.pages.length < bad.total && (
+            <div>
+              <Button variant="ghost" disabled={busy} onClick={moreBad}>
+                Show more pages to check ({bad.total - bad.pages.length} more)
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {auto && (
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={auto.enabled}
+            disabled={busy}
+            onChange={(e) => toggleAuto(e.target.checked)}
+          />
+          Read scanned books automatically when I add them (off unless you turn it on)
+        </label>
+      )}
+      {state.pages_done > 0 && (
+        <div className="flex flex-wrap gap-2">
+          <Button variant="ghost" disabled={busy} onClick={exportSearchable}>
+            Export searchable PDF
+          </Button>
+        </div>
       )}
 
       {removing ? (

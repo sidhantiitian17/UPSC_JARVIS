@@ -55,6 +55,7 @@ const OWNER: Record<string, { status: number; body: unknown }> = {
       roster_sha256: 'a'.repeat(64),
       total_nodes: 3,
       reviewed_nodes: 1,
+      sociology_papers: [],
       lapsed: [],
       damaged: 0
     }

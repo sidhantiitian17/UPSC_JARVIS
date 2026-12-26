@@ -34,6 +34,7 @@ from jarvis.current_affairs.feeds import (
     PageLink,
     Source,
     parse_links,
+    parse_listing,
     parse_snapshot,
 )
 from jarvis.current_affairs.service import insert_entries, remember_fetched
@@ -160,9 +161,18 @@ class Fetcher:
         self._sleep = sleep
         self._clock = clock
 
-    def get(self, source: Source, etag: str | None, last_modified: str | None) -> Fetched:
+    def get(
+        self,
+        source: Source,
+        etag: str | None,
+        last_modified: str | None,
+        *,
+        before_dispatch: Callable[[], None] | None = None,
+    ) -> Fetched:
         if source.feed_url is None or source.kind == "manual":
             raise FetchError("This source is a manual link.")
+        admit = before_dispatch or (lambda: None)
+        admit()
         deadline = self._clock() + TOTAL_TIMEOUT
         conditions = {}
         if etag:
@@ -175,15 +185,21 @@ class Fetcher:
         ) as client:
             for pause in (*RETRY_PAUSES, None):
                 try:
-                    return self._visit(client, source, conditions, deadline)
+                    return self._visit(client, source, conditions, deadline, admit)
                 except FetchError as exc:
                     if not exc.retry or pause is None or self._clock() + pause >= deadline:
                         raise
+                    admit()  # do not retry after the owner switches offline
                     self._sleep(pause)
         raise AssertionError("unreachable")
 
     def _visit(
-        self, client: httpx.Client, source: Source, conditions: dict[str, str], deadline: float
+        self,
+        client: httpx.Client,
+        source: Source,
+        conditions: dict[str, str],
+        deadline: float,
+        admit: Callable[[], None],
     ) -> Fetched:
         limit = MAX_PAGE_BYTES if source.kind == "page" else MAX_FEED_BYTES
         url = str(source.feed_url)
@@ -191,39 +207,64 @@ class Fetcher:
         for _hop in range(MAX_REDIRECTS + 1):
             host, path = _allowed(url, source)
             if host not in checked:
-                checked[host] = self._robots(client, source, host, deadline)
+                checked[host] = self._robots(client, source, host, deadline, admit)
             if not robots_allow(checked[host], path):
                 raise FetchError("The publisher's robots.txt does not allow this address.")
-            status, headers, body = self._request(client, url, conditions, limit, deadline)
+            status, headers, body = self._request(client, url, conditions, limit, deadline, admit)
             if status in _REDIRECTS:
                 url = urljoin(url, headers.get("location", ""))
                 continue
             if status == 304 and conditions:
                 return Fetched(None)
             _raise_for(status, headers)
+            if source.kind == "page" and _captcha(body):
+                raise FetchError(
+                    "The publisher answered with a CAPTCHA. The check stops here; open the page yourself.",
+                    wait=DAY,
+                )
             return Fetched(body, headers.get("etag", "")[:200], headers.get("last-modified", "")[:100])
         raise FetchError("Too many redirects.")
 
-    def _robots(self, client: httpx.Client, source: Source, host: str, deadline: float) -> str:
+    def _robots(
+        self,
+        client: httpx.Client,
+        source: Source,
+        host: str,
+        deadline: float,
+        admit: Callable[[], None],
+    ) -> str:
         url = f"https://{host}/robots.txt"
         for _hop in range(MAX_REDIRECTS + 1):
             _allowed(url, source)
-            status, headers, body = self._request(client, url, {}, MAX_ROBOTS_BYTES, deadline)
+            status, headers, body = self._request(client, url, {}, MAX_ROBOTS_BYTES, deadline, admit)
             if status in _REDIRECTS:
                 url = urljoin(url, headers.get("location", ""))
                 continue
+            if status in (404, 410):
+                # RFC 9309: no robots.txt served states no restriction. A malformed or
+                # disallowing file, and 401/403/429/5xx, still stop the check below.
+                return "User-agent: *\nAllow: /"
             if status != 200:
                 raise FetchError(
-                    f"The publisher's robots.txt could not be read (HTTP {status}).", retry=status >= 500
+                    f"The publisher's robots.txt could not be read (HTTP {status}).",
+                    retry=status >= 500,
+                    wait=timedelta(hours=1) if status in (403, 429) else None,
                 )
             return body.decode("utf-8", errors="replace").removeprefix("\ufeff")
         raise FetchError("Too many redirects.")
 
     def _request(
-        self, client: httpx.Client, url: str, extra: dict[str, str], limit: int, deadline: float
+        self,
+        client: httpx.Client,
+        url: str,
+        extra: dict[str, str],
+        limit: int,
+        deadline: float,
+        admit: Callable[[], None],
     ) -> tuple[int, httpx.Headers, bytes]:
         target = httpx.URL(url)
         host = target.host
+        admit()  # DNS is external network work too.
         try:
             addresses = self._resolve(host)
         except OSError as exc:
@@ -248,6 +289,10 @@ class Fetcher:
             request.extensions["timeout"] = httpx.Timeout(
                 max(0.1, min(STEP_TIMEOUT, deadline - self._clock()))
             ).as_dict()
+            # The owner can toggle offline during DNS, a retry pause, a prior
+            # response, a redirect, or the previous address attempt. Recheck at
+            # the actual dispatch boundary, not just once for the whole feed.
+            admit()
             try:
                 response = client.send(request, stream=True)
                 try:
@@ -289,6 +334,26 @@ def _allowed(url: str, source: Source) -> tuple[str, str]:
     return parts.netloc.lower(), (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
 
 
+_CAPTCHA = (
+    b"g-recaptcha",
+    b"h-captcha",
+    b"hcaptcha",
+    b"verify you are human",
+    b"are you a robot",
+    b"complete the captcha",
+    b"captcha verification",
+)
+
+
+def _captcha(body: bytes) -> bool:
+    lowered = body[:65536].lower()
+    return (
+        any(marker in lowered for marker in _CAPTCHA)
+        or b"<title" in lowered
+        and b"captcha" in lowered.split(b"</title>", 1)[0]
+    )
+
+
 def _raise_for(status: int, headers: httpx.Headers) -> None:
     if status == 200:
         return
@@ -296,7 +361,7 @@ def _raise_for(status: int, headers: httpx.Headers) -> None:
     raise FetchError(
         f"The publisher answered with HTTP {status}.",
         retry=wait is None and status in (500, 502, 503, 504),
-        wait=wait or (timedelta(hours=1) if status == 429 else None),
+        wait=wait or (timedelta(hours=1) if status in (403, 429) else None),
     )
 
 
@@ -363,15 +428,24 @@ def _save(conn: sqlite3.Connection, records: dict[str, Record]) -> None:
     )
 
 
-# Exact ID and URL pairs the owner approved (25 December 2026). Nobody has reviewed the publishers'
-# terms: each source stays off until the owner confirms its terms in the app, and robots.txt is
-# checked on every request.
+# Exact ID and URL pairs approved on 25 December 2026 after the publishers' terms and robots were
+# read that day. Each source still stays off until the owner confirms its terms in the app, and
+# robots.txt is checked on every request. PIB is pinned to Lang=1 and Regid=1; do not drift it.
+# MEA is deliberately absent: no official feed could be confirmed, so it stays a manual link.
 APPROVED: dict[str, str] = {
     "pib-press-releases": "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1",
     "prs-bills": "https://prsindia.org/billtrack/field_bill_category/all",
     "rbi-press-releases": "https://rbi.org.in/pressreleases_rss.xml",
     "down-to-earth": "https://www.downtoearth.org.in/feed",
     "upsc-whats-new": "https://www.upsc.gov.in/whats-new",
+    "niti-aayog": "https://www.niti.gov.in/all-whats-new",
+    "isro": "https://www.isro.gov.in/Archives.html",
+    "dst": "https://dst.gov.in/press-release/all",
+    "moefcc": "https://moef.gov.in/",
+    "law-commission": "https://lawcommissionofindia.nic.in/notice-category/whats-new/",
+    "supreme-court": "https://www.sci.gov.in/all-updates/",
+    "economic-survey": "https://www.indiabudget.gov.in/economicsurvey/",
+    "union-budget": "https://www.indiabudget.gov.in/",
 }
 
 
@@ -488,10 +562,24 @@ class LiveChecks:
         failure: FetchError | None = None
         items: list[Entry] | list[PageLink] = []
         fetched, skipped = Fetched(None), 0
+
+        def admit() -> None:
+            # Linearize admission against current settings, without holding the
+            # app lock while a network response is in flight.
+            with self._state.lock:
+                if self._state.ai_policy.network_blocked():
+                    raise FetchError("The offline switch is on. No further publisher requests are allowed.")
+                current = _load(self._state.conn).get(source.id)
+                if not _granted(source, current) or current.grant != record.grant:
+                    raise FetchError("Publisher consent changed. No further publisher requests are allowed.")
+
         try:
-            fetched = self._build().get(source, record.etag, record.last_modified)
+            fetched = self._build().get(source, record.etag, record.last_modified, before_dispatch=admit)
+            admit()  # do not import a response fetched before a revocation while it was in flight
             if fetched.body is not None:
-                if source.kind == "page":
+                if source.kind == "page" and source.role == "news":
+                    items, skipped = parse_listing(fetched.body, source)
+                elif source.kind == "page":
                     items = parse_links(fetched.body, source)
                 else:
                     items, skipped = parse_snapshot(fetched.body, source)
@@ -526,13 +614,23 @@ class LiveChecks:
         with authority_write(conn):
             records = _load(conn)
             current = records.get(source.id)
-            if current is None or current.grant != started.grant:
-                return  # switched off or wiped while the request was open
+            if not _granted(source, current) or current.grant != started.grant:
+                return  # switched off, changed or wiped while the request was open
+            # `_check` holds state.lock throughout this transaction. A toggle
+            # during parsing must not admit downloaded content after offline.
+            if self._state.ai_policy.network_blocked():
+                failure = FetchError("The offline switch is on. The publisher response was not saved.")
+                skipped = 0
             new = 0
             if failure is None and items:
                 new = _keep(conn, source, items, now)
             if failure is None:
-                update = {"last_success": now, "failures": 0, "error": None, "next_check": now + DAY}
+                update = {
+                    "last_success": now,
+                    "failures": 0,
+                    "error": None,
+                    "next_check": now + DAY * source.check_every_days,
+                }
                 update |= {"new_items": new, "skipped": skipped, "blocked_until": None}
                 if fetched.body is not None:
                     update |= {"etag": fetched.etag or None, "last_modified": fetched.last_modified or None}
@@ -554,11 +652,18 @@ def _keep(
     seen = now.isoformat()
     if source.role == "notices":
         return notices.add_unconfirmed(conn, [(item.title, item.url, item.label) for item in items], seen)
-    if source.kind == "page":
-        found = [(item.url, item.url_key, item.title, None) for item in items]
+    if source.kind == "page" and source.role != "news":
+        found = [
+            (item.url, item.url_key, item.title, None, item.row_context,
+             item.house_candidate, item.status_candidate)
+            for item in items
+        ]  # fmt: skip
         return tracker.suggest_bills(conn, source.id, found, seen)
     new = insert_entries(conn, source.id, items, publisher=True)
     remember_fetched(conn, source.id, items, seen)
-    bills = [(e.url, e.url_key, e.title, e.published_at) for e in items if BILL_NAME.search(e.title)]
+    bills = [
+        (e.url, e.url_key, e.title, e.published_at, "", None, None)
+        for e in items if BILL_NAME.search(e.title)
+    ]  # fmt: skip
     tracker.suggest_bills(conn, source.id, bills, seen)
     return new

@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from jarvis.db.migrate import current_version
 from jarvis.guards.service import sleep_config
@@ -33,6 +33,23 @@ class ProviderInfo(BaseModel):
     secret_name: str | None = None
 
 
+class FocusAppRule(BaseModel):
+    """One owner-defined app classification for Focus Guard / doomscroll (M13.3)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    app: str = Field(min_length=1, max_length=80)
+    category: Literal["study", "neutral", "distraction"]
+
+    @field_validator("app")
+    @classmethod
+    def _trimmed(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("app must not be blank")
+        return v
+
+
 class SettingsOut(BaseModel):
     library_path: str | None
     vault_path: str | None
@@ -48,6 +65,8 @@ class SettingsOut(BaseModel):
     exam_date: str | None
     pet_mode: str
     focus_guard_enabled: bool
+    doomscroll_enabled: bool
+    focus_app_rules: list[FocusAppRule]
     providers: list[ProviderInfo]
     db_version: int
 
@@ -63,6 +82,8 @@ class SettingsIn(BaseModel):
     bad_day_goal_minutes: int | None = Field(default=None, ge=5, le=300)
     sleep_guard_enabled: bool | None = None
     focus_guard_enabled: bool | None = None
+    doomscroll_enabled: bool | None = None
+    focus_app_rules: list[FocusAppRule] | None = Field(default=None, max_length=50)
     pet_mode: Literal["coach", "strict", "silent"] | None = None
     exam_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     sleep_start: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -112,7 +133,7 @@ def _get(state: AppState, key: str):  # noqa: ANN202 - JSON value (str or int)
     return json.loads(row["value_json"]) if row else None
 
 
-def _put(state: AppState, key: str, value: str | int) -> None:
+def _put(state: AppState, key: str, value: object) -> None:
     state.conn.execute(
         "insert into setting(key,value_json) values (?,?) "
         "on conflict(key) do update set value_json = excluded.value_json",
@@ -149,6 +170,8 @@ def build_router(state: AppState) -> APIRouter:
             exam_date=_get(state, "exam_date"),
             pet_mode=_get(state, "pet_mode") or "coach",
             focus_guard_enabled=bool(_get(state, "focus_guard_enabled")),
+            doomscroll_enabled=bool(_get(state, "doomscroll_enabled")),
+            focus_app_rules=_get(state, "focus_app_rules") or [],
             sleep_guard_enabled=sleep_cfg["enabled"],
             sleep_start=sleep_cfg["start"],
             sleep_end=sleep_cfg["end"],
@@ -192,11 +215,17 @@ def build_router(state: AppState) -> APIRouter:
                 "exam_date",
                 "pet_mode",
                 "focus_guard_enabled",
+                "doomscroll_enabled",
                 "sleep_start",
                 "sleep_end",
             ):
                 if getattr(body, key) is not None:
                     _put(state, key, getattr(body, key))
+            if body.focus_app_rules is not None:
+                rules: dict[str, dict] = {}
+                for rule in body.focus_app_rules:  # a repeated app keeps only its last rule
+                    rules[rule.app.lower()] = rule.model_dump()
+                _put(state, "focus_app_rules", list(rules.values()))
             return snapshot()
 
     @router.put("/secrets/{name}", response_model=SecretOut)

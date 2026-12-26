@@ -220,8 +220,18 @@ def observe_trial(
             except AllProvidersFailed:
                 pass
             elapsed = (perf_counter_ns() - start) / 1_000_000
-            row = conn.execute("select tokens_in, tokens_out, status from llm_usage").fetchone()
-            tin, tout, status = tuple(row) if row else (None, None, "no_provider")
+            # The shared gateway now records each physical call, including
+            # invalid schema attempts and repairs, separately for admission/budget.
+            # The isolated trial is one operation, so sum reported usage across
+            # every row (SQL SUM retains None when no tokens were reported) and
+            # report the terminal call's actual status, not the first attempt.
+            tin, tout = conn.execute(
+                "select sum(tokens_in), sum(tokens_out) from llm_usage"
+            ).fetchone()
+            terminal = conn.execute(
+                "select status from llm_usage order by id desc limit 1"
+            ).fetchone()
+            status = terminal[0] if terminal else "no_provider"
             yield Observation(data, valid, elapsed, tin, tout, status, reported)
 
 

@@ -43,7 +43,7 @@ function validBatch(value: unknown, session: number): value is Batch {
     !positive(value.last_page) ||
     value.last_page < value.first_page ||
     !Array.isArray(value.cards) ||
-    value.cards.length < 3 ||
+    value.cards.length < 1 ||
     value.cards.length > 10
   )
     return false
@@ -180,8 +180,8 @@ export function SessionFlashcardsPanel({ sessionId }: { sessionId: number }): Re
     >
       <h3 className="font-semibold">Optional source flashcards</h3>
       <p className="text-sm text-muted">
-        New checked reading ranges can suggest three to ten source-text clozes. Reviewing or saving
-        a card does not add XP or change this gate result. Nothing is enrolled automatically.
+        New checked reading ranges can suggest one to ten source-text clozes. Reviewing or saving a
+        card does not add XP or change this gate result. Nothing is enrolled automatically.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button disabled={busy} onClick={() => void preview()}>

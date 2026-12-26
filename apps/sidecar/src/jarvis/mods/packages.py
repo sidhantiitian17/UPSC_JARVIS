@@ -435,7 +435,10 @@ class ModStore:
 
     def propose(self, folder: Path, update: str | None = None) -> Package:
         """Put a checked mod in the drop folder for the owner to review. Never installs or allows it."""
-        package = load_package(folder)
+        return self._propose(load_package(folder), update)
+
+    def _propose(self, package: Package, update: str | None = None) -> Package:
+        """Publish only the captured, already validated package; never reread generator output."""
         manifest = package.manifest
         with self._lock:
             state, _ = self._load()

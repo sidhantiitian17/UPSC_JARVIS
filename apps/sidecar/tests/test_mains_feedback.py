@@ -225,3 +225,24 @@ def test_the_whole_of_a_long_answer_is_read(routing):
     assert response.status_code == 200 and response.json()["input_truncated"] is False
     sent = [json.loads(call[0][1].content)["text"] for call in providers["fixture"].calls]
     assert len(sent) > 1 and "".join(sent) == long
+
+
+def test_feedback_retains_legacy_fields_while_evaluation_retains_exact_locator(routing):
+    from jarvis.mains.evaluation import checked_remarks
+
+    providers = make_providers(VALID)
+    test_client, _ = fixture_client(routing, providers)
+    with test_client as client:
+        url, _ = submit(client)
+        result = client.post(f"{url}/feedback", json=APPROVAL).json()
+        assert result["remarks"] == [NOTE]
+        assert set(result["remarks"][0]) == {"dimension", "kind", "quote", "comment"}
+        assert result["facts"] == []
+        assert "marks" not in result and "score" not in result
+    prefix = "Earlier paragraph.\n\n"
+    text = prefix + ANSWER
+    remarks, _, dropped = checked_remarks(VALID, ANSWER, text, offset=len(prefix))
+    assert dropped == 0 and len(remarks) == 1
+    locator = remarks[0]
+    assert locator.paragraph == 2
+    assert text[locator.span_start:locator.span_end] == NOTE["quote"]

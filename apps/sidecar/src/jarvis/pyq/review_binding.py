@@ -50,8 +50,34 @@ def bound_source(conn: sqlite3.Connection, question_id: int) -> dict | None:
         "page": original["page"],
         "source_url": original["source_url"],
         "source_sha256": original["source_sha256"],
-        "review_note": review_note(original),
+        "review_note": review_note(original) + _owner_notes(conn, original, revision, answer),
     }
+
+
+def _owner_notes(conn: sqlite3.Connection, q: dict, revision: str, answer: str) -> str:
+    """Saved owner distractor reasons for this exact revision, read live.
+
+    Nothing is copied onto the card, so editing or deleting the notes changes
+    what Review shows; an AI draft can never appear here because it is not saved.
+    """
+    try:
+        row = conn.execute(
+            "select notes_json from pyq_distractor_notes where pyq_id=? and revision=?",
+            (q["id"], revision),
+        ).fetchone()
+        notes = json.loads(row["notes_json"]) if row else {}
+    except (sqlite3.Error, ValueError, TypeError):
+        return ""
+    if not isinstance(notes, dict):
+        return ""
+    lines = [
+        f"({choice}) {notes[choice].strip()}"
+        for choice in CHOICES
+        if choice != answer and isinstance(notes.get(choice), str) and notes[choice].strip()
+    ]
+    if not lines:
+        return ""
+    return "\nYour own distractor notes: " + " ".join(lines)
 
 
 def require_bound_source(conn: sqlite3.Connection, question_id: int) -> dict:

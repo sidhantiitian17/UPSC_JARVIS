@@ -107,6 +107,25 @@ def enroll_source_card(conn: sqlite3.Connection, question_id: int, now: datetime
     return cur.lastrowid
 
 
+def enroll_pyq_card(
+    conn: sqlite3.Connection, question_id: int, subject_id: str | None, now: datetime | None = None
+) -> int:
+    """Explicitly enrol one bound owner-confirmed PYQ. No review or rating is invented."""
+    require_bound_source(conn, question_id)
+    row = conn.execute("select id, suspended from card where question_id=?", (question_id,)).fetchone()
+    if row is not None:
+        if row["suspended"]:
+            raise ValueError("This card is suspended.")
+        return row["id"]
+    at = _utc(now)
+    card = Card(due=at)
+    cur = conn.execute(
+        "insert into card(question_id,due,state_json,created_at,subject_id) values (?,?,?,?,?)",
+        (question_id, at.isoformat(), json.dumps(card.to_dict()), at.isoformat(), subject_id),
+    )
+    return cur.lastrowid
+
+
 def create_or_lapse_card(
     conn: sqlite3.Connection, question_id: int, subject_id: str | None, now: datetime | None = None
 ) -> int:

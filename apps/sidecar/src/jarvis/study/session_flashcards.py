@@ -13,7 +13,7 @@ from jarvis.library import annotations, study_cards
 from jarvis.study.session_range import RangeUnavailable, verify_done_range
 from jarvis.syllabus.active_ontology import authority_write
 
-MIN_CARDS = 3
+MIN_CARDS = 1
 MAX_CARDS = 10
 MAX_CANDIDATES = 64
 
@@ -101,7 +101,7 @@ def _proposals(conn: sqlite3.Connection, session_id: int) -> tuple[SessionFlashc
         if len(cards) >= MAX_CARDS:
             break
     if len(cards) < MIN_CARDS:
-        raise RangeUnavailable("Fewer than three distinct source-proven clozes are available for this range.")
+        raise RangeUnavailable("No distinct source-proven cloze is available for this range.")
     return SessionFlashcards(
         session_id=session_id,
         document_id=record["document_id"],
