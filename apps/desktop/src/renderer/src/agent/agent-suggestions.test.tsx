@@ -35,7 +35,8 @@ const base = (): AgentState => ({
   calls_today: 0,
   silenced: [],
   pending: [],
-  log: []
+  log: [],
+  own_plans: []
 })
 const wake = {
   reason: 'plan',
