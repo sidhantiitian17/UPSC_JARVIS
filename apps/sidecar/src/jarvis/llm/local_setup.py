@@ -15,7 +15,7 @@ from jarvis.llm.json_wire import load_wire_json
 SETTING = "local_model_setup"
 PROVIDER = "owner-local"
 # These never use an online provider, whatever the study AI mode.
-LOCAL_ONLY_TASKS = frozenset({"tag_chunk", "mains_feedback"})
+LOCAL_ONLY_TASKS = frozenset({"tag_chunk", "mains_feedback", "session_flashcard_select"})
 DEFAULT_ENDPOINT = "http://127.0.0.1:11434/v1"
 TAG = re.compile(r"[A-Za-z0-9][A-Za-z0-9_/.:@-]{0,127}")
 

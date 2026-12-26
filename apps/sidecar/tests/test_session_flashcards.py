@@ -363,3 +363,166 @@ def test_flashcard_save_streams_before_auto_parse(tmp_path, monkeypatch):
     positive = client.post(path + "/save", content=raw, headers=headers)
     assert positive.is_success and positive.headers["Cache-Control"] == "no-store"
     assert conn.execute("select count(*) from card").fetchone()[0] == 1
+
+
+class LocalSelector:
+    name = "local-fixture"
+    kind = "local"
+
+    def __init__(self):
+        self.calls = []
+        self.output = '{"selections":[2,1]}'
+        self.during = lambda: None
+
+    def complete(self, messages, *, model, json_schema, timeout):
+        from jarvis.llm.types import ProviderResult
+
+        self.calls.append(messages)
+        self.during()
+        return ProviderResult(self.output, None, None, model)
+
+
+def ai_preview_fixture(tmp_path):
+    from jarvis.llm.config import RoutingConfig
+
+    client, conn, pdf, doc = setup(tmp_path)
+    sid = start(client, doc)
+    route = f"/sessions/{sid}/flashcards"
+    end(client, doc, sid)
+    finish(client, conn, sid)
+    selector = LocalSelector()
+    state = client.app.state.jarvis
+    state.base_routing = RoutingConfig.model_validate(
+        {
+            "providers": {
+                selector.name: {"kind": "local", "base_url": "http://127.0.0.1:11434/v1"},
+                "cloud-fixture": {"kind": "recurring_free", "base_url": "http://127.0.0.1:9000/v1"},
+            },
+            "tasks": {
+                "session_flashcard_select": {
+                    "ladder": [
+                        {"provider": selector.name, "model": "fixture"},
+                        {"provider": "cloud-fixture", "model": "must-not-call"},
+                    ]
+                }
+            },
+        }
+    )
+    cloud = LocalSelector()
+    cloud.name = "cloud-fixture"
+    cloud.kind = "recurring_free"
+    state._builder = lambda *_: {selector.name: selector, cloud.name: cloud}
+    state.rebuild_llm()
+    batch = client.get(route).json()
+    assert len(batch["cards"]) >= 2 and not selector.calls and not cloud.calls
+    return client, conn, pdf, route, batch, selector, cloud
+
+
+def suggest_body(batch):
+    return {
+        "range_digest": batch["range_digest"],
+        "preview_ids": [card["preview_id"] for card in batch["cards"]],
+        "confirmed": True,
+    }
+
+
+def test_local_suggestion_only_selects_original_proven_cards_without_enrollment(tmp_path):
+    client, conn, pdf, route, batch, local, cloud = ai_preview_fixture(tmp_path)
+    url = route + "/suggest"
+    for body in (
+        {**suggest_body(batch), "confirmed": False},
+        {**suggest_body(batch), "confirmed": 1},
+        {**suggest_body(batch), "range_digest": "0" * 64},
+        {**suggest_body(batch), "preview_ids": ["0" * 64]},
+        {**suggest_body(batch), "preview_ids": [batch["cards"][0]["preview_id"]]},
+        {**suggest_body(batch), "text": "unapproved extra input"},
+    ):
+        assert client.post(url, json=body).status_code in (400, 409, 422)
+    assert not local.calls and not cloud.calls
+    # Treat a synthetic source excerpt as a saved key to exercise dispatch refusal.
+    secrets = client.app.state.jarvis.secrets
+    secrets.set("fixture-only", batch["cards"][0]["source_quote"])
+    refused = client.post(url, json=suggest_body(batch))
+    assert refused.json() == {**batch, "selection": "deterministic"}
+    assert not local.calls and not cloud.calls
+    secrets.set("fixture-only", "")
+    before = conn.execute("select count(*) from question").fetchone()[0]
+    result = client.post(url, json=suggest_body(batch))
+    assert result.is_success, result.text
+    assert result.headers["cache-control"] == "no-store"
+    data = result.json()
+    assert data["selection"] == "local_ai"
+    assert data["cards"] == [batch["cards"][1], batch["cards"][0]]
+    assert len(local.calls) == 1 and not cloud.calls
+    sent = " ".join(m.content for m in local.calls[0])
+    assert "stockpiles" not in sent and str(pdf) not in sent and batch["range_digest"] not in sent
+    assert batch["cards"][0]["source_quote"] in sent
+    assert conn.execute("select count(*) from question").fetchone()[0] == before
+    for table in ("card", "review_log", "llm_cache", "llm_queue"):
+        assert conn.execute(f"select count(*) from {table}").fetchone()[0] == 0
+    body = {
+        "range_digest": batch["range_digest"],
+        "confirmed": True,
+        "preview_id": data["cards"][0]["preview_id"],
+    }
+    assert client.post(route + "/save", json={**body, "confirmed": False}).status_code == 400
+    assert client.post(route + "/save", json=body).is_success
+    assert conn.execute("select count(*) from card").fetchone()[0] == 1
+
+
+@pytest.mark.parametrize("payload", ['{"selections":[1,1]}', '{"selections":[99]}', '{"selections":[true]}'])
+def test_invented_duplicate_or_invalid_selections_are_not_ai_suggestions(tmp_path, payload):
+    client, conn, _, route, batch, local, cloud = ai_preview_fixture(tmp_path)
+    local.output = payload
+    result = client.post(route + "/suggest", json=suggest_body(batch))
+    assert result.is_success, result.text
+    assert result.json() == {**batch, "selection": "deterministic"}
+    assert len(local.calls) == 1 and not cloud.calls
+    assert conn.execute("select count(*) from card").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("policy", [{"mode": "off"}, {"offline": True}])
+def test_model_disabled_returns_deterministic_without_dispatch(tmp_path, policy):
+    client, _, _, route, batch, local, cloud = ai_preview_fixture(tmp_path)
+    assert client.put("/study-ai", json=policy).is_success
+    result = client.post(route + "/suggest", json=suggest_body(batch))
+    assert result.is_success, result.text
+    assert result.json() == {**batch, "selection": "deterministic"}
+    assert not local.calls and not cloud.calls
+
+
+def test_changed_pdf_discards_inflight_suggestion(tmp_path):
+    client, conn, pdf, route, batch, local, cloud = ai_preview_fixture(tmp_path)
+    local.during = lambda: pdf.write_bytes(make_pdf(["Different synthetic edition."]))
+    result = client.post(route + "/suggest", json=suggest_body(batch))
+    assert result.status_code == 409, result.text
+    assert len(local.calls) == 1 and not cloud.calls
+    assert conn.execute("select count(*) from card").fetchone()[0] == 0
+
+
+def test_failed_local_model_never_falls_back_to_a_cloud_provider(tmp_path):
+    from jarvis.llm.types import ProviderError
+
+    client, _, _, route, batch, local, cloud = ai_preview_fixture(tmp_path)
+
+    def unavailable():
+        raise ProviderError("unavailable")
+
+    local.during = unavailable
+    notice = client.get("/study-ai").json()["notice"]["digest"]
+    assert client.put("/study-ai", json={"mode": "online", "accept_notice": notice}).is_success
+    result = client.post(route + "/suggest", json=suggest_body(batch))
+    assert result.is_success, result.text
+    assert result.json() == {**batch, "selection": "deterministic"}
+    assert len(local.calls) == 1 and not cloud.calls
+
+
+def test_policy_revoked_during_model_call_discards_selection(tmp_path):
+    from jarvis.llm.policy import PolicyData, save
+
+    client, conn, _, route, batch, local, cloud = ai_preview_fixture(tmp_path)
+    local.during = lambda: save(conn, PolicyData(mode="off"))
+    result = client.post(route + "/suggest", json=suggest_body(batch))
+    assert result.is_success, result.text
+    assert result.json() == {**batch, "selection": "deterministic"}
+    assert len(local.calls) == 1 and not cloud.calls
