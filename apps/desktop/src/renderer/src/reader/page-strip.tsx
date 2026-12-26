@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { Button } from '../components/ui/button'
-import { heatLevel, readingTime, type PageStripData } from './use-page-strip'
+import { useReaderToolsText } from '../i18n/screens/reader-tools'
+import { heatLevel, type PageStripData } from './use-page-strip'
 
 const MAX_CELLS = 120
 const HEAT = ['', 'bg-accent/25', 'bg-accent/50', 'bg-accent/75', 'bg-accent']
@@ -19,6 +20,14 @@ export function PageStrip({
   disabled: boolean
   onOpen: (page: number) => void
 }): React.JSX.Element {
+  const text = useReaderToolsText()
+  const readingTime = (seconds: number): string => {
+    if (seconds < 60) return text('seconds', { n: seconds })
+    const minutes = Math.round(seconds / 60)
+    return minutes < 60
+      ? text('minutes', { n: minutes })
+      : text('hours', { hours: Math.floor(minutes / 60), minutes: minutes % 60 })
+  }
   const row = useRef<HTMLDivElement>(null)
   const size = Math.max(1, Math.ceil(total / MAX_CELLS))
   const cells = Array.from({ length: Math.ceil(total / size) }, (_, i) => ({
@@ -53,7 +62,7 @@ export function PageStrip({
       <div
         ref={row}
         role="group"
-        aria-label="Page strip"
+        aria-label={text('strip')}
         onKeyDown={move}
         className="flex h-5 overflow-hidden rounded border border-line bg-surface-2"
       >
@@ -61,15 +70,15 @@ export function PageStrip({
           const pages = cell.first === cell.last ? `${cell.first}` : `${cell.first}–${cell.last}`
           const label = [
             pages,
-            cell.seconds ? readingTime(cell.seconds) : 'no time yet',
-            ...(cell.marks ? [`${cell.marks} marked`] : [])
+            cell.seconds ? readingTime(cell.seconds) : text('noTime'),
+            ...(cell.marks ? [text('marked', { n: cell.marks })] : [])
           ].join(', ')
           return (
             <button
               key={cell.first}
               type="button"
               title={label}
-              aria-label={`Go to ${label}`}
+              aria-label={text('goTo', { label })}
               aria-current={index === here ? 'page' : undefined}
               tabIndex={index === here ? 0 : -1}
               disabled={disabled}
@@ -89,15 +98,15 @@ export function PageStrip({
       {timed.length > 0 && (
         <details className="mt-1">
           <summary className="cursor-pointer">
-            Time in this book: {readingTime(sum)} on {timed.length}{' '}
-            {timed.length === 1 ? 'page' : 'pages'}. Stronger colour means longer, a dot means a
-            mark.
+            {timed.length === 1
+              ? text('stripSummaryOne', { time: readingTime(sum) })
+              : text('stripSummaryMany', { time: readingTime(sum), n: timed.length })}
           </summary>
           <ul className="mt-1 flex max-h-32 flex-wrap gap-1 overflow-auto">
             {timed.map((p) => (
               <li key={p.page}>
                 <Button variant="ghost" disabled={disabled} onClick={() => onOpen(p.page)}>
-                  p. {p.page}: {readingTime(p.seconds)}
+                  {text('stripPageDuration', { page: p.page, time: readingTime(p.seconds) })}
                 </Button>
               </li>
             ))}

@@ -297,6 +297,8 @@ def recognise(
             command = [*worker_command(), "--engine", str(engine.path), "--read", str(source)]
             command += ["--page", str(page), "--languages", languages]
             command += ["--single-block"] if single_block else []
+            if stop():
+                raise OcrStopped("OCR was stopped.")
             try:
                 proc = subprocess.Popen(
                     command,

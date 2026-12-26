@@ -46,6 +46,9 @@ tasks:
       - {provider: ollama, model: llama3.2:3b}
       - {provider: omniroute, model: auto}
       - {provider: gemini, model: gemini-flash-latest}
+  session_flashcard_select:   # optional local ranking only; no cloud or forwarding
+    ladder:
+      - {provider: ollama, model: llama3.2:3b}
   gate_mcq: {ladder: *study}
   application_mcq: {ladder: *study}
   ca_digest: {ladder: *study}

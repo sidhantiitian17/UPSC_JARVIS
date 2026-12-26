@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { LocaleProvider } from '../i18n/locale-context'
 import { PyqRelevancePanel } from './pyq-relevance-panel'
 
 const mock = vi.hoisted(() => ({ navigate: vi.fn() }))
@@ -54,20 +55,29 @@ it('rechecks the same PDF mapping and revision before opening a PYQ, and refuses
     body: stale ? { ...response, mapping_revision: '0'.repeat(64) } : response
   }))
   vi.stubGlobal('jarvis', { api })
-  render(
-    <PyqRelevancePanel
-      documentId={1}
-      chunk={chunk}
-      loadedBookSha256={response.source.book_sha256}
-      onClose={vi.fn()}
-    />
+  const onClose = vi.fn()
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <PyqRelevancePanel
+        documentId={1}
+        chunk={chunk}
+        loadedBookSha256={response.source.book_sha256}
+        onClose={onClose}
+      />
+    </LocaleProvider>
   )
+  const { rerender } = render(view('en'))
   expect(await screen.findByText('Which synthetic option?')).toBeInTheDocument()
   expect(mock.navigate).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: 'Recheck and open PYQ 3' }))
+  rerender(view('hi'))
+  expect(screen.getByText('Which synthetic option?')).toBeInTheDocument()
+  expect(screen.getByText('Topic')).toBeInTheDocument()
+  expect(api).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('button', { name: 'दोबारा जाँचकर PYQ 3 खोलें' }))
   await waitFor(() =>
     expect(mock.navigate).toHaveBeenCalledWith('/pyq/question/Q-1?revision=' + 'c'.repeat(64))
   )
+  rerender(view('en'))
   stale = true
   fireEvent.click(screen.getByRole('button', { name: 'Recheck and open PYQ 3' }))
   expect(await screen.findByRole('alert')).toBeInTheDocument()

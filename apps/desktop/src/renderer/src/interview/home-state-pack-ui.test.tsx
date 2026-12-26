@@ -1,3 +1,4 @@
+import { LocaleProvider } from '../i18n/locale-context'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { api, listChunks, listDocuments } from '../api/client'
@@ -70,7 +71,11 @@ async function choose(): Promise<void> {
 it('prompt-only creates no API call or storage write and clear destroys drafts', () => {
   const storage = vi.spyOn(Storage.prototype, 'setItem')
   try {
-    render(<HomeStateInterviewPack />)
+    const view = render(
+      <LocaleProvider locale="en">
+        <HomeStateInterviewPack />
+      </LocaleProvider>
+    )
     fill()
     fireEvent.click(screen.getByRole('button', { name: 'Build prompt-only practice pack' }))
     expect(screen.getByRole('region', { name: 'Home-state practice questions' })).toBeVisible()
@@ -80,6 +85,29 @@ it('prompt-only creates no API call or storage write and clear destroys drafts',
     expect(api).not.toHaveBeenCalled()
     expect(listDocuments).not.toHaveBeenCalled()
     expect(storage).not.toHaveBeenCalled()
+    const original = screen
+      .getByRole('region', { name: 'Home-state practice questions' })
+      .querySelector('ol > li')?.firstChild?.textContent
+    expect(original).toBeTruthy()
+    view.rerender(
+      <LocaleProvider locale="hi">
+        <HomeStateInterviewPack />
+      </LocaleProvider>
+    )
+    expect(
+      screen.getByRole('region', { name: 'गृह राज्य के अभ्यास प्रश्न' }).querySelector('ol > li')
+        ?.firstChild?.textContent
+    ).toBe(original)
+    expect(screen.getByLabelText('गृह राज्य का निजी मसौदा 1')).toHaveValue('Never saved')
+    expect(api).not.toHaveBeenCalled()
+    expect(storage).not.toHaveBeenCalled()
+    view.rerender(
+      <LocaleProvider locale="en">
+        <HomeStateInterviewPack />
+      </LocaleProvider>
+    )
+    expect(screen.getByLabelText('Private home-state draft 1')).toHaveValue('Never saved')
+
     fireEvent.click(screen.getByRole('button', { name: 'Clear home-state pack and drafts' }))
     expect(screen.queryByLabelText('Private home-state draft 1')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Public state or district')).toHaveValue('')
@@ -89,13 +117,37 @@ it('prompt-only creates no API call or storage write and clear destroys drafts',
 })
 it('only attaches a fresh exact source and Reader independently rechecks it', async () => {
   const calls = vi.mocked(api).mockResolvedValue(passage)
-  render(<HomeStateInterviewPack />)
+  const view = render(
+    <LocaleProvider locale="en">
+      <HomeStateInterviewPack />
+    </LocaleProvider>
+  )
   fill()
   await choose()
   expect(calls).toHaveBeenLastCalledWith('POST', '/opinions/source-preview', {
     document_id: 1,
     chunk_id: 7
   })
+  const count = calls.mock.calls.length
+  view.rerender(
+    <LocaleProvider locale="hi">
+      <HomeStateInterviewPack />
+    </LocaleProvider>
+  )
+  expect(screen.getByRole('heading', { name: 'गृह राज्य और ज़िले का अभ्यास' })).toBeInTheDocument()
+  expect(screen.getByLabelText('सार्वजनिक राज्य या ज़िला')).toHaveValue('Example state')
+  expect(screen.getByText(quote)).toBeVisible()
+  expect(screen.getByRole('button', { name: 'दोबारा जाँचे गए स्थानीय अंश से बनाएँ' })).toBeEnabled()
+  expect(calls).toHaveBeenCalledTimes(count)
+  expect(listDocuments).toHaveBeenCalledTimes(1)
+  expect(listChunks).toHaveBeenCalledTimes(1)
+  view.rerender(
+    <LocaleProvider locale="en">
+      <HomeStateInterviewPack />
+    </LocaleProvider>
+  )
+  expect(screen.getByText(quote)).toBeVisible()
+
   fireEvent.click(screen.getByRole('button', { name: 'Build with rechecked local excerpt' }))
   expect(await screen.findByText(/Rechecked exact local excerpt/)).toBeVisible()
   expect(calls).toHaveBeenLastCalledWith('POST', '/library/compare/recheck', {
