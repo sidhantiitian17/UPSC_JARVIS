@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { PROFILE_CHANGED } from '../profile/profile-panel'
 import { InterviewRoomPanel } from './panel'
 
 const gate = vi.hoisted(() => ({
@@ -24,7 +25,9 @@ const settings = {
   style: 'board',
   minutes: 20,
   topics: ['Water'],
-  send_profile: true
+  send_profile: true,
+  send_coverage: true,
+  trial: false
 }
 const ready = {
   notice: ['Preparing an interview sends your topics to https://room.example.test.'],
@@ -32,8 +35,31 @@ const ready = {
   code_set: true,
   blocked: null,
   settings,
+  name: 'Asha Example',
   profile_lines: ['Chess'],
-  prepared: false
+  prepared: false,
+  preparation: {
+    level: 'developing',
+    why: 'The next level needs 50% of the syllabus covered.',
+    basis: { coverage_pct: 45, revision_score_pct: null, mock_score_pct: 62, mocks_taken: 1 },
+    subjects: [
+      {
+        subject: 'Polity',
+        coverage_pct: 60,
+        covered_topics: ['Parliament', 'Judiciary: Appointments'],
+        last_revised: null,
+        revisions: 0
+      }
+    ],
+    headings: 2
+  },
+  last: null
+}
+const assessment = {
+  assessed_preparation_level: 'advanced',
+  coverage_gaps: ['The 73rd Amendment was shaky'],
+  strong_areas: ['Fundamental Rights'],
+  note: null
 }
 const found = {
   version: 1,
@@ -179,6 +205,88 @@ it('a changed choice needs the yes again before it can be prepared', async () =>
   )
   expect(await button('I agree')).toBeEnabled()
   expect(screen.getByRole('button', { name: 'Prepare interview' })).toBeDisabled()
+})
+
+it('sends an invented candidate during a trial and hides the own profile', async () => {
+  status = { ...ready, settings: { ...settings, trial: true } }
+  open()
+  const trial = await screen.findByLabelText(/an invented person/)
+  expect(trial).toBeChecked()
+  expect(screen.queryByLabelText(/Also send my DAF/)).toBeNull()
+  expect(screen.queryByLabelText(/topics I have covered/)).toBeNull()
+  fireEvent.click(trial)
+  expect(screen.getByLabelText(/Also send my DAF/)).toBeInTheDocument()
+  expect(screen.getByLabelText(/topics I have covered/)).toBeChecked()
+  expect(screen.getByRole('button', { name: 'Prepare interview' })).toBeDisabled()
+  fireEvent.click(await button('Save these choices'))
+  await waitFor(() =>
+    expect(sent('/interview/room/settings')).toEqual({ settings, consent: false })
+  )
+})
+
+it('asks for a name when the profile has none and shows a new one at once', async () => {
+  status = { ...ready, name: '' }
+  open()
+  expect(await screen.findByText(/Write your name in your DAF/)).toBeInTheDocument()
+  status = { ...ready }
+  fireEvent(window, new Event(PROFILE_CHANGED))
+  expect(await screen.findByText(/The board calls you Asha Example/)).toBeInTheDocument()
+})
+
+it('shows the level, what it rests on and what the last interview showed', async () => {
+  status = { ...ready, last: { id: 1, created_at: 'x', overall: 62, trial: false, assessment } }
+  open()
+  const card = await screen.findByRole('region', { name: 'My preparation level' })
+  expect(card).toHaveTextContent('My preparation level: Developing')
+  expect(within(card).getByText('Developing')).toHaveAttribute('aria-current', 'step')
+  expect(card).toHaveTextContent('Syllabus read and recalled45%')
+  expect(card).toHaveTextContent('2 headings were read as a whole')
+  expect(card).toHaveTextContent('nothing due yet')
+  expect(card).toHaveTextContent('62 of 100 (1 interview)')
+  expect(card).toHaveTextContent('Parliament; Judiciary: Appointments')
+  expect(card).toHaveTextContent('The agent judged your answers: Advanced')
+  expect(card).toHaveTextContent('The 73rd Amendment was shaky')
+})
+
+it('keeps the trial choice while an interview is on the server', async () => {
+  status = { ...ready, prepared: true }
+  open()
+  const trial = await screen.findByLabelText(/an invented person/)
+  expect(trial).toBeDisabled()
+  expect(screen.getByText(/first delete the prepared interview/)).toBeInTheDocument()
+  fireEvent.click(await button('Delete on the server'))
+  status = { ...ready }
+  fireEvent.click(await button('Yes, delete there'))
+  await waitFor(() => expect(screen.getByLabelText(/an invented person/)).toBeEnabled())
+})
+
+it('says that the level is not known rather than low when nothing is counted', async () => {
+  status = {
+    ...ready,
+    preparation: {
+      ...ready.preparation,
+      level: null,
+      why: 'No level yet.',
+      subjects: [],
+      headings: 0
+    }
+  }
+  open()
+  const card = await screen.findByRole('region', { name: 'My preparation level' })
+  expect(card).toHaveTextContent('My preparation level: not known yet')
+  expect(card).toHaveTextContent('nothing counted yet')
+  expect(card.querySelector('[aria-current]')).toBeNull()
+  expect(card).not.toHaveTextContent('45%')
+})
+
+it('shows how prepared the answers were beside the result', async () => {
+  status = { ...ready, prepared: true }
+  result = { status: 200, body: { ...found, assessment } }
+  open()
+  fireEvent.click(await button('Get the result'))
+  const judged = await screen.findByRole('region', { name: 'How prepared you were' })
+  expect(judged).toHaveTextContent('Advanced')
+  expect(judged).toHaveTextContent('Fundamental Rights')
 })
 
 it('prepares, then opens the room that follows the call', async () => {

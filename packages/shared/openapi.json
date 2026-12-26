@@ -2552,6 +2552,60 @@
         "title": "AskTurns",
         "type": "object"
       },
+      "Assessment": {
+        "additionalProperties": false,
+        "properties": {
+          "assessed_preparation_level": {
+            "enum": [
+              "foundation",
+              "developing",
+              "advanced",
+              "board-ready"
+            ],
+            "title": "Assessed Preparation Level",
+            "type": "string"
+          },
+          "coverage_gaps": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Coverage Gaps",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "strong_areas": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Strong Areas",
+            "type": "array"
+          }
+        },
+        "required": [
+          "assessed_preparation_level",
+          "coverage_gaps",
+          "strong_areas"
+        ],
+        "title": "Assessment",
+        "type": "object"
+      },
       "Attest": {
         "additionalProperties": false,
         "properties": {
@@ -15969,6 +16023,31 @@
       "InterviewProfileIn": {
         "additionalProperties": false,
         "properties": {
+          "achievements": {
+            "description": "Prizes, sport, positions held",
+            "items": {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Achievements",
+            "type": "array"
+          },
+          "attempts": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Earlier attempts, or null when not said",
+            "title": "Attempts"
+          },
           "cadres": {
             "description": "Cadre preferences, first choice first",
             "items": {
@@ -15986,6 +16065,17 @@
             "title": "District",
             "type": "string"
           },
+          "education": {
+            "description": "School and other degrees, one each",
+            "items": {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Education",
+            "type": "array"
+          },
           "graduation": {
             "default": "",
             "maxLength": 80,
@@ -16001,6 +16091,27 @@
             "maxItems": 8,
             "title": "Hobbies",
             "type": "array"
+          },
+          "motivation": {
+            "default": "",
+            "description": "Why the civil services, in the owner's words",
+            "maxLength": 1000,
+            "title": "Motivation",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "description": "For the interview server alone. Never a question line, never to an AI",
+            "maxLength": 80,
+            "title": "Name",
+            "type": "string"
+          },
+          "optional": {
+            "default": "",
+            "description": "Optional subject",
+            "maxLength": 80,
+            "title": "Optional",
+            "type": "string"
           },
           "services": {
             "description": "Service preferences, first choice first",
@@ -16036,6 +16147,31 @@
       "InterviewProfileOut": {
         "additionalProperties": false,
         "properties": {
+          "achievements": {
+            "description": "Prizes, sport, positions held",
+            "items": {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Achievements",
+            "type": "array"
+          },
+          "attempts": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Earlier attempts, or null when not said",
+            "title": "Attempts"
+          },
           "cadres": {
             "description": "Cadre preferences, first choice first",
             "items": {
@@ -16053,6 +16189,17 @@
             "title": "District",
             "type": "string"
           },
+          "education": {
+            "description": "School and other degrees, one each",
+            "items": {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Education",
+            "type": "array"
+          },
           "graduation": {
             "default": "",
             "maxLength": 80,
@@ -16068,6 +16215,27 @@
             "maxItems": 8,
             "title": "Hobbies",
             "type": "array"
+          },
+          "motivation": {
+            "default": "",
+            "description": "Why the civil services, in the owner's words",
+            "maxLength": 1000,
+            "title": "Motivation",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "description": "For the interview server alone. Never a question line, never to an AI",
+            "maxLength": 80,
+            "title": "Name",
+            "type": "string"
+          },
+          "optional": {
+            "default": "",
+            "description": "Optional subject",
+            "maxLength": 80,
+            "title": "Optional",
+            "type": "string"
           },
           "saved_at": {
             "anyOf": [
@@ -16110,13 +16278,19 @@
           }
         },
         "required": [
+          "name",
           "state",
           "district",
           "graduation",
+          "education",
+          "optional",
           "work",
           "hobbies",
+          "achievements",
           "services",
           "cadres",
+          "attempts",
+          "motivation",
           "saved_at"
         ],
         "title": "InterviewProfileOut",
@@ -16320,6 +16494,16 @@
       "JsonValue": {},
       "KeptResult": {
         "properties": {
+          "assessment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Assessment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "title": "Created At",
             "type": "string"
@@ -16335,13 +16519,20 @@
           },
           "scorecard": {
             "$ref": "#/components/schemas/Scorecard"
+          },
+          "trial": {
+            "description": "With an invented candidate, so it says nothing about the preparation",
+            "title": "Trial",
+            "type": "boolean"
           }
         },
         "required": [
           "id",
           "created_at",
           "overall",
-          "scorecard"
+          "scorecard",
+          "assessment",
+          "trial"
         ],
         "title": "KeptResult",
         "type": "object"
@@ -16857,6 +17048,50 @@
         "title": "LectureWatch",
         "type": "object"
       },
+      "LevelBasis": {
+        "properties": {
+          "coverage_pct": {
+            "title": "Coverage Pct",
+            "type": "number"
+          },
+          "mock_score_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Mean of the last five interviews, trials left out",
+            "title": "Mock Score Pct"
+          },
+          "mocks_taken": {
+            "title": "Mocks Taken",
+            "type": "integer"
+          },
+          "revision_score_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Share of the covered topics due for revision that were revised in the last 45 days",
+            "title": "Revision Score Pct"
+          }
+        },
+        "required": [
+          "coverage_pct",
+          "revision_score_pct",
+          "mock_score_pct",
+          "mocks_taken"
+        ],
+        "title": "LevelBasis",
+        "type": "object"
+      },
       "LikelyQuestion": {
         "properties": {
           "by": {
@@ -17023,8 +17258,11 @@
               "state",
               "district",
               "graduation",
+              "education",
+              "optional",
               "work",
               "hobbies",
+              "achievements",
               "services",
               "cadres"
             ],
@@ -25599,6 +25837,57 @@
         "title": "Preferences",
         "type": "object"
       },
+      "Preparation": {
+        "properties": {
+          "basis": {
+            "$ref": "#/components/schemas/LevelBasis"
+          },
+          "headings": {
+            "description": "Headings read as a whole, which count for no single part",
+            "title": "Headings",
+            "type": "integer"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "foundation",
+                  "developing",
+                  "advanced",
+                  "board-ready"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when nothing is counted yet, which is not a low level",
+            "title": "Level"
+          },
+          "subjects": {
+            "items": {
+              "$ref": "#/components/schemas/SubjectCoverage"
+            },
+            "title": "Subjects",
+            "type": "array"
+          },
+          "why": {
+            "description": "What holds the level there, or why there is none",
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "why",
+          "basis",
+          "subjects",
+          "headings"
+        ],
+        "title": "Preparation",
+        "type": "object"
+      },
       "PresetTheme": {
         "additionalProperties": false,
         "properties": {
@@ -30346,6 +30635,17 @@
       "RoomResult": {
         "additionalProperties": false,
         "properties": {
+          "assessment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Assessment"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How prepared the answers showed the owner to be"
+          },
           "interview_id": {
             "pattern": "^[0-9a-f]{32}$",
             "title": "Interview Id",
@@ -30462,8 +30762,14 @@
             "title": "Minutes",
             "type": "integer"
           },
+          "send_coverage": {
+            "default": true,
+            "description": "Also send the covered topics, revision and level",
+            "title": "Send Coverage",
+            "type": "boolean"
+          },
           "send_profile": {
-            "default": false,
+            "default": true,
             "title": "Send Profile",
             "type": "boolean"
           },
@@ -30486,6 +30792,12 @@
             "maxItems": 6,
             "title": "Topics",
             "type": "array"
+          },
+          "trial": {
+            "default": true,
+            "description": "Send only the name, and an invented person",
+            "title": "Trial",
+            "type": "boolean"
           }
         },
         "title": "RoomSettings",
@@ -30521,8 +30833,14 @@
             "title": "Minutes",
             "type": "integer"
           },
+          "send_coverage": {
+            "default": true,
+            "description": "Also send the covered topics, revision and level",
+            "title": "Send Coverage",
+            "type": "boolean"
+          },
           "send_profile": {
-            "default": false,
+            "default": true,
             "title": "Send Profile",
             "type": "boolean"
           },
@@ -30545,6 +30863,12 @@
             "maxItems": 6,
             "title": "Topics",
             "type": "array"
+          },
+          "trial": {
+            "default": true,
+            "description": "Send only the name, and an invented person",
+            "title": "Trial",
+            "type": "boolean"
           }
         },
         "required": [
@@ -30553,7 +30877,9 @@
           "style",
           "minutes",
           "topics",
-          "send_profile"
+          "send_profile",
+          "send_coverage",
+          "trial"
         ],
         "title": "RoomSettings",
         "type": "object"
@@ -30599,12 +30925,31 @@
             "title": "Consent",
             "type": "boolean"
           },
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KeptResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest saved interview that was not a trial"
+          },
+          "name": {
+            "description": "What the board calls the owner, or empty",
+            "title": "Name",
+            "type": "string"
+          },
           "notice": {
             "items": {
               "type": "string"
             },
             "title": "Notice",
             "type": "array"
+          },
+          "preparation": {
+            "$ref": "#/components/schemas/Preparation"
           },
           "prepared": {
             "description": "The server holds data of an interview",
@@ -30629,8 +30974,11 @@
           "code_set",
           "blocked",
           "settings",
+          "name",
           "profile_lines",
-          "prepared"
+          "prepared",
+          "preparation",
+          "last"
         ],
         "title": "RoomStatus",
         "type": "object"
@@ -35675,6 +36023,50 @@
           "book_ids"
         ],
         "title": "SubjectAskIn",
+        "type": "object"
+      },
+      "SubjectCoverage": {
+        "properties": {
+          "coverage_pct": {
+            "title": "Coverage Pct",
+            "type": "number"
+          },
+          "covered_topics": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Covered Topics",
+            "type": "array"
+          },
+          "last_revised": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Revised"
+          },
+          "revisions": {
+            "description": "Days on which a due revision of this subject was done",
+            "title": "Revisions",
+            "type": "integer"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "coverage_pct",
+          "covered_topics",
+          "last_revised",
+          "revisions"
+        ],
+        "title": "SubjectCoverage",
         "type": "object"
       },
       "SubjectOut": {

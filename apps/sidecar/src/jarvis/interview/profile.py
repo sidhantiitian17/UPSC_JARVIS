@@ -34,13 +34,27 @@ TIMEOUT = 120.0
 MAX_LINES = 8
 PER_LINE = 6
 
-ProfileField = Literal["state", "district", "graduation", "work", "hobbies", "services", "cadres"]
+ProfileField = Literal[
+    "state",
+    "district",
+    "graduation",
+    "education",
+    "optional",
+    "work",
+    "hobbies",
+    "achievements",
+    "services",
+    "cadres",
+]
 FIELDS: tuple[ProfileField, ...] = (
     "state",
     "district",
     "graduation",
+    "education",
+    "optional",
     "work",
     "hobbies",
+    "achievements",
     "services",
     "cadres",
 )
@@ -64,11 +78,21 @@ Line = Annotated[
 
 class InterviewProfileIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    name: Short = Field(
+        "", description="For the interview server alone. Never a question line, never to an AI"
+    )
     state: Short = ""
     district: Short = ""
     graduation: Short = ""
+    education: list[Line] = Field(
+        default_factory=list, max_length=MAX_LINES, description="School and other degrees, one each"
+    )
+    optional: Short = Field("", description="Optional subject")
     work: list[Line] = Field(default_factory=list, max_length=MAX_LINES)
     hobbies: list[Line] = Field(default_factory=list, max_length=MAX_LINES)
+    achievements: list[Line] = Field(
+        default_factory=list, max_length=MAX_LINES, description="Prizes, sport, positions held"
+    )
     services: list[Line] = Field(
         default_factory=list, max_length=MAX_LINES, description="Service preferences, first choice first"
     )
@@ -76,7 +100,12 @@ class InterviewProfileIn(BaseModel):
         default_factory=list, max_length=MAX_LINES, description="Cadre preferences, first choice first"
     )
 
-    @field_validator("work", "hobbies", "services", "cadres")
+    attempts: int | None = Field(None, ge=0, le=10, description="Earlier attempts, or null when not said")
+    motivation: Annotated[
+        str, StringConstraints(strip_whitespace=True, max_length=1000), AfterValidator(plain_line)
+    ] = Field("", description="Why the civil services, in the owner's words")
+
+    @field_validator("education", "work", "hobbies", "achievements", "services", "cadres")
     @classmethod
     def once_each(cls, lines: list[str]) -> list[str]:
         return list({line.casefold(): line for line in reversed(lines)}.values())[::-1]
@@ -87,6 +116,24 @@ class InterviewProfileIn(BaseModel):
             value = getattr(self, name)
             found += [(name, line) for line in ([value] if isinstance(value, str) else value) if line]
         return found
+
+    def daf(self) -> dict[str, object]:
+        """The filled fields in the shape of docs/interview-room-protocol.md, which has none for cadres."""
+        degrees = [self.graduation, *self.education]
+        filled = {
+            "name": self.name,
+            "home_state": self.state,
+            "home_district": self.district,
+            "education": [{"degree": line} for line in degrees if line],
+            "optional_subject": self.optional,
+            "hobbies": [line[:100] for line in self.hobbies],
+            "work_experience": [{"role": line} for line in self.work],
+            "achievements": self.achievements,
+            "service_preference": [line[:50] for line in self.services],
+            "motivation": self.motivation,
+        }
+        said: dict[str, object] = {name: value for name, value in filled.items() if value}
+        return said if self.attempts is None else {**said, "previous_attempts": self.attempts}
 
 
 class InterviewProfileOut(InterviewProfileIn):
@@ -127,6 +174,16 @@ _TEMPLATES: dict[ProfileField, tuple[str, ...]] = {
         "Why do you want to leave the field of {line} for the civil services?",
         "Explain one idea from {line} to a villager in three sentences.",
     ),
+    "education": (
+        "What did “{line}” give you that your later studies did not?",
+        "Which teacher or classmate from “{line}” changed how you think, and how?",
+        "What would you change about “{line}” if you were in charge of it?",
+    ),
+    "optional": (
+        "Why did you choose {line} as your optional subject?",
+        "Which idea from {line} would help you most in your first posting?",
+        "Where does {line} give a poor answer to a problem of administration?",
+    ),
     "work": (
         "What did your work as “{line}” teach you about dealing with people?",
         "Describe a mistake you made during “{line}” and what you changed afterwards.",
@@ -136,6 +193,11 @@ _TEMPLATES: dict[ProfileField, tuple[str, ...]] = {
         "How did you begin with “{line}”, and when did you last give time to it?",
         "What has “{line}” taught you that a book could not?",
         "Does “{line}” have a problem that public policy could solve, or should the state stay out?",
+    ),
+    "achievements": (
+        "What did “{line}” cost you, and was it worth it?",
+        "Who else deserves credit for “{line}”?",
+        "What did you learn from “{line}” that a civil servant needs?",
     ),
     "services": (
         "You listed {line} as preference {rank}. What drew you to it?",

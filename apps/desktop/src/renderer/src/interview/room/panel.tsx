@@ -7,10 +7,12 @@ import { Card } from '../../components/ui/card'
 import { useGate } from '../../gate/gate-host'
 import { useDistractionFree } from '../../timer/distraction-free'
 import { field } from '../profile/styles'
+import { DAF_ID, PROFILE_CHANGED } from '../profile/profile-panel'
 import { useRun } from '../profile/use-run'
 import { InterviewRoom, type Signal } from './room'
 import { SavedAnswers } from './saved-answers'
 import { sampleSignals } from './sample'
+import { AssessmentView, PreparationCard } from './preparation-level'
 
 type Schemas = components['schemas']
 type Status = Schemas['RoomStatus']
@@ -33,6 +35,11 @@ const LANGUAGES = {
   hinglish: 'Hinglish'
 }
 const STYLES = { board: 'Formal board', friendly: 'Friendly', stern: 'Stern' }
+const showDaf = (): void => {
+  const daf = document.getElementById(DAF_ID)
+  daf?.scrollIntoView({ block: 'start' })
+  daf?.querySelector('input')?.focus({ preventScroll: true })
+}
 const askServer = (): Promise<Signal> => api<Signal>('GET', `${PATH}/now`)
 
 export function InterviewRoomPanel(): React.JSX.Element | null {
@@ -59,6 +66,9 @@ function Panel(): React.JSX.Element {
   )
   useEffect(() => {
     void load()
+    const reload = (): void => void load()
+    window.addEventListener(PROFILE_CHANGED, reload)
+    return () => window.removeEventListener(PROFILE_CHANGED, reload)
   }, [load])
   const open = (ask: () => Promise<Signal>, note: string): void => {
     setRoom({ ask, note })
@@ -74,10 +84,15 @@ function Panel(): React.JSX.Element {
           their lips to the words of the question.
         </p>
       </div>
-      <div>
+      <div className="flex flex-wrap gap-2">
         <Button onClick={() => open(sampleSignals(), 'Sample questions, without a voice.')}>
           See the panel
         </Button>
+        {status && (
+          <Button onClick={showDaf}>
+            {status.profile_lines.length > 0 || status.name ? 'Change my DAF' : 'Fill in my DAF'}
+          </Button>
+        )}
       </div>
       {error && (
         <p role="alert" className="text-sm text-danger">
@@ -95,6 +110,7 @@ function Panel(): React.JSX.Element {
           <SavedAnswers ids={saved.answer_ids} scored={saved.scored} />
         </>
       )}
+      {status && !result && <PreparationCard preparation={status.preparation} last={status.last} />}
       {status && !result && (
         <Connection
           key={JSON.stringify(status)}
@@ -257,7 +273,37 @@ function Connection({
             />
           </label>
         </div>
-        {status.profile_lines.length > 0 && (
+        <p className="text-sm">
+          {status.name
+            ? `The board calls you ${status.name}.`
+            : 'Write your name in your DAF, so that the board can call you by it.'}
+        </p>
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={settings.trial}
+            disabled={status.prepared}
+            onChange={(e) => set({ trial: e.target.checked })}
+          />
+          <span>
+            Trial: send my name, and an invented person instead of the rest of my DAF and my study
+            {status.prepared &&
+              '. To change this, first delete the prepared interview on the server.'}
+          </span>
+        </label>
+        {!settings.trial && (
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={settings.send_coverage}
+              onChange={(e) => set({ send_coverage: e.target.checked })}
+            />
+            <span>Also send the syllabus topics I have covered and my preparation level</span>
+          </label>
+        )}
+        {!settings.trial && status.profile_lines.length > 0 && (
           <label className="flex items-start gap-2 text-sm">
             <input
               type="checkbox"
@@ -265,7 +311,7 @@ function Connection({
               checked={settings.send_profile}
               onChange={(e) => set({ send_profile: e.target.checked })}
             />
-            <span>Also send my interview profile lines: {status.profile_lines.join('; ')}</span>
+            <span>Also send my DAF: {status.profile_lines.join('; ')}</span>
           </label>
         )}
         {changed ? (
@@ -367,6 +413,7 @@ function ResultReview({
         This is the practice score of your agent. It is not a UPSC mark, and AI can be mistaken.
       </p>
       <p className="text-sm whitespace-pre-line wrap-anywhere">{summary}</p>
+      {result.assessment && <AssessmentView assessment={result.assessment} />}
       <ul className="flex flex-col gap-2 text-sm">
         {criteria.map((c) => (
           <li key={c.id} className="border-t border-line pt-2">

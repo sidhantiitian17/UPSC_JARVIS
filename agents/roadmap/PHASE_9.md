@@ -149,5 +149,25 @@ asks (they return at once when their turn comes), and none with reduced motion. 
 and ends with the room's own picture (`acts.ts`, `lifelike-act.ts`). The drawn panel has none. Verify with the Vitest
 suites `acts` and `lifelike-act`.
 
+### WU-P09-485 — A trial sends an invented candidate (ready-for-review)
+
+Every setup now says `"candidate": "fake"` or `"own"`. A trial, which is on until the owner ends it, sends the
+owner's name (`daf.name`, from the interview profile, so that the board can use it) with an invented profile marked
+fake and none of the owner's lines, so a trial server can refuse everything else. Ending it
+needs a new yes to the notice. The choice cannot change while an interview is prepared, in either direction. Verify with `pytest tests/test_interview_room.py` and the panel's Vitest suite.
+Open: the real server, and the Hindi text of the new tick box.
+
+### WU-P09-486 — DAF form and preparation level (ready-for-review)
+
+The interview profile grew into a DAF form (education, optional subject, achievements, attempts, motivation), saved
+on the PC only. `interview/readiness.py` counts the covered syllabus, the revision and the interview practice, and
+gives one of four levels by the formula in docs/interview-room-protocol.md; it counts the smallest
+parts of the syllabus in use, reviewed or not, so a finer syllabus needs no change here, and it shows no level at all
+while nothing is counted. The setup carries both after the owner's yes, with invented ones during a trial. The
+result may hold the agent's judgement, which is saved with the score and shown beside the level. No migration. Verify
+with `pytest tests/test_interview_readiness.py tests/test_interview_room.py tests/test_interview_profile.py`, the
+Vitest suites under `interview` and `e2e/interview-room-smoke.mjs`. Open: the real server, Windows, the Hindi text of
+the panel room.
+
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.
