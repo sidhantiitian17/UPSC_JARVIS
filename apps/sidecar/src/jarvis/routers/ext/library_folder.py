@@ -8,10 +8,10 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, FastAPI, HTTPException
+from fastapi import APIRouter, FastAPI, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from jarvis.library import ingest, removal, topics
+from jarvis.library import ingest, ocr_book, removal, topics
 from jarvis.library.service import LibraryError, get_document, read_pdf
 from jarvis.routers.review_access import review_access
 from jarvis.state import AppState
@@ -29,6 +29,14 @@ class IngestSwitch(Body):
 
 class IngestCheck(Body):
     retry_failed: bool = False
+
+
+class WatchedOcrSwitch(Body):
+    folder: str = Field(min_length=1, max_length=4096)
+    revision: str = Field(pattern=r"^[a-f0-9]{32}$")
+    enabled: bool
+    languages: ocr_book.Languages = "eng"
+    confirmed: bool
 
 
 class RemoveBook(Body):
@@ -86,6 +94,25 @@ def build_router(state: AppState) -> APIRouter:
                 importer.retry_failed()
             importer.wake()
             return importer.status()
+
+    @router.get("/ingest/ocr", response_model=ocr_book.WatchedOcrChoice)
+    def watched_ocr_status(response: Response) -> ocr_book.WatchedOcrChoice:
+        response.headers["Cache-Control"] = "no-store"
+        with state.lock:
+            return ocr_book.watched_ocr_choice(state.conn)
+
+    @router.put("/ingest/ocr", response_model=ocr_book.WatchedOcrChoice)
+    def choose_watched_ocr(body: WatchedOcrSwitch, response: Response) -> ocr_book.WatchedOcrChoice:
+        if not body.confirmed:
+            raise HTTPException(422, "Confirm automatic local OCR for this library folder.")
+        response.headers["Cache-Control"] = "no-store"
+        with state.lock:
+            if (
+                body.folder != ocr_book.watched_folder(state.conn)
+                or body.revision != ocr_book.watched_ocr_choice(state.conn).revision
+            ):
+                raise HTTPException(409, "The folder or OCR choice changed. Review the current setting.")
+            return ocr_book.save_watched_ocr(state.conn, body.folder, body.enabled, body.languages)
 
     @router.get("/missing-files", response_model=list[int])
     def missing_files() -> list[int]:

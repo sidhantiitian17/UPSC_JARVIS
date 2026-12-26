@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { LocaleProvider } from '../i18n/locale-context'
 import { EvidencePacketCard } from './evidence-packet-card'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -36,7 +37,12 @@ it('requires selected exact excerpts and an explicit local review, never an auto
       : { disposition: 'ready-for-review-not-sent', packet }
   }))
   vi.stubGlobal('jarvis', { api })
-  render(<EvidencePacketCard candidates={candidates} />)
+  const view = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <EvidencePacketCard candidates={candidates} />
+    </LocaleProvider>
+  )
+  const { rerender } = render(view('en'))
   fireEvent.click(screen.getByLabelText(/Book 1/))
   fireEvent.click(screen.getByLabelText(/Book 2/))
   fireEvent.change(screen.getByLabelText('Question for these excerpts'), {
@@ -50,6 +56,15 @@ it('requires selected exact excerpts and an explicit local review, never an auto
   expect(JSON.parse(text.value)).toEqual(packet.model_input)
   const confirm = screen.getByRole('button', { name: 'Confirm packet review (not sent)' })
   expect(confirm).toBeDisabled()
+  rerender(view('hi'))
+  expect(
+    screen.getByRole('button', { name: 'साक्ष्य समीक्षा की पुष्टि करें (भेजा नहीं गया)' })
+  ).toBeDisabled()
+  expect(screen.getByLabelText('प्रस्तावित सटीक इनपुट (भेजा नहीं गया)')).toHaveValue(
+    JSON.stringify(packet.model_input, null, 2)
+  )
+  expect(api).toHaveBeenCalledTimes(1)
+  rerender(view('en'))
   fireEvent.click(screen.getByLabelText(/I reviewed these exact excerpts/))
   fireEvent.click(confirm)
   expect(

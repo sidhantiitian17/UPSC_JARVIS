@@ -8,7 +8,7 @@ import os
 import sqlite3
 import threading
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from jarvis.db.migrate import transaction
 from jarvis.library import ocr_book, transcripts
@@ -24,6 +24,7 @@ RESTART_DELAY = 5.0  # let the app finish starting before work continues
 MAX_FAILURES_IN_A_ROW = 5
 MOVED = "The PDF was moved or deleted. Put it back in its original place, then resume."
 CHANGED = "The PDF changed since it was added. Add the new version to the library."
+WATCHED_OFF = "Automatic OCR for this library folder is off or changed. Resume this book if you want."
 NO_ENGINE = "Tesseract OCR was not found on this computer. Install it or pick where it is, then resume."
 MANY_FAILURES = "Several pages in a row could not be read. Check the PDF and Tesseract, then resume."
 UNEXPECTED = (
@@ -67,7 +68,7 @@ class Runner:
             raise Refused("This book already has readable text.")
         return doc
 
-    def start(self, doc_id: int, languages: str | None) -> dict:
+    def start(self, doc_id: int, languages: str | None, *, watched_grant: str | None = None) -> dict:
         """Start a book, or resume it and retry pages that failed."""
         conn = self._state.conn
         doc = self._book(conn, doc_id)
@@ -86,29 +87,55 @@ class Runner:
                 raise Refused(f"Tesseract has no {LANGUAGE_NAMES[code]} data. Install it, then try again.")
         with transaction(conn):
             ocr_book.forget_failed_pages(conn, doc["sha256"])
-            ocr_book.put_job(conn, doc["sha256"], ocr_book.Job(status="running", languages=chosen))
+            ocr_book.put_job(
+                conn,
+                doc["sha256"],
+                ocr_book.Job(status="running", languages=chosen, watched_grant=watched_grant),
+            )
         self._failures.pop(doc["sha256"], None)
         self.wake()
         return doc
 
-    def auto_start(self, doc_id: int) -> None:
-        """Opt-in automatic reading of a scanned book. Never fails the import: any
-        failure leaves the book paused with a reason showing, and re-adding a book
-        that has no job (or only an auto-paused one) tries again."""
+    def auto_start(
+        self, doc_id: int, *, watched_grant: str | None = None
+    ) -> Literal["scheduled", "paused"] | None:
+        """Opt-in reading after import; a watched import never retries an existing job."""
         conn = self._state.conn
         choice = None
+        admitted = False
         try:
-            choice = ocr_book.auto_ocr(conn)
-            if not choice.enabled:
-                return
+            grant = ocr_book.watched_ocr(conn) if watched_grant is not None else None
+            if watched_grant is not None:
+                if grant is None or grant.token != watched_grant:
+                    return None
+                choice = ocr_book.AutoOcr(enabled=True, languages=grant.languages)
+            else:
+                choice = ocr_book.auto_ocr(conn)
+                if not choice.enabled:
+                    return None
             doc = get_document(conn, doc_id)
             if doc is None or not doc["scanned"]:
-                return
+                return None
+            if grant is not None and (
+                not doc["page_count"]
+                or not ocr_book.watched_pdf_allowed(grant, doc["path"])
+                or conn.execute(
+                    "select 1 from setting where key=?", (ocr_book.JOB_PREFIX + doc["sha256"],)
+                ).fetchone()
+            ):
+                return None
             job = ocr_book.get_job(conn, doc["sha256"])
             if job is not None and not (job.status == "paused" and job.message):
-                return  # running, done, or paused by the owner: leave it as it is
-            self.start(doc_id, choice.languages)
+                return None  # running, done, or paused by the owner: leave it as it is
+            admitted = True
+            if watched_grant is None:
+                self.start(doc_id, choice.languages)
+            else:
+                self.start(doc_id, choice.languages, watched_grant=watched_grant)
+            return "scheduled"
         except Exception as exc:  # the book is already imported; OCR must not 500 it
+            if watched_grant is not None and not admitted:
+                return None  # no current watched-folder approval was established
             message = (
                 str(exc)
                 if isinstance(exc, (ocr.OcrUnavailable, Refused))
@@ -123,10 +150,17 @@ class Runner:
                         ocr_book.put_job(
                             conn,
                             doc["sha256"],
-                            ocr_book.Job(status="paused", languages=languages, message=message),
+                            ocr_book.Job(
+                                status="paused",
+                                languages=languages,
+                                message=message,
+                                watched_grant=watched_grant,
+                            ),
                         )
+                        return "paused"
             except Exception:
                 pass  # even recording the pause must not fail the import
+            return None
 
     def pause(self, doc_id: int) -> dict:
         conn = self._state.conn
@@ -227,12 +261,44 @@ class Runner:
         except OSError:
             raise _Pause(MOVED) from None
 
+    def _watch_allowed(self, path: str, job: ocr_book.Job) -> bool:
+        if job.watched_grant is None:
+            return True
+        grant = ocr_book.watched_ocr(self._state.conn)
+        return (
+            grant is not None
+            and grant.token == job.watched_grant
+            and ocr_book.watched_pdf_allowed(grant, path)
+        )
+
+    def _pause_if_revoked(self, doc: dict, job: ocr_book.Job) -> bool:
+        """Caller holds the lock. Never overwrite a different or manually resumed job."""
+        if job.watched_grant is None:
+            return False
+        conn = self._state.conn
+        current = ocr_book.get_job(conn, doc["sha256"])
+        stored = conn.execute("select path,sha256 from document where id=?", (doc["id"],)).fetchone()
+        if (
+            stored is None
+            or stored["sha256"] != doc["sha256"]
+            or current is None
+            or current.status != "running"
+            or current.watched_grant != job.watched_grant
+        ):
+            return True
+        if self._watch_allowed(stored["path"], current):
+            return False
+        ocr_book.put_job(
+            conn, doc["sha256"], current.model_copy(update={"status": "paused", "message": WATCHED_OFF})
+        )
+        return True
+
     def _step(self, doc: dict) -> None:
         state, sha = self._state, doc["sha256"]
         with state.lock:
             job = ocr_book.get_job(state.conn, sha)
             page = ocr_book.next_page(state.conn, doc)
-            if job is None or job.status != "running":
+            if job is None or job.status != "running" or self._pause_if_revoked(doc, job):
                 return
             if page is None:
                 ocr_book.put_job(state.conn, sha, job.model_copy(update={"status": "done"}))
@@ -246,10 +312,20 @@ class Runner:
                     ocr_book.save_owner_text(state.conn, doc["id"], sha, page, owner)
                 return
 
+        def stopped() -> bool:
+            if self._interrupt.is_set():
+                return True
+            if job.watched_grant is None:
+                return False
+            with state.lock:
+                return self._pause_if_revoked(doc, job)
+
         path = self._verified(doc)
+        if stopped():
+            return
         result: ocr.OcrPage | None = None
         try:
-            result = ocr.recognise(path, page=page, languages=job.languages, stop=self._interrupt.is_set)
+            result = ocr.recognise(path, page=page, languages=job.languages, stop=stopped)
         except ocr.OcrStopped:
             return
         except ocr.OcrUnavailable:
@@ -272,6 +348,7 @@ class Runner:
                 or current.status != "running"
                 or stored is None
                 or stored["sha256"] != sha
+                or self._pause_if_revoked(doc, job)
                 or ocr_book.get_page(state.conn, sha, page) is not None  # corrected by the owner meanwhile
             ):
                 return

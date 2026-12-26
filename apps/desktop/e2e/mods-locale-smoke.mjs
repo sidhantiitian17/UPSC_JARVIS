@@ -73,9 +73,9 @@ export async function modsLocaleSmoke(win, check) {
       (await win.getByRole('spinbutton', { name: 'उपलब्ध घंटे', exact: true }).isVisible()) &&
       (await win.evaluate(() => location.hash)) === '#/today'
   )
-  const evening = win.getByRole('region', { name: 'Evening review preview' })
-  await evening.getByRole('button', { name: 'Evening review preview' }).click()
-  await evening.getByRole('button', { name: 'Open normal Review' }).click()
+  const evening = win.getByRole('region', { name: 'शाम का दोहराव पूर्वावलोकन' })
+  await evening.getByRole('button', { name: 'शाम का दोहराव पूर्वावलोकन' }).click()
+  await evening.getByRole('button', { name: 'सामान्य दोहराव खोलें' }).click()
   const review = win.getByRole('region', { name: 'पुनरावृत्ति', exact: true })
   const reviewHeading = review.getByRole('heading', { name: 'पुनरावृत्ति', exact: true })
   await reviewHeading.waitFor()

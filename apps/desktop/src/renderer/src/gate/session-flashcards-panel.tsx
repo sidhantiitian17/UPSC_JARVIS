@@ -76,6 +76,30 @@ function validBatch(value: unknown, session: number): value is Batch {
   })
 }
 
+function matchesPreview(candidate: Batch, reviewed: Batch): boolean {
+  if (
+    candidate.document_id !== reviewed.document_id ||
+    candidate.range_digest !== reviewed.range_digest ||
+    candidate.first_page !== reviewed.first_page ||
+    candidate.last_page !== reviewed.last_page
+  )
+    return false
+  return candidate.cards.every((card) => {
+    const original = reviewed.cards.find((item) => item.preview_id === card.preview_id)
+    return (
+      original !== undefined &&
+      card.stem === original.stem &&
+      card.source_quote === original.source_quote &&
+      card.chunk_id === original.chunk_id &&
+      card.page === original.page &&
+      card.ordinal === original.ordinal &&
+      card.answer_index === original.answer_index &&
+      card.already_enrolled === original.already_enrolled &&
+      card.options.every((option, index) => option === original.options[index])
+    )
+  })
+}
+
 function message(error: unknown, fallback: string): string {
   if (error instanceof ApiError && isObject(error.body) && typeof error.body.detail === 'string') {
     return error.body.detail
@@ -87,6 +111,7 @@ export function SessionFlashcardsPanel({ sessionId }: { sessionId: number }): Re
   const [batch, setBatch] = useState<Batch | null>(null)
   const [confirmed, setConfirmed] = useState<Set<string>>(new Set())
   const [saved, setSaved] = useState<Record<string, number>>({})
+  const [selection, setSelection] = useState<'local_ai' | 'deterministic' | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const sequence = useRef(0)
@@ -105,6 +130,7 @@ export function SessionFlashcardsPanel({ sessionId }: { sessionId: number }): Re
     setBatch(null)
     setConfirmed(new Set())
     setSaved({})
+    setSelection(null)
   }
   async function preview(): Promise<void> {
     if (locked.current) return
@@ -124,6 +150,43 @@ export function SessionFlashcardsPanel({ sessionId }: { sessionId: number }): Re
     } catch (error) {
       if (alive.current && ticket === sequence.current)
         setError(message(error, 'Source flashcards are unavailable.'))
+    } finally {
+      if (alive.current && ticket === sequence.current) {
+        locked.current = false
+        setBusy(false)
+      }
+    }
+  }
+
+  async function suggest(): Promise<void> {
+    if (locked.current || !batch || selection === 'local_ai') return
+    const reviewed = batch
+    locked.current = true
+    const ticket = ++sequence.current
+    clear()
+    setError('')
+    setBusy(true)
+    try {
+      const result = await api<unknown>('POST', path + '/suggest', {
+        range_digest: reviewed.range_digest,
+        preview_ids: reviewed.cards.map((card) => card.preview_id),
+        confirmed: true
+      })
+      if (!alive.current || ticket !== sequence.current) return
+      const method = isObject(result) ? result.selection : undefined
+      if (
+        (method !== 'local_ai' && method !== 'deterministic') ||
+        !validBatch(result, sessionId) ||
+        !matchesPreview(result, reviewed)
+      ) {
+        setError('Invalid session flashcard suggestion. Preview the source again before saving.')
+        return
+      }
+      setSelection(method)
+      setBatch(result)
+    } catch (error) {
+      if (alive.current && ticket === sequence.current)
+        setError(message(error, 'The reading range could not be rechecked. Preview it again.'))
     } finally {
       if (alive.current && ticket === sequence.current) {
         locked.current = false
@@ -205,6 +268,26 @@ export function SessionFlashcardsPanel({ sessionId }: { sessionId: number }): Re
       )}
       {batch && (
         <>
+          {selection === 'local_ai' ? (
+            <p role="status" className="text-sm text-muted">
+              Selected by local AI from these exact source clozes. The model did not write them.
+            </p>
+          ) : (
+            <>
+              {selection === 'deterministic' && (
+                <p role="status" className="text-sm text-muted">
+                  No local AI selection. Showing the original source clozes.
+                </p>
+              )}
+              <p className="text-xs text-muted">
+                Optional: only the checked source clozes and excerpts are sent to the configured
+                local model. This app does not call a cloud provider for this action.
+              </p>
+              <Button variant="ghost" disabled={busy} onClick={() => void suggest()}>
+                Use local AI to select flashcards
+              </Button>
+            </>
+          )}
           <p className="text-sm">
             Recorded checked reading pages {batch.first_page}–{batch.last_page}.
           </p>

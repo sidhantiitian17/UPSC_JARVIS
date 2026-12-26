@@ -1,3 +1,6 @@
+import { useLocale } from '../i18n/locale-context'
+import { INTERVIEW_CORE_MESSAGES, type InterviewCoreKey } from '../i18n/screens/interview-core'
+import { screenText } from '../i18n/screens/types'
 import type { SpokenAnswer } from '@jarvis/shared'
 import { useLayoutEffect, useState } from 'react'
 import { useGate } from '../gate/gate-host'
@@ -14,6 +17,9 @@ export function AnswerPractice(props: PracticeProps): React.JSX.Element | null {
 }
 
 function Turn({ question, prompt, draft, revision }: PracticeProps): React.JSX.Element {
+  const { locale } = useLocale()
+  const msg = (key: InterviewCoreKey, vars?: Record<string, string | number>): string =>
+    screenText(INTERVIEW_CORE_MESSAGES, locale, key, vars)
   const [speech, setSpeech] = useState<SpokenAnswer>()
   const [frames, setFrames] = useState<Frame[]>([])
   useLayoutEffect(() => {
@@ -28,16 +34,16 @@ function Turn({ question, prompt, draft, revision }: PracticeProps): React.JSX.E
     <>
       <InterviewMic question={question} onSpeech={setSpeech} />
       <InterviewCamera question={question} onFrames={setFrames} />
-      <details className="mt-4 rounded-lg border border-line p-3 text-sm">
-        <summary className="cursor-pointer font-medium">Coaching report</summary>
-        <h3 className="mt-3 font-semibold">Delivery</h3>
+      <details lang={locale} className="mt-4 rounded-lg border border-line p-3 text-sm">
+        <summary className="cursor-pointer font-medium">{msg('coachingReport')}</summary>
+        <h3 className="mt-3 font-semibold">{msg('delivery')}</h3>
         <Coaching speech={speech} frames={frames} />
         {!!frames.length && (
           <button type="button" className="mt-2 underline" onClick={() => setFrames([])}>
-            Clear camera results
+            {msg('clearCamera')}
           </button>
         )}
-        <h3 className="my-3 font-semibold">Content · separate practice score</h3>
+        <h3 className="my-3 font-semibold">{msg('contentPractice')}</h3>
         {draft.trim() || speech?.text.trim() ? (
           <AnswerReview
             key={revision + ':' + Boolean(speech)}
@@ -45,7 +51,7 @@ function Turn({ question, prompt, draft, revision }: PracticeProps): React.JSX.E
             practice={{ draft, transcript: speech?.text }}
           />
         ) : (
-          <p>Type a draft or analyse a recording to review content.</p>
+          <p>{msg('emptyContent')}</p>
         )}
       </details>
     </>
@@ -59,81 +65,85 @@ export function Coaching({
   speech?: SpokenAnswer
   frames: Frame[]
 }): React.JSX.Element {
+  const { locale } = useLocale()
+  const msg = (key: InterviewCoreKey, vars?: Record<string, string | number>): string =>
+    screenText(INTERVIEW_CORE_MESSAGES, locale, key, vars)
   const camera = frames.at(-1)
   const checks: number[] = []
   const tips: string[] = []
   if (speech) {
     const pace = speech.wpm >= 100 && speech.wpm <= 160
     checks.push(pace ? 100 : 0, speech.fillers.length ? 0 : 100)
-    if (!pace)
-      tips.push(
-        speech.wpm < 100
-          ? 'Try a shorter opening with fewer gaps.'
-          : 'Slow down between key points.'
-      )
-    if (speech.fillers.length) tips.push('Replace a possible filler with a silent breath.')
+    if (!pace) tips.push(speech.wpm < 100 ? msg('shortOpening') : msg('slowDown'))
+    if (speech.fillers.length) tips.push(msg('filler'))
   }
   if (camera) {
     checks.push(camera.contact, camera.upright)
-    if (camera.contact < 75) tips.push('Look back at the lens when finishing a point.')
-    if (camera.upright < 75) tips.push('Reset your shoulders between points.')
+    if (camera.contact < 75) tips.push(msg('lens'))
+    if (camera.upright < 75) tips.push(msg('shoulders'))
   }
   const score = checks.length ? Math.round(checks.reduce((a, b) => a + b, 0) / checks.length) : null
   return (
-    <div className="mt-3 space-y-2">
+    <div lang={locale} className="mt-3 space-y-2">
       <p className="font-medium">
-        Practice score: {score === null ? 'unavailable' : score + '/100'}
+        {msg('practiceScore', { score: score === null ? msg('unavailable') : score + '/100' })}
       </p>
       {score !== null && (
         <p className="text-muted">
-          Delivery only · equal average of {checks.length} checks (check range {Math.min(...checks)}
-          –{Math.max(...checks)}). Practice targets, not content evaluation.
+          {msg('deliveryScore', {
+            number: checks.length,
+            low: Math.min(...checks),
+            high: Math.max(...checks)
+          })}
         </p>
       )}
       <p>
         {speech ? (
           <>
-            Whole recording: {speech.wpm} words/min (target 100–160), {speech.fillers.length}{' '}
-            possible fillers (target 0). Each target met earns 100, otherwise 0. Context only:{' '}
-            {speech.pauses} pauses, pitch spread{' '}
-            {speech.pitchVariationHz === null ? 'unavailable' : speech.pitchVariationHz + ' Hz'}.
+            {msg('wholeRecording', {
+              wpm: speech.wpm,
+              fillers: speech.fillers.length,
+              pauses: speech.pauses,
+              pitch:
+                speech.pitchVariationHz === null
+                  ? msg('unavailable')
+                  : speech.pitchVariationHz + ' Hz'
+            })}
           </>
         ) : (
-          'Audio unavailable · opt into local analysis and stop recording to include speech.'
+          msg('audioUnavailable')
         )}
       </p>
       {camera ? (
         <>
-          <p>
-            Camera checks: {camera.contact}% lens alignment, {camera.upright}% upright across
-            visible samples.
-          </p>
+          <p>{msg('cameraChecks', { lens: camera.contact, upright: camera.upright })}</p>
           <details>
             <summary className="cursor-pointer">
-              Camera timeline · last {frames.length} samples
+              {msg('timeline', { count: frames.length })}
             </summary>
-            <p>
-              Time from camera start · running percentages · head angles (yaw/pitch/roll). Hand
-              movement includes gestures.
-            </p>
+            <p>{msg('cameraTime')}</p>
             <ol className="max-h-48 overflow-auto tabular-nums" tabIndex={0}>
               {frames.map((frame) => (
                 <li key={frame.seconds} className="border-b border-line py-1">
-                  {frame.seconds.toFixed(2)} s · lens {frame.contact}% · upright {frame.upright}% ·
-                  hands {frame.fidget === null ? 'unavailable' : frame.fidget + '%'} · {frame.yaw}°/
-                  {frame.pitch}°/{frame.roll}°
+                  {msg('frame', {
+                    seconds: frame.seconds.toFixed(2),
+                    lens: frame.contact,
+                    upright: frame.upright,
+                    hands: frame.fidget === null ? msg('unavailable') : frame.fidget + '%',
+                    yaw: frame.yaw,
+                    pitch: frame.pitch,
+                    roll: frame.roll
+                  })}
                 </li>
               ))}
             </ol>
           </details>
         </>
       ) : (
-        <p>Camera unavailable · stop a calibrated camera to include samples.</p>
+        <p>{msg('cameraUnavailable')}</p>
       )}
       <p>
-        Next attempt:{' '}
-        {tips.join(' ') ||
-          'Rehearse aloud, then check that your first sentence answers the question directly.'}
+        {msg('nextAttempt')} {tips.join(' ') || msg('rehearse')}
       </p>
     </div>
   )

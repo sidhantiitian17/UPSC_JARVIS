@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
 import { AdaptiveInterviewPanel } from './adaptive-panel'
+import { LocaleProvider } from '../i18n/locale-context'
 import type { Context } from './adaptive-panel-model'
 
 const gate = vi.hoisted(() => ({
@@ -223,4 +224,123 @@ it('not-connected provider cannot send and general script remains explicit', asy
   fireEvent.click(screen.getByRole('button', { name: 'Submit & continue scripted panel' }))
   expect(screen.getByText('A local answer.')).toBeVisible()
   expect(calls).toHaveBeenCalledTimes(1)
+})
+
+it('retains exact model disclosure and per-turn consent across EN → HI → EN without dispatch on locale changes', async () => {
+  const calls = vi.mocked(api).mockImplementation(async (method, path, body) => {
+    if (method === 'GET') return path.endsWith('/context') ? context : route
+    return response(body as Body)
+  })
+  const draw = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <AdaptiveInterviewPanel />
+    </LocaleProvider>
+  )
+  const view = render(draw('en'))
+  await selectTopic()
+  answer('First local answer.')
+  fireEvent.click(screen.getByRole('button', { name: 'Submit & continue scripted panel' }))
+  await prepareModel()
+  view.rerender(draw('hi'))
+  expect(screen.getByLabelText('आपका निजी पैनल उत्तर')).toHaveValue(
+    'For example, a fictional administrative case.'
+  )
+  const metadata = screen.getByRole('region', { name: 'अगले मॉडल का सटीक विषय और दृष्टिकोण' })
+  expect(metadata).toHaveTextContent('gs.a')
+  expect(metadata).toHaveTextContent('Polity')
+  expect(within(metadata).getByText('checked_study: 1')).toBeVisible()
+  expect(within(metadata).getByText('reviewed_ca: 1')).toBeVisible()
+  const send = screen.getByRole('button', { name: 'स्वीकृत पैनल टर्न भेजें' })
+  expect(send).toBeDisabled()
+  expect(calls).toHaveBeenCalledTimes(2)
+  const consent = screen.getByRole('checkbox', { name: /मैं केवल यही टर्न/ })
+  fireEvent.click(consent)
+  expect(send).toBeEnabled()
+  fireEvent.change(screen.getByLabelText('आपका निजी पैनल उत्तर'), {
+    target: { value: 'For example, evidence in a public report.' }
+  })
+  expect(consent).not.toBeChecked()
+  expect(send).toBeDisabled()
+  expect(calls).toHaveBeenCalledTimes(2)
+  view.rerender(draw('en'))
+  expect(screen.getByLabelText('Your private panel answer')).toHaveValue(
+    'For example, evidence in a public report.'
+  )
+  expect(screen.getByRole('button', { name: 'Send approved panel turn' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('checkbox', { name: /I approve sending exactly/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Send approved panel turn' }))
+  expect(await screen.findByText('What other evidence would you seek?')).toBeVisible()
+  expect(calls).toHaveBeenLastCalledWith(
+    'POST',
+    '/interview/turn',
+    expect.objectContaining({
+      approved: true,
+      topic_id: 'gs.a',
+      context_revision: context.context_revision,
+      route_revision: route.revision,
+      revision: 1,
+      current_answer: 'For example, evidence in a public report.',
+      angle: 'ethics',
+      history: [expect.objectContaining({ answer: 'First local answer.' })]
+    })
+  )
+  view.rerender(draw('hi'))
+  expect(screen.getByText('What other evidence would you seek?')).toBeVisible()
+  expect(calls).toHaveBeenCalledTimes(3)
+})
+
+it('localizes pending, failure, empty evidence and privacy states without new API calls on language changes', async () => {
+  let reject: (reason: Error) => void = () => undefined
+  const waiting = new Promise((_, refuse) => {
+    reject = refuse
+  })
+  const calls = vi.mocked(api).mockImplementationOnce(() => waiting)
+  const draw = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>
+      <AdaptiveInterviewPanel />
+    </LocaleProvider>
+  )
+  const view = render(draw('en'))
+  fireEvent.click(screen.getByRole('button', { name: 'Load recent study signals' }))
+  expect(screen.getByText('Working on the explicit request…')).toBeVisible()
+  view.rerender(draw('hi'))
+  expect(screen.getByText('स्पष्ट अनुरोध पर काम हो रहा है…')).toBeVisible()
+  expect(calls).toHaveBeenCalledTimes(1)
+  await act(async () => {
+    reject(Error('private fixture text'))
+    await waiting.catch(() => undefined)
+  })
+  expect(
+    await screen.findByText(
+      'स्थानीय कॉन्फ़िगरेशन की जाँच नहीं हो सकी। आप अभी भी सामान्य स्क्रिप्टेड अभ्यास चुन सकते हैं।'
+    )
+  ).toBeVisible()
+  expect(screen.queryByText('private fixture text')).not.toBeInTheDocument()
+  view.rerender(draw('en'))
+  expect(screen.getByText(/Could not check this local configuration/)).toBeVisible()
+  expect(calls).toHaveBeenCalledTimes(1)
+  calls.mockResolvedValueOnce({
+    ...context,
+    topics: [],
+    evidence: context.evidence.map((entry) => ({ ...entry, mapped: 0, unmapped: entry.observed })),
+    roster_available: false
+  })
+  view.rerender(draw('hi'))
+  fireEvent.click(screen.getByRole('button', { name: 'हाल के अध्ययन संकेत लोड करें' }))
+  expect(
+    await screen.findByText('इस स्नैपशॉट के लिए विषय से जुड़े अध्ययन संकेत उपलब्ध नहीं हैं।')
+  ).toBeVisible()
+  expect(
+    screen.getByText('वर्तमान समीक्षित सूची उपलब्ध नहीं है। केवल सामान्य अभ्यास करें।')
+  ).toBeVisible()
+  expect(screen.getByRole('button', { name: 'अनुकूलनशील पैनल शुरू करें' })).toBeDisabled()
+  gate.privacyPending = true
+  view.rerender(draw('hi'))
+  expect(
+    screen.getByText('गोपनीयता सत्यापन लंबित होने के कारण निजी साक्षात्कार पैनल साफ़ किया गया।')
+  ).toBeVisible()
+  expect(
+    screen.queryByText('इस स्नैपशॉट के लिए विषय से जुड़े अध्ययन संकेत उपलब्ध नहीं हैं।')
+  ).not.toBeInTheDocument()
+  expect(calls).toHaveBeenCalledTimes(2)
 })

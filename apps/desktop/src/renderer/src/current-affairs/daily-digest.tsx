@@ -7,7 +7,7 @@ import { Card } from '../components/ui/card'
 import { useGate } from '../gate/gate-host'
 import { DailyQuiz } from './daily-quiz'
 import { PasteArticle, PastedRow } from './paste-article'
-import { Quotes, SnapshotCard } from './snapshot-card'
+import { SnapshotCard } from './snapshot-card'
 
 type Digest = components['schemas']['DailyDigestOut']
 type Story = components['schemas']['DailyStory']
@@ -250,19 +250,32 @@ function StoryRow({
   onAccept: (nodeId: string) => void
 }): React.JSX.Element {
   const { requestReader } = useGate()
-  const others = story.sources.slice(1)
+  const [lead, ...others] = story.sources
+  // The API puts the member whose text was cited first, even after an AI reorder.
+  // A mismatched row must not inherit a citation from another merged headline.
+  const hasLead = lead?.source_id === story.source_id && lead.url === story.url
   const { lines, lines_by, keywords } = story.snapshot
   return (
     <li className="min-w-0 space-y-2 py-3">
       <SnapshotCard
         title={story.title}
         url={story.url}
-        meta={`${story.sources[0]?.source_name} · Relevance ${story.relevance} of 4${
+        meta={`${hasLead ? `${lead.source_name} · ` : ''}Relevance ${story.relevance} of 4${
           story.relevance_by === 'ai' ? ` by AI (rules: ${story.rule_relevance})` : ''
         }`}
         lines={lines}
         byAi={lines_by === 'ai'}
         keywords={keywords}
+        evidence={
+          hasLead
+            ? {
+                kind: lead.provenance,
+                url: lead.url,
+                name: lead.source_name,
+                savedText: story.publisher_summary
+              }
+            : null
+        }
       />
       {story.read_first.map((gap) => (
         <div key={gap.node_id} className="rounded-lg border border-line p-3 text-sm">
@@ -303,8 +316,7 @@ function StoryRow({
               ))}
             </ul>
           )}
-          {lines_by === 'ai' && lines.length > 0 && <Quotes lines={lines} />}
-          {story.publisher_summary && (
+          {hasLead && story.publisher_summary && (
             <p className="break-words">Publisher summary: {story.publisher_summary}</p>
           )}
           {story.linked_topics.length > 0 && (

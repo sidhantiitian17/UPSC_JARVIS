@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { getDocumentFile } from '../../api/client'
 import { Button } from '../../components/ui/button'
 import { useGate } from '../../gate/gate-host'
+import { useReaderToolsText } from '../../i18n/screens/reader-tools'
 import { digestLoadedEdition } from '../checked-source'
 import { measuredCitationRects, type CitationRect } from '../citation-highlight'
 import type { PdfDocHandle, PdfEngine } from '../pdf-engine'
@@ -19,16 +20,25 @@ export type SplitQuestion = { year: number; stem: string; tags: string[] }
 
 const MAX_FILE_BYTES = 32 * 1024 * 1024
 
+type PageProblem =
+  'splitFile' | 'splitSize' | 'splitEdition' | 'splitPage' | 'splitWidth' | 'splitFailure'
+class PageDisplayError extends Error {
+  constructor(readonly key: PageProblem) {
+    super(key)
+  }
+}
+
 function decodeBase64(b64: string): Uint8Array {
   return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
 }
 
 function PassagePage({ pane, engine }: { pane: SplitPane; engine: PdfEngine }): React.JSX.Element {
+  const text = useReaderToolsText()
   const boxRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const textRef = useRef<HTMLDivElement>(null)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<{ key: PageProblem } | { detail: string } | null>(null)
   const [shown, setShown] = useState<{ rects: CitationRect[] | null } | null>(null)
 
   useEffect(() => {
@@ -43,22 +53,20 @@ function PassagePage({ pane, engine }: { pane: SplitPane; engine: PdfEngine }): 
           typeof file.base64 !== 'string' ||
           file.base64.length > 4 * Math.ceil(MAX_FILE_BYTES / 3)
         ) {
-          throw new Error('This file is not a PDF within the comparison size limit.')
+          throw new PageDisplayError('splitFile')
         }
         const bytes = decodeBase64(file.base64)
-        if (bytes.length > MAX_FILE_BYTES) throw new Error('This PDF is too large to compare.')
+        if (bytes.length > MAX_FILE_BYTES) throw new PageDisplayError('splitSize')
         // Hash before the engine may transfer the buffer to its worker.
         if ((await digestLoadedEdition(bytes)) !== pane.book_sha256) {
-          throw new Error(
-            'This PDF differs from the compared edition. Compare again before reading it here.'
-          )
+          throw new PageDisplayError('splitEdition')
         }
         if (!alive) return
         const opened = await engine.open(bytes)
         if (!alive) return opened.destroy()
         handle = opened
         if (pane.page < 1 || pane.page > opened.numPages) {
-          throw new Error('This page is not in the current PDF.')
+          throw new PageDisplayError('splitPage')
         }
         const page = await opened.getPage(pane.page)
         const canvas = canvasRef.current
@@ -66,7 +74,7 @@ function PassagePage({ pane, engine }: { pane: SplitPane; engine: PdfEngine }): 
         const stage = stageRef.current
         if (!alive || !canvas || !text || !stage) return
         if (!Number.isFinite(page.baseWidth) || page.baseWidth <= 0) {
-          throw new Error('This page has an invalid width.')
+          throw new PageDisplayError('splitWidth')
         }
         const width = Math.min(boxRef.current?.clientWidth ?? 0, 800)
         await page.render(canvas, text, width > 48 ? (width - 16) / page.baseWidth : 1)
@@ -75,7 +83,16 @@ function PassagePage({ pane, engine }: { pane: SplitPane; engine: PdfEngine }): 
       } catch (e) {
         handle?.destroy()
         handle = null
-        if (alive) setError(e instanceof Error ? e.message : 'This page could not be shown.')
+        if (alive)
+          setError(
+            e instanceof PageDisplayError
+              ? { key: e.key }
+              : e instanceof Error
+                ? e.message
+                  ? { detail: e.message }
+                  : null
+                : { key: 'splitFailure' }
+          )
       }
     })()
     return () => {
@@ -93,24 +110,20 @@ function PassagePage({ pane, engine }: { pane: SplitPane; engine: PdfEngine }): 
 
   return (
     <section
-      aria-label={`${pane.title}, page ${pane.page}`}
+      aria-label={text('splitName', { title: pane.title, page: pane.page })}
       className="flex min-w-0 flex-col gap-2 rounded-lg border border-line p-2"
     >
       <h4 className="font-semibold">
-        {pane.title} · Page {pane.page}
+        {text('splitHeading', { title: pane.title, page: pane.page })}
       </h4>
       {error ? (
         <p role="alert" className="text-sm text-danger">
-          {error}
+          {'detail' in error ? error.detail : text(error.key)}
         </p>
       ) : (
         <>
-          {!shown && <p role="status">Opening page…</p>}
-          {shown && !shown.rects && (
-            <p className="text-xs text-muted">
-              The paragraph could not be located exactly on the page; it is quoted below.
-            </p>
-          )}
+          {!shown && <p role="status">{text('splitOpening')}</p>}
+          {shown && !shown.rects && <p className="text-xs text-muted">{text('splitNotLocated')}</p>}
           <div
             ref={boxRef}
             data-testid="split-page"
@@ -118,7 +131,10 @@ function PassagePage({ pane, engine }: { pane: SplitPane; engine: PdfEngine }): 
             className="max-h-[70vh] overflow-auto"
           >
             <div ref={stageRef} className="relative mx-auto w-fit">
-              <canvas ref={canvasRef} aria-label={`${pane.title} page ${pane.page}`} />
+              <canvas
+                ref={canvasRef}
+                aria-label={text('splitCanvas', { title: pane.title, page: pane.page })}
+              />
               <div ref={textRef} className="textLayer absolute left-0 top-0" />
               {shown?.rects && (
                 <div aria-hidden="true" className="pointer-events-none absolute inset-0">
@@ -157,6 +173,7 @@ export function SplitView({
   engine?: PdfEngine
   onClose: () => void
 }): React.JSX.Element {
+  const text = useReaderToolsText()
   const { annotationsLocked, privacyPending, privacyUncertain, privacyRevision } = useGate()
   const blocked = annotationsLocked || privacyPending || privacyUncertain
   const valid =
@@ -175,23 +192,26 @@ export function SplitView({
         p.quote.length <= 1800
     )
   return (
-    <section aria-label="Side-by-side pages" className="flex flex-col gap-3">
+    <section aria-label={text('splitLabel')} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="mr-auto text-lg font-semibold">Side-by-side pages</h3>
-        <Button onClick={onClose}>Close side-by-side view</Button>
+        <h3 className="mr-auto text-lg font-semibold">{text('splitLabel')}</h3>
+        <Button onClick={onClose}>{text('splitClose')}</Button>
       </div>
       {!blocked && valid && question && (
         <div className="rounded-lg border border-line p-3">
           <p className="text-sm text-muted">
-            PYQ {question.year} · {question.tags.join(', ') || 'No accepted tags'}
+            {text('splitQuestion', {
+              year: question.year,
+              tags: question.tags.join(', ') || text('splitNoTags')
+            })}
           </p>
           <p className="whitespace-pre-wrap break-words">{question.stem}</p>
         </div>
       )}
       {blocked ? (
-        <p role="status">Pages are hidden while a recall gate or privacy action is open.</p>
+        <p role="status">{text('splitHidden')}</p>
       ) : !valid ? (
-        <p role="alert">Choose valid citations from two or three distinct books.</p>
+        <p role="alert">{text('splitInvalid')}</p>
       ) : (
         <div className={`grid gap-3 ${panes.length > 2 ? 'xl:grid-cols-3' : 'lg:grid-cols-2'}`}>
           {panes.map((pane) => (
