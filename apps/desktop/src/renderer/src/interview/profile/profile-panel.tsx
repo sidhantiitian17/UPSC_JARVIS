@@ -15,45 +15,58 @@ type Profile = Schemas['InterviewProfileOut']
 type Questions = Schemas['LikelyQuestions']
 type Key = Schemas['LineQuestions']['field']
 const PATH = '/interview/profile'
-type FormKey = Key | 'name'
+type FormKey = Key | 'name' | 'attempts' | 'motivation'
 /** Tells the panel room that the name or the lines it shows are out of date. */
 export const PROFILE_CHANGED = 'jarvis:interview-profile'
+export const DAF_ID = 'interview-daf'
 const ONE: [FormKey, InterviewProfileKey][] = [
   ['name', 'boardName'],
   ['state', 'homeState'],
   ['district', 'homeDistrict'],
-  ['graduation', 'graduation']
+  ['graduation', 'graduation'],
+  ['optional', 'optional']
 ]
 const MANY: [Key, InterviewProfileKey][] = [
+  ['education', 'education'],
   ['work', 'work'],
   ['hobbies', 'hobbies'],
+  ['achievements', 'achievements'],
   ['services', 'services'],
   ['cadres', 'cadres']
 ]
 const LABELS = {
   ...Object.fromEntries([...ONE, ...MANY]),
+  education: 'educationShort',
+  work: 'workShort',
   services: 'servicesShort',
   cadres: 'cadresShort'
 } as Record<Key, InterviewProfileKey>
 type Form = Record<FormKey, string>
 const toForm = (p: Profile): Form =>
-  Object.fromEntries(
-    [...ONE, ...MANY].map(([key]) => {
-      const value = p[key]
-      return [key, Array.isArray(value) ? value.join('\n') : value]
-    })
-  ) as Form
-const toBody = (form: Form): Record<FormKey, string | string[]> =>
-  Object.fromEntries([
-    ...ONE.map(([key]) => [key, form[key]]),
-    ...MANY.map(([key]) => [
+  ({
+    ...Object.fromEntries(
+      [...ONE, ...MANY].map(([key]) => {
+        const value = p[key as keyof Profile]
+        return [key, Array.isArray(value) ? value.join('\n') : value]
+      })
+    ),
+    attempts: p.attempts?.toString() ?? '',
+    motivation: p.motivation
+  }) as Form
+const toBody = (form: Form): Record<string, string | string[] | number | null> => ({
+  ...Object.fromEntries(ONE.map(([key]) => [key, form[key]])),
+  ...Object.fromEntries(
+    MANY.map(([key]) => [
       key,
       form[key]
         .split('\n')
         .map((line) => line.trim())
         .filter(Boolean)
     ])
-  ]) as Record<FormKey, string | string[]>
+  ),
+  attempts: form.attempts === '' ? null : Number(form.attempts),
+  motivation: form.motivation
+})
 
 async function save(form: Form): Promise<Profile> {
   try {
@@ -111,6 +124,7 @@ export function ProfilePanel({
   }
   return (
     <Card
+      id={DAF_ID}
       role="region"
       aria-label={txt('profileRegion')}
       className="flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere]"
@@ -150,6 +164,28 @@ export function ProfilePanel({
               />
             </label>
           ))}
+          <label className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">
+            {txt('attempts')}
+            <input
+              className={field}
+              type="number"
+              min={0}
+              max={10}
+              step={1}
+              value={form.attempts}
+              onChange={(e) => input('attempts', e.target.value)}
+            />
+          </label>
+          <label className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere] sm:col-span-2">
+            {txt('motivation')}
+            <textarea
+              className={field}
+              rows={3}
+              maxLength={1000}
+              value={form.motivation}
+              onChange={(e) => input('motivation', e.target.value)}
+            />
+          </label>
           <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
             <Button type="submit" variant="primary" disabled={busy}>
               {txt('saveProfile')}

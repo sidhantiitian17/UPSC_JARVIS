@@ -10109,6 +10109,20 @@ export interface components {
             /** Turns */
             turns: components["schemas"]["AskTurn"][];
         };
+        /** Assessment */
+        Assessment: {
+            /**
+             * Assessed Preparation Level
+             * @enum {string}
+             */
+            assessed_preparation_level: "foundation" | "developing" | "advanced" | "board-ready";
+            /** Coverage Gaps */
+            coverage_gaps: string[];
+            /** Note */
+            note?: string | null;
+            /** Strong Areas */
+            strong_areas: string[];
+        };
         /** Attest */
         Attest: {
             /** Attested */
@@ -14826,6 +14840,16 @@ export interface components {
         /** InterviewProfileIn */
         InterviewProfileIn: {
             /**
+             * Achievements
+             * @description Prizes, sport, positions held
+             */
+            achievements?: string[];
+            /**
+             * Attempts
+             * @description Earlier attempts, or null when not said
+             */
+            attempts?: number | null;
+            /**
              * Cadres
              * @description Cadre preferences, first choice first
              */
@@ -14836,6 +14860,11 @@ export interface components {
              */
             district: string;
             /**
+             * Education
+             * @description School and other degrees, one each
+             */
+            education?: string[];
+            /**
              * Graduation
              * @default
              */
@@ -14843,11 +14872,23 @@ export interface components {
             /** Hobbies */
             hobbies?: string[];
             /**
+             * Motivation
+             * @description Why the civil services, in the owner's words
+             * @default
+             */
+            motivation: string;
+            /**
              * Name
              * @description For the interview server alone. Never a question line, never to an AI
              * @default
              */
             name: string;
+            /**
+             * Optional
+             * @description Optional subject
+             * @default
+             */
+            optional: string;
             /**
              * Services
              * @description Service preferences, first choice first
@@ -14864,6 +14905,16 @@ export interface components {
         /** InterviewProfileOut */
         InterviewProfileOut: {
             /**
+             * Achievements
+             * @description Prizes, sport, positions held
+             */
+            achievements: string[];
+            /**
+             * Attempts
+             * @description Earlier attempts, or null when not said
+             */
+            attempts: number | null;
+            /**
              * Cadres
              * @description Cadre preferences, first choice first
              */
@@ -14874,6 +14925,11 @@ export interface components {
              */
             district: string;
             /**
+             * Education
+             * @description School and other degrees, one each
+             */
+            education: string[];
+            /**
              * Graduation
              * @default
              */
@@ -14881,11 +14937,23 @@ export interface components {
             /** Hobbies */
             hobbies: string[];
             /**
+             * Motivation
+             * @description Why the civil services, in the owner's words
+             * @default
+             */
+            motivation: string;
+            /**
              * Name
              * @description For the interview server alone. Never a question line, never to an AI
              * @default
              */
             name: string;
+            /**
+             * Optional
+             * @description Optional subject
+             * @default
+             */
+            optional: string;
             /**
              * Saved At
              * @description Null when no profile is saved
@@ -14971,6 +15039,7 @@ export interface components {
         JsonValue: unknown;
         /** KeptResult */
         KeptResult: {
+            assessment: components["schemas"]["Assessment"] | null;
             /** Created At */
             created_at: string;
             /** Id */
@@ -14981,6 +15050,11 @@ export interface components {
              */
             overall: number;
             scorecard: components["schemas"]["Scorecard"];
+            /**
+             * Trial
+             * @description With an invented candidate, so it says nothing about the preparation
+             */
+            trial: boolean;
         };
         /** Keyword */
         Keyword: {
@@ -15153,6 +15227,23 @@ export interface components {
              */
             seconds: number;
         };
+        /** LevelBasis */
+        LevelBasis: {
+            /** Coverage Pct */
+            coverage_pct: number;
+            /**
+             * Mock Score Pct
+             * @description Mean of the last five interviews, trials left out
+             */
+            mock_score_pct: number | null;
+            /** Mocks Taken */
+            mocks_taken: number;
+            /**
+             * Revision Score Pct
+             * @description Share of the covered topics due for revision that were revised in the last 45 days
+             */
+            revision_score_pct: number | null;
+        };
         /** LikelyQuestion */
         LikelyQuestion: {
             /**
@@ -15185,7 +15276,7 @@ export interface components {
              * Field
              * @enum {string}
              */
-            field: "state" | "district" | "graduation" | "work" | "hobbies" | "services" | "cadres";
+            field: "state" | "district" | "graduation" | "education" | "optional" | "work" | "hobbies" | "achievements" | "services" | "cadres";
             /** Line */
             line: string;
             /** Questions */
@@ -18027,6 +18118,22 @@ export interface components {
              */
             share_text: boolean;
         };
+        /** Preparation */
+        Preparation: {
+            basis: components["schemas"]["LevelBasis"];
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "foundation" | "developing" | "advanced" | "board-ready";
+            /** Subjects */
+            subjects: components["schemas"]["SubjectCoverage"][];
+            /**
+             * Why
+             * @description What holds the level there
+             */
+            why: string;
+        };
         /** PresetTheme */
         PresetTheme: {
             /**
@@ -19675,6 +19782,8 @@ export interface components {
         };
         /** RoomResult */
         RoomResult: {
+            /** @description How prepared the answers showed the owner to be */
+            assessment?: components["schemas"]["Assessment"] | null;
             /** Interview Id */
             interview_id: string;
             scorecard: components["schemas"]["Scorecard"];
@@ -19732,8 +19841,14 @@ export interface components {
              */
             minutes: 10 | 20 | 30;
             /**
+             * Send Coverage
+             * @description Also send the covered topics, revision and level
+             * @default true
+             */
+            send_coverage: boolean;
+            /**
              * Send Profile
-             * @default false
+             * @default true
              */
             send_profile: boolean;
             /**
@@ -19771,8 +19886,14 @@ export interface components {
              */
             minutes: 10 | 20 | 30;
             /**
+             * Send Coverage
+             * @description Also send the covered topics, revision and level
+             * @default true
+             */
+            send_coverage: boolean;
+            /**
              * Send Profile
-             * @default false
+             * @default true
              */
             send_profile: boolean;
             /**
@@ -19810,6 +19931,8 @@ export interface components {
             code_set: boolean;
             /** Consent */
             consent: boolean;
+            /** @description The newest saved interview that was not a trial */
+            last: components["schemas"]["KeptResult"] | null;
             /**
              * Name
              * @description What the board calls the owner, or empty
@@ -19817,6 +19940,7 @@ export interface components {
             name: string;
             /** Notice */
             notice: string[];
+            preparation: components["schemas"]["Preparation"];
             /**
              * Prepared
              * @description The server holds data of an interview
@@ -21395,6 +21519,22 @@ export interface components {
             subject_id: string;
             /** Title */
             title: string;
+        };
+        /** SubjectCoverage */
+        SubjectCoverage: {
+            /** Coverage Pct */
+            coverage_pct: number;
+            /** Covered Topics */
+            covered_topics: string[];
+            /** Last Revised */
+            last_revised: string | null;
+            /**
+             * Revisions
+             * @description Days on which a due revision of this subject was done
+             */
+            revisions: number;
+            /** Subject */
+            subject: string;
         };
         /** SubjectOut */
         SubjectOut: {

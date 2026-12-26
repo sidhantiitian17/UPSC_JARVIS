@@ -26,19 +26,53 @@ entered in the app by that owner. Answers are JSON, at most 300 KB. The app foll
   "minutes": 20,
   "topics": ["Panchayati Raj"],
   "candidate": "fake | own",
-  "daf": {"name": "the owner's name, or empty"},
-  "profile": [{"about": "hobbies", "line": "Chess"}],
+  "daf": {"name": "Asha Example", "home_state": "Bihar", "hobbies": ["Chess"]},
+  "syllabus_coverage": {"overall_coverage_pct": 45, "source": "app_tracker", "subjects": [
+    {"subject": "Polity", "coverage_pct": 60, "covered_topics": ["Parliament", "Judiciary: Appointments"],
+     "last_revised": "2026-12-20", "revisions": 2}]},
+  "preparation_level": {"level": "developing", "basis": {"coverage_pct": 45, "revision_score_pct": 40,
+    "mock_score_pct": null, "mocks_taken": 0}},
+  "profile": [{"about": "cadres", "line": "Kerala"}],
   "board": [{"member": "chair", "plate": "Chairperson", "voice": "male"}],
   "rubric": {"scale": "0 to 100", "criteria": [{"id": "facts", "title": "Facts and examples", "looks_at": "..."}]},
   "rules": ["Ask one question at a time."]
 }
 ```
 
-`candidate` is always there. `"fake"` means that `profile` describes an invented person, which is what the app
-sends until the owner ends the trial in its settings. `"own"` means the owner's own interview, with their profile
-lines if they chose to send them. `daf.name` is the owner's real name in both cases, because the board calls them by it; it is `""` when the owner
-wrote none. `topics` are always the owner's words. Keep both out of logs, tests and code. A trial server accepts only `"fake"`,
-answers anything else with `422` and stores nothing of it.
+`candidate` is always there. `"fake"` marks a trial, which is what the app sends until the owner ends it in the
+settings: the DAF, the study record and the level are invented, and only `daf.name` and `topics` are the owner's.
+`"own"` means the owner's own interview. A trial server accepts only `"fake"`, answers anything else with `422` and
+stores nothing of it. Keep the name and the DAF out of logs, tests and code.
+
+`daf` holds only the fields the owner filled, and is missing when there is none:
+
+| Field | Type |
+|---|---|
+| `name`, `home_state`, `home_district`, `optional_subject` | text, up to 80 characters |
+| `education` | up to 9 of `{"degree": text}`, one line each as the owner wrote it |
+| `work_experience` | up to 8 of `{"role": text}`, one line each as the owner wrote it |
+| `hobbies`, `achievements`, `service_preference` | up to 8 texts of 100, 160 and 50 characters, first choice first |
+| `previous_attempts` | 0 to 10 |
+| `motivation` | text, up to 1000 characters |
+
+There is no field for a date of birth, address, phone, email, roll number or category. `profile` holds the lines
+that `daf` has no field for, which are the cadre preferences.
+
+`syllabus_coverage` and `preparation_level` come together, or not at all when the owner keeps their study record on
+the PC. A part of the syllabus is covered when a reading of it passed its recall check. At most 30 subjects, each
+name once, with at most 100 topics. A topic has its own name when all of it is covered, otherwise
+`topic: part`. `revisions` counts the days on which a due revision was done.
+
+The level comes from one formula, which the app computes and the server only checks for its shape:
+
+1. Score: the mean of coverage (weight 50), revision (25) and interview practice (25). A part that is `null` is
+   left out and the other weights share its place.
+2. Level: `foundation` below 35, `developing` from 35, `advanced` from 60, `board-ready` from 80.
+3. Caps: below 25% covered at most `foundation`, below 50% `developing`, below 75% `advanced`. `board-ready` also
+   needs a practice score of 60.
+
+`revision_score_pct` is the share of covered topics revised in the last 45 days, out of those whose first revision
+was due. `mock_score_pct` is the mean of the last five interviews saved in the app, trials left out.
 
 The agent follows `rules` word for word. They also say how to speak: each member has their own voice, the change
 is silent, a turn begins with the question itself, and nobody says a member number, a name, a role, a voice or a
@@ -66,13 +100,18 @@ Answer: any `2xx`. A new setup replaces the old one and removes the old speaker 
   "version": 1,
   "interview_id": "…",
   "transcript": [{"member": "chair", "question": "…", "answer": "…"}],
-  "scorecard": {"criteria": [{"id": "facts", "score": 62, "comment": "…"}], "summary": "…"}
+  "scorecard": {"criteria": [{"id": "facts", "score": 62, "comment": "…"}], "summary": "…"},
+  "assessment": {"assessed_preparation_level": "developing", "coverage_gaps": ["…"], "strong_areas": ["…"], "note": "…"}
 }
 ```
 
 All four criteria once: `facts`, `balance`, `ethics`, `structure`, each from 0 to 100. At most 60 turns, 500
 characters for a question, 6000 for an answer, 600 for a comment and 1500 for the summary. Unknown fields are
-refused. The agent's tool `save_interview_result` takes this same body, with the `interview_id` of the setup. The app shows the scores as the agent's practice scores and treats every text as plain text.
+refused. The agent's tool `save_interview_result` takes this same body, with the `interview_id` of the setup.
+
+`assessment` says how prepared the answers showed the owner to be: one of the four levels, at most 20 gaps and 20
+strong areas of 300 characters, and an optional note of 600. The server asks for it when the setup had a
+`preparation_level`; the app also takes a result without it. The app shows the scores as the agent's practice scores and treats every text as plain text.
 
 ## `DELETE /app/data?interview_id=…`
 

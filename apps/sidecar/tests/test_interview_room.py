@@ -21,6 +21,7 @@ SETTINGS = {
     "minutes": 20,
     "topics": ["Panchayati Raj"],
     "send_profile": True,
+    "send_coverage": True,
     "trial": False,
 }
 CARD = {
@@ -174,12 +175,19 @@ def test_the_setup_holds_only_what_the_interview_needs(app, server):
     interview = prepare(app)
     sent = server.setup
     assert set(sent) == {
-        "version", "interview_id", "language", "style", "minutes", "topics", "candidate", "daf", "profile",
-        "board", "rubric", "rules",
+        "version", "interview_id", "language", "style", "minutes", "topics", "candidate", "daf",
+        "syllabus_coverage", "preparation_level", "profile", "board", "rubric", "rules",
     }  # fmt: skip
     assert sent["interview_id"] == interview and sent["topics"] == ["Panchayati Raj"]
-    assert sent["candidate"] == "own" and sent["daf"] == {"name": NAME}
-    assert sent["profile"] == [{"about": "state", "line": "Bihar"}, {"about": "hobbies", "line": "Chess"}]
+    assert sent["candidate"] == "own"
+    assert sent["daf"] == {"name": NAME, "home_state": "Bihar", "hobbies": ["Chess"]}
+    assert sent["syllabus_coverage"] == {
+        "overall_coverage_pct": 0,
+        "source": "app_tracker",
+        "subjects": [],
+    }
+    assert sent["preparation_level"]["level"] == "foundation"
+    assert sent["profile"] == []
     assert [c["id"] for c in sent["rubric"]["criteria"]] == ["facts", "balance", "ethics", "structure"]
     assert len(sent["board"]) == 5 and {b["voice"] for b in sent["board"]} == {"male", "female"}
     request = server.seen[0]
@@ -192,8 +200,10 @@ def test_a_trial_sends_the_name_and_an_invented_person_marked_fake(app, server):
     said = " ".join(status["notice"])
     assert status["name"] == NAME and NAME in said and "invented" in said
     prepare(app)
-    assert server.setup["candidate"] == "fake" and server.setup["profile"]
-    assert server.setup["daf"] == {"name": NAME}
+    assert server.setup["candidate"] == "fake" and server.setup["daf"].pop("name") == NAME
+    assert server.setup["daf"]["home_state"] == "Madhya Pradesh"
+    assert server.setup["syllabus_coverage"]["overall_coverage_pct"] == 45
+    assert server.setup["preparation_level"]["level"] == "developing"
     assert "daf.name" in " ".join(server.setup["rules"])
     body = server.seen[-1].content.decode()
     assert "Bihar" not in body and "Chess" not in body
@@ -204,7 +214,7 @@ def test_a_profile_without_a_name_sends_an_empty_one(app, server):
     status = agree(app, trial=True)
     assert "name" not in " ".join(status["notice"]).lower()
     prepare(app)
-    assert server.setup["daf"] == {"name": ""}
+    assert "name" not in server.setup["daf"]
 
 
 @pytest.mark.parametrize("trial", [True, False])
@@ -261,7 +271,46 @@ def test_the_agent_is_told_to_change_voice_without_saying_so(app, server):
 def test_the_profile_stays_here_when_it_is_not_ticked(app, server):
     agree(app, send_profile=False)
     prepare(app)
-    assert server.setup["profile"] == [] and "Chess" not in json.dumps(server.setup)
+    assert server.setup["daf"] == {"name": NAME} and "Chess" not in json.dumps(server.setup)
+
+
+def test_the_whole_daf_goes_in_the_shape_of_the_server(app, server):
+    app.put(
+        "/interview/profile",
+        json={
+            "graduation": "Civil engineering",
+            "education": ["Class 12, Example School, 2015"],
+            "optional": "Sociology",
+            "work": ["Bridge inspector, 2 years"],
+            "hobbies": ["k" * 150],
+            "achievements": ["District chess prize"],
+            "services": ["IAS", "s" * 90],
+            "cadres": ["Kerala"],
+            "attempts": 0,
+            "motivation": "To work\nclose to people.",
+        },
+    )
+    status = agree(app)
+    assert {"Sociology", "Earlier attempts: 0", "To work close to people."} <= set(status["profile_lines"])
+    prepare(app)
+    assert server.setup["daf"] == {
+        "education": [{"degree": "Civil engineering"}, {"degree": "Class 12, Example School, 2015"}],
+        "optional_subject": "Sociology",
+        "work_experience": [{"role": "Bridge inspector, 2 years"}],
+        "hobbies": ["k" * 100],
+        "achievements": ["District chess prize"],
+        "service_preference": ["IAS", "s" * 50],
+        "previous_attempts": 0,
+        "motivation": "To work close to people.",
+    }
+    assert server.setup["profile"] == [{"about": "cadres", "line": "Kerala"}]
+
+
+def test_the_study_record_stays_here_when_it_is_not_ticked(app, server):
+    status = agree(app, send_coverage=False)
+    assert "covered" not in " ".join(status["notice"])
+    prepare(app)
+    assert not {"syllabus_coverage", "preparation_level"} & set(server.setup)
 
 
 @pytest.mark.parametrize(("code", "kind"), [(302, "answer"), (401, "code"), (403, "code"), (500, "answer")])
@@ -443,6 +492,50 @@ def test_no_answer_about_the_last_interview_keeps_it(app, server):
 
 def test_the_results_are_a_privacy_category(app):
     assert "interview_room" in {c["id"] for c in app.get("/privacy/summary").json()["categories"]}
+
+
+ASSESSED = {
+    "assessed_preparation_level": "developing",
+    "coverage_gaps": ["The 73rd Amendment was shaky"],
+    "strong_areas": ["Fundamental Rights"],
+}
+
+
+@pytest.mark.parametrize("trial", [True, False])
+def test_the_agents_judgement_is_kept_and_a_trial_does_not_count(app, server, trial):
+    agree(app, trial=trial)
+    server.result = result(prepare(app), assessment=ASSESSED)
+    seen = app.get("/interview/room/result").json()["assessment"]
+    assert seen == {**ASSESSED, "note": None}
+    body = {"turns": [], "score": False, "delete_there": True}
+    kept = app.post("/interview/room/save", json=body).json()["result"]
+    assert kept["assessment"] == seen and kept["trial"] is trial
+    status = app.get("/interview/room").json()
+    basis = status["preparation"]["basis"]
+    if trial:
+        assert status["last"] is None and basis["mocks_taken"] == 0 and basis["mock_score_pct"] is None
+    else:
+        assert status["last"] == kept and basis["mocks_taken"] == 1 and basis["mock_score_pct"] == 55
+
+
+@pytest.mark.parametrize(
+    "bad", [{"assessed_preparation_level": "genius"}, {"coverage_gaps": ["x"] * 21}, {"rank": 1}]
+)
+def test_a_judgement_that_does_not_fit_is_refused(app, server, bad):
+    agree(app)
+    server.result = result(prepare(app), assessment={**ASSESSED, **bad})
+    assert app.get("/interview/room/result").status_code == 502
+
+
+def test_a_score_saved_before_judgements_existed_is_still_shown(app):
+    with app.state.lock:
+        app.state.conn.execute(
+            "insert into interview_room_result(interview_id,scorecard_json,created_at) values ('a',?,'x')",
+            (json.dumps(CARD),),
+        )
+        app.state.conn.commit()
+    [kept] = app.get("/interview/room/results").json()
+    assert kept["overall"] == 55 and kept["assessment"] is None and kept["trial"] is False
 
 
 def test_the_code_is_in_no_file_or_answer(app, server, tmp_path):

@@ -71,7 +71,16 @@ try {
   await room.waitFor({ state: 'detached' })
   assert.throws(seen, 'the sample asked the server')
 
+  await button('Fill in my DAF').click()
+  await page.keyboard.type('Asha Example') // the button leads to the first field, the name
+  await page.getByLabel('Optional subject').fill('Sociology')
+  await shot('2-daf')
+  await button('Save profile').click()
+  await panel.getByText('My preparation level: Foundation').waitFor()
+  await panel.getByText('My preparation level: Foundation').scrollIntoViewIfNeeded()
+  await shot('2-level')
   await panel.getByText('Phone interview with your agent').click()
+  await panel.getByText('The board calls you Asha Example.').waitFor()
   await page.getByLabel('Address of your interview server').fill('https://room.example.test')
   await page.getByLabel('Topics, separated by commas').fill('Water, Panchayati Raj')
   await button('Save these choices').click()
@@ -90,6 +99,7 @@ try {
 
   await button('Get the result').click()
   await page.getByText('60 of 100').waitFor()
+  await page.getByText('The 73rd Amendment was shaky').waitFor()
   await page.getByLabel('Your answer 1').fill('To work in a district.')
   await shot('4-result')
   await button('Save on this PC').click()
@@ -97,6 +107,9 @@ try {
   assert.equal(seen().deleted, 1)
   assert.deepEqual(seen().setup.topics, ['Water', 'Panchayati Raj'])
   assert.equal(seen().setup.candidate, 'fake')
+  assert.equal(seen().setup.daf.name, 'Asha Example')
+  assert.notEqual(seen().setup.daf.optional_subject, 'Sociology') // a trial sends the name alone
+  assert.equal(seen().setup.preparation_level.level, 'developing')
   assert.deepEqual(problems, [])
   console.log(`PASS panel room with a fake server, ${inside3d ? 'lifelike' : 'drawn'}`)
 } catch (error) {

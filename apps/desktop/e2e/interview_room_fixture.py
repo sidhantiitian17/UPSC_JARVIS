@@ -56,6 +56,11 @@ def fake(request: httpx.Request) -> httpx.Response:
                 "interview_id": seen["setup"]["interview_id"],
                 "transcript": [turn],
                 "scorecard": CARD,
+                "assessment": {
+                    "assessed_preparation_level": "developing",
+                    "coverage_gaps": ["The 73rd Amendment was shaky"],
+                    "strong_areas": ["Fundamental Rights"],
+                },
             },
         )
     (root / "seen.json").write_text(json.dumps(seen))

@@ -65,9 +65,11 @@ Saari API keys **Electron `safeStorage`** (Windows DPAPI / OS keystore) ke throu
 - **Log asli nahi hain:** members AI se banaye hue kalpanik log hain. Jis PC mein 3D nahi chalta, wahan drawn panel dikhta hai.
 - **Chhote actions:** beech beech mein koi member note likhta hai, page padhta hai ya haath hilata hai. PC ki setting mein reduced motion on ho to ye band rehte hain.
 - **Dobara Prepare:** pichhle interview ka result save ya delete hone tak naya interview nahi banta, taaki result kho na jaye.
-- **Naam:** neeche **My interview profile (DAF)** mein apna naam likho aur save karo. Board aapko usi naam se bulayega. Naam sirf aapke PC par rehta hai aur aapke interview server ko jaata hai.
-- **Trial:** ye shuru se on hai. Tab server ko sirf aapka naam jaata hai, baaki profile ek banawati insaan ki hoti hai. Apni profile lines bhejni ho to **Trial** ka tick hatao aur notice phir se maano.
-- **Kya bahar jaata hai:** sirf jab aap haan karte ho, tab topics, choices aur chuni hui profile lines aapke server ko jaati hain. Room mic use nahi karta.
+- **DAF:** **Fill in my DAF** dabao, naam, padhai, optional, hobbies, kaam, attempts wagairah bharo aur **Save profile** dabao. Sirf wahi bharo jo batana ho. Ye aapke PC par rehta hai. Board aapko isi naam se bulayega.
+- **Tayari ka level:** Foundation, Developing, Advanced ya Board-ready. Ye cover kiye syllabus, revision aur pichhle interviews ke score se banta hai. Wahi hissa cover gina jaata hai jiski reading ka recall check aapne pass kiya ho. Ye andaaza hai, UPSC ki bhavishyavani nahi.
+- **Sawaal:** DAF, aapke topics aur cover kiye syllabus se. Interview ke baad agent batata hai ki jawab kis level ke the, kya kamzor tha aur kya achha.
+- **Trial:** ye shuru se on hai. Tab server ko sirf aapka naam jaata hai, baaki DAF, padhai aur level banawati hote hain. Apna DAF aur level bhejna ho to **Trial** ka tick hatao aur notice phir se maano.
+- **Kya bahar jaata hai:** sirf jab aap haan karte ho, tab topics, choices aur DAF aur padhai ka record (jo aapne tick kiya ho) aapke server ko jaate hain. Room mic use nahi karta.
 - **Abhi test nahi hua:** asli server, asli phone call aur Windows PC.
 
 ---

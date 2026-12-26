@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { PROFILE_CHANGED } from '../profile/profile-panel'
@@ -26,6 +26,7 @@ const settings = {
   minutes: 20,
   topics: ['Water'],
   send_profile: true,
+  send_coverage: true,
   trial: false
 }
 const ready = {
@@ -36,7 +37,28 @@ const ready = {
   settings,
   name: 'Asha Example',
   profile_lines: ['Chess'],
-  prepared: false
+  prepared: false,
+  preparation: {
+    level: 'developing',
+    why: 'The next level needs 50% of the syllabus covered.',
+    basis: { coverage_pct: 45, revision_score_pct: null, mock_score_pct: 62, mocks_taken: 1 },
+    subjects: [
+      {
+        subject: 'Polity',
+        coverage_pct: 60,
+        covered_topics: ['Parliament', 'Judiciary: Appointments'],
+        last_revised: null,
+        revisions: 0
+      }
+    ]
+  },
+  last: null
+}
+const assessment = {
+  assessed_preparation_level: 'advanced',
+  coverage_gaps: ['The 73rd Amendment was shaky'],
+  strong_areas: ['Fundamental Rights'],
+  note: null
 }
 const found = {
   version: 1,
@@ -189,9 +211,11 @@ it('sends an invented candidate during a trial and hides the own profile', async
   open()
   const trial = await screen.findByLabelText(/an invented person/)
   expect(trial).toBeChecked()
-  expect(screen.queryByLabelText(/my interview profile lines/)).toBeNull()
+  expect(screen.queryByLabelText(/Also send my DAF/)).toBeNull()
+  expect(screen.queryByLabelText(/topics I have covered/)).toBeNull()
   fireEvent.click(trial)
-  expect(screen.getByLabelText(/my interview profile lines/)).toBeInTheDocument()
+  expect(screen.getByLabelText(/Also send my DAF/)).toBeInTheDocument()
+  expect(screen.getByLabelText(/topics I have covered/)).toBeChecked()
   expect(screen.getByRole('button', { name: 'Prepare interview' })).toBeDisabled()
   fireEvent.click(await button('Save these choices'))
   await waitFor(() =>
@@ -202,10 +226,34 @@ it('sends an invented candidate during a trial and hides the own profile', async
 it('asks for a name when the profile has none and shows a new one at once', async () => {
   status = { ...ready, name: '' }
   open()
-  expect(await screen.findByText(/Write your name in your interview profile/)).toBeInTheDocument()
+  expect(await screen.findByText(/Write your name in your DAF/)).toBeInTheDocument()
   status = { ...ready }
   fireEvent(window, new Event(PROFILE_CHANGED))
   expect(await screen.findByText(/The board calls you Asha Example/)).toBeInTheDocument()
+})
+
+it('shows the level, what it rests on and what the last interview showed', async () => {
+  status = { ...ready, last: { id: 1, created_at: 'x', overall: 62, trial: false, assessment } }
+  open()
+  const card = await screen.findByRole('region', { name: 'My preparation level' })
+  expect(card).toHaveTextContent('My preparation level: Developing')
+  expect(within(card).getByText('Developing')).toHaveAttribute('aria-current', 'step')
+  expect(card).toHaveTextContent('Syllabus covered45%')
+  expect(card).toHaveTextContent('nothing due yet')
+  expect(card).toHaveTextContent('62 of 100 (1 interview)')
+  expect(card).toHaveTextContent('Parliament; Judiciary: Appointments')
+  expect(card).toHaveTextContent('The agent judged your answers: Advanced')
+  expect(card).toHaveTextContent('The 73rd Amendment was shaky')
+})
+
+it('shows how prepared the answers were beside the result', async () => {
+  status = { ...ready, prepared: true }
+  result = { status: 200, body: { ...found, assessment } }
+  open()
+  fireEvent.click(await button('Get the result'))
+  const judged = await screen.findByRole('region', { name: 'How prepared you were' })
+  expect(judged).toHaveTextContent('Advanced')
+  expect(judged).toHaveTextContent('Fundamental Rights')
 })
 
 it('prepares, then opens the room that follows the call', async () => {
