@@ -65,7 +65,7 @@ Feature: An agent that operates the app from inside
     And the online daily brief uses the single reserved request and its six aggregate facts
 
   Scenario: Privacy and backup
-    Then conversation text stays in memory only
+    Then conversation text is kept only in the owner's saved chats (saved-chats.feature)
     And the activity log is counted and deleted with the AI cache category
     And agent settings, consent and log are never copied into a backup
 
@@ -75,7 +75,7 @@ Feature: An agent that operates the app from inside
     And a waiting card names the exact effect with Yes and No, and a double tap runs it once
     And the activity log is newest first with Undo on every step that can still be undone
     And Stop agent works while a reply is on its way
-    And the chat stays when an action opens another screen, and is gone when the app closes
+    And the chat stays when an action opens another screen, and is still there after a restart
     And timer lengths and the pet mode changed by the agent apply without a restart
 
   Scenario: Timer work in one request

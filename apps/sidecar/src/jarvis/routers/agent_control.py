@@ -8,12 +8,13 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
-from jarvis.brain.agent import engine, store
+from jarvis.brain.agent import chats, engine, store
 from jarvis.brain.agent.registry import ActionInfo, UiState, build_registry
 from jarvis.brain.agent.service import (
     AgentBusy,
     AgentService,
     AgentStopped,
+    ChatId,
     ConfirmIn,
     OnlyTrue,
     PendingOut,
@@ -31,8 +32,13 @@ class In(BaseModel):
 
 
 class ChatIn(In):
-    message: str = Field(min_length=1, max_length=2000)
+    message: str = Field(min_length=1, max_length=4000)
     ui: UiState = Field(default_factory=UiState)
+    chat_id: ChatId | None = Field(default=None, description="null continues the last chat of this run")
+    file_ids: list[ChatId] = Field(default_factory=list, max_length=chats.MAX_FILES)
+    carry: bool | None = Field(
+        default=None, description="true lets an AI that is new to this chat see its earlier part"
+    )
 
 
 class TickIn(In):
@@ -44,10 +50,12 @@ class RunIn(In):
     action: str = Field(max_length=64)
     args: dict = Field(default_factory=dict)
     ui: UiState = Field(default_factory=UiState)
+    chat_id: ChatId | None = None
 
 
 class UndoIn(In):
     ui: UiState = Field(default_factory=UiState)
+    chat_id: ChatId | None = None
 
 
 class AgentPreferencesIn(store.Preferences):
@@ -118,6 +126,8 @@ def build_router(state: AppState) -> APIRouter:
             raise HTTPException(423, str(error)) from None
         except (AgentBusy, store.Conflict) as error:
             raise HTTPException(409, str(error)) from None
+        except chats.ChatError as error:
+            raise HTTPException(error.status, str(error)) from None
 
     def view() -> AgentStateOut:
         with state.lock:
@@ -168,7 +178,9 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.post("/chat", response_model=Turn)
     def chat(body: ChatIn) -> Turn:
-        return mapped(lambda: agent.chat(body.message, body.ui))
+        return mapped(
+            lambda: agent.chat(body.message, body.ui, body.chat_id, tuple(body.file_ids), body.carry)
+        )
 
     @router.post("/chat/reset", response_model=AgentStateOut)
     def reset() -> AgentStateOut:
@@ -177,7 +189,7 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.post("/run", response_model=Turn)
     def run(body: RunIn) -> Turn:
-        return mapped(lambda: agent.run_suggestion(body.action, body.args, body.ui))
+        return mapped(lambda: agent.note(agent.run_suggestion(body.action, body.args, body.ui), body.chat_id))
 
     @router.post("/tick", response_model=Wake | None)
     def tick(body: TickIn) -> Wake | None:
@@ -189,7 +201,7 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.post("/pending/{pending_id}/confirm", response_model=Turn)
     def confirm(pending_id: str, body: ConfirmIn) -> Turn:
-        return mapped(lambda: agent.confirm(pending_id, body))
+        return mapped(lambda: agent.note(agent.confirm(pending_id, body), body.chat_id))
 
     @router.post("/pending/{pending_id}/reject", response_model=AgentStateOut)
     def reject(pending_id: str, body: RejectIn) -> AgentStateOut:
@@ -198,7 +210,7 @@ def build_router(state: AppState) -> APIRouter:
 
     @router.post("/log/{log_id}/undo", response_model=Turn)
     def undo(log_id: str, body: UndoIn) -> Turn:
-        return mapped(lambda: agent.undo(log_id, body.ui))
+        return mapped(lambda: agent.note(agent.undo(log_id, body.ui), body.chat_id))
 
     @router.put("/preferences", response_model=AgentStateOut)
     def preferences(body: AgentPreferencesIn) -> AgentStateOut:

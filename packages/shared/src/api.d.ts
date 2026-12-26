@@ -55,6 +55,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agent/chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Agent Chats */
+        get: operations["list_agent_chats_agent_chats_get"];
+        put?: never;
+        /** Create Agent Chat */
+        post: operations["create_agent_chat_agent_chats_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/chats/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Agent Chats */
+        get: operations["export_agent_chats_agent_chats_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/chats/{chat_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Agent Chat */
+        get: operations["read_agent_chat_agent_chats__chat_id__get"];
+        /** Rename Agent Chat */
+        put: operations["rename_agent_chat_agent_chats__chat_id__put"];
+        post?: never;
+        /** Delete Agent Chat */
+        delete: operations["delete_agent_chat_agent_chats__chat_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/chats/{chat_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Agent Chat */
+        get: operations["export_agent_chat_agent_chats__chat_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/chats/{chat_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Attach Agent File */
+        post: operations["attach_agent_file_agent_chats__chat_id__files_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agent/consent": {
         parameters: {
             query?: never;
@@ -68,6 +156,24 @@ export interface paths {
         post: operations["consent_agent_consent_post"];
         /** Withdraw */
         delete: operations["withdraw_agent_consent_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Agent File */
+        get: operations["read_agent_file_agent_files__file_id__get"];
+        put?: never;
+        post?: never;
+        /** Remove Agent File */
+        delete: operations["remove_agent_file_agent_files__file_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -9309,11 +9415,141 @@ export interface components {
             /** Where */
             where: string;
         };
+        /** ChatCreated */
+        ChatCreated: {
+            /** Id */
+            id: string;
+        };
+        /** ChatExport */
+        ChatExport: {
+            /** Filename */
+            filename: string;
+            /** Text */
+            text: string;
+        };
+        /** ChatFile */
+        ChatFile: {
+            /** Bytes */
+            bytes: number;
+            /** Id */
+            id: string;
+            /** Media Type */
+            media_type: string;
+            /** Name */
+            name: string;
+            /** Sent */
+            sent: boolean;
+        };
+        /** ChatFileContent */
+        ChatFileContent: {
+            /** Base64 */
+            base64: string;
+            /** Media Type */
+            media_type: string;
+            /** Name */
+            name: string;
+        };
+        /** ChatFileIn */
+        ChatFileIn: {
+            /** Base64 */
+            base64: string;
+            /** Name */
+            name: string;
+        };
         /** ChatIn */
         ChatIn: {
+            /**
+             * Carry
+             * @description true lets an AI that is new to this chat see its earlier part
+             */
+            carry?: boolean | null;
+            /**
+             * Chat Id
+             * @description null continues the last chat of this run
+             */
+            chat_id?: string | null;
+            /** File Ids */
+            file_ids?: string[];
             /** Message */
             message: string;
             ui?: components["schemas"]["UiState"];
+        };
+        /** ChatList */
+        ChatList: {
+            /** Chats */
+            chats: components["schemas"]["ChatSummary"][];
+        };
+        /** ChatMessage */
+        ChatMessage: {
+            /** At */
+            at: string;
+            /** Files */
+            files: components["schemas"]["ChatFile"][];
+            /**
+             * From
+             * @enum {string}
+             */
+            from: "owner" | "agent";
+            /** Id */
+            id: number;
+            /** Text */
+            text: string;
+            /** @description The whole answer of the agent */
+            turn: components["schemas"]["Turn"] | null;
+        };
+        /** ChatNameIn */
+        ChatNameIn: {
+            /** Title */
+            title: string;
+        };
+        /** ChatOut */
+        ChatOut: {
+            /**
+             * Earlier
+             * @description There are older messages; ask with `before`
+             */
+            earlier: boolean;
+            /** Id */
+            id: string;
+            /** Messages */
+            messages: components["schemas"]["ChatMessage"][];
+            switch: components["schemas"]["ChatSwitch"] | null;
+            /** Title */
+            title: string;
+            /** Waiting Files */
+            waiting_files: components["schemas"]["ChatFile"][];
+        };
+        /** ChatSummary */
+        ChatSummary: {
+            /** Id */
+            id: string;
+            /** Messages */
+            messages: number;
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at: string;
+        };
+        /**
+         * ChatSwitch
+         * @description Earlier parts of the chat that the AI chosen now has not been given yet.
+         */
+        ChatSwitch: {
+            /** Destination */
+            destination: string;
+            /** Files */
+            files: number;
+            /** Messages */
+            messages: number;
+        };
+        /** ChatsExport */
+        ChatsExport: {
+            /** Chats */
+            chats: number;
+            /** Filename */
+            filename: string;
+            /** Text */
+            text: string;
         };
         /** CheckResult */
         CheckResult: {
@@ -9598,6 +9834,8 @@ export interface components {
         };
         /** ConfirmIn */
         ConfirmIn: {
+            /** Chat Id */
+            chat_id?: string | null;
             /**
              * Confirmed
              * @constant
@@ -16504,6 +16742,8 @@ export interface components {
             args?: {
                 [key: string]: unknown;
             };
+            /** Chat Id */
+            chat_id?: string | null;
             ui?: components["schemas"]["UiState"];
         };
         /** SafeModeIn */
@@ -18769,8 +19009,15 @@ export interface components {
         };
         /** Turn */
         Turn: {
+            /** Chat Id */
+            chat_id?: string | null;
             /** Effects */
             effects?: components["schemas"]["Effect"][];
+            /**
+             * Model
+             * @description The AI that answered, or null for fixed rules
+             */
+            model?: string | null;
             /** Notice */
             notice?: string | null;
             /** Reply */
@@ -18813,6 +19060,8 @@ export interface components {
         };
         /** UndoIn */
         UndoIn: {
+            /** Chat Id */
+            chat_id?: string | null;
             ui?: components["schemas"]["UiState"];
         };
         /** UpgradeDiffOut */
@@ -20062,6 +20311,242 @@ export interface operations {
             };
         };
     };
+    list_agent_chats_agent_chats_get: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_agent_chat_agent_chats_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatCreated"];
+                };
+            };
+        };
+    };
+    export_agent_chats_agent_chats_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatsExport"];
+                };
+            };
+        };
+    };
+    read_agent_chat_agent_chats__chat_id__get: {
+        parameters: {
+            query?: {
+                before?: number | null;
+            };
+            header?: never;
+            path: {
+                chat_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_agent_chat_agent_chats__chat_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatNameIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_agent_chat_agent_chats__chat_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_agent_chat_agent_chats__chat_id__export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatExport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    attach_agent_file_agent_chats__chat_id__files_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatFileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatFile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     consent_agent_consent_post: {
         parameters: {
             query?: never;
@@ -20111,6 +20596,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgentStateOut"];
+                };
+            };
+        };
+    };
+    read_agent_file_agent_files__file_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatFileContent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_agent_file_agent_files__file_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

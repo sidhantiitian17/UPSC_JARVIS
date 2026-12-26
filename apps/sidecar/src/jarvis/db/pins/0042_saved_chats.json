@@ -1,0 +1,8 @@
+{
+  "sha256": "c9a6043f68c699762b0d6127be5655914c0391ca48913576b804d72833c30c27",
+  "tables": [
+    "agent_chat",
+    "agent_file",
+    "agent_message"
+  ]
+}
