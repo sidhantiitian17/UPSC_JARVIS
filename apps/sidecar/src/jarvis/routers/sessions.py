@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import date
-from typing import Annotated
+from typing import Annotated, TypeVar
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
@@ -11,6 +11,7 @@ from starlette.requests import ClientDisconnect
 
 from jarvis.gate.scoring import awaiting_gate_session_id
 from jarvis.library import annotations, study_cards
+from jarvis.llm.client import AIUnavailable
 from jarvis.llm.json_wire import load_wire_json
 from jarvis.routers.review_access import review_access
 from jarvis.state import AppState
@@ -126,9 +127,10 @@ def _log_filter(
 LogFilter = Annotated[session_log.LogFilter, Depends(_log_filter)]
 
 _PRIVATE = {"Cache-Control": "no-store"}
+_FlashcardBody = TypeVar("_FlashcardBody", bound=BaseModel)
 
 
-async def _strict_flashcard_save(request: Request) -> session_flashcards.SaveSessionFlashcard:
+async def _strict_flashcard_request(request: Request, model: type[_FlashcardBody]) -> _FlashcardBody:
     # No declared FastAPI body model on this route: actual wire bytes are
     # bounded before JSON parsing, including otherwise valid whitespace.
     raw = bytearray()
@@ -140,9 +142,7 @@ async def _strict_flashcard_save(request: Request) -> session_flashcards.SaveSes
                 if len(raw) + len(chunk) > 4096:
                     raise ValueError
                 raw.extend(chunk)
-        return session_flashcards.SaveSessionFlashcard.model_validate(
-            load_wire_json(raw.decode("utf-8", errors="strict"))
-        )
+        return model.model_validate(load_wire_json(raw.decode("utf-8", errors="strict")))
     except (ValueError, TypeError, RecursionError, TimeoutError, ClientDisconnect):
         raise HTTPException(422, "Invalid or oversized flashcard confirmation.", headers=_PRIVATE) from None
 
@@ -215,9 +215,7 @@ def build_router(state: AppState) -> APIRouter:
             )
         )
 
-    @router.get("/{session_id}/flashcards", response_model=session_flashcards.SessionFlashcards)
-    def preview_flashcards(session_id: int, response: Response) -> session_flashcards.SessionFlashcards:
-        response.headers["Cache-Control"] = "no-store"
+    def current_flashcards(session_id: int) -> session_flashcards.SessionFlashcards:
         try:
             with review_access(state):
                 state.conn.execute("begin")
@@ -232,6 +230,77 @@ def build_router(state: AppState) -> APIRouter:
         except HTTPException as exc:
             exc.headers = {**(exc.headers or {}), **_PRIVATE}
             raise
+
+    @router.get("/{session_id}/flashcards", response_model=session_flashcards.SessionFlashcards)
+    def preview_flashcards(session_id: int, response: Response) -> session_flashcards.SessionFlashcards:
+        response.headers.update(_PRIVATE)
+        return current_flashcards(session_id)
+
+    @router.post(
+        "/{session_id}/flashcards/suggest",
+        response_model=session_flashcards.SuggestedSessionFlashcards,
+        openapi_extra={
+            "requestBody": {
+                "required": True,
+                "content": {
+                    "application/json": {
+                        "schema": session_flashcards.SuggestSessionFlashcards.model_json_schema()
+                    }
+                },
+            }
+        },
+    )
+    async def suggest_flashcards(
+        session_id: int, request: Request, response: Response
+    ) -> session_flashcards.SuggestedSessionFlashcards:
+        response.headers.update(_PRIVATE)
+        body = await _strict_flashcard_request(request, session_flashcards.SuggestSessionFlashcards)
+        if body.confirmed is not True:
+            raise HTTPException(400, "Ask explicitly before using the local model.", headers=_PRIVATE)
+        return await run_in_threadpool(run_flashcard_suggestion, session_id, body)
+
+    def run_flashcard_suggestion(
+        session_id: int, body: session_flashcards.SuggestSessionFlashcards
+    ) -> session_flashcards.SuggestedSessionFlashcards:
+        task = session_flashcards.TASK
+        batch = current_flashcards(session_id)
+        if body.range_digest != batch.range_digest or body.preview_ids != [
+            card.preview_id for card in batch.cards
+        ]:
+            raise HTTPException(409, "The flashcard preview changed. Preview it again.", headers=_PRIVATE)
+        with state.lock:
+            llm = state.llm
+            enabled = not state.ai_policy.blocked() and not state.ai_policy.offline()
+            configured = task in state.routing.tasks
+
+        def require_unchanged() -> None:
+            if current_flashcards(session_id) != batch:
+                raise HTTPException(409, "The flashcard preview changed. Preview it again.", headers=_PRIVATE)
+
+        def before_dispatch() -> None:
+            require_unchanged()
+            with state.lock:
+                if state.ai_policy.blocked() or state.ai_policy.offline() or state.llm is not llm:
+                    raise AIUnavailable(task, "local_only")
+                if any(
+                    secret in card.stem or secret in card.source_quote
+                    for secret in state.secrets.values()
+                    for card in batch.cards
+                ):
+                    raise AIUnavailable(task, "contains_secret")
+
+        selected = None
+        if enabled and configured:
+            selected = session_flashcards.select_cards(llm, batch, before_dispatch)
+            require_unchanged()  # Never return proof or text for an edition changed during model work.
+            with state.lock:
+                if state.ai_policy.blocked() or state.ai_policy.offline() or state.llm is not llm:
+                    selected = None
+        return session_flashcards.SuggestedSessionFlashcards(
+            **batch.model_dump(exclude={"cards"}),
+            cards=selected or batch.cards,
+            selection="local_ai" if selected else "deterministic",
+        )
 
     @router.post(
         "/{session_id}/flashcards/save",
@@ -251,7 +320,7 @@ def build_router(state: AppState) -> APIRouter:
         session_id: int, request: Request, response: Response
     ) -> study_cards.SavedStudyCard:
         response.headers.update(_PRIVATE)
-        body = await _strict_flashcard_save(request)
+        body = await _strict_flashcard_request(request, session_flashcards.SaveSessionFlashcard)
         return await run_in_threadpool(run_save_flashcard, session_id, body)
 
     def run_save_flashcard(
