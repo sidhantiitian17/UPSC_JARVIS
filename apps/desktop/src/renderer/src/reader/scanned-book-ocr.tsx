@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import type {} from '@jarvis/shared/src/ipc-ext/ocr-engine'
 import { ApiError, api, type LibraryDocument } from '../api/client'
+import { requestBackgroundRefresh } from '../background-progress/progress-context'
 import { Button } from '../components/ui/button'
 
 type BookOcr = components['schemas']['BookOcr']
@@ -88,6 +89,7 @@ export function ScannedBookOcr({
       )
       setSetup(false)
       setRemoving(false)
+      requestBackgroundRefresh()
       if (action === 'pause' || action === 'cancel') onChanged()
     })
 

@@ -4,6 +4,7 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { Maximize2 } from 'lucide-react'
 import { APP_NAME, SCREENS, type ScreenId } from '@jarvis/shared'
 import { SidecarStatus } from './components/sidecar-status'
+import { BackgroundProgressStrip } from './components/background-progress-strip'
 import { TimerChip } from './timer/timer-chip'
 import { useTimer } from './timer/timer-context'
 import { BreakAfterGate } from './timer/break-after-gate'
@@ -127,6 +128,7 @@ export function Shell(): React.JSX.Element {
         <SidecarStatus />
         <MiniPlayer />
         <OfflineBanner />
+        <BackgroundProgressStrip compact={focusing} />
         <ProactiveBriefBanner />
         <AgentWakeCard />
         <BreakAfterGate gateRevision={gate.gateRevision} restudy={gate.readerRequest !== null} />

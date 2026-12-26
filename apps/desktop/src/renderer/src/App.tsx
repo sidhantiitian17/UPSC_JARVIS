@@ -7,6 +7,7 @@ import { SETTINGS_CHANGED, TimerProvider } from './timer/timer-context'
 import { ModHostProvider } from './mods/mod-host'
 import { useModsTheme } from './mods/use-mods-theme'
 import { LocaleProvider } from './i18n/locale-context'
+import { BackgroundProgressProvider } from './background-progress/progress-context'
 
 /** Tell the pet which mode the owner chose, once the service answers. */
 function usePetModeSync(): void {
@@ -34,13 +35,15 @@ function App(): React.JSX.Element {
   return (
     <LocaleProvider locale={locale}>
       <TimerProvider>
-        <HashRouter>
-          <GateProvider>
-            <ModHostProvider>
-              <AppRoutes />
-            </ModHostProvider>
-          </GateProvider>
-        </HashRouter>
+        <BackgroundProgressProvider>
+          <HashRouter>
+            <GateProvider>
+              <ModHostProvider>
+                <AppRoutes />
+              </ModHostProvider>
+            </GateProvider>
+          </HashRouter>
+        </BackgroundProgressProvider>
       </TimerProvider>
     </LocaleProvider>
   )
