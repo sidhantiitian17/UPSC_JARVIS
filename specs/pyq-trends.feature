@@ -68,3 +68,35 @@ Feature: PYQ weightage trends and Direction Drift Alert
     And the owner can switch to a plain table of the same numbers
     And a micro-theme tag counts under its topic and a subject tag stays at its subject
     And with only subject-level tags the grid is by subject
+
+  Scenario: Drift generalises to topic and micro-theme levels with independent abstention
+    Given the subject-level direction comparison has enough evidence
+    Then topic and micro-theme levels are reported alongside the subject level
+    And each level carries its own tagged-question and mapped-time denominators
+    And a level whose checked time is only tagged above that level abstains with no alerts
+      even when another level alerts
+    And topic level also counts questions tagged at topic level, which neither the
+      reviewed-micro-theme sample nor the micro-theme level counts
+    And each question and each session splits its unit across distinct nodes at that level
+    And rows name their subject context and are capped, with the omitted count shown
+
+  Scenario: Mains direction section is weighted by marks, not question count
+    Given readable local Mains questions with positive marks and accepted reciprocal tags
+      that resolve to a subject in the intact current ontology roster
+    Then each subject shows its share of tagged Mains marks beside its share of
+      mapped checked session time over the same 28 days
+    And a question's marks split across its distinct subjects
+    And questions without usable marks, duplicate locators, failed parses and
+      partially stale tag sets do not contribute marks
+    And the Mains section abstains independently under the same evidence thresholds
+      as the Prelims levels, without affecting them
+    And the section is a historical local sample, not official weightage, predicted
+      marks, mastery, or a target allocation
+
+  Scenario: Insights shows drift levels and the Mains section
+    When the owner opens Insights
+    Then the direction card can switch between subject, topic and micro-theme levels
+    And each level shows its own message, evidence, alerts and table, including why
+      it abstains when its own evidence is thin
+    And a separate Mains marks-weighted section shows its message, evidence, alerts
+      and subject table

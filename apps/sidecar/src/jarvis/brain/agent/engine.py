@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Literal
 from urllib.parse import urlsplit
 
@@ -139,32 +140,82 @@ def daily_brief_ready(state: AppState) -> bool:
     )
 
 
+def _dispatch_now() -> datetime:
+    return datetime.now(UTC)
+
+
 def ask(
-    state: AppState, config: Config, messages: list[Message], now: datetime, *, schema: dict | None = None
+    state: AppState,
+    config: Config,
+    messages: list[Message],
+    *,
+    schema: dict | None = None,
+    privacy_revision: int | None = None,
+    extra_admission: Callable[[datetime], bool] | None = None,
+    dispatch_clock: Callable[[], datetime] = _dispatch_now,
 ) -> tuple[str, object | None]:
-    """One counted request. Never holds the lock while the provider replies; never caches or queues."""
+    """A bounded request. Each provider attempt is counted; no app lock during replies, no cache or queue."""
     with state.lock:
+        if privacy_revision is None:
+            privacy_revision = state.interview_privacy_revision
         current = store.load(state.conn)
         found = resolve(state, current)
-        if not current.running or current.revision != config.revision or not found.ready:
+        if (
+            not current.running
+            or current.revision != config.revision
+            or not found.ready
+            or (privacy_revision is not None and state.interview_privacy_revision != privacy_revision)
+        ):
             raise AskFailed("stopped")
-        route = found.route
-        assert route is not None
+        selected = found.route
+        assert selected is not None
+        # ProviderSpec is mutable; freeze the selected route so an in-place
+        # edit cannot also mutate the comparison baseline for later attempts.
+        route = Route(selected.engine, selected.provider, selected.spec.model_copy(deep=True), selected.model)
         payload = "\n".join(m.content for m in messages)
         if any(secret in payload for secret in state.secrets.values()):
             raise AskFailed("secret")
         if len(payload) > MAX_PROMPT_CHARS:
             raise AskFailed("invalid")
         scoped = SecretStore()
+        key = state.secrets.get(route.spec.api_key_secret) if route.spec.api_key_secret else None
         if route.spec.api_key_secret:
-            scoped.set(route.spec.api_key_secret, state.secrets.get(route.spec.api_key_secret) or "")
+            scoped.set(route.spec.api_key_secret, key or "")
         routing = RoutingConfig(
             providers={route.provider: route.spec},
             tasks={TASK: TaskSpec(ladder=[Step(provider=route.provider, model=route.model)])},
         )
         providers = state.providers_for(routing, scoped)
-        if not store.take_call(state.conn, now):
-            raise AskFailed("cap")
+
+    def admit():
+        # This callback runs immediately before every actual provider attempt,
+        # including automatic server-error retries, with no app lock held
+        # while a provider answers. Admission is the dispatch linearization;
+        # an already admitted request cannot be revoked retroactively.
+        with state.lock:
+            latest = store.load(state.conn)
+            found = resolve(state, latest)
+            if (
+                not latest.running
+                or latest.revision != config.revision
+                or not found.ready
+                or found.route != route
+                or state.interview_privacy_revision != privacy_revision
+                or (route.spec.api_key_secret and state.secrets.get(route.spec.api_key_secret) != key)
+            ):
+                raise AskFailed("stopped")
+            if any(secret in payload for secret in state.secrets.values()):
+                raise AskFailed("secret")
+            # Charge the actual dispatch day, not the request's original day.
+            # The same timestamp binds the proactive once-per-day claim.
+            dispatched_at = dispatch_clock()
+            if store.runtime(state.conn, dispatched_at).calls >= latest.daily_cap:
+                raise AskFailed("cap")
+            if extra_admission is not None and not extra_admission(dispatched_at):
+                raise AskFailed("stopped")
+            if not store.take_call(state.conn, dispatched_at):
+                raise AskFailed("cap")
+
     client = LLMClient(state.conn, routing, providers, record_lock=state.lock, policy=state.ai_policy)
     try:
         result = client.complete(
@@ -175,6 +226,7 @@ def ask(
             timeout=TIMEOUT,
             repair_schema=False,  # a retry is a second request and must be counted by the caller
             cache_enabled=False,
+            before_dispatch=admit,
         )
     except AllProvidersFailed as error:
         bad = any(a.endswith("schema_invalid") for a in error.attempts)
@@ -182,18 +234,42 @@ def ask(
     with state.lock:
         # Stopping the agent, withdrawing consent or changing settings discards a reply in flight.
         latest = store.load(state.conn)
-        if not latest.running or latest.revision != config.revision or not resolve(state, latest).ready:
+        found = resolve(state, latest)
+        if (
+            not latest.running
+            or latest.revision != config.revision
+            or not found.ready
+            or found.route != route
+            or state.interview_privacy_revision != privacy_revision
+            or (route.spec.api_key_secret and state.secrets.get(route.spec.api_key_secret) != key)
+        ):
             raise AskFailed("stopped")
         if any(secret in result.text for secret in state.secrets.values()):
             raise AskFailed("secret")
     return result.text, result.data
 
 
-def daily_brief(state: AppState, config: Config, now: datetime) -> str | None:
+def daily_brief(
+    state: AppState,
+    config: Config,
+    now: datetime,
+    *,
+    privacy_revision: int | None = None,
+    dispatch_clock: Callable[[], datetime] = _dispatch_now,
+) -> str | None:
     """A short AI sentence for the first wake of the day, from six counts, or None."""
     with state.lock:
-        found = resolve(state, config)
-        if not found.ready or found.route is None:
+        if privacy_revision is None:
+            privacy_revision = state.interview_privacy_revision
+        current = store.load(state.conn)
+        found = resolve(state, current)
+        if (
+            not current.running
+            or current.revision != config.revision
+            or privacy_revision != state.interview_privacy_revision
+            or not found.ready
+            or found.route is None
+        ):
             return None
         item = None
         if found.route.online:
@@ -202,7 +278,7 @@ def daily_brief(state: AppState, config: Config, now: datetime) -> str | None:
                 if not daily_brief_ready(state):
                     return None
                 item = proactive_provider.reserve(state.conn, now, **worker)
-                if item is None or not proactive_provider.claim_dispatch(state.conn, item, now, **worker):
+                if item is None:
                     return None
             except ValueError:
                 return None  # unreadable consent is no consent
@@ -215,13 +291,32 @@ def daily_brief(state: AppState, config: Config, now: datetime) -> str | None:
         Message("system", proactive_provider.FIXED_PROMPT),
         Message("user", facts.model_dump_json()),
     ]
+
+    def claim(dispatched_at: datetime) -> bool:
+        # The one-per-day claim belongs to the real dispatch, not the earlier
+        # reservation. A revoked consent or changed facts refuse this call;
+        # a server retry cannot claim a second recurring request.
+        return item is None or proactive_provider.claim_dispatch(state.conn, item, dispatched_at, **worker)
+
     try:
-        text = ask(state, config, messages, now)[0].strip()
+        text = ask(
+            state,
+            config,
+            messages,
+            privacy_revision=privacy_revision,
+            extra_admission=claim,
+            dispatch_clock=dispatch_clock,
+        )[0].strip()
     except AskFailed:
         text = ""
     ok = 0 < len(text) <= proactive_provider.MAX_OUTPUT_CHARS
-    if item is not None:
-        with state.lock:
-            outcome = proactive_provider.settle(state.conn, item, now, "delivered" if ok else "failed")
-        ok = ok and outcome == "delivered"
+    with state.lock:
+        latest = store.load(state.conn)
+        ok = ok and latest.running and latest.revision == config.revision
+        ok = ok and privacy_revision == state.interview_privacy_revision
+        if item is not None:
+            outcome = proactive_provider.settle(
+                state.conn, item, dispatch_clock(), "delivered" if ok else "failed"
+            )
+            ok = ok and outcome == "delivered"
     return text if ok else None

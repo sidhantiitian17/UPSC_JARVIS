@@ -19,6 +19,7 @@ const item = (title: string, relevance: number, more = {}): object => ({
   note: '',
   relevance,
   reason: 'Named by the rules.',
+  snapshot: { topic: 'Polity and governance', lines: [], lines_by: 'text', keywords: [] },
   ...more
 })
 const window_ = (...items: object[]): object => ({
@@ -54,4 +55,18 @@ it('shows every item when none is relevant', async () => {
   expect(await screen.findByRole('link', { name: 'building' })).toBeVisible()
   expect(screen.getByRole('link', { name: 'fair' })).toBeVisible()
   expect(screen.queryByRole('button', { name: /Show all/ })).not.toBeInTheDocument()
+})
+
+
+it('explicitly chooses the focused newspaper window rather than the legacy all-headline window', async () => {
+  vi.mocked(api).mockClear().mockImplementation(async (method) =>
+    method === 'GET' ? null : window_(item('court', 3))
+  )
+  render(<ReadingPanel day="2026-12-24" hasItems />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Start 35-minute reading' }))
+  expect(api).toHaveBeenCalledWith('POST', '/current-affairs/reading', {
+    day: '2026-12-24',
+    newspaper_mode: true
+  })
+  expect(await screen.findByRole('link', { name: 'court' })).toBeVisible()
 })

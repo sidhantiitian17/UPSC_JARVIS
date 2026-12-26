@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { InsightsScreen } from './insights-screen'
@@ -75,8 +75,15 @@ const TRUTH = {
 type Res = { status: number; body: unknown }
 const FOCUS_OFF = {
   enabled: false,
+  doomscroll_enabled: false,
   days: [],
-  totals: { study_minutes: 0, neutral_minutes: 0, distraction_minutes: 0 },
+  totals: {
+    study_minutes: 0,
+    neutral_minutes: 0,
+    distraction_minutes: 0,
+    session_distraction_minutes: 0,
+    planned_distraction_minutes: 0
+  },
   top_distraction_apps: []
 }
 let pyqTrends: object = {
@@ -211,8 +218,32 @@ describe('Insights (Truth Dashboard)', () => {
       { status: 200, body: TRUTH },
       {
         enabled: true,
-        days: [],
-        totals: { study_minutes: 310.5, neutral_minutes: 40, distraction_minutes: 25.5 },
+        doomscroll_enabled: true,
+        days: [
+          {
+            date: '2026-11-04',
+            study_minutes: 0,
+            neutral_minutes: 0,
+            distraction_minutes: 10,
+            session_distraction_minutes: 4,
+            planned_distraction_minutes: 6
+          },
+          {
+            date: '2026-11-05',
+            study_minutes: 310.5,
+            neutral_minutes: 40,
+            distraction_minutes: 15.5,
+            session_distraction_minutes: 15.5,
+            planned_distraction_minutes: 0
+          }
+        ],
+        totals: {
+          study_minutes: 310.5,
+          neutral_minutes: 40,
+          distraction_minutes: 25.5,
+          session_distraction_minutes: 19.5,
+          planned_distraction_minutes: 6
+        },
         top_distraction_apps: [{ app: 'Steam', minutes: 20 }]
       }
     )
@@ -221,10 +252,12 @@ describe('Insights (Truth Dashboard)', () => {
         <InsightsScreen />
       </MemoryRouter>
     )
-    const card = await screen.findByRole('region', { name: /during focus blocks/i })
+    const card = await screen.findByRole('region', { name: /focus and doomscroll trend/i })
     expect(within(card).getByText(/310.5 min study/i)).toBeInTheDocument()
     expect(within(card).getByText(/25.5 min distraction/i)).toBeInTheDocument()
     expect(within(card).getByText(/Steam/)).toBeInTheDocument()
+    expect(within(card).getByText(/6 min in the planned window/i)).toBeInTheDocument()
+    expect(within(card).getByText(/10 min distraction · 6 planned/i)).toBeInTheDocument()
   })
 
   it('says Focus Guard is off and where to turn it on', async () => {
@@ -398,5 +431,156 @@ describe('Insights (Truth Dashboard)', () => {
     expect(within(card).getByText(/12 active cards/i)).toBeInTheDocument()
     expect(within(card).getByText('Constitution and Polity')).toBeInTheDocument()
     expect(within(card).getByText('74%')).toBeInTheDocument()
+  })
+
+  it('switches drift levels and shows the Mains marks-weighted section', async () => {
+    const levelEvidence = {
+      tagged_questions: 32,
+      eligible_questions: 32,
+      tagged_years: 3,
+      checked_sessions: 1,
+      mapped_sessions: 1,
+      unmapped_sessions: 0,
+      checked_minutes: 200,
+      mapped_minutes: 200,
+      unmapped_minutes: 0
+    }
+    pyqDrift = {
+      enough_data: true,
+      message: 'Compared over the last 4 weeks.',
+      evidence: {
+        ...EMPTY_DRIFT_EVIDENCE,
+        tagged_questions: 32,
+        eligible_questions: 32,
+        tagged_years: 3,
+        mapped_minutes: 200,
+        checked_minutes: 200
+      },
+      alerts: [],
+      rows: [
+        {
+          subject_id: 'pol',
+          title: 'Polity',
+          weight_share_pct: 75,
+          time_share_pct: 0,
+          verified_minutes: 0
+        }
+      ],
+      levels: [
+        {
+          level: 'subject',
+          enough_data: true,
+          message: 'Subject level compared.',
+          omitted_rows: 0,
+          evidence: levelEvidence,
+          alerts: [],
+          rows: [
+            {
+              node_id: 'pol',
+              title: 'Polity',
+              subject_title: null,
+              weight_share_pct: 75,
+              time_share_pct: 0,
+              verified_minutes: 0
+            }
+          ]
+        },
+        {
+          level: 'topic',
+          enough_data: true,
+          message: 'Topic level compared.',
+          omitted_rows: 2,
+          evidence: levelEvidence,
+          alerts: [
+            {
+              node_id: 'pol-fed',
+              title: 'Federalism',
+              kind: 'under_served',
+              weight_share_pct: 75,
+              time_share_pct: 0,
+              text: 'Federalism: 75% of the tagged local topic sample. Consider reviewing your next focus block.'
+            }
+          ],
+          rows: [
+            {
+              node_id: 'pol-fed',
+              title: 'Federalism',
+              subject_title: 'Polity',
+              weight_share_pct: 75,
+              time_share_pct: 0,
+              verified_minutes: 0
+            }
+          ]
+        },
+        {
+          level: 'microtheme',
+          enough_data: false,
+          message: 'Not enough data yet at micro-theme level.',
+          omitted_rows: 0,
+          evidence: { ...levelEvidence, mapped_minutes: 0, unmapped_minutes: 200 },
+          alerts: [],
+          rows: []
+        }
+      ],
+      mains: {
+        enough_data: true,
+        message: 'Historical local Mains sample, weighted by tagged marks.',
+        evidence: {
+          local_rows: 32,
+          readable_rows: 32,
+          duplicate_locator_rows: 0,
+          eligible_questions: 32,
+          tagged_questions: 31,
+          missing_tags: 1,
+          tagged_years: 3,
+          questions_without_marks: 1,
+          total_marks: 350,
+          checked_sessions: 1,
+          mapped_sessions: 1,
+          unmapped_sessions: 0,
+          checked_minutes: 200,
+          mapped_minutes: 200,
+          unmapped_minutes: 0
+        },
+        alerts: [
+          {
+            node_id: 'pol',
+            title: 'Polity',
+            kind: 'under_served',
+            weight_share_pct: 66,
+            time_share_pct: 0,
+            text: 'Polity: 66% of tagged local Mains marks. Consider reviewing your next focus block.'
+          }
+        ],
+        rows: [
+          {
+            node_id: 'pol',
+            title: 'Polity',
+            marks: 230,
+            marks_share_pct: 66,
+            time_share_pct: 0,
+            verified_minutes: 0
+          }
+        ]
+      }
+    }
+    setup({ status: 200, body: TRUTH })
+    render(
+      <MemoryRouter>
+        <InsightsScreen />
+      </MemoryRouter>
+    )
+    const card = await screen.findByRole('region', { name: /pyq weightage versus your time/i })
+    fireEvent.click(within(card).getByRole('button', { name: 'Topic' }))
+    expect(within(card).getByText(/topic level compared/i)).toBeInTheDocument()
+    expect(within(card).getByText('Federalism (Polity)')).toBeInTheDocument()
+    expect(within(card).getByText(/2 more rows not shown/i)).toBeInTheDocument()
+    fireEvent.click(within(card).getByRole('button', { name: 'Micro-theme' }))
+    expect(within(card).getByText(/not enough data yet at micro-theme level/i)).toBeInTheDocument()
+    const mains = within(card).getByRole('region', { name: /mains marks-weighted/i })
+    expect(within(mains).getByText(/350 tagged marks/i)).toBeInTheDocument()
+    expect(within(mains).getByText('66%')).toBeInTheDocument()
+    expect(within(mains).getByRole('alert')).toHaveTextContent(/tagged local Mains marks/i)
+    expect(document.body.textContent?.toLowerCase()).not.toContain('predicted')
   })
 })

@@ -18,3 +18,10 @@ Feature: Read a saved current-affairs digest in an optional 35-minute local wind
     Given headlines, links and an optional in-session private note are saved
     Then the Current Affairs count includes the session and its local review record without revealing its text
     And explicit Current Affairs deletion clears its headlines, links and notes, not unrelated data
+
+  Scenario: Newspaper mode is fifteen useful stories, then a hard stop
+    Given more than fifteen saved headlines for the chosen digest
+    When the owner starts the 35-minute newspaper window
+    Then at most fifteen relevance-2-or-better stories are frozen, each with its reason and snapshot
+    And when the deadline passes the list freezes: no new items and no further review marks
+    And reviewed and skipped counts stay visible until the owner starts a new window

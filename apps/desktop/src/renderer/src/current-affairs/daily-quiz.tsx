@@ -4,6 +4,11 @@ import { api, ApiError } from '../api/client'
 import { Button } from '../components/ui/button'
 
 type Quiz = components['schemas']['DailyQuizOut']
+const ORIGIN = {
+  today: 'From this day',
+  prior_week: 'Top-up from the previous week',
+  prior_30d: 'Top-up from the previous 30 days'
+} as const
 const QUIZ = '/current-affairs/daily/quiz'
 
 export function DailyQuiz({ day }: { day: string }): React.JSX.Element {
@@ -62,8 +67,9 @@ export function DailyQuiz({ day }: { day: string }): React.JSX.Element {
       <div>
         <h3 className="font-semibold">Daily quiz</h3>
         <p className="mt-1 text-xs text-muted">
-          Up to ten blanks cut from the exact words of this day’s saved news. It checks what the
-          publisher wrote, not whether it is true. No XP or study credit.
+          Ten questions from the exact words of saved news when enough is saved: blanks and headline
+          matches from this day first, topped up from the previous week and then the previous 30
+          days. It checks what the publisher wrote, not whether it is true. No XP or study credit.
         </p>
       </div>
       {error && (
@@ -109,9 +115,14 @@ export function DailyQuiz({ day }: { day: string }): React.JSX.Element {
                     </label>
                   ))}
                 </fieldset>
+                <p className="text-xs text-muted">
+                  {question.kind === 'headline_match' ? 'Headline match' : 'Fill in the blank'} ·{' '}
+                  {ORIGIN[question.origin]}
+                </p>
                 {question.by === 'ai' && (
                   <p className="text-xs text-muted">
-                    AI chose this blank and the wrong options. The answer is from the source.
+                    AI chose this blank and the wrong options; AI-generated choices are not
+                    verified. The answer is from the source.
                   </p>
                 )}
                 {result && (

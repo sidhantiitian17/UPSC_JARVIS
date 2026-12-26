@@ -105,7 +105,7 @@ it('saves a private topic question only with permission and starts the original 
   await owner.type(screen.getByLabelText('Two-line introduction'), 'Opening idea.')
   await owner.type(screen.getByLabelText('Two-line conclusion'), 'A final thought.')
   expect(screen.getByText(/2 words · 13\/240 characters/i)).toBeVisible()
-  expect(screen.getByText(/not saved to your answer or profile/i)).toBeVisible()
+  expect(screen.getByText(/temporary scratch work only unless you choose/i)).toBeVisible()
   expect(screen.queryByRole('timer', { name: 'Time remaining' })).not.toBeInTheDocument()
   expect(api.mock.calls.filter(([req]) => req.method !== 'GET')).toHaveLength(1)
   await owner.click(screen.getByRole('button', { name: 'Close and discard drill' }))

@@ -67,7 +67,12 @@ beforeEach(() => {
     installed: true,
     program: '/bin/opencode',
     install_hint: 'OpenCode is not on this PC. Nothing was downloaded.',
-    config: { engine: 'router', developer_mode: false },
+    config: {
+      engine: 'router',
+      developer_mode: false,
+      allow_local_mods: false,
+      allow_router_mods: false
+    },
     engine_problem: null,
     destination: 'your AI router at router.example.test (m1)',
     source_problem: null,
@@ -125,13 +130,16 @@ it('follows a running request, can cancel it and shows how it ended', async () =
   expect(screen.getByText(/2 attempts outside its folder/)).toBeInTheDocument()
 })
 
-it('shows how far a running request has got, out of the step limit', async () => {
-  await show([job({ state: 'running', message: 'OpenCode is working.', steps: 12, startable: false })], {
-    busy: true
-  })
+it('shows honest step count without treating the step limit as 100%', async () => {
+  await show(
+    [job({ state: 'running', message: 'OpenCode is working.', steps: 12, startable: false })],
+    {
+      busy: true
+    }
+  )
   const bar = screen.getByRole<HTMLProgressElement>('progressbar', { name: 'Steps used' })
-  expect([bar.value, bar.max]).toEqual([12, 80])
-  expect(screen.getByText('12 of 80 steps')).toBeInTheDocument()
+  expect(bar.hasAttribute('value')).toBe(false)
+  expect(screen.getByText('Step 12 (limit 80)')).toBeInTheDocument()
 })
 
 it('sends a finished mod to the normal install flow', async () => {
@@ -174,4 +182,58 @@ it('keeps source changes behind developer mode', async () => {
   await show([], { source_problem: 'Source changes work only from its git source folder.' })
   expect(screen.getByRole('checkbox', { name: /Developer mode/ })).toBeDisabled()
   expect(screen.queryByRole('option', { name: /source/ })).toBeNull()
+})
+
+it('local mod generation is off until explicit owner opt-in, while source is locked', async () => {
+  await show([], {
+    config: {
+      engine: 'local',
+      developer_mode: false,
+      allow_local_mods: false,
+      allow_router_mods: false
+    },
+    source_problem: 'Isolation unavailable'
+  })
+  const checkbox = screen.getByRole('checkbox', { name: /Allow local mod generation/ })
+  expect(checkbox).not.toBeChecked()
+  expect(checkbox).toHaveAccessibleName(/not an operating-system sandbox/)
+  expect(screen.getByRole('checkbox', { name: /Developer mode/ })).toBeDisabled()
+  await userEvent.click(checkbox)
+  expect(taps()[0]).toMatchObject({
+    path: '/upgrades/config',
+    body: { engine: 'local', allow_local_mods: true }
+  })
+})
+
+it('confirms the displayed plan even if settings refresh changes the ticket', async () => {
+  await show([job()])
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Start…' }))
+  view = {
+    ...view,
+    config: {
+      engine: 'local',
+      developer_mode: false,
+      allow_local_mods: false,
+      allow_router_mods: false
+    },
+    jobs: [job({ plan: { text: 'Fresh local plan', digest: 'd'.repeat(64), problem: null } })]
+  }
+  await user.selectOptions(screen.getByLabelText('AI for OpenCode'), 'local')
+  expect(screen.getByText(/router\.example\.test$/)).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Yes, start OpenCode' }))
+  expect(taps().at(-1)?.body).toEqual({ digest: PLAN, confirmed: true })
+})
+
+it('router mod generation requires a separate owner opt-in and discloses provider egress', async () => {
+  await show([])
+  const checkbox = screen.getByRole('checkbox', { name: /Allow my explicitly configured router/ })
+  expect(checkbox).not.toBeChecked()
+  expect(screen.getByText(/may be sent onward/)).toBeInTheDocument()
+  expect(screen.getByRole('checkbox', { name: /Allow local mod generation/ })).toBeDisabled()
+  await userEvent.click(checkbox)
+  expect(taps()[0]).toMatchObject({
+    path: '/upgrades/config',
+    body: { engine: 'router', allow_router_mods: true }
+  })
 })

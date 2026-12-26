@@ -1,0 +1,7 @@
+{
+  "sha256": "be3eebccc35cf083c7fdb013e2686aaa14d96288e868fed432a75eb2eb32c557",
+  "tables": [
+    "weekly_test",
+    "weekly_test_item"
+  ]
+}

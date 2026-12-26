@@ -14,21 +14,24 @@ const en = {
     'Your saved answers are kept, but the original answer keys were not source checked. Finish this session as practice without grading more answers.',
   changedEvidenceText:
     'The original question set changed. Saved answers remain, but this can only finish as practice.',
-  allSavedText: 'All remaining questions have saved answers. Scoring uses those answers as submitted.',
+  allSavedText:
+    'All remaining questions have saved answers. Scoring uses those answers as submitted.',
   finishSavedPractice: 'Finish saved practice',
   scoreSavedAnswers: 'Score saved answers',
   skipThisGate: 'Skip this gate',
   close: 'Close',
   mixAria: 'How this check counts',
   mixReadLine: '{total} questions from the pages you just read: scored, pass mark 70%.',
-  mixDueLine: 'Up to {due} related due cards: optional, count only for spaced review.',
+  mixDueLine:
+    'Up to {due} due cards interleaved between scored questions: optional, count only for spaced review.',
   mixAppSingle: '{count} application question at the end: practice, not scored.',
   mixAppPlural: '{count} application questions at the end: practice, not scored.',
   reportedOneNote:
     'The reported question is left out and the rest is still scored. Reporting another one makes this gate practice only.',
   fallbackWarning:
     'This quiz includes questions built offline from source-text blanks, without sending study text to online providers. It checks recall of the text, not factual or conceptual mastery.',
-  changedRemainingNote: 'The original question set changed. The remaining questions are practice only.',
+  changedRemainingNote:
+    'The original question set changed. The remaining questions are practice only.',
   shortRangeNote:
     'Fewer than 10 source-checked questions are available. You can practice, but this quiz will not earn XP, coverage or review cards.',
   questionAria: 'Question',
@@ -92,7 +95,8 @@ const hi: Record<GateMessageKey, string> = {
   close: 'बंद करें',
   mixAria: 'इस जाँच की गणना कैसे होती है',
   mixReadLine: 'अभी पढ़े गए पृष्ठों से {total} प्रश्न: स्कोर किए जाते हैं, उत्तीर्ण अंक 70%।',
-  mixDueLine: '{due} तक संबंधित दोहराव कार्ड: वैकल्पिक, केवल spaced review के लिए।',
+  mixDueLine:
+    'स्कोर वाले प्रश्नों के बीच {due} तक दोहराव कार्ड: वैकल्पिक, केवल spaced review के लिए।',
   mixAppSingle: 'अंत में {count} अनुप्रयोग प्रश्न: अभ्यास, स्कोर नहीं होता।',
   mixAppPlural: 'अंत में {count} अनुप्रयोग प्रश्न: अभ्यास, स्कोर नहीं होता।',
   reportedOneNote:

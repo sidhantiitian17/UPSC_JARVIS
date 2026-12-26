@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { reason } from '../api/library-folder'
+import { requestBackgroundRefresh } from '../background-progress/progress-context'
 import {
   decideMaterial,
   getMaterial,
@@ -49,6 +50,7 @@ export function MaterialInbox(): React.JSX.Element | null {
     try {
       await decideMaterial(item, action)
       setSkipped(action === 'skip' ? item : null)
+      requestBackgroundRefresh()
       await load()
     } catch (e) {
       setError(reason(e, 'Could not do that. Nothing was changed.'))

@@ -7,6 +7,7 @@ never held during a request. Problems are logged by type only: an exception text
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import random
@@ -47,6 +48,7 @@ log = logging.getLogger(__name__)
 SESSION, API_ID, API_HASH = "telegram_session", "telegram_api_id", "telegram_api_hash"
 PAUSE = (1.5, 4.5)  # seconds before a request, at random
 DOWNLOAD_PAUSE = (5.0, 15.0)
+OFFLINE_POLL = 0.5  # seconds between looks at the offline switch during a request
 CHECK_EVERY = (3600.0, 5400.0)
 FIRST_CHECK = (60.0, 180.0)
 FIRST_FILES = 60  # how far back a new channel is read
@@ -247,18 +249,43 @@ class TelegramService:
                 raise SignedOut("Sign in to Telegram first.")
             self._check_wait()
             await self._sleep(random.uniform(*pause))
-            try:
+
+            async def call() -> Any:  # noqa: ANN401
                 if self._port is None:
                     self._port = self._make_port(*self._credentials(), self._state.secrets.get(SESSION))
                     if not await self._port.authorized():
                         raise SignedOut("Telegram ended this sign-in. Sign in again.")
+                    self._check_offline()
                 return await getattr(self._port, name)(*args)
+
+            try:
+                self._check_offline()  # it may have gone on during the pause
+                return await self._while_online(call())
+            except Refused:
+                if self._state.ai_policy.network_blocked():
+                    await self._close()
+                raise
             except Wait as wait:
                 raise self._hold(wait) from None
             except SignedOut:
                 self._account = "expired"
                 await self._close()
                 raise
+
+    async def _while_online(self, work: Coroutine) -> Any:  # noqa: ANN401
+        """M16.6: a request already on its way is dropped when the offline switch goes on."""
+        task = asyncio.ensure_future(work)
+        try:
+            while not task.done():
+                await asyncio.wait({task}, timeout=OFFLINE_POLL)
+                if not task.done():
+                    self._check_offline()
+            return task.result()
+        finally:
+            if not task.done():
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
 
     def _hold(self, wait: Wait) -> Refused:
         """Keep the whole wait, and a little more, for every request of this account."""

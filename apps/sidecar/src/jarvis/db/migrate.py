@@ -51,10 +51,26 @@ def transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
     conn.execute("begin immediate")
     try:
         yield conn
-    except BaseException:
-        conn.execute("rollback")
+        # COMMIT itself can fail (deferred constraints, I/O, busy readers).
+        # Keep it inside the rollback boundary so future writes are not
+        # accidentally absorbed by a half-finished transaction.
+        conn.execute("commit")
+    except BaseException as primary:
+        # Some SQLite errors, including ON CONFLICT ROLLBACK, already rolled
+        # back the transaction. Do not mask the primary failure.
+        try:
+            if conn.in_transaction:
+                conn.execute("rollback")
+        except BaseException:
+            # A connection with an unresolved transaction is unsafe for
+            # subsequent writes. Discard it rather than leaking pending work.
+            try:
+                conn.close()
+            except BaseException:
+                primary.add_note("Rollback and close failed; discard this connection and reopen.")
+            else:
+                primary.add_note("Rollback failed; the database connection was closed. Reopen it.")
         raise
-    conn.execute("commit")
 
 
 def _statements(sql: str) -> list[str]:

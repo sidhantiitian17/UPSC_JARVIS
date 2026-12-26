@@ -151,6 +151,10 @@ def test_structured_output_is_repaired_once(conn):
     assert r.data == {"answer": 3} and len(a.calls) == 2
     assert a.calls[1]["messages"][-1].role == "user" and "JSON" in a.calls[1]["messages"][-1].content
     assert a.calls[0]["schema"] == SCHEMA
+    rows = usage(conn)
+    assert [(u["status"], u["tokens_in"], u["tokens_out"]) for u in rows] == [
+        ("schema_invalid", 11, 7), ("ok", 11, 7),
+    ]
 
 
 def test_schema_violation_also_triggers_repair_then_falls_back_if_still_invalid(conn):
@@ -160,7 +164,7 @@ def test_schema_violation_also_triggers_repair_then_falls_back_if_still_invalid(
         "t", msgs(), json_schema=SCHEMA
     )
     assert r.provider == "b" and r.data == {"answer": 4}
-    assert [u["status"] for u in usage(conn)] == ["schema_invalid", "ok"]
+    assert [u["status"] for u in usage(conn)] == ["schema_invalid", "schema_invalid", "ok"]
 
 
 def test_invalid_output_is_never_cached(conn):
@@ -352,7 +356,7 @@ def test_ambiguous_or_nonfinite_json_is_invalid_even_if_schema_would_accept_it(c
     with pytest.raises(AllProvidersFailed):
         LLMClient(conn, cfg, {"a": provider}).complete("t", msgs(), json_schema={"type": "object"})
     assert len(provider.calls) == 2
-    assert [row["status"] for row in usage(conn)] == ["schema_invalid"]
+    assert [row["status"] for row in usage(conn)] == ["schema_invalid", "schema_invalid"]
     assert conn.execute("select count(*) from llm_cache").fetchone()[0] == 0
 
 
