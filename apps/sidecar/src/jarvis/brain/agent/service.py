@@ -162,6 +162,7 @@ class Wake(BaseModel):
     text: str
     why: str = Field(default="", description="What the owner did or set that made this appear")
     close: str = Field(default="Not now", description="Label of the dismiss button")
+    other: str | None = Field(default=None, description="Label of the button that asks for another choice")
     ai_text: str | None = None
     tip: bool = Field(default=False, description="An AI tip can be asked for at /agent/wake/tip")
     suggestions: list[Suggestion] = Field(default_factory=list)
@@ -224,6 +225,7 @@ class AgentService:
         self._running = threading.Lock()  # one chat turn or wake at a time
         self._pending: dict[str, Pending] = {}
         self._chat_id: str | None = None  # for a request that names no chat
+        self._another = ("", 0)  # the suggestion on screen, and how often the owner asked for another
         self._tip: tuple[str, store.Config, int] | None = None  # the one suggestion that may get a tip
 
     # --- owner controls -------------------------------------------------
@@ -983,7 +985,8 @@ class AgentService:
         guard = guard_status(conn, now)
         if guard["sleep"]["active"]:
             return None  # the sleep guard already speaks; the agent stays quiet at night
-        here = moments.Here(self.state, conn, now, event, config, frozenset(done))
+        said = {store.kind_of(r) for r in done}
+        here = moments.Here(self.state, conn, now, event, ui, config, frozenset(done))
         if moments.quiet(here):
             return None  # an exam day
 
@@ -991,11 +994,7 @@ class AgentService:
             found = moments.first(here, early=early)
             if found is None:
                 return None
-            reason, what = found
-            buttons = [Suggestion(**asdict(b)) for b in what.buttons]
-            shown = wake(reason, what.text, what.why, *buttons)
-            shown._claimed = what.claimed
-            return shown
+            return self._shown(here, *found)
 
         block = _ended_block(event, ui, now)
         if block and block not in done and "break" not in done:
@@ -1007,7 +1006,8 @@ class AgentService:
         if today["awaiting_gate_session_id"] and "gate" not in done:
             return wake("gate", tell("gate.text"), tell("gate.why"), go("today", tell("gate.open")))
         available = self.state.planner_snapshot_available()
-        if available and clock >= config.plan_time and clock < config.evening_time and "plan" not in done:
+        planning = config.plan_time <= clock < config.evening_time and not said & {"plan", "comeback"}
+        if available and planning:
             if planner_status(conn, now)["committed_today"] is None:
                 hours = config.daily_hours
                 make = Suggestion(
@@ -1022,8 +1022,10 @@ class AgentService:
                     make,
                     go("today", tell("plan.self")),
                 )
+        if found := moment(early=False):
+            return found
         cards = min(today["review_eligible_today"], today["review_remaining_today"])
-        if cards and "review" not in done and clock >= config.plan_time:
+        if cards and not said & {"review", "next", "comeback"} and clock >= config.plan_time:
             text = tell("review.one" if cards == 1 else "review.text", cards=cards)
             return wake("review", text, tell("review.why"), go("today", tell("review.start")))
         if available and clock >= config.evening_time and "evening" not in done:
@@ -1034,7 +1036,33 @@ class AgentService:
                     tell("evening.why", time=config.evening_time),
                     go("today", tell("evening.set")),
                 )
-        return moment(early=False)
+        return None
+
+    @staticmethod
+    def _shown(here: moments.Here, reason: str, what: moments.Found) -> Wake:
+        shown = Wake(
+            reason=reason,
+            text=what.text,
+            why=what.why,
+            close=here.tell("close"),
+            other=here.tell("next.other") if what.more else None,
+            suggestions=[Suggestion(**asdict(b)) for b in what.buttons],
+        )
+        shown._claimed = what.claimed
+        return shown
+
+    def another(self, reason: str, ui: UiState) -> Wake | None:
+        """The owner asked for a different choice. It is the same suggestion, so it is not counted again."""
+        now = _now()
+        with self.state.lock:
+            config = store.load(self.state.conn)
+            if not config.running or not config.proactive:
+                return None
+            here = moments.Here(self.state, self.state.conn, now, "schedule", ui, config, frozenset())
+            last, turn = self._another
+            self._another = (reason, turn + 1 if last == reason else 1)
+            found = moments.other(here, reason, self._another[1])
+            return self._shown(here, reason, found) if found else None
 
 
 def _ended_block(event: str, ui: UiState, now: datetime) -> str | None:

@@ -17,6 +17,8 @@ export const AGENT_SUGGESTIONS_EN = {
     gate: 'Recall gate',
     plan: 'Plan for the day',
     review: 'Revision cards',
-    evening: 'Evening check'
+    evening: 'Evening check',
+    next: 'One thing to do now',
+    comeback: 'Coming back after some days'
   }
 } as const

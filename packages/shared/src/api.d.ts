@@ -383,6 +383,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agent/wake/other": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Other */
+        post: operations["other_agent_wake_other_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agent/wake/tip": {
         parameters: {
             query?: never;
@@ -22961,6 +22978,11 @@ export interface components {
              * @default Not now
              */
             close: string;
+            /**
+             * Other
+             * @description Label of the button that asks for another choice
+             */
+            other?: string | null;
             /** Reason */
             reason: string;
             /** Steps */
@@ -23004,6 +23026,12 @@ export interface components {
         WakeKindIn: {
             /** Kind */
             kind: string;
+        };
+        /** WakeOtherIn */
+        WakeOtherIn: {
+            /** Reason */
+            reason: string;
+            ui?: components["schemas"]["UiState"];
         };
         /** WakeTipOut */
         WakeTipOut: {
@@ -25093,6 +25121,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgentStateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    other_agent_wake_other_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WakeOtherIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Wake"] | null;
                 };
             };
             /** @description Validation Error */

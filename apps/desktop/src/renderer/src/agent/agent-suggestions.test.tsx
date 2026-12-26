@@ -158,6 +158,30 @@ it('counts a used suggestion as used', async () => {
   )
 })
 
+it('swaps in another choice without counting an answer', async () => {
+  const user = userEvent.setup()
+  replies['POST /agent/tick'] = () => ({ ...wake, reason: 'next:first', other: 'Doosra kaam do' })
+  replies['POST /agent/wake/other'] = () => ({ ...wake, reason: 'next:first', text: 'Doosra' })
+  show()
+  await user.click(await screen.findByRole('button', { name: 'Doosra kaam do' }))
+  expect(await screen.findByText('Doosra')).toBeInTheDocument()
+  expect(sent('/agent/wake/answer')).toEqual([])
+})
+
+it('shows nothing while a focus block runs', async () => {
+  show({
+    status: 'running',
+    kind: 'focus',
+    totalMs: 60_000,
+    endsAt: Date.now() + 60_000,
+    segmentStart: Date.now(),
+    bankedMs: 0
+  })
+  await waitFor(() => expect(sent('/agent/tick').length).toBeGreaterThan(0))
+  await act(async () => new Promise((done) => setTimeout(done, 50)))
+  expect(screen.queryByText(wake.text)).toBeNull()
+})
+
 it('lets the owner change the number and language, and bring a silent kind back', async () => {
   const user = userEvent.setup()
   state.silenced = [{ kind: 'break', until: '2027-01-09T10:00:00Z' }]
