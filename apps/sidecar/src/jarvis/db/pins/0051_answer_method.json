@@ -1,0 +1,8 @@
+{
+  "sha256": "7b86f52ada34eba1baf89d8a9b6687a3cef80d8af1477c81e02897841e886568",
+  "tables": [
+    "answer_method",
+    "answer_method_step",
+    "answer_method_tick"
+  ]
+}
