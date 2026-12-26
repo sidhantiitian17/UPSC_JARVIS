@@ -125,6 +125,12 @@ INVENTED_COVERAGE = SyllabusCoverage(
 INVENTED_BASIS = LevelBasis(coverage_pct=45, revision_score_pct=40, mock_score_pct=None, mocks_taken=0)
 
 
+OTHER_KIND = (
+    "The interview on your server was prepared before you switched the trial. Save its result if you want "
+    "it, then delete it there first."
+)
+
+
 class BoardMember(BaseModel):
     member: MemberId
     plate: str
@@ -172,7 +178,8 @@ class _Saved(BaseModel):
     settings: RoomSettings = Field(default_factory=RoomSettings)
     consent: str | None = None
     interview_id: InterviewId | None = Field(None, description="Prepared on the server and not deleted there")
-    trial: bool = Field(True, description="That interview was prepared as a trial")
+    # An interview prepared before trials existed held the owner's own lines.
+    trial: bool = Field(False, description="That interview was prepared as a trial")
 
 
 class RoomNow(BaseModel):
@@ -449,6 +456,8 @@ class InterviewRoom:
         saved = self._load()
         if saved.interview_id and settings.address != saved.settings.address:
             raise RoomBlocked("Delete the prepared interview from the old address first.")
+        if saved.interview_id and settings.trial != saved.trial:
+            raise RoomBlocked(OTHER_KIND)
         digest = self._digest(settings) if consent else None
         self._store(saved.model_copy(update={"settings": settings, "consent": digest}))
         return self.status()
@@ -547,6 +556,8 @@ class InterviewRoom:
         saved = self._allowed()
         if not saved.interview_id:
             raise RoomBlocked("Prepare an interview first.")
+        if saved.trial != saved.settings.trial:
+            raise RoomBlocked(OTHER_KIND)
         try:
             said = _Speaker.model_validate_json(self._ask(saved, "GET", "/app/now"))
         except NotThere:

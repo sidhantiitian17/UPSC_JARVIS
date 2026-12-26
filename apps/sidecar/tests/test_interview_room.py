@@ -236,6 +236,45 @@ def test_ending_the_trial_needs_a_new_consent(app, server):
     assert not server.seen
 
 
+@pytest.mark.parametrize("trial", [True, False])
+def test_the_trial_cannot_be_switched_over_a_prepared_interview(app, server, trial):
+    agree(app, trial=trial)
+    interview = prepare(app)
+    server.now = speaker(interview)
+    body = {"settings": {**SETTINGS, "trial": not trial}, "consent": True}
+    refused = app.put("/interview/room/settings", json=body)
+    assert refused.status_code == 409 and "delete" in refused.json()["detail"].lower()
+    status = app.get("/interview/room").json()
+    assert status["settings"]["trial"] is trial and status["prepared"] is True
+    # The old one goes first, and then only the new kind is sent.
+    assert app.delete("/interview/room/data").status_code == 204 and server.setup is None
+    assert app.put("/interview/room/settings", json=body).status_code == 200
+    assert app.get("/interview/room/now").status_code == 409  # nothing prepared to follow
+    assert prepare(app) != interview
+    assert server.setup["candidate"] == ("own" if trial else "fake")
+    assert ("Chess" in json.dumps(server.setup)) is trial
+
+
+def test_an_interview_prepared_before_trials_existed_is_not_followed_as_one(app, server):
+    agree(app, trial=False)
+    server.now = speaker(prepare(app))
+    with app.state.lock:
+        row = app.state.conn.execute(
+            "select value_json from setting where key=?", (rules.SETTING,)
+        ).fetchone()
+        old = json.loads(row["value_json"])
+        del old["trial"], old["settings"]["trial"]
+        app.state.conn.execute(
+            "update setting set value_json=? where key=?", (json.dumps(old), rules.SETTING)
+        )
+        app.state.conn.commit()
+    agreed = {"settings": SETTINGS | {"trial": True}, "consent": True}
+    assert app.put("/interview/room/settings", json=agreed).status_code == 409
+    assert app.get("/interview/room/now").status_code == 409
+    assert app.delete("/interview/room/data").status_code == 204
+    assert app.put("/interview/room/settings", json=agreed).status_code == 200
+
+
 def test_a_yes_given_before_the_trial_choice_existed_does_not_count(app, server):
     agree(app, trial=True)
     with app.state.lock:

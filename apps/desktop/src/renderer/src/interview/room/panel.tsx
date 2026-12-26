@@ -283,10 +283,13 @@ function Connection({
             type="checkbox"
             className="mt-1"
             checked={settings.trial}
+            disabled={status.prepared}
             onChange={(e) => set({ trial: e.target.checked })}
           />
           <span>
             Trial: send my name, and an invented person instead of the rest of my DAF and my study
+            {status.prepared &&
+              '. To change this, first delete the prepared interview on the server.'}
           </span>
         </label>
         {!settings.trial && (

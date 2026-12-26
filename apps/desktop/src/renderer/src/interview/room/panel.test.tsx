@@ -248,6 +248,18 @@ it('shows the level, what it rests on and what the last interview showed', async
   expect(card).toHaveTextContent('The 73rd Amendment was shaky')
 })
 
+it('keeps the trial choice while an interview is on the server', async () => {
+  status = { ...ready, prepared: true }
+  open()
+  const trial = await screen.findByLabelText(/an invented person/)
+  expect(trial).toBeDisabled()
+  expect(screen.getByText(/first delete the prepared interview/)).toBeInTheDocument()
+  fireEvent.click(await button('Delete on the server'))
+  status = { ...ready }
+  fireEvent.click(await button('Yes, delete there'))
+  await waitFor(() => expect(screen.getByLabelText(/an invented person/)).toBeEnabled())
+})
+
 it('says that the level is not known rather than low when nothing is counted', async () => {
   status = {
     ...ready,

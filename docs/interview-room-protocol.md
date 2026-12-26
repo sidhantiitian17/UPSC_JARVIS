@@ -42,7 +42,8 @@ entered in the app by that owner. Answers are JSON, at most 300 KB. The app foll
 `candidate` is always there. `"fake"` marks a trial, which is what the app sends until the owner ends it in the
 settings: the DAF, the study record and the level are invented, and only `daf.name` and `topics` are the owner's.
 `"own"` means the owner's own interview. A trial server accepts only `"fake"`, answers anything else with `422` and
-stores nothing of it. Keep the name and the DAF out of logs, tests and code.
+stores nothing of it. The app never switches between the two while an interview is on the server: the owner deletes
+it first. Keep the name and the DAF out of logs, tests and code.
 
 `daf` holds only the fields the owner filled, and is missing when there is none:
 

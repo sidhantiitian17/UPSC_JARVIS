@@ -68,7 +68,7 @@ Saari API keys **Electron `safeStorage`** (Windows DPAPI / OS keystore) ke throu
 - **DAF:** **Fill in my DAF** dabao, naam, padhai, optional, hobbies, kaam, attempts wagairah bharo aur **Save profile** dabao. Sirf wahi bharo jo batana ho. Ye aapke PC par rehta hai. Board aapko isi naam se bulayega.
 - **Tayari ka level:** Foundation, Developing, Advanced ya Board-ready. Ye cover kiye syllabus, revision aur pichhle interviews ke score se banta hai. Wahi chhota hissa gina jaata hai jiski reading ka recall check aapne pass kiya ho. Jab tak kuch gina nahi gaya, level "not known yet" dikhta hai, zero nahi. Poori heading par tag ki hui reading kisi ek hisse mein nahi ginti. Ye andaaza hai, UPSC ki bhavishyavani nahi.
 - **Sawaal:** DAF, aapke topics aur cover kiye syllabus se. Interview ke baad agent batata hai ki jawab kis level ke the, kya kamzor tha aur kya achha.
-- **Trial:** ye shuru se on hai. Tab server ko sirf aapka naam jaata hai, baaki DAF, padhai aur level banawati hote hain. Apna DAF aur level bhejna ho to **Trial** ka tick hatao aur notice phir se maano.
+- **Trial:** ye shuru se on hai. Tab server ko sirf aapka naam jaata hai, baaki DAF, padhai aur level banawati hote hain. Apna DAF aur level bhejna ho to **Trial** ka tick hatao aur notice phir se maano. Server par interview taiyaar ho to tick nahi badalta: pehle uska result save karo ya **Delete on the server** dabao.
 - **Kya bahar jaata hai:** sirf jab aap haan karte ho, tab topics, choices aur DAF aur padhai ka record (jo aapne tick kiya ho) aapke server ko jaate hain. Room mic use nahi karta.
 - **Abhi test nahi hua:** asli server, asli phone call aur Windows PC.
 

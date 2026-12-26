@@ -154,7 +154,7 @@ suites `acts` and `lifelike-act`.
 Every setup now says `"candidate": "fake"` or `"own"`. A trial, which is on until the owner ends it, sends the
 owner's name (`daf.name`, from the interview profile, so that the board can use it) with an invented profile marked
 fake and none of the owner's lines, so a trial server can refuse everything else. Ending it
-needs a new yes to the notice. Verify with `pytest tests/test_interview_room.py` and the panel's Vitest suite.
+needs a new yes to the notice. The choice cannot change while an interview is prepared, in either direction. Verify with `pytest tests/test_interview_room.py` and the panel's Vitest suite.
 Open: the real server, and the Hindi text of the new tick box.
 
 ### WU-P09-486 — DAF form and preparation level (ready-for-review)
