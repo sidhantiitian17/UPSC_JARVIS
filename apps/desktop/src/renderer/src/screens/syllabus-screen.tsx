@@ -22,6 +22,7 @@ import { Card } from '../components/ui/card'
 import { OptionalVersions } from '../syllabus/optional-versions'
 import { OwnerReviewPanel } from '../syllabus/owner-review-panel'
 import { OwnerStatusCard } from '../syllabus/owner-status-card'
+import { SyllabusCover } from '../syllabus/syllabus-cover'
 import { CheckedSyllabusHeatmap } from '../syllabus/syllabus-heatmap'
 import { SyllabusSourcePanel } from '../syllabus/syllabus-source-panel'
 import { SyllabusMindMap } from '../syllabus/syllabus-mind-map'
@@ -277,6 +278,11 @@ export function SyllabusScreen(): React.JSX.Element {
         )}
       </header>
 
+      {tree && tree.length > 0 && (
+        <div hidden={Boolean(mappedNode || reviewId)}>
+          <SyllabusCover revision={coverageRevision} onReviewed={refresh} />
+        </div>
+      )}
       {owner?.available && !reviewId && !mappedNode && (
         <OwnerStatusCard status={owner} onStatus={setOwner} onReview={openReview} />
       )}

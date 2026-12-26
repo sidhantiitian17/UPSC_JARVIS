@@ -522,6 +522,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/coverage/microthemes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Syllabus Cover */
+        get: operations["syllabus_cover_coverage_microthemes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/coverage/nodes": {
         parameters: {
             query?: never;
@@ -11744,6 +11761,82 @@ export interface components {
             source_declaration: "own" | "authorized_private";
             /** Title */
             title: string;
+        };
+        /** CoverNode */
+        CoverNode: {
+            /** Covered */
+            covered: number;
+            /**
+             * Covered Without Pyq
+             * @description Covered units that no past question is tagged to
+             */
+            covered_without_pyq: number;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Line
+             * @description One line of UPSC's syllabus
+             */
+            line: boolean;
+            /**
+             * Own Records
+             * @description Records on a heading itself, which count for no microtheme
+             */
+            own_records: number;
+            /**
+             * Pages
+             * @description Different book pages read, each once
+             */
+            pages: number;
+            /** Parent Id */
+            parent_id: string | null;
+            /**
+             * Pyq Tagged
+             * @description Different past questions tagged here and below
+             */
+            pyq_tagged: number;
+            /**
+             * Read
+             * @description Units read here and below; 0 or 1 for a unit
+             */
+            read: number;
+            /** Recalled */
+            recalled: number;
+            /** Reviewed */
+            reviewed: boolean;
+            /** Revised */
+            revised: number;
+            /** Started */
+            started: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "untouched" | "started" | "covered";
+            /** Title */
+            title: string;
+            /** Tried */
+            tried: number;
+            /**
+             * Unit
+             * @description A microtheme with nothing smaller under it
+             */
+            unit: boolean;
+            /** Units */
+            units: number;
+            /** Untouched */
+            untouched: number;
+        };
+        /** CoverOut */
+        CoverOut: {
+            /** Available */
+            available: boolean;
+            /** Nodes */
+            nodes: components["schemas"]["CoverNode"][];
+            /** Roster Sha256 */
+            roster_sha256: string | null;
         };
         /** CriterionRange */
         CriterionRange: {
@@ -25137,6 +25230,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NodeCoverage"][];
+                };
+            };
+        };
+    };
+    syllabus_cover_coverage_microthemes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverOut"];
                 };
             };
         };

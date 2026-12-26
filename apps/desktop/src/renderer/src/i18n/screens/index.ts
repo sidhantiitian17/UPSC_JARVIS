@@ -21,6 +21,7 @@ import { STUDY_LOG_MESSAGES } from './study-log'
 import { WATCHED_OCR_MESSAGES } from './watched-ocr'
 import { TODAY_MESSAGES } from './today'
 import { SYLLABUS_MESSAGES } from './syllabus'
+import { SYLLABUS_COVER_MESSAGES } from './syllabus-cover'
 
 /** Screen catalogues checked by the EN/HI parity test suite. */
 export const SCREEN_CATALOGUES: Record<string, ScreenCatalogue> = {
@@ -45,5 +46,6 @@ export const SCREEN_CATALOGUES: Record<string, ScreenCatalogue> = {
   'study-log': STUDY_LOG_MESSAGES,
   'watched-ocr': WATCHED_OCR_MESSAGES,
   today: TODAY_MESSAGES,
-  syllabus: SYLLABUS_MESSAGES
+  syllabus: SYLLABUS_MESSAGES,
+  'syllabus-cover': SYLLABUS_COVER_MESSAGES
 }
