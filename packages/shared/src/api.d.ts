@@ -7434,6 +7434,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sessions/{session_id}/flashcards/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suggest Flashcards */
+        post: operations["suggest_flashcards_sessions__session_id__flashcards_suggest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sessions/{session_id}/gate": {
         parameters: {
             query?: never;
@@ -20171,6 +20188,26 @@ export interface components {
             title: string;
             /** Total */
             total: number;
+        };
+        /** SuggestedSessionFlashcards */
+        SuggestedSessionFlashcards: {
+            /** Cards */
+            cards: components["schemas"]["SessionFlashcard"][];
+            /** Document Id */
+            document_id: number;
+            /** First Page */
+            first_page: number;
+            /** Last Page */
+            last_page: number;
+            /** Range Digest */
+            range_digest: string;
+            /**
+             * Selection
+             * @enum {string}
+             */
+            selection: "local_ai" | "deterministic";
+            /** Session Id */
+            session_id: number;
         };
         /** SuggestionDecision */
         SuggestionDecision: {
@@ -38610,6 +38647,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedStudyCard"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggest_flashcards_sessions__session_id__flashcards_suggest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Confirmed */
+                    confirmed: boolean;
+                    /** Preview Ids */
+                    preview_ids: string[];
+                    /** Range Digest */
+                    range_digest: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestedSessionFlashcards"];
                 };
             };
             /** @description Validation Error */
