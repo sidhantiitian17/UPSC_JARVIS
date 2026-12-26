@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ApiError,
   addDocument,
@@ -14,6 +14,7 @@ import { Card } from '../components/ui/card'
 import { BookTopics } from '../library/book-topics'
 import { FolderImportCard } from '../library/folder-import-card'
 import { RemoveBook } from '../library/remove-book'
+import { SourceBudget } from '../library/source-budget'
 import { useGate } from '../gate/gate-host'
 import { ReaderView } from '../reader/reader-view'
 import { TextOrigin } from '../reader/text-origin'
@@ -54,9 +55,35 @@ export function LibraryScreen(): React.JSX.Element {
   const [hits, setHits] = useState<SearchHit[] | null>(null)
   const [reloads, setReloads] = useState(0)
   const [missing, setMissing] = useState<number[]>([])
-  const [topics, setTopics] = useState<BookTopic[]>([])
   const [removing, setRemoving] = useState<number | null>(null)
-  const { readerRequest, clearReaderRequest, annotationsLocked } = useGate()
+  const {
+    readerRequest,
+    clearReaderRequest,
+    annotationsLocked,
+    privacyRevision,
+    privacyPending,
+    privacyUncertain
+  } = useGate()
+  const topicsBlocked = privacyPending || privacyUncertain
+  const topicScope = JSON.stringify([privacyRevision, topicsBlocked])
+  const receiptSequence = useRef(0)
+  const [roster, setRoster] = useState<{
+    scope: string
+    snapshot: { reload: number; rows: BookTopic[] } | null
+    updates: Map<number, { sequence: number; rows: BookTopic[] }>
+  }>({ scope: topicScope, snapshot: null, updates: new Map() })
+  if (roster.scope !== topicScope)
+    setRoster({ scope: topicScope, snapshot: null, updates: new Map() })
+  const currentRoster = !topicsBlocked && roster.scope === topicScope ? roster : null
+  // Per-book mutation receipts take precedence over an outstanding roster read.
+  const topics = currentRoster
+    ? [
+        ...(currentRoster.snapshot?.rows ?? []).filter(
+          (row) => !currentRoster.updates.has(row.document_id)
+        ),
+        ...[...currentRoster.updates.values()].flatMap((receipt) => receipt.rows)
+      ]
+    : []
   const { state: timer } = useTimer()
   const annotationLock = annotationsLocked || (timer.status === 'expired' && timer.kind === 'focus')
   const [manage, setManage] = useState<LibraryDocument | null>(null)
@@ -89,13 +116,35 @@ export function LibraryScreen(): React.JSX.Element {
     getMissingFiles()
       .then((ids) => alive && setMissing(ids))
       .catch(() => undefined)
-    getBookTopics()
-      .then((all) => alive && setTopics(all))
-      .catch(() => undefined)
     return () => {
       alive = false
     }
   }, [reloads])
+
+  useEffect(() => {
+    if (topicsBlocked) return
+    let alive = true
+    const beforeRead = receiptSequence.current
+    getBookTopics()
+      .then((rows) => {
+        if (alive)
+          setRoster((current) =>
+            current.scope === topicScope
+              ? {
+                  ...current,
+                  snapshot: { reload: reloads, rows },
+                  updates: new Map(
+                    [...current.updates].filter(([, receipt]) => receipt.sequence > beforeRead)
+                  )
+                }
+              : current
+          )
+      })
+      .catch(() => undefined) // An unavailable roster cannot support a budget warning.
+    return () => {
+      alive = false
+    }
+  }, [topicScope, topicsBlocked, reloads])
 
   const addPath = useCallback(async (path: string): Promise<void> => {
     setBusy(true)
@@ -287,6 +336,10 @@ export function LibraryScreen(): React.JSX.Element {
             </Card>
           )}
 
+          {currentRoster?.snapshot?.reload === reloads && (
+            <SourceBudget documents={docs} topics={topics} />
+          )}
+
           <Card>
             <ul aria-label={txt('documentsAria')} className="flex flex-col">
               {docs.map((d) => (
@@ -342,13 +395,24 @@ export function LibraryScreen(): React.JSX.Element {
                       </Button>
                     </div>
                   )}
-                  <BookTopics
-                    book={d}
-                    topics={topics.filter((t) => t.document_id === d.id)}
-                    onChange={(id, next) =>
-                      setTopics((all) => [...all.filter((t) => t.document_id !== id), ...next])
-                    }
-                  />
+                  {!topicsBlocked && (
+                    <BookTopics
+                      key={topicScope}
+                      book={d}
+                      topics={topics.filter((t) => t.document_id === d.id)}
+                      onChange={(id, rows) => {
+                        const sequence = ++receiptSequence.current
+                        setRoster((current) =>
+                          current.scope === topicScope
+                            ? {
+                                ...current,
+                                updates: new Map(current.updates).set(id, { sequence, rows })
+                              }
+                            : current
+                        )
+                      }}
+                    />
+                  )}
                   {removing === d.id && !annotationLock && (
                     <RemoveBook
                       book={d}
