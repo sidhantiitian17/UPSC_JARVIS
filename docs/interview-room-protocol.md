@@ -32,7 +32,12 @@ entered in the app by that owner. Answers are JSON, at most 300 KB. The app foll
 }
 ```
 
-Answer: any `2xx`. A new setup replaces the old one and removes the old speaker and result.
+The agent follows `rules` word for word. They also say how to speak: each member has their own voice, the change
+is silent, a turn begins with the question itself, and nobody says a member number, a name, a role, a voice or a
+stage direction aloud. The screen shows who is asking, from `set_current_speaker` alone.
+
+Answer: any `2xx`. A new setup replaces the old one and removes the old speaker and result. Without an id,
+`get_interview_setup` returns the newest setup that waits for the same owner, so the agent needs no id by voice.
 
 ## `GET /app/now?interview_id=…`
 
@@ -44,6 +49,7 @@ Answer: any `2xx`. A new setup replaces the old one and removes the old speaker 
   candidate answers. `question` holds at most 600 characters.
 - `age_ms` is the time since the tool was called, measured by the server, because two clocks never agree.
 - `over` turns true when the result was saved.
+- Before the first question the answer may be `404`. The app then shows the panel listening and asks again.
 
 ## `GET /app/result?interview_id=…`
 
@@ -58,7 +64,7 @@ Answer: any `2xx`. A new setup replaces the old one and removes the old speaker 
 
 All four criteria once: `facts`, `balance`, `ethics`, `structure`, each from 0 to 100. At most 60 turns, 500
 characters for a question, 6000 for an answer, 600 for a comment and 1500 for the summary. Unknown fields are
-refused. The app shows the scores as the agent's practice scores and treats every text as plain text.
+refused. The agent's tool `save_interview_result` takes this same body, with the `interview_id` of the setup. The app shows the scores as the agent's practice scores and treats every text as plain text.
 
 ## `DELETE /app/data?interview_id=…`
 

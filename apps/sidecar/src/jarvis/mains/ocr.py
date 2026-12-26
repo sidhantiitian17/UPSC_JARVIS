@@ -16,7 +16,8 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from threading import Lock
 from typing import Literal
@@ -178,15 +179,22 @@ def _engine_args() -> list[str]:
     return [] if engine is None else ["--engine", str(engine.path)]
 
 
-def preview(raw: bytes, *, selected_page: int | None = None) -> OcrPreview:
-    # Lease is owned by the actual synchronous worker, not the async request.
-    # Cancelling a request cannot release it while the worker is still alive.
+@contextmanager
+def preview_lease() -> Iterator[None]:
+    """The one local-OCR lease: preview and single-image reads share it."""
     if not _PREVIEW_LEASE.acquire(blocking=False):
         raise OcrBusy("Local OCR preview already running.")
     try:
-        return _preview(raw, selected_page=selected_page)
+        yield
     finally:
         _PREVIEW_LEASE.release()
+
+
+def preview(raw: bytes, *, selected_page: int | None = None) -> OcrPreview:
+    # Lease is owned by the actual synchronous worker, not the async request.
+    # Cancelling a request cannot release it while the worker is still alive.
+    with preview_lease():
+        return _preview(raw, selected_page=selected_page)
 
 
 def _preview(raw: bytes, *, selected_page: int | None) -> OcrPreview:
