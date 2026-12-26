@@ -1,0 +1,1069 @@
+# The syllabus of the Civil Services Examination exactly as UPSC prints it, line by line, and the microthemes that
+# cover each part of a line. tests/test_syllabus_official.py fails when a line, or a part of one, has no microtheme.
+# `text` is UPSC's wording, its spelling mistakes included. The microthemes are the app's own breakdown, not UPSC's.
+# Not here: the qualifying papers in English and the Indian languages, and optional subjects other than Sociology.
+version: 1
+source:
+  title: Civil Services Examination 2026, Examination Notice No. 05/2026-CSE, Section III
+  issued: "2026-02-04"
+  url: https://www.upsc.gov.in/uploads/2026/05/Civil-Services-Preliminary-Examination-2026-Notice-E.pdf
+  read_on: "2026-12-26"
+lines:
+# --- PRE-GS1 ---
+- node: pre.current
+  text: "Current events of national and international importance."
+  parts:
+    "Current events of national": [national, economy-science, reports-indices, awards-sport]
+    "international importance": [international, places]
+- node: pre.history
+  text: "History of India and Indian National Movement."
+  parts:
+    "History of India": [ancient, medieval, art-culture, modern, reform]
+    "Indian National Movement": [national-movement]
+- node: pre.geography
+  text: "Indian and World Geography-Physical, Social, Economic Geography of India and the World."
+  parts:
+    "Indian and World Geography": [world, india-physical]
+    "Physical": [physical, india-physical]
+    "Social": [social]
+    "Economic Geography of India and the World": [india-economic, world]
+- node: pre.polity
+  text: "Indian Polity and Governance-Constitution, Political System, Panchayati Raj, Public Policy, Rights Issues, etc."
+  parts:
+    "Indian Polity and Governance": [union-state, judiciary, bodies]
+    "Constitution": [constitution, rights-duties]
+    "Political System": [elections, union-state]
+    "Panchayati Raj": [local]
+    "Public Policy": [policy-rights.policy]
+    "Rights Issues": [policy-rights.rights-issues, rights-duties]
+- node: pre.economy
+  text: "Economic and Social Development-Sustainable Development, Poverty, Inclusion, Demographics, Social Sector Initiatives, etc."
+  parts:
+    "Economic and Social Development": [national-income, money-banking, fiscal, external, agriculture-industry]
+    "Sustainable Development": [sustainable]
+    "Poverty": [social.poverty]
+    "Inclusion": [social.inclusion]
+    "Demographics": [social.demographics]
+    "Social Sector Initiatives": [social.initiatives]
+- node: pre.environment
+  text: "General issues on Environmental ecology, Bio-diversity and Climate Change - that do not require subject specialization."
+  parts:
+    "Environmental ecology": [ecology, pollution]
+    "Bio-diversity": [biodiversity, protected]
+    "Climate Change": [climate]
+- node: pre.science
+  text: "General Science."
+  parts:
+    "General Science": [physics, chemistry, biology, space-defence, biotech, digital]
+# --- PRE-CSAT ---
+- node: csat.comprehension
+  text: "Comprehension"
+  parts:
+    "Comprehension": [inference, detail]
+- node: csat.communication
+  text: "Interpersonal skills including communication skills"
+  parts:
+    "Interpersonal skills": [interpersonal]
+    "communication skills": [situations]
+- node: csat.reasoning
+  text: "Logical reasoning and analytical ability"
+  parts:
+    "Logical reasoning": [syllogism, arguments]
+    "analytical ability": [arrangement, series, directions]
+- node: csat.decision
+  text: "Decision making and problem solving"
+  parts:
+    "Decision making": [administrative]
+    "problem solving": [problem-solving]
+- node: csat.mental
+  text: "General mental ability"
+  parts:
+    "General mental ability": [visual, puzzles]
+- node: csat.numeracy
+  text: "Basic numeracy (numbers and their relations, orders of magnitude, etc.) (Class X level)"
+  parts:
+    "Basic numeracy": [ratio-percent, time-work, counting, geometry, algebra, sets]
+    "numbers and their relations": [numbers]
+    "orders of magnitude": [magnitude]
+- node: csat.data
+  text: "Data interpretation (charts, graphs, tables, data sufficiency etc. — Class X level)"
+  parts:
+    "Data interpretation": [charts.mixed]
+    "charts": [charts.bar-line, charts.pie-table]
+    "graphs": [charts.bar-line]
+    "tables": [charts.pie-table]
+    "data sufficiency": [sufficiency]
+# --- ESSAY ---
+- node: essay.essay
+  text: "Candidates may be required to write essays on multiple topics. They will be expected to keep closely to the subject of the essay to arrange their ideas in orderly fashion, and to write concisely. Credit will be given for effective and exact expression."
+  parts:
+    "write essays on multiple topics": [philosophical, society, polity-economy, science-environment]
+    "keep closely to the subject of the essay": [sticking-to-subject, planning.decoding]
+    "arrange their ideas in orderly fashion": [planning, argument, opening-closing]
+    "write concisely": [concise-expression]
+    "effective and exact expression": [concise-expression, argument.examples]
+# --- GS1 ---
+- node: gs1.culture.p1
+  text: "Indian culture will cover the salient aspects of Art Forms, literature and Architecture from ancient to modern times."
+  parts:
+    "Indian culture": [philosophy, heritage]
+    "Art Forms": [sculpture, painting, performing, mauryan, heritage]
+    "literature": [literature, philosophy]
+    "Architecture": [buddhist-jain, temples, indo-islamic, colonial]
+    "ancient to modern times": [prehistoric, coins-inscriptions, colonial.modern, painting.modern]
+- node: gs1.history.p1
+  text: "Modern Indian history from about the middle of the eighteenth century until the present- significant events, personalities, issues."
+  parts:
+    "Modern Indian history from about the middle of the eighteenth century": [decline, expansion]
+    "until the present": [since-1947]
+    "significant events": [revolts, expansion]
+    "personalities": [viceroys, reform]
+    "issues": [economic-impact, administration]
+- node: gs1.history.p2
+  text: "The Freedom Struggle — its various stages and important contributors/contributions from different parts of the country."
+  parts:
+    "The Freedom Struggle": [ideas, communal-partition]
+    "its various stages": [early-congress, swadeshi, gandhian, revolutionary]
+    "important contributors": [society-groups, left-labour, ideas]
+    "contributions from different parts of the country": [women-regions]
+- node: gs1.history.p3
+  text: "Post-independence consolidation and reorganization within the country."
+  parts:
+    "Post-independence consolidation": [integration, nation-building, tribal-language]
+    "reorganization within the country": [states]
+- node: gs1.history.p4
+  text: "History of the world will include events from 18th century such as industrial revolution, world wars, redrawal of national boundaries, colonization, decolonization, political philosophies like communism, capitalism, socialism etc.— their forms and effect on the society."
+  parts:
+    "History of the world": [cold-war, nationalism]
+    "events from 18th century": [revolutions]
+    "industrial revolution": [industrial]
+    "world wars": [world-wars, fascism]
+    "redrawal of national boundaries": [world-wars.settlement, world-wars.boundaries-1945, nationalism]
+    "colonization": [colonial.asia, colonial.africa]
+    "decolonization": [colonial.decolonisation-asia, colonial.decolonisation-africa]
+    "political philosophies": [philosophies]
+    "communism": [philosophies.communism, russian]
+    "capitalism": [philosophies.capitalism]
+    "socialism": [philosophies.socialism]
+    "their forms and effect on the society": [philosophies, industrial.effects]
+- node: gs1.society.p1
+  text: "Salient features of Indian Society, Diversity of India."
+  parts:
+    "Salient features of Indian Society": [caste, family, tribes, rural-urban, unity]
+    "Diversity of India": [diversity]
+- node: gs1.society.p2
+  text: "Role of women and women’s organization, population and associated issues, poverty and developmental issues, urbanization, their problems and their remedies."
+  parts:
+    "Role of women": [women]
+    "women’s organization": [womens-orgs]
+    "population and associated issues": [population, migration]
+    "poverty": [poverty.causes]
+    "developmental issues": [poverty.development]
+    "urbanization": [urbanisation.process]
+    "their problems": [urbanisation.slums, urbanisation.services]
+    "their remedies": [urbanisation.remedies]
+- node: gs1.society.p3
+  text: "Effects of globalization on Indian society."
+  parts:
+    "Effects of globalization on Indian society": [culture, work, groups, family-caste, inequality]
+- node: gs1.society.p4
+  text: "Social empowerment, communalism, regionalism & secularism."
+  parts:
+    "Social empowerment": [empowerment]
+    "communalism": [communalism]
+    "regionalism": [regionalism]
+    "secularism": [secularism]
+- node: gs1.geography.p1
+  text: "Salient features of world’s physical geography."
+  parts:
+    "Salient features of world’s physical geography": [geomorphology, climatology, monsoon, oceanography, soils-vegetation, india]
+- node: gs1.geography.p2
+  text: "Distribution of key natural resources across the world (including South Asia and the Indian sub-continent); factors responsible for the location of primary, secondary, and tertiary sector industries in various parts of the world (including India)."
+  parts:
+    "Distribution of key natural resources across the world": [energy, minerals, water-land]
+    "including South Asia and the Indian sub-continent": [south-asia]
+    "factors responsible for the location of primary": [primary]
+    "secondary": [secondary]
+    "tertiary sector industries in various parts of the world": [tertiary]
+    "including India": [secondary, tertiary]
+- node: gs1.geography.p3
+  text: "Important Geophysical phenomena such as earthquakes, Tsunami, Volcanic activity, cyclone etc., geographical features and their location-changes in critical geographical features (including water-bodies and ice-caps) and in flora and fauna and the effects of such changes."
+  parts:
+    "Important Geophysical phenomena": [landslides]
+    "earthquakes": [earthquakes.earthquake]
+    "Tsunami": [earthquakes.tsunami]
+    "Volcanic activity": [volcanoes]
+    "cyclone": [cyclones]
+    "geographical features and their location": [ice-water]
+    "changes in critical geographical features": [ice-water]
+    "water-bodies": [ice-water.rivers-lakes, ice-water.coast]
+    "ice-caps": [ice-water.glaciers]
+    "flora and fauna": [flora-fauna.shifts]
+    "the effects of such changes": [flora-fauna.effects]
+# --- GS2 ---
+- node: gs2.polity.p1
+  text: "Indian Constitution—historical underpinnings, evolution, features, amendments, significant provisions and basic structure."
+  parts:
+    "Indian Constitution": [preamble]
+    "historical underpinnings": [underpinnings]
+    "evolution": [evolution]
+    "features": [preamble.features]
+    "amendments": [amendments]
+    "significant provisions": [rights, directive-duties]
+    "basic structure": [basic-structure]
+- node: gs2.polity.p2
+  text: "Functions and responsibilities of the Union and the States, issues and challenges pertaining to the federal structure, devolution of powers and finances up to local levels and challenges therein."
+  parts:
+    "Functions and responsibilities of the Union and the States": [functions]
+    "issues and challenges pertaining to the federal structure": [federal, disputes, special, emergency]
+    "devolution of powers": [panchayats, urban-local]
+    "finances up to local levels": [fiscal, urban-local.finance, panchayats.devolution]
+    "challenges therein": [panchayats.challenges]
+- node: gs2.polity.p3
+  text: "Separation of powers between various organs dispute redressal mechanisms and institutions."
+  parts:
+    "Separation of powers between various organs": [separation, review]
+    "dispute redressal mechanisms": [adr]
+    "institutions": [tribunals]
+- node: gs2.polity.p4
+  text: "Comparison of the Indian constitutional scheme with that of other countries."
+  parts:
+    "Comparison of the Indian constitutional scheme with that of other countries": [us-uk, others]
+- node: gs2.polity.p5
+  text: "Parliament and State legislatures—structure, functioning, conduct of business, powers & privileges and issues arising out of these."
+  parts:
+    "Parliament": [structure.houses]
+    "State legislatures": [structure.state-houses]
+    "structure": [structure]
+    "functioning": [committees]
+    "conduct of business": [business]
+    "powers & privileges": [privileges]
+    "issues arising out of these": [issues]
+- node: gs2.polity.p6
+  text: "Structure, organization and functioning of the Executive and the Judiciary—Ministries and Departments of the Government; pressure groups and formal/informal associations and their role in the Polity."
+  parts:
+    "Structure, organization and functioning of the Executive": [executive]
+    "the Judiciary": [judiciary, judicial-reform]
+    "Ministries and Departments of the Government": [ministries]
+    "pressure groups": [pressure-groups.types]
+    "formal/informal associations": [pressure-groups.role]
+    "their role in the Polity": [pressure-groups.role]
+- node: gs2.polity.p7
+  text: "Salient features of the Representation of People’s Act."
+  parts:
+    "Salient features of the Representation of People’s Act": [rpa-1950, rpa-1951, reforms]
+- node: gs2.polity.p8
+  text: "Appointment to various Constitutional posts, powers, functions and responsibilities of various Constitutional Bodies."
+  parts:
+    "Appointment to various Constitutional posts": [appointments, law-officers]
+    "powers, functions and responsibilities of various Constitutional Bodies": [eci, cag, upsc-fc, group-commissions, language-gst]
+- node: gs2.polity.p9
+  text: "Statutory, regulatory and various quasi-judicial bodies."
+  parts:
+    "Statutory": [statutory, tribunal-like]
+    "regulatory": [regulatory]
+    "various quasi-judicial bodies": [quasi-judicial]
+- node: gs2.governance.p1
+  text: "Government policies and interventions for development in various sectors and issues arising out of their design and implementation."
+  parts:
+    "Government policies and interventions for development in various sectors": [sectors, schemes]
+    "issues arising out of their design": [design]
+    "implementation": [implementation]
+- node: gs2.governance.p2
+  text: "Development processes and the development industry —the role of NGOs, SHGs, various groups and associations, donors, charities, institutional and other stakeholders."
+  parts:
+    "Development processes": [development-industry]
+    "the development industry": [development-industry]
+    "the role of NGOs": [ngos]
+    "SHGs": [shgs]
+    "various groups and associations": [associations]
+    "donors": [stakeholders.donors]
+    "charities": [stakeholders.donors]
+    "institutional and other stakeholders": [stakeholders.csr]
+- node: gs2.governance.p3
+  text: "Important aspects of governance, transparency and accountability, e-governance- applications, models, successes, limitations, and potential; citizens charters, transparency & accountability and institutional and other measures."
+  parts:
+    "Important aspects of governance": [aspects]
+    "transparency and accountability": [rti, accountability]
+    "e-governance": [e-governance]
+    "applications, models": [e-governance.models]
+    "successes": [e-governance.digital-infrastructure]
+    "limitations, and potential": [e-governance.limits]
+    "citizens charters": [charters]
+    "transparency & accountability": [rti, accountability]
+    "institutional and other measures": [institutional]
+- node: gs2.governance.p4
+  text: "Role of civil services in a democracy."
+  parts:
+    "Role of civil services in a democracy": [role, reforms]
+- node: gs2.socialjustice.p1
+  text: "Welfare schemes for vulnerable sections of the population by the Centre and States and the performance of these schemes; mechanisms, laws, institutions and Bodies constituted for the protection and betterment of these vulnerable sections."
+  parts:
+    "Welfare schemes for vulnerable sections of the population by the Centre and States": [sc-st, women-children, elderly-disabled, minorities-workers]
+    "the performance of these schemes": [performance.performance]
+    "mechanisms, laws": [sc-st.laws, women-children.women-laws, elderly-disabled]
+    "institutions and Bodies constituted for the protection and betterment of these vulnerable sections": [performance.bodies]
+- node: gs2.socialjustice.p2
+  text: "Issues relating to development and management of Social Sector/Services relating to Health, Education, Human Resources."
+  parts:
+    "development and management of Social Sector/Services": [management]
+    "Health": [health]
+    "Education": [education]
+    "Human Resources": [human-resources]
+- node: gs2.socialjustice.p3
+  text: "Issues relating to poverty and hunger."
+  parts:
+    "poverty": [poverty]
+    "hunger": [hunger]
+- node: gs2.ir.p1
+  text: "India and its neighborhood- relations."
+  parts:
+    "India and its neighborhood- relations": [pakistan-afghanistan, china, nepal-bhutan, bangladesh-myanmar, island-neighbours, policy, indian-ocean]
+- node: gs2.ir.p2
+  text: "Bilateral, regional and global groupings and agreements involving India and/or affecting India’s interests."
+  parts:
+    "Bilateral": [bilateral]
+    "regional": [regional]
+    "global groupings": [global]
+    "agreements involving India and/or affecting India’s interests": [agreements]
+- node: gs2.ir.p3
+  text: "Effect of policies and politics of developed and developing countries on India’s interests, Indian diaspora."
+  parts:
+    "Effect of policies and politics of developed": [developed]
+    "developing countries on India’s interests": [developing]
+    "Indian diaspora": [diaspora]
+- node: gs2.ir.p4
+  text: "Important International institutions, agencies and fora- their structure, mandate."
+  parts:
+    "Important International institutions": [un, finance, trade]
+    "agencies": [agencies]
+    "fora": [agencies.others]
+    "their structure, mandate": [un.organs, finance.imf-bank, trade.structure]
+# --- GS3 ---
+- node: gs3.economy.p1
+  text: "Indian Economy and issues relating to planning, mobilization, of resources, growth, development and employment."
+  parts:
+    "Indian Economy": [national-income, money-banking, external]
+    "planning": [planning]
+    "mobilization, of resources": [resources]
+    "growth, development": [national-income.growth]
+    "employment": [employment]
+- node: gs3.economy.p2
+  text: "Inclusive growth and issues arising from it."
+  parts:
+    "Inclusive growth": [inclusion.meaning]
+    "issues arising from it": [inclusion.challenges, financial-inclusion, inequality]
+- node: gs3.economy.p3
+  text: "Government Budgeting."
+  parts:
+    "Government Budgeting": [process, deficits, fiscal-policy]
+- node: gs3.economy.p4
+  text: "Effects of liberalization on the economy, changes in industrial policy and their effects on industrial growth."
+  parts:
+    "Effects of liberalization on the economy": [reforms]
+    "changes in industrial policy": [industrial-policy]
+    "their effects on industrial growth": [manufacturing]
+- node: gs3.economy.p5
+  text: "Infrastructure: Energy, Ports, Roads, Airports, Railways etc."
+  parts:
+    "Infrastructure": [urban-digital]
+    "Energy": [energy]
+    "Ports": [ports-airports.ports, ports-airports.waterways]
+    "Roads": [roads-railways.roads, roads-railways.logistics]
+    "Airports": [ports-airports.airports]
+    "Railways": [roads-railways.railways]
+- node: gs3.economy.p6
+  text: "Investment models."
+  parts:
+    "Investment models": [meaning, ppp, financing]
+- node: gs3.agriculture.p1
+  text: "Major crops-cropping patterns in various parts of the country, - different types of irrigation and irrigation systems storage, transport and marketing of agricultural produce and issues and related constraints; e-technology in the aid of farmers."
+  parts:
+    "Major crops": [cropping.crops]
+    "cropping patterns in various parts of the country": [cropping.patterns, cropping.diversification]
+    "different types of irrigation": [irrigation.types, irrigation.groundwater]
+    "irrigation systems": [irrigation.systems]
+    "storage": [storage.storage]
+    "transport": [storage.transport]
+    "marketing of agricultural produce": [marketing]
+    "issues and related constraints": [constraints]
+    "e-technology in the aid of farmers": [e-technology]
+- node: gs3.agriculture.p2
+  text: "Issues related to direct and indirect farm subsidies and minimum support prices; Public Distribution System- objectives, functioning, limitations, revamping; issues of buffer stocks and food security; Technology missions; economics of animal-rearing."
+  parts:
+    "direct and indirect farm subsidies": [subsidies]
+    "minimum support prices": [msp]
+    "Public Distribution System": [pds]
+    "objectives, functioning": [pds.working]
+    "limitations": [pds.limitations]
+    "revamping": [pds.reform]
+    "issues of buffer stocks": [buffer.buffer]
+    "food security": [buffer.food-security]
+    "Technology missions": [missions]
+    "economics of animal-rearing": [animal-rearing]
+- node: gs3.agriculture.p3
+  text: "Food processing and related industries in India- scope’ and significance, location, upstream and downstream requirements, supply chain management."
+  parts:
+    "Food processing and related industries in India": [scope]
+    "scope’ and significance": [scope.significance]
+    "location": [scope.location]
+    "upstream and downstream requirements": [supply-chain.linkages]
+    "supply chain management": [supply-chain.chain]
+- node: gs3.agriculture.p4
+  text: "Land reforms in India."
+  parts:
+    "Land reforms in India": [phases, records]
+- node: gs3.scitech.p1
+  text: "Science and Technology- developments and their applications and effects in everyday life."
+  parts:
+    "Science and Technology- developments": [developments]
+    "their applications and effects in everyday life": [everyday, health-tech, materials-energy]
+- node: gs3.scitech.p2
+  text: "Achievements of Indians in science & technology; indigenization of technology and developing new technology."
+  parts:
+    "Achievements of Indians in science & technology": [achievements]
+    "indigenization of technology": [indigenisation]
+    "developing new technology": [policy]
+- node: gs3.scitech.p3
+  text: "Awareness in the fields of IT, Space, Computers, robotics, nano-technology, bio-technology and issues relating to intellectual property rights."
+  parts:
+    "Awareness in the fields of IT": [it-ai.networks, it-ai.ai]
+    "Space": [space]
+    "Computers": [it-ai.computing]
+    "robotics": [robotics-nano.robotics, robotics-nano.drones]
+    "nano-technology": [robotics-nano.nano]
+    "bio-technology": [biotech]
+    "issues relating to intellectual property rights": [ipr]
+- node: gs3.environment.p1
+  text: "Conservation, environmental pollution and degradation, environmental impact assessment."
+  parts:
+    "Conservation": [conservation, laws]
+    "environmental pollution": [pollution]
+    "degradation": [degradation, climate]
+    "environmental impact assessment": [eia]
+- node: gs3.disaster.p1
+  text: "Disaster and disaster management."
+  parts:
+    "Disaster": [types]
+    "disaster management": [cycle, institutions]
+- node: gs3.security.p1
+  text: "Linkages between development and spread of extremism."
+  parts:
+    "Linkages between development and spread of extremism": [linkage, left-wing, northeast, radicalisation]
+- node: gs3.security.p2
+  text: "Role of external state and non-state actors in creating challenges to internal security."
+  parts:
+    "Role of external state": [state-actors]
+    "non-state actors": [non-state]
+    "creating challenges to internal security": [state-actors, non-state]
+- node: gs3.security.p3
+  text: "Challenges to internal security through communication networks, role of media and social networking sites in internal security challenges, basics of cyber security; money-laundering and its prevention."
+  parts:
+    "Challenges to internal security through communication networks": [networks]
+    "role of media": [media.disinformation]
+    "social networking sites in internal security challenges": [media.social-media]
+    "basics of cyber security": [cyber]
+    "money-laundering and its prevention": [money-laundering]
+- node: gs3.security.p4
+  text: "Security challenges and their management in border areas - linkages of organized crime with terrorism."
+  parts:
+    "Security challenges and their management in border areas": [borders]
+    "linkages of organized crime with terrorism": [organised-crime, terror-nexus]
+- node: gs3.security.p5
+  text: "Various Security forces and agencies and their mandate."
+  parts:
+    "Various Security forces": [armed-police]
+    "agencies": [agencies]
+    "their mandate": [armed-police, agencies, legal]
+# --- GS4 ---
+- node: gs4.ethics.intro
+  text: "This paper will include questions to test the candidates’ attitude and approach to issues relating to integrity, probity in public life and his problem solving approach to various issues and conflicts faced by him in dealing with society. Questions may utilise the case study approach to determine these aspects. The following broad areas will be covered:"
+  parts:
+    "attitude and approach to issues relating to integrity, probity in public life": [approach]
+    "his problem solving approach to various issues and conflicts": [approach]
+    "faced by him in dealing with society": [approach]
+    "case study approach": [case-approach]
+- node: gs4.ethics.p2
+  text: "Ethics and Human Interface: Essence, determinants and consequences of Ethics in-human actions; dimensions of ethics; ethics - in private and public relationships. Human Values - lessons from the lives and teachings of great leaders, reformers and administrators; role of family society and educational institutions in inculcating values."
+  parts:
+    "Ethics and Human Interface": [essence]
+    "Essence": [essence.meaning]
+    "determinants": [essence.determinants]
+    "consequences of Ethics in-human actions": [essence.consequences]
+    "dimensions of ethics": [dimensions]
+    "ethics - in private and public relationships": [relationships]
+    "Human Values": [human-values]
+    "lessons from the lives and teachings of great leaders": [leaders.leaders]
+    "reformers": [leaders.reformers]
+    "administrators": [leaders.administrators]
+    "role of family": [values.family]
+    "society": [values.society]
+    "educational institutions in inculcating values": [values.education]
+- node: gs4.ethics.p3
+  text: "Attitude: content, structure, function; its influence and relation with thought and behaviour; moral and political attitudes; social influence and persuasion."
+  parts:
+    "Attitude": [structure]
+    "content, structure": [structure.components]
+    "function": [structure.functions]
+    "its influence and relation with thought and behaviour": [behaviour]
+    "moral": [moral-political.moral]
+    "political attitudes": [moral-political.political]
+    "social influence": [persuasion.influence]
+    "persuasion": [persuasion.persuasion]
+- node: gs4.ethics.p4
+  text: "Aptitude and foundational values for Civil Service, integrity, impartiality and non-partisanship, objectivity, dedication to public service, empathy, tolerance and compassion towards the weaker-sections."
+  parts:
+    "Aptitude and foundational values for Civil Service": [aptitude]
+    "integrity": [integrity.integrity]
+    "impartiality and non-partisanship": [integrity.impartiality]
+    "objectivity": [objectivity.objectivity]
+    "dedication to public service": [objectivity.dedication]
+    "empathy": [compassion.empathy]
+    "tolerance": [compassion.tolerance]
+    "compassion towards the weaker-sections": [compassion.compassion]
+- node: gs4.ethics.p5
+  text: "Emotional intelligence-concepts, and their utilities and application in administration and governance."
+  parts:
+    "Emotional intelligence-concepts": [concepts]
+    "their utilities": [application.utility]
+    "application in administration and governance": [application.situations, application.utility]
+- node: gs4.ethics.p6
+  text: "Contributions of moral thinkers and philosophers from India and world."
+  parts:
+    "Contributions of moral thinkers and philosophers from India": [indian]
+    "world": [western, theories]
+- node: gs4.ethics.p7
+  text: "Public/Civil service values and Ethics in Public administration: Status and problems; ethical concerns and dilemmas in government and private institutions; laws, rules, regulations and conscience as sources of ethical guidance; accountability and ethical governance; strengthening of ethical and moral values in governance; ethical issues in international relations and funding; corporate governance."
+  parts:
+    "Public/Civil service values and Ethics in Public administration: Status and problems": [status]
+    "ethical concerns and dilemmas in government": [dilemmas.government]
+    "private institutions": [dilemmas.private]
+    "laws, rules, regulations": [sources.laws-rules]
+    "conscience as sources of ethical guidance": [sources.conscience]
+    "accountability": [accountability.accountability]
+    "ethical governance": [accountability.ethical-governance]
+    "strengthening of ethical and moral values in governance": [strengthening]
+    "ethical issues in international relations": [international.relations]
+    "funding": [international.funding]
+    "corporate governance": [corporate]
+- node: gs4.ethics.p8
+  text: "Probity in Governance: Concept of public service; Philosophical basis of governance and probity; Information sharing and transparency in government, Right to Information, Codes of Ethics, Codes of Conduct, Citizen’s Charters, Work culture, Quality of service delivery, Utilization of public funds, challenges of corruption."
+  parts:
+    "Probity in Governance": [public-service]
+    "Concept of public service": [public-service.concept]
+    "Philosophical basis of governance and probity": [public-service.philosophy]
+    "Information sharing and transparency in government": [transparency.information-sharing]
+    "Right to Information": [transparency.rti]
+    "Codes of Ethics": [codes.ethics]
+    "Codes of Conduct": [codes.conduct]
+    "Citizen’s Charters": [charters-culture.charters]
+    "Work culture": [charters-culture.work-culture]
+    "Quality of service delivery": [charters-culture.service-quality]
+    "Utilization of public funds": [funds]
+    "challenges of corruption": [corruption]
+- node: gs4.ethics.p9
+  text: "Case Studies on above issues."
+  parts:
+    "Case Studies on above issues": [method, administrative, personal-corporate]
+# --- SOC1 ---
+- node: soc1.s1.a
+  text: "Modernity and social changes in Europe and emergence of Sociology."
+  parts:
+    "Modernity": [enlightenment, capitalism-urban]
+    "social changes in Europe": [enlightenment, capitalism-urban]
+    "emergence of Sociology": [early-thinkers]
+- node: soc1.s1.b
+  text: "Scope of the subject and comparison with other social sciences."
+  parts:
+    "Scope of the subject": [scope, micro-macro]
+    "comparison with other social sciences": [comparison]
+- node: soc1.s1.c
+  text: "Sociology and common sense."
+  parts:
+    "Sociology and common sense": [relation, critique]
+- node: soc1.s2.a
+  text: "Science, scientific method and critique."
+  parts:
+    "Science, scientific method": [method]
+    "critique": [limits]
+- node: soc1.s2.b
+  text: "Major theoretical strands of research methodology."
+  parts:
+    "Major theoretical strands of research methodology": [functionalism, conflict, interactionism, feminist-postmodern]
+- node: soc1.s2.c
+  text: "Positivism and its critique."
+  parts:
+    "Positivism": [positivism]
+    "its critique": [critique, post-positivism]
+- node: soc1.s2.d
+  text: "Fact value and objectivity."
+  parts:
+    "Fact value": [value-neutrality, value-relevance]
+    "objectivity": [objectivity]
+- node: soc1.s2.e
+  text: "Non-positivist methodologies."
+  parts:
+    "Non-positivist methodologies": [phenomenology, interpretive]
+- node: soc1.s3.a
+  text: "Qualitative and quantitative methods."
+  parts:
+    "Qualitative": [qualitative, mixed]
+    "quantitative methods": [quantitative]
+- node: soc1.s3.b
+  text: "Techniques of data collection."
+  parts:
+    "Techniques of data collection": [observation, interview, documents, focus-digital]
+- node: soc1.s3.c
+  text: "Variables, sampling, hypothesis, reliability and validity."
+  parts:
+    "Variables": [variables]
+    "sampling": [sampling, sampling-types]
+    "hypothesis": [hypothesis]
+    "reliability": [reliability]
+    "validity": [validity]
+- node: soc1.s4.a
+  text: "Karl Marx - Historical materialism, mode of production, alienation, class struggle."
+  parts:
+    "Karl Marx": [marx-critique]
+    "Historical materialism": [historical-materialism, base-superstructure]
+    "mode of production": [mode-of-production]
+    "alienation": [alienation]
+    "class struggle": [class-struggle]
+- node: soc1.s4.b
+  text: "Emile Durkhteim - Division of labour, social fact, suicide, religion and society."
+  parts:
+    "Emile Durkhteim": [durkheim-critique]
+    "Division of labour": [division-of-labour, solidarity]
+    "social fact": [social-fact]
+    "suicide": [suicide]
+    "religion and society": [religion-society, sacred-profane]
+- node: soc1.s4.c
+  text: "Max Weber - Social action, ideal types, authority, bureaucracy, protestant ethic and the spirit of capitalism."
+  parts:
+    "Max Weber": [weber-critique]
+    "Social action": [social-action]
+    "ideal types": [ideal-type]
+    "authority": [authority]
+    "bureaucracy": [bureaucracy]
+    "protestant ethic and the spirit of capitalism": [protestant-ethic, rationalisation]
+- node: soc1.s4.d
+  text: "Talcolt Parsons - Social system, pattern variables."
+  parts:
+    "Talcolt Parsons": [parsons-critique]
+    "Social system": [social-system, agil]
+    "pattern variables": [pattern-variables]
+- node: soc1.s4.e
+  text: "Robert K. Merton - Latent and manifest functions, conformity and deviance, reference groups."
+  parts:
+    "Robert K. Merton": [dysfunction, middle-range]
+    "Latent and manifest functions": [functions]
+    "conformity and deviance": [strain]
+    "reference groups": [reference-group]
+- node: soc1.s4.f
+  text: "Mead - Self and identity."
+  parts:
+    "Mead": [mead-critique]
+    "Self": [stages, i-and-me]
+    "identity": [generalised-other]
+- node: soc1.s5.a
+  text: "Concepts - equality, inequality, hierarchy, exclusion, poverty and deprivation."
+  parts:
+    "Concepts - equality, inequality": [inequality]
+    "hierarchy": [hierarchy]
+    "exclusion": [exclusion]
+    "poverty and deprivation": [deprivation]
+- node: soc1.s5.b
+  text: "Theories of social stratification - Structural func tionalist theory, Marxist theory, Weberian theory."
+  parts:
+    "Theories of social stratification": [comparison]
+    "Structural func tionalist theory": [functionalist]
+    "Marxist theory": [marxist]
+    "Weberian theory": [weberian]
+- node: soc1.s5.c
+  text: "Dimensions - Social stratification of class, status groups, gender, ethnicity and race."
+  parts:
+    "Dimensions - Social stratification of class, status groups": [class-status]
+    "gender": [gender]
+    "ethnicity and race": [ethnicity-race, intersection]
+- node: soc1.s5.d
+  text: "Social mobility - open and closed systems, types of mobility, sources and causes of mobility."
+  parts:
+    "Social mobility - open and closed systems": [systems]
+    "types of mobility": [types]
+    "sources and causes of mobility": [sources, consequences]
+- node: soc1.s6.a
+  text: "Social organization of work in different types of society - slave society, feudal society, industrial capitalist society."
+  parts:
+    "Social organization of work in different types of society": [post-industrial]
+    "slave society, feudal society": [slave-feudal]
+    "industrial capitalist society": [industrial]
+- node: soc1.s6.b
+  text: "Formal and informal organization of work."
+  parts:
+    "Formal": [formal, human-relations]
+    "informal organization of work": [informal]
+- node: soc1.s6.c
+  text: "Labour and society."
+  parts:
+    "Labour and society": [labour-process, precarious, alienation-work]
+- node: soc1.s7.a
+  text: "Sociological theories of power."
+  parts:
+    "Sociological theories of power": [theories]
+- node: soc1.s7.b
+  text: "Power elite, bureaucracy, pressure groups and political parties."
+  parts:
+    "Power elite": [power-elite]
+    "bureaucracy": [bureaucracy]
+    "pressure groups": [pressure-groups]
+    "political parties": [parties]
+- node: soc1.s7.c
+  text: "Nation, state, citizenship, democracy, civil society, ideology."
+  parts:
+    "Nation, state": [nation-state]
+    "citizenship": [citizenship]
+    "democracy": [democracy]
+    "civil society": [civil-society]
+    "ideology": [ideology]
+- node: soc1.s7.d
+  text: "Protest, agitation, social movements, collective action, revolution."
+  parts:
+    "Protest, agitation": [collective-action]
+    "social movements": [movements, new-movements]
+    "collective action": [collective-action]
+    "revolution": [revolution]
+- node: soc1.s8.a
+  text: "Sociological theories of religion."
+  parts:
+    "Sociological theories of religion": [durkheim, marx, weber, comparison]
+- node: soc1.s8.b
+  text: "Types of religious practices: animism, monism, pluralism, sects, cults."
+  parts:
+    "Types of religious practices: animism": [animism]
+    "monism": [monism]
+    "pluralism": [pluralism]
+    "sects, cults": [sect-cult]
+- node: soc1.s8.c
+  text: "Religion in modern society: religion and science, secularization, religious revivalism, fundamen talism."
+  parts:
+    "Religion in modern society": [secularisation-debate]
+    "religion and science": [science]
+    "secularization": [secularisation]
+    "religious revivalism": [revivalism]
+    "fundamen talism": [fundamentalism]
+- node: soc1.s9.a
+  text: "Family, household, marriage."
+  parts:
+    "Family": [family]
+    "household": [household]
+    "marriage": [marriage]
+- node: soc1.s9.b
+  text: "Types and forms of family."
+  parts:
+    "Types and forms of family": [nuclear-joint, changing, theories]
+- node: soc1.s9.c
+  text: "Lineage and descent."
+  parts:
+    "Lineage": [lineage]
+    "descent": [descent, alliance]
+- node: soc1.s9.d
+  text: "Patriarchy and sexual division of labour."
+  parts:
+    "Patriarchy": [patriarchy, forms]
+    "sexual division of labour": [sexual-division]
+- node: soc1.s9.e
+  text: "Contem porary trends."
+  parts:
+    "Contem porary trends": [trends, technology, ageing-household]
+- node: soc1.s10.a
+  text: "Sociological theories of social change."
+  parts:
+    "Sociological theories of social change": [evolutionary, functional-conflict, marxist-change, world-change]
+- node: soc1.s10.b
+  text: "Development and dependency."
+  parts:
+    "Development": [modernisation, underdevelopment]
+    "dependency": [dependency]
+- node: soc1.s10.c
+  text: "Agents of social change."
+  parts:
+    "Agents of social change": [agents, leaders-ideas]
+- node: soc1.s10.d
+  text: "Education and social change."
+  parts:
+    "Education and social change": [education, curriculum]
+- node: soc1.s10.e
+  text: "Science, technology and social change."
+  parts:
+    "Science, technology and social change": [technology, digital]
+# --- SOC2 ---
+- node: soc2.a.i.a
+  text: "Indology (G.S. Ghure)."
+  parts:
+    "Indology": [indology, assessment]
+    "G.S. Ghure": [ghurye]
+- node: soc2.a.i.b
+  text: "Structural functionalism (M. N. Srinivas)."
+  parts:
+    "Structural functionalism": [assessment]
+    "M. N. Srinivas": [srinivas]
+- node: soc2.a.i.c
+  text: "Marxist sociology (A. R. Desai)."
+  parts:
+    "Marxist sociology": [assessment]
+    "A. R. Desai": [desai]
+- node: soc2.a.ii.a
+  text: "Social background of Indian nationalism."
+  parts:
+    "Social background of Indian nationalism": [classes, middle-class]
+- node: soc2.a.ii.b
+  text: "Modernization of Indian tradition."
+  parts:
+    "Modernization of Indian tradition": [yogendra-singh, great-little]
+- node: soc2.a.ii.c
+  text: "Protests and movements during the colonial period."
+  parts:
+    "Protests and movements during the colonial period": [peasant-tribal, caste-labour]
+- node: soc2.a.ii.d
+  text: "Social reforms."
+  parts:
+    "Social reforms": [hindu-reform, other-reform, women-law]
+- node: soc2.b.i.a
+  text: "The idea of Indian village and village studies."
+  parts:
+    "The idea of Indian village": [critique]
+    "village studies": [village-studies]
+- node: soc2.b.i.b
+  text: "Agrarian social structure— evolution of land tenure system, land reforms."
+  parts:
+    "Agrarian social structure": [tenure-effects]
+    "evolution of land tenure system": [tenure-effects]
+    "land reforms": [reform-results]
+- node: soc2.b.ii.a
+  text: "Perspectives on the study of caste systems: G. S. Ghurye, M. N. Srinivas, Louis Dumont, Andre Beteille."
+  parts:
+    "Perspectives on the study of caste systems": [comparison]
+    "G. S. Ghurye": [ghurye]
+    "M. N. Srinivas": [srinivas]
+    "Louis Dumont": [dumont]
+    "Andre Beteille": [beteille]
+- node: soc2.b.ii.b
+  text: "Features of caste system."
+  parts:
+    "Features of caste system": [hierarchy, change]
+- node: soc2.b.ii.c
+  text: "Untouchability-forms and perspectives"
+  parts:
+    "Untouchability-forms": [forms, law]
+    "perspectives": [perspectives]
+- node: soc2.b.iii.a
+  text: "Definitional problems."
+  parts:
+    "Definitional problems": [criteria, tribe-caste]
+- node: soc2.b.iii.b
+  text: "Geographical spread."
+  parts:
+    "Geographical spread": [zones, demography]
+- node: soc2.b.iii.c
+  text: "Colonial policies and tribes."
+  parts:
+    "Colonial policies and tribes": [forest-land, administration]
+- node: soc2.b.iii.d
+  text: "Issues of integration and autonomy."
+  parts:
+    "Issues of integration": [policy]
+    "autonomy": [autonomy]
+- node: soc2.b.iv.a
+  text: "Agrarian class structure."
+  parts:
+    "Agrarian class structure": [classification, change]
+- node: soc2.b.iv.b
+  text: "Industrial class structure."
+  parts:
+    "Industrial class structure": [capitalists, workers]
+- node: soc2.b.iv.c
+  text: "Middle classes in India."
+  parts:
+    "Middle classes in India": [growth, new-middle]
+- node: soc2.b.v.a
+  text: "Lineage and descent in India."
+  parts:
+    "Lineage and descent in India": [patriliny, matriliny]
+- node: soc2.b.v.b
+  text: "Types of kinship systems."
+  parts:
+    "Types of kinship systems": [north-south, zones]
+- node: soc2.b.v.c
+  text: "Family and marriage in India."
+  parts:
+    "Family": [change]
+    "marriage in India": [marriage]
+- node: soc2.b.v.d
+  text: "Household dimensions of the family."
+  parts:
+    "Household dimensions of the family": [joint, cycle]
+- node: soc2.b.v.e
+  text: "Patriarchy, entitlements and sexual division oflabour."
+  parts:
+    "Patriarchy": [patriarchy]
+    "entitlements": [entitlements]
+    "sexual division oflabour": [labour]
+- node: soc2.b.vi.a
+  text: "Religious communities in India."
+  parts:
+    "Religious communities in India": [hindu-others, smaller]
+- node: soc2.b.vi.b
+  text: "Problems of religious minorities."
+  parts:
+    "Problems of religious minorities": [security-identity, reports]
+- node: soc2.c.i.a
+  text: "Idea of development planning and mixed economy."
+  parts:
+    "Idea of development planning": [planning-critique]
+    "mixed economy": [mixed-economy]
+- node: soc2.c.i.b
+  text: "Constitution, law and social change."
+  parts:
+    "Constitution, law and social change": [law-change, limits]
+- node: soc2.c.i.c
+  text: "Education and social change."
+  parts:
+    "Education and social change": [mobility, weaker]
+- node: soc2.c.ii.a
+  text: "Programmes of rural development, Community Development Programme, cooperatives, poverty alleviation schemes."
+  parts:
+    "Programmes of rural development, Community Development Programme": [community-development]
+    "cooperatives": [cooperatives]
+    "poverty alleviation schemes": [poverty-schemes]
+- node: soc2.c.ii.b
+  text: "Green revolution and social change."
+  parts:
+    "Green revolution and social change": [gains, costs]
+- node: soc2.c.ii.c
+  text: "Changing modes of production in Indian agriculture."
+  parts:
+    "Changing modes of production in Indian agriculture": [positions]
+- node: soc2.c.ii.d
+  text: "Problems of rural labour, bondage, migration."
+  parts:
+    "Problems of rural labour": [labour]
+    "bondage": [bondage]
+    "migration": [migration]
+- node: soc2.c.iii.a
+  text: "Evolution of modern industry in India."
+  parts:
+    "Evolution of modern industry in India": [colonial, planned]
+- node: soc2.c.iii.b
+  text: "Growth of urban settlements in India."
+  parts:
+    "Growth of urban settlements in India": [growth, urbanism]
+- node: soc2.c.iii.c
+  text: "Working class: structure, growth, class mobilization."
+  parts:
+    "Working class: structure, growth": [structure]
+    "class mobilization": [mobilisation]
+- node: soc2.c.iii.d
+  text: "Informal sector, child labour."
+  parts:
+    "Informal sector": [informal]
+    "child labour": [child-labour]
+- node: soc2.c.iii.e
+  text: "Slums and deprivation in urban areas."
+  parts:
+    "Slums": [slums]
+    "deprivation in urban areas": [deprivation]
+- node: soc2.c.iv.a
+  text: "Nation, democracy and citizenship."
+  parts:
+    "Nation": [nation]
+    "democracy": [democracy]
+    "citizenship": [citizenship]
+- node: soc2.c.iv.b
+  text: "Political parties, pressure groups, social and political elite."
+  parts:
+    "Political parties": [parties]
+    "pressure groups": [pressure-groups]
+    "social and political elite": [elite]
+- node: soc2.c.iv.c
+  text: "Regionalism and decentralization of power."
+  parts:
+    "Regionalism": [regionalism]
+    "decentralization of power": [decentralisation]
+- node: soc2.c.iv.d
+  text: "Secularization."
+  parts:
+    "Secularization": [process]
+- node: soc2.c.v.a
+  text: "Peasants and farmers movements."
+  parts:
+    "Peasants": [peasants]
+    "farmers movements": [farmers]
+- node: soc2.c.v.b
+  text: "Women’s movement."
+  parts:
+    "Women’s movement": [phases, issues]
+- node: soc2.c.v.c
+  text: "Backward classes & Dalit movements."
+  parts:
+    "Backward classes": [backward]
+    "Dalit movements": [dalit]
+- node: soc2.c.v.d
+  text: "Environmental movements."
+  parts:
+    "Environmental movements": [chipko-narmada, perspectives]
+- node: soc2.c.v.e
+  text: "Ethnicity and Identity movements."
+  parts:
+    "Ethnicity": [ethnic]
+    "Identity movements": [identity]
+- node: soc2.c.vi.a
+  text: "Population size, growth, composition and distribution."
+  parts:
+    "Population size, growth": [size-growth]
+    "composition and distribution": [composition]
+- node: soc2.c.vi.b
+  text: "Components of population growth: birth, death, migration."
+  parts:
+    "Components of population growth: birth, death": [birth-death]
+    "migration": [migration]
+- node: soc2.c.vi.c
+  text: "Population Policy and family planning."
+  parts:
+    "Population Policy": [policy]
+    "family planning": [family-planning]
+- node: soc2.c.vi.d
+  text: "Emerging issues: ageing, sex ratios, child and infant mortality, reproductive health."
+  parts:
+    "Emerging issues: ageing": [ageing]
+    "sex ratios": [sex-ratio]
+    "child and infant mortality": [mortality]
+    "reproductive health": [reproductive]
+- node: soc2.c.vii.a
+  text: "Crisis of development : displacement, environmental problems and sustainability."
+  parts:
+    "Crisis of development : displacement": [displacement]
+    "environmental problems and sustainability": [environment]
+- node: soc2.c.vii.b
+  text: "Poverty, deprivation and inequalities."
+  parts:
+    "Poverty, deprivation": [poverty]
+    "inequalities": [inequality]
+- node: soc2.c.vii.c
+  text: "Violence against women."
+  parts:
+    "Violence against women": [forms, causes]
+- node: soc2.c.vii.d
+  text: "Caste conflicts."
+  parts:
+    "Caste conflicts": [causes, atrocities]
+- node: soc2.c.vii.e
+  text: "Ethnic conflicts, communalism, religious revivalism."
+  parts:
+    "Ethnic conflicts": [ethnic]
+    "communalism": [communalism]
+    "religious revivalism": [revivalism]
+- node: soc2.c.vii.f
+  text: "Illiteracy and disparities in education."
+  parts:
+    "Illiteracy": [illiteracy]
+    "disparities in education": [disparities]

@@ -9,6 +9,7 @@ Feature: Draft micro-themes, concepts and thinkers
 
   Scenario: Drafts never pass as official or reviewed
     Then every added node has source "draft" and reviewed false
+    But the headings of Prelims, CSAT and Essay are UPSC's own words and have source "official"
 
   Scenario: A draft for an unknown parent or with a clashing id is refused
     When the draft file names a parent that does not exist, or repeats an id

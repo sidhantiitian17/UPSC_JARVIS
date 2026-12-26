@@ -551,11 +551,11 @@ def test_shipped_sociology_progress_counts_without_reviewing_anything(tmp_path):
         )
     )
     papers = {p["paper"]: p for p in status(client)["sociology_papers"]}
-    assert (papers["SOC1"]["total_nodes"], papers["SOC1"]["reviewed_nodes"]) == (181, 0)
-    assert (papers["SOC2"]["total_nodes"], papers["SOC2"]["reviewed_nodes"]) == (105, 0)
+    assert (papers["SOC1"]["total_nodes"], papers["SOC1"]["reviewed_nodes"]) == (216, 0)
+    assert (papers["SOC2"]["total_nodes"], papers["SOC2"]["reviewed_nodes"]) == (222, 0)
     assert papers["SOC1"]["subjects_total"] == 10
     assert papers["SOC2"]["subjects_total"] == 3
     assert papers["SOC1"]["next_subject"]["id"] == "soc1.s1"
-    assert papers["SOC1"]["next_subject"]["total_nodes"] == 12
+    assert papers["SOC1"]["next_subject"]["total_nodes"] == 15
     assert papers["SOC2"]["next_subject"]["id"] == "soc2.a"
     assert papers["SOC2"]["next_subject"]["total_nodes"] == 19

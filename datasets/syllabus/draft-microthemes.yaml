@@ -3,6 +3,9 @@
 # `python -m jarvis.syllabus.importer` hangs each entry under an existing node of the generated files as
 # `source: draft`, `reviewed: false`. Only the owner marks a node reviewed, in the app.
 # Shape: drafts -> parent node id -> kind (microtheme | concept | thinker) -> short id: title.
+# A parent may be a microtheme from this file: a broad one keeps its id and gets smaller ones under it.
+# apps/sidecar/src/jarvis/syllabus/official-cse-2026.yaml says which part of UPSC's line each microtheme covers:
+# add new ones there too.
 # Never rename a short id: study links are stored against `<parent id>.<short id>`.
 version: 1
 drafts:
@@ -20,6 +23,78 @@ drafts:
       literature: Ancient, medieval and modern Indian literature and languages
       philosophy: Schools of philosophy, Bhakti and Sufi movements
       heritage: Intangible heritage, UNESCO sites and conservation of monuments
+      mauryan: Mauryan court art - pillars, capitals, edicts and rock-cut caves
+      coins-inscriptions: Coins, inscriptions and manuscripts as records of culture
+  gs1.culture.p1.prehistoric:
+    microtheme:
+      rock-art: Prehistoric rock art - Bhimbetka and other painted shelters
+      indus-towns: Indus Valley town planning, drainage and public buildings
+      indus-art: Indus Valley seals, figurines, pottery and ornaments
+  gs1.culture.p1.buddhist-jain:
+    microtheme:
+      stupas: Stupas - Sanchi, Bharhut, Amaravati and the parts of a stupa
+      chaitya-vihara: Chaityas, viharas and monasteries - Karle, Nalanda and others
+      caves: Rock-cut caves - Ajanta, Ellora, Elephanta and Udayagiri
+      jain: Jain architecture - Dilwara, Shravanabelagola and Palitana
+  gs1.culture.p1.temples:
+    microtheme:
+      elements: Parts and plan of a Hindu temple - garbhagriha, mandapa, shikhara and gopuram
+      nagara: Nagara temples - Odisha, Khajuraho and Solanki schools
+      dravida: Dravida temples - Pallava, Chola, Vijayanagara and Nayaka
+      vesara: Vesara and Hoysala temples of the Deccan
+      regional: Regional temple styles - Bengal, Kashmir, Kerala and the North-East
+  gs1.culture.p1.indo-islamic:
+    microtheme:
+      sultanate: Delhi Sultanate architecture - arch, dome and early monuments
+      provincial: Provincial styles - Bengal, Gujarat, Malwa, Jaunpur and the Deccan
+      mughal: Mughal forts, tombs, mosques and gardens
+      late: Rajput, Sikh and Awadh architecture
+  gs1.culture.p1.colonial:
+    microtheme:
+      european: Portuguese, French and British buildings, Indo-Saracenic style and New Delhi
+      modern: Architecture after independence - Chandigarh, Laurie Baker and others
+  gs1.culture.p1.sculpture:
+    microtheme:
+      three-schools: Gandhara, Mathura and Amaravati schools compared
+      gupta: Gupta and post-Gupta sculpture - Sarnath and Deogarh
+      bronzes: Chola bronzes, the Nataraja and lost-wax casting
+  gs1.culture.p1.painting:
+    microtheme:
+      murals: Mural painting - Ajanta, Bagh, Badami and Lepakshi
+      early-miniatures: Pala and Western Indian miniatures
+      mughal-deccani: Mughal and Deccani miniatures
+      rajput-pahari: Rajasthani and Pahari schools of painting
+      folk: Folk painting - Madhubani, Warli, Pattachitra, Kalamkari and others
+      modern: Modern painting - Ravi Varma, Bengal School and the Progressive Artists
+  gs1.culture.p1.performing:
+    microtheme:
+      classical-music: Hindustani and Carnatic music - forms, gharanas and instruments
+      classical-dance: Classical dance forms and their features
+      folk-dance-music: Folk dances and folk music of the regions
+      theatre: Classical Sanskrit theatre and folk theatre
+      puppetry-martial: Puppetry and traditional martial arts
+  gs1.culture.p1.literature:
+    microtheme:
+      vedic-epic: Vedas, Upanishads, epics and Puranas
+      sanskrit: Classical Sanskrit poetry, drama and prose
+      pali-prakrit: Buddhist and Jain literature in Pali and Prakrit
+      sangam: Sangam and early Dravidian literature
+      medieval: Medieval regional, Persian and Urdu literature
+      modern: Modern Indian literature and the national awakening
+      languages: Language families, scripts and classical languages
+  gs1.culture.p1.philosophy:
+    microtheme:
+      orthodox: Six orthodox schools of Indian philosophy
+      heterodox: Buddhist, Jain, Ajivika and Charvaka thought
+      vedanta: Vedanta - Shankara, Ramanuja, Madhva and others
+      bhakti: Bhakti movement - Alvars and Nayanars to Kabir, Nanak and Chaitanya
+      sufi: Sufi orders, ideas and their influence
+  gs1.culture.p1.heritage:
+    microtheme:
+      unesco: World Heritage Sites in India
+      intangible: Intangible heritage, fairs and festivals
+      crafts: Handicrafts, handlooms and geographical indications
+      conservation: Archaeological Survey, monument laws and conservation issues
   gs1.history.p1:
     microtheme:
       decline: Decline of the Mughal empire and the rise of regional states
@@ -28,6 +103,56 @@ drafts:
       administration: Colonial administration, constitutional acts, education and press policy
       reform: Socio-religious reform movements of the nineteenth century
       revolts: Revolt of 1857 and peasant, tribal and civil uprisings
+      viceroys: Governors-General and Viceroys - policies and events
+      since-1947: Major events, personalities and issues from 1947 to the present
+  gs1.history.p1.decline:
+    microtheme:
+      mughal: Causes of Mughal decline and the invasions of Nadir Shah and Abdali
+      successor: Successor states - Bengal, Awadh and Hyderabad
+      marathas: Rise and decline of the Maratha power
+      new-states: Mysore, Punjab, Rajput and Jat states
+  gs1.history.p1.expansion:
+    microtheme:
+      companies: European trading companies and the Carnatic wars
+      bengal: Plassey, Buxar and dual government in Bengal
+      mysore-maratha: Anglo-Mysore and Anglo-Maratha wars
+      annexation: Subsidiary alliance, Doctrine of Lapse and the annexation of Sindh and Punjab
+      frontier: British policy towards Afghanistan, Burma, Nepal and Tibet
+  gs1.history.p1.economic-impact:
+    microtheme:
+      land-revenue: Permanent, Ryotwari and Mahalwari settlements
+      agriculture: Commercialisation of agriculture, rural debt and famines
+      drain: Drain of wealth and its Indian critics
+      industry: Ruin of handicrafts and the growth of modern industry
+      transport: Railways, post and telegraph and their effects
+  gs1.history.p1.administration:
+    microtheme:
+      company-acts: Regulating Act to the Government of India Act 1858
+      crown-acts: Councils Acts and the Government of India Acts 1909 to 1935
+      services: Civil service, police, army and courts under the British
+      education: Education policy from Macaulay to the Sargent plan
+      press-local: Press laws and local self-government
+  gs1.history.p1.reform:
+    microtheme:
+      bengal: Rammohan Roy, Brahmo Samaj, Young Bengal and Vidyasagar
+      west: Prarthana Samaj, Phule and the Satyashodhak Samaj
+      north: Arya Samaj, Ramakrishna Mission and the Theosophical Society
+      communities: Reform among Muslims, Sikhs and Parsis
+      anti-caste: Narayana Guru, Periyar, Self-Respect and other anti-caste movements
+      women: Social laws and the reform of women's position
+  gs1.history.p1.revolts:
+    microtheme:
+      civil: Civil uprisings before 1857 - Sanyasi, Poligar and others
+      tribal: Tribal uprisings - Santhal, Munda, Kol, Bhil and others
+      peasant: Peasant movements - Indigo, Pabna, Deccan and Moplah
+      causes-1857: Revolt of 1857 - causes, centres and leaders
+      nature-1857: Revolt of 1857 - nature, failure and consequences
+  gs1.history.p1.since-1947:
+    microtheme:
+      wars: Wars and crises - 1948, 1962, 1965, 1971 and Kargil
+      politics: Emergency, coalition politics and changes of government
+      movements: Green Revolution, Chipko, JP and other movements
+      reforms: Economic reforms of 1991 and later turning points
   gs1.history.p2:
     microtheme:
       early-congress: Early nationalism - foundation of the Congress, moderates and extremists
@@ -38,12 +163,78 @@ drafts:
       women-regions: Contribution of women, tribes, princely states and different regions
       communal-partition: Communal politics, constitutional negotiations and Partition
       ideas: Ideas of Gandhi, Nehru, Ambedkar, Tagore, Bose and Patel
+      society-groups: Role of the press, literature, students and business in the freedom struggle
+  gs1.history.p2.early-congress:
+    microtheme:
+      associations: Political associations before 1885 and the founding of the Congress
+      moderates: Moderates - methods, demands and contribution
+      extremists: Extremists - ideas, methods and leaders
+  gs1.history.p2.swadeshi:
+    microtheme:
+      bengal: Partition of Bengal and the Swadeshi and Boycott movement
+      split-pact: Surat split, Lucknow Pact and Home Rule leagues
+  gs1.history.p2.gandhian:
+    microtheme:
+      early: Champaran, Kheda, Ahmedabad, Rowlatt and Jallianwala Bagh
+      non-cooperation: Khilafat and Non-Cooperation movement
+      swarajists: Swarajists, Simon Commission and Nehru Report
+      civil-disobedience: Civil Disobedience, Round Table Conferences and the Poona Pact
+      ministries: Provincial elections of 1937 and Congress ministries
+      quit-india: Individual satyagraha and the Quit India movement
+      constructive: Constructive programme and Gandhi's work against untouchability
+  gs1.history.p2.revolutionary:
+    microtheme:
+      first-phase: Early revolutionary groups in Bengal, Maharashtra and Punjab
+      abroad: Revolutionaries abroad - Ghadar and others
+      second-phase: Hindustan Republican groups, Bhagat Singh and Chittagong
+      ina: Subhas Bose, the Indian National Army and the naval mutiny
+  gs1.history.p2.left-labour:
+    microtheme:
+      socialist: Socialist and communist groups in the national movement
+      workers: Growth of trade unions
+      peasants: Kisan Sabhas, Bardoli, Tebhaga and Telangana
+      states: States' people's movements in the princely states
+  gs1.history.p2.women-regions:
+    microtheme:
+      women: Women in the freedom struggle
+      tribes-dalits: Tribal and Dalit participation
+      regions: Contribution of the South, the North-East, Odisha and other regions
+  gs1.history.p2.communal-partition:
+    microtheme:
+      communal: Growth of communal politics from 1906 to the Lahore resolution
+      negotiations: August Offer, Cripps, Wavell and Cabinet Mission
+      partition: Mountbatten Plan, Independence Act and Partition
+  gs1.history.p2.ideas:
+    microtheme:
+      gandhi: Gandhi's ideas - satyagraha, swaraj, trusteeship
+      ambedkar: Ambedkar's ideas on caste, rights and representation
+      nehru-patel: Nehru and Patel - ideas and role
+      tagore-bose: Tagore, Bose, Tilak and other thinkers of the struggle
   gs1.history.p3:
     microtheme:
       integration: Integration of princely states
       states: Linguistic reorganisation of states and later state formation
       nation-building: Nation building - refugees, planning, institutions and foreign policy
       tribal-language: Tribal consolidation, the language question and regional movements
+  gs1.history.p3.integration:
+    microtheme:
+      princely: Accession of princely states - Junagadh, Hyderabad and Kashmir
+      enclaves: Merger of French and Portuguese territories and Sikkim
+  gs1.history.p3.states:
+    microtheme:
+      linguistic: Linguistic demand, commissions and the States Reorganisation Act 1956
+      later: Later states - Maharashtra and Gujarat to the North-East and Telangana
+  gs1.history.p3.nation-building:
+    microtheme:
+      refugees: Partition refugees and rehabilitation
+      democracy: First elections and building of democratic institutions
+      economy: Planning, public sector and early land reform
+      foreign-policy: Non-alignment, Panchsheel and early foreign policy
+  gs1.history.p3.tribal-language:
+    microtheme:
+      tribal: Policy towards tribal areas after independence
+      language: Official language question
+      regional: Regional movements in Punjab, Assam, Kashmir and the North-East
   gs1.history.p4:
     microtheme:
       revolutions: American and French revolutions
@@ -54,6 +245,49 @@ drafts:
       fascism: Fascism and Nazism
       colonial: Colonisation and decolonisation in Asia and Africa
       cold-war: Cold War and its end
+      philosophies: Political philosophies - forms and effect on society
+  gs1.history.p4.revolutions:
+    microtheme:
+      american: American Revolution - causes, course and influence
+      french: French Revolution and Napoleon
+  gs1.history.p4.industrial:
+    microtheme:
+      origin: Why industrial revolution began in Britain and how it spread
+      effects: Effects of industrialisation on society, labour and cities
+      japan-others: Industrialisation in Germany, the United States, Russia and Japan
+  gs1.history.p4.nationalism:
+    microtheme:
+      italy-germany: Unification of Italy and Germany
+      europe: Nationalism in Europe and the Balkans, 1815 to 1914
+  gs1.history.p4.world-wars:
+    microtheme:
+      first: First World War - causes, course and results
+      settlement: Versailles settlement, redrawn boundaries and the League of Nations
+      depression: Great Depression of 1929
+      second: Second World War - causes, course and results
+      boundaries-1945: Redrawn boundaries after 1945 - Germany, Korea, Palestine and Eastern Europe
+  gs1.history.p4.russian:
+    microtheme:
+      revolution: Russian revolutions of 1905 and 1917
+      soviet: Soviet Union under Lenin and Stalin
+      china: Chinese revolutions of 1911 and 1949
+  gs1.history.p4.colonial:
+    microtheme:
+      asia: Colonisation of Asia and imperialism in China
+      africa: Scramble for Africa and colonial rule
+      decolonisation-asia: Decolonisation in Asia
+      decolonisation-africa: Decolonisation in Africa and the end of apartheid
+  gs1.history.p4.cold-war:
+    microtheme:
+      origins: Origins of the Cold War and rival blocs
+      crises: Cuba, Vietnam, West Asia and other Cold War crises
+      end: Collapse of the Soviet Union and the end of the Cold War
+  gs1.history.p4.philosophies:
+    microtheme:
+      capitalism: Capitalism - forms and social effects
+      socialism: Socialism - early, Marxian and democratic forms
+      communism: Communism in theory and in practice
+      liberalism: Liberalism and democracy as political ideas
   gs1.society.p1:
     microtheme:
       caste: Caste system and its changing forms
@@ -61,6 +295,25 @@ drafts:
       diversity: Linguistic, religious and ethnic diversity
       tribes: Tribal communities
       unity: Unity in diversity and composite culture
+      rural-urban: Village society, rural-urban links and the new middle class
+  gs1.society.p1.caste:
+    microtheme:
+      features: Features and origin of the caste system
+      change: Caste mobility, Sanskritisation and weakening of ritual status
+      today: Caste in politics, jobs and marriage today
+  gs1.society.p1.family:
+    microtheme:
+      forms: Joint and nuclear family and changing household
+      marriage: Marriage patterns, dowry and age at marriage
+  gs1.society.p1.diversity:
+    microtheme:
+      language: Linguistic diversity
+      religion: Religious diversity
+      ethnic: Ethnic and regional diversity
+  gs1.society.p1.tribes:
+    microtheme:
+      profile: Tribes - distribution, features and particularly vulnerable groups
+      issues: Land alienation, displacement and identity of tribes
   gs1.society.p2:
     microtheme:
       women: Role and status of women, work and care burden
@@ -69,17 +322,72 @@ drafts:
       migration: Internal migration and its effects
       poverty: Poverty, deprivation and developmental issues
       urbanisation: Urbanisation, slums, housing and urban remedies
+  gs1.society.p2.women:
+    microtheme:
+      status: Status of women - education, health and survival
+      work: Women's paid work, care burden and the wage gap
+      violence: Violence against women - causes and responses
+      politics: Women in politics and decision making
+  gs1.society.p2.womens-orgs:
+    microtheme:
+      movement: Women's movement in India - phases and issues
+      groups: Women's organisations and self-help groups today
+  gs1.society.p2.population:
+    microtheme:
+      growth: Population growth, transition and regional variation
+      dividend: Demographic dividend
+      ageing: Ageing population and care of the elderly
+      sex-ratio: Sex ratio and son preference
+      policy: Population policy and family planning
+  gs1.society.p2.migration:
+    microtheme:
+      patterns: Internal migration - causes and patterns
+      effects: Migrant workers and the effects of migration
+  gs1.society.p2.poverty:
+    microtheme:
+      causes: Poverty - types, causes and social groups affected
+      development: Developmental issues - displacement, inequality and access to services
+  gs1.society.p2.urbanisation:
+    microtheme:
+      process: Urbanisation trends, census towns and urban sprawl
+      slums: Slums, housing and the urban poor
+      services: Urban water, waste, transport and flooding
+      remedies: Urban planning, missions and other remedies
   gs1.society.p3:
     microtheme:
       culture: Globalisation and Indian culture, consumption and identity
       work: Globalisation, labour, informal work and migration
       groups: Effects of globalisation on women, youth, the elderly and farmers
+      family-caste: Globalisation and changes in family, marriage and caste
+      inequality: Globalisation, inequality and rural society
+  gs1.society.p3.culture:
+    microtheme:
+      homogenisation: Cultural homogenisation, revival and local forms
+      consumption: Consumer culture, media and youth
   gs1.society.p4:
     microtheme:
       empowerment: Social empowerment of Scheduled Castes, Scheduled Tribes, backward classes and minorities
       communalism: Communalism - causes, forms and responses
       regionalism: Regionalism, sub-nationalism and sons-of-the-soil movements
       secularism: Indian secularism and its comparison with the western model
+  gs1.society.p4.empowerment:
+    microtheme:
+      meaning: Meaning and dimensions of social empowerment
+      sc: Empowerment of Scheduled Castes and the end of untouchability
+      st: Empowerment of Scheduled Tribes
+      obc-minorities: Empowerment of backward classes and minorities
+  gs1.society.p4.communalism:
+    microtheme:
+      causes: Communalism - meaning, stages and causes
+      responses: Communal violence and responses to it
+  gs1.society.p4.regionalism:
+    microtheme:
+      causes: Regionalism - causes and forms
+      sons-soil: Sons-of-the-soil politics and demands for new states
+  gs1.society.p4.secularism:
+    microtheme:
+      model: Indian model of secularism and the western model
+      debate: Secularism - Constitution, personal laws and current debate
   gs1.geography.p1:
     microtheme:
       geomorphology: Geomorphology - earth's interior, plate tectonics, landforms and weathering
@@ -87,6 +395,40 @@ drafts:
       monsoon: Indian monsoon, El Nino and the Indian Ocean Dipole
       oceanography: Oceanography - currents, tides, salinity, temperature and relief
       soils-vegetation: World soils, vegetation and climatic regions
+      india: Physical geography of India
+  gs1.geography.p1.geomorphology:
+    microtheme:
+      interior: Earth's interior and rocks
+      tectonics: Continental drift, sea-floor spreading and plate tectonics
+      mountains: Folding, faulting and mountain building
+      landforms: Landforms made by rivers, wind, glaciers, waves and groundwater
+      weathering: Weathering, mass movement and erosion
+  gs1.geography.p1.climatology:
+    microtheme:
+      atmosphere: Atmosphere, insolation and heat budget
+      pressure-winds: Pressure belts, planetary and local winds
+      jets-fronts: Jet streams, air masses and fronts
+      rainfall: Humidity, clouds and types of rainfall
+      climates: World climatic regions and their classification
+  gs1.geography.p1.monsoon:
+    microtheme:
+      mechanism: Mechanism of the Indian monsoon - onset, breaks and withdrawal
+      enso: El Nino, La Nina and the Indian Ocean Dipole
+  gs1.geography.p1.oceanography:
+    microtheme:
+      relief: Ocean floor relief and marine deposits
+      temperature-salinity: Temperature and salinity of oceans
+      currents: Ocean currents and their effects
+      tides-corals: Tides, waves and coral reefs
+  gs1.geography.p1.soils-vegetation:
+    microtheme:
+      soils: World soils and soil formation
+      biomes: Natural vegetation and biomes of the world
+  gs1.geography.p1.india:
+    microtheme:
+      physiography: Physiographic divisions of India
+      drainage: River systems and drainage of India
+      soils-forests: Soils and natural vegetation of India
   gs1.geography.p2:
     microtheme:
       energy: Distribution of coal, petroleum, gas, uranium and renewable energy
@@ -95,6 +437,34 @@ drafts:
       primary: Location of primary activities - agriculture, fishing and mining
       secondary: Location factors of iron and steel, textile and other manufacturing industries
       tertiary: Location of services, information technology and tourism
+      south-asia: Natural resources of South Asia and the Indian subcontinent
+  gs1.geography.p2.energy:
+    microtheme:
+      fossil: Coal, petroleum and natural gas of the world
+      nuclear-renewable: Uranium, thorium, solar, wind and hydro resources
+  gs1.geography.p2.minerals:
+    microtheme:
+      metallic: Iron ore, bauxite, copper and other metallic minerals
+      critical: Lithium, cobalt, rare earths and other critical minerals
+  gs1.geography.p2.water-land:
+    microtheme:
+      water: Fresh water resources and water stress
+      land-forest: Land and forest resources
+      marine: Marine and seabed resources
+  gs1.geography.p2.primary:
+    microtheme:
+      farming: World agricultural regions and plantation crops
+      fishing-mining: Location of fishing grounds and mining
+  gs1.geography.p2.secondary:
+    microtheme:
+      factors: Factors and theories of industrial location
+      metals: Iron and steel and aluminium industries
+      textile: Cotton, jute and other textile industries
+      modern: Automobile, chemical, electronics and semiconductor industries
+  gs1.geography.p2.tertiary:
+    microtheme:
+      it-finance: Information technology, finance and outsourcing centres
+      tourism-trade: Tourism, transport and trade centres
   gs1.geography.p3:
     microtheme:
       earthquakes: Earthquakes and tsunami
@@ -102,6 +472,25 @@ drafts:
       cyclones: Tropical and temperate cyclones, cloudbursts and heat waves
       ice-water: Changes in glaciers, ice caps, rivers, lakes and coastlines
       flora-fauna: Changes in flora and fauna and their effects
+      landslides: Landslides, avalanches and land subsidence
+  gs1.geography.p3.earthquakes:
+    microtheme:
+      earthquake: Earthquakes - causes, waves, distribution and effects
+      tsunami: Tsunami - origin, spread and warning
+  gs1.geography.p3.cyclones:
+    microtheme:
+      tropical: Tropical cyclones - formation, tracks and naming
+      temperate: Temperate cyclones and western disturbances
+      extremes: Cloudbursts, thunderstorms and heat waves
+  gs1.geography.p3.ice-water:
+    microtheme:
+      glaciers: Retreat of glaciers and ice caps and glacial lakes
+      coast: Sea level rise and changing coastlines
+      rivers-lakes: Shifting rivers, shrinking lakes and drying wetlands
+  gs1.geography.p3.flora-fauna:
+    microtheme:
+      shifts: Range shifts, coral bleaching and forest change
+      effects: Effects of ecological change on people and livelihood
 
   # ---- GS Paper II ----
   gs2.polity.p1:
@@ -112,6 +501,37 @@ drafts:
       directive-duties: Directive Principles and Fundamental Duties
       amendments: Amendment procedure and significant amendments
       basic-structure: Basic structure doctrine and landmark judgments
+      evolution: Evolution of the Constitution as a living document and its interpretation
+  gs2.polity.p1.underpinnings:
+    microtheme:
+      colonial: Constitutional development under British rule
+      assembly: Constituent Assembly - composition, debates and criticism
+      sources: Sources of the Constitution
+  gs2.polity.p1.preamble:
+    microtheme:
+      preamble: Preamble - ideals, status and case law
+      features: Salient features of the Constitution
+      citizenship: Union, its territory and citizenship
+  gs2.polity.p1.rights:
+    microtheme:
+      equality: Right to equality and reservation, Articles 14 to 18
+      freedoms: Freedoms and reasonable restrictions, Article 19
+      life-liberty: Life, liberty, privacy and preventive detention, Articles 20 to 22
+      exploitation-religion: Rights against exploitation, of religion and of minorities, Articles 23 to 30
+      remedies: Constitutional remedies and writs, Article 32
+  gs2.polity.p1.directive-duties:
+    microtheme:
+      directive: Directive Principles - types, use and conflict with rights
+      duties: Fundamental Duties
+      civil-code: Uniform civil code debate
+  gs2.polity.p1.amendments:
+    microtheme:
+      procedure: Article 368 and kinds of majority
+      major: Major amendments - 42nd, 44th, 73rd, 74th, 101st, 103rd, 106th
+  gs2.polity.p1.basic-structure:
+    microtheme:
+      doctrine: Basic structure doctrine from Golaknath to Kesavananda and Minerva Mills
+      later: Later use of the basic structure doctrine
   gs2.polity.p2:
     microtheme:
       federal: Centre-State legislative, administrative and executive relations
@@ -120,16 +540,73 @@ drafts:
       special: Fifth and Sixth Schedules, special provisions and Union Territories
       panchayats: Panchayati Raj - devolution of funds, functions and functionaries
       urban-local: Urban local bodies and municipal finance
+      functions: Functions and responsibilities of the Union and the States - Seventh Schedule
+      emergency: Emergency provisions and their effect on federalism
+  gs2.polity.p2.federal:
+    microtheme:
+      nature: Nature of Indian federalism and its phases
+      legislative: Legislative relations and residuary powers
+      administrative: Administrative relations and all-India services
+      commissions: Sarkaria and Punchhi commissions on Centre-State relations
+  gs2.polity.p2.fiscal:
+    microtheme:
+      finance-commission: Finance Commission, tax devolution and grants
+      gst-council: GST Council and cooperative fiscal federalism
+      state-borrowing: State borrowing, cesses and fiscal friction
+  gs2.polity.p2.disputes:
+    microtheme:
+      water: Inter-State river water disputes
+      council: Inter-State Council and zonal councils
+      governor: Office of the Governor - powers and controversies
+  gs2.polity.p2.special:
+    microtheme:
+      schedules: Fifth and Sixth Schedule areas and PESA
+      special-provisions: Special provisions for some States, Article 371 series
+      union-territories: Union Territories, Delhi and Jammu and Kashmir
+  gs2.polity.p2.panchayats:
+    microtheme:
+      amendment: Seventy-third Amendment and structure of Panchayats
+      devolution: Devolution of funds, functions and functionaries to Panchayats
+      challenges: Gram Sabha, women representatives and problems of Panchayats
+  gs2.polity.p2.urban-local:
+    microtheme:
+      amendment: Seventy-fourth Amendment and types of urban bodies
+      finance: Municipal finance, mayors and metropolitan governance
   gs2.polity.p3:
     microtheme:
       separation: Separation of powers, checks and balances
       review: Judicial review, judicial activism and overreach
       adr: Alternative dispute resolution - arbitration, mediation and Lok Adalats
       tribunals: Tribunals and dispute redressal institutions
+  gs2.polity.p3.separation:
+    microtheme:
+      theory: Separation of powers in the Constitution
+      conflict: Conflict between organs and checks and balances
+  gs2.polity.p3.review:
+    microtheme:
+      judicial-review: Judicial review - basis and scope
+      activism: Judicial activism, overreach and public interest litigation
+  gs2.polity.p3.adr:
+    microtheme:
+      arbitration-mediation: Arbitration, conciliation and mediation
+      lok-adalat: Lok Adalats, legal aid, Gram Nyayalayas and online dispute resolution
+  gs2.polity.p3.tribunals:
+    microtheme:
+      administrative: Administrative tribunals, Articles 323A and 323B
+      issues: Independence, vacancies and reform of tribunals
   gs2.polity.p4:
     microtheme:
       us-uk: Comparison with the constitutions of the United States and the United Kingdom
       others: Comparison with France, Canada, Australia, Ireland, South Africa and others
+  gs2.polity.p4.us-uk:
+    microtheme:
+      us: Comparison with the Constitution of the United States
+      uk: Comparison with the British constitution
+  gs2.polity.p4.others:
+    microtheme:
+      federal: Federal schemes compared - Canada, Australia, Germany and Switzerland
+      rights: Rights, directives and amendment compared - Ireland, South Africa and Japan
+      france: French semi-presidential system and secularism compared
   gs2.polity.p5:
     microtheme:
       structure: Structure and composition of Parliament and State legislatures
@@ -137,6 +614,31 @@ drafts:
       committees: Parliamentary committees and scrutiny of the executive
       privileges: Powers, privileges and immunities of legislators
       issues: Disruption, anti-defection, role of the Speaker and declining sittings
+  gs2.polity.p5.structure:
+    microtheme:
+      houses: Lok Sabha and Rajya Sabha - composition and election
+      state-houses: State legislatures and Legislative Councils
+      officers: Speaker, Chairman and other presiding officers
+  gs2.polity.p5.business:
+    microtheme:
+      bills: Ordinary, money and financial bills and joint sitting
+      devices: Question hour, zero hour and motions
+      budget: Passage of the budget and parliamentary control over money
+      sessions: Sessions, quorum, prorogation and dissolution
+  gs2.polity.p5.committees:
+    microtheme:
+      financial: Public Accounts, Estimates and Public Undertakings committees
+      departmental: Departmental standing and other committees
+  gs2.polity.p5.privileges:
+    microtheme:
+      privileges: Privileges of the Houses and their members
+      codification: Codification of privileges and case law
+  gs2.polity.p5.issues:
+    microtheme:
+      anti-defection: Tenth Schedule and anti-defection law
+      productivity: Declining sittings, disruption and quality of debate
+      rajya-sabha: Relevance of the second chamber
+      ordinances: Ordinance route and delegated legislation
   gs2.polity.p6:
     microtheme:
       executive: President, Prime Minister, Council of Ministers and State executive
@@ -144,11 +646,48 @@ drafts:
       judiciary: Supreme Court, High Courts and subordinate judiciary
       judicial-reform: Appointment of judges, pendency and judicial reforms
       pressure-groups: Pressure groups and formal and informal associations
+  gs2.polity.p6.executive:
+    microtheme:
+      president: President and Vice-President - election and powers
+      prime-minister: Prime Minister, Cabinet and collective responsibility
+      state: Governor, Chief Minister and State Council of Ministers
+  gs2.polity.p6.ministries:
+    microtheme:
+      ministries: Ministries, departments and allocation of business
+      secretariat: Cabinet Secretariat, Prime Minister's Office and field agencies
+  gs2.polity.p6.judiciary:
+    microtheme:
+      supreme-court: Supreme Court - composition and jurisdiction
+      high-courts: High Courts and their powers
+      subordinate: Subordinate courts and the proposed judicial service
+  gs2.polity.p6.judicial-reform:
+    microtheme:
+      appointments: Appointment, transfer and removal of judges
+      pendency: Pendency, vacancies and court reform
+      accountability: Judicial accountability and transparency
+  gs2.polity.p6.pressure-groups:
+    microtheme:
+      types: Pressure groups - types and methods
+      role: Farmers', business, caste and other associations in policy making
   gs2.polity.p7:
     microtheme:
       rpa-1950: Representation of the People Act 1950 - seats, delimitation and electoral rolls
       rpa-1951: Representation of the People Act 1951 - qualifications, disqualification and corrupt practices
       reforms: Electoral reforms, funding and the model code of conduct
+  gs2.polity.p7.rpa-1950:
+    microtheme:
+      rolls: Electoral rolls and their revision
+      delimitation: Delimitation and allocation of seats
+  gs2.polity.p7.rpa-1951:
+    microtheme:
+      qualification: Qualification and disqualification of candidates
+      conduct: Conduct of elections, corrupt practices and election petitions
+      parties: Registration of political parties
+  gs2.polity.p7.reforms:
+    microtheme:
+      funding: Election funding and expenditure
+      criminalisation: Criminalisation of politics
+      simultaneous: Simultaneous elections, voting machines and model code
   gs2.polity.p8:
     microtheme:
       eci: Election Commission of India
@@ -156,32 +695,113 @@ drafts:
       upsc-fc: Union and State Public Service Commissions and the Finance Commission
       group-commissions: National Commissions for Scheduled Castes, Scheduled Tribes and Backward Classes
       law-officers: Attorney General, Advocate General and other constitutional posts
+      appointments: Appointment, tenure and removal in constitutional posts
+      language-gst: Special officer for linguistic minorities and other constitutional bodies
+  gs2.polity.p8.eci:
+    microtheme:
+      powers: Election Commission - composition, powers and functions
+      independence: Independence and appointment of Election Commissioners
+  gs2.polity.p8.cag:
+    microtheme:
+      role: Comptroller and Auditor General - duties and reports
+      issues: Audit, accountability and limits of the office
+  gs2.polity.p8.upsc-fc:
+    microtheme:
+      service-commissions: Union and State Public Service Commissions
+      finance-commission: Finance Commission as a constitutional body
   gs2.polity.p9:
     microtheme:
       statutory: Statutory bodies - human rights, women, information and vigilance commissions
       regulatory: Regulatory bodies - markets, telecom, competition, food and electricity
       quasi-judicial: Quasi-judicial bodies and their independence and accountability
+      tribunal-like: Statutory commissions for children, disability and minorities
+  gs2.polity.p9.statutory:
+    microtheme:
+      human-rights: National and State Human Rights Commissions
+      information: Central and State Information Commissions
+      vigilance: Central Vigilance Commission, Lokpal and investigation bodies
+      women: National Commission for Women
+  gs2.polity.p9.regulatory:
+    microtheme:
+      financial: Financial regulators - markets, insurance and pension
+      sector: Sector regulators - telecom, electricity, food, aviation and competition
+      design: Independence and accountability of regulators
   gs2.governance.p1:
     microtheme:
       design: Policy cycle - design, targeting and evidence
       implementation: Implementation gaps, convergence and last-mile delivery
       schemes: Flagship schemes, direct benefit transfer and social audit
+      sectors: Government policy in key sectors and its evaluation
+  gs2.governance.p1.design:
+    microtheme:
+      cycle: Stages of policy making
+      targeting: Targeting, evidence and pilot projects
+  gs2.governance.p1.implementation:
+    microtheme:
+      gaps: Implementation gaps and their causes
+      convergence: Convergence, last-mile delivery and aspirational districts
+  gs2.governance.p1.schemes:
+    microtheme:
+      flagship: Central sector and centrally sponsored schemes
+      dbt: Direct benefit transfer
+      social-audit: Social audit and beneficiary feedback
   gs2.governance.p2:
     microtheme:
       ngos: Non-governmental organisations and foreign contribution regulation
       shgs: Self-help groups and microfinance
       stakeholders: Donors, charities, corporate social responsibility and other stakeholders
       associations: Cooperatives, trusts, societies and civil society groups
+      development-industry: Development processes and the development industry
+  gs2.governance.p2.ngos:
+    microtheme:
+      role: Role and limits of non-governmental organisations
+      regulation: Regulation of foreign contribution and NGO accountability
+  gs2.governance.p2.shgs:
+    microtheme:
+      model: Self-help group movement and bank linkage
+      impact: Women's empowerment and problems of self-help groups
+  gs2.governance.p2.stakeholders:
+    microtheme:
+      donors: Donors, charities and philanthropy
+      csr: Corporate social responsibility
   gs2.governance.p3:
     microtheme:
       rti: Transparency and the Right to Information
       accountability: Accountability - Lokpal, vigilance, audit and grievance redress
       e-governance: E-governance models, digital public infrastructure and limitations
       charters: Citizen's charters and service delivery
+      aspects: Important aspects of governance and good governance
+      institutional: Institutional and other measures for accountability
+  gs2.governance.p3.rti:
+    microtheme:
+      act: Right to Information Act - provisions and exemptions
+      issues: Performance, pendency and challenges of the RTI
+  gs2.governance.p3.accountability:
+    microtheme:
+      lokpal: Lokpal, Lokayukta and vigilance
+      grievance: Grievance redress and whistle-blower protection
+  gs2.governance.p3.e-governance:
+    microtheme:
+      models: Models and applications of e-governance
+      digital-infrastructure: Digital public infrastructure - Aadhaar, UPI, DigiLocker
+      limits: Digital divide, privacy and limitations of e-governance
+  gs2.governance.p3.charters:
+    microtheme:
+      charters: Citizen's charters - features and shortcomings
+      service-laws: Right to public services laws
   gs2.governance.p4:
     microtheme:
       role: Role of civil services in a democracy, neutrality and minister-civil servant relations
       reforms: Civil service reforms - recruitment, training, lateral entry and performance
+  gs2.governance.p4.role:
+    microtheme:
+      democracy: Civil services in policy, delivery and continuity
+      neutrality: Neutrality, anonymity and relations with ministers
+  gs2.governance.p4.reforms:
+    microtheme:
+      recruitment: Recruitment, lateral entry and specialisation
+      capacity: Training and capacity building - Mission Karmayogi
+      performance: Performance, transfers and tenure
   gs2.socialjustice.p1:
     microtheme:
       sc-st: Schemes and laws for Scheduled Castes and Scheduled Tribes
@@ -189,15 +809,63 @@ drafts:
       elderly-disabled: Protection of the elderly, persons with disabilities and transgender persons
       minorities-workers: Welfare of minorities, unorganised workers and migrants
       performance: Performance of welfare schemes and institutional mechanisms
+  gs2.socialjustice.p1.sc-st:
+    microtheme:
+      laws: Laws against untouchability and atrocities
+      schemes: Welfare schemes for Scheduled Castes and Scheduled Tribes
+      forest-rights: Forest Rights Act and tribal welfare
+      manual-scavenging: Manual scavenging and its abolition
+  gs2.socialjustice.p1.women-children:
+    microtheme:
+      women-laws: Laws protecting women
+      women-schemes: Schemes for women
+      children: Child labour, child protection and child schemes
+  gs2.socialjustice.p1.elderly-disabled:
+    microtheme:
+      elderly: Welfare of senior citizens
+      disabled: Rights of persons with disabilities
+      transgender: Rights of transgender persons
+  gs2.socialjustice.p1.minorities-workers:
+    microtheme:
+      minorities: Welfare of minorities
+      workers: Unorganised, gig and migrant workers
+  gs2.socialjustice.p1.performance:
+    microtheme:
+      performance: Performance of welfare schemes and reasons for gaps
+      bodies: Institutions and bodies for vulnerable sections
   gs2.socialjustice.p2:
     microtheme:
       health: Public health system, primary care, insurance and health expenditure
       education: School and higher education, learning outcomes and education policy
       human-resources: Skill development, employability and human resources
+      management: Management of social sector services - public, private and community roles
+  gs2.socialjustice.p2.health:
+    microtheme:
+      system: Public health system and primary care
+      finance: Health insurance and health expenditure
+      issues: Mental health, disease burden and health workforce
+  gs2.socialjustice.p2.education:
+    microtheme:
+      school: School education, learning outcomes and Right to Education
+      higher: Higher education and research
+      policy: National Education Policy
+  gs2.socialjustice.p2.human-resources:
+    microtheme:
+      skills: Skill development and vocational training
+      employability: Employability and use of human resources
   gs2.socialjustice.p3:
     microtheme:
       poverty: Poverty estimation, multidimensional poverty and alleviation programmes
       hunger: Hunger, malnutrition and food security programmes
+  gs2.socialjustice.p3.poverty:
+    microtheme:
+      estimation: Poverty lines and poverty estimation
+      multidimensional: Multidimensional poverty
+      programmes: Poverty alleviation programmes
+  gs2.socialjustice.p3.hunger:
+    microtheme:
+      malnutrition: Hunger and malnutrition - extent and causes
+      programmes: Food security law and nutrition programmes
   gs2.ir.p1:
     microtheme:
       pakistan-afghanistan: India's relations with Pakistan and Afghanistan
@@ -206,23 +874,101 @@ drafts:
       bangladesh-myanmar: India's relations with Bangladesh and Myanmar
       island-neighbours: India's relations with Sri Lanka and Maldives
       policy: Neighbourhood policy and connectivity
+      indian-ocean: India and the Indian Ocean neighbourhood
+  gs2.ir.p1.pakistan-afghanistan:
+    microtheme:
+      pakistan: India-Pakistan relations - terrorism, Kashmir, Indus waters
+      afghanistan: India-Afghanistan relations
+  gs2.ir.p1.china:
+    microtheme:
+      boundary: India-China boundary question
+      economic: India-China trade, water and regional competition
+  gs2.ir.p1.nepal-bhutan:
+    microtheme:
+      nepal: India-Nepal relations
+      bhutan: India-Bhutan relations
+  gs2.ir.p1.bangladesh-myanmar:
+    microtheme:
+      bangladesh: India-Bangladesh relations
+      myanmar: India-Myanmar relations
+  gs2.ir.p1.island-neighbours:
+    microtheme:
+      sri-lanka: India-Sri Lanka relations
+      maldives: India-Maldives relations
+  gs2.ir.p1.policy:
+    microtheme:
+      neighbourhood-first: Neighbourhood First and Act East policies
+      connectivity: Connectivity projects with neighbours
   gs2.ir.p2:
     microtheme:
       bilateral: Bilateral relations with major powers
       regional: Regional groupings - SAARC, BIMSTEC, ASEAN and SCO
       global: Global groupings - G20, BRICS and Quad
       agreements: Trade, climate, nuclear and defence agreements
+  gs2.ir.p2.bilateral:
+    microtheme:
+      united-states: India-United States relations
+      russia: India-Russia relations
+      europe: India's relations with the European Union, France and the United Kingdom
+      japan-australia: India's relations with Japan and Australia
+  gs2.ir.p2.regional:
+    microtheme:
+      saarc-bimstec: SAARC and BIMSTEC
+      asean: ASEAN and East Asia Summit
+      sco: Shanghai Cooperation Organisation
+  gs2.ir.p2.global:
+    microtheme:
+      g20: G20
+      brics: BRICS
+      quad: Quad and the Indo-Pacific
+      nam-g77: Non-Aligned Movement and the Global South
+  gs2.ir.p2.agreements:
+    microtheme:
+      trade: Free trade agreements
+      nuclear: Nuclear agreements and export control regimes
+      climate-defence: Climate, defence and logistics agreements
   gs2.ir.p3:
     microtheme:
       developed: Policies of developed countries - trade, visas, sanctions and technology controls
       developing: Politics of West Asia, Africa, Central Asia and Latin America
       diaspora: Indian diaspora - role, welfare and policy
+  gs2.ir.p3.developed:
+    microtheme:
+      trade-visa: Tariffs, trade measures and visa policy of developed countries
+      sanctions: Sanctions and technology controls
+  gs2.ir.p3.developing:
+    microtheme:
+      west-asia: Politics of West Asia and India's energy and security interests
+      africa: India and Africa
+      central-asia-latin: India's interests in Central Asia and Latin America
+  gs2.ir.p3.diaspora:
+    microtheme:
+      role: Indian diaspora - spread, role and remittances
+      welfare: Welfare and protection of Indians abroad
   gs2.ir.p4:
     microtheme:
       un: United Nations system and Security Council reform
       finance: International Monetary Fund, World Bank and development banks
       trade: World Trade Organization and trade disputes
       agencies: Specialised agencies - health, labour, nuclear and environment
+  gs2.ir.p4.un:
+    microtheme:
+      organs: United Nations - organs and mandate
+      reform: Security Council reform and India's claim
+      peacekeeping: Peacekeeping and International Court of Justice
+  gs2.ir.p4.finance:
+    microtheme:
+      imf-bank: International Monetary Fund and World Bank
+      regional-banks: Asian, New Development and other banks
+  gs2.ir.p4.trade:
+    microtheme:
+      structure: World Trade Organization - structure and agreements
+      disputes: Agriculture, dispute settlement and reform of the WTO
+  gs2.ir.p4.agencies:
+    microtheme:
+      health-labour: World Health Organization, International Labour Organization and UNESCO
+      nuclear-climate: International Atomic Energy Agency and environment bodies
+      others: International Criminal Court, FATF and other fora
 
   # ---- GS Paper III ----
   gs3.economy.p1:
@@ -233,31 +979,129 @@ drafts:
       money-banking: Money, banking, monetary policy and inflation
       employment: Employment, unemployment and labour reforms
       external: Balance of payments, foreign trade and exchange rate
+  gs3.economy.p1.national-income:
+    microtheme:
+      measures: National income - GDP, GVA and their measurement
+      growth: Growth, development and structural change
+  gs3.economy.p1.planning:
+    microtheme:
+      plans: Five-Year Plans - strategy and results
+      niti: NITI Aayog and the present approach to planning
+  gs3.economy.p1.resources:
+    microtheme:
+      savings: Savings and investment
+      tax: Tax resources and widening the tax base
+      capital-market: Capital market, bonds and foreign capital
+  gs3.economy.p1.money-banking:
+    microtheme:
+      monetary-policy: Monetary policy and the Reserve Bank
+      banking: Banking structure and stressed assets
+      inflation: Inflation - types, causes and control
+  gs3.economy.p1.employment:
+    microtheme:
+      unemployment: Unemployment - types and measurement
+      jobs: Jobless growth and quality of employment
+      labour-codes: Labour reforms and labour codes
+  gs3.economy.p1.external:
+    microtheme:
+      bop: Balance of payments and foreign reserves
+      trade: Foreign trade and trade policy
+      exchange-rate: Exchange rate and rupee
   gs3.economy.p2:
     microtheme:
       inclusion: Inclusive growth - meaning, measurement and challenges
       financial-inclusion: Financial inclusion and access to credit
       inequality: Inequality across regions, gender and groups
+  gs3.economy.p2.inclusion:
+    microtheme:
+      meaning: Inclusive growth - meaning and measurement
+      challenges: Obstacles to inclusive growth
+  gs3.economy.p2.financial-inclusion:
+    microtheme:
+      access: Financial inclusion - accounts, payments and insurance
+      credit: Microfinance and credit to small borrowers
+  gs3.economy.p2.inequality:
+    microtheme:
+      income: Income and wealth inequality
+      regional: Regional imbalance and backward areas
   gs3.economy.p3:
     microtheme:
       process: Budget process, documents and types of budgeting
       deficits: Receipts, expenditure, deficits and public debt
       fiscal-policy: Fiscal responsibility, subsidies and tax reforms
+  gs3.economy.p3.process:
+    microtheme:
+      stages: Stages and documents of the budget
+      types: Outcome, gender, zero-based and performance budgeting
+  gs3.economy.p3.deficits:
+    microtheme:
+      accounts: Revenue and capital receipts and expenditure
+      deficits: Fiscal, revenue and primary deficits
+      debt: Public debt and its management
+  gs3.economy.p3.fiscal-policy:
+    microtheme:
+      frbm: Fiscal responsibility law
+      tax-reform: Direct tax and GST reforms
+      subsidies: Subsidies and quality of expenditure
   gs3.economy.p4:
     microtheme:
       reforms: Economic reforms of 1991 - liberalisation, privatisation and globalisation
       industrial-policy: Industrial policy resolutions and changes
       manufacturing: Manufacturing growth, small enterprises and production incentives
+  gs3.economy.p4.reforms:
+    microtheme:
+      crisis: Crisis of 1991 and the reform package
+      effects: Effects of liberalisation on the economy
+      disinvestment: Privatisation and disinvestment
+  gs3.economy.p4.industrial-policy:
+    microtheme:
+      resolutions: Industrial policy from 1948 to 1991
+      recent: Recent industrial policy and ease of doing business
+  gs3.economy.p4.manufacturing:
+    microtheme:
+      growth: Industrial growth and the share of manufacturing
+      msme: Micro, small and medium enterprises
+      incentives: Production-linked incentives and industrial corridors
   gs3.economy.p5:
     microtheme:
       energy: Energy - coal, power sector, renewable and nuclear energy
       roads-railways: Roads, railways and logistics
       ports-airports: Ports, inland waterways, shipping and airports
       urban-digital: Urban, rural, telecom and digital infrastructure
+  gs3.economy.p5.energy:
+    microtheme:
+      coal-power: Coal and the power sector
+      oil-gas: Oil, gas and energy security
+      renewable: Solar, wind, hydro and green hydrogen
+      nuclear: Nuclear power
+  gs3.economy.p5.roads-railways:
+    microtheme:
+      roads: Roads and highways
+      railways: Railways and rail reform
+      logistics: Logistics and multimodal transport
+  gs3.economy.p5.ports-airports:
+    microtheme:
+      ports: Ports, shipping and coastal trade
+      waterways: Inland waterways
+      airports: Airports and civil aviation
+  gs3.economy.p5.urban-digital:
+    microtheme:
+      urban: Urban infrastructure and housing
+      rural: Rural infrastructure
+      digital: Telecom and digital infrastructure
   gs3.economy.p6:
     microtheme:
       ppp: Public-private partnership models - build-operate-transfer, hybrid annuity and others
       financing: Infrastructure financing, investment trusts and asset monetisation
+      meaning: Investment models - public, private and mixed
+  gs3.economy.p6.ppp:
+    microtheme:
+      models: BOT, EPC, hybrid annuity and other PPP models
+      issues: Risk sharing, disputes and renegotiation in PPPs
+  gs3.economy.p6.financing:
+    microtheme:
+      institutions: Infrastructure banks, bonds and investment trusts
+      monetisation: Asset monetisation and viability gap funding
   gs3.agriculture.p1:
     microtheme:
       cropping: Major crops, cropping patterns and crop diversification
@@ -265,6 +1109,26 @@ drafts:
       storage: Storage, transport and warehousing of farm produce
       marketing: Agricultural marketing, regulated markets, e-NAM and producer organisations
       e-technology: E-technology and digital tools for farmers
+      constraints: Issues and constraints of farm produce marketing
+  gs3.agriculture.p1.cropping:
+    microtheme:
+      crops: Major crops and their conditions
+      patterns: Cropping patterns and systems in different regions
+      diversification: Crop diversification and sustainable farming
+  gs3.agriculture.p1.irrigation:
+    microtheme:
+      types: Types and sources of irrigation
+      systems: Micro-irrigation and irrigation efficiency
+      groundwater: Groundwater use and irrigation problems
+  gs3.agriculture.p1.storage:
+    microtheme:
+      storage: Storage, warehousing and cold chains
+      transport: Transport and post-harvest losses
+  gs3.agriculture.p1.marketing:
+    microtheme:
+      mandis: Regulated markets and their reform
+      enam: e-NAM and producer organisations
+      contract: Contract farming and futures trading
   gs3.agriculture.p2:
     microtheme:
       subsidies: Direct and indirect farm subsidies
@@ -273,24 +1137,95 @@ drafts:
       buffer: Buffer stocks and food security
       missions: Technology missions
       animal-rearing: Economics of animal rearing, dairy and fisheries
+  gs3.agriculture.p2.subsidies:
+    microtheme:
+      direct: Direct farm support and income transfers
+      indirect: Fertiliser, power, water and credit subsidies
+  gs3.agriculture.p2.msp:
+    microtheme:
+      method: Minimum support price - method and coverage
+      issues: Procurement and the debate on support prices
+  gs3.agriculture.p2.pds:
+    microtheme:
+      working: Public Distribution System - objectives and working
+      limitations: Leakages and limitations of the PDS
+      reform: Revamping the PDS - food security law and portability
+  gs3.agriculture.p2.buffer:
+    microtheme:
+      buffer: Buffer stock norms and open market sales
+      food-security: Food security - availability, access and nutrition
+  gs3.agriculture.p2.missions:
+    microtheme:
+      oilseeds-pulses: Oilseeds, pulses and other crop missions
+      horticulture: Horticulture and other technology missions
+  gs3.agriculture.p2.animal-rearing:
+    microtheme:
+      dairy: Dairy and livestock economy
+      fisheries: Fisheries and aquaculture
+      poultry-small: Poultry, goats and animal health
   gs3.agriculture.p3:
     microtheme:
       scope: Food processing - scope, significance and location
       supply-chain: Upstream and downstream requirements and supply chain management
+  gs3.agriculture.p3.scope:
+    microtheme:
+      significance: Food processing - scope and significance
+      location: Location of food processing industries
+      policy: Policy, mega food parks and constraints
+  gs3.agriculture.p3.supply-chain:
+    microtheme:
+      linkages: Upstream and downstream requirements
+      chain: Supply chain and cold chain management
   gs3.agriculture.p4:
     microtheme:
       phases: Abolition of intermediaries, tenancy reform, land ceilings and consolidation
       records: Land records modernisation, leasing and land acquisition
+  gs3.agriculture.p4.phases:
+    microtheme:
+      intermediaries: Abolition of zamindari and tenancy reform
+      ceilings: Land ceilings, consolidation and Bhoodan
+      assessment: Success and failure of land reforms
+  gs3.agriculture.p4.records:
+    microtheme:
+      digital: Digitisation of land records
+      leasing-acquisition: Land leasing and land acquisition
   gs3.scitech.p1:
     microtheme:
       everyday: Applications of science in everyday life
       health-tech: Health, medicine, vaccines and diseases
       materials-energy: New materials, batteries and energy technologies
+      developments: Recent developments in science and their effects
+  gs3.scitech.p1.everyday:
+    microtheme:
+      household: Science in the home, food and water
+      communication: Science in communication and transport
+  gs3.scitech.p1.health-tech:
+    microtheme:
+      vaccines: Vaccines, antibiotics and drug resistance
+      diseases: Communicable and lifestyle diseases
+      medical-technology: Medical devices, telemedicine and diagnostics
+  gs3.scitech.p1.materials-energy:
+    microtheme:
+      materials: New materials - graphene, composites and superconductors
+      energy: Batteries, fuel cells and hydrogen
   gs3.scitech.p2:
     microtheme:
       achievements: Achievements of Indian scientists and institutions
       indigenisation: Indigenisation of technology in defence, space and nuclear energy
       policy: Science policy, research funding and innovation
+  gs3.scitech.p2.achievements:
+    microtheme:
+      scientists: Indian scientists and their discoveries
+      institutions: Achievements of Indian research institutions
+  gs3.scitech.p2.indigenisation:
+    microtheme:
+      defence: Indigenous defence technology
+      space-nuclear: Indigenous space and nuclear technology
+      industry: Indigenous vaccines, trains, chips and telecom
+  gs3.scitech.p2.policy:
+    microtheme:
+      funding: Research funding and science policy
+      innovation: Start-ups, technology transfer and innovation
   gs3.scitech.p3:
     microtheme:
       it-ai: Information technology, computers, artificial intelligence and quantum technology
@@ -298,6 +1233,31 @@ drafts:
       robotics-nano: Robotics, drones and nanotechnology
       biotech: Biotechnology, gene editing and genetically modified crops
       ipr: Intellectual property rights and related issues
+  gs3.scitech.p3.it-ai:
+    microtheme:
+      computing: Computers, supercomputers and quantum technology
+      ai: Artificial intelligence and machine learning
+      networks: Internet of things, 5G and blockchain
+  gs3.scitech.p3.space:
+    microtheme:
+      orbits-launchers: Orbits and launch vehicles
+      missions: Moon, Mars, Sun and human space missions
+      applications: Satellites, navigation and space applications
+      policy: Private space sector and space debris
+  gs3.scitech.p3.robotics-nano:
+    microtheme:
+      robotics: Robotics and automation
+      drones: Drones and their uses
+      nano: Nanotechnology - uses and risks
+  gs3.scitech.p3.biotech:
+    microtheme:
+      gene-editing: Genes, gene editing and gene therapy
+      gm-crops: Genetically modified crops and biosafety
+      applications: Stem cells, cloning and bio-economy
+  gs3.scitech.p3.ipr:
+    microtheme:
+      types: Patents, copyright, trade marks and other rights
+      issues: TRIPS, compulsory licences and traditional knowledge
   gs3.environment.p1:
     microtheme:
       conservation: Biodiversity conservation, protected areas and species
@@ -306,37 +1266,139 @@ drafts:
       eia: Environmental impact assessment
       climate: Climate change, conventions and mitigation and adaptation
       laws: Environmental laws, institutions and tribunals
+  gs3.environment.p1.conservation:
+    microtheme:
+      hotspots: Biodiversity - levels, hotspots and threats
+      protected: Protected areas and community conservation
+      species: Species conservation projects
+  gs3.environment.p1.pollution:
+    microtheme:
+      air: Air pollution
+      water-soil: Water and soil pollution
+      waste: Solid, plastic, electronic and hazardous waste
+      noise-light: Noise, light and thermal pollution
+  gs3.environment.p1.degradation:
+    microtheme:
+      land: Land degradation and desertification
+      forest: Deforestation and forest policy
+      wetlands: Wetlands and coastal degradation
+  gs3.environment.p1.eia:
+    microtheme:
+      process: Environmental impact assessment - stages
+      issues: Weaknesses and reform of impact assessment
+  gs3.environment.p1.climate:
+    microtheme:
+      science: Climate change - science and impact on India
+      conventions: Climate conventions and negotiations
+      response: Mitigation, adaptation and India's targets
+  gs3.environment.p1.laws:
+    microtheme:
+      laws: Environmental laws
+      bodies: Pollution boards, Green Tribunal and other bodies
   gs3.disaster.p1:
     microtheme:
       types: Natural and man-made disasters, hazard and vulnerability in India
       cycle: Preparedness, mitigation, response and recovery
       institutions: Disaster management law, authorities, response forces and the Sendai framework
+  gs3.disaster.p1.types:
+    microtheme:
+      concepts: Hazard, vulnerability, risk and resilience
+      floods-droughts: Floods, droughts and heat waves
+      quakes-landslides: Earthquakes, landslides and cyclones as disasters
+      man-made: Industrial, nuclear, fire and biological disasters
+  gs3.disaster.p1.cycle:
+    microtheme:
+      mitigation: Prevention, mitigation and preparedness
+      response: Response, relief and evacuation
+      recovery: Recovery and rebuilding
+      community: Community, technology and early warning
+  gs3.disaster.p1.institutions:
+    microtheme:
+      law: Disaster Management Act and authorities
+      global: Sendai framework and international cooperation
   gs3.security.p1:
     microtheme:
       left-wing: Left-wing extremism - causes, spread and response
       northeast: Insurgency in the North-East
       radicalisation: Radicalisation, alienation and development deficits
+      linkage: How lack of development feeds extremism
+  gs3.security.p1.left-wing:
+    microtheme:
+      causes: Left-wing extremism - origin, spread and causes
+      response: Response to left-wing extremism
+  gs3.security.p1.northeast:
+    microtheme:
+      causes: Insurgency in the North-East - causes and groups
+      accords: Peace accords and special powers law
   gs3.security.p2:
     microtheme:
       state-actors: External state actors, proxy war and hybrid warfare
       non-state: Non-state actors and terrorist organisations
+  gs3.security.p2.state-actors:
+    microtheme:
+      proxy: Cross-border terrorism and proxy war
+      hybrid: Hybrid and grey-zone warfare
+  gs3.security.p2.non-state:
+    microtheme:
+      terror-groups: Terrorist groups and their networks
+      other-actors: Insurgents, smugglers, hackers and foreign-funded groups
   gs3.security.p3:
     microtheme:
       networks: Challenges to security through communication networks
       media: Role of media, social networking sites and disinformation
       cyber: Basics of cyber security, threats and institutions
       money-laundering: Money laundering, terror finance and prevention
+  gs3.security.p3.networks:
+    microtheme:
+      infrastructure: Security of communication and critical networks
+      encryption: Encryption, surveillance and dark web
+  gs3.security.p3.media:
+    microtheme:
+      social-media: Social networking sites and radical content
+      disinformation: Fake news, deepfakes and regulation of media
+  gs3.security.p3.cyber:
+    microtheme:
+      threats: Types of cyber attack and cyber crime
+      institutions: Cyber laws, institutions and policy
+      data: Data protection and cyber hygiene
+  gs3.security.p3.money-laundering:
+    microtheme:
+      process: Stages and methods of money laundering
+      prevention: Prevention law, agencies and FATF
   gs3.security.p4:
     microtheme:
       borders: Border management - land, coastal and maritime security
       organised-crime: Organised crime, drugs, arms and human trafficking and terrorism links
+      terror-nexus: Linkages of organised crime with terrorism
+  gs3.security.p4.borders:
+    microtheme:
+      land: Management of land borders
+      coastal: Coastal and maritime security
+      technology: Smart fencing, border infrastructure and border people
+  gs3.security.p4.organised-crime:
+    microtheme:
+      drugs: Drug trafficking
+      arms-humans: Arms, human and wildlife trafficking and fake currency
   gs3.security.p5:
     microtheme:
       armed-police: Central armed police forces and their mandate
       agencies: Intelligence and investigation agencies and their mandate
       legal: Security laws and coordination between forces
+  gs3.security.p5.armed-police:
+    microtheme:
+      border-forces: Border guarding forces and their mandate
+      internal-forces: CRPF, CISF, NSG and other forces
+      issues: Problems and reform of the central forces
+  gs3.security.p5.agencies:
+    microtheme:
+      intelligence: Intelligence agencies
+      investigation: NIA, CBI, ED and other investigating agencies
 
   # ---- GS Paper IV ----
+  gs4.ethics.intro:
+    microtheme:
+      approach: Attitude and problem-solving approach to integrity and probity in public life
+      case-approach: How the ethics paper uses case studies
   gs4.ethics.p2:
     microtheme:
       essence: Essence, determinants and consequences of ethics
@@ -344,26 +1406,93 @@ drafts:
       relationships: Ethics in private and public relationships
       leaders: Lessons from great leaders, reformers and administrators
       values: Role of family, society and educational institutions in values
+      human-values: Human values - kinds and conflict of values
+  gs4.ethics.p2.essence:
+    microtheme:
+      meaning: Ethics, morality and values - meaning and essence
+      determinants: Determinants of ethics in human action
+      consequences: Consequences of ethical and unethical action
+  gs4.ethics.p2.relationships:
+    microtheme:
+      private: Ethics in private relationships
+      public: Ethics in public relationships and conflict between the two
+  gs4.ethics.p2.leaders:
+    microtheme:
+      leaders: Lessons from great leaders
+      reformers: Lessons from reformers
+      administrators: Lessons from administrators
+  gs4.ethics.p2.values:
+    microtheme:
+      family: Family and values
+      society: Society and values
+      education: Educational institutions and values
   gs4.ethics.p3:
     microtheme:
       structure: Attitude - content, structure and function
       behaviour: Attitude, thought and behaviour
       moral-political: Moral and political attitudes
       persuasion: Social influence and persuasion
+  gs4.ethics.p3.structure:
+    microtheme:
+      components: Components and content of attitude
+      functions: Functions of attitude
+  gs4.ethics.p3.behaviour:
+    microtheme:
+      link: Influence of attitude on thought and behaviour
+      change: Attitude change and cognitive dissonance
+  gs4.ethics.p3.moral-political:
+    microtheme:
+      moral: Moral attitudes
+      political: Political attitudes
+  gs4.ethics.p3.persuasion:
+    microtheme:
+      influence: Social influence - conformity, compliance and obedience
+      persuasion: Persuasion and its use in public campaigns
   gs4.ethics.p4:
     microtheme:
       integrity: Integrity, impartiality and non-partisanship
       objectivity: Objectivity and dedication to public service
       compassion: Empathy, tolerance and compassion towards weaker sections
+      aptitude: Aptitude and foundational values for civil service
+  gs4.ethics.p4.integrity:
+    microtheme:
+      integrity: Integrity
+      impartiality: Impartiality and non-partisanship
+  gs4.ethics.p4.objectivity:
+    microtheme:
+      objectivity: Objectivity
+      dedication: Dedication to public service
+  gs4.ethics.p4.compassion:
+    microtheme:
+      empathy: Empathy
+      tolerance: Tolerance
+      compassion: Compassion towards weaker sections
   gs4.ethics.p5:
     microtheme:
       concepts: Emotional intelligence - concepts and components
       application: Emotional intelligence in administration and governance
+  gs4.ethics.p5.concepts:
+    microtheme:
+      models: Emotional intelligence - meaning and models
+      components: Self-awareness, self-regulation, motivation, empathy and social skill
+  gs4.ethics.p5.application:
+    microtheme:
+      utility: Utility of emotional intelligence for a civil servant
+      situations: Emotional intelligence in conflict, crisis and team work
   gs4.ethics.p6:
     microtheme:
       indian: Indian moral thinkers and philosophers
       western: Western moral thinkers and philosophers
       theories: Virtue, duty, utility and justice approaches to ethics
+  gs4.ethics.p6.indian:
+    microtheme:
+      ancient: Buddha, Mahavira, Kautilya, Thiruvalluvar and the Gita
+      modern: Gandhi, Vivekananda, Tagore and Ambedkar
+  gs4.ethics.p6.western:
+    microtheme:
+      greek: Socrates, Plato and Aristotle
+      modern: Kant, Bentham, Mill and Rawls
+      others: Confucius and other world thinkers
   gs4.ethics.p7:
     microtheme:
       status: Public service values - status and problems
@@ -372,6 +1501,27 @@ drafts:
       accountability: Accountability and ethical governance
       international: Ethical issues in international relations and funding
       corporate: Corporate governance
+      strengthening: Strengthening of ethical and moral values in governance
+  gs4.ethics.p7.dilemmas:
+    microtheme:
+      government: Ethical dilemmas in government institutions
+      private: Ethical dilemmas in private institutions
+  gs4.ethics.p7.sources:
+    microtheme:
+      laws-rules: Laws, rules and regulations as sources of guidance
+      conscience: Conscience as a source of guidance
+  gs4.ethics.p7.accountability:
+    microtheme:
+      accountability: Accountability and responsibility
+      ethical-governance: Ethical governance
+  gs4.ethics.p7.international:
+    microtheme:
+      relations: Ethical issues in international relations
+      funding: Ethical issues in international funding
+  gs4.ethics.p7.corporate:
+    microtheme:
+      principles: Principles and models of corporate governance
+      failures: Failures and reform of corporate governance in India
   gs4.ethics.p8:
     microtheme:
       public-service: Concept of public service and philosophical basis of probity
@@ -380,32 +1530,66 @@ drafts:
       charters-culture: Citizen's charters, work culture and quality of service delivery
       funds: Utilisation of public funds
       corruption: Challenges of corruption
+  gs4.ethics.p8.public-service:
+    microtheme:
+      concept: Concept of public service
+      philosophy: Philosophical basis of governance and probity
+  gs4.ethics.p8.transparency:
+    microtheme:
+      information-sharing: Information sharing and transparency in government
+      rti: Right to Information and probity
+  gs4.ethics.p8.codes:
+    microtheme:
+      ethics: Codes of ethics
+      conduct: Codes of conduct
+  gs4.ethics.p8.charters-culture:
+    microtheme:
+      charters: Citizen's charters
+      work-culture: Work culture
+      service-quality: Quality of service delivery
+  gs4.ethics.p8.corruption:
+    microtheme:
+      causes: Corruption - types, causes and effects
+      remedies: Laws, institutions and measures against corruption
   gs4.ethics.p9:
     microtheme:
       method: Case study method - stakeholders, dilemmas, options and justification
       administrative: Administrative and public service case studies
       personal-corporate: Personal, corporate and social case studies
+  gs4.ethics.p9.method:
+    microtheme:
+      stakeholders: Case studies - stakeholders and ethical issues
+      options: Case studies - options, merits and the chosen action
+  gs4.ethics.p9.administrative:
+    microtheme:
+      pressure: Cases on political pressure and unlawful orders
+      public-interest: Cases on development, displacement and public safety
+      corruption: Cases on corruption and conflict of interest
 
   # ---- Sociology Paper I ----
   soc1.s1.a:
     microtheme:
       enlightenment: Enlightenment, French and Industrial revolutions and the rise of sociology
       early-thinkers: Early sociology - Comte, Spencer and the idea of a science of society
+      capitalism-urban: Industrial capitalism, urban life and the question of social order
     concept:
       modernity: Modernity
   soc1.s1.b:
     microtheme:
       scope: Scope of sociology - formal and synthetic schools
       comparison: Sociology compared with history, economics, political science, anthropology and psychology
+      micro-macro: Subject matter of sociology - micro and macro views
   soc1.s1.c:
     microtheme:
       relation: Relation between sociology and common sense
+      critique: Common sense as object and resource - positivist and interpretive views
     concept:
       sociological-imagination: Sociological imagination
       reflexivity: Reflexivity
   soc1.s2.a:
     microtheme:
       method: Scientific method in sociology and its critique
+      limits: Can sociology be a science - arguments on both sides
     concept:
       falsification: Falsification
       paradigm: Paradigm
@@ -414,15 +1598,17 @@ drafts:
       functionalism: Functionalism as a research tradition
       conflict: Conflict and Marxist traditions
       interactionism: Symbolic interactionism
+      feminist-postmodern: Feminist and postmodern approaches to research
   soc1.s2.c:
     microtheme:
       positivism: Positivism in Comte and Durkheim
       critique: Critiques of positivism
+      post-positivism: Post-positivism and critical theory
   soc1.s2.d:
-    concept:
+    microtheme:
       value-neutrality: Value neutrality
-      objectivity: Objectivity
       value-relevance: Value relevance
+      objectivity: Objectivity
   soc1.s2.e:
     microtheme:
       phenomenology: Phenomenology and ethnomethodology
@@ -439,54 +1625,64 @@ drafts:
       observation: Participant and non-participant observation
       interview: Interview, questionnaire and schedule
       documents: Documents, content analysis and life history
+      focus-digital: Focus groups, projective techniques and digital sources
   soc1.s3.c:
-    concept:
+    microtheme:
       variables: Variables
       sampling: Sampling
       hypothesis: Hypothesis
       reliability: Reliability
       validity: Validity
+      sampling-types: Types of sampling and sampling error
   soc1.s4.a:
-    concept:
+    microtheme:
       historical-materialism: Historical materialism
+      base-superstructure: Base and superstructure
       mode-of-production: Mode of production
       alienation: Alienation
       class-struggle: Class struggle
-      base-superstructure: Base and superstructure
+      marx-critique: Assessment and present relevance of Marx
   soc1.s4.b:
-    concept:
+    microtheme:
       division-of-labour: Division of labour
       solidarity: Mechanical and organic solidarity
       social-fact: Social fact
       suicide: Suicide and anomie
-      collective-conscience: Collective conscience
       sacred-profane: Sacred and profane
-  soc1.s4.c:
+      religion-society: Durkheim on religion and society
+      durkheim-critique: Assessment of Durkheim
     concept:
+      collective-conscience: Collective conscience
+  soc1.s4.c:
+    microtheme:
       social-action: Social action
       ideal-type: Ideal types
       authority: Types of authority
       bureaucracy: Bureaucracy
       protestant-ethic: Protestant ethic and the spirit of capitalism
       rationalisation: Rationalisation
+      weber-critique: Assessment of Weber
   soc1.s4.d:
-    concept:
+    microtheme:
       social-system: Social system
       agil: Functional prerequisites (AGIL)
       pattern-variables: Pattern variables
+      parsons-critique: Structural functionalism of Parsons and its critics
   soc1.s4.e:
-    concept:
-      functions: Latent and manifest functions
+    microtheme:
       middle-range: Theories of the middle range
+      functions: Latent and manifest functions
       strain: Conformity and deviance
       reference-group: Reference groups
+      dysfunction: Merton's revision of functional analysis - dysfunctions and alternatives
   soc1.s4.f:
-    concept:
+    microtheme:
+      stages: Play and game stages of the self
       i-and-me: The I and the Me
       generalised-other: Generalised other
-      stages: Play and game stages of the self
+      mead-critique: Mead's influence on symbolic interactionism
   soc1.s5.a:
-    concept:
+    microtheme:
       inequality: Equality and inequality
       hierarchy: Hierarchy
       exclusion: Social exclusion
@@ -496,6 +1692,7 @@ drafts:
       functionalist: Structural functionalist theory of stratification
       marxist: Marxist theory of stratification
       weberian: Weberian theory of stratification
+      comparison: Marx and Weber on class compared
     thinker:
       davis-moore: Kingsley Davis and Wilbert Moore
   soc1.s5.c:
@@ -503,25 +1700,30 @@ drafts:
       class-status: Class and status groups
       gender: Gender as a dimension of stratification
       ethnicity-race: Ethnicity and race
+      intersection: Overlap of class, gender, race and ethnicity
   soc1.s5.d:
     microtheme:
       systems: Open and closed systems
       types: Types of social mobility
       sources: Sources and causes of mobility
+      consequences: Consequences of social mobility
   soc1.s6.a:
     microtheme:
       slave-feudal: Work in slave and feudal society
       industrial: Work in industrial capitalist society
+      post-industrial: Work in post-industrial and platform economies
   soc1.s6.b:
     microtheme:
       formal: Formal organisation of work
       informal: Informal organisation of work and the informal sector
+      human-relations: Human relations approach to work
     concept:
       scientific-management: Scientific management
   soc1.s6.c:
     microtheme:
       labour-process: Labour process, trade unions and industrial conflict
       precarious: Flexible and precarious work
+      alienation-work: Alienation, leisure and gender at work
   soc1.s7.a:
     microtheme:
       theories: Pluralist, elite and Marxist theories of power
@@ -532,41 +1734,45 @@ drafts:
     microtheme:
       power-elite: Power elite
       parties: Political parties and pressure groups
+      bureaucracy: Bureaucracy and political power
+      pressure-groups: Pressure groups and interest articulation
     thinker:
       mills: C. Wright Mills
       pareto-mosca: Vilfredo Pareto and Gaetano Mosca
   soc1.s7.c:
-    concept:
+    microtheme:
       nation-state: Nation and state
       citizenship: Citizenship
+      democracy: Democracy
       civil-society: Civil society
       ideology: Ideology
-      democracy: Democracy
   soc1.s7.d:
     microtheme:
       movements: Social movements - types and theories
       collective-action: Protest, agitation and collective action
       revolution: Theories of revolution
+      new-movements: New social movements
   soc1.s8.a:
     microtheme:
       durkheim: Durkheim on religion and social integration
       marx: Marx on religion and ideology
       weber: Weber on religion and social change
+      comparison: Theories of religion compared and later approaches
   soc1.s8.b:
-    concept:
+    microtheme:
       animism: Animism
       monism: Monism
       pluralism: Religious pluralism
       sect-cult: Sect and cult
   soc1.s8.c:
-    concept:
+    microtheme:
+      science: Religion and science
       secularisation: Secularisation
       revivalism: Religious revivalism
       fundamentalism: Fundamentalism
-    microtheme:
-      science: Religion and science
+      secularisation-debate: Debate on secularisation and religion in public life
   soc1.s9.a:
-    concept:
+    microtheme:
       family: Family
       household: Household
       marriage: Marriage
@@ -574,102 +1780,323 @@ drafts:
     microtheme:
       nuclear-joint: Nuclear, joint and extended family
       changing: Changing forms of family
+      theories: Functionalist, Marxist and feminist views of the family
   soc1.s9.c:
-    concept:
+    microtheme:
       lineage: Lineage and clan
       descent: Rules of descent
       alliance: Descent and alliance
   soc1.s9.d:
-    concept:
-      patriarchy: Patriarchy
     microtheme:
       sexual-division: Sexual division of labour and unpaid work
+      patriarchy: Patriarchy
+      forms: Forms and theories of patriarchy
   soc1.s9.e:
     microtheme:
       trends: Cohabitation, divorce, single-parent and same-sex families
       technology: Migration, reproductive technology and kinship
+      ageing-household: New household forms, care and ageing
   soc1.s10.a:
     microtheme:
       evolutionary: Evolutionary and cyclical theories of change
       functional-conflict: Functionalist and conflict theories of change
+      marxist-change: Marxist theory of social change
+      world-change: Neo-evolutionary and modern views of change
   soc1.s10.b:
     microtheme:
       modernisation: Modernisation theory and its critique
       dependency: Dependency theory
+      underdevelopment: Development, underdevelopment and post-development
     concept:
       world-system: World system
   soc1.s10.c:
     microtheme:
       agents: Agents of change - state, market, law, media and movements
+      leaders-ideas: Leadership, ideas and demography as agents of change
   soc1.s10.d:
     microtheme:
       education: Education, mobility and reproduction of inequality
+      curriculum: Schooling, curriculum and social change
     concept:
       cultural-capital: Cultural capital
   soc1.s10.e:
     microtheme:
       technology: Science, technology and society
+      digital: Digital technology and network society
     concept:
       cultural-lag: Cultural lag
 
   # ---- Sociology Paper II ----
   soc2.a.i.a:
-    thinker:
-      ghurye: G. S. Ghurye
-    concept:
+    microtheme:
       indology: Indological or textual perspective
+      ghurye: G. S. Ghurye
+      assessment: Ghurye on caste, tribe and culture - assessment
   soc2.a.i.b:
-    thinker:
+    microtheme:
       srinivas: M. N. Srinivas
+      assessment: Structural functionalism in Indian sociology - critique
     concept:
       sanskritisation: Sanskritisation
       dominant-caste: Dominant caste
       westernisation: Westernisation
       field-view: Book view and field view
   soc2.a.i.c:
-    thinker:
+    microtheme:
       desai: A. R. Desai
+      assessment: Desai's Marxist method - critique
     concept:
       nationalism-class: Social background of nationalism as a class analysis
+  soc2.a.ii.a:
+    microtheme:
+      classes: Social classes behind Indian nationalism
+      middle-class: Rise of the middle class, press and education
+  soc2.a.ii.b:
+    microtheme:
+      yogendra-singh: Yogendra Singh on modernisation of tradition
+      great-little: Great and little traditions and cultural change
+  soc2.a.ii.c:
+    microtheme:
+      peasant-tribal: Peasant and tribal protests in the colonial period
+      caste-labour: Anti-caste and labour movements in the colonial period
+  soc2.a.ii.d:
+    microtheme:
+      hindu-reform: Reform movements among Hindus
+      other-reform: Reform among Muslims, Sikhs and lower castes
+      women-law: Social legislation and women in the colonial period
   soc2.b.i.a:
+    microtheme:
+      village-studies: Village studies in India - major works and findings
+      critique: Myth of the self-sufficient village and later change
     concept:
       little-community: Village as a little community
       village-republic: Village republic
   soc2.b.i.b:
+    microtheme:
+      tenure-effects: Social effects of land tenure systems
+      reform-results: Results of land reform on agrarian structure
     concept:
       land-tenure: Zamindari, ryotwari and mahalwari tenures
       land-reform: Land reforms
   soc2.b.ii.a:
-    thinker:
+    microtheme:
       ghurye: G. S. Ghurye on caste
       srinivas: M. N. Srinivas on caste
       dumont: Louis Dumont
       beteille: Andre Beteille
+      comparison: Perspectives on caste compared
     concept:
       purity-pollution: Purity and pollution
       homo-hierarchicus: Homo Hierarchicus
   soc2.b.ii.b:
+    microtheme:
+      hierarchy: Hierarchy, occupation and commensality
+      change: Changing features of caste
     concept:
       endogamy: Endogamy
       jajmani: Jajmani system
   soc2.b.ii.c:
+    microtheme:
+      forms: Forms of untouchability, past and present
+      perspectives: Gandhi, Ambedkar and sociologists on untouchability
+      law: Legal abolition and its results
     thinker:
       ambedkar: B. R. Ambedkar on untouchability
+  soc2.b.iii.a:
+    microtheme:
+      criteria: Criteria for defining a tribe
+      tribe-caste: Tribe-caste continuum
+  soc2.b.iii.b:
+    microtheme:
+      zones: Tribal zones and major tribes
+      demography: Size, sex ratio and literacy of tribes
+  soc2.b.iii.c:
+    microtheme:
+      forest-land: Colonial forest and land policy and tribes
+      administration: Excluded areas and criminal tribes law
   soc2.b.iii.d:
+    microtheme:
+      autonomy: Tribal autonomy movements and Sixth Schedule
+      policy: Integration policy, displacement and identity
     concept:
       isolation-assimilation: Isolation, assimilation and integration
     thinker:
       elwin: Verrier Elwin
+  soc2.b.iv.a:
+    microtheme:
+      classification: Agrarian classes - Thorner and others
+      change: Changing agrarian classes and rise of rich farmers
+  soc2.b.iv.b:
+    microtheme:
+      capitalists: Industrial and business classes
+      workers: Industrial working class
+  soc2.b.iv.c:
+    microtheme:
+      growth: Growth of the middle classes
+      new-middle: New middle class and consumption
+  soc2.b.v.a:
+    microtheme:
+      patriliny: Patrilineal descent and lineage
+      matriliny: Matrilineal descent among Khasi, Garo and Nayar
   soc2.b.v.b:
+    microtheme:
+      north-south: Kinship in North and South India
+      zones: Kinship in Central and Eastern India
     thinker:
       karve: Irawati Karve
+  soc2.b.v.c:
+    microtheme:
+      marriage: Marriage rules, dowry and bride price
+      change: Changing family and marriage
+  soc2.b.v.d:
+    microtheme:
+      joint: Joint household debate - A. M. Shah and others
+      cycle: Household composition and developmental cycle
+  soc2.b.v.e:
+    microtheme:
+      patriarchy: Patriarchy in Indian families
+      entitlements: Women's entitlements to property and resources
+      labour: Sexual division of labour in India
+  soc2.b.vi.a:
+    microtheme:
+      hindu-others: Hindu, Muslim, Christian and Sikh communities
+      smaller: Buddhist, Jain, Parsi and tribal religions
+  soc2.b.vi.b:
+    microtheme:
+      security-identity: Security, identity and equity of minorities
+      reports: Sachar and other findings on minorities
   soc2.c.i.a:
-    concept:
+    microtheme:
       mixed-economy: Mixed economy
+      planning-critique: Development planning - visions, results and critique
+    concept:
       planning: Development planning
+  soc2.c.i.b:
+    microtheme:
+      law-change: Law as an instrument of social change
+      limits: Limits of law and gap between law and practice
+  soc2.c.i.c:
+    microtheme:
+      mobility: Education and social mobility in India
+      weaker: Education of weaker sections and girls
+  soc2.c.ii.a:
+    microtheme:
+      community-development: Community Development Programme and Panchayats
+      cooperatives: Cooperatives
+      poverty-schemes: Poverty alleviation schemes and rural employment
+  soc2.c.ii.b:
+    microtheme:
+      gains: Green revolution - spread and gains
+      costs: Green revolution - inequality, conflict and farm distress
   soc2.c.ii.c:
+    microtheme:
+      positions: Semi-feudal, capitalist and other positions in the debate
     concept:
       mode-debate: Mode of production debate in Indian agriculture
+  soc2.c.ii.d:
+    microtheme:
+      labour: Agricultural labour - wages and conditions
+      bondage: Bonded labour
+      migration: Rural migration
+  soc2.c.iii.a:
+    microtheme:
+      colonial: Modern industry before independence
+      planned: Industry after independence and liberalisation
+  soc2.c.iii.b:
+    microtheme:
+      growth: Growth and types of urban settlements
+      urbanism: Urban life, neighbourhood and rural-urban continuum
+  soc2.c.iii.c:
+    microtheme:
+      structure: Structure and growth of the working class
+      mobilisation: Trade unions and class mobilisation
+  soc2.c.iii.d:
+    microtheme:
+      informal: Informal sector - size, features and women workers
+      child-labour: Child labour
+  soc2.c.iii.e:
+    microtheme:
+      slums: Slums - growth and social life
+      deprivation: Deprivation and exclusion in cities
+  soc2.c.iv.a:
+    microtheme:
+      nation: Nation and nation building in India
+      democracy: Social basis of democracy in India
+      citizenship: Citizenship and its debates
+  soc2.c.iv.b:
+    microtheme:
+      parties: Political parties and caste in politics
+      pressure-groups: Pressure groups in India
+      elite: Social and political elite
+  soc2.c.iv.c:
+    microtheme:
+      regionalism: Regionalism in India
+      decentralisation: Decentralisation of power and Panchayati Raj
   soc2.c.iv.d:
+    microtheme:
+      process: Secularisation in Indian society
     concept:
       secularism: Secularism in India
+  soc2.c.v.a:
+    microtheme:
+      peasants: Peasant movements
+      farmers: Farmers' movements after the Green revolution
+  soc2.c.v.b:
+    microtheme:
+      phases: Phases of the women's movement
+      issues: Issues and organisations of the women's movement
+  soc2.c.v.c:
+    microtheme:
+      backward: Backward classes movements
+      dalit: Dalit movements
+  soc2.c.v.d:
+    microtheme:
+      chipko-narmada: Chipko, Narmada and similar movements
+      perspectives: Sociology of environmental movements
+  soc2.c.v.e:
+    microtheme:
+      ethnic: Ethnic movements in India
+      identity: Identity politics and new identities
+  soc2.c.vi.a:
+    microtheme:
+      size-growth: Population size and growth
+      composition: Composition and distribution of population
+  soc2.c.vi.b:
+    microtheme:
+      birth-death: Birth and death rates and demographic transition
+      migration: Migration as a component of population change
+  soc2.c.vi.c:
+    microtheme:
+      policy: Population policy - history and present
+      family-planning: Family planning programme and its critics
+  soc2.c.vi.d:
+    microtheme:
+      ageing: Ageing
+      sex-ratio: Sex ratios
+      mortality: Child and infant mortality
+      reproductive: Reproductive health
+  soc2.c.vii.a:
+    microtheme:
+      displacement: Development-induced displacement
+      environment: Environmental problems and sustainability
+  soc2.c.vii.b:
+    microtheme:
+      poverty: Poverty and deprivation in India
+      inequality: Inequalities of caste, class and region
+  soc2.c.vii.c:
+    microtheme:
+      forms: Forms and extent of violence against women
+      causes: Patriarchy, law and response to violence against women
+  soc2.c.vii.d:
+    microtheme:
+      causes: Caste conflicts - causes and pattern
+      atrocities: Atrocities against Dalits and response
+  soc2.c.vii.e:
+    microtheme:
+      ethnic: Ethnic conflicts
+      communalism: Communalism
+      revivalism: Religious revivalism in India
+  soc2.c.vii.f:
+    microtheme:
+      illiteracy: Illiteracy
+      disparities: Gender, caste and regional disparities in education

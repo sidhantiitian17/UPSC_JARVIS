@@ -1,7 +1,8 @@
-# DRAFT ontology. Written by the assistant from the publicly known wording of the UPSC syllabus
-# (the official PDF could not be fetched from the build environment). Every node is `source: draft`,
-# `reviewed: false` until the owner checks it against the official syllabus (WU-P02-002 / WU-P02-003).
-# Page targets are intentionally empty: the owner sets `target_pages` per topic after choosing books.
+# The headings under each paper are UPSC's own wording (Examination Notice No. 05/2026-CSE, read on 2026-12-26; kept
+# line by line in apps/sidecar/src/jarvis/syllabus/official-cse-2026.yaml) and have `source: official`.
+# The microthemes under them are a DRAFT breakdown written by the assistant, not UPSC wording. Every node is
+# `reviewed: false`: only the owner marks a node reviewed, in the app. Never rename an id: study records are
+# stored against it. Page targets are intentionally empty: the owner sets `target_pages` after choosing books.
 version: 1
 nodes:
 - id: essay
@@ -10,27 +11,106 @@ nodes:
   paper: ESSAY
   children:
   - id: essay.essay
-    title: 'Essay writing: themes, structure and balance'
+    title: Candidates may be required to write essays on multiple topics. They will be expected to keep closely
+      to the subject of the essay to arrange their ideas in orderly fashion, and to write concisely. Credit will
+      be given for effective and exact expression.
     kind: subject
+    source: official
     children:
     - id: essay.essay.philosophical
       title: Philosophical and quotation-based topics
       kind: microtheme
+      children:
+      - id: essay.essay.philosophical.values
+        title: Truth, knowledge, happiness and other values
+        kind: microtheme
+      - id: essay.essay.philosophical.quotations
+        title: Unpacking a quotation or proverb
+        kind: microtheme
+      - id: essay.essay.philosophical.mind-action
+        title: Choice, courage, time and human nature
+        kind: microtheme
     - id: essay.essay.society
       title: Society, culture and education
       kind: microtheme
+      children:
+      - id: essay.essay.society.women-family
+        title: Women, gender and family
+        kind: microtheme
+      - id: essay.essay.society.education-youth
+        title: Education and youth
+        kind: microtheme
+      - id: essay.essay.society.culture-media
+        title: Culture, media and identity
+        kind: microtheme
+      - id: essay.essay.society.justice
+        title: Social justice and inequality
+        kind: microtheme
     - id: essay.essay.polity-economy
       title: Polity, governance, economy and development
       kind: microtheme
+      children:
+      - id: essay.essay.polity-economy.democracy
+        title: Democracy, federalism and rights
+        kind: microtheme
+      - id: essay.essay.polity-economy.governance
+        title: Governance and administration
+        kind: microtheme
+      - id: essay.essay.polity-economy.development
+        title: Growth, poverty and development
+        kind: microtheme
+      - id: essay.essay.polity-economy.world
+        title: India and the world
+        kind: microtheme
     - id: essay.essay.science-environment
       title: Science, technology and environment
       kind: microtheme
+      children:
+      - id: essay.essay.science-environment.technology
+        title: Technology, artificial intelligence and society
+        kind: microtheme
+      - id: essay.essay.science-environment.environment
+        title: Environment, climate and sustainable living
+        kind: microtheme
     - id: essay.essay.planning
       title: Reading the topic, brainstorming and outline
       kind: microtheme
+      children:
+      - id: essay.essay.planning.decoding
+        title: Reading and decoding the topic
+        kind: microtheme
+      - id: essay.essay.planning.dimensions
+        title: Brainstorming dimensions
+        kind: microtheme
+      - id: essay.essay.planning.outline
+        title: Outline and order of ideas
+        kind: microtheme
     - id: essay.essay.opening-closing
       title: Introduction and conclusion
       kind: microtheme
+      children:
+      - id: essay.essay.opening-closing.introduction
+        title: Introductions - anecdote, quotation, question or fact
+        kind: microtheme
+      - id: essay.essay.opening-closing.conclusion
+        title: Conclusions with a forward look
+        kind: microtheme
     - id: essay.essay.argument
       title: Argument, counter-view, examples and balance
+      kind: microtheme
+      children:
+      - id: essay.essay.argument.flow
+        title: Paragraphs, links and flow
+        kind: microtheme
+      - id: essay.essay.argument.examples
+        title: Examples, facts and quotations
+        kind: microtheme
+      - id: essay.essay.argument.balance
+        title: Counter-view and balance
+        kind: microtheme
+    - id: essay.essay.sticking-to-subject
+      title: Keeping closely to the subject of the essay
+      kind: microtheme
+    - id: essay.essay.concise-expression
+      title: Concise, effective and exact expression
       kind: microtheme
