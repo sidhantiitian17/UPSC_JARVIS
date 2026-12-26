@@ -321,6 +321,65 @@ def test_deleting_there_still_works_after_the_profile_changed(app, server):
     assert app.delete("/interview/room/data").status_code == 204 and server.setup is None
 
 
+def test_a_second_press_never_loses_a_result(app, server):
+    agree(app)
+    first = prepare(app)
+    server.result = result(first)
+    for _ in range(2):  # not looked at yet, then looked at and not saved
+        again = app.post("/interview/room/prepare")
+        assert again.status_code == 409 and "result" in again.json()["detail"]
+        assert server.setup["interview_id"] == first
+        assert app.get("/interview/room/result").json()["interview_id"] == first
+    turns = [{"question": "Why the service?", "answer": "To work in a district."}]
+    assert app.post("/interview/room/save", json={"turns": turns, "score": False}).status_code == 201
+    assert prepare(app) != first and len(app.get("/interview/room/results").json()) == 1
+
+
+def test_a_result_seen_here_survives_when_the_server_lost_it(app, server):
+    agree(app)
+    server.result = result(prepare(app))
+    assert app.get("/interview/room/result").status_code == 200
+    server.result = None
+    assert app.post("/interview/room/prepare").status_code == 409
+    assert app.post("/interview/room/save", json={"turns": [], "score": False}).status_code == 201
+
+
+def test_a_second_press_never_breaks_a_running_interview(app, server):
+    agree(app)
+    first = prepare(app)
+    server.now = speaker(first)
+    assert app.post("/interview/room/prepare").status_code == 409
+    assert server.setup["interview_id"] == first
+    assert app.delete("/interview/room/data").status_code == 204
+    assert prepare(app) != first
+
+
+def test_a_result_saved_here_does_not_hold_back_the_next_interview(app, server):
+    agree(app)
+    first = prepare(app)
+    server.result = result(first)
+    app.get("/interview/room/result")
+    body = {"turns": [], "score": False, "delete_there": False}
+    assert app.post("/interview/room/save", json=body).status_code == 201
+    assert prepare(app) != first
+
+
+def test_a_setup_nobody_used_is_replaced(app, server):
+    agree(app)
+    first = prepare(app)
+    assert prepare(app) != first
+
+
+def test_no_answer_about_the_last_interview_keeps_it(app, server):
+    agree(app)
+    first = prepare(app)
+    server.status["GET /app/result"] = 500
+    assert app.post("/interview/room/prepare").status_code == 502
+    server.status.clear()
+    server.result = result(first)
+    assert app.get("/interview/room/result").json()["interview_id"] == first
+
+
 def test_the_results_are_a_privacy_category(app):
     assert "interview_room" in {c["id"] for c in app.get("/privacy/summary").json()["categories"]}
 
