@@ -83,6 +83,45 @@ try {
     assert.equal(await count(), initial)
   }
   console.log('PASS blocked URLs, isolated guest, close, reopen and route cleanup')
+
+  // Full screen: the same page grows to fill the window, and Escape works from inside it too.
+  await nav.getByRole('link', { name: 'Focus Browser' }).click()
+  await input.fill(url)
+  await input.press('Enter')
+  await win.getByText('Page opened').waitFor()
+  // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- native JS smoke
+  const page = () =>
+    app.evaluate(({ BrowserWindow }) => {
+      const window = BrowserWindow.getAllWindows()[0]
+      const guest = window.contentView.children.at(-1)
+      const [width, height] = window.getContentSize()
+      return { id: guest.webContents.id, at: guest.getBounds(), width, height }
+    })
+  const before = await page()
+  const back = win.getByRole('button', { name: 'Leave full screen (Esc)' })
+  for (const inside of [false, true]) {
+    await win.getByRole('button', { name: 'Full screen', exact: true }).click()
+    await back.waitFor()
+    await win.waitForTimeout(600)
+    const full = await page()
+    assert.equal(full.id, before.id)
+    assert.deepEqual(full.at, { x: 0, y: 56, width: full.width, height: full.height - 56 })
+    if (inside && process.argv[2]) await win.screenshot({ path: process.argv[2] })
+    if (inside)
+      await app.evaluate(({ BrowserWindow }) => {
+        const guest = BrowserWindow.getAllWindows()[0].contentView.children.at(-1).webContents
+        guest.focus()
+        guest.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' })
+      })
+    else await win.keyboard.press('Escape')
+    await back.waitFor({ state: 'hidden' })
+    await win.waitForTimeout(600)
+    const after = await page()
+    assert.equal(after.id, before.id)
+    assert.ok(after.at.width < after.width && after.at.y > 56)
+    assert.equal(await win.evaluate(() => document.fullscreenElement), null)
+  }
+  console.log('PASS full screen with the same page, and Escape from the app and from the page')
 } finally {
   await app.close()
   rmSync(userData, { recursive: true, force: true })

@@ -3,6 +3,7 @@ import {
   bounds,
   focusCSS,
   isolatedSession,
+  onEscape,
   shorts,
   shortsEnabled,
   youtube
@@ -131,6 +132,7 @@ const start: MainExtension = ({ handle, send }) => {
         page.once('destroyed', () => paused.delete(id))
       }
       page.setWindowOpenHandler(() => ({ action: 'deny' }))
+      onEscape(page, () => send(window, 'escape'))
       page.on('will-frame-navigate', (event) => {
         if (!allowed(event.url) || (!free(page.id) && shorts(event.url) && !shortsEnabled()))
           event.preventDefault()

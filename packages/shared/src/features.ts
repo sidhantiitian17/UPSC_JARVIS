@@ -53,6 +53,8 @@ type Bounds = { x: number; y: number; width: number; height: number }
 export type FocusBrowserApi = {
   breakTime: (action?: 'start' | 'end') => Promise<{ remaining: number; cooldown: number }>
   onShorts: (listener: () => void) => () => void
+  /** Escape pressed inside the open page, which the app's own window cannot see. */
+  onEscape: (listener: () => void) => () => void
   open: (
     url: string,
     bounds: Bounds,
@@ -93,6 +95,8 @@ export type DesktopPlayerApi = PlayerApi & {
   shorts(enabled?: boolean): Promise<boolean>
   display(source: PlayerSource, bounds: Bounds | null): Promise<void>
   stop(): Promise<void>
+  /** Escape pressed inside the open video. */
+  onEscape(listener: () => void): () => void
 }
 
 declare module './ipc-ext/index' {
