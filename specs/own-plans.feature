@@ -49,4 +49,37 @@ Feature: The agent answers through the owner's own AI plan
       raw model behind another program's agent loop
 
   Scenario: Only when asked
-    Then a plan answers messages the owner sends, and is never used for suggestions, briefs or mods
+    Then a plan answers messages the owner sends, and writes a mod the owner started with a tap
+    And it is never used for suggestions or briefs
+
+  Scenario: Two accounts of one company
+    Given the first account of a company is connected
+    When the owner adds a second account and gives it a name
+    Then the company's program keeps that sign-in in a folder of its own, outside this app's data
+    And the first account's sign-in is not touched, and neither account is in a study backup
+    And both accounts are offered as separate choices, under the owner's name for the second
+
+  Scenario: The owner picks the account
+    Then a used-up limit never moves a message or a mod to the other account
+    And the card says that a second account is not a way round a plan's limits
+    And the other account needs its own yes, and gets earlier messages only when the owner says so
+
+  Scenario: Removing the second account
+    When the owner removes it
+    Then the company's own sign-out runs for that account and its folder is deleted
+    And the first account stays as it was
+    And adding one again under the same name asks for everything afresh
+
+  Scenario: A mod through the owner's plan
+    Given the owner chose a plan as the AI that builds mods
+    When the owner reads what is sent to which company and account, and taps to start
+    Then the program gets the request, the mod guide, an example and that mod's files, and no study data
+    And it has no tools: it returns text, and this app writes the files into a folder of its own
+    And a mod the app refuses goes back with the reason, at most three requests in all
+    And the mod waits in Mods until the owner installs and allows it
+
+  Scenario: One tap is one mod run
+    Then the start works once, and not after the request, the account, the old mod or a setting changed
+    And Cancel, the offline switch and closing the app end the program
+    And the progress bar shows the run like any other mod
+    And a plan never changes the app's own source

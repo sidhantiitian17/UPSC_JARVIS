@@ -373,7 +373,9 @@
               "omniroute",
               "gemini",
               "claude",
-              "chatgpt"
+              "chatgpt",
+              "claude-2",
+              "chatgpt-2"
             ],
             "title": "Engine",
             "type": "string"
@@ -463,9 +465,12 @@
             "type": "array"
           },
           "own_plans": {
-            "description": "Whether this computer may use the owner's own AI plans",
+            "description": "The owner's own AI plans; empty unless this computer has them switched on",
+            "items": {
+              "$ref": "#/components/schemas/OwnPlanChoice"
+            },
             "title": "Own Plans",
-            "type": "boolean"
+            "type": "array"
           },
           "paused_until": {
             "anyOf": [
@@ -5929,7 +5934,9 @@
               "omniroute",
               "gemini",
               "claude",
-              "chatgpt"
+              "chatgpt",
+              "claude-2",
+              "chatgpt-2"
             ],
             "title": "Engine",
             "type": "string"
@@ -20837,8 +20844,36 @@
         "title": "OverrideIn",
         "type": "object"
       },
+      "OwnPlanChoice": {
+        "properties": {
+          "id": {
+            "enum": [
+              "claude",
+              "claude-2",
+              "chatgpt",
+              "chatgpt-2"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "OwnPlanChoice",
+        "type": "object"
+      },
       "OwnPlanOut": {
         "properties": {
+          "can_add_second": {
+            "title": "Can Add Second",
+            "type": "boolean"
+          },
           "checked_at": {
             "anyOf": [
               {
@@ -20870,7 +20905,9 @@
           "id": {
             "enum": [
               "claude",
-              "chatgpt"
+              "claude-2",
+              "chatgpt",
+              "chatgpt-2"
             ],
             "title": "Id",
             "type": "string"
@@ -20899,6 +20936,18 @@
               }
             ],
             "title": "Model"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The owner's name for a second account; null for the first",
+            "title": "Name"
           },
           "path": {
             "anyOf": [
@@ -20957,6 +21006,7 @@
           "title",
           "company",
           "program",
+          "name",
           "found",
           "path",
           "version",
@@ -20964,6 +21014,7 @@
           "checked_at",
           "model",
           "problem",
+          "can_add_second",
           "install_page",
           "sign_in_command",
           "sign_out_command"
@@ -23769,7 +23820,9 @@
               "omniroute",
               "gemini",
               "claude",
-              "chatgpt"
+              "chatgpt",
+              "claude-2",
+              "chatgpt-2"
             ],
             "title": "Engine",
             "type": "string"
@@ -29784,6 +29837,23 @@
           "hits"
         ],
         "title": "SearchOut",
+        "type": "object"
+      },
+      "SecondAccountIn": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The owner's own name for it",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "SecondAccountIn",
         "type": "object"
       },
       "SecretIn": {
@@ -36524,6 +36594,11 @@
             "title": "Available",
             "type": "boolean"
           },
+          "builder": {
+            "description": "OpenCode, or the company plan that writes the mod",
+            "title": "Builder",
+            "type": "string"
+          },
           "busy": {
             "title": "Busy",
             "type": "boolean"
@@ -36598,6 +36673,7 @@
           "program",
           "install_hint",
           "config",
+          "builder",
           "engine_problem",
           "destination",
           "source_problem",
@@ -41078,21 +41154,23 @@
         ]
       }
     },
-    "/agent/plans/{name}": {
+    "/agent/plans/{account}": {
       "delete": {
-        "description": "Forgets the program. The company's own sign-in stays until the owner signs out there.",
-        "operationId": "disconnect_own_plan_agent_plans__name__delete",
+        "description": "Forgets the program. The first account's sign-in stays until the owner signs out there; a\nsecond account is signed out and its folder is deleted.",
+        "operationId": "disconnect_own_plan_agent_plans__account__delete",
         "parameters": [
           {
             "in": "path",
-            "name": "name",
+            "name": "account",
             "required": true,
             "schema": {
               "enum": [
                 "claude",
-                "chatgpt"
+                "claude-2",
+                "chatgpt",
+                "chatgpt-2"
               ],
-              "title": "Name",
+              "title": "Account",
               "type": "string"
             }
           }
@@ -41125,21 +41203,23 @@
         ]
       }
     },
-    "/agent/plans/{name}/connect": {
+    "/agent/plans/{account}/connect": {
       "post": {
         "description": "Also checks again. Starts the chosen program twice: for its version and its sign-in state.",
-        "operationId": "connect_own_plan_agent_plans__name__connect_post",
+        "operationId": "connect_own_plan_agent_plans__account__connect_post",
         "parameters": [
           {
             "in": "path",
-            "name": "name",
+            "name": "account",
             "required": true,
             "schema": {
               "enum": [
                 "claude",
-                "chatgpt"
+                "claude-2",
+                "chatgpt",
+                "chatgpt-2"
               ],
-              "title": "Name",
+              "title": "Account",
               "type": "string"
             }
           }
@@ -41182,20 +41262,22 @@
         ]
       }
     },
-    "/agent/plans/{name}/model": {
+    "/agent/plans/{account}/model": {
       "put": {
-        "operationId": "choose_own_plan_model_agent_plans__name__model_put",
+        "operationId": "choose_own_plan_model_agent_plans__account__model_put",
         "parameters": [
           {
             "in": "path",
-            "name": "name",
+            "name": "account",
             "required": true,
             "schema": {
               "enum": [
                 "claude",
-                "chatgpt"
+                "claude-2",
+                "chatgpt",
+                "chatgpt-2"
               ],
-              "title": "Name",
+              "title": "Account",
               "type": "string"
             }
           }
@@ -41238,20 +41320,22 @@
         ]
       }
     },
-    "/agent/plans/{name}/sign-in": {
+    "/agent/plans/{account}/sign-in": {
       "post": {
-        "operationId": "open_own_plan_sign_in_agent_plans__name__sign_in_post",
+        "operationId": "open_own_plan_sign_in_agent_plans__account__sign_in_post",
         "parameters": [
           {
             "in": "path",
-            "name": "name",
+            "name": "account",
             "required": true,
             "schema": {
               "enum": [
                 "claude",
-                "chatgpt"
+                "claude-2",
+                "chatgpt",
+                "chatgpt-2"
               ],
-              "title": "Name",
+              "title": "Account",
               "type": "string"
             }
           }
@@ -41279,6 +41363,63 @@
           }
         },
         "summary": "Open Own Plan Sign In",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/agent/plans/{name}/second": {
+      "post": {
+        "description": "Makes an empty sign-in folder for a second account. The owner signs in there afterwards.",
+        "operationId": "add_second_account_agent_plans__name__second_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "enum": [
+                "claude",
+                "chatgpt"
+              ],
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecondAccountIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnPlansOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Second Account",
         "tags": [
           "agent"
         ]

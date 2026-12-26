@@ -124,7 +124,7 @@ def _delete(ctx: Context, args: Delete) -> Outcome:
 def _describe_change(ctx: Context, args: ChangeRequest) -> str:
     service = upgrades.of(ctx.state)
     plan = service.plan(args.kind, args.requirement, args.mod_id)
-    if service._local_mod_mode(args.kind) and not plan.problem:
+    if service._one_use(args.kind) and not plan.problem:
         return (
             f"Save this mod request: “{args.requirement}”. "
             "Review its one-use start plan in App upgrades; nothing runs yet."
@@ -143,7 +143,7 @@ def _request_change(ctx: Context, args: ChangeRequest) -> Outcome:
     where = "It is under App upgrades on the Agent screen."
     if job.plan.problem:
         return Outcome(f"Request saved; the app was not changed. {job.plan.problem} {where}")
-    if service._local_mod_mode(job.kind):
+    if service._one_use(job.kind):
         return Outcome(f"Request saved; review its one-use mod confirmation before starting. {where}")
     service.start(job.id, job.plan.digest)
     return Outcome(f"OpenCode started; the app has not changed yet. {where}", [args.requirement])
@@ -179,7 +179,7 @@ def register(registry: Registry) -> None:
         Action(
             "app.request_change",
             "Request an app change",
-            "Have OpenCode build a new feature or change a mod. The owner starts it and applies it. "
+            "Have a new feature built, or a mod changed. The owner starts it and applies it. "
             "Not for light or dark, font or text size: look.update does those.",
             Risk.CONFIRM,
             ChangeRequest,
@@ -189,7 +189,7 @@ def register(registry: Registry) -> None:
         Action(
             "app.change_status",
             "Look at app change requests",
-            "State of the features OpenCode was asked to build.",
+            "State of the features the owner asked to have built.",
             Risk.READ,
             Nothing,
             _list_changes,

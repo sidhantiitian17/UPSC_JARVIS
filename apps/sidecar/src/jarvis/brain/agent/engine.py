@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Literal
 from urllib.parse import urlsplit
@@ -46,6 +46,8 @@ class Route:
     provider: str
     spec: ProviderSpec
     model: str
+    account: str = ""  # the owner's name for the second account of a company
+    folder: str = ""  # which second account it is, also after one of the same name was removed
 
     @property
     def online(self) -> bool:
@@ -55,8 +57,8 @@ class Route:
     def destination(self) -> str:
         if self.engine == "local":
             return f"the local model {self.model} on this PC"
-        if self.engine in plans.PLANS:
-            return plans.PLANS[self.engine].destination
+        if self.engine in plans.ACCOUNTS:
+            return plans.destination(self.engine, self.account)
         if self.engine == "gemini":
             return f"Google Gemini ({self.model})"
         host = urlsplit(self.spec.base_url or "").netloc
@@ -67,22 +69,25 @@ class Route:
         """Short name for the answer it gave."""
         if self.engine == "local":
             return f"{self.model} on this PC"
-        if self.engine in plans.PLANS:
-            title = plans.PLANS[self.engine].title
-            return f"{title}, your plan ({self.model})" if self.model else f"{title}, your plan"
+        if self.engine in plans.ACCOUNTS:
+            name = f"{plans.plan_of(self.engine).title}, your plan"
+            name += f" “{self.account}”" if self.account else ""
+            return f"{name} ({self.model})" if self.model else name
         return f"Google Gemini ({self.model})" if self.engine == "gemini" else f"AI router ({self.model})"
 
     def digest(self, share_text: bool) -> str:
         # Every model of one plan is the same company and the same program.
-        model = "" if self.engine in plans.PLANS else self.model
+        model = "" if self.engine in plans.ACCOUNTS else self.model
         fields = [CONSENT_VERSION, self.engine, self.spec.type, self.spec.base_url, model, share_text]
+        if self.folder:
+            fields.append(self.folder)
         return hashlib.sha256(json.dumps(fields).encode()).hexdigest()
 
     def consent_text(self, share_text: bool) -> str:
         kept = "" if share_text else f" It does not receive {TEXT_DATA}."
         sent = f"{BASE_DATA}, and {TEXT_DATA}" if share_text else BASE_DATA
-        if self.engine in plans.PLANS:
-            kept += f" {plans.PLANS[self.engine].adds} It counts towards your plan's limits."
+        if self.engine in plans.ACCOUNTS:
+            kept += f" {plans.plan_of(self.engine).adds} It counts towards your plan's limits."
         return (
             f"Each time you message the agent, this is sent to {self.destination}: {sent}.{kept} "
             "Saved keys, other chats and other files are never sent. You can withdraw this at any time."
@@ -118,14 +123,15 @@ def find_route(state: AppState, engine: EngineName) -> Route | str:
             return "Add the router key in Today, AI study chat first."
         spec = ProviderSpec(kind="recurring_free", base_url=setup.base_url, api_key_secret=setup.secret_name)
         return Route(engine, "agent-router", spec, setup.model)
-    if engine in plans.PLANS:
+    if engine in plans.ACCOUNTS:
         if not plans.switched_on(state.data_dir):
             return "Using your own AI plan is not switched on for this computer."
-        plan, saved = plans.PLANS[engine], plans.load(state.conn).get(engine)
-        if reason := plans.why_not(plan, saved):
+        saved = plans.load(state.conn).get(engine)
+        if reason := plans.why_not(engine, saved):
             return reason
         assert saved is not None
-        return Route(engine, engine, ProviderSpec(type="own_plan", kind="own_plan"), saved.model or "")
+        spec = ProviderSpec(type="own_plan", kind="own_plan")
+        return Route(engine, engine, spec, saved.model or "", saved.name or "", saved.folder or "")
     routing = state.routing
     spec = routing.providers.get(engine)
     ladder = routing.tasks["ping"].ladder if "ping" in routing.tasks else []
@@ -197,7 +203,7 @@ def ask(
         assert selected is not None
         # ProviderSpec is mutable; freeze the selected route so an in-place
         # edit cannot also mutate the comparison baseline for later attempts.
-        route = Route(selected.engine, selected.provider, selected.spec.model_copy(deep=True), selected.model)
+        route = replace(selected, spec=selected.spec.model_copy(deep=True))
         payload = "\n".join(m.content for m in messages)
         if any(secret in payload for secret in state.secrets.values()):
             raise AskFailed("secret")
@@ -211,7 +217,7 @@ def ask(
             providers={route.provider: route.spec},
             tasks={TASK: TaskSpec(ladder=[Step(provider=route.provider, model=route.model)])},
         )
-        own = plans.load(state.conn).get(route.engine) if route.engine in plans.PLANS else None
+        own = plans.load(state.conn).get(route.engine) if route.engine in plans.ACCOUNTS else None
         providers = {} if own is not None else state.providers_for(routing, scoped)
 
     def stopped() -> bool:
@@ -226,7 +232,7 @@ def ask(
             )
 
     if own is not None:
-        providers = {route.provider: plans.PlanProvider(plans.PLANS[route.engine], own.path, stopped)}
+        providers = {route.provider: plans.PlanProvider(route.engine, own, stopped)}
 
     def admit():
         # This callback runs immediately before every actual provider attempt,
@@ -276,9 +282,7 @@ def ask(
                 raise AskFailed("stopped") from None
             if kind == "auth":
                 with state.lock:
-                    now = plans.load(state.conn).get(route.engine)
-                    if now == own:
-                        plans.save(state.conn, route.engine, own.model_copy(update={"login": "out"}))
+                    plans.signed_out(state.conn, route.engine, own)
             if kind in PLAN_FAILURES:
                 raise AskFailed(PLAN_FAILURES[kind]) from None
         bad = any(a.endswith("schema_invalid") for a in error.attempts)

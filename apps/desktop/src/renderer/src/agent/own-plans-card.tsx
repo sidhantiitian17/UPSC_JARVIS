@@ -75,7 +75,8 @@ export function OwnPlansCard(): React.JSX.Element {
       <p className="max-w-prose text-sm text-muted">
         Use the Claude or ChatGPT plan you already have. You sign in inside each company’s own
         program, so your password never comes here, and the two can use different email addresses.
-        After this, choose the plan under Agent settings or in a chat.
+        After this, choose the plan under Agent settings, in a chat, or under App upgrades to build
+        mods with it.
       </p>
       <ul className="flex flex-col gap-3">
         {plans?.map((plan) => (
@@ -97,6 +98,55 @@ export function OwnPlansCard(): React.JSX.Element {
   )
 }
 
+function AddSecond({
+  plan,
+  busy,
+  change
+}: {
+  plan: Plan
+  busy: boolean
+  change: (method: 'POST', path: string, body: unknown) => void
+}): React.JSX.Element {
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState('')
+  if (!open)
+    return (
+      <Button className="self-start" disabled={busy} onClick={() => setOpen(true)}>
+        Add a second {plan.title} account
+      </Button>
+    )
+  return (
+    <form
+      className="flex flex-col gap-3 rounded-lg border border-line p-3"
+      onSubmit={(event) => {
+        event.preventDefault()
+        change('POST', `${plan.id}/second`, { name: name.trim() })
+      }}
+    >
+      <p>
+        For example, one for work and one of your own. It needs its own {plan.title} plan, and you
+        choose which account to use. It is not a way round a plan’s limits: when one is used up, the
+        app never moves to the other by itself.
+      </p>
+      <label className="flex flex-col gap-1">
+        Your name for this account
+        <input
+          className={field}
+          value={name}
+          maxLength={40}
+          onChange={(event) => setName(event.target.value)}
+        />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" disabled={busy || !name.trim()}>
+          Add account
+        </Button>
+        <Button onClick={() => setOpen(false)}>Not now</Button>
+      </div>
+    </form>
+  )
+}
+
 function PlanRow({
   plan,
   busy,
@@ -110,16 +160,18 @@ function PlanRow({
 }): React.JSX.Element {
   const [path, setPath] = useState(plan.found ?? '')
   const [model, setModel] = useState(plan.model ?? '')
+  const second = plan.name !== null
+  const label = second ? `${plan.title}, ${plan.name}` : plan.title
   const connect = (where: string): void =>
     change('POST', `${plan.id}/connect`, { path: where.trim() })
 
   return (
     <li
-      aria-label={plan.title}
+      aria-label={label}
       className="flex flex-col gap-3 rounded-lg border border-line p-3 text-sm"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h4 className="text-base font-semibold">{plan.title}</h4>
+        <h4 className="text-base font-semibold">{label}</h4>
         <span className={plan.path && plan.login !== 'plan' ? 'text-danger' : 'text-muted'}>
           {plan.path
             ? `${LOGIN[plan.login]}, ${plan.program}${plan.version ? ` ${plan.version}` : ''}`
@@ -161,13 +213,21 @@ function PlanRow({
               Check again
             </Button>
             <Button disabled={busy} onClick={() => change('DELETE', plan.id)}>
-              Remove from this app
+              {second ? 'Sign out and remove' : 'Remove from this app'}
             </Button>
           </div>
-          <p className="text-muted">
-            Removing it here does not sign you out. For that, type “{plan.sign_out_command}” in a
-            terminal.
-          </p>
+          {second ? (
+            <p className="text-muted">
+              This account has its own sign-in folder on this PC. Removing it signs the account out
+              and deletes that folder. Your first account stays as it is.
+            </p>
+          ) : (
+            <p className="text-muted">
+              Removing it here does not sign you out. For that, type “{plan.sign_out_command}” in a
+              terminal.
+            </p>
+          )}
+          {plan.can_add_second && <AddSecond plan={plan} busy={busy} change={change} />}
         </>
       ) : (
         <form

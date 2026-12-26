@@ -264,7 +264,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/agent/plans/{name}": {
+    "/agent/plans/{account}": {
         parameters: {
             query?: never;
             header?: never;
@@ -276,15 +276,16 @@ export interface paths {
         post?: never;
         /**
          * Disconnect Own Plan
-         * @description Forgets the program. The company's own sign-in stays until the owner signs out there.
+         * @description Forgets the program. The first account's sign-in stays until the owner signs out there; a
+         *     second account is signed out and its folder is deleted.
          */
-        delete: operations["disconnect_own_plan_agent_plans__name__delete"];
+        delete: operations["disconnect_own_plan_agent_plans__account__delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/agent/plans/{name}/connect": {
+    "/agent/plans/{account}/connect": {
         parameters: {
             query?: never;
             header?: never;
@@ -297,14 +298,14 @@ export interface paths {
          * Connect Own Plan
          * @description Also checks again. Starts the chosen program twice: for its version and its sign-in state.
          */
-        post: operations["connect_own_plan_agent_plans__name__connect_post"];
+        post: operations["connect_own_plan_agent_plans__account__connect_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/agent/plans/{name}/model": {
+    "/agent/plans/{account}/model": {
         parameters: {
             query?: never;
             header?: never;
@@ -313,7 +314,7 @@ export interface paths {
         };
         get?: never;
         /** Choose Own Plan Model */
-        put: operations["choose_own_plan_model_agent_plans__name__model_put"];
+        put: operations["choose_own_plan_model_agent_plans__account__model_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -321,7 +322,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/agent/plans/{name}/sign-in": {
+    "/agent/plans/{account}/sign-in": {
         parameters: {
             query?: never;
             header?: never;
@@ -331,7 +332,27 @@ export interface paths {
         get?: never;
         put?: never;
         /** Open Own Plan Sign In */
-        post: operations["open_own_plan_sign_in_agent_plans__name__sign_in_post"];
+        post: operations["open_own_plan_sign_in_agent_plans__account__sign_in_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/plans/{name}/second": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Second Account
+         * @description Makes an empty sign-in folder for a second account. The owner signs in there afterwards.
+         */
+        post: operations["add_second_account_agent_plans__name__second_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8979,7 +9000,7 @@ export interface components {
              * @default off
              * @enum {string}
              */
-            engine: "off" | "local" | "router" | "omniroute" | "gemini" | "claude" | "chatgpt";
+            engine: "off" | "local" | "router" | "omniroute" | "gemini" | "claude" | "chatgpt" | "claude-2" | "chatgpt-2";
             /**
              * Evening Time
              * @default 20:30
@@ -9021,9 +9042,9 @@ export interface components {
             log: components["schemas"]["AgentLogOut"][];
             /**
              * Own Plans
-             * @description Whether this computer may use the owner's own AI plans
+             * @description The owner's own AI plans; empty unless this computer has them switched on
              */
-            own_plans: boolean;
+            own_plans: components["schemas"]["OwnPlanChoice"][];
             /** Paused Until */
             paused_until: string | null;
             /** Pending */
@@ -10958,7 +10979,7 @@ export interface components {
              * @default off
              * @enum {string}
              */
-            engine: "off" | "local" | "router" | "omniroute" | "gemini" | "claude" | "chatgpt";
+            engine: "off" | "local" | "router" | "omniroute" | "gemini" | "claude" | "chatgpt" | "claude-2" | "chatgpt-2";
         };
         /** ConfirmAction */
         ConfirmAction: {
@@ -16218,8 +16239,20 @@ export interface components {
             /** Normal Plan */
             normal_plan: boolean;
         };
+        /** OwnPlanChoice */
+        OwnPlanChoice: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "claude" | "claude-2" | "chatgpt" | "chatgpt-2";
+            /** Label */
+            label: string;
+        };
         /** OwnPlanOut */
         OwnPlanOut: {
+            /** Can Add Second */
+            can_add_second: boolean;
             /** Checked At */
             checked_at: string | null;
             /** Company */
@@ -16233,7 +16266,7 @@ export interface components {
              * Id
              * @enum {string}
              */
-            id: "claude" | "chatgpt";
+            id: "claude" | "claude-2" | "chatgpt" | "chatgpt-2";
             /** Install Page */
             install_page: string;
             /**
@@ -16243,6 +16276,11 @@ export interface components {
             login: "plan" | "billed" | "out" | "unknown";
             /** Model */
             model: string | null;
+            /**
+             * Name
+             * @description The owner's name for a second account; null for the first
+             */
+            name: string | null;
             /**
              * Path
              * @description The program the owner chose
@@ -17267,7 +17305,7 @@ export interface components {
              * @default off
              * @enum {string}
              */
-            engine: "off" | "local" | "router" | "omniroute" | "gemini" | "claude" | "chatgpt";
+            engine: "off" | "local" | "router" | "omniroute" | "gemini" | "claude" | "chatgpt" | "claude-2" | "chatgpt-2";
             /**
              * Evening Time
              * @default 20:30
@@ -19441,6 +19479,14 @@ export interface components {
              * @enum {string}
              */
             status: "verified-edition" | "pending-check";
+        };
+        /** SecondAccountIn */
+        SecondAccountIn: {
+            /**
+             * Name
+             * @description The owner's own name for it
+             */
+            name: string;
         };
         /** SecretIn */
         SecretIn: {
@@ -21650,6 +21696,11 @@ export interface components {
         UpgradesView: {
             /** Available */
             available: boolean;
+            /**
+             * Builder
+             * @description OpenCode, or the company plan that writes the mod
+             */
+            builder: string;
             /** Busy */
             busy: boolean;
             config: components["schemas"]["Config"];
@@ -23560,12 +23611,12 @@ export interface operations {
             };
         };
     };
-    disconnect_own_plan_agent_plans__name__delete: {
+    disconnect_own_plan_agent_plans__account__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                name: "claude" | "chatgpt";
+                account: "claude" | "claude-2" | "chatgpt" | "chatgpt-2";
             };
             cookie?: never;
         };
@@ -23591,12 +23642,12 @@ export interface operations {
             };
         };
     };
-    connect_own_plan_agent_plans__name__connect_post: {
+    connect_own_plan_agent_plans__account__connect_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                name: "claude" | "chatgpt";
+                account: "claude" | "claude-2" | "chatgpt" | "chatgpt-2";
             };
             cookie?: never;
         };
@@ -23626,12 +23677,12 @@ export interface operations {
             };
         };
     };
-    choose_own_plan_model_agent_plans__name__model_put: {
+    choose_own_plan_model_agent_plans__account__model_put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                name: "claude" | "chatgpt";
+                account: "claude" | "claude-2" | "chatgpt" | "chatgpt-2";
             };
             cookie?: never;
         };
@@ -23661,12 +23712,12 @@ export interface operations {
             };
         };
     };
-    open_own_plan_sign_in_agent_plans__name__sign_in_post: {
+    open_own_plan_sign_in_agent_plans__account__sign_in_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                name: "claude" | "chatgpt";
+                account: "claude" | "claude-2" | "chatgpt" | "chatgpt-2";
             };
             cookie?: never;
         };
@@ -23679,6 +23730,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OwnPlanSignInOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_second_account_agent_plans__name__second_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: "claude" | "chatgpt";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecondAccountIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnPlansOut"];
                 };
             };
             /** @description Validation Error */

@@ -8,10 +8,13 @@ from pathlib import Path
 
 name, home, args = sys.argv[1], Path(sys.argv[2]), sys.argv[3:]
 plan = json.loads((home / "plan.json").read_text("utf-8"))
-login = plan.get("login", "plan")
+# A second account has its own folder; signing in there leaves a file, as the real programs do.
+own = os.environ.get("CLAUDE_CONFIG_DIR" if name == "claude" else "CODEX_HOME")
+mark = Path(own) / "signed-in" if own else None
+login = plan.get("login", "plan") if mark is None or mark.exists() else "out"
 out = sys.stdout
 with (home / "started.txt").open("a", encoding="utf-8") as log:
-    log.write(json.dumps({"args": args, "cwd": os.getcwd(), "env": sorted(os.environ)}) + "\n")
+    log.write(json.dumps({"args": args, "cwd": os.getcwd(), "env": sorted(os.environ), "own": own}) + "\n")
 
 
 def say(event):
@@ -21,6 +24,13 @@ def say(event):
 
 if args == ["--version"]:
     print(f"{name} 9.8.7 (fake)")
+    sys.exit(0)
+if args in (["auth", "login"], ["login"]):
+    mark.write_text("synthetic")
+    sys.exit(0)
+if args in (["auth", "logout"], ["logout"]):
+    if mark is not None:
+        mark.unlink(missing_ok=True)
     sys.exit(0)
 if name == "claude" and args == ["auth", "status"]:
     methods = {"plan": "claude.ai", "billed": "api_key", "out": "none"}
@@ -43,7 +53,12 @@ if args[-2:] == ["features", "list"]:
 
 asked = sys.stdin.buffer.read().decode("utf-8")
 rules = Path("rules.txt")
-seen = {"args": args, "stdin": asked, "rules": rules.read_text("utf-8") if rules.exists() else None}
+seen = {
+    "args": args,
+    "own": own,
+    "stdin": asked,
+    "rules": rules.read_text("utf-8") if rules.exists() else None,
+}
 seen["files"] = sorted(p.name for p in Path(".").iterdir())
 (home / "asked.jsonl").open("a", encoding="utf-8").write(json.dumps(seen) + "\n")
 replies = plan["replies"]
@@ -53,6 +68,8 @@ if plan.get("hang"):
     (home / "hanging").touch()
     time.sleep(60)
 fail, tool = plan.get("fail"), plan.get("tool")
+if fail and plan.get("fail_only") == "first" and own:
+    fail = None
 if name == "claude":
     say(
         {
