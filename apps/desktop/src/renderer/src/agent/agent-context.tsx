@@ -26,6 +26,8 @@ type NewLine =
   { from: 'owner'; text: string; files?: ChatFile[] } | { from: 'agent'; turn: AgentTurn }
 
 const TICK_MS = 60_000
+/** How long a suggestion that nobody answered stays before another may replace it. */
+const KEEP_WAKE_MS = 30 * 60_000
 /** Saving often comes in bursts; one check after it is enough. */
 const CHECK_MS = 300
 
@@ -58,7 +60,8 @@ type AgentApi = {
   deleteChat: (id: string) => Promise<boolean>
   attach: (file: File) => Promise<boolean>
   detach: (file: ChatFile) => Promise<boolean>
-  dismissWake: () => void
+  /** Takes the suggestion down, and tells the assistant whether it was of use. */
+  dismissWake: (used?: boolean) => void
 }
 
 const nothing = async (): Promise<boolean> => false
@@ -123,6 +126,20 @@ const base64Of = (file: File): Promise<string> =>
 const screenOf = (path: string): ScreenId | null =>
   SCREENS.find((id) => path === `/${id}` || path.startsWith(`/${id}/`)) ?? null
 
+/** The card is already up; a slow or silent AI only means that it stays without a tip. */
+async function addTip(
+  wake: AgentWake,
+  setWake: React.Dispatch<React.SetStateAction<AgentWake | null>>
+): Promise<void> {
+  try {
+    const path = `/agent/wake/tip?reason=${encodeURIComponent(wake.reason)}`
+    const { text } = await api<{ text: string | null }>('POST', path)
+    if (text) setWake((now) => (now === wake ? { ...wake, ai_text: text } : now))
+  } catch {
+    // No tip, the suggestion stands on its own.
+  }
+}
+
 export function AgentProvider({ children }: { children: React.ReactNode }): React.JSX.Element {
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -157,7 +174,11 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
     return {
       screen,
       timer: now.state.status,
-      timer_kind: now.state.status === 'idle' ? null : now.state.kind
+      timer_kind: now.state.status === 'idle' ? null : now.state.kind,
+      ...(now.state.status === 'expired' &&
+        now.state.endedAt !== undefined && {
+          timer_ended_at: new Date(now.state.endedAt).toISOString()
+        })
     }
   }, [])
 
@@ -480,13 +501,25 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
     })
   }, [newChat, privacyRevision, readChat])
 
-  const tick = useCallback(
+  /** The suggestion on screen and since when, known before React has drawn it. */
+  const up = useRef<{ wake: AgentWake; since: number } | null>(null)
+  useEffect(() => {
+    if (up.current && up.current.wake.reason !== wake?.reason) up.current = null
+  }, [wake])
+  const lastTick = useRef<Promise<void>>(Promise.resolve())
+
+  const askForWake = useCallback(
     async (event: WakeEvent): Promise<void> => {
-      if (working.current) return
+      const shown = up.current
+      // An unanswered suggestion is not pushed away by the next one, except by the break after a block.
+      const breakNow = event === 'focus_finished' && !shown?.wake.reason.startsWith('break:')
+      if (shown && !breakNow && Date.now() - shown.since < KEEP_WAKE_MS) return
       try {
         const found = await api<AgentWake | null>('POST', '/agent/tick', { event, ui: ui() })
         if (!found) return
+        up.current = { wake: found, since: Date.now() }
         setWake(found)
+        if (found.tip) void addTip(found, setWake)
         settled(found.steps ?? [])
         await refresh()
       } catch {
@@ -494,6 +527,12 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
       }
     },
     [refresh, settled, ui]
+  )
+  /** One check at a time: two answers together would show only the later one. */
+  const tick = useCallback(
+    (event: WakeEvent): Promise<void> =>
+      (lastTick.current = lastTick.current.then(() => askForWake(event))),
+    [askForWake]
   )
 
   useEffect(() => {
@@ -586,7 +625,13 @@ export function AgentProvider({ children }: { children: React.ReactNode }): Reac
       deleteChat,
       attach,
       detach,
-      dismissWake: () => setWake(null)
+      dismissWake: (used = false) => {
+        setWake(null)
+        if (!wake) return
+        void api<AgentState>('POST', '/agent/wake/answer', { reason: wake.reason, used })
+          .then(setState)
+          .catch(() => undefined) // not counting one answer is harmless
+      }
     }),
     [
       state,

@@ -18,9 +18,13 @@ from jarvis.db.migrate import transaction
 CONFIG_KEY = "agent_control_v1"
 RUNTIME_KEY = "agent_runtime_v1"
 LOG_KEY = "agent_log_v1"
+QUIET_KEY = "agent_quiet_v1"
 MAX_LOG = 200
+QUIET_AFTER = 3  # dismissals in a row
+QUIET_FOR = timedelta(days=14)
 
 EngineName = Literal["off", "local", "router", "omniroute", "gemini"]
+Language = Literal["hinglish", "en"]
 Origin = Literal["owner", "agent", "proactive"]
 Status = Literal["done", "waiting", "refused", "failed", "rejected", "undone"]
 
@@ -39,6 +43,8 @@ class Preferences(BaseModel):
     plan_time: str = Field(default="07:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     evening_time: str = Field(default="20:30", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     daily_hours: int = Field(default=4, ge=1, le=16)
+    daily_wakes: int = Field(default=3, ge=1, le=10)
+    language: Language = "hinglish"
 
 
 class Config(Preferences):
@@ -53,6 +59,14 @@ class Runtime(BaseModel):
     day: str = ""
     calls: int = 0
     wakes: list[str] = Field(default_factory=list)
+
+
+class Quiet(BaseModel):
+    """How the owner answers one kind of suggestion: dismissals in a row, and silence after three."""
+
+    model_config = ConfigDict(extra="forbid")
+    dismissed: int = Field(default=0, ge=0)
+    until: AwareDatetime | None = None
 
 
 class LogEntry(BaseModel):
@@ -153,13 +167,51 @@ def take_call(conn: sqlite3.Connection, now: datetime) -> bool:
         return True
 
 
+def kind_of(reason: str) -> str:
+    return reason.partition(":")[0]
+
+
 def claim_wake(conn: sqlite3.Connection, now: datetime, reason: str, limit: int) -> bool:
+    """Once per reason. A break belongs to a block the owner started, so it is outside the daily number."""
     with transaction(conn):
         used = runtime(conn, now)
-        if reason in used.wakes or len(used.wakes) >= limit:
+        counted = sum(kind_of(r) != "break" for r in used.wakes)
+        if reason in used.wakes or (kind_of(reason) != "break" and counted >= limit):
             return False
         _put(conn, RUNTIME_KEY, used.model_copy(update={"wakes": [*used.wakes, reason]}).model_dump_json())
         return True
+
+
+def _quiet(conn: sqlite3.Connection) -> dict[str, Quiet]:
+    try:
+        saved = json.loads(_read(conn, QUIET_KEY) or "{}")
+        return {str(kind): Quiet.model_validate(value) for kind, value in saved.items()}
+    except (ValidationError, ValueError, TypeError, AttributeError):
+        return {}  # damage must not silence anything
+
+
+def _put_quiet(conn: sqlite3.Connection, quiet: dict[str, Quiet]) -> None:
+    _put(conn, QUIET_KEY, json.dumps({k: v.model_dump(mode="json") for k, v in quiet.items()}))
+
+
+def silenced(conn: sqlite3.Connection, now: datetime) -> dict[str, datetime]:
+    return {k: v.until for k, v in _quiet(conn).items() if v.until is not None and v.until > now}
+
+
+def answer_wake(conn: sqlite3.Connection, now: datetime, kind: str, used: bool) -> None:
+    with transaction(conn):
+        quiet = _quiet(conn)
+        count = 0 if used else quiet.get(kind, Quiet()).dismissed + 1
+        until = now + QUIET_FOR if count >= QUIET_AFTER else None
+        quiet[kind] = Quiet(dismissed=0 if until else count, until=until)
+        _put_quiet(conn, quiet)
+
+
+def bring_back(conn: sqlite3.Connection, kind: str) -> None:
+    with transaction(conn):
+        quiet = _quiet(conn)
+        if quiet.pop(kind, None) is not None:
+            _put_quiet(conn, quiet)
 
 
 def log(conn: sqlite3.Connection) -> list[LogEntry]:
@@ -194,7 +246,7 @@ def amend(conn: sqlite3.Connection, entry_id: str, **changes) -> LogEntry | None
 
 
 def clear_log(conn: sqlite3.Connection) -> None:
-    conn.execute("delete from setting where key=?", (LOG_KEY,))
+    conn.execute("delete from setting where key in (?,?)", (LOG_KEY, QUIET_KEY))
 
 
 def forget_undo(conn: sqlite3.Connection) -> None:
