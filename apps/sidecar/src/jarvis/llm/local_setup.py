@@ -18,6 +18,8 @@ PROVIDER = "owner-local"
 LOCAL_ONLY_TASKS = frozenset({"tag_chunk", "mains_feedback"})
 DEFAULT_ENDPOINT = "http://127.0.0.1:11434/v1"
 TAG = re.compile(r"[A-Za-z0-9][A-Za-z0-9_/.:@-]{0,127}")
+# Ollama forwards these to its own servers, although they are asked at the local address.
+HOSTED_TAG = re.compile(r":(?:[^:/]*-)?cloud$", re.IGNORECASE)
 
 
 class LocalSetupIn(BaseModel):
@@ -41,6 +43,8 @@ class LocalSetupIn(BaseModel):
     def verify_model(cls, value: str) -> str:
         if not TAG.fullmatch(value):
             raise ValueError("enter the installed model's exact tag")
+        if HOSTED_TAG.search(value):
+            raise ValueError("that is an Ollama cloud model, which does not run on this computer")
         return value
 
 
