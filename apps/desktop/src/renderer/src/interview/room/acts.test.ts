@@ -51,6 +51,14 @@ describe('small acts', () => {
     expect(notes).toBeGreaterThan(other)
   })
 
+  it('come soon after a while in which nobody could', () => {
+    let free = false
+    const acting = new Acting(ACTS, () => 0.9)
+    for (let now = 0; now < 30; now += 0.1) expect(acting.pick(now, null, () => free)).toBeNull()
+    free = true
+    expect(acting.pick(31.1, null, () => free)).not.toBeNull()
+  })
+
   it('leave out members the camera does not show', () => {
     expect(
       run(

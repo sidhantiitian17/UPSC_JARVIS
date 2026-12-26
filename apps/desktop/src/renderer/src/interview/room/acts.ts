@@ -31,7 +31,7 @@ export class Acting<A extends Act> {
       (a) => a.member !== speaker && a.member !== this.last?.member && inView(a.member)
     )
     if (!free.length) {
-      this.rest(now)
+      this.nextAt = now + 1 // it is time for one, so not a whole wait again
       return null
     }
     const weights = free.map((a) => (a.writes && !speaker ? 3 : 1))

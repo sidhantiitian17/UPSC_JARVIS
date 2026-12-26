@@ -45,6 +45,16 @@ try {
   const panel = page.getByRole('region', { name: 'Interview room' })
   await panel.waitFor()
 
+  // Remembers each clip that a member begins, to see that it really plays under the page's rules.
+  await page.evaluate(() => {
+    window.acts = []
+    const play = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = function () {
+      window.acts.push(this)
+      return play.call(this)
+    }
+  })
+
   // The sample room needs no server.
   await button('See the panel').click()
   const room = page.getByRole('dialog', { name: 'Interview room' })
@@ -52,6 +62,11 @@ try {
   assert(await moves(), 'the picture stands still')
   assert.equal(await room.getByText(/made by AI/).count(), inside3d ? 1 : 0, 'the wrong look')
   await shot('1-sample')
+  if (inside3d) {
+    const acts = () => window.acts.some((clip) => clip.currentTime > 1 && !clip.error)
+    await page.waitForFunction(acts, null, { timeout: 25000 })
+    await shot('1-small-act')
+  }
   await page.keyboard.press('Escape')
   await room.waitFor({ state: 'detached' })
   assert.throws(seen, 'the sample asked the server')
