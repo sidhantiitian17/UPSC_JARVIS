@@ -17,8 +17,8 @@ import { PRIVACY_MESSAGES } from './privacy'
 import { SETTINGS_MESSAGES } from './settings'
 import { SETTINGS_RESIDUAL_MESSAGES } from './settings-residual'
 import { STUDY_LOG_MESSAGES } from './study-log'
-import { WATCHED_OCR_MESSAGES } from './watched-ocr',
-import { TODAY_MESSAGES } from './today',
+import { WATCHED_OCR_MESSAGES } from './watched-ocr'
+import { TODAY_MESSAGES } from './today'
 import { SYLLABUS_MESSAGES } from './syllabus'
 
 /** Screen catalogues checked by the EN/HI parity test suite. */
