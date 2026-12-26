@@ -103,7 +103,7 @@ export function EssayCheck(): React.JSX.Element {
       <div>
         <h2 className="text-xl font-semibold">Check a written essay</h2>
         <p className="mt-1 text-sm text-muted">
-          Checking saves the essay on this PC until you delete it. The checks need no AI.
+          This saves the essay on this PC until you delete it. The checks need no AI.
         </p>
       </div>
       <form className="flex flex-col gap-3" onSubmit={check}>
@@ -135,7 +135,7 @@ export function EssayCheck(): React.JSX.Element {
         </p>
         <div className="flex flex-wrap gap-2">
           <Button type="submit" variant="primary" disabled={busy}>
-            Check essay
+            Save and check essay
           </Button>
           <Button type="button" disabled={busy} onClick={() => void loadWritten()}>
             Use an essay from a finished paper
@@ -174,7 +174,8 @@ export function EssayCheck(): React.JSX.Element {
           <h3 className="text-lg font-semibold wrap-anywhere">{open.prompt}</h3>
           {changed && (
             <p role="status" className="text-sm">
-              You changed the text above. Press “Check essay” to check the new version.
+              You changed the text above. Press “Save and check essay” to save and check the new
+              version.
             </p>
           )}
           <EvaluationRunner
