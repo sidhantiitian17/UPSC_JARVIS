@@ -3,7 +3,7 @@ import {
   bounds,
   focusCSS,
   isolatedSession,
-  onEscape,
+  onFocusKeys,
   shorts,
   shortsEnabled,
   youtube
@@ -132,7 +132,13 @@ const start: MainExtension = ({ handle, send }) => {
         page.once('destroyed', () => paused.delete(id))
       }
       page.setWindowOpenHandler(() => ({ action: 'deny' }))
-      onEscape(page, () => send(window, 'escape'))
+      onFocusKeys(
+        page,
+        () => send(window, 'escape'),
+        () => {
+          if (views.get(window) === view) send(window, 'fullscreen-toggle')
+        }
+      )
       page.on('will-frame-navigate', (event) => {
         if (!allowed(event.url) || (!free(page.id) && shorts(event.url) && !shortsEnabled()))
           event.preventDefault()

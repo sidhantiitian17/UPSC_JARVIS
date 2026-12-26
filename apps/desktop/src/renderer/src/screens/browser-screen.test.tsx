@@ -1,8 +1,24 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { BrowserScreen } from './browser-screen'
+import { LocaleProvider } from '../i18n/locale-context'
+
+const flags = vi.hoisted(() => ({ gateLocked: false, timerExpired: false }))
+vi.mock('../gate/gate-host', async (load) => {
+  const actual = await load<typeof import('../gate/gate-host')>()
+  return { ...actual, useGate: () => ({ ...actual.useGate(), annotationsLocked: flags.gateLocked }) }
+})
+vi.mock('../timer/timer-context', async (load) => {
+  const actual = await load<typeof import('../timer/timer-context')>()
+  return { ...actual, useTimer: () => {
+    const timer = actual.useTimer()
+    return flags.timerExpired ? { ...timer, state: { status: 'expired', kind: 'break', totalMs: 1000, focusedMs: 0 } } : timer
+  } }
+})
 
 afterEach(() => {
+  flags.gateLocked = false
+  flags.timerExpired = false
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   Reflect.deleteProperty(document, 'elementFromPoint')
@@ -16,14 +32,16 @@ async function openPage(): Promise<{
   open: ReturnType<typeof vi.fn>
   resize: ReturnType<typeof vi.fn>
   /** Escape inside the page, and a Shorts link in it. */
-  page: { escape: () => void; shorts: () => void }
+  page: { escape: () => void; shorts: () => void; f11: () => void }
+  refresh: (locale?: 'en' | 'hi') => void
+  close: ReturnType<typeof vi.fn>
   unmount: () => void
   cover: (at: (x: number, y: number) => Element | null) => void
 }> {
   const resize = vi.fn().mockResolvedValue(undefined)
   const open = vi.fn().mockResolvedValue({ kind: 'opened' })
-  const close = async (): Promise<void> => undefined
-  const page = { escape: (): void => undefined, shorts: (): void => undefined }
+  const close = vi.fn().mockResolvedValue(undefined)
+  const page = { escape: (): void => undefined, shorts: (): void => undefined, f11: (): void => undefined }
   const onShorts = (tell: () => void): (() => void) => {
     page.shorts = tell
     return () => undefined
@@ -32,12 +50,16 @@ async function openPage(): Promise<{
     page.escape = tell
     return () => (page.escape = () => undefined)
   }
+  const onFullscreenToggle = (tell: () => void): (() => void) => {
+    page.f11 = tell
+    return () => (page.f11 = () => undefined)
+  }
   const breakTime = async (): Promise<{ remaining: number; cooldown: number }> => ({
     remaining: 0,
     cooldown: 0
   })
   vi.stubGlobal('jarvis', {
-    ext: { 'focus-browser': { open, resize, close, onShorts, onEscape, breakTime } }
+    ext: { 'focus-browser': { open, resize, close, onShorts, onEscape, onFullscreenToggle, breakTime } }
   })
   vi.stubGlobal('innerWidth', 1000)
   vi.stubGlobal('innerHeight', 800)
@@ -47,14 +69,17 @@ async function openPage(): Promise<{
     configurable: true,
     value: (x: number, y: number) => hit(x, y)
   })
-  const { unmount } = render(<BrowserScreen />)
+  const pageView = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}><BrowserScreen /></LocaleProvider>
+  )
+  const { unmount, rerender } = render(pageView('en'))
   fireEvent.change(screen.getByLabelText('Study URL'), { target: { value: 'https://upsc.gov.in' } })
   fireEvent.click(screen.getByRole('button', { name: 'Open' }))
   await screen.findByText('Page opened')
   await waitFor(() =>
     expect(resize).toHaveBeenLastCalledWith({ x: 100, y: 200, width: 800, height: 500 })
   )
-  return { open, resize, page, unmount, cover: (at) => (hit = at) }
+  return { open, resize, page, close, unmount, refresh: (locale = 'en') => rerender(pageView(locale)), cover: (at) => (hit = at) }
 }
 
 it('hides the page while a gate or dialog covers it and shows it again after', async () => {
@@ -153,4 +178,67 @@ it('shows an open lecture in full screen', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Full screen' }))
   expect(screen.getByTestId('player-pane')).toHaveClass('fixed')
   expect(wayBack()).toBeInTheDocument()
+})
+
+
+it('toggles only the open pane on app or guest F11 and ignores held-key repeats', async () => {
+  const { open, page } = await openPage()
+  const pane = screen.getByTestId('page-pane')
+  fireEvent.keyDown(window, { key: 'F11' })
+  expect(pane).toHaveClass('fixed')
+  fireEvent.keyDown(window, { key: 'F11', repeat: true })
+  expect(pane).toHaveClass('fixed')
+  act(() => page.f11())
+  expect(pane).not.toHaveClass('fixed')
+  act(() => page.f11())
+  expect(pane).toHaveClass('fixed')
+  fireEvent.keyDown(window, { key: 'F11' })
+  expect(pane).not.toHaveClass('fixed')
+  expect(open).toHaveBeenCalledTimes(1)
+})
+
+it('exits and refuses fullscreen when a gate locks the background or a break expires', async () => {
+  const { open, page, refresh } = await openPage()
+  const pane = screen.getByTestId('page-pane')
+  fireEvent.click(screen.getByRole('button', { name: 'Full screen' }))
+  flags.gateLocked = true
+  refresh()
+  expect(pane).not.toHaveClass('fixed')
+  expect(wayBack()).toBeNull()
+  fireEvent.keyDown(window, { key: 'F11' })
+  act(() => page.f11())
+  expect(pane).not.toHaveClass('fixed')
+  flags.gateLocked = false
+  refresh()
+  fireEvent.keyDown(window, { key: 'F11' })
+  expect(pane).toHaveClass('fixed')
+  flags.timerExpired = true
+  refresh()
+  expect(pane).not.toHaveClass('fixed')
+  expect(wayBack()).toBeNull()
+  fireEvent.keyDown(window, { key: 'F11' })
+  expect(pane).not.toHaveClass('fixed')
+  expect(screen.getByTestId('page-pane')).toBe(pane)
+  expect(open).toHaveBeenCalledTimes(1)
+})
+
+
+it('keeps the full pane and URL across EN–HI–EN without reopening or closing', async () => {
+  const { open, close, refresh } = await openPage()
+  const pane = screen.getByTestId('page-pane')
+  fireEvent.click(screen.getByRole('button', { name: 'Full screen' }))
+  expect(pane).toHaveClass('fixed')
+  const closes = close.mock.calls.length
+  refresh('hi')
+  expect(screen.getByRole('region', { name: 'पूर्ण स्क्रीन' })).toHaveTextContent('https://upsc.gov.in')
+  expect(screen.getByRole('button', { name: 'पूर्ण स्क्रीन से बाहर (Esc)' })).toBeVisible()
+  expect(screen.getByLabelText('अध्ययन URL')).toHaveValue('https://upsc.gov.in')
+  expect(screen.getByTestId('page-pane')).toBe(pane)
+  expect(pane).toHaveClass('fixed')
+  refresh('en')
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(wayBack()).toBeNull()
+  expect(pane).not.toHaveClass('fixed')
+  expect(open).toHaveBeenCalledTimes(1)
+  expect(close).toHaveBeenCalledTimes(closes)
 })

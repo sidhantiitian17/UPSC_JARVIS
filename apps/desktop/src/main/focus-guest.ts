@@ -51,10 +51,18 @@ export function shorts(value: string): boolean {
   }
 }
 
-/** The page has the keyboard, so the app hears of Escape only from here. The page still gets it. */
-export function onEscape(page: Electron.WebContents, tell: () => void): void {
-  page.on('before-input-event', (_event, input) => {
-    if (input.type === 'keyDown' && input.key === 'Escape') tell()
+/** Guest keyboard controls. Escape still reaches the page; F11 is exclusively the app's pane toggle. */
+export function onFocusKeys(
+  page: Electron.WebContents,
+  escape: () => void,
+  toggle: () => void
+): void {
+  page.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return
+    if (input.key === 'Escape') escape()
+    if (input.key !== 'F11') return
+    event.preventDefault()
+    if (!input.isAutoRepeat) toggle()
   })
 }
 

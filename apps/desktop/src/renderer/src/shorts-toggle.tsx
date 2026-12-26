@@ -1,3 +1,4 @@
+import { useBrowserCopy } from './i18n/screens/browser-lecture'
 import { useEffect, useState } from 'react'
 
 export function ShortsToggle({
@@ -7,6 +8,7 @@ export function ShortsToggle({
   onChange?: () => void
   disabled?: boolean
 }): React.JSX.Element | null {
+  const t = useBrowserCopy()
   const api = window.jarvis?.ext?.player
   const [enabled, setEnabled] = useState(false)
   const [busy, setBusy] = useState(true)
@@ -44,7 +46,7 @@ export function ShortsToggle({
         />
         YouTube Shorts
       </label>
-      <span className="text-muted">{failed ? 'Settings unavailable' : enabled ? 'On' : 'Off'}</span>
+      <span className="text-muted">{failed ? t('shortsUnavailable') : enabled ? t('shortsOn') : t('shortsOff')}</span>
     </div>
   )
 }
