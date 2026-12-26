@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from jarvis.db.migrate import current_version
 from jarvis.guards.service import sleep_config
+from jarvis.interview.room import SECRET as INTERVIEW_ROOM_CODE
 from jarvis.lecture_search import SECRET_NAME as YOUTUBE_SEARCH_KEY
 from jarvis.lecture_search import valid_key as valid_youtube_key
 from jarvis.llm.client import AIUnavailable, AllProvidersFailed
@@ -159,6 +160,7 @@ def build_router(state: AppState) -> APIRouter:
         return {s.api_key_secret for s in state.configured_routing.providers.values() if s.api_key_secret} | {
             YOUTUBE_SEARCH_KEY,
             *TELEGRAM_SECRETS,
+            INTERVIEW_ROOM_CODE,
         }
 
     @router.get("/settings", response_model=SettingsOut)

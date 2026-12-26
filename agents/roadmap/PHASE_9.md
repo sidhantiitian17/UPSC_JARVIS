@@ -105,5 +105,18 @@ AI review separately. The shared answer review renders ContentScore v1 with evid
 independent of delivery. Editing or leaving detaches the review without deleting the saved copy.
 Verify with the interview profile and microphone Vitest suites.
 
+### WU-P09-480 — Panel room for a phone interview (ready-for-review)
+
+The owner's agent interviews by phone. Its server, built by others to docs/interview-room-protocol.md, tells the
+app who is asking and hands over the result. `interview/room.py` sends only the ticked profile lines, topics,
+choices, board and rubric, after a consent tied to the address, the lines and the data folder; it checks every
+answer against a schema and saves nothing without the owner's press. The room (`renderer interview/room`) is
+drawn in code on a canvas, needs no new package and no graphics card, and moves the lips to the words of the
+question, because the app never hears the call. A missing, unknown or late signal shows the panel listening.
+Spoken answers are rated with a note that a machine wrote them down, so a mishearing is not held against them.
+Migration 0042 takes its final number after PR 75. Verify with `pytest tests/test_interview_room.py`, the Vitest
+suites under `interview/room`, and after `electron-vite build` with `e2e/interview-room-smoke.mjs`.
+Open: the real server, a real call, Windows, and the Hindi text of this screen.
+
 ## Verification Strategy
 Per WU: spec/test first, scoped checks. Phase closeout: full verify plus the exit-gate evidence recorded in `agents/research/`.
