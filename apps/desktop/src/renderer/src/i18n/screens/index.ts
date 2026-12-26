@@ -1,6 +1,9 @@
 import type { ScreenCatalogue } from './types'
 import { CSAT_MESSAGES } from './csat'
 import { GATE_MESSAGES } from './gate'
+import { INTERVIEW_CORE_MESSAGES } from './interview-core'
+import { INTERVIEW_MEDIA_MESSAGES } from './interview-media'
+import { INTERVIEW_PROFILE_MESSAGES } from './interview-profile'
 import { LIBRARY_MESSAGES } from './library'
 import { MODS_MESSAGES } from './mods'
 import { OPINIONS_MESSAGES } from './opinions'
@@ -15,6 +18,9 @@ import { STUDY_LOG_MESSAGES } from './study-log'
 export const SCREEN_CATALOGUES: Record<string, ScreenCatalogue> = {
   csat: CSAT_MESSAGES,
   gate: GATE_MESSAGES,
+  'interview-core': INTERVIEW_CORE_MESSAGES,
+  'interview-media': INTERVIEW_MEDIA_MESSAGES,
+  'interview-profile': INTERVIEW_PROFILE_MESSAGES,
   library: LIBRARY_MESSAGES,
   mods: MODS_MESSAGES,
   opinions: OPINIONS_MESSAGES,

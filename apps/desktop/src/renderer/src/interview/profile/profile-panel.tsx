@@ -1,28 +1,36 @@
+import {
+  useInterviewProfileText,
+  type InterviewProfileKey
+} from '../../i18n/screens/interview-profile'
 import { useEffect, useState } from 'react'
 import type { components } from '@jarvis/shared'
 import { api, ApiError } from '../../api/client'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import { field } from './styles'
-import { useRun } from './use-run'
+import { InterviewUiError, useRun } from './use-run'
 
 type Schemas = components['schemas']
 type Profile = Schemas['InterviewProfileOut']
 type Questions = Schemas['LikelyQuestions']
 type Key = Schemas['LineQuestions']['field']
 const PATH = '/interview/profile'
-const ONE: [Key, string][] = [
-  ['state', 'Home state'],
-  ['district', 'Home district'],
-  ['graduation', 'Graduation subject']
+const ONE: [Key, InterviewProfileKey][] = [
+  ['state', 'homeState'],
+  ['district', 'homeDistrict'],
+  ['graduation', 'graduation']
 ]
-const MANY: [Key, string][] = [
-  ['work', 'Work experience'],
-  ['hobbies', 'Hobbies'],
-  ['services', 'Service preferences, first choice first'],
-  ['cadres', 'Cadre preferences, first choice first']
+const MANY: [Key, InterviewProfileKey][] = [
+  ['work', 'work'],
+  ['hobbies', 'hobbies'],
+  ['services', 'services'],
+  ['cadres', 'cadres']
 ]
-const LABELS = Object.fromEntries([...ONE, ...MANY]) as Record<Key, string>
+const LABELS = {
+  ...Object.fromEntries([...ONE, ...MANY]),
+  services: 'servicesShort',
+  cadres: 'cadresShort'
+} as Record<Key, InterviewProfileKey>
 type Form = Record<Key, string>
 const toForm = (p: Profile): Form =>
   Object.fromEntries(
@@ -48,11 +56,7 @@ async function save(form: Form): Promise<Profile> {
     return await api<Profile>('PUT', PATH, toBody(form))
   } catch (e) {
     if (!(e instanceof ApiError) || e.status !== 422) throw e
-    throw new ApiError(422, {
-      detail:
-        'Not saved. Use at most 8 lines of 160 characters each, and leave out web and email ' +
-        'addresses, phone numbers and identity numbers.'
-    })
+    throw new InterviewUiError('profileRefused')
   }
 }
 
@@ -61,13 +65,14 @@ export function ProfilePanel({
 }: {
   onPractise: (question: string) => void
 }): React.JSX.Element {
+  const txt = useInterviewProfileText()
   const [form, setForm] = useState<Form | null>(null)
   const [savedAt, setSavedAt] = useState<string | null>(null)
   const [questions, setQuestions] = useState<Questions | null>(null)
   const [sure, setSure] = useState(false)
   const [changed, setChanged] = useState(false)
-  const [message, setMessage] = useState('')
-  const { busy, error, run } = useRun()
+  const [message, setMessage] = useState<InterviewProfileKey | ''>('')
+  const { busy, localizedError: error, run } = useRun()
 
   useEffect(() => {
     void run(async (alive) => {
@@ -80,7 +85,7 @@ export function ProfilePanel({
     })
   }, [run])
 
-  const load = (work: () => Promise<Profile>, done: string): void => {
+  const load = (work: () => Promise<Profile>, done: InterviewProfileKey): void => {
     setSure(false)
     setMessage('')
     void run(async (alive) => {
@@ -100,13 +105,14 @@ export function ProfilePanel({
     setMessage('')
   }
   return (
-    <Card role="region" aria-label="Interview profile" className="flex flex-col gap-4">
+    <Card
+      role="region"
+      aria-label={txt('profileRegion')}
+      className="flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere]"
+    >
       <div>
-        <h2 className="text-xl font-semibold">My interview profile (DAF)</h2>
-        <p className="mt-1 text-sm text-muted">
-          Saved on this PC until you delete it. Leave out your name, address, phone and application
-          number.
-        </p>
+        <h2 className="text-xl font-semibold">{txt('profileHeading')}</h2>
+        <p className="mt-1 text-sm text-muted">{txt('profilePrivacy')}</p>
       </div>
       {form && (
         <form
@@ -114,12 +120,12 @@ export function ProfilePanel({
           autoComplete="off"
           onSubmit={(event) => {
             event.preventDefault()
-            load(() => save(form), 'Profile saved.')
+            load(() => save(form), 'profileSaved')
           }}
         >
           {ONE.map(([key, label]) => (
-            <label key={key} className="text-sm font-semibold">
-              {label}
+            <label key={key} className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">
+              {txt(label)}
               <input
                 className={field}
                 maxLength={80}
@@ -129,8 +135,8 @@ export function ProfilePanel({
             </label>
           ))}
           {MANY.map(([key, label]) => (
-            <label key={key} className="text-sm font-semibold">
-              {label} (one per line)
+            <label key={key} className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">
+              {txt(label)} {txt('oneLine')}
               <textarea
                 className={field}
                 rows={3}
@@ -141,7 +147,7 @@ export function ProfilePanel({
           ))}
           <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
             <Button type="submit" variant="primary" disabled={busy}>
-              Save profile
+              {txt('saveProfile')}
             </Button>
             {savedAt &&
               (sure ? (
@@ -153,16 +159,16 @@ export function ProfilePanel({
                       load(async () => {
                         await api('DELETE', PATH)
                         return api<Profile>('GET', PATH)
-                      }, 'Profile and its questions deleted.')
+                      }, 'profileDeleted')
                     }
                   >
-                    Yes, delete profile and its questions
+                    {txt('deleteProfileYes')}
                   </Button>
-                  <Button onClick={() => setSure(false)}>Keep profile</Button>
+                  <Button onClick={() => setSure(false)}>{txt('keepProfile')}</Button>
                 </>
               ) : (
                 <Button variant="ghost" disabled={busy} onClick={() => setSure(true)}>
-                  Delete profile
+                  {txt('deleteProfile')}
                 </Button>
               ))}
           </div>
@@ -170,20 +176,20 @@ export function ProfilePanel({
       )}
       {message && (
         <p role="status" className="text-sm">
-          {message}
+          {txt(message)}
         </p>
       )}
       {error && (
         <p role="alert" className="text-sm text-danger">
-          {error}
+          {'raw' in error ? error.raw : txt(error.key)}
         </p>
       )}
       {questions && questions.lines.length > 0 && (
-        <section aria-label="Likely questions" className="flex flex-col gap-3">
-          <h3 className="text-lg font-semibold">Questions on your profile</h3>
+        <section aria-label={txt('likelyQuestions')} className="flex flex-col gap-3">
+          <h3 className="text-lg font-semibold">{txt('profileQuestions')}</h3>
           <p className="text-sm text-muted">
-            These are {questions.label}. AI questions send only the profile lines above to the AI
-            you allowed in Settings. With study AI set to local, they stay on this PC.
+            {txt('theseAre')} {questions.label}
+            {txt('profileAiNote')}
           </p>
           <div>
             <Button
@@ -195,25 +201,28 @@ export function ProfilePanel({
                 })
               }
             >
-              Add AI questions
+              {txt('addAi')}
             </Button>
           </div>
-          {changed && <p className="text-sm">Save the profile to update its questions.</p>}
+          {changed && <p className="text-sm">{txt('saveUpdate')}</p>}
           {questions.note && <p className="text-sm">{questions.note}</p>}
           {questions.lines.map((group) => (
             <details key={`${group.field}:${group.line}`}>
               <summary className="cursor-pointer text-sm font-semibold wrap-anywhere">
-                {LABELS[group.field].split(',')[0]}: {group.line}
+                {txt(LABELS[group.field])}: {group.line}
               </summary>
               <ul className="mt-2 flex flex-col gap-2 text-sm">
                 {group.questions.map((q) => (
                   <li key={q.by + q.text} className="flex flex-wrap items-center gap-2">
                     <span className="min-w-0 flex-1 basis-64 wrap-anywhere">
                       {q.text}
-                      {q.by === 'ai' && <span className="text-muted"> (AI)</span>}
+                      {q.by === 'ai' && <span className="text-muted"> {txt('aiTag')}</span>}
                     </span>
-                    <Button aria-label={`Practise: ${q.text}`} onClick={() => onPractise(q.text)}>
-                      Practise
+                    <Button
+                      aria-label={txt('practiseAria', { question: q.text })}
+                      onClick={() => onPractise(q.text)}
+                    >
+                      {txt('practise')}
                     </Button>
                   </li>
                 ))}
