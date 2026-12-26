@@ -9,6 +9,7 @@ import {
 } from '../api/library-folder'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import { WatchedFolderOcr } from './watched-ocr'
 
 const POLL_MS = 4000
 const LABELS: Record<FolderImport['files'][number]['status'], string> = {
@@ -149,6 +150,7 @@ export function FolderImportCard({
           </ul>
         </details>
       )}
+      {data.folder && <WatchedFolderOcr key={String(data.enabled)} folder={data.folder} />}
     </Card>
   )
 }

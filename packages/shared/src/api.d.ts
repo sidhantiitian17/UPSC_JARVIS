@@ -2544,6 +2544,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/library/ingest/ocr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Watched Ocr Status */
+        get: operations["watched_ocr_status_library_ingest_ocr_get"];
+        /** Choose Watched Ocr */
+        put: operations["choose_watched_ocr_library_ingest_ocr_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/library/missing-files": {
         parameters: {
             query?: never;
@@ -20977,6 +20995,39 @@ export interface components {
              */
             open: boolean;
         };
+        /** WatchedOcrChoice */
+        WatchedOcrChoice: {
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled: boolean;
+            /**
+             * Languages
+             * @default eng
+             * @enum {string}
+             */
+            languages: "eng" | "hin" | "eng+hin";
+            /** Revision */
+            revision: string;
+        };
+        /** WatchedOcrSwitch */
+        WatchedOcrSwitch: {
+            /** Confirmed */
+            confirmed: boolean;
+            /** Enabled */
+            enabled: boolean;
+            /** Folder */
+            folder: string;
+            /**
+             * Languages
+             * @default eng
+             * @enum {string}
+             */
+            languages: "eng" | "hin" | "eng+hin";
+            /** Revision */
+            revision: string;
+        };
         /** WeakTopic */
         WeakTopic: {
             /** Headlines */
@@ -27736,6 +27787,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IngestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    watched_ocr_status_library_ingest_ocr_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchedOcrChoice"];
+                };
+            };
+        };
+    };
+    choose_watched_ocr_library_ingest_ocr_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchedOcrSwitch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchedOcrChoice"];
                 };
             };
             /** @description Validation Error */

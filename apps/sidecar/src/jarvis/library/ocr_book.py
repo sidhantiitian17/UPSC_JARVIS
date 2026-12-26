@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from pathlib import Path
 from typing import Literal
+from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -35,6 +37,7 @@ class Job(BaseModel):
     status: JobStatus
     languages: Languages = "eng"
     message: str | None = None
+    watched_grant: str | None = None
 
 
 class PageRecord(BaseModel):
@@ -401,6 +404,8 @@ def save_engine_path(conn: sqlite3.Connection, path: str | None) -> None:
 
 
 AUTO_KEY = "library_ocr_auto_v1"
+WATCHED_AUTO_KEY = "library_ingest_ocr_v1"
+_INITIAL_WATCH_REVISION = uuid4().hex
 
 
 class AutoOcr(BaseModel):
@@ -418,6 +423,78 @@ def auto_ocr(conn: sqlite3.Connection) -> AutoOcr:
 def save_auto_ocr(conn: sqlite3.Connection, value: AutoOcr) -> AutoOcr:
     _put(conn, AUTO_KEY, value)
     return value
+
+
+class WatchedOcrGrant(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    folder: str
+    languages: Languages
+    token: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+class WatchedOcrChoice(AutoOcr):
+    revision: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+class _WatchedOcrSetting(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    revision: str = Field(pattern=r"^[a-f0-9]{32}$")
+    grant: WatchedOcrGrant | None = None
+
+
+def _watched_setting(conn: sqlite3.Connection) -> _WatchedOcrSetting:
+    return _read(conn, WATCHED_AUTO_KEY, _WatchedOcrSetting) or _WatchedOcrSetting(
+        revision=_INITIAL_WATCH_REVISION
+    )
+
+
+def watched_folder(conn: sqlite3.Connection) -> str | None:
+    row = conn.execute("select value_json from setting where key='library_path'").fetchone()
+    try:
+        path = None if row is None else json.loads(row[0])
+    except ValueError:
+        return None
+    return path if isinstance(path, str) and Path(path).is_absolute() else None
+
+
+def watched_ocr(conn: sqlite3.Connection) -> WatchedOcrGrant | None:
+    grant = _watched_setting(conn).grant
+    return grant if grant is not None and grant.folder == watched_folder(conn) else None
+
+
+def watched_ocr_choice(conn: sqlite3.Connection) -> WatchedOcrChoice:
+    setting = _watched_setting(conn)
+    grant = setting.grant
+    if grant is not None and grant.folder == watched_folder(conn):
+        return WatchedOcrChoice(revision=setting.revision, enabled=True, languages=grant.languages)
+    return WatchedOcrChoice(revision=setting.revision)
+
+
+def save_watched_ocr(
+    conn: sqlite3.Connection, folder: str, enabled: bool, languages: Languages
+) -> WatchedOcrChoice:
+    current = watched_ocr(conn) if enabled else None
+    revision = uuid4().hex
+    if enabled and (current is None or current.languages != languages):
+        current = WatchedOcrGrant(folder=folder, languages=languages, token=uuid4().hex)
+    _put(conn, WATCHED_AUTO_KEY, _WatchedOcrSetting(revision=revision, grant=current))
+    return WatchedOcrChoice(
+        revision=revision, enabled=enabled, languages=current.languages if current else "eng"
+    )
+
+
+def clear_watched_ocr(conn: sqlite3.Connection) -> None:
+    # Retire outstanding confirmation with no path/consent carried in the resulting record.
+    _put(conn, WATCHED_AUTO_KEY, _WatchedOcrSetting(revision=uuid4().hex))
+
+
+def watched_pdf_allowed(grant: WatchedOcrGrant, path: str) -> bool:
+    """Telegram publishes into the reserved Telegram/ subtree. Never opt it in here."""
+    try:
+        parts = Path(path).relative_to(grant.folder).parts
+    except ValueError:
+        return False
+    return bool(parts) and ".." not in parts and not (len(parts) > 1 and parts[0].casefold() == "telegram")
 
 
 def page_records(conn: sqlite3.Connection, doc: dict) -> list[PageRecord | None]:
@@ -447,13 +524,12 @@ def page_records(conn: sqlite3.Connection, doc: dict) -> list[PageRecord | None]
 def pause_orphaned_jobs(conn: sqlite3.Connection) -> int:
     """Pause restored running jobs whose book is no longer in the library."""
     rows = conn.execute(
-        "select key from setting where key glob ? "
-        "and json_extract(value_json, '$.status') = 'running'",
+        "select key from setting where key glob ? and json_extract(value_json, '$.status') = 'running'",
         (JOB_PREFIX + "*",),
     ).fetchall()
     paused = 0
     for row in rows:
-        sha = row["key"][len(JOB_PREFIX):]
+        sha = row["key"][len(JOB_PREFIX) :]
         if conn.execute("select 1 from document where sha256=? and scanned=1", (sha,)).fetchone():
             continue
         job = get_job(conn, sha)

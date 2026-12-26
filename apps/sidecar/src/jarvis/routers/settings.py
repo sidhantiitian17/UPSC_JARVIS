@@ -14,6 +14,7 @@ from jarvis.db.migrate import current_version
 from jarvis.guards.service import sleep_config
 from jarvis.lecture_search import SECRET_NAME as YOUTUBE_SEARCH_KEY
 from jarvis.lecture_search import valid_key as valid_youtube_key
+from jarvis.library.ocr_book import clear_watched_ocr, watched_folder
 from jarvis.llm.client import AIUnavailable, AllProvidersFailed
 from jarvis.llm.local_setup import LocalSetupIn, LocalSetupOut, SetupConflict, SetupRevision
 from jarvis.llm.types import Message
@@ -201,7 +202,10 @@ def build_router(state: AppState) -> APIRouter:
                 folder = Path(value).expanduser()
                 if not folder.is_dir():
                     raise HTTPException(status_code=422, detail=f"{key}: folder does not exist")
-                _put(state, key, str(folder.resolve()))
+                chosen = str(folder.resolve())
+                if key == "library_path" and chosen != watched_folder(state.conn):
+                    clear_watched_ocr(state.conn)
+                _put(state, key, chosen)
             for key in (
                 "focus_minutes",
                 "break_minutes",
