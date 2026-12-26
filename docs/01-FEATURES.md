@@ -271,6 +271,7 @@
 | M2.10 | **Sociology optional ontology** (Paper I & II, thinkers + concepts) official syllabus se | ontology YAML + owner review | U | P2 | 🟡 | ✅ `sociology_grounded.py` + `datasets/syllabus/` |
 | M3.14 | **ActivityWatch-powered "aaj kahan time gaya"** weekly view | ActivityWatch sidecar | N | P3 | 🟡 | ⏳ Open PR #18 (`study-atlas`/day view) |
 | M4.11 | **Scanned PDF → searchable** automatic | OCRmyPDF + Tesseract | N | P7 | 🟡 | 🟡 `main/mains-ocr-pdf.ts` (PR #21 OCR) |
+| M4.12 | **Ek subject ki kai books**: ek book screen par, doosri ek click mein usi topic par; line par bookmark, doubt aur sawaal (owner ask, 2026-12-26; 166 ke alawa) | word match, AI sirf poochne par | U | P2 | 🟡 | 🟡 `reader/subject-books/` + `library/same_topic.py`, real books par test baaki (`docs/SAME-TOPIC.md`) |
 | M5.7 | **Vault dashboards** (coverage/due/streak) bina UI code | Obsidian Dataview | N | P2 | 🟢 | ✅ `vault/` + `vault_dashboard.py` |
 | M5.8 | **Mind-map per syllabus node** | markmap | N | P3 | 🟢 | ✅ |
 | M5.9 | **Personal FSRS parameters** | fsrs-optimizer | N | P10 | 🟡 | ⏳ Open PR #17 (`decisions-fsrs`) |

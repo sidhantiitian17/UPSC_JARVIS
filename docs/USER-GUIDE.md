@@ -72,6 +72,20 @@ Saari API keys **Electron `safeStorage`** (Windows DPAPI / OS keystore) ke throu
 
 ---
 
+### Ek subject ki kai books saath padhna
+
+1. **Study** mein **Books of a subject** par **Add a subject** dabao, naam likho aur us subject ki books chuno (zyada se zyada 12).
+2. Koi bhi ek book padho. Upar **Other books** mein baaki books ka page aur pehle shabd dikhte hain. Ek click mein wahi topic us book mein khulta hai. Screen par hamesha ek hi book rehti hai.
+3. Wapas aane par wahi lines dikhti hain jahan chhoda tha. Topic kai jagah ho to **Next place** agli jagah dikhata hai.
+4. Page par line chuno: **Bookmark**, **Doubt** ya **Ask**. Doubt tab tak khula rehta hai jab tak aap **Understood** na dabao. Sab lines Study mein **Lines to come back to** mein milti hain.
+5. **Ask what these books say** saari books ke points laata hai, book aur page ke saath.
+
+- **AI kab chalta hai:** sirf jab aap poochte ho, aur sirf wahi AI jo aapne Settings mein chuna hai. Topic dhoondhne mein AI ya internet nahi lagta. AI band ho to books ki wahi jagahen dikhti hain.
+- **Kab galat ho sakta hai:** khuli textbooks par 100 mein lagbhag 77 baar pehli koshish sahi rahi. App ko pakka na ho to "maybe" likhti hai, aur Hindi aur English book ke beech hamesha. Topic na mile to saaf likhti hai, aur sirf sabse paas ka page dikhane ko kehti hai. Phir bhi milte julte chapter par kabhi kabhi galat page pakka dikh sakta hai, isliye list mein us jagah ke pehle shabd dekho.
+- **Scanned book:** pehle uska OCR karo. Uski line par bookmark ya doubt abhi nahi lagta.
+
+---
+
 ## 4. YouTube Lecture Search Key
 
 Focus Browser mein lecture search (`apps/sidecar/src/jarvis/lecture_search.py`) ke liye ek optional YouTube API key use hoti hai:
