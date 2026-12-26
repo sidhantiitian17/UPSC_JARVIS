@@ -55,7 +55,8 @@ def seed_book(conn, lines=BOOK_LINES, studied=True, title="Indian Geography"):
     # A real PDF on disk whose digest is the indexed edition, so the trainer
     # can prove the cached lines still belong to the current native file.
     pdf = make_pdf([""] * 6 + ["\n".join(lines), f"{title} edition {_book_seq[0]}"])
-    path = Path(tempfile.mkdtemp()) / "geo.pdf"
+    # Resolved: a Windows temp folder can come as an 8.3 name, which the source check refuses.
+    path = Path(tempfile.mkdtemp()).resolve() / "geo.pdf"
     path.write_bytes(pdf)
     cur = conn.execute(
         "insert into document(sha256,path,title,kind,page_count,added_at) values (?,?,?,'pdf',8,'x')",

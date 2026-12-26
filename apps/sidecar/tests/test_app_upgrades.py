@@ -762,12 +762,14 @@ def test_local_mod_update_uses_exact_captured_old_package_during_furnish(app, mo
     inspected = []
 
     def changed_then_restored(job, room, **kwargs):
+        approved = old.read_bytes()
         old.write_text("synthetic conflicting content", encoding="utf-8")
         try:
             original(job, room, **kwargs)
             inspected.append((room / "mod" / "mod.js").read_text(encoding="utf-8"))
         finally:
-            old.write_text(CODE, encoding="utf-8")
+            # Byte for byte: write_text would turn LF into CRLF on Windows.
+            old.write_bytes(approved)
 
     monkeypatch.setattr(app.service, "_furnish", changed_then_restored)
     app.will({"write": mod_files("jarvis.start(() => 1)\n")}, strict_policy=True)
