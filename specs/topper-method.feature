@@ -31,7 +31,7 @@ Feature: A topper's answer method as the owner's own checklist
     And time stamps are found by code, not by the AI
 
   Scenario: The AI cannot answer
-    Given study AI is off, offline or fails
+    Given study AI is off, or no model that is allowed now answers
     Then the steps found without AI are shown with the reason
 
   Scenario: Instructions inside the text are only text

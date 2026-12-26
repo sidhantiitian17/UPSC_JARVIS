@@ -257,3 +257,4 @@ Append-only. One line per event. Never edit past entries.
 | 2026-12-25 | WU-P05-715 ready-for-review | Topper method: when the saved methods cannot load, the panel says so quietly (status, not alert), so it no longer speaks over the timed-answer panel above it. The clash was found by practice-panel.test.tsx. |
 | 2026-12-25 | WU-P05-716 ready-for-review | The Mains practice test now waits for the saved topper methods to load before it counts requests, so it still proves that the directive coach sends none. Product code is unchanged. |
 | 2026-12-26 | WU-P05-717 ready-for-review | Joined release 1; the answer method migration moved from 0039 to 0049 and the API files were rebuilt. |
+| 2026-12-26 | WU-P05-718 ready-for-review | Scenario wording: offline no longer means that no AI answers, because a model on this computer may. |
