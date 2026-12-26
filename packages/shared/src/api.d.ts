@@ -382,6 +382,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/competence/then-and-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Then And Now */
+        get: operations["get_then_and_now_competence_then_and_now_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/coverage/heatmap": {
         parameters: {
             query?: never;
@@ -13991,6 +14008,37 @@ export interface components {
              */
             text: string;
         };
+        /** KindThenAndNow */
+        KindThenAndNow: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "check" | "review" | "pyq";
+            /** Label */
+            label: string;
+            /** Note */
+            note: string;
+            now: components["schemas"]["RightOf"];
+            /** Seen Before */
+            seen_before: number;
+            then: components["schemas"]["RightOf"];
+            /**
+             * Then From
+             * Format: date
+             */
+            then_from: string;
+            /**
+             * Then To
+             * Format: date
+             */
+            then_to: string;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "better" | "lower" | "within_chance";
+        };
         /** LabAttempt */
         LabAttempt: {
             /** At */
@@ -18315,6 +18363,13 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** RightOf */
+        RightOf: {
+            /** Right */
+            right: number;
+            /** Total */
+            total: number;
+        };
         /**
          * Risk
          * @enum {string}
@@ -20582,6 +20637,32 @@ export interface components {
             /** Warning */
             warning: string;
         };
+        /** ThenAndNow */
+        ThenAndNow: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            counts: components["schemas"]["ThenAndNowCounts"];
+            /** Interpretation */
+            interpretation: string;
+            /** Topics */
+            topics: components["schemas"]["TopicThenAndNow"][];
+        };
+        /** ThenAndNowCounts */
+        ThenAndNowCounts: {
+            /** Better */
+            better: number;
+            /** Lower */
+            lower: number;
+            /** Thin */
+            thin: number;
+            /** Waiting */
+            waiting: number;
+            /** Within Chance */
+            within_chance: number;
+        };
         /** ThinkerTemplate */
         ThinkerTemplate: {
             /** Node Id */
@@ -20930,6 +21011,29 @@ export interface components {
             saved: components["schemas"]["ConfirmedTopicPlan"] | null;
             /** Saved Authority Matches */
             saved_authority_matches?: boolean | null;
+        };
+        /** TopicThenAndNow */
+        TopicThenAndNow: {
+            /** Day */
+            day: number;
+            headline: components["schemas"]["KindThenAndNow"] | null;
+            /** Missing */
+            missing: string[];
+            /** Node Id */
+            node_id: string;
+            /** Opens On */
+            opens_on: string | null;
+            /** Others */
+            others: components["schemas"]["KindThenAndNow"][];
+            /** Sentence */
+            sentence: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "better" | "lower" | "within_chance" | "waiting" | "thin";
+            /** Title */
+            title: string;
         };
         /** TopicTrend */
         TopicTrend: {
@@ -23288,6 +23392,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_then_and_now_competence_then_and_now_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThenAndNow"];
                 };
             };
         };

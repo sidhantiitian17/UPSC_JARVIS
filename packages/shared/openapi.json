@@ -14834,6 +14834,69 @@
         "title": "Keyword",
         "type": "object"
       },
+      "KindThenAndNow": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "check",
+              "review",
+              "pyq"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "now": {
+            "$ref": "#/components/schemas/RightOf"
+          },
+          "seen_before": {
+            "title": "Seen Before",
+            "type": "integer"
+          },
+          "then": {
+            "$ref": "#/components/schemas/RightOf"
+          },
+          "then_from": {
+            "format": "date",
+            "title": "Then From",
+            "type": "string"
+          },
+          "then_to": {
+            "format": "date",
+            "title": "Then To",
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "better",
+              "lower",
+              "within_chance"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "then_from",
+          "then_to",
+          "then",
+          "now",
+          "verdict",
+          "seen_before",
+          "note"
+        ],
+        "title": "KindThenAndNow",
+        "type": "object"
+      },
       "LabAttempt": {
         "additionalProperties": false,
         "properties": {
@@ -27273,6 +27336,24 @@
         "title": "RevisionRepeat",
         "type": "object"
       },
+      "RightOf": {
+        "properties": {
+          "right": {
+            "title": "Right",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "right",
+          "total"
+        ],
+        "title": "RightOf",
+        "type": "object"
+      },
       "Risk": {
         "enum": [
           "read",
@@ -33945,6 +34026,70 @@
         "title": "Theme",
         "type": "object"
       },
+      "ThenAndNow": {
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ThenAndNowCounts"
+          },
+          "interpretation": {
+            "title": "Interpretation",
+            "type": "string"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/TopicThenAndNow"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "counts",
+          "topics",
+          "interpretation"
+        ],
+        "title": "ThenAndNow",
+        "type": "object"
+      },
+      "ThenAndNowCounts": {
+        "properties": {
+          "better": {
+            "title": "Better",
+            "type": "integer"
+          },
+          "lower": {
+            "title": "Lower",
+            "type": "integer"
+          },
+          "thin": {
+            "title": "Thin",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          },
+          "within_chance": {
+            "title": "Within Chance",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "better",
+          "within_chance",
+          "lower",
+          "waiting",
+          "thin"
+        ],
+        "title": "ThenAndNowCounts",
+        "type": "object"
+      },
       "ThinkerTemplate": {
         "additionalProperties": false,
         "properties": {
@@ -34984,6 +35129,86 @@
           "saved"
         ],
         "title": "TopicScheduleView",
+        "type": "object"
+      },
+      "TopicThenAndNow": {
+        "properties": {
+          "day": {
+            "title": "Day",
+            "type": "integer"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KindThenAndNow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "opens_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opens On"
+          },
+          "others": {
+            "items": {
+              "$ref": "#/components/schemas/KindThenAndNow"
+            },
+            "title": "Others",
+            "type": "array"
+          },
+          "sentence": {
+            "title": "Sentence",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "better",
+              "lower",
+              "within_chance",
+              "waiting",
+              "thin"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "title",
+          "state",
+          "day",
+          "opens_on",
+          "sentence",
+          "headline",
+          "others",
+          "missing"
+        ],
+        "title": "TopicThenAndNow",
         "type": "object"
       },
       "TopicTrend": {
@@ -40583,6 +40808,27 @@
           }
         },
         "summary": "Put Setup"
+      }
+    },
+    "/competence/then-and-now": {
+      "get": {
+        "operationId": "get_then_and_now_competence_then_and_now_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThenAndNow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Then And Now",
+        "tags": [
+          "insights"
+        ]
       }
     },
     "/coverage/heatmap": {
