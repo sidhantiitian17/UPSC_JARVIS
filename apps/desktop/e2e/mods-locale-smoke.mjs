@@ -73,9 +73,23 @@ export async function modsLocaleSmoke(win, check) {
       (await win.getByRole('spinbutton', { name: 'उपलब्ध घंटे', exact: true }).isVisible()) &&
       (await win.evaluate(() => location.hash)) === '#/today'
   )
-  const evening = win.getByRole('region', { name: 'Evening review preview' })
-  await evening.getByRole('button', { name: 'Evening review preview' }).click()
-  await evening.getByRole('button', { name: 'Open normal Review' }).click()
+  const evening = win.getByRole('region', { name: 'शाम का दोहराव पूर्वावलोकन', exact: true })
+  const eveningToggle = evening.getByRole('button', {
+    name: 'शाम का दोहराव पूर्वावलोकन',
+    exact: true
+  })
+  await eveningToggle.click()
+  const eveningReview = evening.getByRole('button', { name: 'सामान्य दोहराव खोलें', exact: true })
+  await eveningReview.waitFor()
+  check(
+    'native Hindi evening preview expands through the localized controls, not English fallbacks',
+    (await eveningToggle.getAttribute('aria-expanded')) === 'true' &&
+      (await eveningReview.isVisible()) &&
+      (await win.getByRole('region', { name: 'Evening review preview', exact: true }).count()) ===
+        0 &&
+      (await evening.getByRole('button', { name: 'Open normal Review', exact: true }).count()) === 0
+  )
+  await eveningReview.click()
   const review = win.getByRole('region', { name: 'पुनरावृत्ति', exact: true })
   const reviewHeading = review.getByRole('heading', { name: 'पुनरावृत्ति', exact: true })
   await reviewHeading.waitFor()

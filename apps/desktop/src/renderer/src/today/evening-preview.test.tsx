@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { LocaleProvider } from '../i18n/locale-context'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 import { EveningPreview } from './evening-preview'
@@ -251,4 +252,34 @@ it('refuses changed bound PYQ source revision even while the card revision is un
   fireEvent.click(screen.getByRole('button', { name: 'Reveal recorded answer' }))
   expect(await screen.findByRole('alert')).toHaveTextContent(/changed/i)
   expect(screen.queryByRole('link', { name: 'Open original PYQ' })).not.toBeInTheDocument()
+})
+
+it('uses exact Hindi evening controls after locale approval and preserves the English action on return', async () => {
+  vi.mocked(getReviewQueue).mockResolvedValue([card(1)])
+  const onReview = vi.fn()
+  const localized = (locale: 'en' | 'hi'): React.JSX.Element => (
+    <LocaleProvider locale={locale}>{view(onReview)}</LocaleProvider>
+  )
+  const { rerender } = render(localized('en'))
+  expect(screen.getByRole('button', { name: 'Evening review preview', exact: true })).toBeVisible()
+  rerender(localized('hi'))
+  const region = screen.getByRole('region', { name: 'शाम का दोहराव पूर्वावलोकन', exact: true })
+  const toggle = within(region).getByRole('button', {
+    name: 'शाम का दोहराव पूर्वावलोकन',
+    exact: true
+  })
+  fireEvent.click(toggle)
+  expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  expect(await within(region).findByText('Question 1', { exact: true })).toBeVisible()
+  expect(
+    screen.queryByRole('region', { name: 'Evening review preview', exact: true })
+  ).not.toBeInTheDocument()
+  expect(
+    within(region).queryByRole('button', { name: 'Open normal Review', exact: true })
+  ).not.toBeInTheDocument()
+  fireEvent.click(within(region).getByRole('button', { name: 'सामान्य दोहराव खोलें', exact: true }))
+  expect(onReview).toHaveBeenCalledOnce()
+  rerender(localized('en'))
+  expect(screen.getByRole('button', { name: 'Open normal Review', exact: true })).toBeVisible()
+  expect(getReviewQueue).toHaveBeenCalledOnce()
 })
