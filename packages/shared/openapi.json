@@ -2183,6 +2183,21 @@
             "minLength": 2,
             "title": "Question",
             "type": "string"
+          },
+          "related_only": {
+            "description": "Unsaved offline related passage search.",
+            "title": "Related Only",
+            "type": "boolean"
+          },
+          "related_scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RelatedScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -14998,6 +15013,66 @@
         "title": "InboxNotice",
         "type": "object"
       },
+      "IndexStatus": {
+        "properties": {
+          "computed_this_batch": {
+            "default": 0,
+            "title": "Computed This Batch",
+            "type": "integer"
+          },
+          "has_cache": {
+            "title": "Has Cache",
+            "type": "boolean"
+          },
+          "model_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Fingerprint"
+          },
+          "over_budget": {
+            "title": "Over Budget",
+            "type": "boolean"
+          },
+          "processed_chunks": {
+            "title": "Processed Chunks",
+            "type": "integer"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "total_chunks": {
+            "title": "Total Chunks",
+            "type": "integer"
+          },
+          "vector_chunks": {
+            "title": "Vector Chunks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "model_fingerprint",
+          "total_chunks",
+          "processed_chunks",
+          "vector_chunks",
+          "ready",
+          "has_cache",
+          "over_budget"
+        ],
+        "title": "IndexStatus",
+        "type": "object"
+      },
       "IngestCheck": {
         "additionalProperties": false,
         "properties": {
@@ -24717,6 +24792,26 @@
         "title": "Preferences",
         "type": "object"
       },
+      "PrepareIndexIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "expected_revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Expected Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirmed",
+          "expected_revision"
+        ],
+        "title": "PrepareIndexIn",
+        "type": "object"
+      },
       "PresetTheme": {
         "additionalProperties": false,
         "properties": {
@@ -27248,6 +27343,55 @@
         "title": "RejectIn",
         "type": "object"
       },
+      "RelatedBook": {
+        "properties": {
+          "book_sha256": {
+            "title": "Book Sha256",
+            "type": "string"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "page_count": {
+            "title": "Page Count",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "title",
+          "page_count",
+          "book_sha256"
+        ],
+        "title": "RelatedBook",
+        "type": "object"
+      },
+      "RelatedBooks": {
+        "properties": {
+          "books": {
+            "items": {
+              "$ref": "#/components/schemas/RelatedBook"
+            },
+            "title": "Books",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "books",
+          "truncated"
+        ],
+        "title": "RelatedBooks",
+        "type": "object"
+      },
       "RelatedOut": {
         "properties": {
           "match_basis": {
@@ -27316,6 +27460,42 @@
           "url"
         ],
         "title": "RelatedQuery",
+        "type": "object"
+      },
+      "RelatedScope": {
+        "additionalProperties": false,
+        "properties": {
+          "book_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Book Sha256",
+            "type": "string"
+          },
+          "document_id": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 9007199254740991.0,
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "first_page": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000.0,
+            "title": "First Page",
+            "type": "integer"
+          },
+          "last_page": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000.0,
+            "title": "Last Page",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "document_id",
+          "book_sha256",
+          "first_page",
+          "last_page"
+        ],
+        "title": "RelatedScope",
         "type": "object"
       },
       "RelatedTarget": {
@@ -43429,6 +43609,89 @@
           }
         },
         "summary": "Read Ask Chat",
+        "tags": [
+          "ask"
+        ]
+      }
+    },
+    "/ask/related-books": {
+      "get": {
+        "operationId": "related_books_ask_related_books_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelatedBooks"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Related Books",
+        "tags": [
+          "ask"
+        ]
+      }
+    },
+    "/ask/related-index": {
+      "get": {
+        "operationId": "related_index_ask_related_index_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndexStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Related Index",
+        "tags": [
+          "ask"
+        ]
+      }
+    },
+    "/ask/related-index/prepare": {
+      "post": {
+        "operationId": "prepare_related_index_ask_related_index_prepare_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrepareIndexIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndexStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Prepare Related Index",
         "tags": [
           "ask"
         ]

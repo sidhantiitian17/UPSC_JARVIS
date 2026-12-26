@@ -1,14 +1,15 @@
 > Recovery source checkpoint on actual default 43f17fb. Reuses remote reviewed
 > #59 source, no local model files. Temporary migrations 0053/0054 follow the
 > exact current migration 0052; renumber after pending #124 if needed.
-> The previous cloud was lost: runtime dependencies are absent here. API
-> contracts must be regenerated from the final integration tree and runtime
-> tests rerun. Historical benchmark evidence below is not a new test result.
+> The previous cloud was lost. API contracts were regenerated on this exact
+> recovery tree; rerun them after future integration. Runtime and real-corpus
+> acceptance require current evidence; historical benchmark evidence below is
+> not a new test result.
 > No model download, activation or native release is performed.
 
 # Offline related passage search
 
-In **Ask your books**, type a question and choose **Find related passages offline**.
+In **Ask your books**, open **Offline related search**, type a separate question and choose **Find related passages offline**.
 This is a separate, unsaved search. It does not call Study AI, pass a chat to a
 model, or treat similarity as evidence for an answer. The ordinary **Ask**
 button and the study agent's workflow are unchanged.
@@ -55,8 +56,7 @@ benchmark, or an evaluated replacement for ordinary Ask.
 **Choose PDF pages** limits all three retrieval routes to one selected
 text-native PDF edition and an inclusive range of up to 64 pages. This can
 keep vector comparison available even when the full library exceeds 512
-chunks. Normal Ask is disabled while the scope is open. **Clear PDF scope**
-restores the previous whole-library options. On a large library the selector
+chunks. The scoped search is a separate workspace; normal Ask remains unchanged. **Search all books instead** restores the whole-library search. On a large library the selector
 shows the 100 newest eligible indexed PDFs and says when older books were
 omitted.
 
@@ -204,11 +204,7 @@ fingerprint, exact source digest and vector bytes; malformed/corrupt/swapped
 cached vector blobs are refused. This is a consistency check, not
 cryptographic authenticity against a writer who can rewrite the entire local
 database. Stop preparing simply by not requesting another batch; a discrete
-batch is not interrupted mid-transaction. The explicit Prepare all local batches
-control sequences these same bounded receipts while the screen is active. Stop
-waits for the in-flight batch; its completed/remaining receipt stays visible,
-and resume requires another owner click. Privacy/recall remount or failed CAS
-stops future requests. On errors, check fresh status before resuming. A privacy erase after that batch
+batch is not interrupted mid-transaction. **Prepare one local batch** issues one bounded request with current revision after an explicit owner click. No automatic loop. Privacy/recall remount discards stale results. On errors, check fresh status before resuming. A privacy erase after that batch
 clears its records, and a delayed request carrying an older revision cannot
 publish new records.
 

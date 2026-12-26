@@ -1,5 +1,6 @@
 import type { ScreenCatalogue } from './types'
 import { ASK_BOOKS_MESSAGES } from './ask-books'
+import { OFFLINE_SEARCH_MESSAGES } from './offline-search'
 import { READER_TOOLS_MESSAGES } from './reader-tools'
 import { CSAT_MESSAGES } from './csat'
 import { DIGEST_EVIDENCE_MESSAGES } from './digest-evidence'
@@ -25,6 +26,7 @@ import { SYLLABUS_MESSAGES } from './syllabus'
 /** Screen catalogues checked by the EN/HI parity test suite. */
 export const SCREEN_CATALOGUES: Record<string, ScreenCatalogue> = {
   'ask-books': ASK_BOOKS_MESSAGES,
+  'offline-search': OFFLINE_SEARCH_MESSAGES,
   'reader-tools': READER_TOOLS_MESSAGES,
   csat: CSAT_MESSAGES,
   'digest-evidence': DIGEST_EVIDENCE_MESSAGES,

@@ -453,6 +453,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ask/related-books": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Related Books */
+        get: operations["related_books_ask_related_books_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ask/related-index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Related Index */
+        get: operations["related_index_ask_related_index_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ask/related-index/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prepare Related Index */
+        post: operations["prepare_related_index_ask_related_index_prepare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/coach/ask": {
         parameters: {
             query?: never;
@@ -10011,6 +10062,12 @@ export interface components {
             chat_id?: string | null;
             /** Question */
             question: string;
+            /**
+             * Related Only
+             * @description Unsaved offline related passage search.
+             */
+            related_only?: boolean;
+            related_scope?: components["schemas"]["RelatedScope"] | null;
         };
         /** AskPassage */
         AskPassage: {
@@ -14632,6 +14689,30 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** IndexStatus */
+        IndexStatus: {
+            /**
+             * Computed This Batch
+             * @default 0
+             */
+            computed_this_batch: number;
+            /** Has Cache */
+            has_cache: boolean;
+            /** Model Fingerprint */
+            model_fingerprint: string | null;
+            /** Over Budget */
+            over_budget: boolean;
+            /** Processed Chunks */
+            processed_chunks: number;
+            /** Ready */
+            ready: boolean;
+            /** Revision */
+            revision: string;
+            /** Total Chunks */
+            total_chunks: number;
+            /** Vector Chunks */
+            vector_chunks: number;
+        };
         /** IngestCheck */
         IngestCheck: {
             /**
@@ -18015,6 +18096,13 @@ export interface components {
              */
             share_text: boolean;
         };
+        /** PrepareIndexIn */
+        PrepareIndexIn: {
+            /** Confirmed */
+            confirmed: boolean;
+            /** Expected Revision */
+            expected_revision: string;
+        };
         /** PresetTheme */
         PresetTheme: {
             /**
@@ -18926,6 +19014,24 @@ export interface components {
             /** Digest */
             digest: string;
         };
+        /** RelatedBook */
+        RelatedBook: {
+            /** Book Sha256 */
+            book_sha256: string;
+            /** Document Id */
+            document_id: number;
+            /** Page Count */
+            page_count: number;
+            /** Title */
+            title: string;
+        };
+        /** RelatedBooks */
+        RelatedBooks: {
+            /** Books */
+            books: components["schemas"]["RelatedBook"][];
+            /** Truncated */
+            truncated: boolean;
+        };
         /** RelatedOut */
         RelatedOut: {
             /**
@@ -18954,6 +19060,17 @@ export interface components {
             source_id: string;
             /** Url */
             url: string;
+        };
+        /** RelatedScope */
+        RelatedScope: {
+            /** Book Sha256 */
+            book_sha256: string;
+            /** Document Id */
+            document_id: number;
+            /** First Page */
+            first_page: number;
+            /** Last Page */
+            last_page: number;
         };
         /** RelatedTarget */
         RelatedTarget: {
@@ -25002,6 +25119,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AskChats"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    related_books_ask_related_books_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelatedBooks"];
+                };
+            };
+        };
+    };
+    related_index_ask_related_index_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexStatus"];
+                };
+            };
+        };
+    };
+    prepare_related_index_ask_related_index_prepare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrepareIndexIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexStatus"];
                 };
             };
             /** @description Validation Error */
